@@ -165,14 +165,28 @@ public class ViewModelDottedDependsOnTests : BaseTestClass
     public class HiddenGoldViewModel : ViewModel
     {
         private int Hidden { get => Get<int>(); set => Set(value); }
+        public void SetHidden(int value) => Hidden = value;
+
+        private HiddenGoldViewModel? Inner { get => Get<HiddenGoldViewModel?>(); set => Set(value); }
+        public void SetInner(HiddenGoldViewModel value) => Inner = value;
+
+        public int Gold { get => Get<int>(); set => Set(value); }
     }
 
-    public class PrivateDeeperSegmentViewModel : ViewModel
+    public class PrivateLeafViewModel : ViewModel
     {
         public HiddenGoldViewModel? Wallet { get => Get<HiddenGoldViewModel?>(); set => Set(value); }
 
         [DependsOn("Wallet.Hidden")]
         public int Hidden => 0;
+    }
+
+    public class PrivateMiddleSegmentViewModel : ViewModel
+    {
+        public HiddenGoldViewModel? Wallet { get => Get<HiddenGoldViewModel?>(); set => Set(value); }
+
+        [DependsOn("Wallet.Inner.Gold")]
+        public int InnerGold => 0;
     }
 
     private static List<string> Record(INotifyPropertyChanged source)
@@ -634,14 +648,35 @@ public class ViewModelDottedDependsOnTests : BaseTestClass
         viewModel.Gold.ShouldBe(2);
     }
 
+    // The leaf is matched by its PropertyChanged name, so a private one still updates and is not reported.
     [Fact]
-    public void PrivateDeeperSegment_ReportsNoPublicProperty()
+    public void PrivateLeaf_RaisesDependent_AndReportsNothing()
     {
-        PrivateDeeperSegmentViewModel viewModel = new PrivateDeeperSegmentViewModel { Wallet = new HiddenGoldViewModel() };
-        Record(viewModel);
+        HiddenGoldViewModel wallet = new HiddenGoldViewModel();
+        PrivateLeafViewModel viewModel = new PrivateLeafViewModel { Wallet = wallet };
+        List<string> raised = Record(viewModel);
+
+        wallet.SetHidden(5);
+
+        raised.ShouldBe(new[] { nameof(PrivateLeafViewModel.Hidden) });
+        _reports.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PrivateMiddleSegment_NeverUpdates_AndReportsNoPublicProperty()
+    {
+        HiddenGoldViewModel wallet = new HiddenGoldViewModel();
+        HiddenGoldViewModel inner = new HiddenGoldViewModel();
+        wallet.SetInner(inner);
+        PrivateMiddleSegmentViewModel viewModel = new PrivateMiddleSegmentViewModel { Wallet = wallet };
+        List<string> raised = Record(viewModel);
 
         _reports.Count.ShouldBe(1);
-        _reports[0].ShouldContain("HiddenGoldViewModel has no public property named Hidden");
+        _reports[0].ShouldContain("HiddenGoldViewModel has no public property named Inner");
+
+        inner.Gold = 5;
+
+        raised.ShouldBeEmpty();
     }
 
     [Fact]

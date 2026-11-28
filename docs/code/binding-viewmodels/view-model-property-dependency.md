@@ -133,7 +133,7 @@ buyButton.SetBinding(nameof(buyButton.IsEnabled), nameof(ShopItemViewModel.CanAf
 
 The dependent property is also raised when any segment of the path is replaced or set to null, such as assigning a different `Game`. Paths can be deeper (`"Session.Game.Gold"`), and a segment can index into a collection (`"Games[0].Gold"`). Each segment only needs to implement `INotifyPropertyChanged`; it does not have to be a Gum `ViewModel`.
 
-The first segment can be a private or protected property of the view model, such as `private GameViewModel Game`. Every later segment must be public.
+The first segment can be a private or protected property of the view model, such as `private GameViewModel Game`, and so can the last segment. The segments in between must be public.
 
 If a segment names a property that does not exist or is not public, Gum writes a `[Gum]` message to the error output, once per path.
 

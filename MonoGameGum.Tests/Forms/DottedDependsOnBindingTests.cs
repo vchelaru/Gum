@@ -187,4 +187,49 @@ public class DottedDependsOnBindingTests : BaseTestClass
         listBox.ListBoxItems.Count.ShouldBe(1);
         listBox.ListBoxItems[0].IsEnabled.ShouldBeTrue();
     }
+
+    // The root of the dotted path is private, as in a view model that uses the game only for IsEnabled.
+    public class PrivateGameItemViewModel : ViewModel
+    {
+        public PrivateGameItemViewModel(GameViewModel game, int cost)
+        {
+            Game = game;
+            Cost = cost;
+        }
+
+        private GameViewModel Game { get => Get<GameViewModel>(); set => Set(value); }
+        public int Cost { get => Get<int>(); set => Set(value); }
+
+        [DependsOn("Game.Gold")]
+        public bool IsEnabled => Game.Gold >= Cost;
+    }
+
+    public class ShopPageViewModel : ViewModel
+    {
+        public ObservableCollection<PrivateGameItemViewModel> Items { get; } = new ObservableCollection<PrivateGameItemViewModel>();
+    }
+
+    [Fact]
+    public void ListBoxTemplateRows_PrivateRoot_UpdateWhenSharedViewModelChanges()
+    {
+        GameViewModel game = new GameViewModel();
+        ShopPageViewModel page = new ShopPageViewModel();
+        page.Items.Add(new PrivateGameItemViewModel(game, cost: 100));
+        page.Items.Add(new PrivateGameItemViewModel(game, cost: 1000));
+        ListBox listBox = new ListBox();
+        listBox.FrameworkElementTemplate = new Gum.Forms.FrameworkElementTemplate(() =>
+        {
+            ListBoxItem row = new ListBoxItem();
+            row.SetBinding(nameof(ListBoxItem.IsEnabled), nameof(PrivateGameItemViewModel.IsEnabled));
+            return row;
+        });
+        listBox.SetBinding(nameof(ListBox.Items), nameof(ShopPageViewModel.Items));
+        listBox.BindingContext = page;
+        listBox.AddToRoot();
+        listBox.ListBoxItems.Select(row => row.IsEnabled).ShouldBe(new[] { false, false });
+
+        game.Gold = 678;
+
+        listBox.ListBoxItems.Select(row => row.IsEnabled).ShouldBe(new[] { true, false });
+    }
 }

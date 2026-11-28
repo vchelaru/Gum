@@ -658,13 +658,18 @@ namespace Gum.Mvvm
                     return;
                 }
 
-                // Past the root, segments are public only, as in UI binding paths.
+                // Middle segments are walked by public lookup, as in UI binding paths. The leaf is only
+                // matched by its PropertyChanged name, so a non-public leaf still updates.
                 Type ownerType = owner.GetType();
                 if (ownerType.GetProperty(segments[i].Name) == null)
                 {
+                    bool exists = FindPropertyInHierarchy(ownerType, segments[i].Name) != null;
+                    if (exists && i == segments.Length - 1)
+                    {
+                        break;
+                    }
                     dependency.IsValidated = true;
-                    bool existsButNotPublic = FindPropertyInHierarchy(ownerType, segments[i].Name) != null;
-                    ReportInvalidDottedPath(dependency, segments[i].Name, ownerType, existsButNotPublic);
+                    ReportInvalidDottedPath(dependency, segments[i].Name, ownerType, existsButNotPublic: exists);
                     return;
                 }
             }
