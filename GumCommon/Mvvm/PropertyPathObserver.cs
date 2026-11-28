@@ -308,7 +308,7 @@ public class PropertyPathObserver : IDisposable
         "Falls back to searching collection's own properties by reflection for an int indexer when " +
         "it isn't an array or IList. That indexer may be removed under PublishTrimmed if nothing else " +
         "in the app references it.")]
-    private static object? GetIndexedValue(object collection, int index)
+    internal static object? GetIndexedValue(object collection, int index)
     {
         Type type = collection.GetType();
         if (type.IsArray)

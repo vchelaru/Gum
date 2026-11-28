@@ -116,6 +116,65 @@ public class ViewModelDottedDependsOnTests : BaseTestClass
         public int Silver => 0;
     }
 
+    public class MissingLeafViewModel : ViewModel
+    {
+        public GameViewModel? Game { get => Get<GameViewModel?>(); set => Set(value); }
+
+        [DependsOn("Game.Copper")]
+        public int Copper => 0;
+    }
+
+    public class PrivateRootViewModel : ViewModel
+    {
+        public PrivateRootViewModel(GameViewModel game) => Game = game;
+
+        private GameViewModel? Game { get => Get<GameViewModel?>(); set => Set(value); }
+
+        public void ReplaceGame(GameViewModel game) => Game = game;
+
+        [DependsOn("Game.Gold")]
+        public int Gold => Game?.Gold ?? -1;
+    }
+
+    public class ProtectedRootViewModel : ViewModel
+    {
+        public ProtectedRootViewModel(GameViewModel game) => Game = game;
+
+        protected GameViewModel? Game { get => Get<GameViewModel?>(); set => Set(value); }
+
+        [DependsOn("Game.Gold")]
+        public int Gold => Game?.Gold ?? -1;
+    }
+
+    public class InternalRootViewModel : ViewModel
+    {
+        public InternalRootViewModel(GameViewModel game) => Game = game;
+
+        internal GameViewModel? Game { get => Get<GameViewModel?>(); set => Set(value); }
+
+        [DependsOn("Game.Gold")]
+        public int Gold => Game?.Gold ?? -1;
+    }
+
+    // The root is private to the base, so reflection on the derived type alone does not see it.
+    public class DerivedFromPrivateRootViewModel : PrivateRootViewModel
+    {
+        public DerivedFromPrivateRootViewModel(GameViewModel game) : base(game) { }
+    }
+
+    public class HiddenGoldViewModel : ViewModel
+    {
+        private int Hidden { get => Get<int>(); set => Set(value); }
+    }
+
+    public class PrivateDeeperSegmentViewModel : ViewModel
+    {
+        public HiddenGoldViewModel? Wallet { get => Get<HiddenGoldViewModel?>(); set => Set(value); }
+
+        [DependsOn("Wallet.Hidden")]
+        public int Hidden => 0;
+    }
+
     private static List<string> Record(INotifyPropertyChanged source)
     {
         List<string> raised = new List<string>();
@@ -538,5 +597,61 @@ public class ViewModelDottedDependsOnTests : BaseTestClass
         _reports.Count.ShouldBe(1);
         _reports[0].ShouldContain("Game.Silver");
         _reports[0].ShouldContain(nameof(InvalidPathViewModel));
+    }
+
+    [Theory]
+    [InlineData(typeof(PrivateRootViewModel))]
+    [InlineData(typeof(ProtectedRootViewModel))]
+    [InlineData(typeof(InternalRootViewModel))]
+    [InlineData(typeof(DerivedFromPrivateRootViewModel))]
+    public void NonPublicRoot_LeafChange_RaisesDependent(Type viewModelType)
+    {
+        GameViewModel game = new GameViewModel();
+        ViewModel viewModel = (ViewModel)Activator.CreateInstance(viewModelType, game)!;
+        List<string> raised = Record(viewModel);
+
+        game.Gold = 678;
+
+        raised.ShouldBe(new[] { "Gold" });
+        _reports.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PrivateRoot_Replaced_RaisesDependent_ForTheNewRootOnly()
+    {
+        GameViewModel oldGame = new GameViewModel();
+        GameViewModel newGame = new GameViewModel();
+        PrivateRootViewModel viewModel = new PrivateRootViewModel(oldGame);
+        List<string> raised = Record(viewModel);
+
+        viewModel.ReplaceGame(newGame);
+        raised.Clear();
+        oldGame.Gold = 1;
+        raised.ShouldBeEmpty();
+
+        newGame.Gold = 2;
+        raised.ShouldBe(new[] { nameof(PrivateRootViewModel.Gold) });
+        viewModel.Gold.ShouldBe(2);
+    }
+
+    [Fact]
+    public void PrivateDeeperSegment_ReportsNoPublicProperty()
+    {
+        PrivateDeeperSegmentViewModel viewModel = new PrivateDeeperSegmentViewModel { Wallet = new HiddenGoldViewModel() };
+        Record(viewModel);
+
+        _reports.Count.ShouldBe(1);
+        _reports[0].ShouldContain("HiddenGoldViewModel has no public property named Hidden");
+    }
+
+    [Fact]
+    public void MissingSegment_ReportsNoPropertyNamed()
+    {
+        // Its own type: a path is reported once per process for each view model type.
+        MissingLeafViewModel viewModel = new MissingLeafViewModel { Game = new GameViewModel() };
+        Record(viewModel);
+
+        _reports.Count.ShouldBe(1);
+        _reports[0].ShouldContain("GameViewModel has no property named Copper");
     }
 }

@@ -599,7 +599,7 @@ namespace Gum.Mvvm
                 dependency.Observer.Detach();
             }
 
-            object? rootValue = PropertyPathObserver.WalkSegments(this, dependency.RootSegment, 1);
+            object? rootValue = GetDottedRootValue(dependency.RootSegment[0]);
             if (rootValue != null)
             {
                 dependency.Observer.Attach(rootValue);
@@ -639,20 +639,32 @@ namespace Gum.Mvvm
             Justification = "Walks the same members as AttachToRootValue.")]
         private void ValidateDottedPath(DottedDependency dependency)
         {
-            PathSegment[] segments = PathSegmentParser.ParseSegments(dependency.Path);
+            string rootName = dependency.RootSegment[0].Name;
+            if (FindPropertyInHierarchy(GetType(), rootName) == null)
+            {
+                dependency.IsValidated = true;
+                ReportInvalidDottedPath(dependency, rootName, GetType(), existsButNotPublic: false);
+                return;
+            }
+
+            object? rootValue = GetDottedRootValue(dependency.RootSegment[0]);
+            PathSegment[] segments = PathSegmentParser.ParseSegments(dependency.RemainingPath);
             for (int i = 0; i < segments.Length; i++)
             {
-                object? owner = PropertyPathObserver.WalkSegments(this, segments, i);
+                object? owner = PropertyPathObserver.WalkSegments(rootValue, segments, i);
                 if (owner == null)
                 {
                     // A null segment can't be checked yet; it is checked again when the root changes.
                     return;
                 }
 
-                if (owner.GetType().GetProperty(segments[i].Name) == null)
+                // Past the root, segments are public only, as in UI binding paths.
+                Type ownerType = owner.GetType();
+                if (ownerType.GetProperty(segments[i].Name) == null)
                 {
                     dependency.IsValidated = true;
-                    ReportInvalidDottedPath(dependency, segments[i].Name, owner.GetType());
+                    bool existsButNotPublic = FindPropertyInHierarchy(ownerType, segments[i].Name) != null;
+                    ReportInvalidDottedPath(dependency, segments[i].Name, ownerType, existsButNotPublic);
                     return;
                 }
             }
@@ -660,7 +672,54 @@ namespace Gum.Mvvm
             dependency.IsValidated = true;
         }
 
-        private void ReportInvalidDottedPath(DottedDependency dependency, string segmentName, Type ownerType)
+        // The root is a property of this view model, so like any code in the view model it may be
+        // non-public. A NonPublic lookup on the runtime type misses a private property a base view model
+        // declares, so FindPropertyInHierarchy searches each type up the hierarchy, most derived first.
+        [UnconditionalSuppressMessage("Trimming", "IL2026",
+            Justification = "The root is a property of this view model, which the class-level " +
+                "DynamicallyAccessedMembers keeps; an indexed root reads its collection the same way " +
+                "WalkSegments does.")]
+        private object? GetDottedRootValue(PathSegment rootSegment)
+        {
+            PropertyInfo? property = FindPropertyInHierarchy(GetType(), rootSegment.Name);
+            if (property == null)
+            {
+                // A public field root is read the way it always was.
+                return PropertyPathObserver.WalkSegments(this, new[] { rootSegment }, 1);
+            }
+
+            object? value = property.GetValue(this);
+            if (rootSegment.Index is int index && value != null)
+            {
+                value = PropertyPathObserver.GetIndexedValue(value, index);
+            }
+            return value;
+        }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2070",
+            Justification = "Each view model type in the hierarchy keeps its declared properties through " +
+                "the class-level DynamicallyAccessedMembers, which applies to every derived type. Deeper " +
+                "segments are only checked for the diagnostic.")]
+        [UnconditionalSuppressMessage("Trimming", "IL2075",
+            Justification = "Same as IL2070: BaseType drops the annotation, but every view model in the " +
+                "hierarchy carries it.")]
+        private static PropertyInfo? FindPropertyInHierarchy(Type type, string name)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                BindingFlags.DeclaredOnly;
+            for (Type? current = type; current != null; current = current.BaseType)
+            {
+                PropertyInfo? property = current.GetProperty(name, flags);
+                if (property != null)
+                {
+                    return property;
+                }
+            }
+            return null;
+        }
+
+        private void ReportInvalidDottedPath(DottedDependency dependency, string segmentName, Type ownerType,
+            bool existsButNotPublic)
         {
             lock (_reportedInvalidPaths)
             {
@@ -671,7 +730,7 @@ namespace Gum.Mvvm
             }
 
             string message = $"[DependsOn(\"{dependency.Path}\")] on {GetType().Name}.{string.Join(", ", dependency.Dependents)} " +
-                $"never updates: {ownerType.Name} has no property named {segmentName}.";
+                $"never updates: {ownerType.Name} has no {(existsButNotPublic ? "public " : "")}property named {segmentName}.";
             ElementSaveExtensions.ReportDiagnostic(message);
         }
 
