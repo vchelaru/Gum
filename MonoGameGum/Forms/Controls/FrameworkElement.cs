@@ -220,8 +220,24 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     /// which is undesirable for a root that should instead track a specific camera/viewport. A host with
     /// that requirement should not register the pair here, and should instead manage its root's z-order
     /// and sizing itself while still adding its content to the list of roots passed into Update.
+    /// Content under a registered root keeps its bindings running, as under the global roots.
     /// </summary>
     public static List<(InteractiveGue popupRoot, InteractiveGue modalRoot)> AdditionalPopupRootPairs { get; } = new();
+
+    // Checked while an element changes parent, so content moved into a registered root stays live (#8585). The
+    // list is public, so it is searched rather than marked on registration.
+    internal static bool IsAdditionalPopupOrModalRoot(GraphicalUiElement element)
+    {
+        List<(InteractiveGue popupRoot, InteractiveGue modalRoot)> pairs = AdditionalPopupRootPairs;
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            if (pairs[i].popupRoot == element || pairs[i].modalRoot == element)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
 #endif
 
