@@ -63,6 +63,7 @@ public partial class GraphicalUiElement : IBindingTarget
         _propertyRegistry = null;
         _bindingTargetContextChanged = null;
         mBindingContext = null;
+        _hasLocalBindingContext = false;
         mInheritedBindingContext = null;
         _isBindingContextBound = false;
         _isLeftRoot = false;
@@ -235,7 +236,7 @@ public partial class GraphicalUiElement : IBindingTarget
                     NewBindingContext = mInheritedBindingContext
                 });
 
-                object? oldContext = mBindingContext ?? (_isBindingContextBound ? null : oldInherited);
+                object? oldContext = IsBindingContextOwn ? mBindingContext : oldInherited;
                 if (oldContext != BindingContext)
                 {
                     HandleBindingContextChangedInternal(oldContext, BindingContext);
@@ -266,18 +267,25 @@ public partial class GraphicalUiElement : IBindingTarget
     }
 
     object? mBindingContext;
+    // Set by assigning BindingContext, null included, and cleared by ClearBindingContext. While it is set, the
+    // parent's context does not show through.
+    bool _hasLocalBindingContext;
+    bool IsBindingContextOwn => _hasLocalBindingContext || _isBindingContextBound;
+
     /// <summary>
     /// The object this element's bindings read from and write to. Children inherit it unless they
     /// are given their own. Leaving the root, by any path (<see cref="RemoveFromRoot"/>, removing
     /// from or clearing the root's <see cref="Children"/>, or assigning a <see cref="Parent"/> outside
     /// it), keeps it but pauses this element's bindings and its children's until the element is under
-    /// the root again, which shows the view model's current values. While
-    /// BindingContext is bound with SetBinding, it is the value the binding resolves, null included, and
-    /// the parent's context shows through again once the binding is cleared.
+    /// the root again, which shows the view model's current values. Assigning null means no context:
+    /// the parent's does not show through and children inherit the null, as with WPF's DataContext; call
+    /// <see cref="ClearBindingContext"/> to inherit the parent's again. While BindingContext is bound with
+    /// SetBinding, it is the value the binding resolves, null included, and clearing the binding restores
+    /// what the element had before it was bound.
     /// </summary>
     public object? BindingContext
     {
-        get => mBindingContext ?? (_isBindingContextBound ? null : mInheritedBindingContext);
+        get => IsBindingContextOwn ? mBindingContext : mInheritedBindingContext;
         [RequiresUnreferencedCode(
             "Assigning a new BindingContext re-resolves every existing binding's VM member by name " +
             "on the new context's type. Those members may be removed under PublishTrimmed if nothing " +
@@ -289,6 +297,7 @@ public partial class GraphicalUiElement : IBindingTarget
         {
             var oldEffectiveBindingContext = BindingContext;
             mBindingContext = value;
+            _hasLocalBindingContext = true;
 
             if (oldEffectiveBindingContext != BindingContext)
             {
@@ -296,6 +305,43 @@ public partial class GraphicalUiElement : IBindingTarget
             }
         }
     }
+
+    /// <summary>
+    /// Drops this element's own <see cref="BindingContext"/>, null included, so it inherits its parent's
+    /// context again, as WPF's <c>ClearValue(DataContextProperty)</c> does. A binding of BindingContext is
+    /// left alone; <see cref="ClearBinding"/> removes it.
+    /// </summary>
+    [RequiresUnreferencedCode(
+        "Inheriting the parent's BindingContext re-resolves every existing binding's VM member by name " +
+        "on that context's type. Those members may be removed under PublishTrimmed if nothing else in " +
+        "the app references them.")]
+    public void ClearBindingContext()
+    {
+        if (!_hasLocalBindingContext)
+        {
+            return;
+        }
+        var oldEffectiveBindingContext = BindingContext;
+        mBindingContext = null;
+        _hasLocalBindingContext = false;
+
+        if (oldEffectiveBindingContext != BindingContext)
+        {
+            HandleBindingContextChangedInternal(oldEffectiveBindingContext, BindingContext);
+        }
+    }
+
+    /// <summary>
+    /// Whether this element was given its own <see cref="BindingContext"/>, null included, rather than
+    /// inheriting its parent's. <see cref="ClearBindingContext"/> clears it.
+    /// </summary>
+    internal bool HasLocalBindingContext => _hasLocalBindingContext;
+
+    bool IBindingTarget.HasLocalBindingContext => _hasLocalBindingContext;
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Called by ClearBinding on a BindingContext binding, whose trim risk was surfaced at its SetBinding call.")]
+    void IBindingTarget.ClearBindingContext() => ClearBindingContext();
 
     [RequiresUnreferencedCode(
         "Each binding re-resolves its VM member by name on the new context's own type. Those members may " +

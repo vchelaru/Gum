@@ -119,20 +119,23 @@ public class BoundBindingContextNullTests : BaseTestClass
     }
 
     [Fact]
-    public void UnboundContextSetToNull_ChildInheritsParentContext()
+    public void UnboundContextSetToNull_ChildHasNoContext()
     {
         GameWithNameViewModel vm = new() { Name = "parent" };
         StackPanel panel = new() { BindingContext = vm };
         StackPanel playerPanel = new() { BindingContext = new PlayerViewModel { Name = "own" } };
         panel.AddChild(playerPanel);
         Label label = new();
+        string authored = label.Text;
         label.SetBinding(nameof(Label.Text), nameof(PlayerViewModel.Name));
         playerPanel.AddChild(label);
+        label.Text.ShouldBe("own");
 
         playerPanel.BindingContext = null;
 
-        playerPanel.BindingContext.ShouldBe(vm);
-        label.Text.ShouldBe("parent");
+        playerPanel.BindingContext.ShouldBeNull();
+        label.BindingContext.ShouldBeNull();
+        label.Text.ShouldBe(authored);
     }
 
     [Fact]

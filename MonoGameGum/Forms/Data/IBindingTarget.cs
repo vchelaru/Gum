@@ -43,6 +43,14 @@ internal interface IBindingTarget : INotifyPropertyChanged
     /// </summary>
     void SetIsBindingContextBound(bool isBound);
 
+    /// <summary>
+    /// Whether the target was given its own BindingContext, null included, rather than inheriting its parent's.
+    /// </summary>
+    bool HasLocalBindingContext { get; }
+
+    /// <summary>Drops the target's own BindingContext so it inherits its parent's again.</summary>
+    void ClearBindingContext();
+
     /// <summary>Raised when the target loses focus, for <see cref="UpdateSourceTrigger.LostFocus"/>.</summary>
     event EventHandler? LostFocus;
 

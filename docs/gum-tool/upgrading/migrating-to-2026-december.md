@@ -109,9 +109,25 @@ No change is needed unless code set `BindingContext` by hand to work around this
 
 ### A Bound BindingContext That Becomes Null Stays Null
 
-When an element's `BindingContext` is bound with `SetBinding(nameof(BindingContext), path)` and that ViewModel property becomes null, or the element loses its parent's `BindingContext` (it is removed from its parent, or the parent's `BindingContext` becomes null), the element's `BindingContext` is now null, so its children's bound properties reset (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)). Previously the element fell back to its parent's `BindingContext`, so a child showed a same-named property of the parent's ViewModel, or null. An element that lost its parent's `BindingContext` kept the ViewModel it last resolved. Clearing the binding with `ClearBinding` makes the element inherit its parent's `BindingContext` again. Previously, when the element already had a parent at `SetBinding` time, it kept that parent's `BindingContext` and did not follow later changes to it.
+When an element's `BindingContext` is bound with `SetBinding(nameof(BindingContext), path)` and that ViewModel property becomes null, or the element loses its parent's `BindingContext` (it is removed from its parent, or the parent's `BindingContext` becomes null), the element's `BindingContext` is now null, so its children's bound properties reset (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)). Previously the element fell back to its parent's `BindingContext`, so a child showed a same-named property of the parent's ViewModel, or null. An element that lost its parent's `BindingContext` kept the ViewModel it last resolved. Clearing the binding with `ClearBinding` gives the element back what it had before it was bound: its own `BindingContext`, or its parent's. Previously, when the element already had a parent at `SetBinding` time, it kept that parent's `BindingContext` and did not follow later changes to it.
 
 You are affected if a panel bound to a property such as `SelectedItem` or `Player` relied on showing the parent's values while that property was null. Bind those children to the parent's ViewModel directly, or set `FallbackValue` on their bindings.
+
+### Setting BindingContext to Null Means No ViewModel
+
+Setting an element's `BindingContext` to null now gives it no ViewModel, so its bound properties and its children's reset (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)), even when its parent has a `BindingContext`. Previously the element inherited its parent's `BindingContext` again. This matches WPF's `DataContext`. A row that a `ListBox`, `ComboBox`, `Menu` or `TabControl` creates for a null item now has no `BindingContext` too, instead of the list's.
+
+You are affected if code sets `BindingContext` to null so the element follows its parent again. Call `ClearBindingContext()` instead:
+
+```csharp
+// Initialize
+// Before
+label.BindingContext = null;
+// After
+label.ClearBindingContext();
+```
+
+A null assigned from a `BindingContextChanged` handler arrives after the children already showed the inherited `BindingContext`'s values for a moment. Assign null before adding the element to its parent, or before setting the parent's `BindingContext`.
 
 ### ViewModel Events Follow BindingContext Changes
 

@@ -433,6 +433,28 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
         }
     }
 
+    /// <summary>
+    /// Drops this control's own <see cref="BindingContext"/>, null included, so it inherits its parent's
+    /// context again, as WPF's <c>ClearValue(DataContextProperty)</c> does. Assigning null instead means no
+    /// context. A binding of BindingContext is left alone; <see cref="ClearBinding"/> removes it.
+    /// </summary>
+    [RequiresUnreferencedCode(
+        "Inheriting the parent's BindingContext re-resolves every existing binding's VM member by name on " +
+        "that context's type. Those members may be removed under PublishTrimmed if nothing else in the " +
+        "app references them.")]
+    public void ClearBindingContext()
+    {
+#if FRB
+        // FRB's visual treats a null BindingContext as inheriting.
+        if (Visual != null)
+        {
+            Visual.BindingContext = null;
+        }
+#else
+        Visual?.ClearBindingContext();
+#endif
+    }
+
     public event EventHandler<BindingContextChangedEventArgs>? BindingContextChanged;
     internal event EventHandler<BindingContextChangedEventArgs>? InheritedBindingContextChanged;
 
@@ -449,9 +471,20 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 
     bool IBindingTarget.AreBindingsPaused => false;
 
+    // FRB's visual has no own-context flag, so a cleared binding sets null, which inherits there.
+    bool IBindingTarget.HasLocalBindingContext => false;
+
+    void IBindingTarget.ClearBindingContext() => ClearBindingContext();
+
     void IBindingTarget.SetIsBindingContextBound(bool isBound) { }
 #else
     object? IBindingTarget.InheritedBindingContext => ((IBindingTarget?)Visual)?.InheritedBindingContext;
+
+    bool IBindingTarget.HasLocalBindingContext => Visual?.HasLocalBindingContext == true;
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Called by ClearBinding on a BindingContext binding, whose trim risk was surfaced at its SetBinding call.")]
+    void IBindingTarget.ClearBindingContext() => ClearBindingContext();
 
     // GraphicalUiElement.SetBindingsPaused pauses this control's bindings along with its Visual's.
     bool IBindingTarget.AreBindingsPaused => Visual?.AreBindingsPaused == true;
@@ -883,9 +916,9 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 
     /// <summary>
     /// The BindingContext is stored on the Visual, so a replacement Visual starts without the control's
-    /// context and every SetBinding would detach. A context assigned on the old Visual is copied to the
-    /// new one. A context the old Visual only inherited from its parent is not: the new Visual picks
-    /// that up when it is parented.
+    /// context and every SetBinding would detach. A context assigned on the old Visual, null included, is
+    /// copied to the new one. A context the old Visual only inherited from its parent is not: the new
+    /// Visual picks that up when it is parented.
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Re-applies the context the control already had, so the trim risk was surfaced " +
@@ -893,12 +926,20 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     private static void CarryExplicitBindingContext(InteractiveGue oldVisual, InteractiveGue newVisual)
     {
         object? context = oldVisual.BindingContext;
+#if FRB
         object? inheritedContext = oldVisual.EffectiveParentGue?.BindingContext;
 
         if (context != null && context != inheritedContext && newVisual.BindingContext != context)
         {
             newVisual.BindingContext = context;
         }
+#else
+        if (oldVisual.HasLocalBindingContext &&
+            (!newVisual.HasLocalBindingContext || newVisual.BindingContext != context))
+        {
+            newVisual.BindingContext = context;
+        }
+#endif
     }
 
     private void OnVisualBindingContextChanged(object? sender, BindingContextChangedEventArgs args)

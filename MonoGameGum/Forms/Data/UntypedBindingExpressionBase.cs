@@ -99,12 +99,27 @@ internal abstract class UntypedBindingExpression : BindingExpressionBase
     public override void Pause()
     {
         FlushPendingTargetValue();
+        _wasAttachedWhenPaused = CurrentRoot is not null;
         DetachPathObserver();
     }
 
+    // Whether a source was attached when the binding paused, so a context that became null meanwhile resets
+    // the target on resume, as it would have while live.
+    private bool _wasAttachedWhenPaused;
+
     [RequiresUnreferencedCode("Calls " + nameof(AttachToSource) + ".")]
-    public override void Resume() =>
-        AttachToSource(IsBindingContextTarget ? TargetElement.InheritedBindingContext : TargetElement.BindingContext);
+    public override void Resume()
+    {
+        object? source = IsBindingContextTarget ? TargetElement.InheritedBindingContext : TargetElement.BindingContext;
+        bool wasAttached = _wasAttachedWhenPaused;
+        _wasAttachedWhenPaused = false;
+        if (source is null && wasAttached)
+        {
+            ResetTarget();
+            return;
+        }
+        AttachToSource(source);
+    }
 
     /// <summary>
     /// Whether this binding sets the target's BindingContext. Its path is read from the context the target
