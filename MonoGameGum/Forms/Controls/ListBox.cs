@@ -1964,8 +1964,14 @@ public class ListBox : ItemsControl, IInputReceiver
     /// </summary>
     internal static GraphicalUiElement GetPopupTargetRoot(GraphicalUiElement listBoxParent)
     {
-        var (popupRoot, modalRoot) = GraphicalUiElement.ResolvePopupRoots?.Invoke(listBoxParent)
-            ?? (FrameworkElement.PopupRoot, FrameworkElement.ModalRoot);
+        var resolved = GraphicalUiElement.ResolvePopupRoots?.Invoke(listBoxParent);
+        if (resolved is { } custom)
+        {
+            // A custom root shows popups as PopupRoot and ModalRoot do, so bindings under it run (#8585).
+            custom.popup.KeepsBindingsOfChildrenLive = true;
+            custom.modal.KeepsBindingsOfChildrenLive = true;
+        }
+        var (popupRoot, modalRoot) = resolved ?? (FrameworkElement.PopupRoot, FrameworkElement.ModalRoot);
 
         return listBoxParent.GetTopParent() == modalRoot ? modalRoot : popupRoot;
     }

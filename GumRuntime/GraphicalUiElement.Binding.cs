@@ -126,13 +126,15 @@ public partial class GraphicalUiElement : IBindingTarget
         }
     }
 
-    // A live root is the Root, the PopupRoot or the ModalRoot: elements under any of them are shown, so their
-    // bindings run. Only leaving a pausing root (the Root) pauses.
+    // A live root is the Root or any popup or modal root (the global pair, a pair in AdditionalPopupRootPairs, or
+    // one returned by ResolvePopupRoots): elements under any of them are shown, so their bindings run. Only
+    // leaving a pausing root (the Root) pauses.
     private static void GetBindingRootKind(GraphicalUiElement? element, out bool isUnderLiveRoot, out bool isUnderPausingRoot)
     {
         for (GraphicalUiElement? current = element; current != null; current = current.Parent as GraphicalUiElement)
         {
-            if (current.PausesBindingsOfRemovedChildren || current.KeepsBindingsOfChildrenLive)
+            if (current.PausesBindingsOfRemovedChildren || current.KeepsBindingsOfChildrenLive ||
+                Gum.Forms.Controls.FrameworkElement.IsAdditionalPopupOrModalRoot(current))
             {
                 isUnderLiveRoot = true;
                 isUnderPausingRoot = current.PausesBindingsOfRemovedChildren;
@@ -207,7 +209,8 @@ public partial class GraphicalUiElement : IBindingTarget
 
     /// <summary>
     /// Whether elements under this one count as shown, so their bindings run, without a child that leaves it
-    /// being paused. FrameworkElement sets this on the PopupRoot and ModalRoot, whose popups come and go.
+    /// being paused. FrameworkElement sets this on the PopupRoot and ModalRoot, whose popups come and go, and
+    /// on the roots ResolvePopupRoots returns when a popup opens.
     /// </summary>
     internal bool KeepsBindingsOfChildrenLive { get; set; }
 

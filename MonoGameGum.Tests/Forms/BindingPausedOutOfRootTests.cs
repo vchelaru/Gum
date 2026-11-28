@@ -1,4 +1,5 @@
 using Gum.Forms;
+using Gum.GueDeriving;
 using Gum.Forms.Controls;
 using Gum.Forms.Data;
 using Gum.Forms.DefaultVisuals.V3;
@@ -307,6 +308,50 @@ public class BindingPausedOutOfRootTests : BaseTestClass
         comboBox.IsDropDownOpen = true;
         row.IsOn = false;
         comboBox.ListBox.ListBoxItems[0].IsEnabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ComboBoxInRoot_DropDownOpensIntoResolvedPopupRoot_RowBindingsFollowTheirItems()
+    {
+        ContainerRuntime customPopupRoot = new();
+        ContainerRuntime customModalRoot = new();
+        Gum.Wireframe.GraphicalUiElement.ResolvePopupRoots = _ => (customPopupRoot, customModalRoot);
+        try
+        {
+            RowVm row = new() { IsOn = true };
+            ComboBox comboBox = new();
+            comboBox.ListBox.FrameworkElementTemplate = new FrameworkElementTemplate(typeof(BoundRow));
+            comboBox.Items!.Add(row);
+            comboBox.AddToRoot();
+            comboBox.IsDropDownOpen = true;
+            customPopupRoot.Children.ShouldContain(comboBox.ListBox.Visual);
+
+            row.IsOn = false;
+
+            comboBox.ListBox.ListBoxItems[0].IsEnabled.ShouldBeFalse("because a drop-down shown in a custom popup root stays live");
+        }
+        finally
+        {
+            Gum.Wireframe.GraphicalUiElement.ResolvePopupRoots = null;
+        }
+    }
+
+    [Fact]
+    public void PanelMovedFromRootToRegisteredCustomModalRoot_FollowsViewModelWhileShown()
+    {
+        ContainerRuntime customPopupRoot = new();
+        ContainerRuntime customModalRoot = new();
+        FrameworkElement.AdditionalPopupRootPairs.Add((customPopupRoot, customModalRoot));
+        Vm vm = new() { Gold = 1 };
+        (StackPanel dialog, Label label) = CreateScreen();
+        dialog.AddToRoot();
+        dialog.BindingContext = vm;
+
+        dialog.Visual.Parent = null;
+        customModalRoot.AddChild(dialog.Visual);
+        vm.Gold = 2;
+
+        label.Text.ShouldBe("2", "because a modal shown in a registered custom modal root stays live");
     }
 
     [Fact]
