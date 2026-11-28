@@ -126,14 +126,16 @@ public class BoundBindingContextNullTests : BaseTestClass
         StackPanel playerPanel = new() { BindingContext = new PlayerViewModel { Name = "own" } };
         panel.AddChild(playerPanel);
         Label label = new();
+        string authored = label.Text;
         label.SetBinding(nameof(Label.Text), nameof(PlayerViewModel.Name));
         playerPanel.AddChild(label);
+        label.Text.ShouldBe("own");
 
         playerPanel.BindingContext = null;
 
         playerPanel.BindingContext.ShouldBeNull();
         label.BindingContext.ShouldBeNull();
-        label.Text.ShouldNotBe("parent");
+        label.Text.ShouldBe(authored);
     }
 
     [Fact]

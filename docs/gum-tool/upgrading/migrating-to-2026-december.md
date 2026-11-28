@@ -127,6 +127,8 @@ label.BindingContext = null;
 label.ClearBindingContext();
 ```
 
+A null assigned from a `BindingContextChanged` handler arrives after the children already showed the inherited `BindingContext`'s values for a moment. Assign null before adding the element to its parent, or before setting the parent's `BindingContext`.
+
 ### ViewModel Events Follow BindingContext Changes
 
 A ViewModel event bound to a method now unsubscribes from the old `BindingContext` and subscribes to the new one whenever it changes. Previously the method stayed subscribed to a `BindingContext` that does not implement `INotifyPropertyChanged`, and was not subscribed to the new one. A Forms control can now bind a ViewModel event to a method too.
