@@ -13,8 +13,8 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// A view model's collection shown by an items control (ItemsControl, ListBox, ComboBox, Menu) must not
-/// keep the control alive, and a control whose bound Items lost its BindingContext (for example by
-/// leaving the root) stops following that collection until it is given a context again.
+/// keep the control alive, and a control whose bound Items lost its BindingContext stops following that
+/// collection until it is given a context again. Leaving the root keeps the context and the collection.
 /// </summary>
 public class ItemsCollectionLifetimeTests : BaseTestClass
 {
@@ -57,13 +57,15 @@ public class ItemsCollectionLifetimeTests : BaseTestClass
     [InlineData(typeof(ComboBox))]
     [InlineData(typeof(ItemsControl))]
     [InlineData(typeof(Menu))]
-    public void BoundItems_RemovedFromRoot_ReleasesTheViewModelCollection(Type controlType)
+    public void BoundItems_RemovedFromRoot_KeepsTheCollectionUntilContextSetToNull(Type controlType)
     {
         ListViewModel vm = new() { Items = new() { new ItemViewModel { Name = "one" } } };
         FrameworkElement control = CreateBoundInRoot(controlType, vm);
-        GetItems(control).ShouldBeSameAs(vm.Items);
 
         control.RemoveFromRoot();
+        GetItems(control).ShouldBeSameAs(vm.Items, "because leaving the root pauses the binding without resetting Items");
+
+        control.BindingContext = null;
         vm.Items.Add(new ItemViewModel { Name = "two" });
 
         GetItems(control).ShouldNotBeSameAs(vm.Items);
@@ -71,7 +73,7 @@ public class ItemsCollectionLifetimeTests : BaseTestClass
     }
 
     [Fact]
-    public void BoundListBox_RemovedFromRoot_LaterCollectionAddDoesNotReachIt()
+    public void BoundListBox_RemovedFromRoot_LaterCollectionAddStillAddsRow()
     {
         ListViewModel vm = new() { Items = new() { new ItemViewModel { Name = "one" } } };
         ListBox listBox = new();
@@ -83,7 +85,7 @@ public class ItemsCollectionLifetimeTests : BaseTestClass
         listBox.RemoveFromRoot();
         vm.Items.Add(new ItemViewModel { Name = "two" });
 
-        listBox.ListBoxItems.Count.ShouldBe(0, "because a control that left the root stops following its view model");
+        listBox.ListBoxItems.Count.ShouldBe(2, "because a paused Items keeps the view model's collection, and the ListBox follows its own Items");
     }
 
     [Fact]
