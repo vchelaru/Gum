@@ -215,6 +215,7 @@ public class ListBoxBindingSetDuringConstructionTests : BaseTestClass
     {
         TowerList listBox = CreateTowerList(false);
         Gum.GueDeriving.ContainerRuntime parent = new();
+        parent.AddToRoot();
         parent.AddChild(listBox.Visual);
         parent.BindingContext = new TowerViewModel("A", "B", "C") { SelectedTower = 1 };
 

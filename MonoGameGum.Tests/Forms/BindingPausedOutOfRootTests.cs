@@ -1,3 +1,4 @@
+using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.Data;
 using Gum.Forms.DefaultVisuals.V3;
@@ -255,5 +256,109 @@ public class BindingPausedOutOfRootTests : BaseTestClass
 
         freshPanel.AddToRoot();
         label.Text.ShouldBe("3");
+    }
+
+    private class RowVm : ViewModel
+    {
+        public bool IsOn { get => Get<bool>(); set => Set(value); }
+    }
+
+    private class BoundRow : ListBoxItem
+    {
+        public BoundRow() : base()
+        {
+            SetBinding(nameof(IsEnabled), nameof(RowVm.IsOn));
+        }
+    }
+
+    [Fact]
+    public void ComboBoxInRoot_DropDownOpen_RowBindingsFollowTheirItems()
+    {
+        RowVm row = new() { IsOn = true };
+        ComboBox comboBox = new();
+        comboBox.ListBox.FrameworkElementTemplate = new FrameworkElementTemplate(typeof(BoundRow));
+        comboBox.Items!.Add(row);
+        comboBox.AddToRoot();
+        comboBox.IsDropDownOpen = true;
+
+        row.IsOn = false;
+
+        comboBox.ListBox.ListBoxItems[0].IsEnabled.ShouldBeFalse("because an open drop-down is shown, so its rows stay live");
+    }
+
+    [Fact]
+    public void ComboBoxDropDownOpen_ScreenRemovedFromRoot_ClosesAndRowsFollowItemsWhenOpenedAgain()
+    {
+        RowVm row = new() { IsOn = true };
+        StackPanel screen = new();
+        ComboBox comboBox = new();
+        comboBox.ListBox.FrameworkElementTemplate = new FrameworkElementTemplate(typeof(BoundRow));
+        comboBox.Items!.Add(row);
+        screen.AddChild(comboBox);
+        screen.AddToRoot();
+        comboBox.IsDropDownOpen = true;
+
+        screen.RemoveFromRoot();
+
+        comboBox.IsDropDownOpen.ShouldBeFalse("because a drop-down closes when its ComboBox leaves the tree");
+        FrameworkElement.PopupRoot.Children.ShouldNotContain(comboBox.ListBox.Visual);
+
+        screen.AddToRoot();
+        comboBox.IsDropDownOpen = true;
+        row.IsOn = false;
+        comboBox.ListBox.ListBoxItems[0].IsEnabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void MenuInRoot_SubmenuOpen_RowBindingFollowsViewModel()
+    {
+        Vm vm = new() { Text = "before" };
+        Menu menu = new();
+        MenuItem file = new() { Header = "File" };
+        menu.Items!.Add(file);
+        MenuItem boundRow = new();
+        boundRow.SetBinding(nameof(MenuItem.Header), nameof(Vm.Text));
+        boundRow.BindingContext = vm;
+        file.Items!.Add(boundRow);
+        menu.AddToRoot();
+        file.IsSelected = true;
+        Gum.Wireframe.GraphicalUiElement top = boundRow.Visual;
+        while (top.Parent is Gum.Wireframe.GraphicalUiElement parent)
+        {
+            top = parent;
+        }
+        top.ShouldBe(FrameworkElement.PopupRoot);
+
+        vm.Text = "after";
+
+        boundRow.Header.ShouldBe("after", "because an open submenu is shown, so its rows stay live");
+    }
+
+    [Fact]
+    public void Tooltip_Shown_BindingFollowsViewModel()
+    {
+        RowVm vm = new() { IsOn = true };
+        Tooltip tooltip = new() { BindingContext = vm };
+        tooltip.SetBinding(nameof(FrameworkElement.IsEnabled), nameof(RowVm.IsOn));
+        tooltip.Show(0, 0);
+
+        vm.IsOn = false;
+
+        tooltip.IsEnabled.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PanelMovedFromRootToModalRoot_FollowsViewModelWhileShown()
+    {
+        Vm vm = new() { Gold = 1 };
+        (StackPanel dialog, Label label) = CreateScreen();
+        dialog.AddToRoot();
+        dialog.BindingContext = vm;
+
+        dialog.Visual.Parent = null;
+        FrameworkElement.ModalRoot.AddChild(dialog.Visual);
+        vm.Gold = 2;
+
+        label.Text.ShouldBe("2", "because a modal is shown, so its bindings stay live");
     }
 }

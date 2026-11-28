@@ -172,7 +172,11 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     public static InteractiveGue PopupRoot
     {
         get { GumContext? own = GumContext.Own; return own != null ? own.PopupRoot! : _popupRoot; }
-        set { GumContext? own = GumContext.Own; if (own != null) { own.PopupRoot = value; } else { _popupRoot = value; } }
+        set
+        {
+            MarkKeepsBindingsLive(PopupRoot, value);
+            GumContext? own = GumContext.Own; if (own != null) { own.PopupRoot = value; } else { _popupRoot = value; }
+        }
     }
 
     internal static InteractiveGue _popupRoot = null!;
@@ -184,10 +188,27 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     public static InteractiveGue ModalRoot
     {
         get { GumContext? own = GumContext.Own; return own != null ? own.ModalRoot! : _modalRoot; }
-        set { GumContext? own = GumContext.Own; if (own != null) { own.ModalRoot = value; } else { _modalRoot = value; } }
+        set
+        {
+            MarkKeepsBindingsLive(ModalRoot, value);
+            GumContext? own = GumContext.Own; if (own != null) { own.ModalRoot = value; } else { _modalRoot = value; }
+        }
     }
 
     internal static InteractiveGue _modalRoot = null!;
+
+    // Popups and modals are shown, so bindings under them run; one closed by leaving them is not paused.
+    private static void MarkKeepsBindingsLive(InteractiveGue? oldRoot, InteractiveGue? newRoot)
+    {
+        if (oldRoot != null && oldRoot != newRoot)
+        {
+            oldRoot.KeepsBindingsOfChildrenLive = false;
+        }
+        if (newRoot != null)
+        {
+            newRoot.KeepsBindingsOfChildrenLive = true;
+        }
+    }
 
     /// <summary>
     /// Additional popup/modal root pairs, beyond the global <see cref="PopupRoot"/>/<see cref="ModalRoot"/>,

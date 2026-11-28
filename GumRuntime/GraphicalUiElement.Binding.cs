@@ -94,14 +94,14 @@ public partial class GraphicalUiElement : IBindingTarget
             oldParent.BindingContextChanged -= ParentBindingContextChanged;
         }
 
-        bool wasUnderRoot = IsUnderPausingRoot(oldParent);
-        bool isUnderRoot = IsUnderPausingRoot(newParent);
-        // Entering the root tree from outside it resumes everything below, including descendants that left
+        GetBindingRootKind(oldParent, out bool wasUnderLiveRoot, out bool wasUnderPausingRoot);
+        GetBindingRootKind(newParent, out bool isUnderLiveRoot, out _);
+        // Entering a live root tree from outside it resumes everything below, including descendants that left
         // the root on their own before being added to this subtree.
-        bool clearsLeftRoot = isUnderRoot && !wasUnderRoot;
-        // Outside the root, an element stays paused if it was paused for any reason (a paused ancestor
-        // included) or just left the root tree; one that was never under a root stays live.
-        bool isLeftRoot = !isUnderRoot && (AreBindingsPaused || wasUnderRoot);
+        bool clearsLeftRoot = isUnderLiveRoot && !wasUnderLiveRoot;
+        // Outside every live root, an element stays paused if it was paused for any reason (a paused ancestor
+        // included) or just left the root tree; one that was never under a pausing root stays live.
+        bool isLeftRoot = !isUnderLiveRoot && (AreBindingsPaused || wasUnderPausingRoot);
 
         // Paused before the new parent's context arrives, so a removed subtree never attaches to it; resumed
         // after, so a re-added one attaches once to the context it ends up with.
@@ -125,16 +125,21 @@ public partial class GraphicalUiElement : IBindingTarget
         }
     }
 
-    private static bool IsUnderPausingRoot(GraphicalUiElement? element)
+    // A live root is the Root, the PopupRoot or the ModalRoot: elements under any of them are shown, so their
+    // bindings run. Only leaving a pausing root (the Root) pauses.
+    private static void GetBindingRootKind(GraphicalUiElement? element, out bool isUnderLiveRoot, out bool isUnderPausingRoot)
     {
         for (GraphicalUiElement? current = element; current != null; current = current.Parent as GraphicalUiElement)
         {
-            if (current.PausesBindingsOfRemovedChildren)
+            if (current.PausesBindingsOfRemovedChildren || current.KeepsBindingsOfChildrenLive)
             {
-                return true;
+                isUnderLiveRoot = true;
+                isUnderPausingRoot = current.PausesBindingsOfRemovedChildren;
+                return;
             }
         }
-        return false;
+        isUnderLiveRoot = false;
+        isUnderPausingRoot = false;
     }
 
     // Set on an element that left the tree under a root with PausesBindingsOfRemovedChildren, until it is
@@ -172,8 +177,11 @@ public partial class GraphicalUiElement : IBindingTarget
             }
         }
 
-        foreach (GraphicalUiElement child in GetAllBindableChildren())
+        // Indexed, so the walk a popup opening runs allocates nothing.
+        IList<GraphicalUiElement> children = GetAllBindableChildren();
+        for (int i = 0; i < children.Count; i++)
         {
+            GraphicalUiElement child = children[i];
             child.SetBindingsPaused(clearsLeftRoot ? false : child._isLeftRoot, isPaused, clearsLeftRoot);
         }
     }
@@ -195,6 +203,12 @@ public partial class GraphicalUiElement : IBindingTarget
     /// GumService sets this on its Root; popup and modal roots leave it off.
     /// </summary>
     internal bool PausesBindingsOfRemovedChildren { get; set; }
+
+    /// <summary>
+    /// Whether elements under this one count as shown, so their bindings run, without a child that leaves it
+    /// being paused. FrameworkElement sets this on the PopupRoot and ModalRoot, whose popups come and go.
+    /// </summary>
+    internal bool KeepsBindingsOfChildrenLive { get; set; }
 
     object? mInheritedBindingContext;
     internal object? InheritedBindingContext
@@ -445,7 +459,7 @@ public partial class GraphicalUiElement : IBindingTarget
         _propertyRegistry?.PushTargetToSource(uiPropertyName);
     }
 
-    private IEnumerable<GraphicalUiElement> GetAllBindableChildren()
+    private IList<GraphicalUiElement> GetAllBindableChildren()
     {
         if (Children != null) return Children;
         else return ContainedElements;
