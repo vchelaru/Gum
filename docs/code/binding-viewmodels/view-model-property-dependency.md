@@ -135,7 +135,7 @@ The dependent property is also raised when any segment of the path is replaced o
 
 The first segment can be a private or protected property of the view model, such as `private GameViewModel Game`, and so can the last segment. The segments in between must be public.
 
-If a segment names a property that does not exist or is not public, Gum writes a `[Gum]` message to the error output, once per path.
+If a segment names a property that does not exist, or a segment in between is not public, Gum writes a `[Gum]` message to the error output, once per path.
 
 {% hint style="info" %}
 Available in December 2026, or now if building Gum from source.
