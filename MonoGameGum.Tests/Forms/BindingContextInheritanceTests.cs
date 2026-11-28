@@ -104,7 +104,7 @@ public class BindingContextInheritanceTests : BaseTestClass
         parent.AddChild(child);
         child.SetBinding(nameof(TextBox.Text), nameof(TestViewModel.Text));
 
-        child.BindingContext = null;
+        child.ClearBindingContext();
 
         child.BindingContext.ShouldBe(parentVm);
         child.Text.ShouldBe("parent");
@@ -124,7 +124,7 @@ public class BindingContextInheritanceTests : BaseTestClass
         TestViewModel newParentVm = new() { Text = "new parent" };
         parent.BindingContext = newParentVm;
 
-        child.BindingContext = null;
+        child.ClearBindingContext();
 
         child.Text.ShouldBe("new parent");
     }

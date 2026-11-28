@@ -119,7 +119,7 @@ public class BoundBindingContextNullTests : BaseTestClass
     }
 
     [Fact]
-    public void UnboundContextSetToNull_ChildInheritsParentContext()
+    public void UnboundContextSetToNull_ChildHasNoContext()
     {
         GameWithNameViewModel vm = new() { Name = "parent" };
         StackPanel panel = new() { BindingContext = vm };
@@ -131,8 +131,9 @@ public class BoundBindingContextNullTests : BaseTestClass
 
         playerPanel.BindingContext = null;
 
-        playerPanel.BindingContext.ShouldBe(vm);
-        label.Text.ShouldBe("parent");
+        playerPanel.BindingContext.ShouldBeNull();
+        label.BindingContext.ShouldBeNull();
+        label.Text.ShouldNotBe("parent");
     }
 
     [Fact]

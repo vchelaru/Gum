@@ -122,7 +122,7 @@ public class BoundBindingContextScenarioTests : BaseTestClass
     }
 
     [Fact]
-    public void AssignedContextSetToNull_InheritsParentContext()
+    public void AssignedContextCleared_InheritsParentContext()
     {
         var screen = new ContainerRuntime();
         var child = new StackPanel();
@@ -134,7 +134,7 @@ public class BoundBindingContextScenarioTests : BaseTestClass
         child.BindingContext.ShouldBe(screen);
         var vm = new GameVm { Name = "n" };
         screen.BindingContext = vm;
-        child.BindingContext = null;
+        child.ClearBindingContext();
         child.BindingContext.ShouldBe(vm);
         text.Text.ShouldBe("n");
     }

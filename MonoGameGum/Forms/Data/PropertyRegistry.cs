@@ -191,7 +191,15 @@ internal class PropertyRegistry
         // Only a OneWayToSource binding can target a property with no setter, and it never wrote it.
         if (expression is NpcBindingExpression { HasTargetSetter: true } npcExpression)
         {
-            npcExpression.GetTargetProperty().SetValue(Owner, npcExpression.UnboundTargetValue);
+            // A BindingContext that inherited before it was bound inherits again.
+            if (npcExpression.UnboundTargetValue == GumProperty.UnsetValue)
+            {
+                Owner.ClearBindingContext();
+            }
+            else
+            {
+                npcExpression.GetTargetProperty().SetValue(Owner, npcExpression.UnboundTargetValue);
+            }
         }
     }
 }

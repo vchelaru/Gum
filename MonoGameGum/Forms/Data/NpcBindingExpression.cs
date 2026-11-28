@@ -103,9 +103,9 @@ internal class NpcBindingExpression : UntypedBindingExpression
         {
             target.InheritedBindingContextChanged += OnInheritedBindingContextChanged;
 
-            // The context the target held of its own, so clearing the binding lets it inherit again rather
-            // than keep the parent's context it read here.
-            UnboundTargetValue = target.BindingContext == target.InheritedBindingContext ? null : target.BindingContext;
+            // The context the target held of its own, null included, or UnsetValue when it inherited, so
+            // clearing the binding restores that rather than keep the parent's context it read here.
+            UnboundTargetValue = target.HasLocalBindingContext ? target.BindingContext : GumProperty.UnsetValue;
         }
     }
     
