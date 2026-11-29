@@ -43,6 +43,9 @@ public class ResolvedNewProject
 
     public bool IncludeFormsTemplate { get; init; }
 
+    /// <summary>Whether a Forms project keeps the template's demo screen.</summary>
+    public bool IncludeDemoScreen { get; init; } = true;
+
     /// <summary>The theme folder, or <see langword="null"/> for the plain Forms template or an empty project.</summary>
     public string? ThemeDirectory { get; init; }
 

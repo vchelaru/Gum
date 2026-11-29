@@ -160,7 +160,7 @@ public class GumCliScenarioTests : IDisposable
             </Project>
             """);
         string project = Path.Combine(gameFolder, "Content", "GumProject", "GumProject.gumx");
-        Cli("new", project).ExitCode.ShouldBe(0);
+        Cli("new", project, "--demo").ExitCode.ShouldBe(0);
 
         GumCliProcess init = Cli("codegen-init", project, "--csproj", csproj);
         GumCliProcess initAgain = Cli("codegen-init", project, "--csproj", csproj);

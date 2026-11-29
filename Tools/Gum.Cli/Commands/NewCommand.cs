@@ -67,6 +67,11 @@ public static class NewCommand
             "--canvas",
             "The project's canvas size as WIDTHxHEIGHT in pixels, for example 256x224. Omit it to keep the template's size.");
 
+        var demoOption = new Option<bool>(
+            "--demo",
+            "With the 'forms' template, also add the demo screen (DemoScreenGum), a sample screen that shows the Forms " +
+            "controls in use. Without it the project has no screens, and a --platform game shows none.");
+
         var command = new Command("new", "Create a new Gum project.")
         {
             pathArgument,
@@ -76,7 +81,8 @@ public static class NewCommand
             noRestoreOption,
             sourceLinkedOption,
             previewOption,
-            canvasOption
+            canvasOption,
+            demoOption
         };
 
         command.SetHandler((InvocationContext context) =>
@@ -89,7 +95,8 @@ public static class NewCommand
             bool sourceLinked = context.ParseResult.GetValueForOption(sourceLinkedOption);
             bool preview = context.ParseResult.GetValueForOption(previewOption);
             string? canvas = context.ParseResult.GetValueForOption(canvasOption);
-            context.ExitCode = Execute(path, template, theme, platform, noRestore, sourceLinked, preview, canvas);
+            bool demo = context.ParseResult.GetValueForOption(demoOption);
+            context.ExitCode = Execute(path, template, theme, platform, noRestore, sourceLinked, preview, canvas, demo);
         });
 
         return command;
@@ -97,7 +104,7 @@ public static class NewCommand
 
     private static int Execute(
         string? path, string template, string? theme, string? platform, bool noRestore, bool sourceLinked, bool preview,
-        string? canvas)
+        string? canvas, bool demo)
     {
         if (preview && sourceLinked)
         {
@@ -131,7 +138,8 @@ public static class NewCommand
                 ? NewProjectPackageChannel.LocalSource
                 : preview ? NewProjectPackageChannel.Preview : NewProjectPackageChannel.Stable,
             Restore = !noRestore,
-            CanvasSize = canvasSize
+            CanvasSize = canvasSize,
+            IncludeDemoScreen = demo
         });
 
         if (validation.Resolved == null)

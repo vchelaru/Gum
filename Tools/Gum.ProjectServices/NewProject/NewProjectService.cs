@@ -172,6 +172,7 @@ public class NewProjectService : INewProjectService
             {
                 Platform = options.Platform,
                 IncludeFormsTemplate = options.IncludeFormsTemplate,
+                IncludeDemoScreen = request.IncludeDemoScreen,
                 ThemeDirectory = options.ThemeDirectory,
                 GumSourceDirectory = gumSourceDirectory,
                 RootDirectory = targets.RootDirectory,
@@ -198,6 +199,8 @@ public class NewProjectService : INewProjectService
     private class Options
     {
         public bool IncludeFormsTemplate { get; init; }
+
+        public bool IncludeDemoScreen { get; init; } = true;
 
         public string? ThemeDirectory { get; init; }
 
@@ -383,6 +386,7 @@ public class NewProjectService : INewProjectService
         Options options = new Options
         {
             IncludeFormsTemplate = project.IncludeFormsTemplate,
+            IncludeDemoScreen = project.IncludeDemoScreen,
             ThemeDirectory = project.ThemeDirectory,
             Platform = project.Platform
         };
@@ -437,7 +441,8 @@ public class NewProjectService : INewProjectService
             {
                 PlatformProjectResult result = new PlatformProjectScaffolder().Create(
                     targets.RootDirectory, platform, options.IncludeFormsTemplate, gumSourceDirectory, options.ThemeDirectory,
-                    useXmlFormat: !GumProjectSave.IsJsonFormat(targets.GumProjectPath), linkedAddOns: linkedAddOns, preview: preview);
+                    useXmlFormat: !GumProjectSave.IsJsonFormat(targets.GumProjectPath), linkedAddOns: linkedAddOns, preview: preview,
+                    includeDemoScreen: options.IncludeDemoScreen);
                 if (!result.Success)
                 {
                     return new NewProjectFilesResult { ErrorMessage = result.ErrorMessage };
@@ -453,7 +458,7 @@ public class NewProjectService : INewProjectService
             }
 
             Directory.CreateDirectory(targets.RootDirectory);
-            GumProjectTemplateWriter.Write(targets.GumProjectPath, options.IncludeFormsTemplate, options.ThemeDirectory);
+            GumProjectTemplateWriter.Write(targets.GumProjectPath, options.IncludeFormsTemplate, options.ThemeDirectory, options.IncludeDemoScreen);
             return new NewProjectFilesResult { Success = true, GumProjectPath = targets.GumProjectPath };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)

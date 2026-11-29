@@ -32,7 +32,7 @@ public class ThemeCodegenTests : BaseTestClass
     public void Codegen_ThemeProject_DoesNotAssignTextOnlyMembersThroughVisual(string theme)
     {
         string projectDirectory = Path.Combine(TempDirectory, "ThemeGame");
-        CliTestHelper.Run("new", projectDirectory, "--theme", theme, "--platform", "monogame", "--no-restore")
+        CliTestHelper.Run("new", projectDirectory, "--theme", theme, "--platform", "monogame", "--no-restore", "--demo")
             .ExitCode.ShouldBe(0);
         string gumFolder = Path.Combine(projectDirectory, "Content", "GumProject");
         string gumxPath = Path.Combine(gumFolder, "GumProject.gumj");

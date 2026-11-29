@@ -359,7 +359,12 @@ public class NewProjectHappyPathScenarioTests
             dialog.TypeLocation(location);
 
             // Name and location: the Gum project file.
-            dialog.OpenCommandLine().ShouldBe($"gumcli new \"{gumOnly}.gumj\"", "the defaults add no option");
+            // The dialog ticks the demo screen by default; gumcli new leaves it out unless --demo is passed.
+            dialog.OpenCommandLine().ShouldBe($"gumcli new \"{gumOnly}.gumj\" --demo");
+
+            // Without the demo screen, the defaults add no option.
+            dialog.SetChecked(NewProjectDialogText.IncludeDemo, false);
+            dialog.CommandLine.ShouldBe($"gumcli new \"{gumOnly}.gumj\"");
 
             // File format: the extension in the path.
             dialog.ChooseFileFormat(NewProjectDialogViewModel.XmlFormat);
