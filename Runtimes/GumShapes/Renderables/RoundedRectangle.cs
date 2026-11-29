@@ -198,10 +198,12 @@ public class RoundedRectangle : RenderableShapeBase,
         return (size, aaSize, alphaScale);
     }
 
+    public override bool RendersNothing => DrawsNoPixels;
+
     public override void Render(ISystemManagers managers)
     {
         // Issue #2950 follow-up — see Circle.Render for the rationale on this gate.
-        if (!HasVisibleOutput || IsHiddenPairedStroke)
+        if (DrawsNoPixels)
         {
             return;
         }

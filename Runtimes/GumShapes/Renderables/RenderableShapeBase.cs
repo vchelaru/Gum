@@ -567,6 +567,17 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     public bool HasVisibleOutput => IsFilled || StrokeWidth > 0;
 
     /// <summary>
+    /// True when a fill-or-stroke shape draws no pixels: nothing to fill or stroke, a hidden paired
+    /// stroke, or a fully transparent color under the normal blend with no gradient and no shadow
+    /// (a CircleRuntime with IsFilled false keeps a transparent fill slot). An alpha-only blend
+    /// changes pixels even when transparent, so it never counts.
+    /// </summary>
+    protected bool DrawsNoPixels =>
+        !HasVisibleOutput
+        || IsHiddenPairedStroke
+        || (Color.A == 0 && Blend == Gum.RenderingLibrary.Blend.Normal && !ShouldPaintGradient(null) && !HasDropshadow);
+
+    /// <summary>
     /// How far past the layout box the body draws. A rectangle, circle or arc is inset to its box,
     /// so only a pixel of anti-aliasing reaches past it.
     /// </summary>
