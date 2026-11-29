@@ -2398,6 +2398,17 @@ public class Renderer : IRenderer
 
     private void AdjustNonClipRenderStates(RenderStateVariables renderState, Layer layer, IRenderableIpso renderable, SystemManagers managers)
     {
+        // A renderable with its own batch (Apos.Shapes) begins that batch with its own blend, so
+        // its blend, color operation and wrap mean nothing to SpriteBatch, and restarting
+        // SpriteBatch for it costs an End and a Begin into the shape and another on the way back
+        // out. An empty key keeps the old behavior, since such a renderable may draw through
+        // SpriteBatch itself.
+        string batchKey = renderable.BatchKey;
+        if (!renderable.IsRenderTarget && batchKey.Length > 0 && batchKey != SpriteBatchRenderableBase.SpriteBatchKey)
+        {
+            return;
+        }
+
         BlendState renderBlendState = renderable.BlendState ?? Renderer.NormalBlendState;
         renderBlendState = AdjustBlendStateForRenderTargetBake(renderBlendState, UsesRenderTargetBakeBlendStates);
         bool wrap = renderable.Wrap;
