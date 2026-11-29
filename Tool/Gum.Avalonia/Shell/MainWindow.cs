@@ -202,10 +202,6 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         _drawsInTitleBar = drawsInTitleBar;
         if (drawsInTitleBar)
         {
-            if (OperatingSystem.IsWindows())
-            {
-                WindowsSystemMenuClose.KeepEnabled(this);
-            }
             ExtendClientAreaToDecorationsHint = true;
             WindowDecorations = WindowDecorations.Full;
             WindowDecorationsTheme = CreateCaptionButtonsOnlyTheme();

@@ -36,12 +36,12 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Avalonia" Version="12.1.6" />
-		<PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
-		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+		<PackageReference Include="Avalonia" Version="12.2.0" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
 		<!-- The Theming dialog's color pickers (phase 80). Its Fluent style is included in App. -->
-		<PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.1.6" />
+		<PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.0" />
 		<!-- The Fluent System Icons the WPF head uses through FluentIcons.Wpf (same version), for the Variables
 		     tab's filter and add buttons and the States tree. -->
 		<PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
