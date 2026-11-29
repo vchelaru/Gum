@@ -64,8 +64,10 @@ public class SyntaxVersionDetectionServiceTests : IDisposable
     }
 
     [Fact]
-    public void Detect_SameFallbackRepeated_LogsItOnce()
+    public void Detect_SameFallbackRepeated_LogsItEachTime()
     {
+        // The tool shares one service across projects and the settings panel, so the service itself
+        // must not swallow repeats; gumcli codegen dedupes per run instead.
         CodeOutputProjectSettings settings = new CodeOutputProjectSettings
         {
             SyntaxVersion = "*",
@@ -76,7 +78,7 @@ public class SyntaxVersionDetectionServiceTests : IDisposable
         SyntaxVersionResult second = _sut.Detect(settings, _tempDirectory);
 
         second.Source.ShouldBe(SyntaxVersionSource.Fallback);
-        _logger.OutputMessages.Count(message => message.Contains("Falling back")).ShouldBe(1);
+        _logger.OutputMessages.Count(message => message.Contains("Falling back")).ShouldBe(2);
     }
 
     [Fact]
