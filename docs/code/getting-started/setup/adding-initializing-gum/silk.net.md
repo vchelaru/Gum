@@ -106,6 +106,8 @@ WindowOptions options = WindowOptions.Default;
 options.API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.ForwardCompatible, new APIVersion(3, 3));
 options.Size = new Vector2D<int>(800, 450);
 options.Title = "My Game";
+// Gum resizes its canvas to the window, so the UI gets more room rather than scaling.
+options.WindowBorder = WindowBorder.Resizable;
 options.VSync = true;
 options.PreferredDepthBufferBits = 24;
 options.PreferredStencilBufferBits = 8;
@@ -114,8 +116,6 @@ IWindow window = Window.Create(options);
 window.Initialize();
 
 GL gl = GL.GetApi(window);
-
-GumService GumUI = GumService.Default;
 
 GumUI.Initialize(window);
 GumUI.UseKeyboardDefaults();
@@ -145,6 +145,11 @@ while (!window.IsClosing)
 }
 
 window.Dispose();
+
+partial class Program
+{
+    static GumService GumUI => GumService.Default;
+}
 ```
 
 The button in the center of the window confirms Gum works. Delete it once you start building your game.
@@ -158,10 +163,6 @@ Each extra is a separate package. Add the package, then add its line right after
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files (without it, `SourceShaderFile` loads `.sksl` only) | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `GumUI.UseExpressions();` |
 | [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` (add with `--prerelease`) | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
-
-{% hint style="info" %}
-`Gum.SkiaSharp.ShadowDusk` is available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 {% hint style="info" %}
 The `.Skia` theme packages are available in December 2026, or now if building Gum from source.
@@ -211,3 +212,5 @@ For a working project, see the Gum Silk.NET sample:
 {% embed url="https://github.com/vchelaru/Gum/tree/main/Samples/SilkNetGum" %}
 
 <figure><img src="../../../../.gitbook/assets/22_12 20 45.png" alt=""><figcaption><p>Gum running in a Silk.NET project</p></figcaption></figure>
+
+To start building UI, continue with the [code-only Forms tutorial](../../tutorials/code-only-gum-forms-tutorial/README.md).

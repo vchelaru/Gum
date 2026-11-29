@@ -15,17 +15,15 @@ namespace Gum.ProjectServices.CodeGeneration;
 /// </summary>
 public class HeadlessCodegenRunner : IHeadlessCodegenRunner
 {
-    private readonly Action? _initializeExpressions;
     private readonly string? _toolVersion;
 
-    /// <param name="initializeExpressions">
-    /// Registers the Gum.Expressions evaluator (<c>GumExpressionService.Initialize</c>), which the GUM0002 check needs; this
-    /// project does not reference it. May be null.
-    /// </param>
+    /// <remarks>
+    /// The GUM0002 and GUM0047 checks evaluate references through the Gum.Expressions evaluator, which the host
+    /// registers (<c>GumExpressionService.Initialize</c>) at startup, as the tool and gumcli do.
+    /// </remarks>
     /// <param name="toolVersion">The running tool's version, for the stale-tool warning; null skips the warning.</param>
-    public HeadlessCodegenRunner(Action? initializeExpressions = null, string? toolVersion = null)
+    public HeadlessCodegenRunner(string? toolVersion = null)
     {
-        _initializeExpressions = initializeExpressions;
         _toolVersion = toolVersion;
     }
 
@@ -164,7 +162,8 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         var localizationService = new Gum.Localization.LocalizationService();
         IHeadlessLocalizationLoader localizationLoader = new HeadlessLocalizationLoader(logger);
         localizationLoader.LoadLocalizationFiles(project, projectDirectory!, localizationService);
-        var syntaxVersionDetectionService = new SyntaxVersionDetectionService(logger);
+        // Detection runs once per generated element, so its fallback warning would repeat per element.
+        var syntaxVersionDetectionService = new SyntaxVersionDetectionService(new DistinctMessageCodeGenLogger(logger));
 
         // Warning only: a stale tool still generates, just for an older runtime than the project uses.
         if (_toolVersion != null)
@@ -203,8 +202,6 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         var codeGenService = new HeadlessCodeGenerationService(
             codeGenerator, customCodeGenerator, fileLocationsService, elementSettingsManager, generationLogger);
 
-        // GUM0002 evaluates reference right-hand sides (including cross-element ones) with the Roslyn evaluator.
-        _initializeExpressions?.Invoke();
         ITypeResolver typeResolver = new DefaultTypeResolver();
         IHeadlessErrorChecker errorChecker = new HeadlessErrorChecker(
             typeResolver, new IAdditionalErrorSource[]
@@ -239,7 +236,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             {
                 error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(scanResult.CodeRoot));
             }
-            Prune(scanResult.Orphans, output, error);
+            Prune(scanResult.Orphans, new CustomCodeStubDetector(), output, error);
         }
 
         if (runResult.BlockedCount > 0)
@@ -284,16 +281,23 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
     }
 
     /// <summary>
-    /// Deletes orphaned generated files — derived data, so removing them is lossless — and reports
-    /// everything else the scan found without touching it. Custom code is user-authored and
-    /// unrecoverable through Gum, and a .codsj carries hand-set per-element settings, so both are
-    /// left for the user to remove deliberately.
+    /// Deletes orphaned generated files — derived data, so removing them is lossless — plus orphaned
+    /// custom files that are still the untouched stub, which hold nothing to lose and would break the
+    /// build without their generated half (CS0759). The tool's delete removes an untouched stub by the
+    /// same <see cref="ICustomCodeStubDetector"/> rule. Everything else the scan found is reported
+    /// without touching it: edited custom code is user-authored and unrecoverable through Gum, and a
+    /// .codsj carries hand-set per-element settings, so both are left for the user to remove deliberately.
     /// </summary>
-    private static void Prune(IReadOnlyList<OrphanCodeFile> orphans, TextWriter output, TextWriter error)
+    private static void Prune(IReadOnlyList<OrphanCodeFile> orphans, ICustomCodeStubDetector stubDetector,
+        TextWriter output, TextWriter error)
     {
         int prunedCount = 0;
+        List<OrphanCodeFile> toDelete = orphans
+            .Where(item => item.Kind == OrphanCodeFileKind.Generated
+                || (item.Kind == OrphanCodeFileKind.CustomCode && IsUntouchedStub(item.FilePath.FullPath, stubDetector)))
+            .ToList();
 
-        foreach (OrphanCodeFile orphan in orphans.Where(item => item.Kind == OrphanCodeFileKind.Generated))
+        foreach (OrphanCodeFile orphan in toDelete)
         {
             try
             {
@@ -307,10 +311,10 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             }
         }
 
-        output.WriteLine($"Pruned {prunedCount} orphaned generated file(s).");
+        output.WriteLine($"Pruned {prunedCount} orphaned file(s).");
 
         List<OrphanCodeFile> reportOnly = orphans
-            .Where(item => item.Kind != OrphanCodeFileKind.Generated)
+            .Where(item => !toDelete.Contains(item))
             .ToList();
 
         foreach (OrphanCodeFile orphan in reportOnly)
@@ -319,6 +323,23 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
                 ? "custom code file"
                 : "element code settings file";
             output.WriteLine($"Orphaned {description} (not removed): {orphan.FilePath.FullPath}");
+        }
+    }
+
+    // A file that can't be read is treated as edited, so it is reported rather than deleted.
+    private static bool IsUntouchedStub(string path, ICustomCodeStubDetector stubDetector)
+    {
+        try
+        {
+            return stubDetector.IsUntouchedStub(File.ReadAllText(path));
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -384,5 +405,33 @@ public class TextWriterCodeGenLogger : ICodeGenLogger
     {
         ErrorCount++;
         _error.WriteLine(message);
+    }
+}
+
+/// <summary>Forwards each distinct message to another logger only the first time it is printed.</summary>
+internal class DistinctMessageCodeGenLogger : ICodeGenLogger
+{
+    private readonly ICodeGenLogger _inner;
+    private readonly HashSet<string> _printed = new();
+
+    public DistinctMessageCodeGenLogger(ICodeGenLogger inner)
+    {
+        _inner = inner;
+    }
+
+    public void PrintOutput(string message)
+    {
+        if (_printed.Add(message))
+        {
+            _inner.PrintOutput(message);
+        }
+    }
+
+    public void PrintError(string message)
+    {
+        if (_printed.Add(message))
+        {
+            _inner.PrintError(message);
+        }
     }
 }

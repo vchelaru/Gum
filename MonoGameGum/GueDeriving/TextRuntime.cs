@@ -1774,6 +1774,29 @@ public class TextRuntime : InteractiveGue
     }
 
     /// <summary>
+    /// Whether <see cref="Text"/> is parsed as BBCode. Defaults to true. When false the text is shown exactly
+    /// as assigned, tags included; text-input controls such as TextBox set it to false (#8329). Changing it
+    /// re-applies the current text under the new setting and lays the element out again.
+    /// </summary>
+    public bool IsBbCodeEnabled
+    {
+        get => ContainedText.IsBbCodeEnabled;
+        set
+        {
+#if SKIA
+            // The Skia Text re-parses its RawText itself when the flag changes.
+            if (ContainedText.IsBbCodeEnabled != value)
+            {
+                AssignTextAndUpdateLayout(ContainedText, (text: ContainedText, value),
+                    static state => state.text.IsBbCodeEnabled = state.value);
+            }
+#else
+            CustomSetPropertyOnRenderableType.SetIsBbCodeEnabled(ContainedText, this, value);
+#endif
+        }
+    }
+
+    /// <summary>
     /// The lines of text after wrapping and bbcode parsing have been applied.
     /// </summary>
     public IReadOnlyList<string> WrappedText => ContainedText.WrappedText;
@@ -1794,6 +1817,19 @@ public class TextRuntime : InteractiveGue
     {
         get => ContainedText.OverlapDirection;
         set => ContainedText.OverlapDirection = value;
+    }
+#endif
+
+#if SKIA
+    // Every path that attaches a renderable (ctor, Clone, a fullInstantiation:false runtime given one later)
+    // goes through SetContainedObject, so this one place gives the Text its owner for [State=Name] (#8176).
+    protected override void OnContainedObjectSet(global::RenderingLibrary.Graphics.IRenderable? containedObject)
+    {
+        base.OnContainedObjectSet(containedObject);
+        if (containedObject is Text text)
+        {
+            text.Owner = this;
+        }
     }
 #endif
 

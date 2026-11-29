@@ -103,6 +103,7 @@ public sealed class ErrorsView : ListBox
         action.ContentTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextAlignment = TextAlignment.Center });
         action.HorizontalContentAlignment = HorizontalAlignment.Center;
         action.Bind(Button.CommandProperty, new Binding(nameof(ErrorViewModel.ActionCommand)));
+        action.Bind(ToolTip.TipProperty, new Binding(nameof(ErrorViewModel.ActionToolTip)));
         action.Bind(IsVisibleProperty, new Binding(nameof(ErrorViewModel.HasAction)));
         Grid.SetColumn(action, 2);
         row.Children.Add(action);
@@ -391,8 +392,7 @@ public sealed class BehaviorsView : Grid
     {
         TextBlock name = new TextBlock();
         name.Bind(TextBlock.TextProperty, new Binding(nameof(CheckListBehaviorItem.DisplayText)));
-        name.Bind(TextBlock.ForegroundProperty, new Binding(nameof(CheckListBehaviorItem.IsOrphaned)) { Converter = ViewConverters.OrphanForeground });
-        name.Bind(TextBlock.FontStyleProperty, new Binding(nameof(CheckListBehaviorItem.IsOrphaned)) { Converter = ViewConverters.OrphanFontStyle });
+        ErrorText.Bind(name, nameof(CheckListBehaviorItem.IsOrphaned), italic: true);
         return name;
     }
 }

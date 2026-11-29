@@ -473,10 +473,11 @@ public partial class GraphicalUiElement
     {
         foreach (var child in this.mWhatThisContains)
         {
-            if (child is GraphicalUiElement)
+            if (child == null)
             {
-                (child as GraphicalUiElement).RemoveFromManagers();
+                continue;
             }
+            child.RemoveFromManagers();
         }
 
         // if mManagers is null, then it was never added to the managers

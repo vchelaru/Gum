@@ -147,6 +147,8 @@
 		<Compile Remove="Forms\Data\BindingExpressionBase.cs" />
 		<Compile Remove="Forms\Data\BindingOperations.cs" />
 		<Compile Remove="Forms\Data\GumProperty.cs" />
+		<Compile Remove="Forms\Data\IBindingTarget.cs" />
+		<Compile Remove="Forms\Data\MethodBindingExpression.cs" />
 		<Compile Remove="Forms\Data\NpcBindingExpression.cs" />
 		<Compile Remove="Forms\Data\PropertyRegistry.cs" />
 		<Compile Remove="Forms\Data\UntypedBindingExpressionBase.cs" />
@@ -174,6 +176,7 @@
 		<Compile Remove="Forms\Controls\PasswordBox.cs" />
 		<Compile Remove="Forms\Controls\Primitives\ButtonBase.cs" />
 		<Compile Remove="Forms\Controls\Primitives\RangeBase.cs" />
+		<Compile Remove="Forms\Controls\Primitives\ThumbRangeBase.cs" />
 		<Compile Remove="Forms\Controls\Primitives\ItemSelection.cs" />
 		<Compile Remove="Forms\Controls\RadioButton.cs" />
 		<Compile Remove="Forms\Controls\RowDefinition.cs" />
@@ -184,6 +187,7 @@
 		<Compile Remove="Forms\Controls\TabControl.cs" />
 		<Compile Remove="Forms\Controls\TabItem.cs" />
 		<Compile Remove="Forms\Controls\TabPage.cs" />
+		<Compile Remove="Forms\Controls\ProgressBar.cs" />
 		<Compile Remove="Forms\Controls\StackPanel.cs" />
 		<Compile Remove="Forms\Controls\TextBox.cs" />
 		<Compile Remove="Forms\Controls\TextBoxBase.cs" />
@@ -236,7 +240,6 @@
 		<Compile Include="..\RenderingLibrary\Graphics\IAnimation.cs" Link="Renderables\IAnimation.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\ImageData.cs" Link="RenderingLibrary\ImageData.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\NineSlice.cs" Link="Renderables\NineSlice.cs" />
-		<Compile Include="..\RenderingLibrary\Graphics\NineSliceBorders.cs" Link="Renderables\NineSliceBorders.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\BatchKeyGroupedOrderer.cs" Link="RenderingLibrary\BatchKeyGroupedOrderer.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\BatchOrchestrator.cs" Link="RenderingLibrary\BatchOrchestrator.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\DrawCommand.cs" Link="RenderingLibrary\DrawCommand.cs" />

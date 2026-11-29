@@ -10,7 +10,7 @@ public class PreciseHitTester : IPreciseHitTester
 {
     public bool HasCursorOver(GraphicalUiElement element, float x, float y)
     {
-        if (element.RenderableComponent is LinePolygon linePolygon)
+        if (element.GetOutlinePolygon() is LinePolygon linePolygon)
         {
             return linePolygon.IsPointInside(x, y);
         }
@@ -20,7 +20,7 @@ public class PreciseHitTester : IPreciseHitTester
 
     public bool IntersectsRectangle(GraphicalUiElement element, float left, float top, float right, float bottom)
     {
-        if (element.RenderableComponent is LinePolygon linePolygon)
+        if (element.GetOutlinePolygon() is LinePolygon linePolygon)
         {
             return linePolygon.IntersectsRectangle(left, top, right, bottom);
         }

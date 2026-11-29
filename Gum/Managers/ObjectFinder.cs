@@ -198,6 +198,7 @@ public class ObjectFinder : IObjectFinder
         if (cacheEnableCount == 1)
         {
             cachedDictionary = new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
+            _cachedVariableContainers = null;
 
             var gumProject = GumProjectSave;
 
@@ -246,11 +247,13 @@ public class ObjectFinder : IObjectFinder
             if (cacheEnableCount == 0)
             {
                 cachedDictionary = null;
+                _cachedVariableContainers = null;
             }
         }
         else
         {
             cachedDictionary = null;
+            _cachedVariableContainers = null;
         }
     }
 
@@ -698,17 +701,60 @@ public class ObjectFinder : IObjectFinder
         {
             return null;
         }
-        foreach(var element in GumProjectSave.AllElements)
+
+        // While the cache is on, a map from each variable to its owner replaces the scan of every state in the
+        // project. A hit is confirmed against the owner because variables can move while the cache is on; a miss
+        // or a stale hit falls back to the scan, so the result is always the scan's.
+        if (cachedDictionary != null)
         {
-            foreach(var state in element.AllStates)
+            _cachedVariableContainers ??= BuildVariableContainerMap(GumProjectSave);
+            if (_cachedVariableContainers.TryGetValue(variable, out ElementSave? cachedOwner)
+                && ElementOwnsVariable(cachedOwner, variable))
             {
-                if (state.Variables.Contains(variable))
-                {
-                    return element;
-                }
+                return cachedOwner;
+            }
+        }
+
+        foreach (var element in GumProjectSave.AllElements)
+        {
+            if (ElementOwnsVariable(element, variable))
+            {
+                return element;
             }
         }
         return null;
+    }
+
+    private Dictionary<VariableSave, ElementSave>? _cachedVariableContainers;
+
+    private static Dictionary<VariableSave, ElementSave> BuildVariableContainerMap(GumProjectSave project)
+    {
+        // The default comparer, like the scan's List.Contains.
+        Dictionary<VariableSave, ElementSave> map = new();
+        foreach (var element in project.AllElements)
+        {
+            foreach (var state in element.AllStates)
+            {
+                foreach (var variable in state.Variables)
+                {
+                    // First owner wins, matching the scan's order.
+                    map.TryAdd(variable, element);
+                }
+            }
+        }
+        return map;
+    }
+
+    private static bool ElementOwnsVariable(ElementSave element, VariableSave variable)
+    {
+        foreach (var state in element.AllStates)
+        {
+            if (state.Variables.Contains(variable))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public ElementSave? GetElementContainerOf(VariableListSave variableList)
@@ -993,24 +1039,61 @@ public class ObjectFinder : IObjectFinder
         return CollectReferencedFilesViaWalker(scopeElement: null, inclusion).Distinct();
     }
 
+    /// <param name="inclusion">The categories of files to list.</param>
+    /// <param name="fontReferences">Fonts already collected for this project, reused by the walk; see
+    /// <see cref="Gum.Bundle.FontReferenceCache"/> for when sharing one is valid. Null collects them.</param>
+    public IEnumerable<string> GetAllFilesInProject(Gum.Bundle.GumBundleInclusion inclusion, Gum.Bundle.FontReferenceCache? fontReferences)
+    {
+        return CollectReferencedFilesViaWalker(scopeElement: null, inclusion, fontReferences: fontReferences).Distinct();
+    }
+
+    /// <param name="inclusion">The categories of file to report.</param>
+    /// <param name="resolveFontFiles">
+    /// False skips resolving every Text instance's effective font (see
+    /// <see cref="Gum.Bundle.GumProjectDependencyWalker.ResolveFontFiles"/>), the bulk of the walk's cost.
+    /// </param>
+    public IEnumerable<string> GetAllFilesInProject(Gum.Bundle.GumBundleInclusion inclusion, bool resolveFontFiles)
+    {
+        return CollectReferencedFilesViaWalker(scopeElement: null, inclusion, resolveFontFiles).Distinct();
+    }
+
     public List<string> GetFilesReferencedBy(ElementSave element)
     {
         return CollectReferencedFilesViaWalker(scopeElement: element, AllInclusions).Distinct().ToList();
     }
 
-    private List<string> CollectReferencedFilesViaWalker(ElementSave? scopeElement, Gum.Bundle.GumBundleInclusion inclusion)
+    private List<string> CollectReferencedFilesViaWalker(ElementSave? scopeElement, Gum.Bundle.GumBundleInclusion inclusion,
+        bool resolveFontFiles = true, Gum.Bundle.FontReferenceCache? fontReferences = null) =>
+        PrepareReferencedFiles(scopeElement, inclusion, resolveFontFiles, fontReferences)();
+
+    /// <summary>
+    /// Reads from the project what <see cref="GetAllFilesInProject(Gum.Bundle.GumBundleInclusion, Gum.Bundle.FontReferenceCache?)"/>
+    /// needs and returns the rest, which checks the disk using only strings, so it may run on another thread
+    /// and lists the files the project referenced when this was called.
+    /// </summary>
+    public Func<List<string>> PrepareAllFilesInProject(Gum.Bundle.GumBundleInclusion inclusion, Gum.Bundle.FontReferenceCache? fontReferences)
     {
-        List<string> result = new List<string>();
+        Func<List<string>> files = PrepareReferencedFiles(scopeElement: null, inclusion, resolveFontFiles: true, fontReferences);
+        return () => files().Distinct().ToList();
+    }
+
+    private Func<List<string>> PrepareReferencedFiles(ElementSave? scopeElement, Gum.Bundle.GumBundleInclusion inclusion,
+        bool resolveFontFiles, Gum.Bundle.FontReferenceCache? fontReferences)
+    {
         // Referenced files resolve relative to the project file; a project without one (new and unsaved) has none to report.
         if (GumProjectSave == null || string.IsNullOrEmpty(GumProjectSave.FullFileName))
         {
-            return result;
+            return () => new List<string>();
         }
 
         string gumProjectDirectory = FileManager.GetDirectory(GumProjectSave.FullFileName!);
 
-        Gum.Bundle.GumProjectDependencyWalker walker = new Gum.Bundle.GumProjectDependencyWalker();
-        Gum.Bundle.WalkResult walkResult = walker.Walk(
+        Gum.Bundle.GumProjectDependencyWalker walker = new Gum.Bundle.GumProjectDependencyWalker
+        {
+            ResolveFontFiles = resolveFontFiles,
+            FontReferences = fontReferences
+        };
+        Gum.Bundle.PreparedWalk walk = walker.Prepare(
             GumProjectSave,
             gumProjectDirectory,
             inclusion,
@@ -1023,6 +1106,12 @@ public class ObjectFinder : IObjectFinder
             ? string.Empty
             : Path.GetFileName(GumProjectSave.FullFileName);
 
+        return () => ToAbsolutePaths(walk.Run(), gumProjectDirectory, gumxFileName);
+    }
+
+    private static List<string> ToAbsolutePaths(Gum.Bundle.WalkResult walkResult, string gumProjectDirectory, string gumxFileName)
+    {
+        List<string> result = new List<string>();
         foreach (string relative in walkResult.AllIncludedFiles)
         {
             if (!string.IsNullOrEmpty(gumxFileName)

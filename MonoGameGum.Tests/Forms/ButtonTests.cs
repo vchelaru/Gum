@@ -123,6 +123,46 @@ public class ButtonTests : BaseTestClass
     }
 
     [Fact]
+    public void PerformClick_WhenEnabled_ShouldRaiseClick()
+    {
+        Button button = new();
+        int clickCount = 0;
+        button.Click += (_, _) => clickCount++;
+
+        button.PerformClick();
+
+        clickCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void PerformClick_WhenDisabled_ShouldNotRaiseClick()
+    {
+        Button button = new();
+        int clickCount = 0;
+        button.Click += (_, _) => clickCount++;
+        button.IsEnabled = false;
+
+        button.PerformClick();
+
+        clickCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PerformClick_WhenParentDisabled_ShouldNotRaiseClick()
+    {
+        StackPanel parent = new();
+        Button button = new();
+        parent.AddChild(button);
+        int clickCount = 0;
+        button.Click += (_, _) => clickCount++;
+        parent.IsEnabled = false;
+
+        button.PerformClick();
+
+        clickCount.ShouldBe(0);
+    }
+
+    [Fact]
     public void OnFocusUpdate_ShouldClickOnEnter()
     {
         Button button = new ();
@@ -310,5 +350,38 @@ public class ButtonTests : BaseTestClass
                 lastStateSet = stateSave.Name;
             };
         }
+    }
+
+    [Fact]
+    public void ClickCombo_ModifierPressedAfterPush_StillLeavesPushedStateOnRelease()
+    {
+        string lastStateSet = string.Empty;
+        Button button = new();
+        button.IsFocused = true;
+        foreach (string stateName in new[] { FrameworkElement.EnabledStateName, FrameworkElement.HighlightedStateName, FrameworkElement.PushedStateName, FrameworkElement.FocusedStateName })
+        {
+            StateSave stateSave = button.GetState(stateName);
+            stateSave.Apply = () => lastStateSet = stateSave.Name;
+        }
+        var mockKeyboard = new Mock<IInputReceiverKeyboardMonoGame>();
+        var keyboard = mockKeyboard.As<Gum.Wireframe.IInputReceiverKeyboard>();
+        FrameworkElement.KeyboardsForUiControl.Add(mockKeyboard.Object);
+        keyboard.Setup(k => k.KeyPushed(Gum.Forms.Input.Keys.Enter)).Returns(true);
+        keyboard.Setup(k => k.KeyDown(Gum.Forms.Input.Keys.Enter)).Returns(true);
+
+        button.OnFocusUpdate();
+        lastStateSet.ShouldBe(FrameworkElement.PushedStateName);
+
+        // Ctrl arrives while Enter is still held, then Enter is released.
+        keyboard.Setup(k => k.KeyPushed(Gum.Forms.Input.Keys.Enter)).Returns(false);
+        keyboard.Setup(k => k.KeyDown(Gum.Forms.Input.Keys.LeftControl)).Returns(true);
+        button.UpdateState();
+        lastStateSet.ShouldBe(FrameworkElement.PushedStateName);
+
+        keyboard.Setup(k => k.KeyDown(Gum.Forms.Input.Keys.Enter)).Returns(false);
+        keyboard.Setup(k => k.KeyReleased(Gum.Forms.Input.Keys.Enter)).Returns(true);
+        button.OnFocusUpdate();
+
+        lastStateSet.ShouldBe(FrameworkElement.FocusedStateName);
     }
 }

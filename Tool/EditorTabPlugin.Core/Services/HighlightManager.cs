@@ -53,7 +53,7 @@ public class HighlightManager : Editors.Visuals.IHighlightOverlayVisual
     {
         get
         {
-            return (HighlightedIpso as GraphicalUiElement)?.Component as LinePolygon;
+            return (HighlightedIpso as GraphicalUiElement).GetOutlinePolygon();
         }
     }
 
@@ -123,7 +123,7 @@ public class HighlightManager : Editors.Visuals.IHighlightOverlayVisual
         {
             mOverlaySolidRectangle.Visible = false;
         }
-        else if(highlightedIpso?.Component is LinePolygon)
+        else if (highlightedIpso.GetOutlinePolygon() != null)
         {
             mOverlayLinePolygon.Visible = false;
         }

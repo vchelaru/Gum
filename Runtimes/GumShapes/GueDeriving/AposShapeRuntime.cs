@@ -64,7 +64,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement
 #pragma warning restore CA2255 // The 'ModuleInitializer' attribute should not be used in libraries
     public static void RegisterRuntimeTypes()
     {
-        // All four factory registrations live OUTSIDE the _registered guard on purpose.
+        // All factory registrations live OUTSIDE the _registered guard on purpose.
         // ElementSave + event registrations are idempotent and guarded; registry factories
         // must be re-applied every call because GumService.Uninitialize and
         // BaseTestClass.Dispose both reset RenderableRegistry between Initialize cycles
@@ -112,6 +112,15 @@ public abstract class AposShapeRuntime : GraphicalUiElement
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new RoundedRectangle { IsFilled = false, IsPairedStroke = true };
+            WireOnPreRender(shape, gue);
+            return shape;
+        });
+        // Issue #8598 - a polygon has a fill slot only. Its outline stays core's LinePolygon, which
+        // also holds the points that hit testing and the tool's point editing read.
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledPolygonRenderable>(gue =>
+        {
+            if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
+            var shape = new FilledPolygon { IsFilled = true };
             WireOnPreRender(shape, gue);
             return shape;
         });
@@ -201,23 +210,34 @@ public abstract class AposShapeRuntime : GraphicalUiElement
     /// runtime's <c>PreRender</c>. Each runtime type the shape can back gets its own arm —
     /// the call has to land on the GUE that actually owns the shape so ScreenPixel scaling
     /// resolves against the right camera/zoom. Both fill and stroke instances get this
-    /// wiring; the runtime's PreRender is idempotent (just pushes the stroke width once),
-    /// so being reached twice per frame from a two-slot runtime is fine.
+    /// wiring, but only the slot that is the runtime's contained object forwards: the renderer's
+    /// PreRender walk reaches both slots of a two-slot runtime (or the runtime itself and its
+    /// stroke slot), and running the runtime's PreRender twice a frame doubled its cost. Which
+    /// slot is contained can change (a runtime with no fill slot contains its stroke), so it is
+    /// checked per call.
     /// </summary>
     private static void WireOnPreRender(RenderableShapeBase shape, GraphicalUiElement gue)
     {
-        switch (gue)
+        System.Action? runtimePreRender = gue switch
         {
-            case AposShapeRuntime apos:
-                shape.OnPreRender = apos.PreRender;
-                break;
-            case Gum.GueDeriving.CircleRuntime circle:
-                shape.OnPreRender = circle.PreRender;
-                break;
-            case Gum.GueDeriving.RectangleRuntime rect:
-                shape.OnPreRender = rect.PreRender;
-                break;
+            AposShapeRuntime apos => apos.PreRender,
+            Gum.GueDeriving.CircleRuntime circle => circle.PreRender,
+            Gum.GueDeriving.RectangleRuntime rect => rect.PreRender,
+            Gum.GueDeriving.PolygonRuntime polygon => polygon.PreRender,
+            _ => null,
+        };
+        if (runtimePreRender == null)
+        {
+            return;
         }
+
+        shape.OnPreRender = () =>
+        {
+            if (ReferenceEquals(gue.RenderableComponent, shape))
+            {
+                runtimePreRender();
+            }
+        };
     }
 
     private static StateSave? HandleCustomGetDefaultState(string arg)

@@ -160,7 +160,7 @@ public class RefreshLocalizationTests : BaseTestClass
     }
 
     [Fact]
-    public void RefreshLocalization_ShouldHandleBBCodeProducedByTranslation()
+    public void RefreshLocalization_ShouldHandleBbCodeProducedByTranslation()
     {
         TextRuntime text = new();
         text.AddToRoot();
@@ -174,6 +174,34 @@ public class RefreshLocalizationTests : BaseTestClass
         // We verify by checking that StoredMarkupText was populated.
         var renderable = (RenderingLibrary.Graphics.Text)text.RenderableComponent;
         renderable.StoredMarkupText.ShouldBe("[Color=Red]Spanish red[/Color]");
+    }
+
+    [Fact]
+    public void Text_WhenTranslationContainsBbCode_ShouldStripTagsAndAddTheRun()
+    {
+        _localizationService.CurrentLanguage = 1;
+        TextRuntime text = new();
+
+        text.Text = "BBStr";
+
+        var renderable = (RenderingLibrary.Graphics.Text)text.RenderableComponent;
+        renderable.RawText.ShouldBe("Spanish red");
+        renderable.InlineVariables.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public void RefreshLocalization_FromTaggedToPlainTranslation_ShouldDropTheOldRuns()
+    {
+        _localizationService.CurrentLanguage = 1;
+        TextRuntime text = new();
+        text.AddToRoot();
+        text.Text = "BBStr";
+
+        _localizationService.CurrentLanguage = 2;
+
+        var renderable = (RenderingLibrary.Graphics.Text)text.RenderableComponent;
+        renderable.RawText.ShouldBe("French");
+        renderable.InlineVariables.ShouldBeEmpty();
     }
 
     [Fact]

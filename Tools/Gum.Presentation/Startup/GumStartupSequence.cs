@@ -19,7 +19,7 @@ namespace Gum.Startup;
 
 /// <summary>
 /// The ordered startup of the tool after the service container exists: settings, theme, type
-/// manager, views, plugins, standard elements, project load, and the file-watch flush timer. The
+/// manager, views, plugins, standard elements, project load, render surface, and the file-watch flush timer. The
 /// order is the contract; both heads run this one sequence and supply the framework-specific
 /// steps through <see cref="IHeadStartup"/>.
 /// </summary>
@@ -43,6 +43,25 @@ public class GumStartupSequence
         // This has to happen before plugins are loaded since they may depend on settings.
         projectManager.LoadSettings();
         StartupTiming.Mark("ProjectManager.LoadSettings");
+
+        // The project load below waits on the serializer setup; this overlaps it with plugin start-up.
+        // The Code Output plugin's load reads ProjectCodeSettings.codsj with Newtonsoft.Json, whose
+        // first use is warmed here too, for either project format.
+        // Not awaited: the launcher logs its own failures.
+        _ = new ProjectSerializerWarmupLauncher(
+            () =>
+            {
+                new Gum.ProjectServices.JsonProjectSerializerWarmup().WarmUp();
+                WarmUpCodeOutputSettings();
+            },
+            () =>
+            {
+                new Gum.ProjectServices.XmlProjectSerializerWarmup().WarmUp();
+                WarmUpCodeOutputSettings();
+            },
+            exception => ToolLog.Write("serializer warm-up failed", detail: exception.ToString()),
+            Task.Run)
+            .Start(Environment.GetCommandLineArgs(), projectManager.LastProject);
 
         // Migration needs the whole settings object, so it resolves the concrete ProjectManager
         // (same singleton - LoadSettings() above already ran against it).
@@ -83,12 +102,13 @@ public class GumStartupSequence
         _services.GetRequiredService<IStandardElementsManagerGumTool>().Initialize();
         StartupTiming.Mark("StandardElementsManagerGumTool.Initialize");
 
-        // The project manager may load a project, so wireframe controls must be set up first.
-        _head.RenderSurfaceReady();
-        StartupTiming.Mark("PluginManager.XnaInitialized");
-
         await projectManager.Initialize();
         StartupTiming.Mark("ProjectManager.Initialize (project load)");
+
+        // Creating the render surface takes seconds, so it waits for the project: the tree shows
+        // first, and the canvas plugins catch up with the loaded project when the surface is ready.
+        await _head.RenderSurfaceReadyAsync();
+        StartupTiming.Mark("PluginManager.XnaInitialized");
 
         PeriodicUiTimer fileWatchTimer = _services.GetRequiredService<PeriodicUiTimer>();
         IFileWatchManager fileWatchManager = _services.GetRequiredService<IFileWatchManager>();
@@ -105,6 +125,10 @@ public class GumStartupSequence
 
         fileWatchTimer.Start(TimeSpan.FromMilliseconds(500));
     }
+
+    private static void WarmUpCodeOutputSettings() =>
+        new Gum.ProjectServices.CodeGeneration.CodeOutputSettingsJsonWarmup().WarmUp(
+            Gum.ProjectServices.CodeGeneration.CodeOutputProjectSettingsManager.CreateDefaultSettings());
 
     /// <summary>
     /// Applies the platform's keyboard conventions to the grid's editors, which the grid creates

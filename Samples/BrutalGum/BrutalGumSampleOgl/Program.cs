@@ -18,9 +18,7 @@ using System.Diagnostics;
 using System.Text;
 
 SampleArgs sample = new SampleArgs(args);
-int benchmarkIndex = Array.IndexOf(args, "--benchmark");
-bool benchmark = benchmarkIndex >= 0;
-string? benchmarkPath = benchmark && benchmarkIndex + 1 < args.Length && !args[benchmarkIndex + 1].StartsWith("--") ? Path.GetFullPath(args[benchmarkIndex + 1]) : null; // resolved now, before the working directory moves to the exe folder
+var (benchmark, benchmarkPath, region) = BenchmarkRunner.ParseArgs(args); // before the working directory moves to the exe folder
 
 // The Gum project loads relative to the working directory, so run from the build output whatever the caller's folder is.
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
@@ -47,12 +45,13 @@ try
     // Demo the auto-fit helpers. Flip via the Zoom/Expand radios in the nav strip.
     GumUI.EnableZoomToWindow();
 
+    GlClear glClear = new GlClear(GetProc);
+
     if (benchmark)
     {
         BenchmarkRunner.RequireRelease();
         BenchmarkScreen benchmarkScreen = new BenchmarkScreen();
         benchmarkScreen.AddToRoot();
-        string? region = args.SkipWhile(a => a != "--region").Skip(1).FirstOrDefault();
         benchmarkScreen.ShowOnly(region);
         Console.WriteLine("GL_RENDERER: " + GlHost.Renderer(GetProc) + (region == null ? "" : "  region: " + region));
         GlHost glHost = new GlHost(GetProc);
@@ -60,7 +59,7 @@ try
             update: seconds => GumUI.Update(seconds),
             draw: () =>
             {
-                GlClear.ToColor(GetProc, 100 / 255f, 149 / 255f, 237 / 255f);
+                glClear.ToColor(100 / 255f, 149 / 255f, 237 / 255f);
                 GumUI.Draw();
             },
             sync: () =>
@@ -104,7 +103,7 @@ try
         GumUI.Update(gameTime);
         gallery.Tick(gameTime - previousSeconds);
         previousSeconds = gameTime;
-        GlClear.ToColor(GetProc, 100 / 255f, 149 / 255f, 237 / 255f); // the game's own background; Gum draws over it
+        glClear.ToColor(100 / 255f, 149 / 255f, 237 / 255f); // the game's own background; Gum draws over it
         GumUI.Draw();
 
         if (sample.ExitAfterSeconds > 0 && gameTime >= sample.ExitAfterSeconds)

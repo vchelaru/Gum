@@ -162,6 +162,7 @@ public class FormsUtilities
         TryAdd(typeof(MenuItem), (_, c) => new DefaultVisuals.V3.MenuItemVisual(tryCreateFormsObject: c));
         TryAdd(typeof(PasswordBox), (_, c) => new DefaultVisuals.V3.PasswordBoxVisual(tryCreateFormsObject: c));
 #endif
+        TryAdd(typeof(ProgressBar), (_, c) => new DefaultVisuals.V3.ProgressBarVisual(tryCreateFormsObject: c));
         TryAdd(typeof(RadioButton), (_, c) => new DefaultVisuals.V3.RadioButtonVisual(tryCreateFormsObject: c));
         TryAdd(typeof(ScrollBar), (_, c) => new DefaultVisuals.V3.ScrollBarVisual(tryCreateFormsObject: c));
         TryAdd(typeof(ScrollViewer), (_, c) => new DefaultVisuals.V3.ScrollViewerVisual(tryCreateFormsObject: c));
@@ -307,6 +308,9 @@ public class FormsUtilities
         }
     }
 
+    // Used when the current service keeps no input block state of its own (a custom IGumService).
+    static readonly Gum.Input.InputBlocker _fallbackInputBlocker = new();
+
     static List<GraphicalUiElement> innerList = new List<GraphicalUiElement>();
     static List<GraphicalUiElement> innerRootList = new List<GraphicalUiElement>();
 
@@ -316,7 +320,10 @@ public class FormsUtilities
     /// where elements are not added to managers.
     /// </summary>
     public static IReadOnlyList<GraphicalUiElement> LastEventRoots => _lastEventRoots;
-    static List<GraphicalUiElement> _lastEventRoots = new List<GraphicalUiElement>();
+
+    // Per service (#8473): read after Update for diagnostics, so it must answer for the service asking.
+    static List<GraphicalUiElement> _lastEventRoots => GumContext.Own?.LastEventRoots ?? _processWideLastEventRoots;
+    static readonly List<GraphicalUiElement> _processWideLastEventRoots = new List<GraphicalUiElement>();
 
 #if XNALIKE
     [Obsolete("Use the overload which takes a Game as the first argument, and pass the game instance.")]
@@ -342,6 +349,28 @@ public class FormsUtilities
 #else
         Update(gameTime, innerRootList);
 #endif
+        innerRootList.Clear();
+    }
+
+    // Moves a popup or modal root's renderable to the end of every layer that holds it, so it draws on top.
+    // Indexed: foreach over a ReadOnlyCollection boxes an enumerator every frame (#8472).
+    static void MoveToTopOfItsLayers(GraphicalUiElement root)
+    {
+        if (root.RenderableComponent is not IRenderableIpso renderable)
+        {
+            return;
+        }
+        var layers = SystemManagers.Default.Renderer.Layers;
+        for (int i = 0; i < layers.Count; i++)
+        {
+            var layer = layers[i];
+            var renderables = layer.Renderables;
+            if (renderables.Contains(renderable) && renderables[renderables.Count - 1] != renderable)
+            {
+                layer.Remove(renderable);
+                layer.Add(renderable);
+            }
+        }
     }
 
 #if XNALIKE
@@ -429,16 +458,7 @@ public class FormsUtilities
                     throw new InvalidOperationException("The ModalRoot has a Managers property of null. Did you accidentally call RemoveFromManagers?");
                 }
 #endif
-                // make sure this is the last:
-                foreach (var layer in SystemManagers.Default.Renderer.Layers)
-                {
-                    if (modalRoot.RenderableComponent is IRenderableIpso modalRenderable &&
-                        layer.Renderables.Contains(modalRenderable) && layer.Renderables.Last() != modalRenderable)
-                    {
-                        layer.Remove(modalRenderable);
-                        layer.Add(modalRenderable);
-                    }
-                }
+                MoveToTopOfItsLayers(modalRoot);
             }
         }
 
@@ -472,34 +492,37 @@ public class FormsUtilities
                     }
 #endif
 
-                    // make sure this is the last:
-                    foreach (var layer in SystemManagers.Default.Renderer.Layers)
-                    {
-                        if (popupRoot.RenderableComponent is IRenderableIpso popupRenderable &&
-                            layer.Renderables.Contains(popupRenderable) &&
-                            layer.Renderables.Last() != popupRenderable)
-                        {
-                            layer.Remove(popupRenderable);
-                            layer.Add(popupRenderable);
-                        }
-                    }
+                    MoveToTopOfItsLayers(popupRoot);
 
-                    foreach (var item in popupRoot.Children)
+                    // Indexed: foreach over the ObservableCollection boxes an enumerator every frame (#8472).
+                    var popupChildren = popupRoot.Children;
+                    for (int i = 0; i < popupChildren.Count; i++)
                     {
-                        innerList.Add(item);
+                        innerList.Add(popupChildren[i]);
                     }
                 }
             }
         }
 
+        // InteractiveGue.IsInputBlocked: the walk skips blocked subtrees, and the devices above still poll,
+        // so a press made while blocked is consumed rather than saved for later. Focus is left alone.
+        Gum.Input.InputBlocker inputBlocker = IGumService.Default?.InputBlocker ?? _fallbackInputBlocker;
+        Gum.Input.InputBlocker.ReleaseBlockedPush(cursor);
         GueInteractiveExtensionMethods.DoUiActivityRecursively(
             innerList,
             cursor,
             keyboard,
-            gameTimeSeconds);
+            gameTimeSeconds,
+            dispatchToFocusedReceiver: inputBlocker.CanDispatchToFocusedReceiver(InteractiveGue.CurrentInputReceiver, keyboard));
 
-        _lastEventRoots.Clear();
-        _lastEventRoots.AddRange(innerList);
+        List<GraphicalUiElement> lastEventRoots = _lastEventRoots;
+        lastEventRoots.Clear();
+        lastEventRoots.AddRange(innerList);
+
+        // Scratch for this call only. Shared by every service, so left filled it would keep this service's
+        // visuals alive after it uninitializes (#8473).
+        innerList.Clear();
+        popupModalRootPairs.Clear();
 
         var frameworkElementOver =
             cursor.WindowPushed?.FormsControlAsObject as FrameworkElement ??
@@ -593,6 +616,8 @@ public class FormsUtilities
         FrameworkElement.MainCursor = null!;
         FrameworkElement.MainKeyboard = null!;
         Gamepads = new Gum.Input.GamePad[4];
+        _lastEventRoots.Clear();
+        ToolTipService.Release();
 
         // Null the backing field (not just leave the instance) so ActiveStyle's lazy getter
         // (_activeStyle ??= new Styling(null)) rebuilds against the live LoaderManager cache
@@ -800,6 +825,12 @@ public class FormsUtilities
                 ElementSaveExtensions.RegisterGueInstantiationType(
                     component.Name,
                     typeof(DefaultFromFileSliderRuntime), overwriteIfAlreadyExists: false);
+            }
+            else if (behaviorNames.Contains(StandardFormsBehaviorNames.ProgressBarBehaviorName))
+            {
+                ElementSaveExtensions.RegisterGueInstantiationType(
+                    component.Name,
+                    typeof(DefaultFromFileProgressBarRuntime), overwriteIfAlreadyExists: false);
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.SplitterBehaviorName))
             {

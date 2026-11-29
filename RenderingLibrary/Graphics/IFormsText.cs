@@ -42,6 +42,13 @@ namespace RenderingLibrary.Graphics
         int? MaxLettersToShow { get; set; }
 
         /// <summary>
+        /// The number of letters the text displays, BBCode tags removed: the <see cref="MaxLettersToShow"/> at which
+        /// the whole text is revealed. The default is the <see cref="IText.RawText"/> length, for backends whose
+        /// RawText already holds the tag-stripped text.
+        /// </summary>
+        int DisplayedLetterCount => RawText?.Length ?? 0;
+
+        /// <summary>
         /// Maximum number of wrapped lines to render, or <c>null</c> to render all lines.
         /// Shadows the get-only <see cref="IWrappedText.MaxNumberOfLines"/> with a settable
         /// form — the concrete <c>Text</c> implementations expose both, and Forms controls
@@ -86,6 +93,13 @@ namespace RenderingLibrary.Graphics
         /// See <see cref="MeasureDrawnString"/>.
         /// </summary>
         float GetDrawnCharacterAdvance(char character) => GetCharacterAdvance(character) * WordWrapFontScale;
+
+        /// <summary>
+        /// The kerning between <paramref name="first"/> and the <paramref name="second"/> that follows it on a line,
+        /// as this Text draws it, in the units the Text is positioned in. Hit testing adds it to
+        /// <see cref="GetDrawnCharacterAdvance"/>. Backends without per-pair metrics return 0.
+        /// </summary>
+        float GetDrawnKerning(char first, char second) => 0;
 
         /// <summary>
         /// The distance from the top of the first drawn line to the top of line <paramref name="lineIndex"/>

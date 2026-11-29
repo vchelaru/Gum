@@ -4,6 +4,8 @@
 
 Gum provides multiple options to control how binding behaves using the `Binding` type.
 
+A binding connects two properties. The source is the ViewModel property, found on the control's `BindingContext`. The target is the UI property, such as a TextBox's `Text`.
+
 ## Lambda Binding
 
 The recommended way to set up a binding is with a lambda expression, which provides compile-time checking, refactoring support, and (unlike a string path) safety under `PublishTrimmed` -- see the hint below. Lambda expressions are extension methods available on `FrameworkElement`.
@@ -17,7 +19,7 @@ textBox.SetBinding<MyViewModel>(
     vm => vm.PlayerName);
 ```
 
-A parameterless lambda captures the ViewModel from a local variable:
+A parameterless lambda supplies only the property path. Gum reads the value from the control's `BindingContext`, not from the variable in the lambda, so `BindingContext` must be set:
 
 ```csharp
 // Initialize
@@ -45,7 +47,13 @@ label.SetBinding(
 ```
 
 {% hint style="warning" %}
-This string-path overload resolves `LabelText` by reflection when the binding is applied. Under `PublishTrimmed`, a VM member reached *only* through a string-path binding can be removed by the trimmer if nothing else in your code references it directly -- the binding then silently stops updating instead of throwing. The lambda overloads above avoid this: writing `vm => vm.LabelText` gives the compiler a direct reference to the property, which keeps the trimmer from removing it. Prefer lambda binding for any project that publishes with `PublishTrimmed` enabled.
+This string-path overload resolves `LabelText` by reflection when the binding is applied. Under `PublishTrimmed`, a VM member reached *only* through a string-path binding can be removed by the trimmer if nothing else in your code references it directly. The binding then stops updating instead of throwing. The lambda overloads above avoid this: writing `vm => vm.LabelText` gives the compiler a direct reference to the property, which keeps the trimmer from removing it. Prefer lambda binding for any project that publishes with `PublishTrimmed` enabled.
+{% endhint %}
+
+A string path that names a property the `BindingContext` does not have, such as a misspelled name, does not throw. Gum writes one `[Gum]` warning for that binding naming the missing property, the `BindingContext` type and the bound property. The bound property shows the binding's `FallbackValue`, or the default of the property's type (such as `null` for `Text`) when none is set, on a Forms control and on a visual alike.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
 {% endhint %}
 
 The SetBinding call shown above is a shortcut for creating a `Binding` object. The following code is functionally identical:
@@ -126,6 +134,22 @@ textBox.SetBinding<MyViewModel>(
     vm => vm.Items[0].Text);
 ```
 
+A lambda index can also be a variable, such as a loop counter. The binding uses the variable's value at the time `SetBinding` is called:
+
+```csharp
+// Initialize
+for (int i = 0; i < labels.Count; i++)
+{
+    labels[i].SetBinding<MyViewModel>(
+        nameof(Label.Text),
+        vm => vm.Items[i].Text);
+}
+```
+
+{% hint style="info" %}
+Variable indexes in lambdas are available in December 2026, or now if building Gum from source.
+{% endhint %}
+
 If the collection implements `INotifyCollectionChanged` (such as `ObservableCollection`), the binding automatically re-evaluates when items are added, removed, replaced, or cleared. If the bound index is out of range, the binding uses the `FallbackValue` if one is set.
 
 The following fiddle demonstrates index-based binding with a team of players. The TextBox is two-way bound to `Players[0].Name`, and three Labels display each player by index. Typing in the TextBox updates the first player's label, and the Replace button demonstrates collection change notification.
@@ -134,13 +158,13 @@ The following fiddle demonstrates index-based binding with a team of players. Th
 
 ## Available Binding Properties
 
-The following properties are available on the Binding class. Note that the term "source" typically refers to the ViewModel:
+The following properties are available on the Binding class:
 
 * `Path` - the property path on the source. This can be a simple name like `LabelText`, a dotted path like `Player.Name`, or an indexed path like `Items[0].Text`.
 * `Mode` - the direction of data flow in binding. This can be used to create one-way binding.
 * `UpdateSourceTrigger` - controls when binding is applied. See [Enter and Binding](../controls/textbox.md#enter-and-binding) for a `TextBox`-specific example, including how the Enter key interacts with `UpdateSourceTrigger.LostFocus`.
-* `FallbackValue` - the value to apply when binding cannot retrieve a value from the source
-* `TargetNullValue` - the value to use when the source property value is null
+* `FallbackValue` - the value to apply when binding cannot retrieve a value from the source, or the value cannot convert to the target's type
+* `TargetNullValue` - the value to use when the source property value is null. A two-way binding writes `null` back when the UI value equals `TargetNullValue`
 * `Converter` - a converter to transform values between the source and target
 * `ConverterParameter` - an optional parameter to pass to the Converter
 * `StringFormat` - a format string to apply to the value
@@ -192,6 +216,8 @@ label.SetBinding(nameof(Label.Text), binding);
 
 When `IsActive` is `true`, the label displays "Yes". If the binding is two-way and the label text is set to "No", the converter's `ConvertBack` method sets `IsActive` to `false`.
 
+A converter that throws does not crash the game. Gum writes one `[Gum]` warning per direction for that binding, naming the converter and the exception: one the first time `Convert` throws and one the first time `ConvertBack` throws. A `Convert` that throws shows the binding's `FallbackValue`, or the property type's default. A `ConvertBack` that throws leaves the source unchanged.
+
 ### StringFormat Example
 
 The `StringFormat` property applies a format string when displaying source values. This is useful for formatting numbers, dates, or adding prefix text:
@@ -205,8 +231,16 @@ Binding binding = new(nameof(MyViewModel.Health))
 label.SetBinding(nameof(Label.Text), binding);
 ```
 
+`StringFormat` must contain a `{0}` placeholder where the value goes, or `SetBinding` throws, whatever the target property's type. `SetBinding` also throws for a format `string.Format` rejects, such as `"{0} of {1}"` (a binding formats one value) or an unclosed brace. Write it as a plain string: an interpolated `$"HP: {0:N0}"` fills in `{0}` before the binding sees it.
+
+A specifier the value's type rejects, such as `"{0:Q}"` on an `int`, also throws from `SetBinding` when Gum knows the source property's type at that call: the `BindingContext` is already assigned and the path leads to a number, enum, date, time or `Guid` property, or a visual binds with a lambda. Otherwise, and for a binding with a `FallbackValue` or a `Converter`, Gum writes one `[Gum]` warning for that binding when a value fails to format, and the property shows the binding's `FallbackValue`, or the property type's default.
+
+A two-way binding with a `StringFormat` writes the UI value back without removing the format. A TextBox bound with `"Name: {0}"` that holds `"Name: Bob"` sets a `string` source to `"Name: Bob"`. A number keeps working because the text converts back to the source type: a TextBox bound to an `int` of `1234` with `"{0:N0}"` shows `"1,234"`, and editing it to `"1,235"` sets the source to `1235`.
+
 {% hint style="info" %}
-When `StringFormat` is set, the binding effectively becomes one-way for display purposes. Setting the target value does not attempt to parse the formatted string back to the source.
+`SetBinding` refusing a format `string.Format` rejects is available in December 2026, or now if building Gum from source. Before that, the format threw later, when the `BindingContext` was assigned.
+
+Checking the specifier against the source property's type, and the warning in place of an exception, are available in December 2026, or now if building Gum from source. Before that, a specifier the value rejected threw when the `BindingContext` was assigned or the property changed, unless the binding had a `FallbackValue`.
 {% endhint %}
 
 ### FallbackValue Example
@@ -249,16 +283,26 @@ TextBox textBox = new() { BindingContext = vm };
 textBox.SetBinding(nameof(TextBox.Text), nameof(MyViewModel.Score));
 ```
 
-In the example above, setting `vm.Score = 12` updates `textBox.Text` to `"12"`, and typing `"42"` into the textbox updates `vm.Score` to `42`. The standard numeric types are supported: `byte`, `int`, `float`, `double`, and `decimal`.
+In the example above, setting `vm.Score = 12` updates `textBox.Text` to `"12"`, and typing `"42"` into the textbox updates `vm.Score` to `42`. The standard numeric types are supported: `byte`, `int`, `float`, `double`, and `decimal`, and their nullable forms such as `int?`.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+A `string` or integer source also converts to an enum target property, such as `ListBox.SelectionMode`. A string matches a member name in any case, and a number matches a member value. A value that matches no member makes the binding throw, naming the enum and the value. A `[Flags]` enum accepts any number, including bits no member defines.
 
 ### Conversion Failures
 
-If `Convert.ChangeType` cannot convert a value — for example, the user types `"hello"` into a TextBox bound to `int` — the binding silently leaves the destination unchanged. No exception is thrown.
+If a value cannot convert, no exception is thrown. A value typed into the UI that does not convert, such as `"hello"` or `"$1,235"` in a TextBox bound to `int`, leaves the source unchanged. If the text still does not convert when editing ends (the TextBox loses focus or Enter is pressed), Gum writes one `[Gum]` warning for that binding naming the value and the source property, so partly typed text such as `"-"` raises no warning. This includes empty strings: clearing the text in a TextBox bound to `int` does **not** reset the source to `0`. Group separators in the current culture, such as the `,` in `"1,235"`, are accepted.
 
-This applies in both directions and to edge cases such as empty strings. Clearing the text in a TextBox bound to `int` does **not** reset the source to `0` — it leaves the source at its previous value.
+A source value that does not convert to the UI property's type shows the binding's `FallbackValue`. With no `FallbackValue`, the UI property gets its type's default, such as `0` for a Slider's `Value` bound to a `string` holding `"hello"`.
 
 {% hint style="info" %}
-The same rule applies to `Nullable<T>` source properties. An empty string does not convert to `null`, so the source is left unchanged. To support clearing a numeric field to `null`, supply a `Converter` with explicit `ConvertBack` logic.
+`FallbackValue` on a failed conversion is available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+{% hint style="info" %}
+The same rule applies to `Nullable<T>` source properties. An empty string does not convert to `null`, so the source is left unchanged. To let clearing a numeric field write `null`, set the binding's `TargetNullValue` to `""`.
 {% endhint %}
 
 ### Culture Sensitivity

@@ -136,6 +136,9 @@ public class ParameterizedLetterCustomizationCall
     public int CharacterIndex { get; set; }
 
     public string TextBlock { get; set; } = string.Empty;
+
+    /// <summary>A built-in effect (<c>[Wave]</c>, <c>[Rainbow]</c>, ...) applied to this letter instead of a named function.</summary>
+    internal Gum.Wireframe.BbCodeTextEffect? BuiltInEffect { get; set; }
 }
 
 #endregion
@@ -511,6 +514,8 @@ public class Text : IVisible, IRenderableIpso,
         }
     }
 
+    // raylib's text functions take no kerning input, so .fnt kerning pairs are not applied on raylib by design.
+    // See https://github.com/vchelaru/Gum/issues/8210.
     private static Vector2 MeasureBlankedText(Font font, string text, float fontSize, float spacing) =>
         MeasureTextEx(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font)), fontSize, spacing);
 
@@ -1023,6 +1028,13 @@ public class Text : IVisible, IRenderableIpso,
     public string? StoredMarkupText { get; set; }
 
     /// <summary>
+    /// Whether the property pipeline parses text assigned to this Text as BBCode. True by default. Changed only
+    /// through <c>CustomSetPropertyOnRenderable.SetIsBbCodeEnabled</c> (<c>TextRuntime.IsBbCodeEnabled</c>,
+    /// <c>SetProperty("IsBbCodeEnabled", ...)</c>), which re-applies the current text and lays out again (#8329).
+    /// </summary>
+    internal bool IsBbCodeEnabled { get; set; } = true;
+
+    /// <summary>
     /// The tags found in the markup text assigned to this Text, with indexes into the text as displayed
     /// (tags removed). Null when the text has no markup. Replaced, never mutated, each time the text
     /// changes. Read by <c>TextRuntime.GetTagAtIndex</c>.
@@ -1152,6 +1164,9 @@ public class Text : IVisible, IRenderableIpso,
     /// </summary>
     public List<StyledSubstring> GetStyledSubstrings(int startOfLineIndex, string lineOfText) =>
         _styledSubstringSplitter.GetStyledSubstrings(startOfLineIndex, lineOfText, InlineVariables);
+
+    void IWrappedText.SetLastLineEllipsis(int ellipsisStartIndex, int styleSourceIndex) =>
+        _styledSubstringSplitter.SetLastLineEllipsis(ellipsisStartIndex, styleSourceIndex);
 
     // For the lines of WrappedText, which are drawn and measured every frame: the runs are cached until the
     // line or the inline variables change. Read-only to callers.
@@ -1347,9 +1362,24 @@ public class Text : IVisible, IRenderableIpso,
     /// with the line's tallest size run, shared by <see cref="Render"/> and <see cref="GetLineTopOffsets"/>
     /// (and, in base units, by the size pass).
     /// </summary>
-    private float GetLineAdvance(int lineIndex, int startOfLineIndex, string line)
+    private float GetLineAdvance(int lineIndex, int startOfLineIndex, string line) =>
+        GetLineAdvance(GetTallestSizeRunScale(lineIndex, startOfLineIndex, line));
+
+    bool IWrappedText.HasSizeRun => IsSizeRun(InlineVariables);
+
+    // The line's drawn advance (GetLineAdvance, as Render steps) over a plain line's.
+    float IWrappedText.GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText)
     {
-        float tallestSizeRunScale = GetTallestSizeRunScale(lineIndex, startOfLineIndex, line);
+        float plainAdvance = GetLineAdvance(0);
+        if (plainAdvance <= 0)
+        {
+            return 1;
+        }
+        return GetLineAdvance(GetTallestSizeRunScale(GetStyledSubstrings(absoluteStartIndexInStrippedText, line))) / plainAdvance;
+    }
+
+    private float GetLineAdvance(float tallestSizeRunScale)
+    {
         if (_measurementFont != null)
         {
             // Issue #6814: while oversampled, the live font's line height drawn at exactly 1/ratio
@@ -1411,7 +1441,11 @@ public class Text : IVisible, IRenderableIpso,
             return 0;
         }
 
-        var substrings = GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line);
+        return GetTallestSizeRunScale(GetCachedStyledSubstrings(lineIndex, startOfLineIndex, line));
+    }
+
+    private float GetTallestSizeRunScale(List<StyledSubstring> substrings)
+    {
         float maxScale = 0;
         for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
         {
@@ -1613,6 +1647,18 @@ public class Text : IVisible, IRenderableIpso,
     /// callbacks (#3640) run per-run below, applying XOffset/YOffset/Color/ReplacementCharacter directly; a
     /// scaled or rotated letter is drawn by <see cref="DrawTransformedRun"/>.
     /// </summary>
+    /// <summary>Test hook: each styled run's text, offset and color once built-in effects are applied.</summary>
+    internal static Action<string, float, float, Color>? BuiltInEffectRunObserver { get; set; }
+
+    private static Color ApplyBuiltInEffect(ParameterizedLetterCustomizationCall call, float letterX,
+        ref float xOffset, ref float yOffset, Color color)
+    {
+        byte red = color.R, green = color.G, blue = color.B, alpha = color.A;
+        call.BuiltInEffect!.Apply(Gum.Wireframe.BbCodeTextEffect.TimeSeconds(), letterX, call.CharacterIndex,
+            ref xOffset, ref yOffset, ref red, ref green, ref blue, ref alpha);
+        return new Color(red, green, blue, alpha);
+    }
+
     private void DrawStyledLine(Font fontValue, List<StyledSubstring> substrings, int lettersToDraw, Vector2 linePosition, float absoluteLeft, float originY)
     {
         // First pass: resolve each run's effective color, font/size, custom-callback offsets and measured
@@ -1652,6 +1698,9 @@ public class Text : IVisible, IRenderableIpso,
             float scaleY = 1;
             HorizontalAlignment scaleXOrigin = HorizontalAlignment.Center;
             VerticalAlignment scaleYOrigin = VerticalAlignment.Center;
+            // A built-in effect applies after every other variable, [Custom] functions included, and adds to their
+            // offsets, as on Skia and MonoGame.
+            ParameterizedLetterCustomizationCall? effectCall = null;
 
             foreach (var variable in run.Variables)
             {
@@ -1672,8 +1721,15 @@ public class Text : IVisible, IRenderableIpso,
                     case nameof(Blue):
                         runColor = new Color(runColor.R, runColor.G, (byte)variable.Value, runColor.A);
                         break;
+                    case nameof(Alpha):
+                        runColor = new Color(runColor.R, runColor.G, runColor.B, (byte)variable.Value);
+                        break;
                     case "Custom":
-                        if (variable.Value is ParameterizedLetterCustomizationCall call)
+                        if (variable.Value is ParameterizedLetterCustomizationCall { BuiltInEffect: not null } builtInCall)
+                        {
+                            effectCall = builtInCall;
+                        }
+                        else if (variable.Value is ParameterizedLetterCustomizationCall call)
                         {
                             var contextFunction = call.ContextFunction;
                             var function = call.Function;
@@ -1735,6 +1791,13 @@ public class Text : IVisible, IRenderableIpso,
                         break;
                 }
             }
+
+            if (effectCall != null)
+            {
+                // totalWidth is this letter's distance from the start of its line, as on MonoGame.
+                runColor = ApplyBuiltInEffect(effectCall, totalWidth, ref xOffset, ref yOffset, runColor);
+            }
+            BuiltInEffectRunObserver?.Invoke(runText, xOffset, yOffset, runColor);
 
             ref StyledRunDraw drawRun = ref runs[s];
             drawRun.Color = runColor;
@@ -1971,7 +2034,6 @@ public class Text : IVisible, IRenderableIpso,
             startOfLineIndex += line.Length;
         }
 
-        const int MaxWidthAndHeight = 4096;
         // Width must round UP (not to-nearest): this value becomes the Text's own self-imposed wrap
         // width (RelativeToChildren sets Text.Width to it), which is then compared against the same
         // line's raw, unrounded measurement in IWrappedTextExtensions.UpdateLines. Rounding to-nearest
@@ -1980,8 +2042,9 @@ public class Text : IVisible, IRenderableIpso,
         // the width no longer "fits" and gets force-wrapped (#3645). Only affects fractional widths, which
         // only occur via inline-run scaling (e.g. [FontScale]) - the non-inline-variable path measures
         // whole bitmap-font glyph advances, which are already integers.
-        requiredWidth = System.Math.Min((int)System.Math.Ceiling(maxWidth), MaxWidthAndHeight);
-        requiredHeight = System.Math.Min((int)(totalHeight + .5f), MaxWidthAndHeight);
+        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
+        requiredWidth = (int)System.Math.Ceiling(maxWidth);
+        requiredHeight = (int)(totalHeight + .5f);
     }
 
     /// <summary>
@@ -2001,26 +2064,61 @@ public class Text : IVisible, IRenderableIpso,
     private float MeasureStyledLineInBaseUnits(List<StyledSubstring> substrings, out float lineHeightFactor)
     {
         float baseScale = NominalFontScale;
-        float maxRunScale = 0;
+        // Same resolver the draw loop uses, but against EffectiveMeasurementFont with no
+        // compensation (issue #4365) -- measuring against the LIVE oversampled Font here would
+        // measure a DIFFERENT, non-linearly hinted raster than pre-oversampling, drifting a wrap
+        // decision or pre-render size by a few pixels depending on live zoom state. Draw/measure
+        // still can't drift on SIZE (#3524): compensation composes DrawSize back down to the exact
+        // same on-screen size EffectiveMeasurementFont already represents in native units.
+        float lineWidthAtScale = SumStyledRunWidths(substrings, EffectiveMeasurementFont, oversampleCompensationScale: 1f, out float maxRunScale);
+        lineHeightFactor = baseScale > 0 ? maxRunScale / baseScale : 0;
+        return baseScale > 0 ? lineWidthAtScale / baseScale : 0;
+    }
+
+    /// <summary>
+    /// The width of a line already split into styled runs, each run measured with the font and size
+    /// <see cref="ResolveRunFont"/> gives it against <paramref name="baseFont"/>, and the tallest size run's
+    /// layout scale. Layout passes the measurement font; hit testing passes the drawn font, so both follow
+    /// the runs the way <see cref="DrawStyledLine"/> does (#8321).
+    /// </summary>
+    private float SumStyledRunWidths(List<StyledSubstring> substrings, Font baseFont, float oversampleCompensationScale, out float maxRunScale)
+    {
+        maxRunScale = 0;
         float lineWidthAtScale = 0;
         for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
         {
             var substring = substrings[substringIndex];
-            // Same resolver the draw loop uses, but against EffectiveMeasurementFont with no
-            // compensation (issue #4365) -- measuring against the LIVE oversampled Font here would
-            // measure a DIFFERENT, non-linearly hinted raster than pre-oversampling, drifting a wrap
-            // decision or pre-render size by a few pixels depending on live zoom state. Draw/measure
-            // still can't drift on SIZE (#3524): compensation composes DrawSize back down to the exact
-            // same on-screen size EffectiveMeasurementFont already represents in native units.
-            var resolvedFont = ResolveRunFont(substring.Variables, EffectiveMeasurementFont, oversampleCompensationScale: 1f);
+            var resolvedFont = ResolveRunFont(substring.Variables, baseFont, oversampleCompensationScale);
             lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, substring.Substring, resolvedFont.DrawSize, 0).X;
             if (IsSizeRun(substring.Variables))
             {
                 maxRunScale = System.Math.Max(maxRunScale, resolvedFont.LayoutScale);
             }
         }
-        lineHeightFactor = baseScale > 0 ? maxRunScale / baseScale : 0;
-        return baseScale > 0 ? lineWidthAtScale / baseScale : 0;
+        return lineWidthAtScale;
+    }
+
+    /// <summary>
+    /// The width of <paramref name="value"/> as it is drawn, honoring the inline runs active over it from
+    /// <paramref name="absoluteStartIndexInStrippedText"/> in the stripped text: each run at its own
+    /// [FontScale], [FontSize], [Font], [IsBold], [IsItalic] or [OutlineThickness] font and size, as
+    /// <see cref="DrawStyledLine"/> draws it. Without runs it is
+    /// <see cref="MeasureDrawnString(string, HorizontalMeasurementStyle)"/>. Hit testing places letters with this (#8321).
+    /// </summary>
+    public float MeasureDrawnString(string value, int absoluteStartIndexInStrippedText, HorizontalMeasurementStyle style)
+    {
+        if (InlineVariables.Count == 0)
+        {
+            return MeasureDrawnString(value, style);
+        }
+
+        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, value);
+        if (substrings.Count == 0)
+        {
+            return MeasureDrawnString(value, style);
+        }
+
+        return SumStyledRunWidths(substrings, Font, _oversampleCompensationScale, out _);
     }
 
     /// <summary>
@@ -2066,9 +2164,9 @@ public class Text : IVisible, IRenderableIpso,
             maxWidth = System.Math.Max(lineWidth, maxWidth);
         }
 
-        const int MaxWidthAndHeight = 4096; // change this later?
-        requiredWidth = System.Math.Min((int)(maxWidth +.5f), MaxWidthAndHeight);
-        requiredHeight = System.Math.Min((int)(maxHeight + .5f), MaxWidthAndHeight);
+        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
+        requiredWidth = (int)(maxWidth + .5f);
+        requiredHeight = (int)(maxHeight + .5f);
         //if (requiredWidth != 0 && mOutlineThickness != 0)
         //{
         //    requiredWidth += mOutlineThickness * 2;

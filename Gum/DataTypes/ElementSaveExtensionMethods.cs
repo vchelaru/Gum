@@ -9,21 +9,46 @@ namespace Gum.DataTypes
 {
     public class VariableSaveSorter : IComparer<VariableSave>
     {
+        private List<VariableSave> _listOrderToMatch = new List<VariableSave>();
+        private Dictionary<string, int> _firstIndexByName = new Dictionary<string, int>();
+
+        /// <summary>
+        /// The list whose order is matched. Setting it snapshots name-to-first-index once, so
+        /// later changes to the list (including sorting it in place) do not change the keys.
+        /// </summary>
         public List<VariableSave> ListOrderToMatch
         {
-            get;
-            set;
-        } = new List<VariableSave>();
+            get => _listOrderToMatch;
+            set
+            {
+                _listOrderToMatch = value;
+                _firstIndexByName = new Dictionary<string, int>();
+                for (int i = 0; i < value.Count; i++)
+                {
+                    _firstIndexByName.TryAdd(value[i].Name, i);
+                }
+            }
+        }
 
         public int Compare(VariableSave? x, VariableSave? y)
         {
             System.Diagnostics.Debug.Assert(x != null, "x should not be null");
             System.Diagnostics.Debug.Assert(y != null, "y should not be null");
 
-            int indexOfX = IndexOfByName(ListOrderToMatch, x.Name);
-            int indexOfY = IndexOfByName(ListOrderToMatch, y.Name);
+            int indexOfX = _firstIndexByName.TryGetValue(x.Name, out int ix) ? ix : -1;
+            int indexOfY = _firstIndexByName.TryGetValue(y.Name, out int iy) ? iy : -1;
 
             return indexOfX.CompareTo(indexOfY);
+        }
+
+        /// <summary>
+        /// Sorts <paramref name="listToSort"/> to match the name order of <paramref name="orderToMatch"/>.
+        /// Sorting a list against itself leaves it unchanged, because the keys are snapshotted
+        /// before the sort starts.
+        /// </summary>
+        public static void SortToMatch(List<VariableSave> listToSort, List<VariableSave> orderToMatch)
+        {
+            listToSort.Sort(new VariableSaveSorter { ListOrderToMatch = orderToMatch });
         }
 
         public static int IndexOfByName(List<VariableSave> list, string name)
@@ -251,11 +276,7 @@ namespace Gum.DataTypes
                     }
                 }
 
-                VariableSaveSorter vss = new VariableSaveSorter();
-                vss.ListOrderToMatch = defaultState.Variables;
-
-
-                elementDefaultState.Variables.Sort(vss);
+                VariableSaveSorter.SortToMatch(elementDefaultState.Variables, defaultState.Variables);
 
 
             }
@@ -322,40 +343,44 @@ namespace Gum.DataTypes
         public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer element, string? categoryName) =>
             GetStateSaveCategoryRecursively(element, categoryName, out IStateContainer? _);
 
-        public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer element, string? categoryName, out IStateContainer? categoryContainer) => 
-            GetStateSaveCategoryRecursively(element, item => item.Name == categoryName, out categoryContainer);
-        
+        public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer element, string? categoryName, out IStateContainer? categoryContainer) =>
+            FindCategoryRecursively(element, categoryName, static (category, name) => category.Name == name, out categoryContainer);
+
         /// <returns>
         /// The first category of this element that meets the given <paramref name="condition"/>.
         /// </returns>
-        public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer stateContainer, Func<StateSaveCategory, bool> condition, 
-            out IStateContainer? foundStateContainer)
+        public static StateSaveCategory? GetStateSaveCategoryRecursively(this IStateContainer stateContainer, Func<StateSaveCategory, bool> condition,
+            out IStateContainer? foundStateContainer) =>
+            FindCategoryRecursively(stateContainer, condition, static (category, match) => match(category), out foundStateContainer);
+
+        // Deeper than any real inheritance chain; a BaseType cycle (A : B, B : A) ends here instead of looping forever.
+        private const int MaxBaseTypeDepth = 256;
+
+        // The match takes its argument separately so the string overload, which IsState calls for every variable of a
+        // state applied at run time, passes a static lambda and allocates nothing (#8218).
+        private static StateSaveCategory? FindCategoryRecursively<TArg>(IStateContainer element, TArg arg,
+            Func<StateSaveCategory, TArg, bool> matches, out IStateContainer? categoryContainer)
         {
-            StateSaveCategory? foundCategory = stateContainer.Categories.FirstOrDefault(condition);
-
-            if (foundCategory != null)
+            IStateContainer? current = element;
+            for (int depth = 0; current != null && depth < MaxBaseTypeDepth; depth++)
             {
-                foundStateContainer = stateContainer;
-                return foundCategory;
+                IList<StateSaveCategory> categories = current.Categories;
+                for (int i = 0; i < categories.Count; i++)
+                {
+                    if (matches(categories[i], arg))
+                    {
+                        categoryContainer = current;
+                        return categories[i];
+                    }
+                }
+
+                current = current is ElementSave elementSave && !string.IsNullOrEmpty(elementSave.BaseType)
+                    ? ObjectFinder.Self.GetBaseElement(elementSave)
+                    : null;
             }
 
-            if (stateContainer is ElementSave elementSave && !string.IsNullOrEmpty(elementSave.BaseType))
-            {
-                var baseElement = ObjectFinder.Self.GetBaseElement(elementSave);
-
-                if(baseElement == null)
-                {
-                    foundStateContainer = null;
-                    return null;
-                }
-                else
-                {
-                    return baseElement.GetStateSaveCategoryRecursively(condition, out foundStateContainer);
-                }
-            }
-
-            foundStateContainer = null;
+            categoryContainer = null;
             return null;
-        }        
+        }
     }
 }

@@ -23,8 +23,10 @@ on:
     branches: [main, 'release/**']
     paths-ignore: ['docs/**', '**/*.md', '.gitbook/**']
   pull_request:
-  # The nightly run covers the Avalonia head on macOS, which pull requests skip to save runner
-  # time (see Build-Avalonia-Head). Every other job skips the schedule event.
+  # The nightly run covers what pull requests skip to save runner time: the Avalonia head on
+  # macOS (see Build-Avalonia-Head) and the macOS Build-and-Test leg, which never runs on a PR
+  # (#8164). A failed nightly macOS leg files an issue (Report-macOS-Nightly). The other jobs skip
+  # the schedule event.
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -50,7 +52,7 @@ jobs:
   Changes:
     runs-on: ubuntu-latest
     outputs:
-      non-docs: ${{ github.event_name != 'pull_request' || steps.filter.outputs.non-docs == 'true' }}
+      non-docs: ${{ github.event_name != 'pull_request' || (steps.filter.outputs.non-docs || steps.filter-retry.outputs.non-docs) == 'true' }}
       scope: ${{ steps.scope.outputs.scope }}
       avalonia: ${{ steps.jobpaths.outputs.avalonia }}
       aot: ${{ steps.jobpaths.outputs.aot }}
@@ -72,6 +74,7 @@ jobs:
           filters: |
             mesa:
               - '**/*.slang'
+              - '**/*.sksl'
               - '**/*.fx'
               - 'Gum/Content/**'
               - 'Runtimes/**'
@@ -92,6 +95,7 @@ jobs:
               - 'Tests/Gum.Cli.Tests/**'
               - 'Tests/RaylibGum.Tests/**'
               - 'Tests/BrutalGum.OGL.Tests/**'
+              - 'Tests/BrutalGum.Vulkan.Tests/**'
               - 'Tests/SkiaHost.TestsCommon/**'
               - 'Tests/Gum.ProjectServices.*.Tests/**'
               - 'Tests/Gum.Automation/**'
@@ -134,9 +138,41 @@ jobs:
           echo "Scope: $scope"
           echo "### Scope: $scope" >> "$GITHUB_STEP_SUMMARY"
 
+      # Retried once, only when GitHub's PR-files API answered "diff temporarily unavailable"
+      # (code not_available, read from this job's error annotations). Any other failure fails the job.
       - name: Detect docs-only PR
         if: github.event_name == 'pull_request'
         id: filter
+        continue-on-error: true
+        uses: dorny/paths-filter@v3
+        with:
+          predicate-quantifier: every
+          filters: |
+            non-docs:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!.gitbook/**'
+
+      - name: Check the docs-only filter failed with GitHub's not_available error
+        if: github.event_name == 'pull_request' && steps.filter.outcome == 'failure'
+        id: filter-unavailable
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 20
+          job_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --jq '.jobs[] | select(.name == "Changes") | .id')"
+          if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job_id/annotations" --jq '.[].message' | grep -q '"code":"not_available"'; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Detect docs-only PR failed with something other than GitHub's not_available error; not retrying."
+            exit 1
+          fi
+
+      - name: Detect docs-only PR (retry)
+        if: github.event_name == 'pull_request' && steps.filter-unavailable.outputs.retry == 'true'
+        id: filter-retry
         uses: dorny/paths-filter@v3
         with:
           predicate-quantifier: every
@@ -243,7 +279,7 @@ jobs:
   # Linux leg also runs the Xvfb head and device tests. Windows and macOS get their coverage from
   # the nightly run and workflow_dispatch, which run all three, so a Windows- or macOS-only break
   # shows up within a day. The shared logic (Gum.Presentation.Tests, Gum.ProjectServices.Tests)
-  # still runs on Windows and macOS in Build-and-Test on every PR.
+  # still runs on Windows in Build-and-Test on every PR, and on macOS in the nightly run.
   Build-Avalonia-Head:
     needs: Changes
     if: github.event_name != 'push' && needs.Changes.outputs.non-docs == 'true' && (needs.Changes.outputs.scope != 'fast' || needs.Changes.outputs.avalonia == 'true')
@@ -252,6 +288,8 @@ jobs:
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["windows-latest","macos-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
+    # Final net; slowest normal run is about 16 minutes.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -272,7 +310,10 @@ jobs:
       # splits the classes across 3 concurrent processes to use the runner's other cores.
       - name: Gum.Avalonia.Tests (headless, 3 concurrent processes)
         shell: bash
-        run: bash .github/scripts/test-sharded.sh Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj 3 avalonia-head --blame
+        # A hang here once ran past an hour with no log; the step takes about 10 minutes, so fail fast and
+        # leave a dump of the stuck test host for the 'Upload hang dumps' step.
+        timeout-minutes: 25
+        run: bash .github/scripts/test-sharded.sh Tests/Gum.Avalonia.Tests/Gum.Avalonia.Tests.csproj 3 avalonia-head --blame --blame-hang-timeout 8m --blame-hang-dump-type mini
       # The full-startup layer (phase 100): the real head executable on a fixture project, plus the
       # KNI device tests and the canvas end-to-end scenarios. Only Linux has a cheap virtual display
       # plus software GL on the runner (Xvfb + Mesa llvmpipe), so it is the one OS where CI proves
@@ -292,11 +333,13 @@ jobs:
       # Windows already runs it in Build-and-Test, so it is not repeated here.
       - name: Gum.Presentation.Tests (shared logic on every OS)
         if: runner.os != 'Windows'
+        timeout-minutes: 15
         run: dotnet test Tests/Gum.Presentation.Tests/Gum.Presentation.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults" --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none
       # Save byte-parity (ProjectSaveParityTests) must hold on every OS; Windows runs it in the main
       # test job, so only macOS and Linux run it here.
       - name: Gum.ProjectServices.Tests (save parity on every OS)
         if: runner.os != 'Windows'
+        timeout-minutes: 15
         run: dotnet test Tests/Gum.ProjectServices.Tests/Gum.ProjectServices.Tests.csproj --configuration Release --logger "trx" --results-directory "TestResults"
       # Slowest classes and tests in the job summary, so this job's minutes can be explained from the
       # run page alone (#6092).
@@ -313,6 +356,10 @@ jobs:
           path: "TestResults/*.trx"
           reporter: dotnet-trx
           fail-on-error: true
+      - name: Show test processes (Linux)
+        if: failure() && runner.os == 'Linux'
+        continue-on-error: true
+        run: ps aux | grep -E 'dotnet|testhost|vstest' | grep -v grep || true
       - name: Upload hang dumps
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -321,6 +368,8 @@ jobs:
           path: |
             TestResults/**/*.dmp
             TestResults/**/Sequence_*.xml
+            TestResults/shard-*.log
+            TestResults/*.trx
           if-no-files-found: ignore
 
   # End-to-end Native AOT smoke test for issue #4105: RegisterRuntimeTypesThroughReflection walked
@@ -344,6 +393,8 @@ jobs:
     needs: Changes
     if: github.event_name != 'push' && github.event_name != 'schedule' && needs.Changes.outputs.non-docs == 'true' && (needs.Changes.outputs.scope != 'fast' || needs.Changes.outputs.aot == 'true')
     runs-on: windows-latest
+    # Final net; slowest normal run is about 3 minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -370,6 +421,7 @@ jobs:
           dest-dirs: Tests/NativeAotSmoke.Harness/bin/Release/net8.0/win-x64/publish
 
       - name: Run harness (exit code is the assertion)
+        timeout-minutes: 10
         env:
           GALLIUM_DRIVER: llvmpipe
         run: |
@@ -385,17 +437,19 @@ jobs:
   # instead of adding to its critical path.
   #
   # None of the CodeGen_* projects reference FnaGum, so this job skips
-  # submodule init entirely. It also installs no workloads: the windows-latest image already
-  # has maui-windows, which is all the Windows-only Maui harness needs (MauiWindowsOnly drops
-  # that project's Android head, the only reason it wanted the full maui workload). Installing
-  # or restoring a cached `maui` set cost 3-5 minutes and added nothing (#6092). It uses the
-  # image's .NET SDK for the same reason: global.json only needs 10.0.100 or newer.
+  # submodule init entirely. It also installs no workloads: GeneratedCodeOnly builds the Maui
+  # harness as a plain net9.0 library of just its generated code, which needs no MAUI workload.
+  # Installing or restoring a cached `maui` set cost 3-5 minutes (#6092), and relying on the
+  # image's preinstalled maui-windows broke when the image moved it to the SDK 11 band. It uses
+  # the image's .NET SDK for the same reason: global.json only needs 10.0.100 or newer.
   #
   # The job does nothing on a push to main (it used to seed a workload cache).
   Build-Generated-Code:
     needs: Changes
     if: github.event_name != 'schedule' && github.event_name != 'push' && needs.Changes.outputs.non-docs == 'true' && (needs.Changes.outputs.scope != 'fast' || needs.Changes.outputs.gencode == 'true')
     runs-on: windows-latest
+    # Final net; slowest normal run is about 5.6 minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -435,14 +489,14 @@ jobs:
           }
 
       # One restore and one parallel build over all seven harnesses (Tests/CodeGen_Harnesses.slnx)
-      # so the shared runtime projects build once. MauiWindowsOnly is a global property that
-      # only CodeGen_Maui_FullCodegen reads: it keeps that project to its Windows TFM. (A
+      # so the shared runtime projects build once. GeneratedCodeOnly is a global property that
+      # only CodeGen_Maui_FullCodegen reads: it compiles just that project's generated code. (A
       # -p:TargetFrameworks override would reach GumCommon and break the reference chain.)
       - name: Build Generated Code Projects
         run: |
-          dotnet restore "Tests/CodeGen_Harnesses.slnx" --verbosity quiet -p:MauiWindowsOnly=true
+          dotnet restore "Tests/CodeGen_Harnesses.slnx" --verbosity quiet -p:GeneratedCodeOnly=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet build "Tests/CodeGen_Harnesses.slnx" --configuration Debug --no-restore -m --verbosity quiet -p:WarningLevel=0 -p:MauiWindowsOnly=true
+          dotnet build "Tests/CodeGen_Harnesses.slnx" --configuration Debug --no-restore -m --verbosity quiet -p:WarningLevel=0 -p:GeneratedCodeOnly=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # Every bundled Forms theme, created and generated through gumcli (new --theme, codegen)
@@ -454,6 +508,12 @@ jobs:
       # KNI Skia has no output library of its own; its projects generate with Gum Forms like every runtime.
       - name: Build Theme Projects (KNI Skia)
         run: pwsh Tools/build-theme-projects.ps1 -Cli "Tools/Gum.Cli/bin/Release/net10.0/GumCli.exe" -Platform kniskia
+
+      # Every `gumcli new --platform` host, as a user gets it (Standard theme, default code settings), so a
+      # platform template that does not compile fails the PR that broke it (#8136). Source-linked: main's
+      # templates target this checkout's runtimes, not the last release on NuGet.
+      - name: Build gumcli new Platform Projects
+        run: pwsh Tools/build-theme-projects.ps1 -Cli "Tools/Gum.Cli/bin/Release/net10.0/GumCli.exe" -Theme Standard -Platform monogame,kni,kniskia,raylib,stride,silknet,brutal -DefaultCodegenSettings
 
   # Saves the Windows NuGet package cache on pushes to main (#6282). PR runs only restore it, so a PR
   # never pays the save. Separate from Build-and-Test so the push-to-main run's Windows leg stays a no-op
@@ -485,19 +545,35 @@ jobs:
 
   # The required contexts are `Build-and-Test (windows-latest)` and `Build-and-Test (macos-15)`, so the
   # name is pinned here and the legs always run; a leg with nothing to do (docs-only PR, the Windows
-  # leg on a push to main, the macOS leg in fast scope) runs on ubuntu-latest and goes green in seconds
-  # instead of waiting for a Windows or macOS runner (#6282). A leg is only sent to ubuntu on an explicit
-  # `false`/`fast` from Changes, so a failed Changes job can never turn real work into a no-op. The
-  # steps below are gated on `steps.plan.outputs.active`, never on runner.os alone.
+  # leg on a push to main or the nightly run, the macOS leg on every PR) runs on ubuntu-latest and goes
+  # green in seconds instead of waiting for a Windows or macOS runner (#6282). macOS runs only on push,
+  # the nightly run and workflow_dispatch (#8164): hosted macOS runners took 15-30 minutes to acquire,
+  # holding up PRs. A Windows leg is only sent to ubuntu on an explicit `false`/`fast` from Changes, so a
+  # failed Changes job can never turn real work into a no-op. The steps below are gated on
+  # `steps.plan.outputs.active`, never on runner.os alone.
   Build-and-Test:
     needs: Changes
-    if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    name: Build-and-Test (${{ matrix.os }})
+    if: ${{ !cancelled() }}
+    name: Build-and-Test (${{ matrix.leg }})
     strategy:
+      # A red leg must not cancel the others: macOS results are lost whenever Windows fails (#8169).
+      fail-fast: false
       matrix:
-      # We used to have ubuntu-latest here, but it can't build iOS, and it's easier to just use macos
-        os: [windows-latest, macos-15]
-    runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (github.event_name == 'push' && matrix.os == 'windows-latest') || (github.event_name == 'pull_request' && needs.Changes.outputs.scope == 'fast' && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
+      # We used to have ubuntu-latest here, but it can't build iOS, and it's easier to just use macos.
+      # Windows has two legs (#8169): the headless test stream, and the Mesa streams on a second runner,
+      # because the three streams together saturate one 4-core runner. The `leg` values keep the
+      # required check names Build-and-Test (windows-latest) and (macos-15).
+        include:
+          - os: windows-latest
+            leg: windows-latest
+          - os: windows-latest
+            leg: windows-latest-mesa
+            mesa: true
+          - os: macos-15
+            leg: macos-15
+    runs-on: ${{ ((github.event_name == 'pull_request' && needs.Changes.outputs.non-docs == 'false') || (matrix.mesa && needs.Changes.outputs.scope == 'fast') || ((github.event_name == 'push' || github.event_name == 'schedule') && matrix.os == 'windows-latest') || (github.event_name == 'pull_request' && matrix.os == 'macos-15')) && 'ubuntu-latest' || matrix.os }}
+    # Final net; slowest normal run is about 19.5 minutes.
+    timeout-minutes: 60
     steps:
       # actions/checkout's `submodules: recursive` does shallow (--depth=1)
       # submodule fetches, which fail outright whenever a nested submodule pins a
@@ -515,9 +591,9 @@ jobs:
       # event logic. A docs-only PR does nothing (the Changes job's non-docs output; required contexts
       # must always report, so the trigger stays unfiltered and the steps skip instead); a push to main
       # only seeds the macOS workload cache (Windows installs no workloads, so its leg is a no-op on
-      # push); in fast scope the macOS leg is a no-op and the Windows leg runs only the headless test
-      # stream. A failed Changes job fails the leg: its outputs would otherwise read as docs-only and
-      # turn real work into a green no-op.
+      # push); the nightly run is macOS only; on a PR the macOS leg is always a no-op (#8164), and in
+      # fast scope the Windows leg runs only the headless test stream. A failed Changes job fails the
+      # leg: its outputs would otherwise read as docs-only and turn real work into a green no-op.
       - name: Plan
         id: plan
         shell: bash
@@ -527,6 +603,7 @@ jobs:
           NON_DOCS: ${{ needs.Changes.outputs.non-docs }}
           SCOPE: ${{ needs.Changes.outputs.scope }}
           MATRIX_OS: ${{ matrix.os }}
+          MESA_LEG: ${{ matrix.mesa && 'true' || 'false' }}
         run: |
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "::error::The Changes job ended '$CHANGES_RESULT', so this leg cannot tell what the PR touches."
@@ -534,8 +611,12 @@ jobs:
           fi
           active=true
           if [ "$EVENT" = "pull_request" ] && [ "$NON_DOCS" != "true" ]; then active=false; fi
-          if [ "$EVENT" = "push" ] && [ "$MATRIX_OS" != "macos-15" ]; then active=false; fi
-          if [ "$EVENT" = "pull_request" ] && [ "$SCOPE" = "fast" ] && [ "$MATRIX_OS" = "macos-15" ]; then active=false; fi
+          if { [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ]; } && [ "$MATRIX_OS" != "macos-15" ]; then active=false; fi
+          if [ "$EVENT" = "pull_request" ] && [ "$MATRIX_OS" = "macos-15" ]; then
+            active=false
+            echo "macOS leg skipped: pull requests never run it; the nightly run does (#8164)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$SCOPE" = "fast" ] && [ "$MESA_LEG" = "true" ]; then active=false; fi
           echo "active=$active" >> "$GITHUB_OUTPUT"
 
       # Cache the submodule object stores (.git/modules) + working trees, keyed on
@@ -594,7 +675,11 @@ jobs:
           WORKLOADS: wasm-tools ios android maui
         run: |
           echo "workloads=$WORKLOADS" >> "$GITHUB_OUTPUT"
-          echo "key=workloads-${RUNNER_OS}-$(dotnet --version)-${WORKLOADS// /-}-${{ hashFiles('.github/scripts/install-workloads.sh') }}" >> "$GITHUB_OUTPUT"
+          # Keyed on the feature band (10.0.404 -> 10.0.400), not the patch: the hosted image rolls the SDK
+          # patch across runners over days, and an exact-version key missed on every runner that differed
+          # from the one main seeded, costing ~260-310 s of install per run (#8169).
+          band="$(dotnet --version | sed -E 's/^([0-9]+\.[0-9]+\.)([0-9])[0-9]{2}.*/\1\200/')"
+          echo "key=workloads-${RUNNER_OS}-${band}-${WORKLOADS// /-}-${{ hashFiles('.github/scripts/install-workloads.sh') }}" >> "$GITHUB_OUTPUT"
 
       - name: Cache .NET workloads (main only)
         id: cache-workloads
@@ -657,7 +742,7 @@ jobs:
       # macOS only: it has the iOS toolchain, so one leg builds every TFM. Windows used to build
       # AllLibraries too, behind a ~200 s workload restore and a ~257 s build, only to run the tests;
       # it now builds just the projects it tests (next step), with no workloads and no submodules
-      # (#6092). The Windows-only TFM (SkiaGum.Maui's net9.0-windows) is built by Build-Generated-Code.
+      # (#6092).
       # timeout-minutes (#6673): one run sat here for 44 minutes with no output and no retrievable log.
       # The last 17 macOS runs took 82-153 s, so 15 minutes fails a hang fast with room for a cold cache.
       # The file logger writes as it goes, so the diagnostics step below can tail it after a timeout.
@@ -748,8 +833,8 @@ jobs:
       # MonoGame integration harnesses, etc. So we maintain an explicit list.
       #
       # When you add a new test project, decide which bucket it belongs to and
-      # update both this list and the comments below. The macOS steps below run the list
-      # one after another; Windows runs it from .github/scripts/windows-test-groups.txt (add the
+      # update both this list and the comments below. macOS runs it from
+      # .github/scripts/macos-test-groups.txt and Windows from .github/scripts/windows-test-groups.txt (add the
       # project there too, plus Tests/CiTestProjects.slnf; the script fails fast if they differ).
       #
       # Bucket A suites BLOCK the merge — a red test fails the job (no
@@ -861,97 +946,17 @@ jobs:
       # commits with nothing to catch it.
       # ---------------------------------------------------------------------
 
-      # continue-on-error was removed from the Bucket-A suites below (#3233): a red
-      # test now fails the job and blocks the merge. Note the trade-off — the first
-      # failing suite short-circuits the suites listed after it; the "Publish Test
-      # Results" step runs with always() so whatever trx were produced are still
-      # reported.
-      - name: MonoGameGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "MonoGameGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.Bundle.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.Bundle.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.ProjectServices.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.ProjectServices.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.ImageDiff.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.ImageDiff.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.Presentation.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.Presentation.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.AssemblyNameGuard.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.AssemblyNameGuard.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.RepoHygiene.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.RepoHygiene.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      - name: Gum.Analyzers.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.Analyzers.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # SkiaGum.Tests renders into an in-memory CPU raster SKSurface (no GPU / window /
-      # GL), so it runs headless on CI like the suites above and blocks on failure. It
-      # was previously excluded by mistake — the old comment claimed it needed window
-      # plumbing, which is not true of these tests. #3233
-      - name: SkiaGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/SkiaGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # Runs the netstandard2.1 builds of GumCommon and SkiaGum (what Unity loads), so their
-      # netstandard2.1-only branches execute. Headless like SkiaGum.Tests. #5508
-      - name: Gum.NetStandard.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.NetStandard.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # SilkNetGum.Tests is the Gum.SilkNet runtime (SkiaGum renderer + Silk.NET.Input host).
-      # Like SkiaGum.Tests it renders into an in-memory CPU raster SKSurface and mocks input —
-      # no GPU / window / GL — so it runs headless and blocks on failure. #3605
-      - name: SilkNetGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/SilkNetGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # KniSkiaGum.Tests is the KNI desktop runtime (SkiaGum renderer + KNI input host). No KNI platform
-      # package or window: it renders into a CPU raster SKSurface and feeds mouse, keyboard and gamepad
-      # state through test seams, so it runs headless.
-      - name: KniSkiaGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/KniSkiaGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # UnityGum.Tests is the Unity runtime (SkiaGum renderer + host-pushed input). No Unity needed:
-      # the runtime references no Unity assembly, and the tests draw into a CPU raster SKSurface. #5506
-      - name: UnityGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/UnityGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # StrideGum.Tests is the Gum.Stride runtime (SkiaGum renderer + Stride.Input host). It tests the
-      # net10.0 build: Gum logic against an in-memory test canvas (Stride itself renders on the GPU
-      # only), backend selection and mocked Stride input, no GPU device, so it runs headless.
-      - name: StrideGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/StrideGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # BrutalGum.OGL.Tests is the Gum.Brutal.OGL runtime (SkiaGum renderer + BRUTAL GLFW input host). Gum logic
-      # against an in-memory test canvas and a fake window, so it runs headless. Its GL compositing tests skip here (no GL
-      # driver); the Windows Mesa stream (mesa-2) runs them for real with GUM_REQUIRE_GL=1.
-      - name: BrutalGum.OGL.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/BrutalGum.OGL.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-      # SkiaGum-backed SVG export service (gumcli svg / tool File ▸ Export). Drives
-      # SkiaGumSvgExportService end-to-end via SKSvgCanvas — CPU-only, fully headless
-      # like SkiaGum.Tests above, so it blocks on failure too. #3259
-      - name: Gum.ProjectServices.SkiaGum.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        run: dotnet test "Tests/Gum.ProjectServices.SkiaGum.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
+      # macOS runs its test projects as three concurrent streams on the one runner (#8169), with the same
+      # script as Windows; the project-to-stream list is .github/scripts/macos-test-groups.txt. Every
+      # project there runs its tests one at a time (xUnit parallelization off), so one-after-another used
+      # one of the runner's 3 vCPUs. A failing project fails the step after every stream has finished,
+      # and each project still writes its own trx for Publish Test Results. The runner has no `timeout`
+      # command, so this step's timeout-minutes is the hang guard.
+      - name: Test projects (macOS, concurrent streams)
+        if: runner.os == 'macOS' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        timeout-minutes: 30
+        shell: bash
+        run: bash .github/scripts/test-concurrent.sh .github/scripts/macos-test-groups.txt -
 
       # --- RaylibGum.Tests via Mesa llvmpipe software GL (Windows, #3250) ---------
       # raylib's InitWindow needs an OpenGL 3.3 context the GPU-less runners lack.
@@ -972,7 +977,7 @@ jobs:
       # trx now lands in the shared TestResults dir so the "Publish Test Results"
       # reporter gates on it like every other suite.
       - name: "Install Mesa llvmpipe (Windows, #3250)"
-        if: runner.os == 'Windows' && steps.plan.outputs.active == 'true' && needs.Changes.outputs.scope != 'fast'
+        if: runner.os == 'Windows' && steps.plan.outputs.active == 'true' && matrix.mesa
         uses: ./.github/actions/install-mesa-llvmpipe
         with:
           dest-dirs: |
@@ -986,43 +991,56 @@ jobs:
             Tests/GumShadowDusk.Tests.KniDesktopGL/bin/Release/net8.0
             Tests/SkiaGum.GpuTests/bin/Release/net8.0
 
-      # Moved here (after Mesa is installed) because ScreenshotCommandTests and
-      # DiffScreenshotsCommandTests exercise `gumcli screenshot --backend raylib` and
-      # `gumcli diff-screenshots` (#4174), which need the same software-GL override as RaylibGum.Tests
-      # below (diff-screenshots also renders via MonoGame — same Mesa DLLs cover both). Runs on both
-      # OSes (no runner.os gate) like before this move — only the raylib-touching tests self-skip on
-      # non-Windows (see their own comments).
-      - name: Gum.Cli.Tests
-        if: runner.os != 'Windows' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
-        env:
-          GALLIUM_DRIVER: llvmpipe   # only consulted by the raylib-touching tests, themselves
-                                     # Windows-only; harmless no-op elsewhere
-        run: dotnet test "Tests/Gum.Cli.Tests" --configuration Release --no-build --logger "trx" --results-directory "TestResults"
-
-
+      # The same Mesa archive ships lavapipe (vulkan_lvp.dll + lvp_icd.x86_64.json), Mesa's software Vulkan driver, for
+      # BrutalGum.Vulkan.Tests (#8440); the runner image has the Vulkan loader. The runner is elevated, and an elevated
+      # process's loader ignores VK_DRIVER_FILES and VK_ICD_FILENAMES, so the ICD is registered where the loader looks.
+      - name: Register lavapipe as a Vulkan driver (Windows, #8440)
+        if: runner.os == 'Windows' && steps.plan.outputs.active == 'true' && matrix.mesa
+        shell: pwsh
+        run: |
+          $icd = Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP "mesa") -Recurse -Filter lvp_icd.x86_64.json |
+                 Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $icd) { Write-Error "lvp_icd.x86_64.json not found in the Mesa archive"; exit 1 }
+          if (-not (Test-Path "$env:WINDIR\System32\vulkan-1.dll")) { Write-Error "no Vulkan loader (vulkan-1.dll) on the runner"; exit 1 }
+          $key = "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name $icd.FullName -Value 0 -PropertyType DWord -Force | Out-Null
+          Write-Host "Registered lavapipe ICD $($icd.FullName)"
 
       # Windows runs the test projects as concurrent streams (#6282): the headless projects in one, the
       # Mesa llvmpipe ones in two more, each project still its own `dotnet test` with its own trx. The
       # project-to-stream list is .github/scripts/windows-test-groups.txt, and the script fails fast
       # unless it matches Tests/CiTestProjects.slnf exactly. Only the Mesa streams get GALLIUM_DRIVER.
       # Fast scope (the `fast-ci` label) keeps compiling every test project but runs only the headless
-      # stream, skipping Mesa. macOS keeps the one-after-another steps above (it has no Mesa and runs the headless list only).
+      # stream, skipping Mesa. macOS runs its own list (no Mesa projects) in the step above.
       - name: Test projects (Windows, concurrent streams)
         if: runner.os == 'Windows' && steps.plan.outputs.active == 'true'
         timeout-minutes: 25
         shell: bash
         env:
-          # Fast scope runs only the headless stream; the Mesa streams need the Mesa install above.
-          STREAMS: ${{ needs.Changes.outputs.scope == 'fast' && 'headless' || '' }}
-          # ...split three ways, because the Mesa streams are not there to share the four cores.
-          SPLIT: ${{ needs.Changes.outputs.scope == 'fast' && 'headless=3' || '' }}
+          # The Mesa leg runs the two Mesa streams; the other Windows leg runs the headless stream, split
+          # three ways because the Mesa streams are on their own runner (#8169). Fast scope skips the Mesa leg.
+          STREAMS: ${{ matrix.mesa && 'mesa-1 mesa-2' || 'headless' }}
+          SPLIT: ${{ !matrix.mesa && 'headless=3' || '' }}
+          # #8190: allocation tests append the runtime events inside an allocating call to their failure output.
+          GUM_ALLOCATION_EVENTS: "1"
         run: bash .github/scripts/test-concurrent.sh
+
+      # Minidumps of test processes that crashed in native code, written by test-concurrent.sh (#8590). Open one in
+      # WinDbg or Visual Studio to see the crashing thread's native frames.
+      - name: Upload crash dumps
+        if: failure() && steps.plan.outputs.active == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dumps-${{ matrix.leg }}
+          path: TestResults/crash-dumps/*.dmp
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Slowest classes and tests in the job summary, so a slow suite can be explained from the run
       # page alone (#6092).
-      # Skipped on PR runs to save its few seconds; push and nightly runs keep it (#6282).
       - name: Slowest tests
-        if: always() && github.event_name != 'pull_request' && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
+        if: always() && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
         continue-on-error: true
         shell: pwsh
         run: ./.github/scripts/trx-slowest.ps1 -ResultsDirectory TestResults
@@ -1031,7 +1049,7 @@ jobs:
         if: always() && steps.plan.outputs.active == 'true' && (github.event_name != 'push' || steps.cache-workloads.outputs.cache-hit != 'true')
         uses: dorny/test-reporter@v2
         with:
-          name: Tests ${{ matrix.os }}
+          name: Tests ${{ matrix.leg }}
           path: "TestResults/*.trx"
           reporter: dotnet-trx
           fail-on-error: true
@@ -1070,3 +1088,22 @@ jobs:
 
           echo "Running harness from inside the .app bundle (its exit code is the assertion)..."
           "$APP/Contents/MacOS/MacOSBundle.Harness"
+
+  # Pull requests never run the macOS leg (#8164), so a nightly macOS failure files an issue labeled
+  # `macos-nightly`, or comments on the open one, for the maintainer to see the next morning.
+  Report-macOS-Nightly:
+    needs: Build-and-Test
+    if: ${{ always() && github.event_name == 'schedule' && needs.Build-and-Test.result != 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: File or update the macos-nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/report-macos-nightly-failure.sh

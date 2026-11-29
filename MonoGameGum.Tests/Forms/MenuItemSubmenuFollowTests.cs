@@ -287,8 +287,10 @@ public class MenuItemSubmenuFollowTests : BaseTestClass
         (ContainerRuntime container, MenuItem file) = CreateMenu();
         file.IsSelected = true;
         MenuItem recent = OpenRecent(file);
-        // Placing a popup sets its position, which lays it out; a popup already on top is no longer
-        // taken out of the popup root and added back (#6762), so layouts are what show a placement.
+        // Placing a popup moves it without a layout, and a popup already on top is no longer taken out
+        // of the popup root and added back (#6762), so its position changes are what show a placement.
+        int moves = 0;
+        PopupOf(recent).PositionChanged += (_, _) => moves++;
         int before = GraphicalUiElement.UpdateLayoutCallCount;
 
         Tick();
@@ -296,18 +298,20 @@ public class MenuItemSubmenuFollowTests : BaseTestClass
         Tick();
 
         (GraphicalUiElement.UpdateLayoutCallCount - before).ShouldBe(0);
+        moves.ShouldBe(0);
 
         container.X += 25;
         container.UpdateLayout();
-        before = GraphicalUiElement.UpdateLayoutCallCount;
         Tick();
-        (GraphicalUiElement.UpdateLayoutCallCount - before).ShouldBeGreaterThan(0);
+        moves.ShouldBeGreaterThan(0);
+        moves = 0;
         before = GraphicalUiElement.UpdateLayoutCallCount;
 
         Tick();
         Tick();
 
         (GraphicalUiElement.UpdateLayoutCallCount - before).ShouldBe(0);
+        moves.ShouldBe(0);
         ShouldBeBeside(recent);
     }
 

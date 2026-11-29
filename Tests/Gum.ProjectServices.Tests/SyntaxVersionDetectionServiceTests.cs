@@ -64,6 +64,24 @@ public class SyntaxVersionDetectionServiceTests : IDisposable
     }
 
     [Fact]
+    public void Detect_SameFallbackRepeated_LogsItEachTime()
+    {
+        // The tool shares one service across projects and the settings panel, so the service itself
+        // must not swallow repeats; gumcli codegen dedupes per run instead.
+        CodeOutputProjectSettings settings = new CodeOutputProjectSettings
+        {
+            SyntaxVersion = "*",
+            CodeProjectRoot = "./"
+        };
+
+        _sut.Detect(settings, _tempDirectory);
+        SyntaxVersionResult second = _sut.Detect(settings, _tempDirectory);
+
+        second.Source.ShouldBe(SyntaxVersionSource.Fallback);
+        _logger.OutputMessages.Count(message => message.Contains("Falling back")).ShouldBe(2);
+    }
+
+    [Fact]
     public void Detect_NoCsprojInDirectory_ReturnsFallback()
     {
         CodeOutputProjectSettings settings = new CodeOutputProjectSettings
@@ -773,13 +791,13 @@ $@"<Project Sdk=""Microsoft.NET.Sdk"">
     // moves one makes that output stale (CI's Codegen Drift Check): rerun
     // Tests/GenerateAllCodeGenProjects.bat, commit the diff, then update the pin here.
     [Theory]
-    [InlineData("CodeGen_Maui_FullCodegen/Content/GumProject", 7)]
-    [InlineData("CodeGen_MonoGame_ByReference/Content/GumProject", 7)]
-    [InlineData("CodeGen_MonoGameForms_ByReference/Content/GumProject", 7)]
-    [InlineData("CodeGen_MonoGameForms_Localization_ByReference/Content/GumProject", 7)]
-    [InlineData("CodeGen_MonoGameForms_FullCodegen/Content", 7)]
-    [InlineData("CodeGen_Raylib_ByReference/Content/GumProject", 7)]
-    [InlineData("CodeGen_Skia_ByReference/Content/GumProject", 7)]
+    [InlineData("CodeGen_Maui_FullCodegen/Content/GumProject", 8)]
+    [InlineData("CodeGen_MonoGame_ByReference/Content/GumProject", 8)]
+    [InlineData("CodeGen_MonoGameForms_ByReference/Content/GumProject", 8)]
+    [InlineData("CodeGen_MonoGameForms_Localization_ByReference/Content/GumProject", 8)]
+    [InlineData("CodeGen_MonoGameForms_FullCodegen/Content", 8)]
+    [InlineData("CodeGen_Raylib_ByReference/Content/GumProject", 8)]
+    [InlineData("CodeGen_Skia_ByReference/Content/GumProject", 8)]
     public void Detect_CodeGenHarnessProject_MatchesTheVersionItsOutputWasGeneratedAt(string gumProjectRelativePath, int expectedVersion)
     {
         string gumProjectDir = Path.Combine(FindRepoRoot(), "Tests", gumProjectRelativePath);

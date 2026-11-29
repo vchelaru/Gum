@@ -150,6 +150,10 @@ public partial class GumService : IGumService
     // explicit implementation. An implicit internal property compiles but the interface keeps its default (null).
     GumContext? IGumService.Context => _context;
 
+    private readonly Gum.Input.InputBlocker _inputBlocker = new();
+
+    Gum.Input.InputBlocker? IGumService.InputBlocker => _inputBlocker;
+
     /// <inheritdoc/>
     public INativeTextInput? NativeTextInput { get; private set; }
 
@@ -284,11 +288,13 @@ public partial class GumService : IGumService
             if (_root != null)
             {
                 _root.Children.CollectionChanged -= HandleRootChildrenCollectionChanged;
+                _root.PausesBindingsOfRemovedChildren = false;
             }
 
             _root = value;
             _rootOwnedByGumService = false;
             _root.Children.CollectionChanged += HandleRootChildrenCollectionChanged;
+            _root.PausesBindingsOfRemovedChildren = true;
         }
     }
 
@@ -409,7 +415,8 @@ public partial class GumService : IGumService
         _hotReloadManager = new GumHotReloadManager(
             ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
         {
-            LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService
+            LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
+            ReplaceCachedImage = ReplaceCachedTexture
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);
@@ -864,7 +871,11 @@ public partial class GumService : IGumService
 
         DeferredQueue.Clear();
 
+        // This service's input state (its context, or the process statics it adopted).
         InteractiveGue.CurrentInputReceiver = null;
+        InteractiveGue.LastVisualPushed = null;
+        InteractiveGue.ClearNextPushActions();
+        InteractiveGue.ClearNextClickActions();
 
         // Only tear down Root if GumService itself created it. A reassigned Root
         // (see the Root property doc) is the host's own object — clearing its

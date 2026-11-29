@@ -73,8 +73,18 @@ public class StandardElementsManager
 
     Dictionary<string, StateSave>? mDefaults;
 
-    Dictionary<string, StateSave> Defaults => mDefaults ??
-        throw new InvalidOperationException("You must first call Initialize on StandardElementsManager before calling this function");
+    // Every lookup initializes on demand, so a host that never calls Initialize still loads projects.
+    Dictionary<string, StateSave> Defaults
+    {
+        get
+        {
+            if (mDefaults == null)
+            {
+                Initialize();
+            }
+            return mDefaults!;
+        }
+    }
 
     static StandardElementsManager? mSelf;
 
@@ -130,8 +140,8 @@ public class StandardElementsManager
 
     public string DefaultType => "Container";
 
-    /// <summary>The default state of each standard type, or null before <see cref="Initialize"/>.</summary>
-    public Dictionary<string, StateSave>? DefaultStates => mDefaults;
+    /// <summary>The default state of each standard type. Reading it initializes the defaults if needed.</summary>
+    public Dictionary<string, StateSave> DefaultStates => Defaults;
 
     #endregion
 
@@ -261,7 +271,7 @@ public class StandardElementsManager
             AddDimensionsVariables(stateSave, 100, 100, DimensionVariableAction.DefaultToPercentageOfFile);
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "string", Value = "", Name = "SourceFile", IsFile = true, Category = "Source" });
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "string", Value = null, Name = "RenderTargetTextureSource", Category = "Source", MinimumGumxVersion = V3StandardSurfaceVersion,
-                DetailText = "Displays the render target of another Container whose Is Render Target is checked. Takes precedence over SourceFile when set." });
+                DetailText = "Shows another Container's render target. Overrides Source File." });
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = true, Name = "Visible", Category = "States and Visibility" });
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Category = "Animation", Name = "Animate" });
 
@@ -285,13 +295,13 @@ public class StandardElementsManager
 
 
             VariableSave textureWidthScaleVariable = new VariableSave { SetsValue = true, Type = "float", Value = 1.0f, Name = "TextureWidthScale", Category = "Source",
-                DetailText="Multiplies the size of the displayed image. e.g. a value of 2 makes the image show twice as wide"};
+                DetailText="Multiplies the displayed image's width."};
             textureWidthScaleVariable.PropertiesToSetOnDisplayer["LabelDragChangeMultiplier"] = .02m;
             textureWidthScaleVariable.PropertiesToSetOnDisplayer["LabelDragValueRounding"] = .1m;
             stateSave.Variables.Add(textureWidthScaleVariable);
 
             VariableSave textureHeightScaleVariable = new VariableSave { SetsValue = true, Type = "float", Value = 1.0f, Name = "TextureHeightScale", Category = "Source",
-                DetailText = "Multiplies the size of the displayed image. e.g. a value of 2 makes the image show twice as tall"};
+                DetailText = "Multiplies the displayed image's height."};
             textureHeightScaleVariable.PropertiesToSetOnDisplayer["LabelDragChangeMultiplier"] = .02m;
             textureHeightScaleVariable.PropertiesToSetOnDisplayer["LabelDragValueRounding"] = .1m;
             stateSave.Variables.Add(textureHeightScaleVariable);
@@ -345,7 +355,7 @@ public class StandardElementsManager
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "IsRenderTarget", Category = "Rendering" });
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "string", Value = "", Name = "SourceShaderFile", IsFile = true, Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion,
-                DetailText = "A .fx post-process shader applied to this container's contents when it is drawn to the screen." });
+                DetailText = "A .fx shader applied to this container's contents." });
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "string", Value = "", Name = "ShaderParameters", Category = "Rendering",
                 MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion });
@@ -489,10 +499,10 @@ public class StandardElementsManager
             // Issue #3617 — per-corner overrides for CornerRadius, mirroring RectangleRuntime's
             // CustomRadius* runtime properties (null falls back to CornerRadius). The variable grid
             // collapses these 5 into one composite row; see CompositeMemberRegistry.
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusTopLeft", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides the top-left corner's radius. Leave blank to use Corner Radius." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusTopRight", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides the top-right corner's radius. Leave blank to use Corner Radius." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusBottomLeft", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides the bottom-left corner's radius. Leave blank to use Corner Radius." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusBottomRight", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides the bottom-right corner's radius. Leave blank to use Corner Radius." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusTopLeft", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides Corner Radius when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusTopRight", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides Corner Radius when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusBottomLeft", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides Corner Radius when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomRadiusBottomRight", Category = "Rendering", MinimumGumxVersion = V3StandardSurfaceVersion, DetailText = "Overrides Corner Radius when set." });
             // Issue #3009 — Rectangle drives the gradient start from the active body color, so no
             // standalone Color1 (Red1/Green1/Blue1/Alpha1).
             AddGradientVariables(stateSave, includeStartColor: false, minimumGumxVersion: V3StandardSurfaceVersion);
@@ -580,10 +590,10 @@ public class StandardElementsManager
             // Issue #6983 - per-side overrides for BorderScale, mirroring the runtime's
             // CustomBorderScale* properties (null falls back to BorderScale, 0 draws no border on that
             // side). The variable grid collapses BorderScale and these into one linked/unlinked row.
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleLeft", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides the left border's scale. Leave blank to use Border Scale." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleTop", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides the top border's scale. Leave blank to use Border Scale." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleRight", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides the right border's scale. Leave blank to use Border Scale." });
-            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleBottom", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides the bottom border's scale. Leave blank to use Border Scale." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleLeft", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides Border Scale when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleTop", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides Border Scale when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleRight", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides Border Scale when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomBorderScaleBottom", Category = "Dimensions", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.ShaderParametersExpansion, DetailText = "Overrides Border Scale when set." });
 
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "string", Value = "", Name = "SourceFile", IsFile = true, Category = "Source" });
@@ -611,6 +621,13 @@ public class StandardElementsManager
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "int", Value = 0, Name = "TextureHeight", Category = "Source" });
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomFrameTextureCoordinateWidth", Category = "Source" });
+            // Issue #8354 - a source cut per side, mirroring the runtime's CustomFrameTextureCoordinate*
+            // properties (null falls back to CustomFrameTextureCoordinateWidth). The variable grid collapses
+            // the width and these into one linked/unlinked row, like BorderScale.
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomFrameTextureCoordinateLeft", Category = "Source", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.BbCodeTextEffects, DetailText = "Overrides Custom Frame Texture Coordinate Width when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomFrameTextureCoordinateTop", Category = "Source", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.BbCodeTextEffects, DetailText = "Overrides Custom Frame Texture Coordinate Width when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomFrameTextureCoordinateRight", Category = "Source", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.BbCodeTextEffects, DetailText = "Overrides Custom Frame Texture Coordinate Width when set." });
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float?", Value = null, Name = "CustomFrameTextureCoordinateBottom", Category = "Source", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.BbCodeTextEffects, DetailText = "Overrides Custom Frame Texture Coordinate Width when set." });
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "IsTilingMiddleSections", Category = "Source", MinimumGumxVersion = V3StandardSurfaceVersion });
 
@@ -933,37 +950,29 @@ public class StandardElementsManager
         stateSave.Variables.Add(variableSave);
 
         stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "IgnoredByParentSize", Category = "Parent" });
+        stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "IgnoredByParentLayout", Category = "Parent",
+            MinimumGumxVersion = (int)GumProjectSave.GumxVersions.BbCodeTextEffects,
+            DetailText = "Skipped by the parent's stack or grid." });
     }
 
     public Func<string, StateSave?>? CustomGetDefaultState;
 
     public StateSave? TryGetDefaultStateFor(string type, bool throwExceptionOnMissing = true)
     {
-        if(mDefaults == null)
-        {
-            return null;
-        }
         if (string.IsNullOrEmpty(type))
         {
             return null;
         }
-        if (mDefaults.ContainsKey(type))
+        if (Defaults.TryGetValue(type, out StateSave? defaultState))
         {
-            return mDefaults[type];
-
+            return defaultState;
         }
         else
         {
-
-            StateSave? customState = CustomGetDefaultState?.Invoke(type);
-            // Vic says - not sure if this is still used. If so, we need to create a 
-            // CustomGetDefaultState that returns a state as shown below.
-            //#if SKIA
-            //                // In Skia we will assume that any type that comes through has a default state:
-            //                customState = new StateSave();
-            //                AddPositioningVariables(customState, addOriginVariables: true);
-            //                mDefaults[type] = customState;
-            //#endif
+            // A host that loads no plugin (FRB1, a bare runtime) has no default for a plugin-only
+            // standard such as RoundedRectangle, so the project's own .gutx default is used (#8447).
+            StateSave? customState = CustomGetDefaultState?.Invoke(type)
+                ?? ObjectFinder.Self.GetStandardElement(type)?.DefaultState;
 
             if (customState == null && throwExceptionOnMissing)
             {
@@ -986,10 +995,6 @@ public class StandardElementsManager
     /// <returns>The default state, or null if <paramref name="type"/> is unknown and <paramref name="throwExceptionOnMissing"/> is false.</returns>
     public StateSave? GetDefaultStateFor(string type, bool throwExceptionOnMissing = true)
     {
-        if (mDefaults == null)
-        {
-            throw new Exception("You must first call Initialize on StandardElementsManager before calling this function");
-        }
         return TryGetDefaultStateFor(type, throwExceptionOnMissing);
     }
 
@@ -1000,12 +1005,6 @@ public class StandardElementsManager
 
     public void PopulateProjectWithDefaultStandards(GumProjectSave gumProjectSave)
     {
-        if (mDefaults == null)
-        {
-            throw new Exception("You must first call Initialize on this StandardElementsManager");
-        }
-
-
         foreach (string type in SeedableStandardTypes)
         {
             AddStandardElementSaveInstance(gumProjectSave, type);

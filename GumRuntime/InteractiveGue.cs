@@ -39,6 +39,31 @@ public class RoutedEventArgs : EventArgs
     public bool Handled { get; set; }
 }
 
+/// <summary>
+/// One <see cref="RoutedEventArgs"/> per nesting depth, so per-frame raises allocate nothing (#8472) while a
+/// raise made from inside a handler still gets its own args. Every <see cref="Rent"/> is paired with a
+/// <see cref="Return"/> in a finally.
+/// </summary>
+internal static class RoutedEventArgsPool
+{
+    static readonly List<RoutedEventArgs> byDepth = new();
+    static int depth;
+
+    public static RoutedEventArgs Rent()
+    {
+        if (depth == byDepth.Count)
+        {
+            byDepth.Add(new RoutedEventArgs());
+        }
+        RoutedEventArgs args = byDepth[depth];
+        depth++;
+        args.Handled = false;
+        return args;
+    }
+
+    public static void Return() => depth--;
+}
+
 public class InputEventArgs : RoutedEventArgs
 {
     /// <summary>
@@ -89,6 +114,12 @@ public partial class InteractiveGue : GraphicalUiElement
     /// timing-based actions, such as moving a slider on a long press.
     /// </summary>
     public static double CurrentGameTime { get; internal set; }
+
+    /// <summary>
+    /// True while cursor, keyboard and gamepad input is being dispatched, so a control value that changes then
+    /// was changed by the user rather than set from code.
+    /// </summary>
+    internal static bool IsDispatchingInput { get; set; }
 
 
     static InteractiveGue? _processWideLastVisualPushed;
@@ -206,6 +237,40 @@ public partial class InteractiveGue : GraphicalUiElement
     }
 
     public bool IsEnabledRecursively => GetIsEnabledRecursively(this);
+
+    bool _isInputBlocked;
+
+    /// <summary>
+    /// Whether the cursor, keyboard and gamepad are ignored by this element and everything under it. The
+    /// cursor passes through as if the subtree were not there, and a focused control inside it gets no
+    /// keyboard or gamepad input. Unlike <see cref="IsEnabled"/>, this changes no state, look or focus.
+    /// </summary>
+    public bool IsInputBlocked
+    {
+        get => _isInputBlocked;
+        set
+        {
+            if (_isInputBlocked != value)
+            {
+                _isInputBlocked = value;
+                ReportTypedPropertyChanged(nameof(IsInputBlocked));
+            }
+        }
+    }
+
+    // Whether element or any of its parents blocks input.
+    internal static bool IsInputBlockedInParentChain(GraphicalUiElement? element)
+    {
+        while (element != null)
+        {
+            if (element is InteractiveGue { _isInputBlocked: true })
+            {
+                return true;
+            }
+            element = element.Parent as GraphicalUiElement;
+        }
+        return false;
+    }
 
     static bool GetIsEnabledRecursively(InteractiveGue interactiveGue)
     {
@@ -454,6 +519,13 @@ public partial class InteractiveGue : GraphicalUiElement
 
     internal static bool DoUiActivityRecursively(ICursor cursor, ref HandledActions handledActions, GraphicalUiElement currentItem, Layer? layer, bool isKnownToBeOver = false)
     {
+        // A subtree that blocks input is skipped, so the cursor passes through it. Like a hidden subtree,
+        // off events (RollOff, RemovedAsPushed) still come from comparing the cursor state around the walk.
+        if (currentItem is InteractiveGue { _isInputBlocked: true })
+        {
+            return false;
+        }
+
         bool handledByChild = false;
         bool handledByThis = false;
 
@@ -696,16 +768,12 @@ public partial class InteractiveGue : GraphicalUiElement
                 {
                     if (handledActions.HandledRollOver == false && (cursor.XChange != 0 || cursor.YChange != 0))
                     {
-                        var args = new RoutedEventArgs();
-                        asInteractive.RollOverBubbling?.Invoke(asInteractive, args);
-                        handledActions.HandledRollOver = args.Handled;
+                        handledActions.HandledRollOver = RaiseBubbling(asInteractive.RollOverBubbling, asInteractive);
                     }
 
                     if (cursor.ScrollWheelChange != 0 && handledActions.HandledMouseWheel == false)
                     {
-                        var args = new RoutedEventArgs();
-                        asInteractive.MouseWheelScroll?.Invoke(asInteractive, args);
-                        handledActions.HandledMouseWheel = args.Handled;
+                        handledActions.HandledMouseWheel = RaiseBubbling(asInteractive.MouseWheelScroll, asInteractive);
                     }
 
                     // ClickBubbling is raised child-first as the recursion unwinds. DidClickOccur
@@ -713,9 +781,7 @@ public partial class InteractiveGue : GraphicalUiElement
                     // setting Handled stops it from reaching further ancestors.
                     if (handledActions.DidClickOccur && handledActions.HandledClick == false)
                     {
-                        var args = new RoutedEventArgs();
-                        asInteractive.ClickBubbling?.Invoke(asInteractive, args);
-                        handledActions.HandledClick = args.Handled;
+                        handledActions.HandledClick = RaiseBubbling(asInteractive.ClickBubbling, asInteractive);
                     }
                 }
 
@@ -723,6 +789,25 @@ public partial class InteractiveGue : GraphicalUiElement
         }
 
         return handledByThis || handledByChild;
+    }
+
+    // Raises a bubbling event (RollOverBubbling, MouseWheelScroll, ClickBubbling) with pooled args and returns Handled.
+    static bool RaiseBubbling(Action<object, RoutedEventArgs>? handler, InteractiveGue sender)
+    {
+        if (handler == null)
+        {
+            return false;
+        }
+        RoutedEventArgs args = RoutedEventArgsPool.Rent();
+        try
+        {
+            handler(sender, args);
+            return args.Handled;
+        }
+        finally
+        {
+            RoutedEventArgsPool.Return();
+        }
     }
 
     protected override bool IsOutsideOfBoundsHitTestingEnabled =>
@@ -1662,6 +1747,7 @@ public static class GueInteractiveExtensionMethods
         internalList.Add(gue);
 
         DoUiActivityRecursively(internalList, cursor, keyboard, currentGameTimeInSeconds);
+        internalList.Clear();
     }
 
     static List<IInputReceiver> previewList = new();
@@ -1702,7 +1788,26 @@ public static class GueInteractiveExtensionMethods
             InteractiveGue.EndCursorWalk(previousWorldCache);
         }
     }
-    public static void DoUiActivityRecursively(IList<GraphicalUiElement> gues, ICursor cursor, IInputReceiverKeyboard keyboard, double currentGameTimeInSeconds)
+    public static void DoUiActivityRecursively(IList<GraphicalUiElement> gues, ICursor cursor, IInputReceiverKeyboard keyboard, double currentGameTimeInSeconds) =>
+        DoUiActivityRecursively(gues, cursor, keyboard, currentGameTimeInSeconds, dispatchToFocusedReceiver: true);
+
+    // dispatchToFocusedReceiver false runs the cursor walk only, leaving the focused control without keyboard
+    // and gamepad input this frame.
+    internal static void DoUiActivityRecursively(IList<GraphicalUiElement> gues, ICursor cursor, IInputReceiverKeyboard keyboard, double currentGameTimeInSeconds, bool dispatchToFocusedReceiver)
+    {
+        bool wasDispatchingInput = InteractiveGue.IsDispatchingInput;
+        InteractiveGue.IsDispatchingInput = true;
+        try
+        {
+            DispatchInput(gues, cursor, keyboard, currentGameTimeInSeconds, dispatchToFocusedReceiver);
+        }
+        finally
+        {
+            InteractiveGue.IsDispatchingInput = wasDispatchingInput;
+        }
+    }
+
+    static void DispatchInput(IList<GraphicalUiElement> gues, ICursor cursor, IInputReceiverKeyboard keyboard, double currentGameTimeInSeconds, bool dispatchToFocusedReceiver)
     {
 #if FULL_DIAGNOSTICS
         if (cursor == null)
@@ -1804,7 +1909,7 @@ public static class GueInteractiveExtensionMethods
         // means the InteractiveGue must only run events which are at least 1 frame old
         InteractiveGue.DoNextClickAndPushActions(cursor, isInWindow);
 
-        if (InteractiveGue.CurrentInputReceiver != null)
+        if (dispatchToFocusedReceiver && InteractiveGue.CurrentInputReceiver != null)
         {
             var receiver = InteractiveGue.CurrentInputReceiver;
 
@@ -1822,18 +1927,24 @@ public static class GueInteractiveExtensionMethods
             bool wasCancelled = false;
             foreach(var toPreview in previewList)
             {
-                var args = new RoutedEventArgs();
-                if(!wasCancelled)
+                var args = RoutedEventArgsPool.Rent();
+                try
                 {
                     toPreview.OnFocusUpdatePreview(args);
                     wasCancelled = args.Handled;
+                }
+                finally
+                {
+                    RoutedEventArgsPool.Return();
+                }
 
-                    if(wasCancelled)
-                    {
-                        break;
-                    }    
+                if(wasCancelled)
+                {
+                    break;
                 }
             }
+            // Shared by every service; left filled it would keep the focused control alive after its service uninitializes (#8473).
+            previewList.Clear();
 
             if(!wasCancelled)
             {

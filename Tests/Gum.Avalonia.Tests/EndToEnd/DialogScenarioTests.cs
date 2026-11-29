@@ -321,8 +321,9 @@ public class DialogScenarioTests
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         AvaloniaTabManager tabs = (AvaloniaTabManager)Services.GetRequiredService<ITabManager>();
-        tree.PickMainMenu("View", "View Animations");
-        AvaloniaPluginTab animations = tabs.AllTabs.Single(tab => tab.Title == "Animations" && tab.IsVisible);
+        // Shown directly, so the test does not depend on which way the View menu entry reads.
+        AvaloniaPluginTab animations = tabs.AllTabs.Single(tab => tab.Title == "Animations");
+        animations.Show();
         tree.Dialogs.AnswerNextSettingsPage<PluginsDialogViewModel>(SettingsPageIds.Plugins, dialog =>
         {
             PluginItemViewModel stateAnimation = dialog.Plugins.Single(plugin => plugin.DisplayText.StartsWith("State Animation Plugin", StringComparison.Ordinal));
@@ -501,6 +502,25 @@ public class DialogScenarioTests
         File.ReadAllText(notices).ShouldContain("THIRD-PARTY NOTICES", customMessage: "the notices ship beside the tool");
         // The test run's own settings folder, never the user's real one.
         FileManager.UserApplicationDataForThisApplication.ShouldStartWith(Path.GetTempPath());
+    }
+
+    [AvaloniaFact]
+    public void CreateDiagnosticsFile_HelpMenuOpensTheDialog_AndCancelWritesNothing()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        string? title = null;
+        string? fileName = null;
+        tree.Dialogs.AnswerNextInWindow<Gum.Diagnostics.CreateDiagnosticsViewModel>(window =>
+        {
+            title = window.Title;
+            fileName = ((Gum.Diagnostics.CreateDiagnosticsViewModel)window.Window.DataContext!).FileName;
+            window.ClickButton("Cancel");
+        });
+
+        tree.PickMainMenu("Help", "Create diagnostics file...");
+
+        title.ShouldBe("Create diagnostics file");
+        fileName.ShouldNotBeNull().ShouldStartWith("GumDiagnostics-");
     }
 
     #endregion

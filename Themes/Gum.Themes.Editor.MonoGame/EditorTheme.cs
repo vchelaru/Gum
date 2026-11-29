@@ -1,4 +1,3 @@
-using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
@@ -53,25 +52,8 @@ public static class EditorTheme
         Styling styling = Styling.ActiveStyle;
         EditorText text = EditorStyling.ActiveStyle.Text;
 
-        styling.Text.Normal.Clear();
-        styling.Text.Normal.Variables.Add(
-            new VariableSave { Name = "Font", Type = "string", Value = text.FontFamily });
-        styling.Text.Normal.Variables.Add(
-            new VariableSave { Name = "FontSize", Type = "int", Value = text.FontSize });
-        styling.Text.Normal.Variables.Add(
-            new VariableSave { Name = "IsBold", Type = "bool", Value = false });
-        styling.Text.Normal.Variables.Add(
-            new VariableSave { Name = "IsItalic", Type = "bool", Value = false });
-
-        styling.Text.Strong.Clear();
-        styling.Text.Strong.Variables.Add(
-            new VariableSave { Name = "Font", Type = "string", Value = text.FontFamily });
-        styling.Text.Strong.Variables.Add(
-            new VariableSave { Name = "FontSize", Type = "int", Value = text.FontSize });
-        styling.Text.Strong.Variables.Add(
-            new VariableSave { Name = "IsBold", Type = "bool", Value = true });
-        styling.Text.Strong.Variables.Add(
-            new VariableSave { Name = "IsItalic", Type = "bool", Value = false });
+        ThemeTextStyles.ApplyLadder(styling.Text, text.FontFamily, text.FontSize,
+            headingFont: text.FontFamily, titleFont: text.FontFamily, emphasisSize: 14);
 
         EditorColors colors = EditorStyling.ActiveStyle.Colors;
         styling.Colors.TextPrimary = colors.TextPrimary;
@@ -85,7 +67,7 @@ public static class EditorTheme
 
     internal static void RegisterVisuals()
     {
-        void TryAdd(System.Type formsType, System.Func<object, bool, GraphicalUiElement> factory)
+        void TryAdd(System.Type formsType, System.Func<object?, bool, GraphicalUiElement> factory)
         {
             FrameworkElement.DefaultFormsTemplates[formsType] = new VisualTemplate(factory);
         }
@@ -107,6 +89,7 @@ public static class EditorTheme
         TryAdd(typeof(ScrollBar), (_, c) => new ScrollBarVisual(tryCreateFormsObject: c));
         TryAdd(typeof(ScrollViewer), (_, c) => new ScrollViewerVisual(tryCreateFormsObject: c));
         TryAdd(typeof(Slider), (_, c) => new SliderVisual(tryCreateFormsObject: c));
+        TryAdd(typeof(ProgressBar), (_, c) => new ProgressBarVisual(tryCreateFormsObject: c));
 
         // Every MenuItem's submenu popup (#6741): the stock V3 one, sized to its rows. Set on each Apply so
         // switching from another theme replaces that theme's popup.

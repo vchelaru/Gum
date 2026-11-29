@@ -32,7 +32,38 @@ buttonVisual.SetBinding(
 ```
 
 {% hint style="warning" %}
-The string-path overload resolves `ButtonWidth` by reflection when the binding is applied. Under `PublishTrimmed`, a VM member reached *only* through a string-path binding can be removed by the trimmer if nothing else in your code references it directly -- the binding then silently stops updating instead of throwing. The lambda overload above avoids this: writing `vm => vm.ButtonWidth` gives the compiler a direct reference to the property, which keeps the trimmer from removing it. Prefer lambda binding for any project that publishes with `PublishTrimmed` enabled.
+The string-path overload resolves `ButtonWidth` by reflection when the binding is applied. Under `PublishTrimmed`, a VM member reached *only* through a string-path binding can be removed by the trimmer if nothing else in your code references it directly. The binding then stops updating instead of throwing. The lambda overload above avoids this: writing `vm => vm.ButtonWidth` gives the compiler a direct reference to the property, which keeps the trimmer from removing it. Prefer lambda binding for any project that publishes with `PublishTrimmed` enabled.
+{% endhint %}
+
+A visual also takes a `Binding` object, with the same options as a Forms control: `Mode`, `Converter`, `StringFormat`, `UpdateSourceTrigger`, `FallbackValue` and `TargetNullValue`. See [Advanced Binding Options](advanced-binding-options.md) for what each option does.
+
+```csharp
+// Initialize
+var buttonVisual = MyButton.Visual;
+buttonVisual.SetBinding(
+    nameof(buttonVisual.Width),
+    new Binding(nameof(MyViewModel.ButtonWidth))
+    {
+        Mode = BindingMode.OneWay,
+        FallbackValue = 100f
+    });
+```
+
+Visuals and Forms controls share one binding engine, with one difference: a binding on a visual that does not set `Mode` only copies the ViewModel value to the visual. States, `SetProperty` and localization change visual properties, and those changes stay out of the ViewModel. Set `Mode = BindingMode.TwoWay` to write the visual's changes back.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+`ClearBinding` removes a visual's binding and restores the value the property had before it was bound. Later ViewModel changes no longer reach the visual.
+
+```csharp
+// Initialize
+buttonVisual.ClearBinding(nameof(buttonVisual.Width));
+```
+
+{% hint style="info" %}
+`ClearBinding` on a visual is available in December 2026, or now if building Gum from source.
 {% endhint %}
 
 If the property requires a specific type, then the Visual can be casted to access type-specific properties, as shown in the following code block:
@@ -43,7 +74,7 @@ If the property requires a specific type, then the Visual can be casted to acces
 var buttonVisual = (ButtonVisual)MyButton.Visual;
 var text = buttonVisual.TextInstance;
 text.SetBinding<MyViewModel>(
-    nameof(Text.FontScale),
+    nameof(text.FontScale),
     vm => vm.ButtonFontScale);
 ```
 
@@ -55,7 +86,7 @@ For example, consider a screen named `GameScreenHud` which contains a single lab
 
 <figure><img src="../../.gitbook/assets/23_10 58 42.png" alt=""><figcaption></figcaption></figure>
 
-The ViewModel may contain general properties such as `CurrentHealth` and `IsLowHealth`, but the view can process these properties to display the health with a prefix, and to modify the Label property.
+The ViewModel may contain general properties such as `Health` and `IsLowHealth`, but the view can process these properties to display the health with a prefix, and to modify the Label property.
 
 The following code could be added to `GameScreenHud.cs`, which is the custom code file created when the `GameScreenHud` is generated:
 
@@ -94,17 +125,15 @@ partial class GameScreenHud
         }
     }
 
-    GameScreenViewModel ViewModel => (GameScreenViewModel)BindingContext;
-
     partial void CustomInitialize()
     {
         this.SetBinding(
             nameof(this.CurrentHealth),
-            nameof(ViewModel.CurrentHealth));
+            nameof(GameScreenViewModel.Health));
 
         this.SetBinding(
             nameof(this.IsLowHealth),
-            nameof(ViewModel.IsLowHealth));
+            nameof(GameScreenViewModel.IsLowHealth));
     }
 }
 

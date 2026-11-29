@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Reflection;
 using Gum.Cli.Commands;
+using Gum.Expressions;
 
 namespace Gum.Cli;
 
@@ -24,6 +25,10 @@ public class Program
         // used by gh/aws/kubectl: informational chrome on stderr, command output on stdout.
         System.Console.Error.WriteLine($"gumcli v{version}");
 
+        // Every command evaluates variable references the way the tool does: check's GUM0002, edit, codegen,
+        // fonts and pack read them, and screenshot, svg and diff-screenshots apply them while rendering.
+        GumExpressionService.Initialize();
+
         var rootCommand = new RootCommand($"gumcli v{version} - create projects, check for errors, and generate code.");
 
         rootCommand.AddCommand(NewCommand.Create());
@@ -33,6 +38,8 @@ public class Program
         rootCommand.AddCommand(DiffStandardsCommand.Create());
         rootCommand.AddCommand(ConvertToJsonCommand.Create());
         rootCommand.AddCommand(ResaveCommand.Create());
+        rootCommand.AddCommand(EditCommand.Create());
+        rootCommand.AddCommand(DescribeCommand.Create());
         rootCommand.AddCommand(StageFormsBehaviorsCommand.Create());
         rootCommand.AddCommand(PackCommand.Create());
         rootCommand.AddCommand(ImportScreenCommand.Create());

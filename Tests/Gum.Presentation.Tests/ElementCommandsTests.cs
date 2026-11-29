@@ -1,3 +1,4 @@
+using Gum.ProjectServices.Editing;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -55,7 +56,9 @@ public class ElementCommandsTests : BaseTestClass
             _wireframeObjectManager.Object,
             _pluginManager.Object,
             _projectManager.Object,
-            _projectState.Object);
+            _projectState.Object,
+            new Gum.ProjectServices.Editing.InstanceCreationLogic(),
+            new Gum.ProjectServices.Editing.StateCreationLogic());
     }
 
     [Fact]
@@ -72,6 +75,31 @@ public class ElementCommandsTests : BaseTestClass
         stateVariable.ShouldNotBeNull();
         stateVariable.CustomTypeConverter.ShouldBeOfType<AvailableStatesConverter>();
         ((AvailableStatesConverter)stateVariable.CustomTypeConverter).CategoryName.ShouldBe("MyCategory");
+    }
+
+    [Fact]
+    public void AddBehaviorTo_ShouldReferenceTheBehaviorAndAddItsCategoryWithTheToolsExtras()
+    {
+        BehaviorSave behavior = new() { Name = "ButtonBehavior" };
+        StateSaveCategory behaviorCategory = new() { Name = "ButtonCategory" };
+        behaviorCategory.States.Add(new StateSave { Name = "Enabled" });
+        behavior.Categories.Add(behaviorCategory);
+        GumProjectSave project = new();
+        project.Behaviors.Add(behavior);
+        _projectManager.SetupGet(x => x.GumProjectSave).Returns(project);
+        ComponentSave component = new() { Name = "MyButton" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+
+        _sut.AddBehaviorTo("ButtonBehavior", component);
+
+        component.Behaviors.Select(item => item.BehaviorName).ShouldBe(new[] { "ButtonBehavior" });
+        StateSaveCategory category = component.Categories.ShouldHaveSingleItem();
+        category.States.Select(item => item.Name).ShouldBe(new[] { "Enabled" });
+        VariableSave stateVariable = component.GetDefaultStateOrThrow().Variables.Single(item => item.Name == "ButtonCategoryState");
+        stateVariable.CustomTypeConverter.ShouldBeOfType<AvailableStatesConverter>();
+        _pluginManager.Verify(x => x.CategoryAdd(category), Times.Once);
+        _pluginManager.Verify(x => x.BehaviorReferencesChanged(component), Times.Once);
+        _fileCommands.Verify(x => x.TryAutoSaveElement(component), Times.Once);
     }
 
     [Fact]
@@ -118,6 +146,22 @@ public class ElementCommandsTests : BaseTestClass
         component.Instances.Count.ShouldBe(1);
         component.Instances[0].Name.ShouldBe("NewInstanceName");
         component.Instances[0].BaseType.ShouldBe("Sprite");
+    }
+
+    [Fact]
+    public void AddInstance_WithParent_ParentIsSetBeforeTheTreeAndCanvasRefresh()
+    {
+        ComponentSave component = new();
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        List<object?> parentsSeenByRefresh = new List<object?>();
+        _guiCommands.Setup(x => x.RefreshElementTreeView(component))
+            .Callback(() => parentsSeenByRefresh.Add(component.DefaultState.GetValue("Child.Parent")));
+        _wireframeObjectManager.Setup(x => x.RefreshAll(true, It.IsAny<bool>()))
+            .Callback(() => parentsSeenByRefresh.Add(component.DefaultState.GetValue("Child.Parent")));
+
+        _sut.AddInstance(component, "Child", "Sprite", parentName: "Holder");
+
+        parentsSeenByRefresh.ShouldBe(new object?[] { "Holder", "Holder" });
     }
 
     [Fact]
@@ -413,11 +457,9 @@ public class ElementCommandsTests : BaseTestClass
         var dialogServiceMock = new Mock<IDialogService>();
         var fileCommandsMock = new Mock<IFileCommands>();
         var dispatcherMock = new Mock<IDispatcher>();
-        var registryMock = new Mock<ICompositeMemberRegistry>();
-        registryMock.Setup(x => x.Descriptors).Returns(new List<CompositeMemberDescriptor>());
         var variableReferenceLogic = new VariableReferenceLogic(
             _guiCommands.Object, wireframeCommandsMock.Object, dialogServiceMock.Object,
-            fileCommandsMock.Object, registryMock.Object, dispatcherMock.Object, _wireframeObjectManager.Object);
+            fileCommandsMock.Object, new VariableReferenceValidator(), new VariableReferenceCascade(), dispatcherMock.Object, _wireframeObjectManager.Object);
 
         foreach (var possiblyChangedVariable in defaultState.Variables.ToList())
         {

@@ -20,22 +20,30 @@ dotnet tool install -g GumCli
 
 ## The agent loop
 
-A typical agent workflow for building or modifying a Gum UI follows three stages.
+A typical agent workflow for building or modifying a Gum UI follows four stages.
 
-### 1. Generate code
+### 1. Edit the project
+
+Make changes with [`edit`](../cli/edit.md) instead of writing `.gusx` or `.gucx` XML by hand. `edit` adds screens, components, instances, states and categories, and sets variables through the same code the **Gum** tool uses, then saves in the tool's format. `setVariable` also sets a Forms control's behavior properties (a Slider's `Minimum`, `Maximum` and `Value`, a CheckBox's `IsChecked`), the rows of the tool's Behavior category. It fails on a variable name the element does not have, so a misspelled name is caught right away. Run [`describe`](../cli/describe.md) with no element to list the project's elements, and with an element to read it back (base type, behaviors, instances, exposed variables, variable references) and to get the exact names, types and allowed values before writing `setVariable` operations, and `edit --schema` to list every operation's fields and the project properties `setProjectProperty` sets (canvas size, localization files, font ranges and generator, and more). Use `addVariable` when the element needs a new variable. `edit` also changes the states, categories and variable values of standard elements such as `Text`, adds and removes a component's behaviors (`addBehavior`, `removeBehavior`) instead of hand-editing the `.gucx`, and reorders instances and states and moves a state to another category, removes instances, states, categories and variables, and clears set values, taking out the values other elements set for them just as the tool does. It also changes an element's or instance's base type (`setBaseType`, which removes the variables the new type lacks) and sets an instance's `Locked` and `IsSlot`. Rename with `renameElement`, `renameInstance`, `renameState`, `renameCategory`, `renameVariable` and `renameBehavior` instead of removing and re-adding, so every reference follows the new name. It also creates animations and their keyframes in the element's animations file (`addAnimation`, `addKeyframe`), so a button press or popup fade needs no hand-written `.ganx`.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+### 2. Generate code
 
 If the project uses code generation, initialize the settings once, then generate strongly-typed C# for the project's screens and components. This eliminates magic strings and lets the agent reference UI elements by name.
 
 * [`codegen-init`](../cli/codegen-init.md) — write the code-generation settings into the project.
 * [`codegen`](../cli/codegen.md) — generate C# for the project's elements. Pass `--prune` to also delete generated files left behind by elements that were deleted or renamed.
 
-### 2. Validate
+### 3. Validate
 
-After editing project XML — whether by hand, with custom tooling, or via an assistant — validate it before trusting it. `check` catches the silent mistakes that are easy for an agent to make, such as misspelled element names that Gum would otherwise drop without error.
+After editing a project by hand or with other tools, validate it before trusting it (`edit` already refuses changes that add errors). `check` catches the silent mistakes that are easy for an agent to make, such as misspelled element names that Gum would otherwise drop without error.
 
 * [`check`](../cli/check.md) — validate a project and report errors. A non-zero exit code tells the agent to stop and fix the problem before continuing.
 
-### 3. Verify visually
+### 4. Verify visually
 
 Generated code that compiles is not proof the UI looks right. Rendering the result to an image gives the agent something concrete to inspect — and, with a multimodal model, to actually "see."
 

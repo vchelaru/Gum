@@ -63,6 +63,8 @@ public class FileChangeReferencedFileCostTests : BaseTestClass
             Invalidations++;
             _inner.Invalidate();
         }
+
+        public void InvalidateFilesNamedByVariables() => _inner.InvalidateFilesNamedByVariables();
     }
 
     public FileChangeReferencedFileCostTests()
@@ -164,6 +166,35 @@ public class FileChangeReferencedFileCostTests : BaseTestClass
         new(WatcherChangeTypes.Renamed, Path.GetDirectoryName(fullPath)!, Path.GetFileName(fullPath), Path.GetFileName(fullPath) + ".tmp.1");
 
     private void VerifyReloaded(Times times) => _wireframe.Verify(w => w.RefreshAll(true, true), times);
+
+    [Fact]
+    public void ProjectReferencedFiles_ListsAFontFileNamedThroughTheFontVariable()
+    {
+        // The Errors tab must follow a font file changed outside the tool, so the kept set holds it.
+        ScreenSave screen = AddScreen("Main");
+        screen.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = screen });
+        screen.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "Label.Font", Type = "string", Value = "Fonts/My.ttf", IsFont = true, SetsValue = true,
+        });
+        ProjectReferencedFiles referenced = new ProjectReferencedFiles();
+
+        referenced.Contains(new FilePath(PathOf("Fonts/My.ttf"))).ShouldBeTrue();
+        referenced.Contains(new FilePath(PathOf("Fonts/Other.ttf"))).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRelevantToProject_IsFalseForAFileNothingReferences_AndTrueForGumAndReferencedFiles()
+    {
+        ScreenSave screen = AddScreen("Main");
+        AddPicture(screen, "Item", "Textures/Photo.png");
+
+        _reaction.IsRelevantToProject(new FilePath(PathOf("EventExport/gum_events.json"))).ShouldBeFalse();
+        _reaction.IsRelevantToProject(new FilePath(PathOf("../GumLastChangeFilePath.txt"))).ShouldBeFalse();
+        _reaction.IsRelevantToProject(new FilePath(PathOf("Textures/Photo.png"))).ShouldBeTrue();
+        _reaction.IsRelevantToProject(new FilePath(PathOf("Screens/Main.gusx"))).ShouldBeTrue();
+        _reaction.IsRelevantToProject(new FilePath(PathOf("Strings.csv"))).ShouldBeTrue();
+    }
 
     [Fact]
     public void ManyRenamesAndDeletesOfUnrelatedFiles_WalkTheProjectAtMostOnce()
@@ -465,6 +496,7 @@ public class FileChangeReferencedFileCostTests : BaseTestClass
     {
         public bool Contains(FilePath file) => throw new IOException("unreadable chain");
         public void Invalidate() { }
+        public void InvalidateFilesNamedByVariables() { }
     }
 
     [Fact]

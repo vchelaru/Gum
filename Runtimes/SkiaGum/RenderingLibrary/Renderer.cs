@@ -232,6 +232,32 @@ namespace RenderingLibrary.Graphics
         // The batch sprites add to, or null outside a draw entry point, where a sprite draws on its own.
         internal SpriteAtlasBatch? ActiveSpriteBatch => _drawScopeDepth > 0 ? SpriteBatch : null;
 
+        NineSliceVertexBatch? _nineSliceBatch;
+
+        // Same-image NineSlices draw through one DrawVertices call on a GPU canvas (#8153).
+        internal NineSliceVertexBatch NineSliceBatch => _nineSliceBatch ??= new NineSliceVertexBatch(RenderStateChangeStatistics, TextBatch);
+
+        /// <summary>Test hook: false draws every NineSlice with its own lattice, as before #8153.</summary>
+        internal bool BatchesNineSlices { get; set; } = true;
+
+        // The batch NineSlices add to and texts defer into, or null outside a draw entry point.
+        internal NineSliceVertexBatch? ActiveNineSliceBatch => _drawScopeDepth > 0 && BatchesNineSlices ? NineSliceBatch : null;
+
+        TextBlobBatch? _textBatch;
+
+        // Consecutive plain texts draw as one merged text blob on a GPU canvas (#8156).
+        internal TextBlobBatch TextBatch => _textBatch ??= new TextBlobBatch(RenderStateChangeStatistics);
+
+        /// <summary>Test hook: false draws every text on its own, as before #8156.</summary>
+        internal bool BatchesTexts
+        {
+            get => TextBatch.IsEnabled;
+            set => TextBatch.IsEnabled = value;
+        }
+
+        // The batch plain texts add to, or null outside a draw entry point.
+        internal TextBlobBatch? ActiveTextBatch => _drawScopeDepth > 0 && BatchesTexts ? TextBatch : null;
+
         private void EnterDrawScope() => _drawScopeDepth++;
 
         private void ExitDrawScope()
@@ -239,13 +265,23 @@ namespace RenderingLibrary.Graphics
             _drawScopeDepth--;
             if (_drawScopeDepth == 0)
             {
-                _spriteBatch?.Flush();
+                FlushBatches();
             }
+        }
+
+        // Draws whatever the NineSlice, text and sprite batches hold. At most one of them is pending at a time.
+        private void FlushBatches()
+        {
+            _nineSliceBatch?.Flush();
+            _textBatch?.Flush();
+            _spriteBatch?.Flush();
         }
 
         private void StartHostFrameRenderTargets()
         {
             RenderStateChangeStatistics.Reset();
+            _nineSliceBatch?.BeginFrame();
+            _textBatch?.BeginFrame();
             DisposeBakedImages();
             _referencedRenderTargetOwners.Clear();
             _renderTargetService.ClearUnusedRenderTargetsLastFrame();
@@ -542,7 +578,7 @@ namespace RenderingLibrary.Graphics
             // hidden one is skipped by the caller's Visible check, so no stale texture ghosts.
             if (renderable.IsRenderTarget)
             {
-                SpriteBatch.Flush();
+                FlushBatches();
                 CompositeRenderTarget(renderable, managers);
                 return;
             }
@@ -571,44 +607,76 @@ namespace RenderingLibrary.Graphics
 
                 if (isOnScreen)
                 {
-                    SpriteBatch.Flush();
+                    FlushBatches();
                     canvas.Save();
                     canvas.ClipTo(renderable);
-                    RenderOne(renderable, managers);
+                    IRenderableIpso? outerClipper = ClipAppliedByWalk;
+                    ClipAppliedByWalk = renderable;
+                    try
+                    {
+                        RenderOne(renderable, managers);
+                        DrawChildren(renderable, managers);
+                    }
+                    finally
+                    {
+                        ClipAppliedByWalk = outerClipper;
+                    }
+                    FlushBatches();
+                    canvas.Restore();
                 }
             }
             else
             {
                 RenderOne(renderable, managers);
-            }
-
-            if (isOnScreen)
-            {
-                if (RenderUsingHierarchy)
-                {
-                    // The list this one belongs to was already pre-rendered with its whole subtree. Pre-rendering
-                    // again at every depth called PreRender several times per node per frame.
-                    DrawList(renderable.Children, managers, prerender: false);
-                }
-
-                if (renderable.ClipsChildren)
-                {
-                    SpriteBatch.Flush();
-                    canvas.Restore();
-                }
+                DrawChildren(renderable, managers);
             }
         }
 
-        // Sprites add themselves to SpriteBatch; anything else that draws flushes it first so draw order holds.
-        // Containers draw nothing, so sprites in separate containers still share a batch.
+        private void DrawChildren(IRenderableIpso renderable, SystemManagers managers)
+        {
+            if (RenderUsingHierarchy)
+            {
+                // The list this one belongs to was already pre-rendered with its whole subtree. Pre-rendering
+                // again at every depth called PreRender several times per node per frame.
+                DrawList(renderable.Children, managers, prerender: false);
+            }
+        }
+
+        /// <summary>
+        /// The clipper whose clip this renderer's walk has put on the canvas for the renderable being drawn: the
+        /// nearest renderable at or above it, inside the walk, that clips its children. Null when the walk applied
+        /// none, which includes a renderable drawn outside any walk, the root of a GumBatch draw, and the children
+        /// of a render-target bake (the offscreen canvas carries no clip from above the target). Text compares it
+        /// with its own effective clipper to skip re-applying a clip that is already there (#8148).
+        /// </summary>
+        internal IRenderableIpso? ClipAppliedByWalk { get; private set; }
+
+        // Sprites add themselves to SpriteBatch, NineSlices to NineSliceBatch and plain texts to TextBatch; anything else
+        // that draws flushes them first so draw order holds. A NineSlice or Text decides itself whether it joins (or
+        // defers past) the pending NineSlice batch or flushes it, and a Text whether it joins the text batch. Containers
+        // draw nothing, so draws in separate containers still share a batch.
         private void RenderOne(IRenderableIpso renderable, SystemManagers managers)
         {
             IRenderableIpso inner = renderable is GraphicalUiElement element && element.RenderableComponent is IRenderableIpso contained
                 ? contained
                 : renderable;
-            if (inner is not Sprite && inner is not InvisibleRenderable)
+            if (inner is Sprite)
             {
-                SpriteBatch.Flush();
+                _nineSliceBatch?.Flush();
+                _textBatch?.Flush();
+            }
+            else if (inner is not InvisibleRenderable)
+            {
+                if (inner is not global::SkiaGum.Text)
+                {
+                    if (inner is not NineSlice)
+                    {
+                        _nineSliceBatch?.Flush();
+                    }
+                    // A NineSlice draws over the texts before it, whether it batches or not.
+                    _textBatch?.Flush();
+                }
+                _spriteBatch?.Flush();
             }
             renderable.Render(managers);
         }
@@ -708,6 +776,9 @@ namespace RenderingLibrary.Graphics
         /// </summary>
         internal int RenderTargetBakeCount { get; private set; }
 
+        /// <summary>For tests: how many times the render-target tree scans ran (they are skipped when nothing can be a render target).</summary>
+        internal int RenderTargetScanCount { get; private set; }
+
         // For tests: whether a manual-mode cached image is held for the container.
         internal bool HasManualRenderTargetImage(IRenderableIpso container)
             => _renderTargetService.HasImage(ResolveRenderTargetCacheOwner(container));
@@ -716,11 +787,27 @@ namespace RenderingLibrary.Graphics
         internal SKSurface? TryGetRenderTargetSurfaceFor(IRenderableIpso container)
             => _renderTargetService.TryGetExisting(ResolveRenderTargetCacheOwner(container))?.Surface;
 
+        // Shutdown: frees every cached render-target surface and drops the context references. The GL context
+        // must still be current for GPU surfaces.
+        internal void ReleaseRenderTargets()
+        {
+            DisposeBakedImages();
+            _referencedRenderTargetOwners.Clear();
+            _renderTargetService.DisposeAll();
+        }
+
         private void DisposeBakedImages()
         {
             foreach (SKImage image in _bakedImages.Values)
             {
-                image?.Dispose();
+                try
+                {
+                    image?.Dispose();
+                }
+                catch (System.Exception)
+                {
+                    // Shutdown must not throw; a GPU image of a dead context is leaked instead.
+                }
             }
             _bakedImages.Clear();
             _bakedSurfaces.Clear();
@@ -844,6 +931,7 @@ namespace RenderingLibrary.Graphics
             int width = (int)System.Math.Ceiling(container.Width * zoom + fractionX);
             int height = (int)System.Math.Ceiling(container.Height * zoom + fractionY);
 
+            _renderTargetService.UseContext(managers.Canvas.Context);
             SkiaRenderTarget? renderTarget = _renderTargetService.GetFor(owner, width, height);
             if (renderTarget == null)
             {
@@ -862,6 +950,8 @@ namespace RenderingLibrary.Graphics
             float left = container.GetAbsoluteX();
             float top = container.GetAbsoluteY();
 
+            // Whatever is pending belongs to the canvas drawn before the bake.
+            FlushBatches();
             SKCanvas offscreenCanvas = surface.Canvas;
             offscreenCanvas.Clear(SKColors.Transparent);
             offscreenCanvas.Save();
@@ -879,13 +969,16 @@ namespace RenderingLibrary.Graphics
             SKCanvas screenCanvas = managers.Canvas;
             managers.Canvas = offscreenCanvas;
             _bakeDepth++;
+            IRenderableIpso? screenClipper = ClipAppliedByWalk;
+            ClipAppliedByWalk = null;
             try
             {
                 DrawList(container.Children, managers);
             }
             finally
             {
-                SpriteBatch.Flush();
+                ClipAppliedByWalk = screenClipper;
+                FlushBatches();
                 _bakeDepth--;
                 managers.Canvas = screenCanvas;
                 offscreenCanvas.Restore();
@@ -986,6 +1079,7 @@ namespace RenderingLibrary.Graphics
             GetDevicePixelFraction(container, zoom, out float fractionX, out float fractionY);
             int width = (int)System.Math.Ceiling(container.Width * zoom + fractionX);
             int height = (int)System.Math.Ceiling(container.Height * zoom + fractionY);
+            _renderTargetService.UseContext(managers.Canvas.Context);
             SkiaRenderTarget? image = _renderTargetService.GetFor(owner, width, height);
             if (image == null)
             {
@@ -995,7 +1089,7 @@ namespace RenderingLibrary.Graphics
             RenderTargetBakeCount++;
             if (plan.Settings.RenderTargetEffect is SKRuntimeEffect)
             {
-                using SKSurface scratch = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+                using SKSurface scratch = _renderTargetService.CreateSurface(width, height);
                 BakeChildrenInto(container, managers, scratch, zoom, fractionX, fractionY);
                 using SKImage source = scratch.Snapshot();
 
@@ -1027,6 +1121,15 @@ namespace RenderingLibrary.Graphics
         // bakes (#1643). Each bake swaps managers.Canvas to its own offscreen canvas and restores it.
         private void BakeRenderTargets(IList<IRenderableIpso> whatToRender, SystemManagers managers, Layer? layer)
         {
+            // No renderable is a render target (a Sprite can only reference one that is), so both scans below would find nothing.
+            if (!RenderTargetUsageHandle.AnyLive)
+            {
+                return;
+            }
+
+            // Selects the cache of the canvas being drawn to before any manual-cache validity check.
+            _renderTargetService.UseContext(managers.CanvasOrNull?.Context);
+            RenderTargetScanCount++;
             CollectReferencedRenderTargets(whatToRender);
             if (HasAnyRenderTarget(whatToRender))
             {
@@ -1330,7 +1433,7 @@ namespace RenderingLibrary.Graphics
 
         private void RestoreCamera(SKCanvas canvas)
         {
-            SpriteBatch.Flush();
+            FlushBatches();
             canvas.Restore();
             _cameraBaseMatrix = null;
             _cameraCallerMatrix = null;
@@ -1393,7 +1496,7 @@ namespace RenderingLibrary.Graphics
             }
             finally
             {
-                SpriteBatch.Flush();
+                FlushBatches();
                 canvas.Restore();
                 canvas.Restore();
                 _cameraBaseMatrix = outerBaseMatrix;

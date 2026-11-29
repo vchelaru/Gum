@@ -237,17 +237,20 @@ using Gum.Converters;
 using Gum.DataTypes;
 // ...CommonUsingStatements, then any element-level UsingStatements
 
-namespace MyGame.Components
-{
-    partial class IconButton
-    {
-        partial void CustomInitialize()
-        {
+namespace MyGame.Components;
 
-        }
+partial class IconButton
+{
+    partial void CustomInitialize()
+    {
+
     }
 }
 ```
+
+The stub's namespace form follows the generated file's (`CodeGenerator.ResolveUseFileScopedNamespace`):
+file-scoped from C# 10 or when the version is unknown, a block below C# 10. Every rewrite of an existing
+custom file keeps the form the file already has, since older projects hold block-namespace files.
 
 Two details matter if you are editing Gum itself:
 
@@ -270,7 +273,9 @@ prove it wrote. Clean them up yourself.
 `StandardElements.Generated.cs` is written directly under `CodeProjectRoot`, with no subfolder. It
 registers Standard-Element-owned category and state assignments so they still work in a code-only game.
 It belongs to the project rather than to any element, so no reconciliation path ever treats it as
-orphaned.
+orphaned. A `.gumj` project at syntax version 5 or later embeds the standards as JSON read by
+`GumJsonFileSerializer`, so the game stays trim/AOT-safe; every other project embeds XML read by
+`XmlSerializer` (`GenerateStandardElementsFallbackCode`).
 
 ## When generation runs
 
@@ -372,8 +377,8 @@ the scan, planner and applier already follow `GetGeneratedFileName`.
 ### Command line
 
 `gumcli codegen <project.gumx> --prune` regenerates and then removes generated files with no matching
-element. It only ever deletes `.Generated.cs`; orphaned custom and `.codsj` files are listed for you to
-decide on. For a project under source control this is usually the better tool than deleting during
+element, plus an orphaned custom `.cs` that `CustomCodeStubDetector` calls an untouched stub (the
+delete dialog's rule). Edited custom files and `.codsj` files are listed for you to decide on. For a project under source control this is usually the better tool than deleting during
 editing, because it is explicit, batched, and lands as a reviewable diff.
 
 ## Invariants to preserve

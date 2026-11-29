@@ -102,6 +102,8 @@ Now we can modify both Screen1Runtime.cs and Screen2Runtime.cs to include code t
 ```csharp
 partial class Screen1Runtime : Gum.Wireframe.GraphicalUiElement
 {
+    GumService GumUI => GumService.Default;
+
     partial void CustomInitialize()
     {
         this.GetFrameworkElementByName<Button>("ButtonStandardInstance").Click += (_, _) =>
@@ -119,6 +121,8 @@ partial class Screen1Runtime : Gum.Wireframe.GraphicalUiElement
 ```csharp
 partial class Screen2Runtime : Gum.Wireframe.GraphicalUiElement
 {
+    GumService GumUI => GumService.Default;
+
     partial void CustomInitialize()
     {
         this.GetFrameworkElementByName<Button>("ButtonStandardInstance").Click += (_, _) =>
@@ -138,6 +142,12 @@ Each screen removes everything under the root with `GumUI.Root.Children.Clear()`
 
 {% hint style="info" %}
 `Root.Children.Clear()` removes everything under Root. If other top-level content should stay (a HUD, for example), call `RemoveFromRoot()` on the screen instead, which removes only that screen. `PopupRoot` and `ModalRoot` are not affected by either.
+
+A removed screen keeps its `BindingContext`, but its controls stop updating from the view model. Calling `AddToRoot` again shows the view model's current values.
+{% endhint %}
+
+{% hint style="info" %}
+Pausing bindings on removal is available in December 2026, or now if building Gum from source. Before, a removed screen kept updating from its view model.
 {% endhint %}
 
 <figure><img src="../../../../.gitbook/assets/24_18 29 52.gif" alt=""><figcaption><p>The Go to Screen button destroys the current Screen and shows the next Screen</p></figcaption></figure>

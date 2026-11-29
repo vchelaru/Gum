@@ -6,6 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Allocation tests read the per-thread counter after a warm-up. Tiered compilation promotes a method at a
+         moment set by timing and can allocate on the calling thread inside a measured window (#8167, #8181).
+         Fully optimized JIT on first call leaves nothing to promote later. -->
+    <TieredCompilation>false</TieredCompilation>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -32,6 +36,11 @@
     <ProjectReference Include="..\SkiaHost.TestsCommon\SkiaHost.TestsCommon.csproj" />
     <!-- A .Skia theme in a BRUTAL project: proves the theme package shares SkiaGum's types with this host. -->
     <ProjectReference Include="..\..\Themes\Gum.Themes.Neon.Skia\Gum.Themes.Neon.Skia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
+    <Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
   </ItemGroup>
 
   <ItemGroup>

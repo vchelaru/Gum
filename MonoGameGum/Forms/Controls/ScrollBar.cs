@@ -17,7 +17,7 @@ using Gum.Forms.Controls.Primitives;
 namespace Gum.Forms.Controls;
 #endif
 
-public class ScrollBar : RangeBase
+public class ScrollBar : ThumbRangeBase
 {
     #region Fields/Properties
 
@@ -212,12 +212,12 @@ public class ScrollBar : RangeBase
         }
     }
 
-    // NOTE: This overrides RangeBase's hiding `virtual`, NOT FrameworkElement's original `virtual`.
+    // NOTE: This overrides ThumbRangeBase's hiding `virtual`, NOT FrameworkElement's original `virtual`.
     // This means ScrollBar.RefreshInternalVisualReferences runs twice — once from ScrollBar.ReactToVisualChanged
-    // and once from RangeBase.ReactToVisualChanged. The lookups are idempotent so this is harmless but wasteful.
-    // RangeBase.RefreshInternalVisualReferences (AssignExplicitTrack) never runs for ScrollBar because this
+    // and once from ThumbRangeBase's visual setup. The lookups are idempotent so this is harmless but wasteful.
+    // ThumbRangeBase.RefreshInternalVisualReferences (AssignExplicitTrack) never runs for ScrollBar because this
     // override doesn't call base. ScrollBar.Track works via its fallback path (thumb.Visual.EffectiveParentGue).
-    // See the comment on RangeBase.RefreshInternalVisualReferences for why this isn't changed to a proper chain.
+    // See the comment on ThumbRangeBase.RefreshInternalVisualReferences for why this isn't changed to a proper chain.
     protected override void RefreshInternalVisualReferences()
     {
         upButton = null;
@@ -419,6 +419,8 @@ public class ScrollBar : RangeBase
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
     {
+        // A reload re-applies the Orientation state over the size the thumb was given from the viewport.
+        UpdateThumbSize();
         UpdateThumbPositionAccordingToValue();
         base.ApplyRuntimeProperties();
     }
@@ -429,6 +431,7 @@ public class ScrollBar : RangeBase
         {
             return;
         }
+        RememberThumbAxisLayout();
         var ratioDown = (Value - Minimum) / (Maximum - Minimum);
         ratioDown = System.Math.Max(0, ratioDown);
         ratioDown = System.Math.Min(1, ratioDown);
@@ -543,6 +546,7 @@ public class ScrollBar : RangeBase
 
     private void UpdateThumbSize()
     {
+        RememberThumbAxisLayout();
         var desiredHeight = MinimumThumbSize;
         // Track falls back to the thumb's parent, so a thumb exists whenever Track does.
         if (ViewportSize != 0 && Track is { } track && thumb != null)
@@ -589,8 +593,46 @@ public class ScrollBar : RangeBase
         }
     }
 
+    // The position and size updates above rewrite the units and origin of the thumb on the axis the bar runs along.
+    // After an orientation change that axis is the cross axis, which keeps the rewritten values unless they are
+    // put back first (a thumb centered across the bar, as its default state authored, would sit at the top). The
+    // layout is read before the first rewrite, once per thumb.
+    private GraphicalUiElement? _thumbLayoutOwner;
+    private global::Gum.Converters.GeneralUnitType _thumbXUnits;
+    private global::Gum.Converters.GeneralUnitType _thumbYUnits;
+    private global::RenderingLibrary.Graphics.HorizontalAlignment _thumbXOrigin;
+    private global::RenderingLibrary.Graphics.VerticalAlignment _thumbYOrigin;
+
+    private void RememberThumbAxisLayout()
+    {
+        if (thumb?.Visual is not { } visual || ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        _thumbLayoutOwner = visual;
+        _thumbXUnits = visual.XUnits;
+        _thumbYUnits = visual.YUnits;
+        _thumbXOrigin = visual.XOrigin;
+        _thumbYOrigin = visual.YOrigin;
+    }
+
+    private void RestoreThumbAxisLayout()
+    {
+        if (thumb?.Visual is not { } visual || !ReferenceEquals(_thumbLayoutOwner, visual))
+        {
+            return;
+        }
+
+        visual.XUnits = _thumbXUnits;
+        visual.YUnits = _thumbYUnits;
+        visual.XOrigin = _thumbXOrigin;
+        visual.YOrigin = _thumbYOrigin;
+    }
+
     private void UpdateOrientationState()
     {
+        RestoreThumbAxisLayout();
         ApplyOrientationStateToVisual();
 
         UpdateThumbSize();

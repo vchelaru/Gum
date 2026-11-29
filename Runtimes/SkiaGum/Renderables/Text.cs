@@ -83,6 +83,9 @@ public class ParameterizedLetterCustomizationCall
     public int CharacterIndex { get; set; }
 
     public string TextBlock { get; set; } = string.Empty;
+
+    /// <summary>A built-in effect (<c>[Wave]</c>, <c>[Rainbow]</c>, ...) applied to this letter instead of a named function.</summary>
+    internal Gum.Wireframe.BbCodeTextEffect? BuiltInEffect { get; set; }
 }
 
 #endregion
@@ -336,6 +339,36 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// </remarks>
     public int? MaxLettersToShow { get; set; }
 
+    /// <inheritdoc/>
+    /// <remarks>RawText holds the markup here, so this counts the tag-stripped layout text.</remarks>
+    public int DisplayedLetterCount => _layoutText?.Length ?? 0;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A text with a size or font run takes each line's top from the laid-out block, where such a run makes its line
+    /// taller (lines past the block step by the plain line height). Any other text steps by the plain line height.
+    /// </remarks>
+    public float GetDrawnLineTop(int lineIndex)
+    {
+        float plainStep = LineHeightInPixels * ((IWrappedText)this).WordWrapFontScale * LineHeightMultiplier;
+        if (!_hasHeightRun)
+        {
+            return lineIndex * plainStep;
+        }
+
+        var lines = GetCachedTextBlock().Lines;
+        if (lines.Count == 0)
+        {
+            return lineIndex * plainStep;
+        }
+        if (lineIndex < lines.Count)
+        {
+            return lines[lineIndex].YCoord - lines[0].YCoord;
+        }
+        var last = lines[lines.Count - 1];
+        return last.YCoord + last.Height - lines[0].YCoord + (lineIndex - lines.Count) * plainStep;
+    }
+
     /// <summary>
     /// The wrapped lines actually revealed given <see cref="MaxLettersToShow"/>: <see cref="WrappedText"/>
     /// with each line truncated to the remaining letter budget so a typewriter reveal pauses mid-line
@@ -424,6 +457,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// spaces RichTextKit's layout preserves) lines up with <see cref="RawText"/>
     /// the same way <c>WrappedText[i].Length</c> summed across lines does for the
     /// MonoGame/Raylib backends -- <c>TextBoxBase</c> relies on that for caret-index math.
+    /// Like those backends this is one list, refilled in place when the layout changes.
     /// </summary>
     public List<string> WrappedText
     {
@@ -433,15 +467,15 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             if (!ReferenceEquals(textBlock, _wrappedTextSourceBlock))
             {
                 _wrappedTextSourceBlock = textBlock;
-                _cachedWrappedTextList = BuildWrappedTextList(textBlock);
+                FillWrappedTextList(textBlock, _cachedWrappedTextList);
             }
             return _cachedWrappedTextList;
         }
     }
 
-    private List<string> BuildWrappedTextList(TextBlock textBlock)
+    private void FillWrappedTextList(TextBlock textBlock, List<string> lines)
     {
-        var lines = new List<string>();
+        lines.Clear();
         // The TextBlock is built from the tag-stripped, CRLF-normalized layout text when the RawText
         // carries BBCode markup (issue #3679); for plain text _layoutText is mRawText verbatim. Either
         // way RichTextKit's TextLine.Start/Length are code-point indices into that exact string, so
@@ -449,15 +483,18 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         var source = _layoutText;
         if (string.IsNullOrEmpty(source))
         {
-            return lines;
+            return;
         }
 
         // Start/Length count code points, so a surrogate pair (an emoji) is one unit there but two
         // chars in the string (#7086). Walk the string once, advancing in step with the lines.
         int utf16Position = 0;
         int codePointPosition = 0;
-        foreach (var line in textBlock.Lines)
+        // Indexed, since a foreach over the IReadOnlyList boxes its enumerator.
+        var textLines = textBlock.Lines;
+        for (int i = 0; i < textLines.Count; i++)
         {
+            var line = textLines[i];
             int start = AdvanceCodePoints(source, ref utf16Position, ref codePointPosition, line.Start);
             int end = AdvanceCodePoints(source, ref utf16Position, ref codePointPosition, line.Start + line.Length);
             if (start >= 0 && end >= 0)
@@ -465,8 +502,6 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 lines.Add(source.Substring(start, end - start));
             }
         }
-
-        return lines;
     }
 
     /// <summary>
@@ -541,6 +576,24 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             // One probe per distinct font, kept with the font line metrics (#7863): the TextBox asks for this on
             // every caret and selection update, and it depends only on the font.
             return GetRawLineHeight(GetRawMeasurementFontKey(), FontSize);
+        }
+    }
+
+    private bool _useFontSmoothing = true;
+    /// <summary>
+    /// Whether glyph edges are antialiased. False draws hard, aliased edges (pixel-art text), as an unsmoothed
+    /// font does on MonoGame and raylib. Can be overridden per run with the <c>[UseFontSmoothing=false]</c> tag.
+    /// </summary>
+    public bool UseFontSmoothing
+    {
+        get => _useFontSmoothing;
+        set
+        {
+            if (_useFontSmoothing != value)
+            {
+                _useFontSmoothing = value;
+                _cachedTextBlock = null;
+            }
         }
     }
 
@@ -777,6 +830,26 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// </summary>
     public string? StoredMarkupText => _hasMarkup ? mRawText : null;
 
+    /// <summary>
+    /// Whether <see cref="RawText"/> is parsed as BBCode. True by default; changing it re-parses at once. Set it
+    /// through <c>TextRuntime.IsBbCodeEnabled</c> (or <c>SetProperty("IsBbCodeEnabled", ...)</c>), which also lays
+    /// the element out again (#8329).
+    /// </summary>
+    internal bool IsBbCodeEnabled
+    {
+        get => _isBbCodeEnabled;
+        set
+        {
+            if (_isBbCodeEnabled != value)
+            {
+                _isBbCodeEnabled = value;
+                ParseMarkup();
+                _cachedTextBlock = null;
+            }
+        }
+    }
+    bool _isBbCodeEnabled = true;
+
     public IRenderableIpso? Parent
     {
         get { return mParent; }
@@ -955,6 +1028,12 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
     public object? Tag { get; set; }
 
+    /// <summary>The TextRuntime wrapping this Text, used to resolve a <c>[State=Name]</c> tag (#8176). Null for a bare Text, where such a tag is a no-op.</summary>
+    internal GraphicalUiElement? Owner { get; set; }
+
+    private Gum.DataTypes.Variables.StateSave? FindState(string name) =>
+        Owner != null && Owner.TryGetStateByName(name, out Gum.DataTypes.Variables.StateSave? state) ? state : null;
+
     public bool FlipHorizontal
     {
         get;
@@ -1077,53 +1156,125 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         if (Visible)
         {
+            RefreshCustomLetters();
             var textBlock = GetCachedTextBlock();
-            
-            // Gum uses counterclockwise rotation, Skia uses clockwise, so invert. The absolute rotation
-            // includes every parent's, as on MonoGame.
-            SKMatrix rotationMatrix = SKMatrix.CreateRotationDegrees(-this.GetAbsoluteRotation());
-            // The text turns about its top-left, so the vertical alignment offset turns with it, as on
-            // MonoGame and Raylib. Horizontal alignment is already inside the block's own layout.
-            SKPoint verticalOffset = rotationMatrix.MapVector(0, GetVerticalAlignmentOffset(textBlock));
-            var absoluteX = this.GetAbsoluteX() + verticalOffset.X;
-            var absoluteY = this.GetAbsoluteY() + verticalOffset.Y;
-            (absoluteX, absoluteY) = GetSnappedOrigin(absoluteX, absoluteY, canvas.TotalMatrix);
 
-            SKMatrix translateMatrix = SKMatrix.CreateTranslation(absoluteX, absoluteY);
-            // Continue to apply the previou matrix in case there is scaling
-            // for device density
-            SKMatrix result = rotationMatrix;
+            float absoluteRotation = this.GetAbsoluteRotation();
+            SKMatrix canvasMatrix = canvas.TotalMatrix;
+            // Unrotated text under a scale-and-translate canvas (the usual case) snaps and positions with plain
+            // arithmetic and one Translate, instead of inverting the canvas matrix and concatenating three
+            // matrices (about 0.0003 ms per draw). It snaps to the same device pixel (the unrounded floats can differ slightly).
+            bool isSimple = absoluteRotation == 0
+                && canvasMatrix.SkewX == 0 && canvasMatrix.SkewY == 0 && canvasMatrix.Persp0 == 0 && canvasMatrix.Persp1 == 0
+                && canvasMatrix.Persp2 == 1 && canvasMatrix.ScaleX != 0 && canvasMatrix.ScaleY != 0;
 
-            SKMatrix.Concat(
-                ref result, translateMatrix, result);
-            SKMatrix.Concat(
-                ref result, canvas.TotalMatrix, result);
-
-            canvas.Save();
-
-            // set the clip rect *after* save so it gets undone and restored
-            // This clip looks redundant, because Renderer.DrawRenderable already clips to every ancestor that
-            // clips its children, but it is not. GumBatch.Draw(text) draws only this renderable and never walks
-            // its ancestors, and a render-target bake draws into an offscreen canvas that carries none of the
-            // ancestor clips. Text.Render is then the only thing applying the clip, so removing it changes pixels.
-            var clipper = this.GetEffectiveClipper();
-            if(clipper != null)
+            float absoluteX;
+            float absoluteY;
+            SKMatrix result = default;
+            if (isSimple)
             {
-                canvas.ClipTo(clipper);
+                absoluteX = this.GetAbsoluteX();
+                absoluteY = this.GetAbsoluteY() + GetVerticalAlignmentOffset(textBlock);
+                if (EffectiveTextRenderingPositionMode == TextRenderingPositionMode.SnapToPixel)
+                {
+                    absoluteX = (MathFunctions.RoundToInt(canvasMatrix.ScaleX * absoluteX + canvasMatrix.TransX) - canvasMatrix.TransX) / canvasMatrix.ScaleX;
+                    absoluteY = (MathFunctions.RoundToInt(canvasMatrix.ScaleY * absoluteY + canvasMatrix.TransY) - canvasMatrix.TransY) / canvasMatrix.ScaleY;
+                }
             }
+            else
+            {
+                // Gum uses counterclockwise rotation, Skia uses clockwise, so invert. The absolute rotation
+                // includes every parent's, as on MonoGame.
+                SKMatrix rotationMatrix = SKMatrix.CreateRotationDegrees(-absoluteRotation);
+                // The text turns about its top-left, so the vertical alignment offset turns with it, as on
+                // MonoGame and Raylib. Horizontal alignment is already inside the block's own layout.
+                SKPoint verticalOffset = rotationMatrix.MapVector(0, GetVerticalAlignmentOffset(textBlock));
+                absoluteX = this.GetAbsoluteX() + verticalOffset.X;
+                absoluteY = this.GetAbsoluteY() + verticalOffset.Y;
+                (absoluteX, absoluteY) = GetSnappedOrigin(absoluteX, absoluteY, canvasMatrix);
 
-            canvas.SetMatrix(result);
+                SKMatrix translateMatrix = SKMatrix.CreateTranslation(absoluteX, absoluteY);
+                // Continue to apply the previous matrix in case there is scaling for device density.
+                result = rotationMatrix;
+                SKMatrix.Concat(ref result, translateMatrix, result);
+                SKMatrix.Concat(ref result, canvasMatrix, result);
+            }
 
             // MaxLettersToShow (issue #3678): the paint block reveals only the first N letters, but
             // vertical alignment above was computed from the full block so the revealed letters stay in
             // their final positions (typewriter reveal). Null MaxLettersToShow returns the full block.
             var paintBlock = GetPaintTextBlock(textBlock);
+            _blobCache.BeginFrame(paintBlock, _effectLetters);
 
             // Drop shadow and Blend are canvas effects (not RichTextKit Style properties): paint the
             // text into an offscreen layer whose paint carries the ImageFilter (shadow) and/or
             // BlendMode (blend) so both compose when the layer is composited back on Restore. Same
             // primitive/blur convention as the Skia shapes.
             SKPaint? renderPaint = GetCachedRenderPaint();
+
+            // The Renderer's walk has already clipped to this clipper when it is the one the walk applied last. A
+            // GumBatch.Draw(text) never walks the text's ancestors and a render-target bake draws into an offscreen
+            // canvas with no clip from above the target, so the text clips itself there. Re-applying a rotated
+            // clipper's antialiased clip would darken its edge (#8151).
+            var clipper = this.GetEffectiveClipper();
+            bool isClipOnCanvas = clipper == null
+                || ReferenceEquals(clipper, ((SystemManagers)managers).ClipAppliedByWalk);
+
+            // While NineSlices wait in the renderer's vertex batch, text that draws its cached blobs goes after the
+            // batch instead of flushing it (#8153); the batch keeps later NineSlices that overlap it out of the batch.
+            // Any other text flushes the batch first.
+            RenderingLibrary.Graphics.NineSliceVertexBatch? vertexBatch = ((SystemManagers)managers).ActiveNineSliceBatch;
+            if (vertexBatch != null && vertexBatch.HasPending)
+            {
+                if (isSimple && isClipOnCanvas && renderPaint == null
+                    && _blobCache.TryGetDrawnBounds(paintBlock, out SKRect drawnBounds)
+                    && vertexBatch.TryDefer(canvas, this, absoluteX, absoluteY, canvasMatrix,
+                        GetDeviceBounds(drawnBounds, absoluteX, absoluteY, canvasMatrix)))
+                {
+                    // The batch counts the draw when it draws the text.
+                    return;
+                }
+                vertexBatch.Flush();
+            }
+
+            // Plain text joins the renderer's text batch, which draws consecutive plain texts as one merged blob
+            // (#8156). Any other text flushes the batch first.
+            RenderingLibrary.Graphics.TextBlobBatch? textBatch = ((SystemManagers)managers).ActiveTextBatch;
+            if (textBatch != null)
+            {
+                if (isSimple && isClipOnCanvas && renderPaint == null
+                    && _blobCache.TryAddTo(textBatch, canvas, paintBlock, absoluteX, absoluteY, canvasMatrix))
+                {
+                    return;
+                }
+                textBatch.Flush();
+            }
+
+            // Unrotated text with nothing left to clip draws its cached blobs at its offset, with no
+            // Save/Translate/Restore (#8148).
+            if (isSimple && isClipOnCanvas && renderPaint == null
+                && _blobCache.TryPaintAt(canvas, paintBlock, absoluteX, absoluteY))
+            {
+                statistics?.RecordDrawCall();
+                return;
+            }
+
+            canvas.Save();
+
+            // set the clip rect *after* save so it gets undone and restored
+            if (!isClipOnCanvas)
+            {
+                canvas.ClipTo(clipper!);
+            }
+
+            if (isSimple)
+            {
+                canvas.Translate(absoluteX, absoluteY);
+            }
+            else
+            {
+                canvas.SetMatrix(result);
+            }
             if (renderPaint != null && HasDropshadow && CanDrawShadowAsPaint)
             {
                 if (HasActiveBlend)
@@ -1176,11 +1327,38 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             {
                 PaintTextBlockCached(canvas, paintBlock);
             }
-            // The block paints (or replays its recorded picture) as one draw.
+            // The block's cached runs count as one draw.
             statistics?.RecordDrawCall();
             canvas.Restore();
         }
     }
+
+    // Local drawn bounds placed at (x, y) and mapped through a scale-and-translate canvas matrix, plus a device pixel
+    // for antialiasing.
+    private static SKRect GetDeviceBounds(SKRect local, float x, float y, SKMatrix matrix)
+    {
+        float left = matrix.ScaleX * (local.Left + x) + matrix.TransX;
+        float right = matrix.ScaleX * (local.Right + x) + matrix.TransX;
+        float top = matrix.ScaleY * (local.Top + y) + matrix.TransY;
+        float bottom = matrix.ScaleY * (local.Bottom + y) + matrix.TransY;
+        return new SKRect(
+            MathF.Min(left, right) - 1, MathF.Min(top, bottom) - 1,
+            MathF.Max(left, right) + 1, MathF.Max(top, bottom) + 1);
+    }
+
+    /// <summary>
+    /// Draws the cached blobs a deferred <see cref="Render"/> left with the renderer's NineSlice batch, at
+    /// (<paramref name="x"/>, <paramref name="y"/>) under the canvas's current matrix. Called by the batch's flush.
+    /// </summary>
+    internal void DrawDeferredBlobs(SKCanvas canvas, float x, float y) => _blobCache.PaintRunsAt(canvas, x, y);
+
+    /// <summary>
+    /// Adds the cached blobs a deferred <see cref="Render"/> left with the renderer's NineSlice batch to
+    /// <paramref name="textBatch"/>, to draw at (<paramref name="x"/>, <paramref name="y"/>) under
+    /// <paramref name="matrix"/>. False, adding nothing, when the text is not plain. Called by the NineSlice batch's flush.
+    /// </summary>
+    internal bool TryAddDeferredBlobs(RenderingLibrary.Graphics.TextBlobBatch textBatch, SKCanvas canvas, float x, float y, SKMatrix matrix) =>
+        _blobCache.Block != null && _blobCache.TryAddTo(textBatch, canvas, _blobCache.Block, x, y, matrix);
 
     /// <summary>
     /// The vertical shift applied to <c>GetAbsoluteY</c> before positioning <paramref name="textBlock"/>
@@ -1238,6 +1416,19 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     private bool _hasMarkup;
     // True when a run changes the size ([FontSize], [FontScale]) or the font family ([Font]), set by ParseMarkup.
     private bool _hasHeightRun;
+    // True when a [Custom] tag is present, set by ParseMarkup. Its callbacks run on every draw (#8308).
+    private bool _hasCustomRun;
+
+    // Code-point index in _layoutText -> the built-in effect letter there ([Wave], [Rainbow], ...), or null when the
+    // text has none. The blob cache applies them at draw time from each glyph's laid-out position.
+    private Dictionary<int, ParameterizedLetterCustomizationCall>? _effectLetters;
+    // The styled runs the cached block was laid out from, kept when the text has a [Custom] run so a draw can
+    // tell whether the callbacks' output changed.
+    private readonly List<StyledTextRun> _customRunsAtLayout = new();
+    // The runs a draw evaluated. When they differ from _customRunsAtLayout, the next layout uses them instead of
+    // calling the callbacks a second time.
+    private readonly List<StyledTextRun> _customRunsThisDraw = new();
+    private bool _hasCustomRunsThisDraw;
     private string? _layoutText;
 
     /// <summary>
@@ -1260,35 +1451,17 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <summary>How many inline variables the current text has.</summary>
     internal int InlineVariableCount => _inlineVariables.Count;
 
-    // The subset of BbCodeParser.KnownTags SkiaGum honors. Most map onto a RichTextKit Style override;
+    // SkiaGum parses the same tag names as every other runtime. Most map onto a RichTextKit Style override;
     // "custom" (issue #3692) instead produces one single-character InlineVariable per letter, resolved
     // against Customizations/ContextCustomizations in BuildRunStyle and applied as a Style color override
     // plus a post-layout glyph nudge (see GetTextBlock). "font" resolves through GumFontMapper the same
     // way the base Font property does (issue #3719). "outlinethickness" maps onto RichTextKit's per-run
     // Style.HaloWidth, doubled to compensate for the halo being a centered stroke (issue #4037) -- the
-    // outline color is not per-run, it always uses the whole Text's OutlineColor. "hasdropshadow" has no
-    // per-run implementation on Skia yet (its dropshadow is a whole-canvas SKImageFilter, not a per-glyph
-    // baked silhouette like MonoGame/Raylib's - see #3528) - it's recognized here purely so it parses and
-    // strips like every other tag instead of leaking as literal bracket text; BuildInlineVariables' switch
-    // has no case for it, so it's a genuine no-op.
-    // Unrecognized tags are left as literal characters, matching the parser.
-    private static readonly HashSet<string> SupportedTags = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Color",
-        "Red",
-        "Green",
-        "Blue",
-        "Font",
-        "FontSize",
-        "FontScale",
-        "IsBold",
-        "IsItalic",
-        "OutlineThickness",
-        "Custom",
-        "HasDropshadow",
-        // [Link=id]: kept as a range for TextRuntime.GetTagAtIndex, no styling.
-        "Link",
-    };
+    // outline color is not per-run, it always uses the whole Text's OutlineColor. "usefontsmoothing" marks the
+    // run's style as an UnsmoothedStyle, drawn with aliased edges (#8344). "hasdropshadow" is parsed and stripped
+    // but styles nothing: Skia's dropshadow is a whole-canvas SKImageFilter (#3528). "state" is expanded before BuildInlineVariables (#8176) and "link" is
+    // kept as a range for TextRuntime.GetTagAtIndex. Unrecognized tags are left as literal characters.
+    private static HashSet<string> SupportedTags => BbCodeParser.KnownTags;
 
     public TextBlock GetCachedTextBlock(float? forcedWidth = null)
     {
@@ -1419,7 +1592,21 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         TextMarkupBuffers buffers = MarkupBuffers;
         List<StyledTextRun> runs = buffers.Runs;
-        FillStyledRuns(runs);
+        if (_hasCustomRunsThisDraw)
+        {
+            runs.Clear();
+            runs.AddRange(_customRunsThisDraw);
+            _hasCustomRunsThisDraw = false;
+        }
+        else
+        {
+            FillStyledRuns(runs);
+        }
+        if (_hasCustomRun)
+        {
+            _customRunsAtLayout.Clear();
+            _customRunsAtLayout.AddRange(runs);
+        }
         TextBlock block;
         if (!FitsRunsPerLine)
         {
@@ -1429,7 +1616,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         {
             // The first layout only supplies the line breaks, so it is laid out into a block this Text keeps and
             // clears for the next change instead of a new one (#7818).
-            _lineBreakLayout = BuildTextBlockFromRuns(runs, forcedWidth, _lineBreakLayout);
+            _lineBreakLayout = BuildTextBlockFromRuns(runs, forcedWidth, _lineBreakLayout, truncateToHeight: false);
             block = BuildTextBlockFromRuns(FitRunsToLines(runs, _lineBreakLayout, buffers.FittedRuns, buffers.LineRuns), forcedWidth);
         }
 
@@ -1464,9 +1651,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             {
                 _revealBlockSource = null;
             }
-            if (ReferenceEquals(_pictureCache.Block, reuse))
+            if (IsCachedBlock(reuse))
             {
-                DropCachedPicture();
+                DropCachedBlobs();
             }
         }
 
@@ -1491,7 +1678,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <param name="forcedWidth">The wrap width. When null, this Text's <see cref="Width"/> is used.</param>
     /// <param name="reuse">A block to clear and lay out into instead of a new one. RichTextKit keeps its buffers
     /// across <c>Clear</c>, so a block rebuilt every change allocates far less than a new block.</param>
-    private TextBlock BuildTextBlockFromRuns(List<StyledTextRun> runs, float? forcedWidth, TextBlock? reuse = null)
+    /// <param name="truncateToHeight">False for the layout that only supplies line breaks to <see cref="FitRunsToLines"/>:
+    /// its lines are not yet fit to their heights, so truncating it by Height would cut lines the fitted block keeps (#8341).</param>
+    private TextBlock BuildTextBlockFromRuns(List<StyledTextRun> runs, float? forcedWidth, TextBlock? reuse = null, bool truncateToHeight = true)
     {
         TextBlock textBlock;
         if (reuse != null)
@@ -1550,7 +1739,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             // Vertical overflow (issue #3677): TruncateLine caps the block to this Text's Height so
             // RichTextKit drops lines that would spill past the bottom; SpillOver leaves MaxHeight
             // null and renders unbounded (the historical Skia behavior).
-            textBlock.MaxHeight = GetEffectiveMaxHeight();
+            textBlock.MaxHeight = truncateToHeight ? GetEffectiveMaxHeight() : null;
+
+            // A box that fits one plain line keeps the first line even when a size run makes it taller than the
+            // box, as MonoGame/raylib do: they cap TruncateLine by the plain line count, not the drawn height.
+            if (textBlock.MaxHeight != null && MaxNumberOfLines != 0 && textBlock.Lines.Count == 0
+                && textBlock.Length > 0 && Height >= LineHeightInPixels * ((IWrappedText)this).WordWrapFontScale)
+            {
+                textBlock.MaxHeight = null;
+                textBlock.MaxLines = 1;
+            }
 
             // Ellipsis (issue #3677): RichTextKit appends "..." to the final line whenever it
             // truncates the block (via MaxLines/MaxHeight) and EllipsisEnabled is true. Its default
@@ -1612,16 +1810,121 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// </summary>
     private static TransformedLetter CreateTransformedLetter(FontRun fontRun, StyledTextRun run)
     {
-        SKPoint glyph = fontRun.GlyphPositions[0];
-        float top = glyph.Y + fontRun.Ascent - fontRun.HalfLeading;
-        SKRect cell = new SKRect(glyph.X, top, glyph.X + fontRun.Width, top + fontRun.TextHeight);
-
         var block = new TextBlock();
         block.AddText(run.Text, run.Style);
-        SKPoint blockGlyph = block.FontRuns[0].GlyphPositions[0];
+        var letter = new TransformedLetter(block);
+        letter.Place(fontRun, run.Letter);
+        return letter;
+    }
 
-        return new TransformedLetter(block, new SKPoint(glyph.X - blockGlyph.X, glyph.Y - blockGlyph.Y),
-            run.Letter.GetDrawMatrix(cell, glyph.Y));
+    /// <summary>
+    /// Re-runs the <c>[Custom]</c> callbacks before a draw, as MonoGame and raylib do on every draw (#8308). A
+    /// change to a letter's offset, scale or rotation moves the laid-out glyphs in place; a change to anything
+    /// RichTextKit lays out (color, replacement character, or a letter starting or stopping being transformed)
+    /// drops the block so it is laid out again from the runs evaluated here.
+    /// </summary>
+    private void RefreshCustomLetters()
+    {
+        TextBlock? block = _cachedTextBlock;
+        if (!_hasCustomRun || block == null || _customRunsAtLayout.Count == 0)
+        {
+            return;
+        }
+
+        List<StyledTextRun> current = _customRunsThisDraw;
+        FillStyledRuns(current);
+
+        bool isMoved = false;
+        bool needsLayout = current.Count != _customRunsAtLayout.Count;
+        for (int i = 0; i < current.Count && !needsLayout; i++)
+        {
+            StyledTextRun before = _customRunsAtLayout[i];
+            StyledTextRun now = current[i];
+            if (!ReferenceEquals(before.Style, now.Style) || before.Text != now.Text
+                || before.Letter.HasDrawTransform != now.Letter.HasDrawTransform)
+            {
+                needsLayout = true;
+            }
+            else if (!before.Letter.Equals(now.Letter))
+            {
+                isMoved = true;
+            }
+        }
+
+        if (needsLayout)
+        {
+            _cachedTextBlock = null;
+            _hasCustomRunsThisDraw = true;
+            return;
+        }
+        if (!isMoved)
+        {
+            return;
+        }
+
+        MoveCustomLetters(block, current);
+        _customRunsAtLayout.Clear();
+        _customRunsAtLayout.AddRange(current);
+    }
+
+    // Code-point start of each [Custom] run -> its index in the run list, reused across draws.
+    private readonly Dictionary<int, int> _customRunIndexByStart = new();
+
+    /// <summary>Moves <paramref name="block"/>'s [Custom] letters from where <see cref="_customRunsAtLayout"/>
+    /// put them to where <paramref name="current"/> puts them, without laying the block out again.</summary>
+    private void MoveCustomLetters(TextBlock block, List<StyledTextRun> current)
+    {
+        _customRunIndexByStart.Clear();
+        int codePointIndex = 0;
+        for (int i = 0; i < current.Count; i++)
+        {
+            StyledTextRun run = current[i];
+            if (!run.Letter.IsIdentity || !_customRunsAtLayout[i].Letter.IsIdentity)
+            {
+                _customRunIndexByStart[codePointIndex] = i;
+            }
+            for (int c = 0; c < run.Text.Length; c++)
+            {
+                if (!char.IsLowSurrogate(run.Text[c]))
+                {
+                    codePointIndex++;
+                }
+            }
+        }
+
+        _transformedLetters.TryGetValue(block, out List<TransformedLetter>? transformedLetters);
+        int transformedIndex = 0;
+        foreach (FontRun fontRun in block.FontRuns)
+        {
+            if (!_customRunIndexByStart.TryGetValue(fontRun.Start, out int runIndex))
+            {
+                continue;
+            }
+            LetterDrawTransform before = _customRunsAtLayout[runIndex].Letter;
+            LetterDrawTransform now = current[runIndex].Letter;
+            float dx = now.XOffset - before.XOffset;
+            float dy = now.YOffset - before.YOffset;
+            if (dx != 0 || dy != 0)
+            {
+                fontRun.MoveGlyphs(dx, dy);
+            }
+            if (now.HasDrawTransform && fontRun.GlyphPositions.Length > 0 && transformedLetters != null
+                && transformedIndex < transformedLetters.Count)
+            {
+                transformedLetters[transformedIndex].Place(fontRun, now);
+                transformedIndex++;
+            }
+        }
+
+        // The blobs and a MaxLettersToShow reveal block were built from the old glyph positions.
+        if (IsCachedBlock(block))
+        {
+            DropCachedBlobs();
+        }
+        if (ReferenceEquals(_revealBlockSource, block))
+        {
+            _revealBlockSource = null;
+        }
     }
 
     /// <summary>
@@ -1666,10 +1969,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         // styled runs GetTextBlock uses for the full layout down to the revealed prefix. Plain text is
         // one run, so it takes the same path.
         // An advancing reveal rebuilds every frame, so the reveal block is cleared and laid out again rather than
-        // replaced (#7818). It is the same object afterwards, so the picture recorded from it is dropped.
-        if (_revealBlock != null && ReferenceEquals(_pictureCache.Block, _revealBlock))
+        // replaced (#7818). It is the same object afterwards, so the blobs built from it are dropped.
+        if (_revealBlock != null && IsCachedBlock(_revealBlock))
         {
-            DropCachedPicture();
+            DropCachedBlobs();
         }
         TextMarkupBuffers buffers = MarkupBuffers;
         FillVisibleStyledRuns(fullBlock, buffers.VisibleRuns, buffers.VisibleSourceRuns, buffers.VisibleFittedRuns);
@@ -1719,8 +2022,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <summary>
     /// What a <c>[Custom]</c> callback did to one letter: a glyph offset plus a draw-only scale and rotation.
     /// </summary>
-    internal readonly struct LetterDrawTransform
+    internal readonly struct LetterDrawTransform : IEquatable<LetterDrawTransform>
     {
+        public bool Equals(LetterDrawTransform other) =>
+            XOffset == other.XOffset && YOffset == other.YOffset && ScaleX == other.ScaleX && ScaleY == other.ScaleY
+            && ScaleXOrigin == other.ScaleXOrigin && ScaleYOrigin == other.ScaleYOrigin && RotationDegrees == other.RotationDegrees;
+
+        public override bool Equals(object? obj) => obj is LetterDrawTransform other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(XOffset, YOffset, ScaleX, ScaleY, ScaleXOrigin, ScaleYOrigin, RotationDegrees);
+
         public static readonly LetterDrawTransform Identity = new(0, 0, 1, 1, HorizontalAlignment.Center, VerticalAlignment.Center, 0);
 
         public readonly float XOffset;
@@ -1784,14 +2095,32 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     private sealed class TransformedLetter
     {
         public readonly TextBlock Block;
-        public readonly SKPoint PaintOffset;
-        public readonly SKMatrix Matrix;
+        public SKPoint PaintOffset { get; private set; }
+        public SKMatrix Matrix { get; private set; }
 
-        public TransformedLetter(TextBlock block, SKPoint paintOffset, SKMatrix matrix)
+        /// <summary>The letter's code-point index in the block that laid it out.</summary>
+        public int Start { get; private set; }
+
+        /// <summary>The letter's distance from the start of its line, which built-in effects phase by.</summary>
+        public float LineX { get; private set; }
+
+        public TransformedLetter(TextBlock block)
         {
             Block = block;
-            PaintOffset = paintOffset;
-            Matrix = matrix;
+        }
+
+        /// <summary>Draws the letter where <paramref name="fontRun"/> laid it out, with <paramref name="transform"/>.
+        /// The cell is the letter's advance by its run's line box, as MonoGame's is the advance by the font's line height.</summary>
+        public void Place(FontRun fontRun, LetterDrawTransform transform)
+        {
+            SKPoint glyph = fontRun.GlyphPositions[0];
+            float top = glyph.Y + fontRun.Ascent - fontRun.HalfLeading;
+            SKRect cell = new SKRect(glyph.X, top, glyph.X + fontRun.Width, top + fontRun.TextHeight);
+            SKPoint blockGlyph = Block.FontRuns[0].GlyphPositions[0];
+            PaintOffset = new SKPoint(glyph.X - blockGlyph.X, glyph.Y - blockGlyph.Y);
+            Matrix = transform.GetDrawMatrix(cell, glyph.Y);
+            Start = fontRun.Start;
+            LineX = glyph.X - GetLineStartX(fontRun.Line);
         }
     }
 
@@ -1799,21 +2128,639 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     // layout is unchanged. Keyed by block so the cached block and a MaxLettersToShow reveal block each carry their own.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBlock, List<TransformedLetter>> _transformedLetters = new();
 
-    // RichTextKit's TextBlock.Paint allocates on every call, so the cached block is recorded once into a
-    // picture and replayed while the block is unchanged. The block (the full block, or a MaxLettersToShow reveal
-    // block) is recorded the second frame it is painted, so text that changes every frame is painted directly and
-    // never pays for a recording it would not replay (#7818). Native memory is released when the picture is
-    // replaced or finalized.
-    private BlockPictureCache _pictureCache = new();
-    private BlockPictureCache _shadowPictureCache = new();
+    // Where a line's first run starts, so a letter's x along the line leaves out the horizontal alignment, as
+    // MonoGame and raylib measure it.
+    private static float GetLineStartX(TextLine? line) =>
+        line != null && line.Runs.Count > 0 ? line.Runs[0].XCoord : 0;
 
-    // Larger than any text the picture is replayed into, so recording never culls a line.
-    private static readonly SKRect _pictureCullRect = new SKRect(-100000, -100000, 100000, 100000);
+    // The cached block's shaped runs are built into text blobs the second frame the block is painted and drawn
+    // directly while the block is unchanged; text that changes every frame paints through RichTextKit and never
+    // builds blobs it would not draw again (#7818).
+    private BlockBlobCache _blobCache = new();
 
-    private void DropCachedPicture()
+    /// <summary>Test hook: the last block was drawn from its cached blobs, not through RichTextKit.</summary>
+    internal bool IsDrawingDirectBlobs => _blobCache.IsDrawingBlobs;
+
+    private bool IsCachedBlock(TextBlock block) =>
+        ReferenceEquals(_blobCache.Block, block);
+
+    private void DropCachedBlobs()
     {
-        _pictureCache.Drop();
-        _shadowPictureCache.Drop();
+        _blobCache.Drop();
+    }
+
+    /// <summary>
+    /// The shaped runs of a block as one text blob each, built the second frame the block is painted and drawn with
+    /// the paints RichTextKit's FontRun.Paint would use, in the same order (halo, then fill, run by run). Colors and
+    /// paint options are read at draw time, so only the glyphs and positions are cached. A block using a feature
+    /// this does not draw (underline, strikethrough, background, blurred halo) paints through RichTextKit.
+    /// </summary>
+    private sealed class BlockBlobCache
+    {
+        private struct BlobRun
+        {
+            public SKTextBlob Blob;
+            public IStyle Style;
+            public float VerticalOffset;
+            // The blob's conservative bounds, read once since a blob never changes.
+            public SKRect Bounds;
+            // What the blob was built from, so the renderer's text batch can build a merged blob (#8156).
+            public ushort[] Glyphs;
+            public SKPoint[] Positions;
+            public SKTypeface Typeface;
+            public float FontSize;
+            public SKFontEdging Edging;
+            public bool Embolden;
+            public float SkewX;
+            // GumFontMapper.GetSyntheticBoldStrokeWidth: what the run's fill paint strokes on top of Embolden.
+            public float BoldStrokeWidth;
+            // The built-in effect drawn on this one-glyph run, and the glyph's distance from the start of its line.
+            public ParameterizedLetterCustomizationCall? Effect;
+            public float LetterX;
+        }
+
+        private struct BlobSegment
+        {
+            public bool HasMatrix;
+            public SKMatrix Matrix;
+            public SKPoint Offset;
+            public int RunStart;
+            public int RunCount;
+            // A scaled or rotated letter's built-in effect, which moves the letter before its matrix applies.
+            public ParameterizedLetterCustomizationCall? Effect;
+            public float LetterX;
+        }
+
+        private readonly List<BlobRun> _runs = new();
+        private readonly List<BlobSegment> _segments = new();
+        private bool _isBuilt;
+        private bool _isUnsupported;
+
+        public bool IsDrawingBlobs => _isBuilt && !_isUnsupported;
+
+        [ThreadStatic] private static SKTextBlobBuilder? _builder;
+        [ThreadStatic] private static SKFont? _font;
+
+        public TextBlock? Block { get; private set; }
+
+        private Dictionary<int, ParameterizedLetterCustomizationCall>? _effects;
+        // The effect clock, read once per frame so every letter of a text moves together.
+        private double _effectTime;
+
+        public void Drop()
+        {
+            foreach (BlobRun run in _runs)
+            {
+                run.Blob.Dispose();
+            }
+            _runs.Clear();
+            _segments.Clear();
+            _isBuilt = false;
+            _isUnsupported = false;
+            Block = null;
+        }
+
+        // True during the first frame a block is painted.
+        private bool _isFirstFrame;
+
+        /// <summary>
+        /// Called once per frame before the block's passes paint. The first frame of a block paints through
+        /// RichTextKit, so text that changes every frame never pays for building blobs it would not draw again (#7818).
+        /// </summary>
+        public void BeginFrame(TextBlock block, Dictionary<int, ParameterizedLetterCustomizationCall>? effects)
+        {
+            if (!ReferenceEquals(Block, block) || !ReferenceEquals(_effects, effects))
+            {
+                Drop();
+                Block = block;
+                _effects = effects;
+                // RichTextKit paints a whole block with one edging and draws no synthetic bold or italic, so a block
+                // with an unsmoothed run (#8344) or a synthetic-style run (#8480) draws its blobs from the first frame.
+                // Built-in effects are applied only to blobs, so a block with effects draws them from the first frame too.
+                _isFirstFrame = effects == null && !HasRunOnlyBlobsDraw(block);
+            }
+            else
+            {
+                _isFirstFrame = false;
+            }
+            if (effects != null)
+            {
+                _effectTime = Gum.Wireframe.BbCodeTextEffect.TimeSeconds();
+            }
+        }
+
+        /// <summary>
+        /// Draws the cached blobs with their origin at (<paramref name="x"/>, <paramref name="y"/>), leaving the
+        /// canvas matrix alone. False, with nothing drawn, when the block paints through RichTextKit this frame
+        /// (its first frame, or a feature the blobs do not draw) or has letters with their own transform.
+        /// </summary>
+        public bool TryPaintAt(SKCanvas canvas, TextBlock block, float x, float y)
+        {
+            if (_isFirstFrame || !ReferenceEquals(Block, block))
+            {
+                return false;
+            }
+            TextPaintOptions resolved = TextPaintOptions.Default;
+            if (!_isBuilt)
+            {
+                Build(block, resolved);
+            }
+            if (_isUnsupported || !HasBuildFontSettings(resolved) || _segments.Count != 1 || _segments[0].HasMatrix)
+            {
+                return false;
+            }
+            PaintRunsAt(canvas, x, y);
+            return true;
+        }
+
+        /// <summary>
+        /// The local rectangle, relative to the block's origin, that holds every pixel <see cref="TryPaintAt"/> draws:
+        /// each run's blob bounds (Skia's conservative glyph bounds) at its vertical offset, grown by the run's halo
+        /// (outline) stroke. False when <see cref="TryPaintAt"/> would draw nothing for <paramref name="block"/>.
+        /// </summary>
+        public bool TryGetDrawnBounds(TextBlock block, out SKRect bounds)
+        {
+            bounds = SKRect.Empty;
+            if (_isFirstFrame || !ReferenceEquals(Block, block))
+            {
+                return false;
+            }
+            TextPaintOptions resolved = TextPaintOptions.Default;
+            if (!_isBuilt)
+            {
+                Build(block, resolved);
+            }
+            if (_isUnsupported || !HasBuildFontSettings(resolved) || _segments.Count != 1 || _segments[0].HasMatrix)
+            {
+                return false;
+            }
+
+            bool any = false;
+            for (int i = 0; i < _runs.Count; i++)
+            {
+                BlobRun run = _runs[i];
+                SKRect runBounds = run.Bounds;
+                runBounds.Offset(0, run.VerticalOffset);
+                if (run.Effect != null)
+                {
+                    float reach = run.Effect.BuiltInEffect!.MaxOffset;
+                    runBounds.Inflate(reach, reach);
+                }
+                IStyle style = run.Style;
+                if (style.HaloColor != SKColor.Empty && style.HaloWidth > 0)
+                {
+                    // A square-capped stroke reaches at most HaloWidth / 2 * sqrt(2) past the outline.
+                    runBounds.Inflate(style.HaloWidth, style.HaloWidth);
+                }
+                bounds = any ? SKRect.Union(bounds, runBounds) : runBounds;
+                any = true;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Adds the cached blobs, with their origin at (<paramref name="x"/>, <paramref name="y"/>) under
+        /// <paramref name="matrix"/>, to <paramref name="batch"/> when <see cref="TryPaintAt"/> would draw them and every
+        /// run is a plain fill of one color on a GPU canvas. False, with nothing added, otherwise.
+        /// </summary>
+        public bool TryAddTo(RenderingLibrary.Graphics.TextBlobBatch batch, SKCanvas canvas, TextBlock block, float x, float y, SKMatrix matrix)
+        {
+            if (_isFirstFrame || !ReferenceEquals(Block, block) || !batch.IsGpuCanvas(canvas))
+            {
+                return false;
+            }
+            TextPaintOptions resolved = TextPaintOptions.Default;
+            if (!_isBuilt)
+            {
+                Build(block, resolved);
+            }
+            if (_isUnsupported || !HasBuildFontSettings(resolved) || _segments.Count != 1 || _segments[0].HasMatrix
+                || _runs.Count == 0)
+            {
+                return false;
+            }
+            SKColor color = _runs[0].Style.TextColor;
+            SKFontEdging edging = _runs[0].Edging;
+            for (int i = 0; i < _runs.Count; i++)
+            {
+                IStyle style = _runs[i].Style;
+                // The batch draws with one color, so a letter an effect recolors draws run by run instead.
+                if (style.HaloColor != SKColor.Empty || style.TextColor != color || _runs[i].Edging != edging
+                    || _runs[i].Effect?.BuiltInEffect!.ChangesColor == true)
+                {
+                    return false;
+                }
+            }
+
+            batch.Begin(canvas, matrix, color, _builtHinting, edging, _builtSubpixel, _runs.Count);
+            for (int i = 0; i < _runs.Count; i++)
+            {
+                BlobRun run = _runs[i];
+                float dx = 0;
+                float dy = 0;
+                if (run.Effect != null)
+                {
+                    run.Effect.BuiltInEffect!.AddOffset(_effectTime, run.LetterX, run.Effect.CharacterIndex, ref dx, ref dy);
+                }
+                batch.Add(new RenderingLibrary.Graphics.TextBlobBatch.Item
+                {
+                    Blob = run.Blob,
+                    Glyphs = run.Glyphs,
+                    Positions = run.Positions,
+                    Typeface = run.Typeface,
+                    FontSize = run.FontSize,
+                    Embolden = run.Embolden,
+                    SkewX = run.SkewX,
+                    X = x + dx,
+                    Y = y + dy + run.VerticalOffset,
+                });
+            }
+            return true;
+        }
+
+        /// <summary>Draws the built runs with their origin at (<paramref name="x"/>, <paramref name="y"/>).</summary>
+        public void PaintRunsAt(SKCanvas canvas, float x, float y)
+        {
+            for (int i = 0; i < _runs.Count; i++)
+            {
+                DrawRunWithEffect(canvas, _runs[i], null, x, y);
+            }
+        }
+
+        public void Paint(SKCanvas canvas, TextBlock block, TextPaintOptions? options)
+        {
+            if (_isFirstFrame || !ReferenceEquals(Block, block))
+            {
+                PaintTextBlock(canvas, block, options);
+                return;
+            }
+
+            TextPaintOptions resolved = options ?? TextPaintOptions.Default;
+            if (!_isBuilt)
+            {
+                Build(block, resolved);
+            }
+
+            if (_isUnsupported || !HasBuildFontSettings(resolved))
+            {
+                PaintTextBlock(canvas, block, options);
+                return;
+            }
+
+            Action<SKPaint, IStyle, bool>? configure = resolved.ConfigurePaint;
+            for (int s = 0; s < _segments.Count; s++)
+            {
+                BlobSegment segment = _segments[s];
+                if (segment.HasMatrix)
+                {
+                    canvas.Save();
+                    if (segment.Effect != null)
+                    {
+                        // The effect moves the letter in the text's own space, before its scale or rotation.
+                        float dx = 0;
+                        float dy = 0;
+                        segment.Effect.BuiltInEffect!.AddOffset(_effectTime, segment.LetterX, segment.Effect.CharacterIndex, ref dx, ref dy);
+                        canvas.Translate(dx, dy);
+                    }
+                    canvas.Concat(segment.Matrix);
+                    canvas.Translate(segment.Offset.X, segment.Offset.Y);
+                }
+                int end = segment.RunStart + segment.RunCount;
+                for (int i = segment.RunStart; i < end; i++)
+                {
+                    if (segment.Effect != null)
+                    {
+                        SKColor text = _runs[i].Style.TextColor;
+                        SKColor halo = _runs[i].Style.HaloColor;
+                        ApplyEffectColor(segment.Effect, segment.LetterX, ref text, ref halo);
+                        DrawRun(canvas, _runs[i], configure, 0, 0, text, halo);
+                    }
+                    else
+                    {
+                        DrawRunWithEffect(canvas, _runs[i], configure, 0, 0);
+                    }
+                }
+                if (segment.HasMatrix)
+                {
+                    canvas.Restore();
+                }
+            }
+        }
+
+        // The fill and halo paints are kept between draws and only their color and width are set when they change,
+        // so each holds exactly what RichTextKit's freshly reset paint holds after the same setters.
+        private SKPaint? _fill;
+        private SKPaint? _halo;
+        private bool _isFillKnown;
+        private SKColor _fillColor;
+        // The fill's synthetic-bold stroke; a reset paint has none.
+        private float _fillStrokeWidth;
+        private bool _isHaloKnown;
+        private SKColor _haloColor;
+        private float _haloWidth;
+
+        /// <summary>Draws <paramref name="run"/>, moved and recolored by its built-in effect if it has one.</summary>
+        private void DrawRunWithEffect(SKCanvas canvas, BlobRun run, Action<SKPaint, IStyle, bool>? configure, float x, float y)
+        {
+            SKColor text = run.Style.TextColor;
+            SKColor halo = run.Style.HaloColor;
+            if (run.Effect != null)
+            {
+                run.Effect.BuiltInEffect!.AddOffset(_effectTime, run.LetterX, run.Effect.CharacterIndex, ref x, ref y);
+                ApplyEffectColor(run.Effect, run.LetterX, ref text, ref halo);
+            }
+            DrawRun(canvas, run, configure, x, y, text, halo);
+        }
+
+        private void ApplyEffectColor(ParameterizedLetterCustomizationCall call, float letterX, ref SKColor text, ref SKColor halo)
+        {
+            Gum.Wireframe.BbCodeTextEffect effect = call.BuiltInEffect!;
+            // A scaled or rotated letter is laid out invisibly in the main block and drawn by its own segment, so
+            // a letter with no alpha stays invisible.
+            if (!effect.ChangesColor || text.Alpha == 0)
+            {
+                return;
+            }
+            byte red = text.Red, green = text.Green, blue = text.Blue, alpha = text.Alpha;
+            effect.ApplyColor(_effectTime, letterX, call.CharacterIndex, ref red, ref green, ref blue, ref alpha);
+            if (halo != SKColor.Empty)
+            {
+                // The outline fades with the letter, as the outline baked into a MonoGame font does.
+                halo = halo.WithAlpha((byte)System.Math.Round(halo.Alpha * (alpha / (double)text.Alpha)));
+            }
+            text = new SKColor(red, green, blue, alpha);
+        }
+
+        private void DrawRun(SKCanvas canvas, BlobRun run, Action<SKPaint, IStyle, bool>? configure, float x, float y,
+            SKColor textColor, SKColor haloColor)
+        {
+            IStyle style = run.Style;
+            bool hasHalo = style.HaloColor != SKColor.Empty;
+            SKPaint fill = _fill ??= new SKPaint();
+            if (configure != null)
+            {
+                // A paint the callback may change starts reset and is reset after, as in RichTextKit.
+                SKPaint configured = _halo ??= new SKPaint();
+                if (_isFillKnown)
+                {
+                    fill.Reset();
+                    _isFillKnown = false;
+                }
+                if (_isHaloKnown)
+                {
+                    configured.Reset();
+                    _isHaloKnown = false;
+                }
+                fill.Color = textColor;
+                Content.Fonts.GumFontMapper.ApplySyntheticBoldStroke(fill, run.BoldStrokeWidth);
+                if (hasHalo)
+                {
+                    SetHaloStroke(configured, style);
+                    configured.Color = haloColor;
+                }
+                configure(fill, style, false);
+                if (hasHalo)
+                {
+                    configure(configured, style, true);
+                    canvas.DrawText(run.Blob, x, y + run.VerticalOffset, configured);
+                }
+                canvas.DrawText(run.Blob, x, y + run.VerticalOffset, fill);
+                fill.Reset();
+                configured.Reset();
+                _fillStrokeWidth = 0;
+                return;
+            }
+
+            if (hasHalo)
+            {
+                SKPaint halo = _halo ??= new SKPaint();
+                if (!_isHaloKnown)
+                {
+                    SetHaloStroke(halo, style);
+                    halo.Color = _haloColor = haloColor;
+                    _haloWidth = style.HaloWidth;
+                    _isHaloKnown = true;
+                }
+                else
+                {
+                    if (_haloColor != haloColor)
+                    {
+                        halo.Color = _haloColor = haloColor;
+                    }
+                    if (_haloWidth != style.HaloWidth)
+                    {
+                        halo.StrokeWidth = _haloWidth = style.HaloWidth;
+                    }
+                }
+                canvas.DrawText(run.Blob, x, y + run.VerticalOffset, halo);
+            }
+            if (!_isFillKnown || _fillColor != textColor)
+            {
+                fill.Color = _fillColor = textColor;
+                _isFillKnown = true;
+            }
+            if (_fillStrokeWidth != run.BoldStrokeWidth)
+            {
+                Content.Fonts.GumFontMapper.ApplySyntheticBoldStroke(fill, run.BoldStrokeWidth);
+                _fillStrokeWidth = run.BoldStrokeWidth;
+            }
+            canvas.DrawText(run.Blob, x, y + run.VerticalOffset, fill);
+        }
+
+        private static void SetHaloStroke(SKPaint halo, IStyle style)
+        {
+            halo.Color = style.HaloColor;
+            halo.Style = SKPaintStyle.Stroke;
+            halo.StrokeWidth = style.HaloWidth;
+            halo.StrokeCap = SKStrokeCap.Square;
+            halo.StrokeJoin = SKStrokeJoin.Round;
+        }
+
+        private static bool HasRunOnlyBlobsDraw(TextBlock block)
+        {
+            if (HasRunOnlyBlobsDrawInBlock(block))
+            {
+                return true;
+            }
+            if (_transformedLetters.TryGetValue(block, out List<TransformedLetter>? letters))
+            {
+                for (int i = 0; i < letters.Count; i++)
+                {
+                    if (HasRunOnlyBlobsDrawInBlock(letters[i].Block))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static bool HasRunOnlyBlobsDrawInBlock(TextBlock block)
+        {
+            IReadOnlyList<TextLine> lines = block.Lines;
+            for (int l = 0; l < lines.Count; l++)
+            {
+                IReadOnlyList<FontRun> runs = lines[l].Runs;
+                for (int r = 0; r < runs.Count; r++)
+                {
+                    FontRun run = runs[r];
+                    if (run.Style is UnsmoothedStyle || Content.Fonts.GumFontMapper.NeedsSyntheticStyle(run.Style, run.Typeface))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private SKFontHinting _builtHinting;
+        private SKFontEdging _builtEdging;
+        private bool _builtSubpixel;
+
+        private bool HasBuildFontSettings(TextPaintOptions options) =>
+            options.Hinting == _builtHinting && options.Edging == _builtEdging && options.SubpixelPositioning == _builtSubpixel;
+
+        private void Build(TextBlock block, TextPaintOptions options)
+        {
+            _isBuilt = true;
+            _builtHinting = options.Hinting;
+            _builtEdging = options.Edging;
+            _builtSubpixel = options.SubpixelPositioning;
+
+            AddSegment(block, hasMatrix: false, default, default, options);
+            if (!_isUnsupported && _transformedLetters.TryGetValue(block, out List<TransformedLetter>? letters))
+            {
+                foreach (TransformedLetter letter in letters)
+                {
+                    AddSegment(letter.Block, hasMatrix: true, letter.Matrix, letter.PaintOffset, options);
+                    if (_effects != null && _effects.TryGetValue(letter.Start, out ParameterizedLetterCustomizationCall? letterEffect))
+                    {
+                        BlobSegment added = _segments[_segments.Count - 1];
+                        added.Effect = letterEffect;
+                        added.LetterX = letter.LineX;
+                        _segments[_segments.Count - 1] = added;
+                    }
+                    if (_isUnsupported)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        private bool HasEffectGlyph(FontRun run)
+        {
+            for (int g = 0; g < run.Clusters.Length; g++)
+            {
+                if (_effects!.ContainsKey(run.Clusters[g]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void AddBlobRun(SKTextBlobBuilder builder, SKFont font, FontRun run, int glyphStart, int glyphCount, IStyle style,
+            float verticalOffset, ParameterizedLetterCustomizationCall? effect, float letterX)
+        {
+            SKPositionedRunBuffer buffer = builder.AllocatePositionedRun(font, glyphCount);
+            buffer.SetGlyphs(run.Glyphs.AsSpan().Slice(glyphStart, glyphCount));
+            buffer.SetPositions(run.GlyphPositions.AsSpan().Slice(glyphStart, glyphCount));
+            SKTextBlob? blob = builder.Build();
+            if (blob == null)
+            {
+                return;
+            }
+            _runs.Add(new BlobRun
+            {
+                Blob = blob,
+                Style = style,
+                VerticalOffset = verticalOffset,
+                Bounds = blob.Bounds,
+                Glyphs = run.Glyphs.AsSpan().Slice(glyphStart, glyphCount).ToArray(),
+                Positions = run.GlyphPositions.AsSpan().Slice(glyphStart, glyphCount).ToArray(),
+                Typeface = run.Typeface,
+                FontSize = font.Size,
+                Edging = font.Edging,
+                Embolden = font.Embolden,
+                SkewX = font.SkewX,
+                BoldStrokeWidth = Content.Fonts.GumFontMapper.GetSyntheticBoldStrokeWidth(font.Embolden, font.Size),
+                Effect = effect,
+                LetterX = letterX,
+            });
+        }
+
+        private void AddSegment(TextBlock block, bool hasMatrix, SKMatrix matrix, SKPoint offset, TextPaintOptions options)
+        {
+            int start = _runs.Count;
+            SKTextBlobBuilder builder = _builder ??= new SKTextBlobBuilder();
+            SKFont font = _font ??= new SKFont();
+            foreach (TextLine line in block.Lines)
+            {
+                float lineStartX = GetLineStartX(line);
+                foreach (FontRun run in line.Runs)
+                {
+                    if (run.RunKind == FontRunKind.TrailingWhitespace)
+                    {
+                        continue;
+                    }
+                    IStyle style = run.Style;
+                    if (style.Underline != UnderlineStyle.None || style.StrikeThrough != StrikeThroughStyle.None
+                        || style.BackgroundColor != SKColor.Empty || (style.HaloColor != SKColor.Empty && style.HaloBlur > 0))
+                    {
+                        _isUnsupported = true;
+                        return;
+                    }
+                    if (run.Glyphs.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    float glyphScale = 1;
+                    float verticalOffset = 0;
+                    if (style.FontVariant == FontVariant.SuperScript)
+                    {
+                        glyphScale = 0.65f;
+                        verticalOffset = -style.FontSize * 0.35f;
+                    }
+                    else if (style.FontVariant == FontVariant.SubScript)
+                    {
+                        glyphScale = 0.65f;
+                        verticalOffset = style.FontSize * 0.1f;
+                    }
+
+                    font.Typeface = run.Typeface;
+                    font.Size = style.FontSize * glyphScale;
+                    font.Hinting = options.Hinting;
+                    font.Edging = style is UnsmoothedStyle ? SKFontEdging.Alias : options.Edging;
+                    font.Subpixel = options.SubpixelPositioning;
+                    Content.Fonts.GumFontMapper.ApplySyntheticStyle(font, style, run.Typeface);
+
+                    if (!hasMatrix && _effects != null && HasEffectGlyph(run))
+                    {
+                        // Each glyph of a run holding effect letters is its own blob, so each one moves and
+                        // recolors on its own at draw time while the blobs stay cached.
+                        for (int g = 0; g < run.Glyphs.Length; g++)
+                        {
+                            _effects.TryGetValue(run.Clusters[g], out ParameterizedLetterCustomizationCall? effect);
+                            AddBlobRun(builder, font, run, g, 1, style, verticalOffset, effect, run.GlyphPositions[g].X - lineStartX);
+                        }
+                    }
+                    else
+                    {
+                        AddBlobRun(builder, font, run, 0, run.Glyphs.Length, style, verticalOffset, null, 0);
+                    }
+                }
+            }
+            _segments.Add(new BlobSegment
+            {
+                HasMatrix = hasMatrix,
+                Matrix = matrix,
+                Offset = offset,
+                RunStart = start,
+                RunCount = _runs.Count - start,
+            });
+        }
     }
 
     // The drop shadow is the text drawn a second time, underneath, with its paint tinted to the shadow color and
@@ -1841,8 +2788,6 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         (SKColor, float) key = (DropshadowColor, sigma);
         if (!_hasShadowPassKey || _shadowPassKey != key)
         {
-            // The recorded shadow picture bakes in the color and the filter, so it is rebuilt when either changes.
-            _shadowPictureCache.Drop();
             _shadowMaskFilter?.Dispose();
             _shadowMaskFilter = sigma > 0 ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma) : null;
             _shadowPassKey = key;
@@ -1852,7 +2797,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         _shadowPaintOptions ??= new TextPaintOptions { ConfigurePaint = ConfigureShadowPaint };
         canvas.Save();
         canvas.Translate(DropshadowOffsetX, DropshadowOffsetY);
-        _shadowPictureCache.Paint(canvas, block, _shadowPaintOptions);
+        _blobCache.Paint(canvas, block, _shadowPaintOptions);
         canvas.Restore();
     }
 
@@ -1881,46 +2826,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         return _blendOnlyPaint;
     }
 
-    private void PaintTextBlockCached(SKCanvas canvas, TextBlock block) => _pictureCache.Paint(canvas, block, null);
-
-    /// <summary>
-    /// A block recorded into a picture once it has been painted two frames in a row (see the note on
-    /// <c>_pictureCache</c>). The text and its drop shadow each keep one, since they paint with different options.
-    /// </summary>
-    private sealed class BlockPictureCache
-    {
-        private SKPicture? _picture;
-        // The block painted last frame, recorded into _picture once it is painted again.
-        public TextBlock? Block { get; private set; }
-
-        public void Drop()
-        {
-            _picture?.Dispose();
-            _picture = null;
-            Block = null;
-        }
-
-        public void Paint(SKCanvas canvas, TextBlock block, TextPaintOptions? options)
-        {
-            if (!ReferenceEquals(Block, block))
-            {
-                Drop();
-                Block = block;
-                PaintTextBlock(canvas, block, options);
-                return;
-            }
-
-            if (_picture == null)
-            {
-                using SKPictureRecorder recorder = new SKPictureRecorder();
-                SKCanvas recordingCanvas = recorder.BeginRecording(_pictureCullRect);
-                PaintTextBlock(recordingCanvas, block, options);
-                _picture = recorder.EndRecording();
-            }
-
-            canvas.DrawPicture(_picture);
-        }
-    }
+    private void PaintTextBlockCached(SKCanvas canvas, TextBlock block) => _blobCache.Paint(canvas, block, null);
 
     /// <summary>Paints <paramref name="block"/>, then its scaled or rotated <c>[Custom]</c> letters.</summary>
     private static void PaintTextBlock(SKCanvas canvas, TextBlock block, TextPaintOptions? options)
@@ -2419,11 +3325,21 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
     /// <summary>A copy of a style built by <see cref="BuildRunStyle"/> with another <see cref="Style.LineHeight"/>.</summary>
     private Style WithLineHeight(Style style, float lineHeight) => GetCachedStyle(new StyleKey(
-        style.FontFamily, style.FontSize, style.TextColor, style.FontItalic, style.FontWeight, style.HaloWidth, style.HaloColor, lineHeight));
+        style.FontFamily, style.FontSize, style.TextColor, style.FontItalic, style.FontWeight, style.HaloWidth, style.HaloColor, lineHeight,
+        UseFontSmoothing: style is not UnsmoothedStyle));
 
     /// <summary>The values of a <see cref="Style"/> this Text builds.</summary>
     private readonly record struct StyleKey(string? FontFamily, float FontSize, SKColor TextColor, bool FontItalic,
-        int FontWeight, float HaloWidth, SKColor HaloColor, float LineHeight);
+        int FontWeight, float HaloWidth, SKColor HaloColor, float LineHeight, bool UseFontSmoothing);
+
+    /// <summary>
+    /// The style of a run drawn with hard (aliased) glyph edges (#8344). RichTextKit's Style has no edging, and its
+    /// <see cref="TextPaintOptions.Edging"/> covers a whole block, so the type marks the run and the cached blobs
+    /// give it <see cref="SKFontEdging.Alias"/>.
+    /// </summary>
+    private sealed class UnsmoothedStyle : Style
+    {
+    }
 
     // Text that changes every frame builds the same few styles again on each change, so they are kept by value and
     // shared by the blocks built from them (#7818). Nothing changes a Style once it is built, so sharing one is safe.
@@ -2442,17 +3358,15 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             _styleCache.Clear();
         }
 
-        var style = new Style()
-        {
-            FontFamily = key.FontFamily,
-            FontSize = key.FontSize,
-            TextColor = key.TextColor,
-            FontItalic = key.FontItalic,
-            FontWeight = key.FontWeight,
-            HaloWidth = key.HaloWidth,
-            HaloColor = key.HaloColor,
-            LineHeight = key.LineHeight,
-        };
+        Style style = key.UseFontSmoothing ? new Style() : new UnsmoothedStyle();
+        style.FontFamily = key.FontFamily;
+        style.FontSize = key.FontSize;
+        style.TextColor = key.TextColor;
+        style.FontItalic = key.FontItalic;
+        style.FontWeight = key.FontWeight;
+        style.HaloWidth = key.HaloWidth;
+        style.HaloColor = key.HaloColor;
+        style.LineHeight = key.LineHeight;
         _styleCache[key] = style;
         return style;
     }
@@ -2460,7 +3374,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <summary>
     /// Builds the RichTextKit <see cref="Style"/> for one run: the base font/color/weight/italic from
     /// this Text's properties, overridden by the run's inline BBCode <paramref name="variables"/>
-    /// (Font, Color / Red / Green / Blue, FontSize, FontScale, IsBold, IsItalic). A <c>[Custom]</c> variable
+    /// (Font, Color / Red / Green / Blue / Alpha, FontSize, FontScale, IsBold, IsItalic). A <c>[Custom]</c> variable
     /// (issue #3692) additionally resolves its callback against <see cref="Customizations"/> /
     /// <see cref="ContextCustomizations"/> and can override the color, substitute the run's text (via
     /// <see cref="LetterCustomization.ReplacementCharacter"/>), and produce a glyph offset the caller
@@ -2476,6 +3390,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         bool italic = this.IsItalic;
         int weight = (int)(400 * BoldWeight);
         int outlineThickness = this.OutlineThickness;
+        bool useFontSmoothing = UseFontSmoothing;
         LetterDrawTransform letter = LetterDrawTransform.Identity;
         string text = runText;
         bool isSizeRun = false;
@@ -2506,6 +3421,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     case "Blue":
                         color = new SKColor(color.Red, color.Green, (byte)variable.Value, color.Alpha);
                         break;
+                    case "Alpha":
+                        color = color.WithAlpha((byte)variable.Value);
+                        break;
                     case "FontSize":
                         fontSizePixels = (float)variable.Value;
                         isSizeRun = true;
@@ -2523,8 +3441,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     case "OutlineThickness":
                         outlineThickness = (int)variable.Value;
                         break;
+                    case "UseFontSmoothing":
+                        useFontSmoothing = (bool)variable.Value;
+                        break;
                     case "Custom":
-                        if (variable.Value is ParameterizedLetterCustomizationCall call)
+                        if (variable.Value is ParameterizedLetterCustomizationCall { BuiltInEffect: not null })
+                        {
+                            // A built-in effect is applied at draw time from the glyph's laid-out position
+                            // (BlockBlobCache), so it changes neither the style nor the layout.
+                        }
+                        else if (variable.Value is ParameterizedLetterCustomizationCall call)
                         {
                             var contextFunction = call.ContextFunction;
                             var function = call.Function;
@@ -2596,7 +3522,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             // OutlineColor was non-transparent, even with no outline requested (issue #4077 follow-up).
             // Suppress to Empty whenever there's no actual outline thickness.
             outlineThickness > 0 ? OutlineColor : SKColor.Empty,
-            lineHeight));
+            lineHeight,
+            useFontSmoothing));
 
         return (style, text, letter, isSizeRun || isFontRun);
     }
@@ -2639,9 +3566,13 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     {
         _inlineVariables.Clear();
         _hasHeightRun = false;
+        _hasCustomRun = false;
+        _effectLetters = null;
+        _hasCustomRunsThisDraw = false;
+        _customRunsAtLayout.Clear();
         ParsedBbCodeTags = null;
 
-        if (string.IsNullOrEmpty(mRawText) || mRawText.IndexOf('[') < 0)
+        if (!_isBbCodeEnabled || string.IsNullOrEmpty(mRawText) || mRawText.IndexOf('[') < 0)
         {
             _hasMarkup = false;
             // CRLF counts as one character everywhere (#6991), as on MonoGame/Raylib.
@@ -2669,10 +3600,19 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         _hasMarkup = true;
         _layoutText = BlankControlCharacters(BbCodeParser.RemoveTags(normalized, tags, ref buffers.SortScratch, buffers.Builder));
-        BuildInlineVariables(tags);
+        BuildInlineVariables(BbCodeFontStacks.ExpandStateTags(tags, FindState));
         foreach (InlineVariable variable in _inlineVariables)
         {
             _hasHeightRun |= variable.VariableName == "FontSize" || variable.VariableName == "FontScale" || variable.VariableName == "Font";
+            if (variable.Value is ParameterizedLetterCustomizationCall { BuiltInEffect: not null } effectCall)
+            {
+                // Effects never change layout, so the blob cache draws them; they are not re-run as [Custom] letters.
+                (_effectLetters ??= new())[CountCodePoints(_layoutText!, variable.StartIndex)] = effectCall;
+            }
+            else
+            {
+                _hasCustomRun |= variable.VariableName == "Custom";
+            }
         }
     }
 
@@ -2681,7 +3621,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// their character range in the stripped <see cref="_layoutText"/>. Each supported tag maps to a
     /// value the shared <see cref="StyledSubstringSplitter"/> and <see cref="BuildRunStyle"/> understand:
     /// Font -> resolved family-name string (via <see cref="Content.Fonts.GumFontMapper.ResolveFontFamily"/>),
-    /// Color -> System.Drawing.Color, Red/Green/Blue -> byte, FontSize -> float, FontScale -> float,
+    /// Color -> System.Drawing.Color, Red/Green/Blue/Alpha -> byte, FontSize -> float, FontScale -> float,
     /// IsBold/IsItalic -> bool, OutlineThickness -> int. Tags whose argument fails to parse are skipped
     /// (rendered with base style).
     /// </summary>
@@ -2706,12 +3646,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     break;
                 case "Color":
                     variableName = "Color";
-                    System.Drawing.Color? parsedColor = ParseColor(argument);
+                    System.Drawing.Color? parsedColor = BbCodeFontStacks.ParseColor(argument);
                     value = parsedColor.HasValue ? Box(existing, parsedColor.Value) : null;
                     break;
                 case "Red":
                     variableName = "Red";
                     value = byte.TryParse(argument, out var red) ? Box(existing, red) : null;
+                    break;
+                case "Alpha":
+                    variableName = "Alpha";
+                    value = byte.TryParse(argument, out var alpha) ? Box(existing, alpha) : null;
                     break;
                 case "Green":
                     variableName = "Green";
@@ -2741,12 +3685,48 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                     variableName = "IsItalic";
                     value = bool.TryParse(argument, out var italic) ? Box(existing, italic) : null;
                     break;
+                case "UseFontSmoothing":
+                    variableName = "UseFontSmoothing";
+                    value = bool.TryParse(argument, out var smoothing) ? Box(existing, smoothing) : null;
+                    break;
                 case "OutlineThickness":
                     variableName = "OutlineThickness";
                     value = int.TryParse(argument, NumberStyles.Integer, CultureInfo.InvariantCulture, out var outlineThickness)
                         ? Box(existing, outlineThickness)
                         : null;
                     break;
+                case "Wave":
+                case "Shake":
+                case "Tornado":
+                case "Fade":
+                case "Rainbow":
+                case "Pulse":
+                    {
+                        // One InlineVariable per letter, as for [Custom] and as on MonoGame/raylib.
+                        Gum.Wireframe.BbCodeTextEffect? effect = Gum.Wireframe.BbCodeTextEffect.Create(tag.Name, argument);
+                        int startStripped = tag.Open.StartStrippedIndex;
+                        int length = tag.Close.StartStrippedIndex - startStripped;
+                        if (effect != null && !string.IsNullOrEmpty(_layoutText) && length > 0 && startStripped + length <= _layoutText.Length)
+                        {
+                            effect.SpanStart = startStripped;
+                            string taggedSubstring = _layoutText.Substring(startStripped, length);
+                            for (int i = 0; i < length; i++)
+                            {
+                                InlineVariable letterVariable = MarkupBuffers.GetInlineVariable(_inlineVariables.Count);
+                                letterVariable.VariableName = "Custom";
+                                letterVariable.StartIndex = startStripped + i;
+                                letterVariable.CharacterCount = 1;
+                                letterVariable.Value = new ParameterizedLetterCustomizationCall
+                                {
+                                    BuiltInEffect = effect,
+                                    CharacterIndex = startStripped + i,
+                                    TextBlock = taggedSubstring,
+                                };
+                                _inlineVariables.Add(letterVariable);
+                            }
+                        }
+                    }
+                    continue;
                 case "Custom":
                     // A [Custom=Name] callback applies per letter (issue #3692), so -- unlike every other
                     // tag above, which adds a single InlineVariable spanning the whole tagged range --
@@ -2805,29 +3785,6 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// </summary>
     private static object Box<T>(object? existing, T value) where T : struct =>
         existing is T current && EqualityComparer<T>.Default.Equals(current, value) ? existing : value;
-
-    /// <summary>
-    /// Parses a <c>[Color=..]</c> argument, honoring both a hex form (<c>0xAARRGGBB</c>) and a named
-    /// color (<c>Red</c>, <c>CornflowerBlue</c>, ...), matching the MonoGame/Raylib SetBbCodeText parsing.
-    /// Returns null (run keeps the base color) when the argument is empty or unrecognized.
-    /// </summary>
-    private static System.Drawing.Color? ParseColor(string? argument)
-    {
-        if (string.IsNullOrEmpty(argument))
-        {
-            return null;
-        }
-
-        if (argument.StartsWith("0x") &&
-            int.TryParse(argument.Substring(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int hex))
-        {
-            return System.Drawing.Color.FromArgb(hex);
-        }
-
-        var named = System.Drawing.Color.FromName(argument);
-        // FromName returns a non-known color with ARGB 0 for an unrecognized name; treat that as "no color".
-        return named.IsKnownColor ? named : (System.Drawing.Color?)null;
-    }
 
     /// <summary>
     /// The text-local rectangle the blend is limited to: the measured block plus room for the outline
@@ -3100,9 +4057,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         newInstance.mParent = null;
         newInstance.mChildren = new();
         newInstance._cachedTextBlock = null;
-        // The copied picture, reveal block and render paint belong to the source.
-        newInstance._pictureCache = new();
-        newInstance._shadowPictureCache = new();
+        // The copied blobs, reveal block and render paint belong to the source.
+        newInstance._blobCache = new();
         newInstance._shadowMaskFilter = null;
         newInstance._hasShadowPassKey = false;
         newInstance._shadowPaintOptions = null;
@@ -3112,6 +4068,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         newInstance._lineBreakLayout = null;
         newInstance._plainBlocks = new TextBlock?[2];
         newInstance._plainRuns = new(1);
+        // WrappedText refills its list in place, so a shared list would let one instance overwrite the other's lines.
+        newInstance._cachedWrappedTextList = new();
+        newInstance._wrappedTextSourceBlock = null;
         newInstance._cachedRenderPaint = null;
         newInstance._hasCachedRenderPaint = false;
         newInstance._hasActiveRenderPaint = false;
@@ -3120,6 +4079,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         // The variables themselves are reused by the next parse of the source, so the clone gets copies, with
         // its own buffers and its own list of tags.
         newInstance._markupBuffers = null;
+        newInstance.Owner = null;
         newInstance._inlineVariables = new List<InlineVariable>(_inlineVariables.Count);
         foreach (InlineVariable variable in _inlineVariables)
         {

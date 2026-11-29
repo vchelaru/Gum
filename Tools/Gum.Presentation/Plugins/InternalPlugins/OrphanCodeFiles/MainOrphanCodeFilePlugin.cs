@@ -42,6 +42,7 @@ internal class MainOrphanCodeFilePlugin : PluginBase
     private readonly CodeOutputProjectSettingsManager _projectSettingsManager;
     private readonly IProjectState _projectState;
     private readonly IMessenger _messenger;
+    private readonly DeferredProjectLoad _deferredProjectLoad;
 
     [ImportingConstructor]
     public MainOrphanCodeFilePlugin(
@@ -59,23 +60,23 @@ internal class MainOrphanCodeFilePlugin : PluginBase
     {
         _projectState = projectState;
         _messenger = messenger;
+        _deferredProjectLoad = new DeferredProjectLoad(dispatcher, projectState);
 
         // The code generation pipeline is built per-plugin rather than resolved from DI, matching
         // how MainCodeOutputPlugin and the CLI assemble it.
         IProjectDirectoryProvider projectDirectoryProvider = new ProjectStateDirectoryProvider(projectState);
         var codeGenerationNameVerifier = new CodeGenerationNameVerifier(nameVerifier);
-        var elementSettingsManager = new CodeOutputElementSettingsManager(projectDirectoryProvider);
         ICodeGenLogger logger = new ToolCodeGenLogger(outputManager);
-        var codeGenerator = new CodeGenerator(
-            codeGenerationNameVerifier, localizationService, elementSettingsManager, projectDirectoryProvider,
-            variableRestrictions: projectRestrictions);
-        var fileLocationsService = new CodeGenerationFileLocationsService(
-            codeGenerator, codeGenerationNameVerifier, projectDirectoryProvider);
+        // The scan's services come from the factory gumcli check also uses.
+        OrphanCodeFileScanPipeline pipeline = OrphanCodeFileScanPipeline.Create(
+            projectDirectoryProvider, codeGenerationNameVerifier, localizationService, projectRestrictions);
+        CodeOutputElementSettingsManager elementSettingsManager = pipeline.ElementSettingsManager;
+        CodeGenerator codeGenerator = pipeline.CodeGenerator;
+        CodeGenerationFileLocationsService fileLocationsService = pipeline.FileLocationsService;
 
         _projectSettingsManager = new CodeOutputProjectSettingsManager(logger, projectDirectoryProvider);
 
-        IOrphanCodeFileScanService scanService = new OrphanCodeFileScanService(
-            codeGenerator, fileLocationsService, elementSettingsManager, projectDirectoryProvider);
+        IOrphanCodeFileScanService scanService = pipeline.ScanService;
 
         var customCodeGenerator = new CustomCodeGenerator(codeGenerator, codeGenerationNameVerifier);
         var codeGenerationService = new CodeGenerationService(guiCommands, codeGenerator, dialogService,
@@ -131,10 +132,13 @@ internal class MainOrphanCodeFilePlugin : PluginBase
         return errors;
     }
 
+    // The previous project's rows go at once, so nothing offers to delete its files meanwhile. The
+    // scan waits until after the load notification, so the tree draws first: planning it takes hundreds
+    // of ms. Not awaited: the scan walks the disk off the UI thread and posts its result back (#5140).
     private void HandleProjectLoad(GumProjectSave project)
     {
-        // Not awaited: the scan walks the disk off the UI thread and posts its result back (#5140).
-        _ = Refresh(project, onApplied: null);
+        _reporter.ForgetOtherProject(project);
+        _deferredProjectLoad.Post(project, FriendlyName, loaded => _ = Refresh(loaded, onApplied: null));
     }
 
     private void HandleScanRequested()

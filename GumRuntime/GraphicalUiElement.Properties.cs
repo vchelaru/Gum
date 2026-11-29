@@ -235,8 +235,11 @@ public partial class GraphicalUiElement
 
                 if(this.Parent != null)
                 {
-                    foreach(var child in this.Parent.Children)
+                    // Indexed: foreach over the ObservableCollection boxes its enumerator (#8218).
+                    var siblings = this.Parent.Children;
+                    for (int i = 0; i < siblings.Count; i++)
                     {
+                        var child = siblings[i];
                         if(child.WidthUnits == DimensionUnitType.Ratio || child.HeightUnits == DimensionUnitType.Ratio)
                         {
                             return true;
@@ -446,6 +449,23 @@ public partial class GraphicalUiElement
     public virtual string BatchKey => mContainedObjectAsIpso?.BatchKey ?? string.Empty;
 
     public virtual object? BatchSortKey => mContainedObjectAsIpso?.BatchSortKey;
+
+    // The contained renderable is what draws, and this wrapper's position and size are its own.
+    // With no renderable nothing draws, so the box alone is accurate.
+    bool IDrawnBoundsRenderable.TryGetLocalDrawnBounds(out float left, out float top, out float right, out float bottom)
+    {
+        if (mContainedObjectAsIpso == null)
+        {
+            ((IPositionedSizedObject)this).GetLocalLayoutBounds(out left, out top, out right, out bottom);
+            return true;
+        }
+        if (mContainedObjectAsIpso is IDrawnBoundsRenderable drawnBounds)
+        {
+            return drawnBounds.TryGetLocalDrawnBounds(out left, out top, out right, out bottom);
+        }
+        left = top = right = bottom = 0;
+        return false;
+    }
 
     public virtual void StartBatch(ISystemManagers systemManagers) => mContainedObjectAsIpso?.StartBatch(systemManagers);
     public virtual void EndBatch(ISystemManagers systemManagers) => mContainedObjectAsIpso?.EndBatch(systemManagers);

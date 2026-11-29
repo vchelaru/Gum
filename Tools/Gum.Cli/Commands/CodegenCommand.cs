@@ -1,7 +1,6 @@
 using System;
 using System.CommandLine;
 using System.CommandLine.Invocation;
-using Gum.Expressions;
 using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
 
@@ -30,8 +29,9 @@ public static class CodegenCommand
 
         var pruneOption = new Option<bool>(
             "--prune",
-            "Delete generated (.Generated.cs) files that no element in the project accounts for. " +
-            "Orphaned custom code and per-element .codsj settings files are reported but never deleted.");
+            "Delete generated (.Generated.cs) files that no element in the project accounts for, " +
+            "and their custom code files when still the untouched stub. Edited custom code and " +
+            "per-element .codsj settings files are reported but never deleted.");
 
         var command = new Command("codegen", "Generate C# code for a Gum project.")
         {
@@ -52,6 +52,6 @@ public static class CodegenCommand
     }
 
     private static int Execute(string projectPath, string[]? elementNames, bool prune) =>
-        new HeadlessCodegenRunner(GumExpressionService.Initialize, Program.GetCliVersion())
+        new HeadlessCodegenRunner(Program.GetCliVersion())
             .Run(projectPath, elementNames, prune, Console.Out, Console.Error);
 }

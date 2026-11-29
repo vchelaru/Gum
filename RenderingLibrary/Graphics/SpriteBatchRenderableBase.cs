@@ -15,7 +15,7 @@ using RenderingLibrary.Math;
 namespace RenderingLibrary.Graphics;
 
 
-public abstract class SpriteBatchRenderableBase : IRenderable
+public abstract class SpriteBatchRenderableBase : IRenderable, IDrawnBoundsRenderable
 {
     public BlendState? BlendState
     {
@@ -31,7 +31,9 @@ public abstract class SpriteBatchRenderableBase : IRenderable
     // like texture — BatchOrchestrator reads this on every renderable regardless of draw order, so
     // a coarser key here keeps that flush machinery cheap. Per-texture grouping instead goes
     // through BatchSortKey below, which only BatchKeyGroupedOrderer reads.
-    public string BatchKey => "SpriteBatch";
+    public string BatchKey => SpriteBatchKey;
+
+    internal const string SpriteBatchKey = "SpriteBatch";
 
     // Subclasses that carry a texture (Sprite, Text, NineSlice) override this with the Texture2D
     // reference they're about to draw with, so BatchKeyGroupedOrderer can group same-texture draws
@@ -52,4 +54,14 @@ public abstract class SpriteBatchRenderableBase : IRenderable
     }
 
     public abstract void Render(ISystemManagers managers);
+
+    /// <summary>
+    /// Unknown by default, so a renderable whose drawn area is not worked out (the line-based
+    /// geometry, for one) is never reordered past a draw it might overlap.
+    /// </summary>
+    public virtual bool TryGetLocalDrawnBounds(out float left, out float top, out float right, out float bottom)
+    {
+        left = top = right = bottom = 0;
+        return false;
+    }
 }

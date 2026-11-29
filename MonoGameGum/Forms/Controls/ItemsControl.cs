@@ -48,7 +48,7 @@ public class ItemsControl : ScrollViewer
         set;
     } = string.Empty;
 
-    IList? items = new ObservableCollection<object>();
+    IList items = new ObservableCollection<object>();
 
     // Set once Items is assigned, so the collection is the caller's rather than the control's own
     // default. Never cleared: the default is not reachable again by assignment.
@@ -76,8 +76,15 @@ public class ItemsControl : ScrollViewer
     /// the view model's collection whatever the binding mode. Moving a child directly within the
     /// InnerPanel's Children never reorders an item that is backed by other data (such as a view model);
     /// the caller owns that collection, and code that bypasses the ItemsControl does not write back to it.
+    ///
+    /// Items is never null. Assigning null (directly or through a binding to a null view model
+    /// collection) clears the rows and assigns a new empty collection. A bound Items is assigned null
+    /// when the control's BindingContext becomes null (for example when it leaves the root), and is
+    /// bound again when a context is assigned. The collection is observed weakly, so it never keeps
+    /// this control alive.
     /// </remarks>
-    public IList? Items
+    [AllowNull]
+    public IList Items
     {
         get => items;
         set
@@ -86,27 +93,22 @@ public class ItemsControl : ScrollViewer
             {
                 RunWithAllLayoutSuspended(() =>
                 {
-                    if (items != null)
+                    ClearVisualsInternal();
+                    // The old collection is going away, so this Reset must not rebuild its rows.
+                    _isReplacingItemsCollection = true;
+                    try
                     {
-                        ClearVisualsInternal();
-                        // The old collection is going away, so this Reset must not rebuild its rows.
-                        _isReplacingItemsCollection = true;
-                        try
-                        {
-                            HandleItemsCollectionChanged(this,
-                                new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
-                        }
-                        finally
-                        {
-                            _isReplacingItemsCollection = false;
-                        }
+                        HandleItemsCollectionChanged(this,
+                            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+                    }
+                    finally
+                    {
+                        _isReplacingItemsCollection = false;
                     }
 
-                    if (items is INotifyCollectionChanged notifyCollectionChanged)
-                    {
-                        notifyCollectionChanged.CollectionChanged -= HandleItemsCollectionChanged;
-                    }
-                    items = value;
+                    _itemsListener?.Dispose();
+                    _itemsListener = null;
+                    items = value ?? new ObservableCollection<object>();
                     _isItemsAssigned = true;
                     _visualAuthoredItems.Clear();
                     ForceUpdateToItems();
@@ -126,14 +128,18 @@ public class ItemsControl : ScrollViewer
     private static void RunWithAllLayoutSuspended(Action change, GraphicalUiElement? flushRoot) =>
         GraphicalUiElement.RunWithAllLayoutSuspended(change, flushRoot);
 
+    // Weak, so a long-lived collection (such as a view model's) never keeps this control alive.
+    private WeakCollectionChangedListener<ItemsControl>? _itemsListener;
+
     private void ForceUpdateToItems()
     {
         if (items is INotifyCollectionChanged newNotifyCollectionChanged)
         {
-            newNotifyCollectionChanged.CollectionChanged += HandleItemsCollectionChanged;
+            _itemsListener = new(newNotifyCollectionChanged, this,
+                static (owner, sender, e) => owner.HandleItemsCollectionChanged(sender, e));
         }
 
-        if (items?.Count > 0)
+        if (items.Count > 0)
         {
             // refresh!
             var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add,
@@ -151,18 +157,7 @@ public class ItemsControl : ScrollViewer
             if(value != _frameworkElementTemplate)
             {
                 _frameworkElementTemplate = value;
-                RunWithAllLayoutSuspended(() =>
-                {
-                    ClearVisualsInternal();
-
-                    if (items?.Count > 0)
-                    {
-                        // refresh!
-                        var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add,
-                            items, startingIndex: 0);
-                        HandleItemsCollectionChanged(this, args);
-                    }
-                }, Visual);
+                RunWithAllLayoutSuspended(RebuildRowsForTemplateChange, Visual);
             }
         }
     }
@@ -177,18 +172,25 @@ public class ItemsControl : ScrollViewer
             {
                 visualTemplate = value;
 
-                if (items != null)
-                {
-                    ClearVisualsInternal();
-
-                    if (items.Count > 0)
-                    {
-                        // refresh!
-                        var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, items, startingIndex: 0);
-                        HandleItemsCollectionChanged(this, args);
-                    }
-                }
+                RebuildRowsForTemplateChange();
             }
+        }
+    }
+
+    /// <summary>
+    /// Clears the rows and recreates one per item after a template changes. Overridden by selectors
+    /// to carry their selection over to the new rows.
+    /// </summary>
+    internal virtual void RebuildRowsForTemplateChange()
+    {
+        ClearVisualsInternal();
+
+        if (items.Count > 0)
+        {
+            // refresh!
+            var args = new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add,
+                items, startingIndex: 0);
+            HandleItemsCollectionChanged(this, args);
         }
     }
 
@@ -274,7 +276,7 @@ public class ItemsControl : ScrollViewer
         {
             List<(GraphicalUiElement Visual, FrameworkElement Row)> authoredRows = FindAuthoredRows();
 
-            if (items != null && _isItemsAssigned)
+            if (_isItemsAssigned)
             {
                 // Before subscribing, so the panel handler does not read the removal as an item removal.
                 DetachAuthoredRows(authoredRows);
@@ -284,7 +286,7 @@ public class ItemsControl : ScrollViewer
 
             // Items added in code are control data, not template, so they follow the control to the
             // new Visual's panel. Items the previous Visual authored were dropped when it was removed.
-            List<object>? codeAddedItems = items?.Count > 0 ? items.Cast<object>().ToList() : null;
+            List<object>? codeAddedItems = items.Count > 0 ? items.Cast<object>().ToList() : null;
 
             if (CanAdoptVisualAuthoredItems)
             {
@@ -323,12 +325,12 @@ public class ItemsControl : ScrollViewer
     /// not write its template content into data it does not own, and a typed collection could not
     /// hold the authored controls at all.
     /// </summary>
-    protected bool CanAdoptVisualAuthoredItems => items != null && !_isItemsAssigned;
+    protected bool CanAdoptVisualAuthoredItems => !_isItemsAssigned;
 
     private List<(GraphicalUiElement Visual, FrameworkElement Row)> FindAuthoredRows()
     {
         List<(GraphicalUiElement Visual, FrameworkElement Row)> rows = new();
-        if (InnerPanel == null || items == null)
+        if (InnerPanel == null)
         {
             return rows;
         }
@@ -382,11 +384,6 @@ public class ItemsControl : ScrollViewer
     /// <param name="itemsIndex">The index in Items to insert at, or -1 to append.</param>
     protected void AdoptVisualAuthoredItem(object item, int itemsIndex = -1)
     {
-        if (items == null)
-        {
-            return;
-        }
-
         _visualAuthoredItems.Add(item);
         _isSyncingVisualAuthoredItems = true;
         try
@@ -430,11 +427,6 @@ public class ItemsControl : ScrollViewer
 
         List<object> authored = _visualAuthoredItems.ToList();
         _visualAuthoredItems.Clear();
-
-        if (items == null)
-        {
-            return;
-        }
 
         // The panel is no longer observed, so only the Items entries are removed; the old Visual
         // keeps its own content.
@@ -658,7 +650,7 @@ public class ItemsControl : ScrollViewer
     /// </summary>
     public void AddDecoration(GraphicalUiElement visual)
     {
-        object? anchor = items != null && items.Count > 0 ? items[items.Count - 1] : null;
+        object? anchor = items.Count > 0 ? items[items.Count - 1] : null;
         AddDecorationInternal(visual, anchor, after: true);
     }
 
@@ -668,7 +660,7 @@ public class ItemsControl : ScrollViewer
     /// </summary>
     public void InsertDecorationAfter(object item, GraphicalUiElement visual)
     {
-        if (items == null || !items.Contains(item))
+        if (!items.Contains(item))
         {
             throw new ArgumentException("The anchor item is not in the Items collection.", nameof(item));
         }
@@ -681,7 +673,7 @@ public class ItemsControl : ScrollViewer
     /// </summary>
     public void InsertDecorationBefore(object item, GraphicalUiElement visual)
     {
-        if (items == null || !items.Contains(item))
+        if (!items.Contains(item))
         {
             throw new ArgumentException("The anchor item is not in the Items collection.", nameof(item));
         }
@@ -866,7 +858,7 @@ public class ItemsControl : ScrollViewer
             {
                 var decoration = _decorations[i];
                 bool anchorMissing = decoration.Anchor != null &&
-                    (items == null || !items.Contains(decoration.Anchor));
+                    !items.Contains(decoration.Anchor);
                 if (anchorMissing)
                 {
                     if (decoration.Visual.Parent == InnerPanel)
@@ -918,7 +910,7 @@ public class ItemsControl : ScrollViewer
             return decoration.After ? children.Count : 0;
         }
 
-        int anchorItemIndex = items?.IndexOf(decoration.Anchor) ?? -1;
+        int anchorItemIndex = items.IndexOf(decoration.Anchor);
         if (anchorItemIndex < 0)
         {
             return children.Count;
@@ -983,7 +975,7 @@ public class ItemsControl : ScrollViewer
                 RunWithAllLayoutSuspended(() =>
                 {
                     ClearVisualsInternal();
-                    if (!_isReplacingItemsCollection && items?.Count > 0)
+                    if (!_isReplacingItemsCollection && items.Count > 0)
                     {
                         InsertItemVisuals(items, 0);
                     }
@@ -1249,15 +1241,51 @@ public class ItemsControl : ScrollViewer
 
     #region Update To
 
-#if FRB
-    protected override void OnBindingContextChanged(object? sender, BindingContextChangedEventArgs args)
+    // A bound Items whose BindingContext became null (for example by leaving the root) is released, so
+    // the control stops following the view model's collection until a context is assigned again.
+    internal override void OnBindingContextRelayed()
     {
-        if (IsDataBound(nameof(Items)) && 
-            args is { OldBindingContext: not null, NewBindingContext: null })
+        base.OnBindingContextRelayed();
+        if (BindingContext is null && IsDataBound(nameof(Items)))
         {
-            this.Items = null;
+            Items = null;
         }
     }
-#endif
     #endregion
+}
+
+/// <summary>
+/// Forwards a collection's CollectionChanged to its owner while holding the owner weakly, so the
+/// collection never keeps the owner alive. Unsubscribes itself on the first change after the owner is
+/// collected.
+/// </summary>
+internal sealed class WeakCollectionChangedListener<TOwner> where TOwner : class
+{
+    private readonly INotifyCollectionChanged _source;
+    private readonly WeakReference<TOwner> _owner;
+    // Must not capture the owner, or the source would keep it alive through this delegate.
+    private readonly Action<TOwner, object?, NotifyCollectionChangedEventArgs> _handler;
+
+    public WeakCollectionChangedListener(INotifyCollectionChanged source, TOwner owner,
+        Action<TOwner, object?, NotifyCollectionChangedEventArgs> handler)
+    {
+        _source = source;
+        _owner = new WeakReference<TOwner>(owner);
+        _handler = handler;
+        _source.CollectionChanged += HandleCollectionChanged;
+    }
+
+    private void HandleCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_owner.TryGetTarget(out TOwner? owner))
+        {
+            _handler(owner, sender, e);
+        }
+        else
+        {
+            Dispose();
+        }
+    }
+
+    public void Dispose() => _source.CollectionChanged -= HandleCollectionChanged;
 }

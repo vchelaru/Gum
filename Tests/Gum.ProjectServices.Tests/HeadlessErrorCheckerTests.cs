@@ -1,3 +1,4 @@
+using Gum.Bundle;
 using Gum.Content.AnimationChain;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
@@ -1399,6 +1400,77 @@ public class HeadlessErrorCheckerTests : BaseTestClass
     }
 
     [Fact]
+    public void GetProjectErrors_ShouldNameTheElementAndInstance_WhenAnAchxFrameTextureDiffersOnlyByCase()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "ui_sheet.png");
+            AnimationChainListSave achx = new AnimationChainListSave();
+            AnimationChainSave chain = new AnimationChainSave { Name = "Walk" };
+            chain.Frames.Add(new AnimationFrameSave { TextureName = "UI_Sheet.png", FrameLength = 0.1f });
+            achx.AnimationChains.Add(chain);
+            FileManager.XmlSerialize(achx, Path.Combine(projectDirectory, "walk.achx"));
+            AddComponentWithSpriteSourceFile("HeroHolder", "walk.achx");
+
+            ErrorResult error = _sut.GetProjectErrors(Project).Where(e => e.Code == "GUM0008").ShouldHaveSingleItem();
+
+            error.ElementName.ShouldBe("HeroHolder");
+            error.Message.ShouldContain("walk.achx");
+            error.Message.ShouldContain("HeroHolder.MySprite");
+            error.Message.ShouldContain("\"UI_Sheet.png\"");
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
+    public void GetProjectErrors_ShouldNameTheSinglePixelTextureSetting_WhenItsFileDiffersOnlyByCase()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "ui_sheet.png");
+            Project.SinglePixelTextureFile = "UI_Sheet.png";
+
+            ErrorResult error = _sut.GetProjectErrors(Project).Where(e => e.Code == "GUM0008").ShouldHaveSingleItem();
+
+            error.Message.ShouldContain("single pixel texture");
+            error.Message.ShouldNotStartWith("The project references");
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
+    public void GetProjectErrors_ShouldNameTheBehaviorAndTheLocalizationList_WhenTheirFilesDifferOnlyByCase()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Behaviors/buttonbehavior.behx");
+            Project.BehaviorReferences.Add(new BehaviorReference { Name = "ButtonBehavior" });
+            WriteEmptyFile(projectDirectory, "Localization/strings.csv");
+            Project.LocalizationFiles.Add("Localization/Strings.csv");
+
+            IReadOnlyList<ErrorResult> errors = _sut.GetProjectErrors(Project).Where(e => e.Code == "GUM0008").ToList();
+
+            errors.Count.ShouldBe(2);
+            errors.ShouldContain(e => e.ElementName == "ButtonBehavior" && e.Message.Contains("ButtonBehavior"));
+            errors.ShouldContain(e => e.Message.Contains("localization"));
+            errors.ShouldNotContain(e => e.Message.StartsWith("The project references"));
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
     public void GetAllErrors_ShouldReportGum0008_WhenLocalizationFileDiffersOnlyByCase()
     {
         string projectDirectory = CreateTempProjectDirectory();
@@ -1479,6 +1551,187 @@ public class HeadlessErrorCheckerTests : BaseTestClass
         finally
         {
             DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    // The tool reads the project in steps on the UI thread and runs Check on a worker thread.
+    [Fact]
+    public void BeginProjectErrors_ShouldReportWhatGetProjectErrorsReports()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Textures/hero.png");
+            AddComponentWithSpriteSourceFile("HeroHolder", "Textures/Hero.png");
+            WriteEmptyFile(projectDirectory, "Localization/strings.csv");
+            Project.LocalizationFiles.Add("Localization/Strings.csv");
+            Project.BehaviorReferences.Add(new BehaviorReference { Name = "IGone" });
+            Project.Behaviors.Add(new BehaviorSave { Name = "IGone", IsSourceFileMissing = true });
+            Project.Components.Add(new ComponentSave { Name = "NoBase" });
+            IReadOnlyList<ErrorResult> expected = _sut.GetProjectErrors(Project);
+
+            IReadOnlyList<ErrorResult> errors = RunPrepared(_sut.BeginProjectErrors(Project));
+
+            expected.Select(error => error.Code).ShouldBe(new[] { "GUM0008", "GUM0015", "GUM0031" });
+            errors.Select(error => (error.Code, error.ElementName, error.Message, error.Severity, error.FilePath))
+                .ShouldBe(expected.Select(error => (error.Code, error.ElementName, error.Message, error.Severity, error.FilePath)));
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    // An edit after the project was read belongs to the next check; the tool throws this one away.
+    [Fact]
+    public void BeginProjectErrors_ShouldReportTheProjectAsItWasRead_WhenItChangesBeforeTheCheck()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Localization/strings.csv");
+            Project.LocalizationFiles.Add("Localization/Strings.csv");
+            Project.BehaviorReferences.Add(new BehaviorReference { Name = "IGone" });
+            Project.Behaviors.Add(new BehaviorSave { Name = "IGone", IsSourceFileMissing = true });
+            ProjectErrorCheck check = _sut.BeginProjectErrors(Project);
+            while (!check.IsPrepared)
+            {
+                check.PrepareNext();
+            }
+
+            Project.LocalizationFiles.Clear();
+            Project.BehaviorReferences.Clear();
+            Project.Behaviors.Clear();
+            IReadOnlyList<ErrorResult> errors = check.Check();
+
+            errors.Select(error => error.Code).ShouldBe(new[] { "GUM0008", "GUM0031" });
+            _sut.GetProjectErrors(Project).ShouldBeEmpty();
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
+    public void BeginProjectErrors_ShouldRefuseToCheck_BeforeItHasReadTheProject()
+    {
+        ProjectErrorCheck check = _sut.BeginProjectErrors(Project);
+
+        Should.Throw<InvalidOperationException>(() => check.Check());
+    }
+
+    private static IReadOnlyList<ErrorResult> RunPrepared(ProjectErrorCheck check)
+    {
+        while (!check.IsPrepared)
+        {
+            check.PrepareNext();
+        }
+        return System.Threading.Tasks.Task.Run(check.Check).GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public void GetAllErrors_ShouldReportGum0008ForAFontFile_OnTheElementThatUsesIt()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Fonts/icons.ttf");
+            AddComponentWithTextFont("Label", "Fonts/Icons.ttf");
+
+            IReadOnlyList<ErrorResult> errors = _sut.GetAllErrors(Project);
+
+            ErrorResult error = errors.Where(e => e.Code == "GUM0008").ShouldHaveSingleItem();
+            error.ElementName.ShouldBe("Label");
+            error.Message.ShouldContain("\"Fonts/icons.ttf\"");
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
+    public void GetAllErrors_ShouldSeeAFontChangedSinceTheLastCheck()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Fonts/icons.ttf");
+            ComponentSave label = AddComponentWithTextFont("Label", "Fonts/Icons.ttf");
+            _sut.GetAllErrors(Project).ShouldContain(e => e.Code == "GUM0008");
+
+            label.DefaultState!.SetValue("MyText.Font", "Fonts/icons.ttf", "string");
+
+            _sut.GetAllErrors(Project).ShouldNotContain(e => e.Code == "GUM0008");
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Fact]
+    public void GetProjectErrors_ShouldNotReportAFontFileAnElementUses()
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            WriteEmptyFile(projectDirectory, "Fonts/icons.ttf");
+            AddComponentWithTextFont("Label", "Fonts/Icons.ttf");
+            AddComponentWithTextFont("Title", "Fonts/Icons.ttf");
+
+            IReadOnlyList<ErrorResult> errors = _sut.GetProjectErrors(Project);
+
+            errors.ShouldNotContain(e => e.Code == "GUM0008");
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ProjectWideChecks_ShouldCollectEachElementsFontsOnce(bool allErrors)
+    {
+        string projectDirectory = CreateTempProjectDirectory();
+        try
+        {
+            AddComponentWithTextFont("Label", "Fonts/Icons.ttf");
+            AddComponentWithTextFont("Title", "Arial");
+            RecordingFontReferenceCacheSource caches = new RecordingFontReferenceCacheSource();
+            HeadlessErrorChecker checker = new HeadlessErrorChecker(_mockTypeResolver.Object,
+                Array.Empty<IAdditionalErrorSource>(), orphanCodeFileProvider: null, caches);
+
+            if (allErrors)
+            {
+                checker.GetAllErrors(Project);
+            }
+            else
+            {
+                checker.GetProjectErrors(Project);
+            }
+
+            caches.Started.ShouldHaveSingleItem().CollectionCount.ShouldBe(Project.AllElements.Count());
+        }
+        finally
+        {
+            DeleteTempProjectDirectory(projectDirectory);
+        }
+    }
+
+    // A new cache per request, kept so a test can see how many a check asked for and what each collected.
+    private sealed class RecordingFontReferenceCacheSource : IFontReferenceCacheSource
+    {
+        public List<FontReferenceCache> Started { get; } = new List<FontReferenceCache>();
+
+        public FontReferenceCache For(GumProjectSave project)
+        {
+            FontReferenceCache cache = new FontReferenceCache();
+            Started.Add(cache);
+            return cache;
         }
     }
 

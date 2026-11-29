@@ -11,6 +11,7 @@ using Gum.Commands;
 using Gum.Services.Dialogs;
 using Gum.Undo;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using ToolsUtilities;
 
 namespace Gum.Services;
@@ -27,6 +28,7 @@ public class ExposeVariableService : IExposeVariableService
     private readonly IVariableSaveLogic _variableSaveLogic;
     private readonly IPluginManager _pluginManager;
     private readonly IInstanceOverrideRemover _instanceOverrideRemover;
+    private readonly IExposeVariableLogic _exposeVariableLogic;
 
     public ExposeVariableService(
         IUndoManager undoManager,
@@ -38,8 +40,10 @@ public class ExposeVariableService : IExposeVariableService
         IDialogService dialogService,
         IVariableSaveLogic variableSaveLogic,
         IPluginManager pluginManager,
-        IInstanceOverrideRemover instanceOverrideRemover)
+        IInstanceOverrideRemover instanceOverrideRemover,
+        IExposeVariableLogic exposeVariableLogic)
     {
+        _exposeVariableLogic = exposeVariableLogic;
         _undoManager = undoManager;
         _guiCommands = guiCommands;
         _fileCommands = fileCommands;
@@ -88,7 +92,7 @@ public class ExposeVariableService : IExposeVariableService
 
         if (_dialogService.GetUserString(message, title, options) is { } result)
         {
-            return ApplyExposure(elementSave, instanceSave, rootVariableName, variableSave, result);
+            return ApplyExposure(elementSave, instanceSave, rootVariableName, result);
         }
 
         // User cancelled the prompt: attempted, but nothing exposed.
@@ -111,7 +115,7 @@ public class ExposeVariableService : IExposeVariableService
             return OptionallyAttemptedGeneralResponse<VariableSave>.SuccessfulWithoutAttempt;
         }
 
-        return ApplyExposure(elementSave, instanceSave, rootVariableName, variableSave, exposedName);
+        return ApplyExposure(elementSave, instanceSave, rootVariableName, exposedName);
     }
 
     /// <summary>
@@ -119,10 +123,8 @@ public class ExposeVariableService : IExposeVariableService
     /// <see cref="HandleExposeVariableClick"/> and the name-supplied <see cref="ExposeVariable"/>.
     /// </summary>
     private OptionallyAttemptedGeneralResponse<VariableSave> ApplyExposure(ElementSave elementSave, InstanceSave instanceSave,
-        string rootVariableName, VariableSave? variableSave, string exposedName)
+        string rootVariableName, string exposedName)
     {
-        var fullVariableName = instanceSave.Name + "." + rootVariableName;
-
         // if there is an inactive variable, we should get rid of it:
         var existingVariable = GetVariableFromThisOrBase(elementSave, exposedName);
 
@@ -145,29 +147,7 @@ public class ExposeVariableService : IExposeVariableService
             }
         }
 
-        if (variableSave == null)
-        {
-            StateSave stateToExposeOn = elementSave.GetDefaultStateOrThrow();
-
-            // GetIfCanExpose only succeeds for an instance in an element.
-            string? variableType = GetUnauthoredVariableType(instanceSave, rootVariableName, instanceSave.ParentContainer!);
-
-            if (variableType == null)
-            {
-                throw new Exception($"Error getting root variable for {fullVariableName} in {instanceSave.ParentContainer}");
-            }
-
-            stateToExposeOn.SetValue(fullVariableName, null, instanceSave, variableType);
-
-            // SetValue just added the variable.
-            variableSave = stateToExposeOn.GetVariableSave(fullVariableName)!;
-
-            // Not sure if we need this, but setting SetsValue to false matches the old behavior when
-            // this code used to be part of validation
-            variableSave.SetsValue = false;
-        }
-
-        variableSave.ExposedAsName = exposedName;
+        VariableSave variableSave = _exposeVariableLogic.Expose(elementSave, instanceSave, rootVariableName, exposedName);
 
         _pluginManager.VariableAdd(elementSave, exposedName);
 
@@ -197,28 +177,6 @@ public class ExposeVariableService : IExposeVariableService
         return stateToPullFrom.GetVariableRecursive(variable);
     }
 
-    /// <summary>
-    /// The type of a variable nobody has set on <paramref name="instanceSave"/>, found on its base type, through the
-    /// variable's root, or as a Forms property one of its behaviors declares. Null when none define it.
-    /// </summary>
-    private static string? GetUnauthoredVariableType(InstanceSave instanceSave, string rootVariableName, ElementSave parentContainer)
-    {
-        // An instance of a missing type has no base variables.
-        ElementSave? elementForInstance = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
-
-        VariableSave? variable = elementForInstance?.GetDefaultStateOrThrow().GetVariableSave(rootVariableName)
-            ?? ObjectFinder.Self.GetRootVariable(instanceSave.Name + "." + rootVariableName, parentContainer);
-
-        if (variable != null)
-        {
-            return variable.Type;
-        }
-
-        return elementForInstance == null
-            ? null
-            : FormsBehaviorChain.GetFormsPropertyDeclarations(elementForInstance).FirstOrDefault(item => item.Name == rootVariableName)?.Type;
-    }
-
     private GeneralResponse GetIfCanExpose(InstanceSave instanceSave, ElementSave? selectedElement, VariableSave? variableSave, string rootVariableName)
     {
         if (instanceSave == null)
@@ -235,7 +193,7 @@ public class ExposeVariableService : IExposeVariableService
         if (variableSave == null)
         {
             // This variable hasn't been assigned yet.  Let's make a new variable with a null value
-            if (GetUnauthoredVariableType(instanceSave, rootVariableName, parentContainer) == null)
+            if (_exposeVariableLogic.GetUnauthoredVariableType(instanceSave, rootVariableName, parentContainer) == null)
             {
                 return GeneralResponse.UnsuccessfulWith("This variable cannot be exposed.");
             }
@@ -278,14 +236,12 @@ public class ExposeVariableService : IExposeVariableService
         }
 
         var renames = _renameLogic.GetChangesForRenamedVariable(elementSave, variableSave.Name, oldExposedName);
-        var response = GetIfCanUnexposeVariable(renames, oldExposedName);
-        if (response.Succeeded == false)
+        if (_exposeVariableLogic.GetWhyCannotUnexpose(renames, oldExposedName, out List<VariableChange> valuesToClear) is { } whyNot)
         {
-            _dialogService.ShowMessage(response.Message);
+            _dialogService.ShowMessage(whyNot);
             return;
         }
 
-        List<VariableChange> valuesToClear = renames.VariableChanges.Where(c => c.IsRemovableValue).ToList();
         bool shouldClearValues = false;
         if (valuesToClear.Count > 0)
         {
@@ -298,71 +254,16 @@ public class ExposeVariableService : IExposeVariableService
 
         using var undoLock = _undoManager.RequestLock();
 
-        variableSave.ExposedAsName = null;
+        _exposeVariableLogic.Unexpose(elementSave, variableSave);
 
         if (shouldClearValues)
         {
             _instanceOverrideRemover.RemoveAndRecordForUndo(valuesToClear);
         }
 
-        RemoveUnnamedShaderPlaceholder(variableSave, elementSave);
-
         _pluginManager.VariableDelete(elementSave, oldExposedName);
         _fileCommands.TryAutoSaveCurrentElement();
         _guiCommands.RefreshVariables(force: true);
-    }
-
-    /// <summary>
-    /// Removes the marked, valueless shader parameter entry that exposing added once nothing names the parameter any
-    /// more: no value in any state, no variable reference assigning it, and no exposure. A parameter that is only
-    /// saved because something names it must not stay saved after that is gone.
-    /// </summary>
-    private static void RemoveUnnamedShaderPlaceholder(VariableSave variable, ElementSave element)
-    {
-        if (!global::RenderingLibrary.Graphics.ShaderParameterMarker.TryParse(variable.ShaderParameter, out _) ||
-            variable.SetsValue || variable.Value != null || !string.IsNullOrEmpty(variable.ExposedAsName))
-        {
-            return;
-        }
-
-        string referencesName = variable.SourceObject + ".VariableReferences";
-        string rootName = variable.GetRootName();
-        foreach (StateSave state in element.AllStates)
-        {
-            foreach (VariableSave other in state.Variables)
-            {
-                if (other != variable && other.Name == variable.Name && (other.SetsValue || !string.IsNullOrEmpty(other.ExposedAsName)))
-                {
-                    return;
-                }
-            }
-
-            foreach (VariableListSave list in state.VariableLists)
-            {
-                if (list.Name != referencesName || list.ValueAsIList == null)
-                {
-                    continue;
-                }
-                foreach (object? line in list.ValueAsIList)
-                {
-                    string? text = line as string;
-                    if (text == null || text.TrimStart().StartsWith("//"))
-                    {
-                        continue;
-                    }
-                    int equals = text.IndexOf('=');
-                    if (equals > 0 && text.Substring(0, equals).Trim() == rootName)
-                    {
-                        return;
-                    }
-                }
-            }
-        }
-
-        foreach (StateSave state in element.AllStates)
-        {
-            state.Variables.Remove(variable);
-        }
     }
 
     /// <summary>
@@ -397,20 +298,5 @@ public class ExposeVariableService : IExposeVariableService
             "keep" => false,
             _ => null,
         };
-    }
-
-    private GeneralResponse GetIfCanUnexposeVariable(VariableChangeResponse renames, string exposedName)
-    {
-        if (renames.VariableReferenceChanges.Count > 0)
-        {
-            string message = $"Cannot unexpose variable {exposedName} because it is referenced by:\n\n";
-            foreach (var item in renames.VariableReferenceChanges)
-            {
-                message += $"{item.VariableReferenceList.ValueAsIList[item.LineIndex]} in {item.VariableReferenceList.Name} ({item.Container})\n";
-            }
-            return GeneralResponse.UnsuccessfulWith(message);
-        }
-
-        return GeneralResponse.SuccessfulResponse;
     }
 }

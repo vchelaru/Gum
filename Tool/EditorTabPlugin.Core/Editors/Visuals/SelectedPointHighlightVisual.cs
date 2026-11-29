@@ -44,7 +44,7 @@ public class SelectedPointHighlightVisual : EditorVisualBase
     public override void Update()
     {
         var selectedPolygon = Context.SelectedObjects
-            .FirstOrDefault()?.RenderableComponent as LinePolygon;
+            .FirstOrDefault().GetOutlinePolygon();
 
         var hasSelection = SelectedIndex != null &&
                           selectedPolygon != null &&

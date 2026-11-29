@@ -33,6 +33,10 @@ public class MainErrorsPlugin : CorePriorityPlugin
     private readonly IFileSystemRevealService _fileSystemRevealService;
     private readonly IProjectState _projectState;
     private readonly IDispatcher _dispatcher;
+    private readonly IProjectFontWarmUp? _fontWarmUp;
+    // Null when built without a change version (tests): the check then runs in one block.
+    private readonly BackgroundProjectErrorCheck? _backgroundCheck;
+    private readonly Gum.Logic.FileWatch.IFileWatchManager _fileWatchManager;
     private AllErrorsViewModel _viewModel = null!;
 
     // The project-level rows (#5262), listed whatever is selected. Finding them walks the whole
@@ -49,8 +53,14 @@ public class MainErrorsPlugin : CorePriorityPlugin
     [ImportingConstructor]
     public MainErrorsPlugin(IErrorChecker errorChecker, IMessenger messenger, ISelectedState selectedState,
         IClipboardService clipboardService, IFileSystemRevealService fileSystemRevealService, IProjectState projectState,
-        IDispatcher dispatcher)
+        IDispatcher dispatcher, Gum.Logic.FileWatch.IFileWatchManager fileWatchManager,
+        IProjectFontWarmUp? fontWarmUp = null, IProjectChangeVersion? changeVersion = null)
     {
+        _fontWarmUp = fontWarmUp;
+        _backgroundCheck = changeVersion == null
+            ? null
+            : new BackgroundProjectErrorCheck(errorChecker, changeVersion, dispatcher, () => projectState.GumProjectSave);
+        _fileWatchManager = fileWatchManager;
         _errorChecker = errorChecker;
         _messenger = messenger;
         _selectedState = selectedState;
@@ -86,6 +96,10 @@ public class MainErrorsPlugin : CorePriorityPlugin
         else
         {
             UpdateErrorsForElement(_selectedState.SelectedElement);
+            if (message.IncludesProject)
+            {
+                ScheduleProjectErrorRefresh();
+            }
         }
     }
 
@@ -103,10 +117,21 @@ public class MainErrorsPlugin : CorePriorityPlugin
         this.VariableSetBatchCompleted += UpdateErrorsForElement;
         this.VariableRemovedFromCategory += HandleVariableRemovedFromCategory;
         this.BehaviorReferencesChanged += HandleBehaviorReferencesChanged;
+        // An undo restores variables without a VariableSet for the selected element, so the rows
+        // an edit added (a missing file) would stay until some other refresh.
+        this.AfterUndo += () => UpdateErrorsForElement(_selectedState.SelectedElement);
 
         this.ProjectLoad += HandleProjectLoad;
         this.AfterProjectSave += _ => ScheduleProjectErrorRefresh();
-        this.ReactToFileChanged += _ => ScheduleProjectErrorRefresh();
+        // The pass walks the whole project (most of a second on a large one), so a file the project cannot be
+        // affected by (the tool's own event export, a build's output) does not queue it.
+        this.ReactToFileChanged += file =>
+        {
+            if (_fileWatchManager.IsRelevantToProject(file))
+            {
+                ScheduleProjectErrorRefresh();
+            }
+        };
     }
 
     private void HandleProjectLoad(GumProjectSave project)
@@ -130,15 +155,36 @@ public class MainErrorsPlugin : CorePriorityPlugin
             return;
         }
         _isProjectErrorRefreshPending = true;
-        _dispatcher.Post(RefreshProjectErrors);
+        // After a load, once the project's fonts are collected, so this pass doesn't collect them itself.
+        if (_fontWarmUp != null)
+        {
+            _fontWarmUp.PostAfterWarmUp(RefreshProjectErrors);
+        }
+        else
+        {
+            _dispatcher.Post(RefreshProjectErrors);
+        }
     }
 
     private void RefreshProjectErrors()
     {
         _isProjectErrorRefreshPending = false;
-        _projectErrors = _projectState.GumProjectSave is { } project
+        if (_backgroundCheck != null)
+        {
+            // The disk half runs off the UI thread; the rows apply only if the project is unchanged by then.
+            _backgroundCheck.Start(ApplyProjectErrors);
+            return;
+        }
+
+        using IDisposable timing = StartupTiming.Time("MainErrorsPlugin RefreshProjectErrors (total)");
+        ApplyProjectErrors(_projectState.GumProjectSave is { } project
             ? _errorChecker.GetProjectErrors(project)
-            : [];
+            : []);
+    }
+
+    private void ApplyProjectErrors(ErrorViewModel[] projectErrors)
+    {
+        _projectErrors = projectErrors;
         UpdateErrorsForElement(_selectedState.SelectedElement);
     }
 

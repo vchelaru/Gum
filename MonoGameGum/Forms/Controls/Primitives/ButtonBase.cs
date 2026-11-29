@@ -37,10 +37,20 @@ public class ButtonBase :
 {
     #region Fields / Properties
 
-    public List<Keys> IgnoredKeys => throw new NotImplementedException();
+    /// <summary>
+    /// A list of keys that should be ignored by this control. Empty by default.
+    /// </summary>
+    public List<Keys> IgnoredKeys => _ignoredKeys ??= new List<Keys>();
+    List<Keys>? _ignoredKeys;
 
-    public bool TakingInput => throw new NotImplementedException();
+    /// <summary>
+    /// Whether this control is currently capable of receiving input. Always true.
+    /// </summary>
+    public bool TakingInput => true;
 
+    /// <summary>
+    /// The next control to receive focus when the user presses the tab key.
+    /// </summary>
     public IInputReceiver? NextInTabSequence { get; set; }
 
     public override bool IsFocused
@@ -195,9 +205,19 @@ public class ButtonBase :
 
     protected virtual void OnClick() { }
 
+    /// <summary>
+    /// Raises <see cref="Click"/> as if the user clicked this button. Does nothing while the button
+    /// or one of its parents is disabled.
+    /// </summary>
+    /// <param name="inputDevice">The device reported as the click's source in the event args, or null for none.</param>
     public void PerformClick(object? inputDevice = null)
     {
-        var args = inputDevice != null 
+        if (!Visual.IsEnabledRecursively)
+        {
+            return;
+        }
+
+        var args = inputDevice != null
             ? new InputEventArgs() { InputDevice = inputDevice } 
             : EventArgs.Empty;
         HandleClick(this, args);

@@ -91,22 +91,21 @@ public class MenuItemSubmenuOpenAllocationTests : BaseTestClass
         long closeBytes = 0;
         int cycles = 0;
 
-        AllocationResult result = AllocationMeasurer.MeasureMinimum(
+        AllocationResult result = AllocationMeasurer.Measure(
             () =>
             {
-                long start = GC.GetAllocatedBytesForCurrentThread();
+                long start = AllocationMeasurer.ThreadBytes;
                 file.IsSelected = true;
                 RunFrame();
-                long afterOpen = GC.GetAllocatedBytesForCurrentThread();
+                long afterOpen = AllocationMeasurer.ThreadBytes;
                 everOpen |= file.IsPopupVisible;
                 file.IsSelected = false;
                 RunFrame();
-                long afterClose = GC.GetAllocatedBytesForCurrentThread();
+                long afterClose = AllocationMeasurer.ThreadBytes;
                 openBytes += afterOpen - start;
                 closeBytes += afterClose - afterOpen;
                 cycles++;
             },
-            attempts: 1,
             warmupIterations: 20,
             measuredIterations: 100);
 

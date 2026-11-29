@@ -88,6 +88,8 @@ internal static class PluginBridgedServiceTypes
         typeof(MainOutputViewModel),
 
         typeof(IDispatcher),
+        typeof(Gum.Managers.IProjectFontWarmUp),
+        typeof(Gum.Managers.IProjectChangeVersion),
         typeof(IWireframeObjectManager),
 
         typeof(ISetVariableLogic),

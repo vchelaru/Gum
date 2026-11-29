@@ -20,6 +20,7 @@ using Gum.Plugins.ImportPlugin.Manager;
 using Gum.Plugins.ImportPlugin.Services;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.ProjectServices.FontGeneration;
 using Gum.PropertyGridHelpers;
 using Gum.Reflection;
@@ -84,6 +85,13 @@ public static class GumCoreServiceCollectionExtensions
 
         // static singletons
         services.AddSingleton<IObjectFinder>(ObjectFinder.Self);
+        // Moves on every plugin notification that can follow an edit; results computed from the project
+        // (the shared font collection below) are reused only while it holds still.
+        services.AddSingleton<IProjectChangeVersion, ProjectChangeVersion>();
+        services.AddSingleton<ProjectFontReferences>();
+        services.AddSingleton<ProjectServices.IFontReferenceCacheSource>(provider => provider.GetRequiredService<ProjectFontReferences>());
+        services.AddSingleton<ProjectFontWarmUp>();
+        services.AddSingleton<IProjectFontWarmUp>(provider => provider.GetRequiredService<ProjectFontWarmUp>());
         // PluginEnablementStore: the user-disabled-plugins persistence PluginManager used to own via a
         // static field (#3880) - plain string plugin ids, no MEF/WinForms types.
         services.AddSingleton<IPluginEnablementStore, PluginEnablementStore>();
@@ -139,7 +147,7 @@ public static class GumCoreServiceCollectionExtensions
             provider.GetRequiredService<Gum.ProjectServices.IRestoreRunner>(),
             provider.GetRequiredService<Gum.ProjectServices.IPackageAddRunner>(),
             new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() },
-            new Gum.ProjectServices.CodeGeneration.HeadlessCodegenRunner(Gum.Expressions.GumExpressionService.Initialize)));
+            new Gum.ProjectServices.CodeGeneration.HeadlessCodegenRunner()));
         services.AddSingleton<INewProjectLogic, NewProjectLogic>();
         services.AddSingleton<Gum.Startup.IProjectOpenRequestRouter, Gum.Startup.ProjectOpenRequestRouter>();
         services.AddSingleton<FileLocations>();
@@ -150,7 +158,8 @@ public static class GumCoreServiceCollectionExtensions
         {
             IFontGenerationCallbacks callbacks = provider.GetRequiredService<IFontGenerationCallbacks>();
             BmFontExeFileGenerator bmFont = new BmFontExeFileGenerator(callbacks);
-            KernSmithFileGenerator kernSmith = new KernSmithFileGenerator(callbacks);
+            // KernSmith and its FreeType rasterizer load only when a font is first generated with it.
+            Lazy<IFontFileGenerator> kernSmith = new Lazy<IFontFileGenerator>(() => new KernSmithFileGenerator(callbacks));
             IProjectState projectState = provider.GetRequiredService<IProjectState>();
             return new FontFileGeneratorSelector(bmFont, kernSmith,
                 () => projectState.GumProjectSave?.FontGenerator ?? DataTypes.FontGeneratorType.BmFont);
@@ -158,7 +167,8 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IHeadlessFontGenerationService>(provider =>
             new HeadlessFontGenerationService(
                 provider.GetRequiredService<IFontFileGenerator>(),
-                provider.GetRequiredService<IFontGenerationCallbacks>()));
+                provider.GetRequiredService<IFontGenerationCallbacks>(),
+                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>()));
         services.AddSingleton<IFontManager, FontManager>();
         services.AddSingleton<IOperatingSystemInfo, OperatingSystemInfo>();
         services.AddSingleton<IHotkeyManager, HotkeyManager>();
@@ -204,6 +214,9 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IFileWatchManager>(provider => provider.GetRequiredService<FileWatchManager>());
         services.AddSingleton<ReorderLogic>();
         services.AddSingleton<IReorderLogic>(provider => provider.GetRequiredService<ReorderLogic>());
+        services.AddSingleton<IBaseTypeVariableRemover, BaseTypeVariableRemover>();
+        services.AddSingleton<IInstanceAddRules, InstanceAddRules>();
+        services.AddSingleton<IBaseTypeChangeLogic, BaseTypeChangeLogic>();
         services.AddSingleton<IBaseTypeVariablePruner, BaseTypeVariablePruner>();
         services.AddSingleton<InheritanceLogic>();
 
@@ -215,17 +228,37 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<ProjectServices.IHeadlessErrorChecker>(provider =>
             new ProjectServices.HeadlessErrorChecker(
                 provider.GetRequiredService<ProjectServices.ITypeResolver>(),
-                provider.GetServices<ProjectServices.IAdditionalErrorSource>()));
+                provider.GetServices<ProjectServices.IAdditionalErrorSource>(),
+                orphanCodeFileProvider: null,
+                provider.GetRequiredService<ProjectServices.IFontReferenceCacheSource>()));
         services.AddSingleton<ProjectServices.IErrorDocsRegistry, ProjectServices.ErrorDocsRegistry>();
         services.AddSingleton<ErrorChecker>();
         services.AddSingleton<IErrorChecker>(provider => provider.GetRequiredService<ErrorChecker>());
         services.AddSingleton<VariableSaveLogic>();
         services.AddSingleton<IVariableSaveLogic>(provider => provider.GetRequiredService<VariableSaveLogic>());
-        services.AddSingleton<IVariableDefinedByTypeLogic>(provider => provider.GetRequiredService<VariableSaveLogic>());
+        services.AddSingleton<IVariableDefinedByTypeLogic, VariableDefinedByTypeLogic>();
+        services.AddSingleton<IElementCreationLogic, ElementCreationLogic>();
+        services.AddSingleton<IInstanceCreationLogic, InstanceCreationLogic>();
+        services.AddSingleton<IInheritanceSync, InheritanceSync>();
+        services.AddSingleton<IStateCreationLogic, StateCreationLogic>();
+        services.AddSingleton<ICategoryVariablePropagator, CategoryVariablePropagator>();
+        services.AddSingleton<IStateVariableSorter, StateVariableSorter>();
+        services.AddSingleton<ICustomVariableLogic, CustomVariableLogic>();
+        services.AddSingleton<IExposeVariableLogic, ExposeVariableLogic>();
+        services.AddSingleton<IVariableOverrideRemover, VariableOverrideRemover>();
+        services.AddSingleton<IInstanceRemovalLogic, InstanceRemovalLogic>();
+        services.AddSingleton<IStateRemovalLogic, StateRemovalLogic>();
+        services.AddSingleton<IElementRemovalLogic, ElementRemovalLogic>();
+        services.AddSingleton<IVariableRemovalLogic, VariableRemovalLogic>();
+        services.AddSingleton<IVariableReferenceValidator, VariableReferenceValidator>();
+        services.AddSingleton<IVariableReferenceCascade, VariableReferenceCascade>();
         services.AddSingleton<IVariableReferenceLogic, VariableReferenceLogic>();
         services.AddSingleton<IVariableReferenceConflictFixer, VariableReferenceConflictFixer>();
+        services.AddSingleton<Gum.Plugins.Errors.IFileCaseMismatchFixer, Gum.Plugins.Errors.FileCaseMismatchFixer>();
         services.AddSingleton<IReferenceFinder, ReferenceFinder>();
+        services.AddSingleton<IMovedInstanceReferenceDropLogic, MovedInstanceReferenceDropLogic>();
         services.AddSingleton<IMovedInstanceReferenceDropper, MovedInstanceReferenceDropper>();
+        services.AddSingleton<IComponentExtractionLogic, ComponentExtractionLogic>();
         services.AddSingleton<RenameLogic>();
         services.AddSingleton<IRenameLogic>(provider => provider.GetRequiredService<RenameLogic>());
         // IUndoRenameLogic: narrow headless rename port (ADR-0005 Phase 3). Resolves to the same RenameLogic singleton.
@@ -238,6 +271,8 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IEditCommands, EditCommands>();
         services.AddSingleton<IVariableInCategoryPropagationLogic, VariableInCategoryPropagationLogic>();
         services.AddSingleton<IFileSystemRevealService, FileSystemRevealService>();
+        services.AddSingleton<Diagnostics.IDiagnosticsEnvironment, Diagnostics.DiagnosticsEnvironment>();
+        services.AddSingleton<Diagnostics.IDiagnosticsContentSource, Diagnostics.DiagnosticsContentSource>();
         // The property grid's file pickers, through the head's dialog service (phase 70).
         services.AddSingleton<WpfDataUi.Controls.IDataUiFilePicker, DialogServiceFilePicker>();
         // The Variables tab (phase 70): its controller and the grid-coupled services the core consumes.

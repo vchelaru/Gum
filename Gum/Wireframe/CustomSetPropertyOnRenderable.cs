@@ -1,4 +1,4 @@
-﻿#if MONOGAME || KNI || XNA4 || FNA
+#if MONOGAME || KNI || XNA4 || FNA
 #define XNALIKE
 #endif
 using Gum.Content.AnimationChain;
@@ -167,11 +167,9 @@ public partial class CustomSetPropertyOnRenderable
         set
         {
             _fontService = value;
-#if !RAYLIB
             // #4563: a signature cached as unresolvable was only unresolvable against the *previous*
             // FontService -- swapping it in (or clearing it) is a "try again" signal, not a no-op.
             _knownUnresolvableFontKeys.Clear();
-#endif
         }
     }
 #endif
@@ -196,10 +194,10 @@ public partial class CustomSetPropertyOnRenderable
         {
             _inMemoryFontCreator = value;
             InMemoryFontCreatorVersion++;
-#if !RAYLIB
             // #4563: same reasoning as FontService's setter above -- a new (or removed) creator gets
             // a fresh attempt at any signature previously marked unresolvable.
             _knownUnresolvableFontKeys.Clear();
+#if !RAYLIB
 
             // #6154: keep the creator's alpha mode in step with Renderer.UsePremultipliedAlpha.
             // Unsubscribe first so repeated assignment never subscribes twice. A switch that is off
@@ -372,7 +370,13 @@ public partial class CustomSetPropertyOnRenderable
         {
             handled = TrySetPropertyOnLineRectangle(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
-        else if (renderableIpso is LinePolygon)
+        // A PolygonRuntime with a fill (#8598) contains the fill rather than its LinePolygon, so it
+        // dispatches here by runtime type too; the handler routes everything through the runtime.
+        else if (renderableIpso is LinePolygon
+#if !FRB
+            || graphicalUiElement is PolygonRuntimeType
+#endif
+            )
         {
             handled = TrySetPropertyOnLinePolygon(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
@@ -607,6 +611,19 @@ public partial class CustomSetPropertyOnRenderable
         {
             // Resolver registered but couldn't produce an effect (missing file or compile/load error).
             // Mirror Sprite source-file handling: honor MissingFileBehavior, else report the error.
+            if (ShaderResolverRequirement.IsCompileFailure(resolveException))
+            {
+                // The file was read and the compiler rejected it, so "check if the file exists" would mislead.
+                string compileMessage = ShaderResolverRequirement.BuildCompileFailureMessage(value, graphicalUiElement.Tag, resolveException!);
+                if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
+                {
+                    throw new System.IO.FileNotFoundException(compileMessage, resolveException);
+                }
+                effectOwner.RenderTargetEffect = null;
+                RaisePropertyAssignmentError(compileMessage);
+                return;
+            }
+
             string message = $"Error setting SourceShaderFile on Container";
             if (graphicalUiElement.Tag != null)
             {
@@ -641,6 +658,27 @@ public partial class CustomSetPropertyOnRenderable
 
         effectOwner.RenderTargetEffect = resolvedEffect;
     }
+
+#if !FRB
+    // The NineSlice's nullable per-side values: border scale (#6983) and source cut (#8354). Null clears a
+    // side so it falls back to the shared value. Returns false for any other property.
+    private static bool TrySetNineSliceSide(NineSliceRuntimeType? runtime, string propertyName, object? value)
+    {
+        float? side = value as float?;
+        switch (propertyName)
+        {
+            case "CustomBorderScaleLeft": if (runtime != null) { runtime.CustomBorderScaleLeft = side; } return true;
+            case "CustomBorderScaleTop": if (runtime != null) { runtime.CustomBorderScaleTop = side; } return true;
+            case "CustomBorderScaleRight": if (runtime != null) { runtime.CustomBorderScaleRight = side; } return true;
+            case "CustomBorderScaleBottom": if (runtime != null) { runtime.CustomBorderScaleBottom = side; } return true;
+            case "CustomFrameTextureCoordinateLeft": if (runtime != null) { runtime.CustomFrameTextureCoordinateLeft = side; } return true;
+            case "CustomFrameTextureCoordinateTop": if (runtime != null) { runtime.CustomFrameTextureCoordinateTop = side; } return true;
+            case "CustomFrameTextureCoordinateRight": if (runtime != null) { runtime.CustomFrameTextureCoordinateRight = side; } return true;
+            case "CustomFrameTextureCoordinateBottom": if (runtime != null) { runtime.CustomFrameTextureCoordinateBottom = side; } return true;
+            default: return false;
+        }
+    }
+#endif
 
     private static bool TrySetPropertyOnNineSlice(NineSlice nineSlice, GraphicalUiElement graphicalUiElement, string propertyName, object value, bool handled)
     {
@@ -760,36 +798,8 @@ public partial class CustomSetPropertyOnRenderable
             handled = true;
         }
 #if !FRB
-        else if(propertyName == "CustomBorderScaleLeft")
+        else if(TrySetNineSliceSide(nineSliceRuntime, propertyName, value))
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.CustomBorderScaleLeft = (float?)value;
-            }
-            handled = true;
-        }
-        else if(propertyName == "CustomBorderScaleTop")
-        {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.CustomBorderScaleTop = (float?)value;
-            }
-            handled = true;
-        }
-        else if(propertyName == "CustomBorderScaleRight")
-        {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.CustomBorderScaleRight = (float?)value;
-            }
-            handled = true;
-        }
-        else if(propertyName == "CustomBorderScaleBottom")
-        {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.CustomBorderScaleBottom = (float?)value;
-            }
             handled = true;
         }
 #endif
@@ -1104,7 +1114,7 @@ public partial class CustomSetPropertyOnRenderable
         // Setting what a tagged text already shows changes nothing, so skip the parse and the
         // measure-and-wrap below, matching how Text.RawText ignores an equal plain string (#7779).
         // This compares the translated result, so a key whose translation is tagged skips too (#7786).
-        if (displayText != null && displayText.Contains("[") && IsBbCodeAlreadyParsed(textRenderable, graphicalUiElement, displayText))
+        if (textRenderable.IsBbCodeEnabled && displayText != null && displayText.Contains("[") && IsBbCodeAlreadyParsed(textRenderable, graphicalUiElement, displayText))
         {
             TrackLocalizationKey(graphicalUiElement, propertyName, valueAsString);
             return;
@@ -1171,6 +1181,8 @@ public partial class CustomSetPropertyOnRenderable
         public string? Markup;
         public string? StrippedText;
         public HashSet<string> KnownTagsSnapshot = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Effect tags are known only for some project versions, so a parse is stale when that changes.
+        public bool AreEffectsEnabled;
         public string? FontName;
         public float FontSize;
         public int OutlineThickness;
@@ -1254,7 +1266,8 @@ public partial class CustomSetPropertyOnRenderable
             record.Markup != markup ||
             textRenderable.StoredMarkupText != markup ||
             textRenderable.RawText != record.StrippedText ||
-            !record.KnownTagsSnapshot.SetEquals(Tags))
+            !record.KnownTagsSnapshot.SetEquals(Tags) ||
+            record.AreEffectsEnabled != BbCodeTextEffect.AreEnabled)
         {
             return false;
         }
@@ -1275,6 +1288,7 @@ public partial class CustomSetPropertyOnRenderable
         record.StrippedText = asText.RawText;
         record.KnownTagsSnapshot.Clear();
         record.KnownTagsSnapshot.UnionWith(Tags);
+        record.AreEffectsEnabled = BbCodeTextEffect.AreEnabled;
         UpdateRecordFromOwner(record, graphicalUiElement, write: true);
     }
 
@@ -1284,11 +1298,18 @@ public partial class CustomSetPropertyOnRenderable
 
         TrackLocalizationKey(graphicalUiElement, propertyName, valueAsString);
 
+        ApplyDisplayText(textRenderable, graphicalUiElement, displayText);
+    }
+
+    // Shows displayText on the renderable: parsed as BBCode when it has markup and parsing is enabled, else as-is.
+    private static void ApplyDisplayText(Text textRenderable, GraphicalUiElement graphicalUiElement, string? displayText)
+    {
+        bool clearedRuns = textRenderable.InlineVariables.Count > 0;
         textRenderable.InlineVariables.Clear();
 #if !FRB
         textRenderable.ParsedBbCodeTags = null;
 #endif
-        if (displayText?.Contains("[") == true)
+        if (textRenderable.IsBbCodeEnabled && displayText?.Contains("[") == true)
         {
             textRenderable.StoredMarkupText = displayText;
             SetBbCodeText(textRenderable, graphicalUiElement, textRenderable.StoredMarkupText);
@@ -1296,8 +1317,37 @@ public partial class CustomSetPropertyOnRenderable
         else
         {
             textRenderable.StoredMarkupText = null;
-            textRenderable.RawText = displayText;
+            if (clearedRuns && textRenderable.RawText == displayText)
+            {
+                // Tagged to plain with the same letters: RawText's setter sees no change and would keep the
+                // wrap and size measured with the runs just cleared (#8322).
+                textRenderable.UpdateWrappedText();
+                textRenderable.UpdatePreRenderDimensions();
+            }
+            else
+            {
+                textRenderable.RawText = displayText;
+            }
         }
+    }
+
+    /// <summary>
+    /// Turns BBCode parsing of <paramref name="textRenderable"/> on or off and re-applies the text it shows under
+    /// the new setting, laying the element out again as a Text assignment does. Text-input controls turn it off
+    /// so the characters they edit are the characters drawn (#8329).
+    /// </summary>
+    public static void SetIsBbCodeEnabled(Text textRenderable, GraphicalUiElement graphicalUiElement, bool value)
+    {
+        if (textRenderable.IsBbCodeEnabled == value)
+        {
+            return;
+        }
+
+        // The markup as assigned: kept in StoredMarkupText while parsed, in RawText while literal.
+        string? assignedText = textRenderable.StoredMarkupText ?? textRenderable.RawText;
+        textRenderable.IsBbCodeEnabled = value;
+        graphicalUiElement.AssignTextAndUpdateLayout(textRenderable, (textRenderable, graphicalUiElement, assignedText),
+            static state => ApplyDisplayText(state.textRenderable, state.graphicalUiElement, state.assignedText));
     }
 
     // Public (not private) is deliberate: FlatRedBall's Glue tool generates FRB game projects'
@@ -1355,6 +1405,11 @@ public partial class CustomSetPropertyOnRenderable
                 SetText(textRenderable, graphicalUiElement, propertyName, value);
             }
 #endif
+            handled = true;
+        }
+        else if (propertyName == "IsBbCodeEnabled")
+        {
+            SetIsBbCodeEnabled(textRenderable, graphicalUiElement, (bool)value);
             handled = true;
         }
         else if (propertyName == "LocalizeText")
@@ -1906,7 +1961,7 @@ public partial class CustomSetPropertyOnRenderable
         return bmfcSave;
     }
 
-    static List<TagInfo> allTags = new List<TagInfo>();
+    static List<(TagInfo Tag, bool IsOpening)> allTags = new List<(TagInfo Tag, bool IsOpening)>();
 
     private static string CanonicalTagName(string name) => BbCodeFontStacks.CanonicalTagName(name);
 
@@ -1968,6 +2023,7 @@ public partial class CustomSetPropertyOnRenderable
                 case "Red":
                 case "Green":
                 case "Blue":
+                case "Alpha":
                     // A missing or non-numeric argument (e.g. [Red] or [Red=abc]) leaves the run uncolored.
                     if (byte.TryParse(item.Open.Argument, out byte parsedByte))
                     {
@@ -1977,17 +2033,11 @@ public partial class CustomSetPropertyOnRenderable
                     break;
                 case "Color":
                     {
-                        if (item.Open.Argument?.StartsWith("0x") == true && int.TryParse(item.Open.Argument.Substring(2),
-                                                                            NumberStyles.AllowHexSpecifier,
-                                                                            null,
-                                                                            out int result))
+                        // An unrecognized value (a misspelled name, [Color=]) leaves the run in the base color.
+                        System.Drawing.Color? parsedColor = BbCodeFontStacks.ParseColor(item.Open.Argument);
+                        if (parsedColor.HasValue)
                         {
-                            castedValue = System.Drawing.Color.FromArgb(result);
-                            shouldApply = true;
-                        }
-                        else if (item.Open.Argument != null)
-                        {
-                            castedValue = System.Drawing.Color.FromName(item.Open.Argument);
+                            castedValue = parsedColor.Value;
                             shouldApply = true;
                         }
                     }
@@ -2033,6 +2083,35 @@ public partial class CustomSetPropertyOnRenderable
 
                     // we apply the inline ourselves
                     shouldApply = false;
+                    break;
+                default:
+                    {
+                        // A built-in effect ([Wave], [Rainbow], ...) rides the per-letter [Custom] path, which every
+                        // renderer evaluates on each draw, with the effect in place of a named function.
+                        BbCodeTextEffect? effect = BbCodeTextEffect.Create(canonicalName, item.Open.Argument);
+                        if (effect != null)
+                        {
+                            int startStripped = item.Open.StartStrippedIndex;
+                            int length = item.Close.StartStrippedIndex - startStripped;
+                            effect.SpanStart = startStripped;
+                            string substring = strippedText.Substring(startStripped, length);
+                            for (int i = 0; i < length; i++)
+                            {
+                                asText.InlineVariables.Add(new InlineVariable
+                                {
+                                    CharacterCount = 1,
+                                    StartIndex = startStripped + i,
+                                    VariableName = "Custom",
+                                    Value = new ParameterizedLetterCustomizationCall
+                                    {
+                                        BuiltInEffect = effect,
+                                        CharacterIndex = startStripped + i,
+                                        TextBlock = substring
+                                    }
+                                });
+                            }
+                        }
+                    }
                     break;
                     // Font / FontSize / OutlineThickness / IsBold / IsItalic / HasDropshadow family swaps
                     // are handled below in ApplyFontVariables (stack model), not here.
@@ -2131,10 +2210,7 @@ public partial class CustomSetPropertyOnRenderable
     /// </summary>
     private static void ApplyFontVariables(Text asText, List<FoundTag> results)
     {
-        allTags.Clear();
-        allTags.AddRange(results.Select(item => item.Open));
-        allTags.AddRange(results.Select(item => item.Close));
-        allTags.Sort((a, b) => a.StartIndex - b.StartIndex);
+        BbCodeFontStacks.FillInTextOrder(results, allTags);
 
         InlineVariable? lastFontInlineVariable = null;
         // Every BBCode push (open tag) and pop (close tag) below calls
@@ -2144,13 +2220,13 @@ public partial class CustomSetPropertyOnRenderable
         // lookup, so the cost of asking twice is the cache check, not a full
         // font generation. Do not add caching here; if a generation path is
         // slow on cache hits, fix it in the underlying loader.
-        foreach (var tag in allTags)
+        foreach (var (tag, isOpening) in allTags)
         {
             // The run's value: a resolved Raylib_cs.Font (crisp), or - for a [FontSize] tag with no font
             // creator wired - the raw pixel size as a float (ResolveRunFont then scales the base atlas).
             object? castedValue = null;
             string convertedName = "BitmapFont"; // shared historical run-marker name (see ResolvedFont note).
-            if (fontStacks.Apply(tag.Name, tag.Argument, out bool pushed))
+            if (fontStacks.Apply(tag.Name, tag.Argument, isOpening, out bool pushed))
             {
                 castedValue = GetAndCreateFontIfNecessary();
 #if RAYLIB
@@ -2524,7 +2600,6 @@ public partial class CustomSetPropertyOnRenderable
     /// </summary>
     public static HashSet<string> Tags => BbCodeParser.KnownTags;
 
-#if !RAYLIB
     // #4563: signatures (GetOrCreateBakedFont's `fullFileName` cache key) for which every resolution
     // tier has already failed. Checked up front so a repeated request for the identical signature
     // short-circuits instead of re-running the in-memory-creator/FontService/disk cascade -- which can
@@ -2534,6 +2609,27 @@ public partial class CustomSetPropertyOnRenderable
     // -- is itself null on most real hosts (SystemManagers/LoaderManager only populate it when the
     // default font is a .fnt bitmap font, not the far more common SpriteFont/"hudFont" default).
     private static readonly HashSet<string> _knownUnresolvableFontKeys = new();
+
+    // True while every tier has failed for this signature and its file is still missing. The font may have been
+    // generated since (the tool saves the project before it writes the .fnt, and hot reload copies it in later), so
+    // a file that exists now gets a fresh attempt.
+    private static bool IsKnownUnresolvable(string fullFileName)
+    {
+        if (!_knownUnresolvableFontKeys.Contains(fullFileName))
+        {
+            return false;
+        }
+
+        if (!ToolsUtilities.FileManager.FileExists(fullFileName))
+        {
+            return true;
+        }
+
+        _knownUnresolvableFontKeys.Remove(fullFileName);
+        return false;
+    }
+
+#if !RAYLIB
 
     /// <summary>
     /// Resolves (loading/generating as needed) a <see cref="BitmapFont"/> for <paramref name="fontFilePath"/>
@@ -2557,16 +2653,9 @@ public partial class CustomSetPropertyOnRenderable
 
         string fullFileName = ToolsUtilities.FileManager.Standardize(fontName, preserveCase: true, makeAbsolute: true);
 
-        if (_knownUnresolvableFontKeys.Contains(fullFileName))
+        if (IsKnownUnresolvable(fullFileName))
         {
-            // The font may have been generated since (the tool saves the project before it writes the
-            // .fnt, and hot reload copies it in later); only a file that is still missing stays unresolvable.
-            if (!ToolsUtilities.FileManager.FileExists(fullFileName))
-            {
-                return null;
-            }
-
-            _knownUnresolvableFontKeys.Remove(fullFileName);
+            return null;
         }
 
         // Issue #4665: BitmapFont's "-shadow.fnt" sibling probe is opt-in (see
@@ -2754,6 +2843,12 @@ public partial class CustomSetPropertyOnRenderable
             return cachedManagedFont.Font;
         }
 
+        // #4563: every Text sharing a font nothing resolves skips the cascade (and its report) after the first.
+        if (IsKnownUnresolvable(fullFileName))
+        {
+            return default;
+        }
+
         // In-memory font creation (no disk I/O). BuildFontSyncBmfcSave is shared with the XNALIKE
         // path's GetOrCreateBakedFont; only the created-font type (Raylib_cs.Font vs BitmapFont) and how
         // it is cached are necessarily platform-gated. Null/failure falls through to the disk/system-font
@@ -2807,6 +2902,7 @@ public partial class CustomSetPropertyOnRenderable
         {
             RaisePropertyAssignmentError(
                 $"No usable font could be resolved for '{fontName}' (in-memory creator, disk cache, and system font all failed) - falling back to raylib's default font.");
+            _knownUnresolvableFontKeys.Add(fullFileName);
         }
 
         return fontFromGum;
@@ -3382,7 +3478,18 @@ public partial class CustomSetPropertyOnRenderable
         {
             var points = (List<Vector2>)value;
 
+#if FRB
             ((LinePolygon)mContainedObjectAsIpso).SetPoints(points);
+#else
+            if (polygonRuntime != null)
+            {
+                polygonRuntime.SetPoints(points);
+            }
+            else
+            {
+                ((LinePolygon)mContainedObjectAsIpso).SetPoints(points);
+            }
+#endif
             handled = true;
         }
 

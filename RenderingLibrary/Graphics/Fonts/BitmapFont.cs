@@ -476,6 +476,22 @@ public class BitmapFont : IDisposable
         return GetCharacterInfo(asciiNumber);
     }
 
+    /// <summary>
+    /// Returns the kerning adjustment, in font pixels, added to the pen between <paramref name="first"/> and
+    /// the <paramref name="second"/> that follows it on the same line, or 0 when the font has no such pair.
+    /// Measurement, drawing and hit testing all step the pen by XAdvance plus this value.
+    /// </summary>
+    public int GetKerning(char first, char second)
+    {
+        // Only a glyph the font really has carries pairs; a missing character's slot can share another glyph's info.
+        if (first >= mCharacterInfo.Length || !mKnownCharacterIds.Contains(first))
+        {
+            return 0;
+        }
+        Dictionary<int, int> pairs = mCharacterInfo[first].SecondLetterKearning;
+        return pairs.Count != 0 && pairs.TryGetValue(second, out int amount) ? amount : 0;
+    }
+
     public float GetCharacterHeight(int asciiNumber)
     {
         if (asciiNumber < mCharacterInfo.Length)
@@ -899,6 +915,8 @@ public class BitmapFont : IDisposable
         var widths = sMeasuredLineWidths;
         widths.Clear();
         GetRequiredWidthAndHeight(lines, out requiredWidth, out requiredHeight, widths);
+        requiredWidth = System.Math.Min(requiredWidth, MaxRenderTargetSize);
+        requiredHeight = System.Math.Min(requiredHeight, MaxRenderTargetSize);
 
         if (requiredWidth != 0)
         {
@@ -958,6 +976,12 @@ public class BitmapFont : IDisposable
 
         return renderTarget;
     }
+
+    /// <summary>
+    /// The largest width or height of the texture <see cref="RenderToTexture2D(List{string}, HorizontalAlignment, SystemManagers?, Texture2D?, object, int?, float)"/>
+    /// makes, since a render target has a GPU size limit. Text measurement has no such limit.
+    /// </summary>
+    internal const int MaxRenderTargetSize = 4096;
 
     static List<LetterRenderInfo> letterInfos = new List<LetterRenderInfo>();
 
@@ -1020,7 +1044,28 @@ public class BitmapFont : IDisposable
         TextRenderingPositionMode? overrideTextRenderingPositionMode = null, 
         float lineHeightMultiplier = 1,
         bool shiftForOutline = true,
-        OverlapDirection overlapDirection = OverlapDirection.RightOnTop)
+        OverlapDirection overlapDirection = OverlapDirection.RightOnTop) =>
+        DrawTextLineRange(0, lines.Count, lines, horizontalAlignment, objectRequestingChange, requiredWidth, widths,
+            spriteRenderer, color, xOffset, yOffset, rotationDegrees, scaleX, scaleY, numberOfLettersToRender,
+            overrideTextRenderingPositionMode, lineHeightMultiplier, shiftForOutline, overlapDirection);
+
+    /// <summary>
+    /// <see cref="DrawTextLines"/> for only the lines from <paramref name="firstLine"/> up to
+    /// <paramref name="endLineExclusive"/> (#8503). Each drawn line lands exactly where the full draw puts it,
+    /// and the lines before <paramref name="firstLine"/> still count against
+    /// <paramref name="numberOfLettersToRender"/>.
+    /// </summary>
+    internal FloatRectangle DrawTextLineRange(int firstLine, int endLineExclusive, List<string> lines, HorizontalAlignment horizontalAlignment,
+        object objectRequestingChange, int requiredWidth, List<int> widths,
+        SpriteRenderer spriteRenderer,
+        Color color,
+        float xOffset, float yOffset,
+        float rotationDegrees, float scaleX, float scaleY,
+        int? numberOfLettersToRender,
+        TextRenderingPositionMode? overrideTextRenderingPositionMode,
+        float lineHeightMultiplier,
+        bool shiftForOutline,
+        OverlapDirection overlapDirection)
     {
         ///////////Early Out////////////////
         if (numberOfLettersToRender == 0)
@@ -1033,7 +1078,7 @@ public class BitmapFont : IDisposable
 
         var currentLetterOrigin = new Vector2();
 
-        int lineNumber = 0;
+        int lineNumber = firstLine;
 
         // The block origin in whole screen pixels, used when snapping to pixels.
         // No TextPositionRoundingMode (Floor/Ceiling) knob here -- away-from-zero rounding is hardcoded
@@ -1063,7 +1108,12 @@ public class BitmapFont : IDisposable
 
         GetRotatedAxes(rotationDegrees, out Vector2 xAxis, out Vector2 yAxis);
 
+        // Lines skipped before the range still use up letters, as if they had been drawn.
         int numberOfLettersRendered = 0;
+        for (int i = 0; i < firstLine; i++)
+        {
+            numberOfLettersRendered += lines[i].Length;
+        }
 
         var effectiveTextRenderingMode = overrideTextRenderingPositionMode ??
             Text.TextRenderingPositionMode;
@@ -1096,7 +1146,7 @@ public class BitmapFont : IDisposable
             
         var scale = new Vector2(scaleX, scaleY);
 
-        for (int i = 0; i < lines.Count; i++)
+        for (int i = firstLine; i < endLineExclusive; i++)
         {
             var line = lines[i];
 
@@ -1154,6 +1204,10 @@ public class BitmapFont : IDisposable
                 for (int charIndex = 0; charIndex < lineBoundExclusive; charIndex++)
                 {
                     char c = line[charIndex];
+                    if (charIndex > 0)
+                    {
+                        currentLetterOrigin.X += GetKerning(line[charIndex - 1], c) * scaleX;
+                    }
                     var sourceRect =
                         GetCharacterRect(c, lineNumber, ref currentLetterOrigin, out destRect, out pageIndex, scaleX, scaleY, lineHeightMultiplier);
 
@@ -1298,6 +1352,42 @@ public class BitmapFont : IDisposable
     /// </summary>
     public float EffectiveLineHeight(float fontScale = 1, float lineHeightMultiplier = 1) => mLineHeightInPixels * lineHeightMultiplier * fontScale;
 
+    bool _hasGlyphVerticalExtent;
+    int _glyphTop;
+    int _glyphBottom;
+
+    /// <summary>
+    /// The rows, in font pixels from the top of a line, that this font's glyphs can cover: the smallest
+    /// distance from the line top and the largest distance to a glyph's bottom over every character. Text
+    /// uses it to tell which lines of a clipped block can show (#8503). Computed once.
+    /// </summary>
+    internal void GetGlyphVerticalExtent(out int top, out int bottom)
+    {
+        if (!_hasGlyphVerticalExtent)
+        {
+            // The same rows GetCharacterRect places each glyph in; a glyph with no height draws nothing.
+            int minTop = int.MaxValue;
+            int maxBottom = int.MinValue;
+            for (int i = 0; i < mCharacterInfo.Length; i++)
+            {
+                BitmapCharacterInfo? info = mCharacterInfo[i];
+                if (info == null || info.PixelBottom <= info.PixelTop)
+                {
+                    continue;
+                }
+                int distanceFromTop = info.GetPixelDistanceFromTop(mLineHeightInPixels);
+                minTop = System.Math.Min(minTop, distanceFromTop);
+                maxBottom = System.Math.Max(maxBottom, distanceFromTop + info.PixelBottom - info.PixelTop);
+            }
+            bool hasGlyphs = minTop <= maxBottom;
+            _glyphTop = hasGlyphs ? minTop : 0;
+            _glyphBottom = hasGlyphs ? maxBottom : mLineHeightInPixels;
+            _hasGlyphVerticalExtent = true;
+        }
+        top = _glyphTop;
+        bottom = _glyphBottom;
+    }
+
     /// <summary>
     /// 
     /// </summary>
@@ -1391,10 +1481,10 @@ public class BitmapFont : IDisposable
         GetRequiredWidthAndHeight(lines, out requiredWidth, out requiredHeight, null);
     }
 
-    // This sucks, but if we pass an IEnumerable, it allocates memory like crazy. Duplicate code to handle List to reduce alloc
-    //public void GetRequiredWidthAndHeight(IEnumerable<string> lines, out int requiredWidth, out int requiredHeight, List<int>? widths)
     /// <summary>
-    /// Returns the width and height required to render the argument line of text.
+    /// Returns the width and height required to render the argument line of text, with no upper limit.
+    /// Only the texture <see cref="RenderToTexture2D(List{string}, HorizontalAlignment, SystemManagers?, Texture2D?, object, int?, float)"/>
+    /// makes is limited to <see cref="MaxRenderTargetSize"/>.
     /// </summary>
     /// <param name="lines">The lines of text, where each entry is one line of text.</param>
     /// <param name="requiredWidth">The required width returned by this method.</param>
@@ -1402,56 +1492,31 @@ public class BitmapFont : IDisposable
     /// <param name="widths">The widths of the individual lines.</param>
     public void GetRequiredWidthAndHeight(List<string> lines, out int requiredWidth, out int requiredHeight, List<int>? widths)
     {
-
-        requiredWidth = 0;
-        requiredHeight = 0;
-
-        for (int i = 0; i < lines.Count; i++)
-        {
-            string line = lines[i];
-            requiredHeight += LineHeightInPixels;
-            int lineWidth = 0;
-
-            lineWidth = MeasureString(line);
-            if (widths != null)
-            {
-                widths.Add(lineWidth);
-            }
-            requiredWidth = System.Math.Max(lineWidth, requiredWidth);
-        }
-
-        const int MaxWidthAndHeight = 4096; // change this later?
-        requiredWidth = System.Math.Min(requiredWidth, MaxWidthAndHeight);
-        requiredHeight = System.Math.Min(requiredHeight, MaxWidthAndHeight);
-        if (requiredWidth != 0 && mOutlineThickness != 0)
-        {
-            requiredWidth += mOutlineThickness * 2;
-        }
+        GetRequiredWidthAndHeight((IReadOnlyList<string>)lines, out requiredWidth, out requiredHeight, widths);
     }
 
     /// <inheritdoc cref="GetRequiredWidthAndHeight(List{string}, out int, out int, List{int}?)"/>
     public void GetRequiredWidthAndHeight(IEnumerable<string> lines, out int requiredWidth, out int requiredHeight, List<int>? widths)
     {
+        GetRequiredWidthAndHeight(lines as IReadOnlyList<string> ?? new List<string>(lines),
+            out requiredWidth, out requiredHeight, widths);
+    }
 
+    // Indexes the list rather than using foreach, which would box the enumerator on every call.
+    private void GetRequiredWidthAndHeight(IReadOnlyList<string> lines, out int requiredWidth, out int requiredHeight, List<int>? widths)
+    {
         requiredWidth = 0;
         requiredHeight = 0;
 
-        foreach (string line in lines)
+        for (int i = 0; i < lines.Count; i++)
         {
             requiredHeight += LineHeightInPixels;
-            int lineWidth = 0;
 
-            lineWidth = MeasureString(line);
-            if (widths != null)
-            {
-                widths.Add(lineWidth);
-            }
+            int lineWidth = MeasureString(lines[i]);
+            widths?.Add(lineWidth);
             requiredWidth = System.Math.Max(lineWidth, requiredWidth);
         }
 
-        const int MaxWidthAndHeight = 4096; // change this later?
-        requiredWidth = System.Math.Min(requiredWidth, MaxWidthAndHeight);
-        requiredHeight = System.Math.Min(requiredHeight, MaxWidthAndHeight);
         if (requiredWidth != 0 && mOutlineThickness != 0)
         {
             requiredWidth += mOutlineThickness * 2;
@@ -1479,6 +1544,11 @@ public class BitmapFont : IDisposable
         {
             char character = line[i];
             BitmapCharacterInfo? characterInfo = GetCharacterInfo(character);
+
+            if (i > 0)
+            {
+                toReturn += GetKerning(line[i - 1], character);
+            }
 
             if (characterInfo != null)
             {

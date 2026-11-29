@@ -4,6 +4,7 @@ using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.StateAnimation.SaveClasses;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -36,6 +37,7 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
         ObjectFinder.Self.GumProjectSave = _project;
         _mocker.GetMock<IReferenceFinderProjectProvider>().Setup(x => x.GumProjectSave).Returns(_project);
         _mocker.Use<IReferenceFinder>(_mocker.CreateInstance<ReferenceFinder>());
+        _mocker.Use<IMovedInstanceReferenceDropLogic>(_mocker.CreateInstance<MovedInstanceReferenceDropLogic>());
 
         _undoManager = _mocker.CreateInstance<UndoManager>();
         _mocker.Use<IUndoManager>(_undoManager);
@@ -169,7 +171,7 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
     }
 
     [Fact]
-    public void Drop_ExposedVariable_DropsWhatInstancesSetOnIt_AndUndoRestoresIt()
+    public void Drop_ExposedVariable_KeepsWhatInstancesSetOnIt()
     {
         _button.DefaultState.Variables.Add(new VariableSave
         {
@@ -187,17 +189,44 @@ public class MovedInstanceReferenceDropperTests : BaseTestClass
 
         MovedInstanceReference[] result = DropInsideUndoLock();
 
-        result.Select(item => item.Description).ShouldBe(new[]
-        {
-            "Button: exposed variable LabelText (Label.Text)",
-            "Menu (Default): OkButton.LabelText = Ok",
-        }, ignoreOrder: true);
-        menu.DefaultState.GetValue("OkButton.LabelText").ShouldBeNull();
+        // The replacement exposes LabelText from the new component, so OkButton.LabelText still applies.
+        result.ShouldBeEmpty();
+        menu.DefaultState.GetValue("OkButton.LabelText").ShouldBe("Ok");
         fancyButton.DefaultState.GetValue("Icon.Text").ShouldBe("*");
+    }
+
+    [Fact]
+    public void Drop_ThroughAnExposedVariable_RepointsLinesAndMovesDerivedOverrides_AndUndoRestoresThem()
+    {
+        _button.DefaultState.ShouldNotBeNull();
+        _button.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "Label.Text", Type = "string", Value = "Hi", SetsValue = true, ExposedAsName = "LabelText"
+        });
+        _button.DefaultState.VariableLists.Add(References("Caption.VariableReferences", "Text = Label.Text"));
+        ComponentSave bigButton = AddComponent("BigButton", "Button");
+        bigButton.DefaultState.ShouldNotBeNull();
+        bigButton.DefaultState.SetValue("Label.Text", "Big", "string");
+        ScreenSave menu = AddScreen("Menu");
+        AddInstance(menu, "OkButton", "Button");
+        AddInstance(menu, "Title", "Text");
+        menu.DefaultState.ShouldNotBeNull();
+        menu.DefaultState.VariableLists.Add(References("Title.VariableReferences", "Text = Components/Button.Label.Text"));
+
+        MovedInstanceReference[] result = DropInsideUndoLock();
+
+        result.ShouldBeEmpty();
+        Lines(_button.DefaultState, "Caption.VariableReferences").ShouldBe(new[] { "Text = Box.LabelText" });
+        Lines(menu.DefaultState, "Title.VariableReferences").ShouldBe(new[] { "Text = Components/Button.Box.LabelText" });
+        bigButton.DefaultState.GetValue("Box.LabelText").ShouldBe("Big");
+        bigButton.DefaultState.GetVariableSave("Label.Text").ShouldBeNull();
 
         _undoManager.PerformUndo();
 
-        menu.DefaultState.GetValue("OkButton.LabelText").ShouldBe("Ok");
+        Lines(_button.DefaultState, "Caption.VariableReferences").ShouldBe(new[] { "Text = Label.Text" });
+        Lines(menu.DefaultState, "Title.VariableReferences").ShouldBe(new[] { "Text = Components/Button.Label.Text" });
+        bigButton.DefaultState.GetValue("Label.Text").ShouldBe("Big");
+        bigButton.DefaultState.GetVariableSave("Box.LabelText").ShouldBeNull();
     }
 
     [Fact]

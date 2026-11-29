@@ -40,6 +40,25 @@ The concept of binding is very flexible - it can be performed on any type of pro
 
 Binding is initially established when two properties are associated, and when a view is given reference to a view model, which is done through the `BindingContext` property. When binding is established, the view immediately updates its properties according to the values on the view model.
 
+Children inherit their parent's `BindingContext` unless they are given their own. Setting a child's `BindingContext` to null gives it no view model, even when its parent has one, and its own children inherit the null. `ClearBindingContext()` removes the child's own `BindingContext`, so it inherits its parent's again.
+
+```csharp
+// Initialize
+panel.BindingContext = gameViewModel;
+playerLabel.BindingContext = null; // shows no view model values
+playerLabel.ClearBindingContext(); // uses gameViewModel again
+```
+
+{% hint style="info" %}
+`ClearBindingContext` is available in December 2026, or now if building Gum from source. Before, setting `BindingContext` to null made the element inherit its parent's again.
+{% endhint %}
+
+Removing an element from the root (with `RemoveFromRoot`, `GumUI.Root.Children.Clear()`, or any other way it leaves the root) pauses its bindings and the bindings of everything inside it. Every element keeps its `BindingContext`, but nothing updates from or writes to the view model while it is removed. Calling `AddToRoot` again resumes the bindings and shows the view model's current values. Moving an element to another parent inside the root does not pause it. A `ListBox` or `ComboBox` whose `Items` is bound shows no items while its `BindingContext` is null, and shows the view model's collection again once you set it.
+
+{% hint style="info" %}
+Pausing bindings on removal is available in December 2026, or now if building Gum from source. Before, removed UI kept updating from its view model.
+{% endhint %}
+
 After that point, if the view model's property changes (such as by direct assignment in code), the view also immediately updates in response. Similarly, if a property on the view changes (such as by the user clicking on a CheckBox), the ViewModel is notified and updates immediately as well.
 
 ## Quick Example

@@ -38,6 +38,12 @@ public class GumProjectDependencyWalker
     public Func<string, IEnumerable<string>>? FontTranslationsOf { get; set; }
 
     /// <summary>
+    /// Fonts already collected for elements of this project by other walks, reused instead of collecting
+    /// them again; see <see cref="FontReferenceCache"/> for when sharing one is valid. Null collects every walk.
+    /// </summary>
+    public FontReferenceCache? FontReferences { get; set; }
+
+    /// <summary>
     /// Enumerates the files the given project depends on, partitioned by category.
     /// Missing files are reported via <see cref="WalkResult.MissingFiles"/> rather than thrown.
     /// </summary>
@@ -71,7 +77,29 @@ public class GumProjectDependencyWalker
         return Walk(project, projectRootDirectory, inclusion, scopeElement, keptElementNames: null);
     }
 
+    /// <summary>
+    /// When false, a project-wide walk that does not include the font cache skips resolving every text instance's
+    /// effective font to find the font files (a <c>.ttf</c> named through <c>Font</c> or reached through a
+    /// base type), which is nearly all of its cost on a project with hundreds of instances. Files a state names
+    /// directly (including <c>CustomFontFile</c> with <c>UseCustomFont</c>) are still reported. Default true.
+    /// </summary>
+    public bool ResolveFontFiles { get; init; } = true;
+
     private WalkResult Walk(GumProjectSave project, string projectRootDirectory, GumBundleInclusion inclusion,
+        ElementSave? scopeElement, ISet<string>? keptElementNames) =>
+        Prepare(project, projectRootDirectory, inclusion, scopeElement, keptElementNames).Run();
+
+    /// <summary>
+    /// Reads from <paramref name="project"/> everything the walk needs and returns the rest of it, which
+    /// checks the disk using only strings: <see cref="PreparedWalk.Run"/> may run on another thread while
+    /// the project keeps changing, and gives the result <see cref="Walk(GumProjectSave, string, GumBundleInclusion, ElementSave?)"/>
+    /// would have given when this was called.
+    /// </summary>
+    public PreparedWalk Prepare(GumProjectSave project, string projectRootDirectory, GumBundleInclusion inclusion,
+        ElementSave? scopeElement) =>
+        Prepare(project, projectRootDirectory, inclusion, scopeElement, keptElementNames: null);
+
+    private PreparedWalk Prepare(GumProjectSave project, string projectRootDirectory, GumBundleInclusion inclusion,
         ElementSave? scopeElement, ISet<string>? keptElementNames)
     {
         if (project == null)
@@ -86,7 +114,11 @@ public class GumProjectDependencyWalker
         HashSet<string> core = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string> fontCache = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string> external = new HashSet<string>(StringComparer.Ordinal);
-        List<DependencyWarning> missing = new List<DependencyWarning>();
+        WalkMissingFiles missing = new WalkMissingFiles();
+        // Every step that reads the disk or adds to the sets the disk decides, in walk order, so running
+        // them in order later gives the same sets, missing list and order as running them inline.
+        List<Action> diskSteps = new List<Action>();
+        Action<Action> defer = diskSteps.Add;
 
         // The walk resolves instance BaseTypes via ObjectFinder.Self.GetElementSave/GetRootVariable
         // for every instance in the project. Without the cache those fall back to an O(n) linear
@@ -110,38 +142,42 @@ public class GumProjectDependencyWalker
             {
                 if (inclusion.HasFlag(GumBundleInclusion.Core))
                 {
-                    CollectCoreFiles(project, projectRootDirectory, core, missing, isJsonFormat, keptElementNames);
+                    CollectCoreFiles(project, projectRootDirectory, core, missing, isJsonFormat, keptElementNames, defer);
                     CollectInstanceTypeCoreFiles(keptElements, project, core, isJsonFormat);
                 }
 
                 if (inclusion.HasFlag(GumBundleInclusion.FontCache) || inclusion.HasFlag(GumBundleInclusion.ExternalFiles))
                 {
-                    CollectFileAndFontReferences(project, keptElements, projectRootDirectory, inclusion, fontCache, external, missing);
+                    CollectFileAndFontReferences(project, keptElements, projectRootDirectory, inclusion, fontCache, external, missing, defer);
                 }
 
                 if (inclusion.HasFlag(GumBundleInclusion.FontCache) || inclusion.HasFlag(GumBundleInclusion.ExternalFiles))
                 {
-                    CollectFontCacheReferences(project, keptElements, projectRootDirectory,
-                        inclusion.HasFlag(GumBundleInclusion.FontCache), inclusion.HasFlag(GumBundleInclusion.ExternalFiles),
-                        fontCache, external, missing);
+                    if (inclusion.HasFlag(GumBundleInclusion.FontCache) || ResolveFontFiles)
+                    {
+                        CollectFontCacheReferences(project, keptElements, projectRootDirectory,
+                            inclusion.HasFlag(GumBundleInclusion.FontCache), inclusion.HasFlag(GumBundleInclusion.ExternalFiles),
+                            fontCache, external, missing, defer);
+                    }
 
                     // Project-wide only: scoped walks back the tool's per-element error check,
                     // which should not parse every .fnt/.achx on each refresh. The tool's one
                     // project-wide walk (file-watch roots, on project load) does pay it once.
-                    CollectFilesReferencedByReferencedFiles(projectRootDirectory,
-                        inclusion.HasFlag(GumBundleInclusion.FontCache), inclusion.HasFlag(GumBundleInclusion.ExternalFiles),
-                        fontCache, external, missing);
+                    bool referencedIncludeFontCache = inclusion.HasFlag(GumBundleInclusion.FontCache);
+                    bool referencedIncludeExternal = inclusion.HasFlag(GumBundleInclusion.ExternalFiles);
+                    defer(() => CollectFilesReferencedByReferencedFiles(projectRootDirectory,
+                        referencedIncludeFontCache, referencedIncludeExternal, fontCache, external, missing));
                 }
             }
             else
             {
-                CollectForSingleElement(project, scopeElement, projectRootDirectory, inclusion, core, fontCache, external, missing, isJsonFormat);
+                CollectForSingleElement(project, scopeElement, projectRootDirectory, inclusion, core, fontCache, external, missing, isJsonFormat, defer);
 
                 if (inclusion.HasFlag(GumBundleInclusion.FontCache) || inclusion.HasFlag(GumBundleInclusion.ExternalFiles))
                 {
                     CollectFontCacheReferences(project, new[] { scopeElement }, projectRootDirectory,
                         inclusion.HasFlag(GumBundleInclusion.FontCache), inclusion.HasFlag(GumBundleInclusion.ExternalFiles),
-                        fontCache, external, missing);
+                        fontCache, external, missing, defer);
                 }
             }
         }
@@ -150,16 +186,25 @@ public class GumProjectDependencyWalker
             ObjectFinder.Self.DisableCache();
         }
 
-        // Enforce precedence: Core wins over FontCache wins over External.
-        fontCache.ExceptWith(core);
-        external.ExceptWith(core);
-        external.ExceptWith(fontCache);
+        return new PreparedWalk(() =>
+        {
+            foreach (Action step in diskSteps)
+            {
+                step();
+            }
 
-        return new WalkResult(
-            coreFiles: core.OrderBy(p => p, StringComparer.Ordinal).ToList(),
-            fontCacheFiles: fontCache.OrderBy(p => p, StringComparer.Ordinal).ToList(),
-            externalFiles: external.OrderBy(p => p, StringComparer.Ordinal).ToList(),
-            missingFiles: missing);
+            // Enforce precedence: Core wins over FontCache wins over External.
+            fontCache.ExceptWith(core);
+            external.ExceptWith(core);
+            external.ExceptWith(fontCache);
+
+            return new WalkResult(
+                coreFiles: core.OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                fontCacheFiles: fontCache.OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                externalFiles: external.OrderBy(p => p, StringComparer.Ordinal).ToList(),
+                missingFiles: missing,
+                referencedFrom: missing.ReferencedFrom);
+        });
     }
 
     private static void CollectCoreFiles(
@@ -168,14 +213,19 @@ public class GumProjectDependencyWalker
         HashSet<string> core,
         List<DependencyWarning> missing,
         bool isJsonFormat,
-        ISet<string>? keptElementNames)
+        ISet<string>? keptElementNames,
+        Action<Action> defer)
     {
         // .gumx itself — derive from FullFileName when present, else from any single .gumx in the root.
-        string? gumxRelative = TryGetGumxRelativePath(project, projectRootDirectory);
-        if (gumxRelative != null)
+        string? fullFileName = project.FullFileName;
+        defer(() =>
         {
-            core.Add(gumxRelative);
-        }
+            string? gumxRelative = TryGetGumxRelativePath(fullFileName, projectRootDirectory);
+            if (gumxRelative != null)
+            {
+                core.Add(gumxRelative);
+            }
+        });
 
         foreach (ElementReference reference in project.ScreenReferences ?? new List<ElementReference>())
         {
@@ -184,8 +234,8 @@ public class GumProjectDependencyWalker
                 continue;
             }
             reference.ElementType = ElementType.Screen;
-            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat);
+            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
+            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
         }
         foreach (ElementReference reference in project.ComponentReferences ?? new List<ElementReference>())
         {
@@ -194,28 +244,33 @@ public class GumProjectDependencyWalker
                 continue;
             }
             reference.ElementType = ElementType.Component;
-            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat);
+            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
+            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
         }
         foreach (ElementReference reference in project.StandardElementReferences ?? new List<ElementReference>())
         {
             reference.ElementType = ElementType.Standard;
-            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat);
+            AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
+            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
         }
         foreach (BehaviorReference reference in project.BehaviorReferences ?? new List<BehaviorReference>())
         {
             string relative = NormalizeRelative(reference.GetRelativeFilePath(isJsonFormat));
-            core.Add(relative);
-            string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(fullPath))
+            string behaviorName = reference.Name ?? string.Empty;
+            defer(() =>
             {
-                missing.Add(new DependencyWarning(relative, reference.Name ?? string.Empty,
-                    $"Behavior file '{relative}' was not found on disk."));
-            }
+                core.Add(relative);
+                string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(fullPath))
+                {
+                    missing.Add(new DependencyWarning(relative, behaviorName,
+                        $"Behavior file '{relative}' was not found on disk."));
+                }
+            });
         }
 
-        CollectLocalizationFiles(project, projectRootDirectory, core, missing);
+        List<string> localizationFiles = (project.LocalizationFiles ?? new List<string>()).ToList();
+        defer(() => CollectLocalizationFiles(localizationFiles, projectRootDirectory, core, missing));
     }
 
     /// <summary>
@@ -226,16 +281,20 @@ public class GumProjectDependencyWalker
         ElementReference reference,
         string projectRootDirectory,
         HashSet<string> core,
-        bool isJsonFormat)
+        bool isJsonFormat,
+        Action<Action> defer)
     {
 #if !FRB
         // FRB compiles this file without Gum's animation save classes, and loads animations itself.
         string relative = NormalizeRelative(reference.Subfolder + "/" + reference.Name
             + ElementAnimationsSave.GetFileNameSuffix(isJsonFormat));
-        if (File.Exists(ToFullPath(projectRootDirectory, relative)))
+        defer(() =>
         {
-            core.Add(relative);
-        }
+            if (File.Exists(ToFullPath(projectRootDirectory, relative)))
+            {
+                core.Add(relative);
+            }
+        });
 #endif
     }
 
@@ -245,12 +304,12 @@ public class GumProjectDependencyWalker
     /// runtime's RESX loader discovers them.
     /// </summary>
     private static void CollectLocalizationFiles(
-        GumProjectSave project,
+        IEnumerable<string> localizationFiles,
         string projectRootDirectory,
         HashSet<string> core,
         List<DependencyWarning> missing)
     {
-        foreach (string localizationFile in project.LocalizationFiles ?? new List<string>())
+        foreach (string localizationFile in localizationFiles)
         {
             if (string.IsNullOrEmpty(localizationFile))
             {
@@ -286,23 +345,28 @@ public class GumProjectDependencyWalker
         string projectRootDirectory,
         HashSet<string> core,
         List<DependencyWarning> missing,
-        bool isJsonFormat)
+        bool isJsonFormat,
+        Action<Action> defer)
     {
         string relative = NormalizeRelative(reference.Subfolder + "/" + reference.Name + "." + reference.GetExtension(isJsonFormat));
-        core.Add(relative);
-        string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(fullPath))
+        string referenceName = reference.Name ?? string.Empty;
+        defer(() =>
         {
-            missing.Add(new DependencyWarning(relative, reference.Name ?? string.Empty,
-                $"Element file '{relative}' was not found on disk."));
-        }
+            core.Add(relative);
+            string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(fullPath))
+            {
+                missing.Add(new DependencyWarning(relative, referenceName,
+                    $"Element file '{relative}' was not found on disk."));
+            }
+        });
     }
 
-    private static string? TryGetGumxRelativePath(GumProjectSave project, string projectRootDirectory)
+    private static string? TryGetGumxRelativePath(string? projectFullFileName, string projectRootDirectory)
     {
-        if (!string.IsNullOrEmpty(project.FullFileName))
+        if (!string.IsNullOrEmpty(projectFullFileName))
         {
-            string fileName = Path.GetFileName(project.FullFileName);
+            string fileName = Path.GetFileName(projectFullFileName);
             if (!string.IsNullOrEmpty(fileName))
             {
                 return NormalizeRelative(fileName);
@@ -331,7 +395,8 @@ public class GumProjectDependencyWalker
         GumBundleInclusion inclusion,
         HashSet<string> fontCache,
         HashSet<string> external,
-        List<DependencyWarning> missing)
+        List<DependencyWarning> missing,
+        Action<Action> defer)
     {
         bool includeFontCache = inclusion.HasFlag(GumBundleInclusion.FontCache);
         bool includeExternal = inclusion.HasFlag(GumBundleInclusion.ExternalFiles);
@@ -344,7 +409,7 @@ public class GumProjectDependencyWalker
                 // states matter as much as Default - a Text standard that points each style state at
                 // its own pre-baked atlas has no Default-state reference to those files.
                 CollectFromState(element, instance: null, state, projectRootDirectory,
-                    includeFontCache, includeExternal, fontCache, external, missing);
+                    includeFontCache, includeExternal, fontCache, external, missing, defer);
 
                 if (element.Instances == null)
                 {
@@ -353,7 +418,7 @@ public class GumProjectDependencyWalker
                 foreach (InstanceSave instance in element.Instances)
                 {
                     CollectFromState(element, instance, state, projectRootDirectory,
-                        includeFontCache, includeExternal, fontCache, external, missing);
+                        includeFontCache, includeExternal, fontCache, external, missing, defer);
                 }
             }
         }
@@ -362,7 +427,7 @@ public class GumProjectDependencyWalker
         if (includeExternal && !string.IsNullOrEmpty(project.SinglePixelTextureFile))
         {
             AddExternalOrFontCache(project.SinglePixelTextureFile, ownerName: "(project)",
-                projectRootDirectory, includeFontCache, includeExternal, fontCache, external, missing);
+                projectRootDirectory, includeFontCache, includeExternal, fontCache, external, missing, defer);
         }
     }
 
@@ -422,7 +487,8 @@ public class GumProjectDependencyWalker
         HashSet<string> fontCache,
         HashSet<string> external,
         List<DependencyWarning> missing,
-        bool isJsonFormat)
+        bool isJsonFormat,
+        Action<Action> defer)
     {
         bool includeCore = inclusion.HasFlag(GumBundleInclusion.Core);
         bool includeFontCache = inclusion.HasFlag(GumBundleInclusion.FontCache);
@@ -451,7 +517,7 @@ public class GumProjectDependencyWalker
         if (includeFileOrFont)
         {
             CollectFromState(scopeElement, instance: null, scopeElement.DefaultState, projectRootDirectory,
-                includeFontCache, includeExternal, fontCache, external, missing);
+                includeFontCache, includeExternal, fontCache, external, missing, defer);
         }
 
         if (scopeElement.Instances != null)
@@ -474,7 +540,7 @@ public class GumProjectDependencyWalker
                     if (includeFileOrFont)
                     {
                         CollectFromState(scopeElement, instance, state, projectRootDirectory,
-                            includeFontCache, includeExternal, fontCache, external, missing);
+                            includeFontCache, includeExternal, fontCache, external, missing, defer);
                     }
                 }
             }
@@ -490,7 +556,8 @@ public class GumProjectDependencyWalker
         bool includeExternal,
         HashSet<string> fontCache,
         HashSet<string> external,
-        List<DependencyWarning> missing)
+        List<DependencyWarning> missing,
+        Action<Action> defer)
     {
         if (state == null)
         {
@@ -546,7 +613,7 @@ public class GumProjectDependencyWalker
             }
 
             AddExternalOrFontCache(variableValue, ownerName, projectRootDirectory,
-                includeFontCache, includeExternal, fontCache, external, missing);
+                includeFontCache, includeExternal, fontCache, external, missing, defer);
         }
 
         // Custom font (UseCustomFont=true with a CustomFontFile path) is an ExternalFiles concern;
@@ -562,7 +629,7 @@ public class GumProjectDependencyWalker
                 && !string.IsNullOrEmpty(customFont))
             {
                 AddExternalOrFontCache(customFont, ownerName, projectRootDirectory,
-                    includeFontCache, includeExternal, fontCache, external, missing);
+                    includeFontCache, includeExternal, fontCache, external, missing, defer);
             }
         }
     }
@@ -580,6 +647,29 @@ public class GumProjectDependencyWalker
     {
         return state.GetVariableSave(variableName)?.Value
             ?? element.DefaultState?.GetVariableSave(variableName)?.Value;
+    }
+
+    /// <summary>
+    /// True when <paramref name="variable"/> (a variable of one of <paramref name="element"/>'s states, named
+    /// <c>Variable</c> or <c>Instance.Variable</c>) holds a file path, the way the walk decides it does.
+    /// </summary>
+    public static bool IsFileVariable(VariableSave variable, ElementSave element)
+    {
+        string leafName = variable.Name;
+        InstanceSave? instance = null;
+        int dot = leafName.IndexOf('.');
+        if (dot >= 0)
+        {
+            instance = element.GetInstance(leafName.Substring(0, dot));
+            if (instance == null)
+            {
+                return false;
+            }
+            leafName = leafName.Substring(dot + 1);
+        }
+
+        return string.Equals(leafName, "CustomFontFile", StringComparison.Ordinal)
+            || IsFileVariable(variable, leafName, element, instance);
     }
 
     private static bool IsFileVariable(VariableSave variable, string leafName, ElementSave element, InstanceSave? instance)
@@ -610,7 +700,8 @@ public class GumProjectDependencyWalker
         bool includeExternal,
         HashSet<string> fontCache,
         HashSet<string> external,
-        List<DependencyWarning> missing)
+        List<DependencyWarning> missing,
+        Action<Action> defer)
     {
         // Font-cache collection relies on StateSave.ParentContainer (set by ElementSave.Initialize)
         // and on ObjectFinder.Self resolving instance BaseTypes. Project initialization sorts its
@@ -629,7 +720,11 @@ public class GumProjectDependencyWalker
             TranslationsOf = FontTranslationsOf
         };
 
-        Dictionary<string, BmfcSave> fonts = collector.Collect(project, elements);
+        // A localization lookup adds the fonts of translated text, which a cache shared with walks
+        // that have none would mix up, and reads files the cache never checks again.
+        Dictionary<string, BmfcSave> fonts = FontReferences == null || FontTranslationsOf != null
+            ? collector.Collect(project, elements)
+            : FontReferences.Collect(elements, includeFontCache, single => collector.Collect(project, new[] { single }));
 
         foreach (BmfcSave bmfc in fonts.Values)
         {
@@ -637,18 +732,34 @@ public class GumProjectDependencyWalker
 
             if (!string.IsNullOrEmpty(bmfc.FontFile))
             {
-                AddExternalOrFontCache(bmfc.FontFile, ownerName, projectRootDirectory,
-                    includeFontCache: false, includeExternal, fontCache, external, missing);
+                AddExternalOrFontCache(bmfc.FontFile!, ownerName, projectRootDirectory,
+                    includeFontCache: false, includeExternal, fontCache, external, missing, defer);
             }
 
             if (includeFontCache)
             {
-                AddFontCacheFntAndPages(bmfc.FontCacheFileName, projectRootDirectory, fontCache);
+                string fontCacheFileName = bmfc.FontCacheFileName;
+                defer(() => AddFontCacheFntAndPages(fontCacheFileName, projectRootDirectory, fontCache));
             }
         }
     }
 
     private static void AddExternalOrFontCache(
+        string referencedPath,
+        string ownerName,
+        string projectRootDirectory,
+        bool includeFontCache,
+        bool includeExternal,
+        HashSet<string> fontCache,
+        HashSet<string> external,
+        List<DependencyWarning> missing,
+        Action<Action> defer)
+    {
+        defer(() => AddExternalOrFontCacheNow(referencedPath, ownerName, projectRootDirectory,
+            includeFontCache, includeExternal, fontCache, external, missing));
+    }
+
+    private static void AddExternalOrFontCacheNow(
         string referencedPath,
         string ownerName,
         string projectRootDirectory,
@@ -665,6 +776,7 @@ public class GumProjectDependencyWalker
         }
 
         string relative = NormalizeRelative(referencedPath);
+        (missing as WalkMissingFiles)?.RecordOwner(relative, ownerName);
         bool isFontCache = relative.StartsWith("FontCache/", StringComparison.OrdinalIgnoreCase);
 
         if (isFontCache && includeFontCache)
@@ -722,7 +834,7 @@ public class GumProjectDependencyWalker
 
             foreach (string referencedFile in referencedFiles)
             {
-                AddExternalOrFontCache(referencedFile, referencingFile, projectRootDirectory,
+                AddExternalOrFontCacheNow(referencedFile, referencingFile, projectRootDirectory,
                     includeFontCache, includeExternal, fontCache, external, missing);
             }
         }
@@ -736,11 +848,18 @@ public class GumProjectDependencyWalker
         if (extension == ".fnt")
         {
             // BitmapFont.ReloadTextures: page files are relative to the .fnt's own directory.
-            ParsedFontFile fontFile = new ParsedFontFile(File.ReadAllText(fullPath));
-            return fontFile.GetPagesAsArrayOfStrings
-                .Where(page => !string.IsNullOrEmpty(page))
-                .Select(page => ResolveAgainst(relativeDirectory, page))
-                .ToList();
+            List<string> files = GetPagesOf(fullPath, relativeDirectory);
+
+            // BitmapFont probes for a "-shadow.fnt" sibling when it loads a dropshadow font, so the
+            // sibling and its pages ship with the font or the bundled shadow silently disappears (#8399).
+            string shadowRelative = ToShadowSiblingPath(relativePath);
+            string shadowFull = ToShadowSiblingPath(fullPath);
+            if (File.Exists(shadowFull))
+            {
+                files.Add(shadowRelative);
+                files.AddRange(GetPagesOf(shadowFull, relativeDirectory));
+            }
+            return files;
         }
 
         if (extension == ".achx" || extension == ".achj")
@@ -759,6 +878,20 @@ public class GumProjectDependencyWalker
         }
 
         return Enumerable.Empty<string>();
+    }
+
+    // Mirrors BitmapFont.GetShadowSiblingFntPath, which GumCommon can't reference: "a.fnt" -> "a-shadow.fnt".
+    private static string ToShadowSiblingPath(string fntPath) =>
+        fntPath.Substring(0, fntPath.Length - ".fnt".Length) + "-shadow.fnt";
+
+    // BitmapFont.ReloadTextures: page files are relative to the .fnt's own directory.
+    private static List<string> GetPagesOf(string fntFullPath, string relativeDirectory)
+    {
+        ParsedFontFile fontFile = new ParsedFontFile(File.ReadAllText(fntFullPath));
+        return fontFile.GetPagesAsArrayOfStrings
+            .Where(page => !string.IsNullOrEmpty(page))
+            .Select(page => ResolveAgainst(relativeDirectory, page))
+            .ToList();
     }
 
     /// <summary>
@@ -859,4 +992,40 @@ public class GumProjectDependencyWalker
         bool rootedUnixPath = Path.DirectorySeparatorChar == '/' && Path.IsPathRooted(path);
         return rootedUnixPath ? normalized : normalized.TrimStart('/');
     }
+}
+
+/// <summary>
+/// The walk's missing-file list, which also remembers who referenced each path so a
+/// <see cref="WalkResult"/> can name the owner of any file, not only the missing ones.
+/// </summary>
+internal sealed class WalkMissingFiles : List<DependencyWarning>
+{
+    public Dictionary<string, string> ReferencedFrom { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>Keeps the first owner seen for <paramref name="relativePath"/>.</summary>
+    public void RecordOwner(string relativePath, string ownerName)
+    {
+        if (!ReferencedFrom.ContainsKey(relativePath))
+        {
+            ReferencedFrom[relativePath] = ownerName;
+        }
+    }
+}
+
+/// <summary>
+/// The part of a <see cref="GumProjectDependencyWalker"/> walk that checks the disk, made by
+/// <see cref="GumProjectDependencyWalker.Prepare(GumProjectSave, string, GumBundleInclusion, ElementSave?)"/>. It holds only strings and runs once.
+/// </summary>
+public sealed class PreparedWalk
+{
+    private readonly Func<WalkResult> _run;
+    private WalkResult? _result;
+
+    internal PreparedWalk(Func<WalkResult> run)
+    {
+        _run = run;
+    }
+
+    /// <summary>Checks the disk and returns the walk's result; a second call returns the same result.</summary>
+    public WalkResult Run() => _result ??= _run();
 }

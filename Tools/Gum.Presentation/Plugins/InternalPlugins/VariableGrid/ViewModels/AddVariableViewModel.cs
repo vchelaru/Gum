@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.Services;
 using Gum.Services.Dialogs;
+using Gum.ProjectServices.Editing;
 using ToolsUtilities;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid.ViewModels;
@@ -53,6 +54,7 @@ public class AddVariableViewModel : DialogViewModel
     private readonly INameVerifier _nameVerifier;
     private readonly IPluginManager _pluginManager;
     private readonly IRenameLogic _renameLogic;
+    private readonly ICustomVariableLogic _customVariableLogic;
 
     public List<string> AvailableTypes
     {
@@ -66,25 +68,7 @@ public class AddVariableViewModel : DialogViewModel
     }
 
     [DependsOn(nameof(SelectedItem))]
-    public object? DefaultValue
-    {
-        get
-        {
-            switch (SelectedItem)
-            {
-                case "float":
-                    return 1.0f;
-                case "int":
-                    return 10;
-                case "string":
-                    return "Hello";
-                case "bool":
-                    return true;
-                default:
-                    return null;
-            }
-        }
-    }
+    public object? DefaultValue => _customVariableLogic.GetDefaultValue(SelectedItem);
 
     public ElementSave? Element { get; set; }
     public VariableSave? Variable { get; set; }
@@ -113,7 +97,8 @@ public class AddVariableViewModel : DialogViewModel
         INameVerifier nameVerifier,
         ISelectedState selectedState,
         IPluginManager pluginManager,
-        IRenameLogic renameLogic)
+        IRenameLogic renameLogic,
+        ICustomVariableLogic customVariableLogic)
     {
         _guiCommands = guiCommands;
         _undoManager = undoManager;
@@ -123,12 +108,9 @@ public class AddVariableViewModel : DialogViewModel
         _selectedState = selectedState;
         _pluginManager = pluginManager;
         _renameLogic = renameLogic;
+        _customVariableLogic = customVariableLogic;
 
-        AvailableTypes = new List<string>();
-        AvailableTypes.Add("float");
-        AvailableTypes.Add("int");
-        AvailableTypes.Add("string");
-        AvailableTypes.Add("bool");
+        AvailableTypes = new List<string>(customVariableLogic.AvailableTypes);
 
         SelectedItem = "float";
 
@@ -211,27 +193,23 @@ public class AddVariableViewModel : DialogViewModel
 
         var behavior = _selectedState.SelectedBehavior;
 
-        var newVariable = new VariableSave
-        {
-            Name = name,
-            Type = type,
-            Value = DefaultValue
-        };
-
         using var undoLock = _undoManager.RequestLock();
 
         var element = _selectedState.SelectedElement;
         if (behavior != null)
         {
-            behavior.RequiredVariables.Variables.Add(newVariable);
+            behavior.RequiredVariables.Variables.Add(new VariableSave
+            {
+                Name = name,
+                Type = type,
+                Value = DefaultValue
+            });
             _elementCommands.SortVariables(behavior);
             _fileCommands.TryAutoSaveBehavior(behavior);
         }
         else if (element != null)
         {
-            newVariable.IsCustomVariable = true;
-            element.GetDefaultStateOrThrow().Variables.Add(newVariable);
-            _elementCommands.SortVariables(element);
+            _customVariableLogic.AddCustomVariable(element, name, type, DefaultValue);
             _fileCommands.TryAutoSaveElement(element);
         }
         _guiCommands.RefreshVariables(force: true);
@@ -286,109 +264,19 @@ public class AddVariableViewModel : DialogViewModel
         }
 
         HashSet<ElementSave> elementsToSave = new HashSet<ElementSave>();
-        if (ApplyEditVariableOnElement(element, oldName, newName, type, 
-            // If we're changing the variable on this element, we should respect whether it's
-            // a full rename or just an exposed rename
-            RenameType))
+        // If we're changing the variable on this element, we should respect whether it's
+        // a full rename or just an exposed rename
+        new RenameReferenceApplier().RenameVariable(element, oldName, newName, type,
+            RenameType == RenameType.ExposedName, changes, elementsToSave);
+        if (elementsToSave.Contains(element))
         {
             _elementCommands.SortVariables(element);
-            elementsToSave.Add(element);
-        }
-
-        ApplyChangesToInstances(element, oldName, newName, type);
-
-        var derivedElements = ObjectFinder.Self.GetElementsInheritingFrom(element);
-        // the code to apply these changes was written before we had the VariableChangeResponse. We could
-        // migrate the code to using that intead of this if we ever have a problem or need to upgrade it any.
-        // Note that chagnes are used below for variable references...
-        foreach (var derived in derivedElements)
-        {
-            if (ApplyEditVariableOnElement(derived, oldName, newName, type, RenameType))
-            {
-                elementsToSave.Add(derived);
-            }
-
-            ApplyChangesToInstances(derived, oldName, newName, type);
-        }
-
-        _renameLogic.ApplyVariableReferenceRenames(changes.VariableReferenceChanges, oldName, newName, elementsToSave);
-
-        foreach (var elementToSave in elementsToSave)
-        {
-            _fileCommands.TryAutoSaveElement(elementToSave);
-        }
-
-    }
-
-    private void ApplyChangesToInstances(ElementSave element, string oldName, string newName, string type)
-    {
-        var references = ObjectFinder.Self.GetElementReferencesToThis(element)
-            .Where(item => item.ReferenceType == ReferenceType.InstanceOfType)
-            .ToArray();
-
-        ////////////////////////// Early Out ///////////////////////////
-        if (references.Length == 0) return;
-        /////////////////////// End Early Out /////////////////////////
-
-        HashSet<ElementSave> elementsToSave = new HashSet<ElementSave>();
-
-        foreach (var reference in references)
-        {
-            // InstanceOfType references always point at an instance.
-            var instance = (InstanceSave)reference.ReferencingObject;
-
-            var oldFullName = instance.Name + "." + oldName;
-            var newFullName = instance.Name + "." + newName;
-
-            // ObjectFinder sets the owner on every instance reference it returns.
-            if (reference.OwnerOfReferencingObject is not { } owner)
-            {
-                continue;
-            }
-
-            if (ApplyEditVariableOnElement(owner, oldFullName, newFullName, type,
-                // Instances treat the name as a normal variable, so do a full rename
-                RenameType.NormalName))
-            {
-                elementsToSave.Add(owner);
-            }
         }
 
         foreach (var elementToSave in elementsToSave)
         {
             _fileCommands.TryAutoSaveElement(elementToSave);
         }
+
     }
-
-    private bool ApplyEditVariableOnElement(ElementSave element, string oldName, string newName, string type,
-        RenameType renameType)
-    {
-        var changed = false;
-        var allStates = element.AllStates;
-
-        foreach (var state in allStates)
-        {
-            foreach (var variable in state.Variables)
-            {
-                if ((variable.Name == oldName && renameType == RenameType.NormalName) ||
-                    (variable.ExposedAsName == oldName && renameType == RenameType.ExposedName))
-                {
-                    variable.Name = newName;
-                    if (variable.Type != type)
-                    {
-                        variable.Type = type;
-                        // todo - convert:
-                        variable.Value = null;
-                    }
-                    changed = true;
-                }
-            }
-        }
-
-
-
-        return changed;
-    }
-
-
 }

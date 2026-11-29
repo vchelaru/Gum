@@ -79,8 +79,9 @@ FrameworkElement
 ├── Panel
 │   └── StackPanel
 ├── Label
-├── Slider (RangeBase)
-├── ScrollBar (RangeBase)
+├── ProgressBar (RangeBase)
+├── Slider (ThumbRangeBase)
+├── ScrollBar (ThumbRangeBase)
 ├── ListBoxItem
 ├── MenuItem
 ├── UserControl

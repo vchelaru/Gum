@@ -369,7 +369,7 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
 
         Circle fill = (Circle)sut.RenderableComponent;
         Circle stroke = (Circle)fill.Children[0];
-        IRenderable asStrokeRenderable = stroke;
+        IRenderable asStrokeRenderable = (IRenderable)sut.RenderableComponent!;
         asStrokeRenderable.PreRender();
 
         stroke.StrokeDashLength.ShouldBe(6f);
@@ -444,32 +444,9 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
         stroke.Color.ShouldBe(Color.Green);
     }
 
-    // Guards the OnPreRender hook the optional assembly wires up in BOTH factory
-    // registrations. The runtime keeps StrokeWidth on itself (so ScreenPixel scaling can be
-    // re-resolved every frame); PreRender pushes it to the stroke slot. If either factory
-    // stops wiring OnPreRender, the renderer's PreRender walk over the renderable won't reach
-    // the runtime, and stroke width never propagates.
-    [Fact]
-    public void StrokeWidth_PropagatesViaOnPreRenderHook_OnStrokeInstance()
-    {
-        CircleRuntime sut = new();
-        sut.StrokeColor = Color.Green;
-        sut.StrokeWidth = 7f;
-        sut.StrokeWidthUnits = DimensionUnitType.Absolute;
-        // IsAntialiased = false skips the Apos AA-bloom compensation so this test asserts
-        // exact propagation. Compensation math is covered in StrokeWidth_AaOn_* below.
-        sut.IsAntialiased = false;
 
-        Circle stroke = (Circle)((Circle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
-        asRenderable.PreRender();
-
-        stroke.StrokeWidth.ShouldBe(7f);
-    }
-
-    // Sibling test on the fill instance: its OnPreRender must also fire (the factory wires it
-    // identically). The runtime's PreRender is idempotent so being called from both slots per
-    // frame is fine; pushing through the fill instance must still update the stroke's width.
+    // The fill slot is the runtime's contained object, so its OnPreRender is the one that
+    // forwards to the runtime, and the runtime pushes the stroke's width.
     [Fact]
     public void StrokeWidth_PropagatesViaOnPreRenderHook_OnFillInstance()
     {
@@ -502,7 +479,7 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
         sut.IsAntialiased = true;
 
         Circle stroke = (Circle)((Circle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
+        IRenderable asRenderable = (IRenderable)sut.RenderableComponent!;
         asRenderable.PreRender();
 
         // 4 - 1 = 3
@@ -522,7 +499,7 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
         sut.IsAntialiased = true;
 
         Circle stroke = (Circle)((Circle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
+        IRenderable asRenderable = (IRenderable)sut.RenderableComponent!;
         asRenderable.PreRender();
 
         stroke.StrokeWidth.ShouldBeGreaterThan(0f);
@@ -623,7 +600,7 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
         sut.IsAntialiased = true;
 
         Circle stroke = (Circle)((Circle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
+        IRenderable asRenderable = (IRenderable)sut.RenderableComponent!;
         asRenderable.PreRender();
 
         stroke.StrokeDashLength.ShouldBe(6f);

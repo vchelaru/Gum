@@ -4,6 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Allocation tests read the per-thread counter after a warm-up. Tiered compilation promotes a method at a
+         moment set by timing and can allocate on the calling thread inside a measured window (#8167, #8181).
+         Fully optimized JIT on first call leaves nothing to promote later. -->
+    <TieredCompilation>false</TieredCompilation>
     <DefineConstants>$(DefineConstants);SKIA_LINKED_TESTS</DefineConstants>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
@@ -35,6 +39,8 @@
 	<ItemGroup>
 		<!-- Linked rather than referencing MonoGameGum.TestsCommon, which pulls in MonoGame. -->
 		<Compile Include="..\MonoGameGum.TestsCommon\AllocationMeasurer.cs" Link="Shared\AllocationMeasurer.cs" />
+		<Compile Include="..\MonoGameGum.TestsCommon\BbCodeEffectParityCases.cs" Link="Shared\BbCodeEffectParityCases.cs" />
+		<Compile Include="..\MonoGameGum.TestsCommon\RuntimeEventRecorder.cs" Link="Shared\RuntimeEventRecorder.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
 		<Compile Include="..\Shared\FontContainerTestWriter.cs" Link="Shared\FontContainerTestWriter.cs" />
 		<Compile Include="..\Shared\ShimRetention.cs" Link="Shared\ShimRetention.cs" />
@@ -71,6 +77,8 @@
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\RadioButtonTests.cs" Link="Forms\Linked\RadioButtonTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxCaretRotationTests.cs" Link="Forms\Linked\TextBoxCaretRotationTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxWrappingTests.cs" Link="Forms\Linked\TextBoxWrappingTests.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Forms\TextBoxBbCodeTests.cs" Link="Forms\Linked\TextBoxBbCodeTests.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Forms\DialogBoxBbCodeTests.cs" Link="Forms\Linked\DialogBoxBbCodeTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\MenuKeyboardNavigationTests.cs" Link="Forms\Linked\MenuKeyboardNavigationTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\ListBoxGamepadDirectionTests.cs" Link="Forms\Linked\ListBoxGamepadDirectionTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\ComboBoxTests.cs" Link="Forms\Linked\ComboBoxTests.cs" />
@@ -92,5 +100,8 @@
 		<None Include="Assets\Fonts\TestFont.ttf">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<!-- A single-file font and a family with real bold and italic files, for the synthetic bold/italic tests. -->
+		<None Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\Fonts\LiberationSans-Regular.ttf" Link="Assets\Fonts\LiberationSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\Themes\Gum.Themes.Bubblegum.MonoGame\Content\Fonts\Nunito-*.ttf" LinkBase="Assets\Fonts" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 </Project>

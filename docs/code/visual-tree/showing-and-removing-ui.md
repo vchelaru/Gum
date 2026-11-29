@@ -152,8 +152,13 @@ For a full walkthrough, see the Multiple Screens tutorial for [Forms projects](.
 Removing UI does not destroy it. A removed element is an ordinary C# object with no parent:
 
 * Gum controls, visuals, and screens do not implement `IDisposable`, so there is nothing to dispose.
-* The element keeps its properties, its children, and any event handlers you attached, so you can call `AddToRoot` again to show it as it was.
+* The element keeps its properties, its children, and any event handlers you attached, so calling `AddToRoot` again shows it again.
+* The element and its children keep their `BindingContext`, but their bindings pause: they stop updating from the view model until you call `AddToRoot` again, which shows the view model's current values.
 * Once your code holds no references to it, the .NET garbage collector frees it like any other object.
+
+{% hint style="info" %}
+Pausing bindings on removal is available in December 2026, or now if building Gum from source. Before, removed UI kept updating from its view model.
+{% endhint %}
 
 The last point means removed UI stays in memory as long as something references it. Fields that hold a screen keep it alive, which is what you want when reusing it. A less obvious reference is an event subscription on a longer-lived object. If a screen subscribes to an event on a static class or a game-wide service, that object holds a reference to the screen, so unsubscribe when you are done with the screen.
 

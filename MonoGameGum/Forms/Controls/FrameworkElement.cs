@@ -113,7 +113,7 @@ public delegate void KeyEventHandler(object? sender, KeyEventArgs e);
 /// all resolve those properties by name through reflection.
 /// </remarks>
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-public class FrameworkElement : INotifyPropertyChanged
+public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 {
     #region Fields/Properties
 
@@ -172,7 +172,11 @@ public class FrameworkElement : INotifyPropertyChanged
     public static InteractiveGue PopupRoot
     {
         get { GumContext? own = GumContext.Own; return own != null ? own.PopupRoot! : _popupRoot; }
-        set { GumContext? own = GumContext.Own; if (own != null) { own.PopupRoot = value; } else { _popupRoot = value; } }
+        set
+        {
+            MarkKeepsBindingsLive(PopupRoot, value);
+            GumContext? own = GumContext.Own; if (own != null) { own.PopupRoot = value; } else { _popupRoot = value; }
+        }
     }
 
     internal static InteractiveGue _popupRoot = null!;
@@ -184,10 +188,27 @@ public class FrameworkElement : INotifyPropertyChanged
     public static InteractiveGue ModalRoot
     {
         get { GumContext? own = GumContext.Own; return own != null ? own.ModalRoot! : _modalRoot; }
-        set { GumContext? own = GumContext.Own; if (own != null) { own.ModalRoot = value; } else { _modalRoot = value; } }
+        set
+        {
+            MarkKeepsBindingsLive(ModalRoot, value);
+            GumContext? own = GumContext.Own; if (own != null) { own.ModalRoot = value; } else { _modalRoot = value; }
+        }
     }
 
     internal static InteractiveGue _modalRoot = null!;
+
+    // Popups and modals are shown, so bindings under them run; one closed by leaving them is not paused.
+    private static void MarkKeepsBindingsLive(InteractiveGue? oldRoot, InteractiveGue? newRoot)
+    {
+        if (oldRoot != null && oldRoot != newRoot)
+        {
+            oldRoot.KeepsBindingsOfChildrenLive = false;
+        }
+        if (newRoot != null)
+        {
+            newRoot.KeepsBindingsOfChildrenLive = true;
+        }
+    }
 
     /// <summary>
     /// Additional popup/modal root pairs, beyond the global <see cref="PopupRoot"/>/<see cref="ModalRoot"/>,
@@ -199,8 +220,24 @@ public class FrameworkElement : INotifyPropertyChanged
     /// which is undesirable for a root that should instead track a specific camera/viewport. A host with
     /// that requirement should not register the pair here, and should instead manage its root's z-order
     /// and sizing itself while still adding its content to the list of roots passed into Update.
+    /// Content under a registered root keeps its bindings running, as under the global roots.
     /// </summary>
     public static List<(InteractiveGue popupRoot, InteractiveGue modalRoot)> AdditionalPopupRootPairs { get; } = new();
+
+    // Checked while an element changes parent, so content moved into a registered root stays live (#8585). The
+    // list is public, so it is searched rather than marked on registration.
+    internal static bool IsAdditionalPopupOrModalRoot(GraphicalUiElement element)
+    {
+        List<(InteractiveGue popupRoot, InteractiveGue modalRoot)> pairs = AdditionalPopupRootPairs;
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            if (pairs[i].popupRoot == element || pairs[i].modalRoot == element)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
 #endif
 
@@ -387,6 +424,12 @@ public class FrameworkElement : INotifyPropertyChanged
 
     internal PropertyRegistry PropertyRegistry { get; }
 
+    /// <summary>
+    /// The object this control's bindings read from and write to, stored on its
+    /// <see cref="Visual"/>. Children inherit it unless they are given their own. Leaving the root,
+    /// by any path, keeps it but pauses this control's bindings and its children's until the control
+    /// rejoins the root.
+    /// </summary>
     public object? BindingContext
     {
         get => Visual?.BindingContext;
@@ -406,8 +449,91 @@ public class FrameworkElement : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Drops this control's own <see cref="BindingContext"/>, null included, so it inherits its parent's
+    /// context again, as WPF's <c>ClearValue(DataContextProperty)</c> does. Assigning null instead means no
+    /// context. A binding of BindingContext is left alone; <see cref="ClearBinding"/> removes it.
+    /// </summary>
+    [RequiresUnreferencedCode(
+        "Inheriting the parent's BindingContext re-resolves every existing binding's VM member by name on " +
+        "that context's type. Those members may be removed under PublishTrimmed if nothing else in the " +
+        "app references them.")]
+    public void ClearBindingContext()
+    {
+#if FRB
+        // FRB's visual treats a null BindingContext as inheriting.
+        if (Visual != null)
+        {
+            Visual.BindingContext = null;
+        }
+#else
+        Visual?.ClearBindingContext();
+#endif
+    }
+
     public event EventHandler<BindingContextChangedEventArgs>? BindingContextChanged;
     internal event EventHandler<BindingContextChangedEventArgs>? InheritedBindingContextChanged;
+
+    event EventHandler<BindingContextChangedEventArgs>? IBindingTarget.InheritedBindingContextChanged
+    {
+        add => InheritedBindingContextChanged += value;
+        remove => InheritedBindingContextChanged -= value;
+    }
+
+    BindingMode IBindingTarget.DefaultBindingMode => BindingMode.TwoWay;
+
+#if FRB
+    object? IBindingTarget.InheritedBindingContext => BindingContext;
+
+    bool IBindingTarget.AreBindingsPaused => false;
+
+    // FRB's visual has no own-context flag, so a cleared binding sets null, which inherits there.
+    bool IBindingTarget.HasLocalBindingContext => false;
+
+    void IBindingTarget.ClearBindingContext() => ClearBindingContext();
+
+    void IBindingTarget.SetIsBindingContextBound(bool isBound) { }
+#else
+    object? IBindingTarget.InheritedBindingContext => ((IBindingTarget?)Visual)?.InheritedBindingContext;
+
+    bool IBindingTarget.HasLocalBindingContext => Visual?.HasLocalBindingContext == true;
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Called by ClearBinding on a BindingContext binding, whose trim risk was surfaced at its SetBinding call.")]
+    void IBindingTarget.ClearBindingContext() => ClearBindingContext();
+
+    // GraphicalUiElement.SetBindingsPaused pauses this control's bindings along with its Visual's.
+    bool IBindingTarget.AreBindingsPaused => Visual?.AreBindingsPaused == true;
+
+    // Whether PropertyRegistry is paused, which can differ from the Visual's state only while the Visual is replaced.
+    bool _isPropertyRegistryPaused;
+
+    /// <summary>
+    /// Pauses or resumes this control's bindings to match its Visual. Called by GraphicalUiElement.SetBindingsPaused
+    /// and when the Visual is replaced.
+    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Resuming re-resolves bindings the app already set up; their trim risk was surfaced at " +
+            "SetBinding or BindingContext.")]
+    internal void SyncBindingsPausedToVisual()
+    {
+        bool isPaused = Visual?.AreBindingsPaused == true;
+        if (isPaused != _isPropertyRegistryPaused)
+        {
+            _isPropertyRegistryPaused = isPaused;
+            PropertyRegistry.SetPaused(isPaused);
+        }
+    }
+
+    // Kept here as well as on the Visual so a replacement Visual is bound too.
+    bool _isBindingContextBound;
+
+    void IBindingTarget.SetIsBindingContextBound(bool isBound)
+    {
+        _isBindingContextBound = isBound;
+        ((IBindingTarget?)Visual)?.SetIsBindingContextBound(isBound);
+    }
+#endif
 
     /// <summary>
     /// The height in pixels. This is a calculated value considering HeightUnits and Height.
@@ -727,6 +853,7 @@ public class FrameworkElement : INotifyPropertyChanged
                     visual.ParentChanged -= HandleParentChanged;
 #if !FRB
                     StopWatchingVisibility();
+                    ((IBindingTarget)visual).SetIsBindingContextBound(false);
 #endif
                     ReactToVisualRemoved();
 
@@ -753,6 +880,9 @@ public class FrameworkElement : INotifyPropertyChanged
                     {
                         CarryExplicitBindingContext(oldVisual, visual);
                     }
+#if !FRB
+                    ((IBindingTarget)visual).SetIsBindingContextBound(_isBindingContextBound);
+#endif
 
                     visual.BindingContextChanged += OnVisualBindingContextChanged;
                     visual.InheritedBindingContextChanged += OnVisualInheritedBindingContextChanged;
@@ -769,6 +899,11 @@ public class FrameworkElement : INotifyPropertyChanged
                         visual.IsEnabled = false;
                     }
                 }
+
+#if !FRB
+                // The bindings follow where the new Visual sits: paused if it is out of the root tree, live otherwise.
+                SyncBindingsPausedToVisual();
+#endif
 
                 if (oldVisual?.BindingContext != value?.BindingContext)
                 {
@@ -797,9 +932,9 @@ public class FrameworkElement : INotifyPropertyChanged
 
     /// <summary>
     /// The BindingContext is stored on the Visual, so a replacement Visual starts without the control's
-    /// context and every SetBinding would detach. A context assigned on the old Visual is copied to the
-    /// new one. A context the old Visual only inherited from its parent is not: the new Visual picks
-    /// that up when it is parented.
+    /// context and every SetBinding would detach. A context assigned on the old Visual, null included, is
+    /// copied to the new one. A context the old Visual only inherited from its parent is not: the new
+    /// Visual picks that up when it is parented.
     /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Re-applies the context the control already had, so the trim risk was surfaced " +
@@ -807,12 +942,20 @@ public class FrameworkElement : INotifyPropertyChanged
     private static void CarryExplicitBindingContext(InteractiveGue oldVisual, InteractiveGue newVisual)
     {
         object? context = oldVisual.BindingContext;
+#if FRB
         object? inheritedContext = oldVisual.EffectiveParentGue?.BindingContext;
 
         if (context != null && context != inheritedContext && newVisual.BindingContext != context)
         {
             newVisual.BindingContext = context;
         }
+#else
+        if (oldVisual.HasLocalBindingContext &&
+            (!newVisual.HasLocalBindingContext || newVisual.BindingContext != context))
+        {
+            newVisual.BindingContext = context;
+        }
+#endif
     }
 
     private void OnVisualBindingContextChanged(object? sender, BindingContextChangedEventArgs args)
@@ -2983,6 +3126,24 @@ public class FrameworkElement : INotifyPropertyChanged
     }
 
     public bool IsDataBound(string propertyName) => PropertyRegistry.GetBindingExpression(propertyName) != null;
+
+    // Item display text (UpdateToObject) never overwrites a text visual whose Text is bound,
+    // on the visual itself or on the Forms control wrapping it. FRB's GraphicalUiElement binding
+    // comes from Glue's embedded copy, so only the Forms-level check applies there.
+    private protected static bool IsTextDataBound(GraphicalUiElement? textVisual)
+    {
+        if (textVisual == null)
+        {
+            return false;
+        }
+#if !FRB
+        if (textVisual.IsDataBound("Text"))
+        {
+            return true;
+        }
+#endif
+        return ((textVisual as InteractiveGue)?.FormsControlAsObject as FrameworkElement)?.IsDataBound("Text") == true;
+    }
 
     // True while a BindingContext change is being relayed to this control's bindings, before
     // OnBindingContextChanged runs.

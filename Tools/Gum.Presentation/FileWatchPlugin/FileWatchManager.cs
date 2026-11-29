@@ -195,6 +195,12 @@ public class FileWatchManager : IFileWatchManager
             // a UI thread busy past the window, Gum's own save would reload as an external edit.
             // The ignore list is thread-safe.
             bool isOnIgnoreList = _ignoreList.TryGetIgnoreFileChange(new FilePath(path));
+            if (isOnIgnoreList)
+            {
+                // Not in Output (one line per save would be noise), but a self-save that leaks through as an
+                // outside edit is found by the missing line here and a reload line in Output (#8414).
+                Gum.Diagnostics.ToolLog.Write("filewatch.ownsave", detail: path);
+            }
             _dispatcher.Post(() =>
             {
                 try
@@ -421,6 +427,12 @@ public class FileWatchManager : IFileWatchManager
     public void InvalidateReferencedFiles()
         => _fileChangeReactionLogic.InvalidateReferencedFiles();
 
+    public void InvalidateReferencedFilesNamedByVariables()
+        => _fileChangeReactionLogic.InvalidateReferencedFilesNamedByVariables();
+
+    public bool IsRelevantToProject(FilePath file)
+        => _fileChangeReactionLogic.IsRelevantToProject(file);
+
     public TimeSpan TimeToNextFlush => (LastFileChange + TimeSpan.FromMilliseconds(500)) - DateTime.Now;
 
     private enum FileReadiness
@@ -520,6 +532,12 @@ public class FileWatchManager : IFileWatchManager
                 }
                 // else Locked: leave in queue and retry next cycle (e.g. git is writing it).
             }
+
+            // The project file goes first: its reload replaces every element, so the element files after it in the
+            // same batch are skipped instead of reloaded one by one (#8445).
+            filesToProcess = filesToProcess
+                .OrderByDescending(file => file.Extension == GumProjectSave.ProjectExtension || file.Extension == GumProjectSave.ProjectJsonExtension)
+                .ToList();
 
             // Readers of the reloaded elements are updated once every file in the batch is back in memory.
             using (_fileChangeReactionLogic.DeferDependentUpdates())

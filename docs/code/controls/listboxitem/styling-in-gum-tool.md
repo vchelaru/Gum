@@ -32,3 +32,21 @@ Two more states are recognized at runtime, but the behavior does not create them
 
 To add either one, select `ListBoxItemCategory` in the **States** tab and add a state with the matching name. For more information see the [Categories](../../../gum-tool/gum-elements/states/categories.md) page.
 
+
+## Using Your Component in One ListBox
+
+To use your component for one ListBox only, set that ListBox's `FrameworkElementTemplate` in code. This example uses a component named `ShopItem`, which code generation turns into a `ShopItem` class that derives from `ListBoxItem`:
+
+```csharp
+// In CustomInitialize
+ShopListBox.FrameworkElementTemplate = new Gum.Forms.FrameworkElementTemplate(() => new ShopItem());
+```
+
+This applies to the **Gum Forms (recommended)** Output Library, which new projects use. A deprecated Output Library such as **MonoGame (deprecated)** generates a `ShopItemRuntime` visual class instead, which goes in the ListBox's `VisualTemplate`:
+
+```csharp
+// In CustomInitialize
+ShopListBox.VisualTemplate = new Gum.Forms.VisualTemplate(() => new ShopItemRuntime(tryCreateFormsObject: false));
+```
+
+For more information see the [Customizing with VisualTemplate](../listbox.md#customizing-with-visualtemplate) section. Making your component the `ListBoxItemBehavior`'s [Default Implementation](../../../gum-tool/gum-elements/behaviors/default-implementation.md) instead changes the items of every ListBox and ComboBox.

@@ -108,6 +108,12 @@ public static class FrameworkElementExt
 #endif
     }
 
+    /// <summary>
+    /// Removes this Forms control's visual from its parent, reversing <see cref="AddToRoot"/>.
+    /// Leaving the root pauses the bindings of this control and its children: each keeps its
+    /// <see cref="FrameworkElement.BindingContext"/>, but none follows its view model until AddToRoot
+    /// resumes them with the view model's current values.
+    /// </summary>
     public static void RemoveFromRoot(this FrameworkElement element)
     {
         // suppress layouts when removing from root, this improves performance

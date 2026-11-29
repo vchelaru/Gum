@@ -38,8 +38,20 @@ Detection is deliberately conservative, so it never flags a file Gum did not wri
 * **Generated files written by other tools.** Gum only recognizes a `.Generated.cs` file that carries the header its own code generation writes.
 * **Custom code you chose to keep.** Deleting an element removes its generated file, and leaves the custom `.cs` file whenever you leave **Delete custom code file (contains your code)** unchecked. Gum finds an orphaned custom file through its generated file, so once that generated file is gone the custom one is no longer reported. Delete it yourself if you later change your mind.
 
+## Finding Them From the Command Line
+
+`gumcli check <project>` reports orphaned code files as **GUM0005** warnings. Warnings do not change the exit code, so a script that needs to act on them reads the `--json` output and looks for the `GUM0005` code. Each entry's `details` holds the file path and kind.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
+{% endhint %}
+
 ## Cleaning Up From the Command Line
 
 `gumcli codegen <project.gumj> --prune` regenerates the project and then deletes generated files with no matching element. This is often the better option for a project already under source control: it is explicit, it handles every file at once, and the result shows up as a reviewable diff.
 
-`--prune` never deletes custom code or `.codsj` settings files. It lists them so you can decide.
+`--prune` also deletes a custom code file that is still the untouched stub, the same way deleting an element in the tool does. It never deletes a custom code file you added code to, or a `.codsj` settings file. It lists them so you can decide.
+
+{% hint style="info" %}
+Available in December 2026, or now if building Gum from source.
+{% endhint %}

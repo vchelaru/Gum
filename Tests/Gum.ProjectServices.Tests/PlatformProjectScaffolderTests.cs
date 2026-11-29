@@ -98,6 +98,64 @@ public class PlatformProjectScaffolderTests : IDisposable
         EvaluateOutputType(csproj, "Release").ShouldBe("WinExe");
     }
 
+    [Theory]
+    [InlineData(HostPlatform.MonoGame)]
+    [InlineData(HostPlatform.Kni)]
+    [InlineData(HostPlatform.KniSkia)]
+    [InlineData(HostPlatform.Raylib)]
+    [InlineData(HostPlatform.SilkNet)]
+    [InlineData(HostPlatform.Stride)]
+    [InlineData(HostPlatform.Brutal)]
+    public void Create_ShouldEnableNullableAndImplicitUsingsLikeTheDotnetTemplates(HostPlatform platform)
+    {
+        string projectDirectory = Path.Combine(_tempDirectory, "MyGame");
+
+        PlatformProjectResult result = _sut.Create(projectDirectory, platform, includeFormsTemplate: true);
+
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        XDocument csproj = XDocument.Load(result.CsprojPath);
+        csproj.Descendants("Nullable").Select(element => element.Value).ShouldBe(new[] { "enable" });
+        csproj.Descendants("ImplicitUsings").Select(element => element.Value).ShouldBe(new[] { "enable" });
+    }
+
+    [Theory]
+    [InlineData(HostPlatform.MonoGame, "Game1.cs", "Window.AllowUserResizing = true;", "GumUI.EnableExpandToWindow();")]
+    [InlineData(HostPlatform.Kni, "Game1.cs", "Window.AllowUserResizing = true;", "GumUI.EnableExpandToWindow();")]
+    [InlineData(HostPlatform.KniSkia, "Game1.cs", "Window.AllowUserResizing = true;", "GumUI.EnableExpandToWindow();")]
+    [InlineData(HostPlatform.Raylib, "Program.cs", "Raylib.SetConfigFlags(ConfigFlags.ResizableWindow);", "GumUI.EnableExpandToWindow();")]
+    [InlineData(HostPlatform.Stride, "Program.cs", "game.Window.AllowUserResizing = true;", "GumUI.Initialize(")]
+    [InlineData(HostPlatform.SilkNet, "Program.cs", "options.WindowBorder = WindowBorder.Resizable;", "GumUI.Initialize(")]
+    public void Create_ShouldMakeTheWindowResizableAndTheCanvasFollowIt(
+        HostPlatform platform, string hostFile, string resizableLine, string canvasFollowsLine)
+    {
+        // The Skia-backed hosts resize the canvas to the window by themselves; MonoGame, KNI and raylib need EnableExpandToWindow.
+        string projectDirectory = Path.Combine(_tempDirectory, "MyGame");
+
+        PlatformProjectResult result = _sut.Create(projectDirectory, platform, includeFormsTemplate: true);
+
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        string host = File.ReadAllText(Path.Combine(projectDirectory, hostFile));
+        host.ShouldContain(resizableLine);
+        host.ShouldContain(canvasFollowsLine);
+    }
+
+    [Theory]
+    [InlineData(HostPlatform.Raylib)]
+    [InlineData(HostPlatform.SilkNet)]
+    [InlineData(HostPlatform.Brutal)]
+    public void Create_ProgramShouldDeclareGumUIAsAPropertySoOtherFilesCanDeclareTheirOwn(HostPlatform platform)
+    {
+        // A top-level local named GumUI makes every other file's GumUI an error (CS8801).
+        string projectDirectory = Path.Combine(_tempDirectory, "MyGame");
+
+        PlatformProjectResult result = _sut.Create(projectDirectory, platform, includeFormsTemplate: true);
+
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        string program = File.ReadAllText(Path.Combine(projectDirectory, "Program.cs"));
+        program.ShouldNotContain("GumService GumUI = ");
+        program.ShouldContain("static GumService GumUI => GumService.Default;");
+    }
+
     [Fact]
     public void Create_ForKniSkia_WritesAGame1WhoseOnlyGumCallsAreInitializeUpdateAndDraw()
     {
@@ -182,7 +240,7 @@ public class PlatformProjectScaffolderTests : IDisposable
         program.ShouldNotContain("Begin()");
         program.ShouldNotContain("Presenter");
         File.Exists(Path.Combine(projectDirectory, "Presenter.cs")).ShouldBeFalse();
-        program.Split('\n').Length.ShouldBeLessThan(45);
+        program.Split('\n').Length.ShouldBeLessThan(50);
         // Matches the shared docs samples: the per-frame value is gameTime, in seconds.
         program.ShouldContain("double gameTime = clock.Elapsed.TotalSeconds;");
         program.ShouldContain("GumUI.Update(gameTime);");
@@ -192,6 +250,19 @@ public class PlatformProjectScaffolderTests : IDisposable
         csproj.ShouldNotContain("ShaderC");
         csproj.ShouldNotContain("SkiaGameRendering");
         csproj.ShouldNotContain("Brutal.Vulkan");
+    }
+
+    [Fact]
+    public void Create_Brutal_ShouldSetForwardCompatHintOnMacOs()
+    {
+        // macOS creates a core profile OpenGL context only with GLFW_OPENGL_FORWARD_COMPAT (0x22006).
+        string projectDirectory = Path.Combine(_tempDirectory, "MyGame");
+
+        _sut.Create(projectDirectory, HostPlatform.Brutal, includeFormsTemplate: true);
+
+        string program = File.ReadAllText(Path.Combine(projectDirectory, "Program.cs"));
+        program.ShouldContain("if (System.OperatingSystem.IsMacOS())");
+        program.ShouldContain("(GlfwWindowHint)0x22006");
     }
 
     [Fact]
@@ -313,20 +384,39 @@ public class PlatformProjectScaffolderTests : IDisposable
         File.Exists(Path.Combine(projectDirectory, project.Attribute("Path")!.Value)).ShouldBeTrue();
     }
 
-    [Fact]
-    public void Create_WhenSourceLinked_ShouldKeepTheRuntimeProjectOutOfTheSlnx()
+    // Runs against this checkout, so every platform links its real runtime and add-ons.
+    [Theory]
+    [InlineData(HostPlatform.MonoGame)]
+    [InlineData(HostPlatform.Kni)]
+    [InlineData(HostPlatform.KniSkia)]
+    [InlineData(HostPlatform.Raylib)]
+    [InlineData(HostPlatform.Stride)]
+    [InlineData(HostPlatform.SilkNet)]
+    [InlineData(HostPlatform.Brutal)]
+    public void Create_WhenSourceLinked_ShouldListTheGameFirstThenEveryLinkedProjectAndItsReferences(HostPlatform platform)
     {
         string projectDirectory = Path.Combine(_tempDirectory, "MyGame");
-        string gumSource = CreateFakeGumSource("MonoGameGum/MonoGameGum.csproj");
 
         PlatformProjectResult result = _sut.Create(
-            projectDirectory, HostPlatform.MonoGame, includeFormsTemplate: false, gumSourceDirectory: gumSource);
+            projectDirectory, platform, includeFormsTemplate: false, gumSourceDirectory: FindRepoRoot(),
+            linkedAddOns: RecommendedPackages.ForSourceLinked(platform));
 
         result.Success.ShouldBeTrue(result.ErrorMessage);
-        File.ReadAllText(result.CsprojPath).ShouldContain("<ProjectReference Include=");
-        XDocument.Parse(File.ReadAllText(Path.Combine(projectDirectory, "MyGame.slnx")))
-            .Root!.Elements().Select(element => element.Attribute("Path")!.Value)
-            .ShouldBe(new[] { "MyGame.csproj" });
+        string[] paths = XDocument.Parse(File.ReadAllText(Path.Combine(projectDirectory, "MyGame.slnx")))
+            .Root!.Elements().Select(element => element.Attribute("Path")!.Value).ToArray();
+        paths[0].ShouldBe("MyGame.csproj");
+        paths.ShouldAllBe(path => !path.Contains('\\'));
+        paths.ShouldBeUnique();
+
+        string[] listed = paths.Select(path => Path.GetFullPath(Path.Combine(projectDirectory, path))).ToArray();
+        listed.ShouldAllBe(path => File.Exists(path));
+        foreach (string project in listed)
+        {
+            foreach (string reference in ReadProjectReferences(project))
+            {
+                listed.ShouldContain(reference, $"{project} references {reference}");
+            }
+        }
     }
 
     [Fact]
@@ -471,6 +561,23 @@ public class PlatformProjectScaffolderTests : IDisposable
         result.Success.ShouldBeFalse();
         result.ErrorMessage.ShouldContain("RaylibGum.csproj");
         Directory.Exists(projectDirectory).ShouldBeFalse();
+    }
+
+    private static IEnumerable<string> ReadProjectReferences(string csprojPath) =>
+        XDocument.Load(csprojPath).Descendants()
+            .Where(element => element.Name.LocalName == "ProjectReference")
+            .Select(element => Path.GetFullPath(Path.Combine(
+                Path.GetDirectoryName(csprojPath)!, element.Attribute("Include")!.Value.Replace('\\', Path.DirectorySeparatorChar))));
+
+    private static string FindRepoRoot()
+    {
+        string? directory = AppContext.BaseDirectory;
+        while (directory != null && !File.Exists(Path.Combine(directory, "Gum.slnx")))
+        {
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        return directory ?? throw new InvalidOperationException("Gum.slnx not found above " + AppContext.BaseDirectory);
     }
 
     private string CreateFakeGumSource(string runtimeCsproj)

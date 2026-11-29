@@ -65,6 +65,13 @@ public interface IWrappedText : IText
     /// <summary>Span form of <see cref="MeasureStringFullAdvance(string)"/>. Default: -1 (opt out).</summary>
     float MeasureStringFullAdvance(ReadOnlySpan<char> text) => -1;
 
+    /// <summary>
+    /// The kerning between <paramref name="first"/> and the <paramref name="second"/> that follows it, in the
+    /// units of <see cref="MeasureStringFullAdvance(string)"/>. The wrapping loop adds it at the join between a
+    /// line's full advance and the next word, so the sum equals measuring the joined text. Default: 0.
+    /// </summary>
+    float GetKerning(char first, char second) => 0;
+
     bool IsMidWordLineBreakEnabled { get; }
 
     /// <summary>
@@ -78,6 +85,29 @@ public interface IWrappedText : IText
     /// Defaults to <see cref="IText.FontScale"/> for backends with no such compensation.
     /// </summary>
     float WordWrapFontScale => FontScale;
+
+    /// <summary>
+    /// True when an inline run changes the size a line is drawn at ([FontScale] or a [FontSize] font swap), so
+    /// lines can differ in height and <see cref="TextOverflowVerticalMode.TruncateLine"/> counts them by
+    /// <see cref="GetDrawnLineHeightInBaseLines"/> instead of one base line each. Default: false.
+    /// </summary>
+    bool HasSizeRun => false;
+
+    /// <summary>
+    /// How many base lines tall <paramref name="line"/> (starting at
+    /// <paramref name="absoluteStartIndexInStrippedText"/> in the stripped text) is drawn: 1 for a line with no
+    /// size run, more for a line a larger run makes taller. Default: 1.
+    /// </summary>
+    float GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText) => 1;
+
+    /// <summary>
+    /// Called after the drawn lines are rebuilt. When the last line ends with an ellipsis that replaced cut text,
+    /// <paramref name="ellipsisStartIndex"/> is where the "..." begins (in the index space the drawn lines add up
+    /// to) and <paramref name="styleSourceIndex"/> is the character whose inline style the "..." takes, so it is
+    /// drawn like the text before it rather than like whatever run the cut text had (#8340). Both are -1 when no
+    /// line ends with an ellipsis. Default: ignored.
+    /// </summary>
+    void SetLastLineEllipsis(int ellipsisStartIndex, int styleSourceIndex) { }
 }
 
 public static class IWrappedTextExtensions
@@ -110,7 +140,21 @@ public static class IWrappedTextExtensions
         lines.Clear();
         try
         {
-            textInstance.UpdateLines(lines, previousLinesBuffer);
+            int ellipsizedKeptLength = UpdateLinesCore(textInstance, lines, previousLinesBuffer);
+            if (ellipsizedKeptLength >= 0 && lines.Count > 0)
+            {
+                int ellipsisStart = ellipsizedKeptLength;
+                for (int i = 0; i < lines.Count - 1; i++)
+                {
+                    ellipsisStart += lines[i].Length;
+                }
+                // The "..." takes the style of the last kept character, or of the cut character when none is kept.
+                textInstance.SetLastLineEllipsis(ellipsisStart, ellipsizedKeptLength > 0 ? ellipsisStart - 1 : ellipsisStart);
+            }
+            else
+            {
+                textInstance.SetLastLineEllipsis(-1, -1);
+            }
         }
         finally
         {
@@ -131,6 +175,13 @@ public static class IWrappedTextExtensions
     /// same index is replaced by that string, so it is not allocated again.</param>
     public static void UpdateLines(this IWrappedText textInstance, List<string> lines, List<string>? previousLines)
     {
+        UpdateLinesCore(textInstance, lines, previousLines);
+    }
+
+    // Returns how many characters of cut text the last line keeps before its ellipsis, or -1 when no line ends
+    // with an ellipsis.
+    static int UpdateLinesCore(IWrappedText textInstance, List<string> lines, List<string>? previousLines)
+    {
         var effectiveMaxNumberOfLines = textInstance.MaxNumberOfLines;
 
         // The Height-derived line cap only makes sense when Height is an independent constraint. When
@@ -144,16 +195,64 @@ public static class IWrappedTextExtensions
             // An infinite Height is no limit, as an infinite Width is no wrapping below. Cast as is, the result
             // depends on the platform (#6478).
             float linesFromHeight = textInstance.Height / textInstance.LineHeightInPixels;
-            var maxLinesFromHeight = float.IsPositiveInfinity(linesFromHeight) ? int.MaxValue : (int)linesFromHeight;
-            if (maxLinesFromHeight < effectiveMaxNumberOfLines || effectiveMaxNumberOfLines == null)
+            if (textInstance.HasSizeRun && !float.IsPositiveInfinity(linesFromHeight))
             {
-                effectiveMaxNumberOfLines = maxLinesFromHeight;
+                // A size run makes lines differ in height, and which lines it lands on is known only after
+                // wrapping (#8338). Wrap without the height cap, count the lines whose drawn heights fit, and if
+                // some do not, wrap again capped at that count so the ellipsis lands on the new last line.
+                int uncappedEllipsizedKeptLength = WrapLines(textInstance, lines, previousLines, effectiveMaxNumberOfLines);
+                int linesThatFit = CountLinesFittingHeight(textInstance, lines, linesFromHeight);
+                // A box one base line tall keeps its first line even when a run makes it taller, so a line taller
+                // than the box (a paginated DialogBox gives one its own page) still shows.
+                if (linesThatFit == 0 && linesFromHeight >= 1)
+                {
+                    linesThatFit = 1;
+                }
+                if (linesThatFit >= lines.Count)
+                {
+                    return uncappedEllipsizedKeptLength;
+                }
+                lines.Clear();
+                effectiveMaxNumberOfLines = linesThatFit;
+            }
+            else
+            {
+                var maxLinesFromHeight = float.IsPositiveInfinity(linesFromHeight) ? int.MaxValue : (int)linesFromHeight;
+                if (maxLinesFromHeight < effectiveMaxNumberOfLines || effectiveMaxNumberOfLines == null)
+                {
+                    effectiveMaxNumberOfLines = maxLinesFromHeight;
+                }
             }
         }
 
+        return WrapLines(textInstance, lines, previousLines, effectiveMaxNumberOfLines);
+    }
+
+    // The number of leading lines whose summed drawn heights, in base lines, fit within linesFromHeight.
+    static int CountLinesFittingHeight(IWrappedText textInstance, List<string> lines, float linesFromHeight)
+    {
+        // Absorbs float error in the sum, so a line that exactly fills the box is kept.
+        const float tolerance = 0.0001f;
+        float usedBaseLines = 0;
+        int absoluteStart = 0;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            usedBaseLines += textInstance.GetDrawnLineHeightInBaseLines(lines[i], absoluteStart);
+            if (usedBaseLines > linesFromHeight + tolerance)
+            {
+                return i;
+            }
+            absoluteStart += lines[i].Length;
+        }
+        return lines.Count;
+    }
+
+    // Returns how many characters of cut text the ellipsized last line keeps, or -1 when no line has an ellipsis.
+    static int WrapLines(IWrappedText textInstance, List<string> lines, List<string>? previousLines, int? effectiveMaxNumberOfLines)
+    {
         if (string.IsNullOrEmpty(textInstance.RawText) || effectiveMaxNumberOfLines == 0)
         {
-            return;
+            return -1;
         }
         /////////END EARLY OUT///////////
 
@@ -189,7 +288,7 @@ public static class IWrappedTextExtensions
             && textInstance.MeasureString(stringToUse, 0) <= wrappingWidth)
         {
             lines.Add(stringToUse);
-            return;
+            return -1;
         }
 
         // Every line is a run of characters in stringToUse (the words and the single spaces between them
@@ -215,10 +314,16 @@ public static class IWrappedTextExtensions
         List<WordRange> words = RentWordList();
         SplitOnSpaces(words, stringToUse);
         int firstWord = 0;
+        int ellipsizedKeptLength = -1;
 
         bool isLastLine = false;
         while (firstWord < words.Count)
         {
+            // A mid-word break adds a line without checking the cap, so check it here for every branch.
+            if (lines.Count >= effectiveMaxNumberOfLines)
+            {
+                break;
+            }
             isLastLine = effectiveMaxNumberOfLines != null && lines.Count == effectiveMaxNumberOfLines - 1;
 
             // The current word, cut after a newline if one exists. words[firstWord] continues to hold the
@@ -265,7 +370,10 @@ public static class IWrappedTextExtensions
                 {
                     // No inline run active: the candidate width is the committed line's full advance (its
                     // last glyph isn't trimmed because the word follows it) plus the word's own width.
-                    linePlusWordWidth = lineFullAdvance + textInstance.MeasureString(stringToUse.AsSpan(wordStart, wordLength));
+                    // An empty word (a trailing or doubled space) has no first character, so no pair at the join.
+                    linePlusWordWidth = lineFullAdvance
+                        + (wordLength > 0 ? textInstance.GetKerning(stringToUse[currentLineStart + currentLineLength - 1], stringToUse[wordStart]) : 0)
+                        + textInstance.MeasureString(stringToUse.AsSpan(wordStart, wordLength));
                 }
                 else
                 {
@@ -279,7 +387,7 @@ public static class IWrappedTextExtensions
                 // If it's the last word, then we don't care if the ellipsis fit, we only want to see if the last word fits...
                 ((isLastWord && linePlusWordWidth > wrappingWidth) ||
                  // it's not the last word so we need to see if ellipsis fit
-                 (!isLastWord && linePlusWordWidth + ellipsisWidth >= wrappingWidth));
+                 (!isLastWord && linePlusWordWidth + ellipsisWidth > wrappingWidth));
             if (shouldAddEllipsis)
             {
                 var addedEllipsis = false;
@@ -292,6 +400,7 @@ public static class IWrappedTextExtensions
                     if (linePlusWordSub + ellipsisWidth <= wrappingWidth)
                     {
                         lines.Add(stringToUse.Substring(currentLineStart, lengthWithoutEnd) + ellipsis);
+                        ellipsizedKeptLength = lengthWithoutEnd;
                         addedEllipsis = true;
                         break;
                     }
@@ -300,7 +409,13 @@ public static class IWrappedTextExtensions
                 if (!addedEllipsis && currentLineLength > 0 && stringToUse[currentLineStart + currentLineLength - 1] == ' ')
                 {
                     lines.Add(stringToUse.Substring(currentLineStart, currentLineLength - 1) + ellipsis);
+                    ellipsizedKeptLength = currentLineLength - 1;
 
+                }
+                else if (!addedEllipsis)
+                {
+                    // Not even the word's first letter fits beside the ellipsis, so the line is the ellipsis alone.
+                    ellipsizedKeptLength = AddLineWithEllipsis(textInstance, lines, stringToUse, currentLineStart, currentLineLength, absoluteLineStartIndex, wrappingWidth, ellipsisWidth);
                 }
                 break;
             }
@@ -427,7 +542,18 @@ public static class IWrappedTextExtensions
 
                 if (containsNewline)
                 {
-                    AddLine(lines, previousLines, stringToUse, currentLineStart, currentLineLength);
+                    int afterNewline = newlineIndex + 1;
+                    if (lines.Count == effectiveMaxNumberOfLines - 1
+                        && textInstance.IsTruncatingWithEllipsisOnLastLine
+                        && afterNewline < stringToUse.Length)
+                    {
+                        // The cut falls at this newline, so the last kept line ends with the ellipsis (#8340).
+                        ellipsizedKeptLength = AddLineWithEllipsis(textInstance, lines, stringToUse, currentLineStart, currentLineLength, absoluteLineStartIndex, wrappingWidth, ellipsisWidth);
+                    }
+                    else
+                    {
+                        AddLine(lines, previousLines, stringToUse, currentLineStart, currentLineLength);
+                    }
                     absoluteLineStartIndex += currentLineLength;
 
 
@@ -438,7 +564,6 @@ public static class IWrappedTextExtensions
                     currentLineLength = 0;
 
                     // What follows the newline in the word is processed next, as its own word.
-                    int afterNewline = newlineIndex + 1;
                     firstWord--;
                     words[firstWord] = new WordRange
                     {
@@ -458,9 +583,30 @@ public static class IWrappedTextExtensions
 
         // Single exit point (no early return threads past this), so returning the buffer once is enough.
         ReturnWordList(words);
+        return ellipsizedKeptLength;
 
         // This is up to the implementer to set:
         //mNeedsBitmapFontRefresh = true;
+    }
+
+    /// <summary>
+    /// Adds <c>source[start..start + length]</c> as the last kept line of cut text, as Skia draws it: without its
+    /// newline and trailing spaces, then without as many last characters as the ellipsis needs to fit the width.
+    /// Returns how many characters it kept.
+    /// </summary>
+    static int AddLineWithEllipsis(IWrappedText textInstance, List<string> lines, string source, int start, int length,
+        int absoluteStartIndex, int wrappingWidth, float ellipsisWidth)
+    {
+        while (length > 0 && (source[start + length - 1] == '\n' || source[start + length - 1] == ' '))
+        {
+            length--;
+        }
+        while (length > 0 && textInstance.MeasureString(source.AsSpan(start, length), absoluteStartIndex) + ellipsisWidth > wrappingWidth)
+        {
+            length--;
+        }
+        lines.Add(source.Substring(start, length) + ellipsis);
+        return length;
     }
 
     /// <summary>

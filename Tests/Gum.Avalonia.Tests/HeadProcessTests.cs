@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Gum.Managers;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests;
@@ -21,7 +22,7 @@ public class HeadProcessTests
 
     private static bool CanRunTheHead => TestEnvironment.CanUseDisplay("GUM_RUN_HEAD_PROCESS_TEST");
 
-    private sealed record HeadRun(int ExitCode, string Output, string Errors, TimeSpan Elapsed, string LogTail)
+    private sealed record HeadRun(int ExitCode, string Output, string Errors, TimeSpan Elapsed, string LogTail, int DeviceReadyCount)
     {
         /// <summary>
         /// What an assertion on this run prints. A native crash (exit 139 is SIGSEGV, 128 + signal on Linux)
@@ -45,27 +46,44 @@ public class HeadProcessTests
         text.ShouldContain("7000 ms");
     }
 
-    [SkippableFact]
-    public async Task UnattendedRun_LoadsAProject_AndExitsOnceReady()
+    [Fact]
+    public async Task UnattendedRun_LoadsAProject_AndCaptures()
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
 
-        // --exit-after is only the upper bound (#5170): the run ends once the project has loaded
-        // and the canvas has drawn, well before the bound.
+        // --exit-after is only the upper bound (#5170). That the run ends once ready rather than at the bound is
+        // UnattendedRunTests.Capture_WaitsForStartup_ThenForACanvasFrame, whose deadline never completes.
         HeadRun run = await RunHead(scratch.Project, "--exit-after", "90", "--screenshot", scratch.Screenshot, "--user-data", scratch.UserData);
 
         run.ExitCode.ShouldBe(0, run.Errors);
         run.Errors.ShouldNotContain("Startup failed");
-        run.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(80), "the run should end once ready, not when --exit-after runs out");
         File.Exists(scratch.Screenshot).ShouldBeTrue();
         File.Exists(Path.Combine(scratch.UserData, "GeneralSettings.xml")).ShouldBeTrue("the run's settings must be written under its own folder");
+#if DEBUG
+        // Creating the device pumps the dispatcher; a canvas frame tick in the middle used to build a second one.
+        run.DeviceReadyCount.ShouldBe(1, "the tool log's device.ready lines, one per created device");
+#endif
     }
 
-    [SkippableFact]
+    // With nothing to reopen, startup asks for a new project in a modal dialog that nobody answers (#8451).
+    [Fact]
+    public async Task UnattendedRun_WithNoProject_CancelsTheNewProjectDialogAndCaptures()
+    {
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        using ScratchProject scratch = ScratchProject.Create();
+
+        HeadRun run = await RunHead("--exit-after", "60", "--screenshot", scratch.Screenshot, "--user-data", scratch.UserData);
+
+        run.ExitCode.ShouldBe(0, run.Diagnosis);
+        run.Errors.ShouldContain("NewProjectDialogViewModel");
+        File.Exists(scratch.Screenshot).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task UnattendedRun_NotReadyByExitAfter_FailsWithoutAScreenshot()
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
 
         // No startup loads plugins, the canvas and a project in 0.2 s.
@@ -76,10 +94,10 @@ public class HeadProcessTests
         File.Exists(scratch.Screenshot).ShouldBeFalse("a screenshot taken before the project loaded is the bug (#5170)");
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task UnattendedRun_ZoomToFit_FramesContentFarFromTheOrigin()
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
         // A 200x100 rectangle at (2400, 1600): far outside the default top-left view (#5142).
         scratch.AddScreen("FarScreen", "RectangleInstance", "Rectangle", x: 2400, y: 1600, width: 200, height: 100);
@@ -103,10 +121,31 @@ public class HeadProcessTests
         File.Exists(scratch.Screenshot).ShouldBeTrue();
     }
 
-    [SkippableFact]
+    // The canvas is created after the startup project loads, so an element selected during the
+    // load (here by opening the screen's file) is selected before the canvas exists. The canvas
+    // must build it once it is ready: zoom to fit reports only an element the canvas has built.
+    [Fact]
+    public async Task UnattendedRun_ElementSelectedBeforeTheCanvasExists_IsBuiltOnTheCanvas()
+    {
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
+        using ScratchProject scratch = ScratchProject.Create();
+        scratch.AddScreen("EarlyScreen", "RectangleInstance", "Rectangle", x: 40, y: 30, width: 200, height: 100);
+        string screenFile = Path.Combine(Path.GetDirectoryName(scratch.Project)!, "Screens", "EarlyScreen.gusx");
+
+        HeadRun run = await RunHead(screenFile, "--exit-after", "90", "--zoom-to-fit",
+            "--screenshot", scratch.Screenshot, "--user-data", scratch.UserData);
+
+        run.ExitCode.ShouldBe(0, run.Errors);
+        run.Output.ShouldContain("Zoom to fit: EarlyScreen ", customMessage: "the canvas never built the element selected during the load: " + run.Output);
+        // The canvas loads its own content (the default font) after the project has set the
+        // relative directory to the project's folder.
+        run.Errors.ShouldNotContain("[Gum output] ERROR:");
+    }
+
+    [Fact]
     public async Task RebuildFontsWithoutAProject_ReportsUsageAndFails()
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
 
         HeadRun run = await RunHead("--user-data", scratch.UserData, "--rebuildfonts");
@@ -117,12 +156,12 @@ public class HeadProcessTests
     }
 
     // The tool's device caps texture size; a sprite whose image is within the 8192 px cap must load (#6838).
-    [SkippableTheory]
+    [Theory]
     [InlineData(5000)]
     [InlineData(8192)]
     public async Task UnattendedRun_SpriteWithATextureUpTo8192Pixels_LoadsWithoutAnError(int textureWidth)
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
         scratch.AddSpriteScreen("BigTextureScreen", "SpriteInstance", "BigTexture.png", textureWidth, 8);
 
@@ -134,10 +173,10 @@ public class HeadProcessTests
     }
 
     // Above the cap the sprite cannot load, and the error names the file and the limit instead of failing silently (#6838).
-    [SkippableFact]
+    [Fact]
     public async Task UnattendedRun_SpriteWithATextureOver8192Pixels_ReportsTheLimit()
     {
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
         scratch.AddSpriteScreen("BigTextureScreen", "SpriteInstance", "BigTexture.png", 8193, 8);
 
@@ -151,13 +190,14 @@ public class HeadProcessTests
 
     // Taskbar tools that close windows (7+ Taskbar Tweaker's middle-click Close) post SC_CLOSE only
     // when Close is enabled in the window's system menu. Avalonia releases before
-    // AvaloniaUI/Avalonia#21630 greyed it for a window that draws into its title bar (#7499).
-    [SkippableFact]
+    // AvaloniaUI/Avalonia#21630 greyed it for a window that draws into its title bar, again on every
+    // maximize and restore (#7499).
+    [Fact]
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public async Task MainWindow_SystemMenuClose_StaysEnabledAndClosesTheWindow()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "the system menu is Windows-only");
-        Skip.IfNot(CanRunTheHead, SkipReason);
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "the system menu is Windows-only");
+        Assert.SkipUnless(CanRunTheHead, SkipReason);
         using ScratchProject scratch = ScratchProject.Create();
 
         // No --exit-after: an unattended run exits as soon as the project has loaded.
@@ -274,12 +314,26 @@ public class HeadProcessTests
         }
     }
 
+    private static int CountLogLines(string logPath, string text)
+    {
+        try
+        {
+            return File.ReadLines(logPath).Count(line => line.Contains(text, StringComparison.Ordinal));
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
+
     private static async Task<HeadRun> RunHead(params string[] arguments)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
         string logPath = Path.Combine(Path.GetTempPath(), "GumHeadLog_" + Guid.NewGuid().ToString("N") + ".log");
         ProcessStartInfo startInfo = HeadStartInfo(arguments);
         startInfo.Environment["GUM_TOOL_LOG"] = logPath;
+        // Output-tab lines go to stderr too, so a run can assert on the errors the tool reported.
+        startInfo.Environment[MainOutputViewModel.EchoEnvironmentVariable] = "1";
         using Process process = Process.Start(startInfo)!;
         Task<string> output = process.StandardOutput.ReadToEndAsync();
         Task<string> errors = process.StandardError.ReadToEndAsync();
@@ -294,7 +348,7 @@ public class HeadProcessTests
             throw new TimeoutException("The head did not exit within three minutes, although --exit-after should force an exit well before then.");
         }
         stopwatch.Stop();
-        HeadRun result = new HeadRun(process.ExitCode, await output, await errors, stopwatch.Elapsed, ReadLogTail(logPath));
+        HeadRun result = new HeadRun(process.ExitCode, await output, await errors, stopwatch.Elapsed, ReadLogTail(logPath), CountLogLines(logPath, "device.ready"));
         try { File.Delete(logPath); } catch (IOException) { }
         return result;
     }
@@ -346,6 +400,11 @@ public class HeadProcessTests
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target);
             }
+            // Crash reporting answered "don't send": a run without --exit-after would otherwise open
+            // the consent prompt, and no test run should send a report.
+            string userData = Path.Combine(workingDirectory, "UserData");
+            Directory.CreateDirectory(userData);
+            File.WriteAllText(Path.Combine(userData, "appsettings.json"), "{ \"CrashReportingSettings\": { \"SendCrashReports\": false } }");
             return new ScratchProject(workingDirectory, projectDirectory, Directory.GetFiles(projectDirectory, "*.gumx").Single());
         }
 

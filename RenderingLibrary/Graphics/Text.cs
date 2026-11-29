@@ -87,6 +87,9 @@ public class ParameterizedLetterCustomizationCall
     public int CharacterIndex { get; set; }
 
     public string TextBlock { get; set; } = string.Empty;
+
+    /// <summary>A built-in effect (<c>[Wave]</c>, <c>[Rainbow]</c>, ...) applied to this letter instead of a named function.</summary>
+    internal Gum.Wireframe.BbCodeTextEffect? BuiltInEffect { get; set; }
 }
 
 #endregion
@@ -331,6 +334,39 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     // MeasurementFontScale's own doc comment and IWrappedText.WordWrapFontScale.
     float IWrappedText.WordWrapFontScale => MeasurementFontScale;
 
+    bool IWrappedText.HasSizeRun
+    {
+        get
+        {
+            for (int i = 0; i < InlineVariables.Count; i++)
+            {
+                string name = InlineVariables[i].VariableName;
+                if (name == nameof(FontScale) || name == nameof(BitmapFont))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    // The line's drawn height (ComputeStyledLineHeight, as DrawWithInlineVariables advances) over a plain line's.
+    float IWrappedText.GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText)
+    {
+        BitmapFont? font = DrawnFont;
+        if (font == null)
+        {
+            return 1;
+        }
+        float plainLineHeight = font.EffectiveLineHeight(EffectiveFontScale, DrawLineHeightMultiplier);
+        List<StyledSubstring> substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, line);
+        if (substrings.Count == 0 || plainLineHeight <= 0)
+        {
+            return 1;
+        }
+        return ComputeStyledLineHeight(font, substrings, out _) / plainLineHeight;
+    }
+
     public bool mIsTextureCreationSuppressed;
 
     bool IWrappedText.IsMidWordLineBreakEnabled => IsMidWordLineBreakEnabled;
@@ -484,6 +520,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// to use this.
     /// </summary>
     public string? StoredMarkupText { get; set; }
+
+    /// <summary>
+    /// Whether the property pipeline parses text assigned to this Text as BBCode. True by default. Changed only
+    /// through <c>CustomSetPropertyOnRenderable.SetIsBbCodeEnabled</c> (<c>TextRuntime.IsBbCodeEnabled</c>,
+    /// <c>SetProperty("IsBbCodeEnabled", ...)</c>), which re-applies the current text and lays out again (#8329).
+    /// </summary>
+    internal bool IsBbCodeEnabled { get; set; } = true;
 
     /// <summary>
     /// The tags found in the markup text assigned to this Text, with indexes into the text as displayed
@@ -1145,6 +1188,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         return (drawnFont.GetCharacterInfo(character)?.XAdvance ?? 0) * EffectiveFontScale;
     }
 
+    /// <inheritdoc/>
+    public float GetDrawnKerning(char first, char second) =>
+        (DrawnFont?.GetKerning(first, second) ?? 0) * EffectiveFontScale;
+
     // made public so that objects that need to position based off of the texture can force call this
     public void TryUpdateTextureToRender()
     {
@@ -1277,7 +1324,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 // boxes (tight kerning, italics, large outlines) can overwrite each other's alpha. Not addressed.
                 try
                 {
-                    RenderCharacterByCharacter(spriteRenderer);
+                    (float Top, float Bottom)? visibleSpan = null;
+                    if (systemManagers.Renderer.TryGetActiveClipWorldSpanY(out float visibleTop, out float visibleBottom))
+                    {
+                        visibleSpan = (visibleTop, visibleBottom);
+                    }
+                    RenderCharacterByCharacter(spriteRenderer, visibleSpan);
                 }
                 finally
                 {
@@ -1310,6 +1362,59 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     public bool RequiresStencilBuffer =>
         TextRenderingMode == TextRenderingMode.CharacterByCharacter && Renderer.IsAlphaOnlyBlend(BlendState);
 
+    /// <summary>
+    /// The layout box joined with the block the lines draw in, placed by the alignment the way
+    /// <see cref="UpdateIpsoForRendering"/> places it, so lines past <see cref="Height"/> or wider than
+    /// the box count. Padded by 2 pixels for glyphs that overhang their cell, plus the drop shadow
+    /// offset, plus a twentieth of the width when a pinned measurement font lets the drawn width
+    /// differ from the measured one.
+    /// </summary>
+    public override bool TryGetLocalDrawnBounds(out float left, out float top, out float right, out float bottom)
+    {
+        float boxWidth = EffectiveWidth;
+        float boxHeight = EffectiveHeight;
+        float textWidth = WrappedTextWidth;
+        float textHeight = WrappedTextHeight;
+
+        float textLeft = 0;
+        if (HorizontalAlignment == HorizontalAlignment.Center)
+        {
+            textLeft = (boxWidth - textWidth) / 2.0f;
+        }
+        else if (HorizontalAlignment == HorizontalAlignment.Right)
+        {
+            textLeft = boxWidth - textWidth;
+        }
+        float textTop = TextHitTesting.GetVerticalAlignmentOffset(VerticalAlignment, boxHeight, textHeight);
+
+        left = System.Math.Min(System.Math.Min(0, boxWidth), textLeft);
+        right = System.Math.Max(System.Math.Max(0, boxWidth), textLeft + textWidth);
+        top = System.Math.Min(System.Math.Min(0, boxHeight), textTop);
+        bottom = System.Math.Max(System.Math.Max(0, boxHeight), textTop + textHeight);
+
+        float horizontalPadding = 2;
+        if (mMeasurementFont != null)
+        {
+            horizontalPadding += textWidth / 20;
+        }
+        float verticalPadding = 2;
+        left -= horizontalPadding;
+        right += horizontalPadding;
+        top -= verticalPadding;
+        bottom += verticalPadding;
+
+        if (HasDropshadow)
+        {
+            float shadowX = DropshadowOffsetX * EffectiveFontScale;
+            float shadowY = DropshadowOffsetY * EffectiveFontScale;
+            left += System.Math.Min(0, shadowX);
+            right += System.Math.Max(0, shadowX);
+            top += System.Math.Min(0, shadowY);
+            bottom += System.Math.Max(0, shadowY);
+        }
+        return true;
+    }
+
     // The block the alpha-only blends apply to: the measured text plus 2 pixels, plus the drop shadow
     // offset, matching the clip Skia's Text uses. The origin and rotation are the ones DrawTextLines uses.
     private void GetAlphaMaskBounds(out Vector2 topLeft, out Vector2 size, out float rotationRadians)
@@ -1336,13 +1441,28 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// Test-only access to the character-by-character draw, so unit tests can record where every glyph lands
     /// (through <c>SpriteRenderer.DrawObserver</c>) without a render pass.
     /// </summary>
-    internal void DrawCharacterByCharacterForTests(SpriteRenderer spriteRenderer) => RenderCharacterByCharacter(spriteRenderer);
+    internal void DrawCharacterByCharacterForTests(SpriteRenderer spriteRenderer) => RenderCharacterByCharacter(spriteRenderer, null);
+
+    /// <summary>
+    /// Test-only draw with an active clip whose vertical extent, in world units, is
+    /// <paramref name="visibleTop"/> to <paramref name="visibleBottom"/> (#8503).
+    /// </summary>
+    internal void DrawCharacterByCharacterForTests(SpriteRenderer spriteRenderer, float visibleTop, float visibleBottom) =>
+        RenderCharacterByCharacter(spriteRenderer, (visibleTop, visibleBottom));
 
     // todo: reduce allocs by using a static here (static is prob okay since it can't be multithreaded)
     static List<int> widths = new List<int>();
-    private void RenderCharacterByCharacter(SpriteRenderer spriteRenderer)
+
+    // visibleSpan is the world rows the active clip can show, or null to draw every line (#8503).
+    private void RenderCharacterByCharacter(SpriteRenderer spriteRenderer, (float Top, float Bottom)? visibleSpan)
     {
         BitmapFont? fontToUse = DrawnFont;
+
+        // The span is in screen-aligned world rows, which says nothing simple about the lines of turned text.
+        if (visibleSpan != null && this.GetAbsoluteRotation() != 0)
+        {
+            visibleSpan = null;
+        }
 
 
         if (fontToUse != null)
@@ -1355,7 +1475,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
             if (InlineVariables.Count > 0)
             {
-                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer);
+                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer, visibleSpan);
             }
             else
             {
@@ -1382,19 +1502,24 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         // Issue #4001: draw the shadow silhouette first, offset and tinted, so the
                         // primary glyphs land on top of it. The offset scales with the font so it
                         // stays proportional when the text is scaled.
-                        fontToUse.ShadowFont.DrawTextLines(WrappedText,
+                        // The shadow's lines get their own visible range from where the shadow draws, so a
+                        // shadow line shows whenever it is inside the clip, whether or not its line is.
+                        float shadowTop = absoluteTop + DropshadowOffsetY * EffectiveFontScale;
+                        GetVisibleLineRange(fontToUse.ShadowFont, shadowTop, visibleSpan, out int firstShadowLine, out int endShadowLine);
+                        fontToUse.ShadowFont.DrawTextLineRange(firstShadowLine, endShadowLine, WrappedText,
                             HorizontalAlignment,
                             this,
                             requiredWidth, widths, spriteRenderer, DropshadowColor,
                             absoluteLeft + DropshadowOffsetX * EffectiveFontScale,
-                            absoluteTop + DropshadowOffsetY * EffectiveFontScale,
+                            shadowTop,
                             this.GetAbsoluteRotation(),
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
-                            OverrideTextRenderingPositionMode, lineHeightMultiplier: DrawLineHeightMultiplier,
-                            overlapDirection: OverlapDirection);
+                            OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
+                            shiftForOutline: true, OverlapDirection);
                     }
 
-                    fontToUse.DrawTextLines(WrappedText,
+                    GetVisibleLineRange(fontToUse, absoluteTop, visibleSpan, out int firstLine, out int endLine);
+                    fontToUse.DrawTextLineRange(firstLine, endLine, WrappedText,
                         HorizontalAlignment,
                         this,
                         requiredWidth, widths, spriteRenderer, Color,
@@ -1402,12 +1527,86 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         absoluteTop,
                         this.GetAbsoluteRotation(),
                         EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
-                        OverrideTextRenderingPositionMode, lineHeightMultiplier: DrawLineHeightMultiplier,
-                        overlapDirection: OverlapDirection);
+                        OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
+                        shiftForOutline: true, OverlapDirection);
                 }
             }
 
         }
+    }
+
+    // The lines of WrappedText, drawn with font from a first line starting at originY, whose glyphs can reach
+    // visibleSpan: line i covers originY + i * step plus the font's glyph rows, so the first and last visible
+    // lines come from one division each (#8503). No span means every line.
+    private void GetVisibleLineRange(BitmapFont font, float originY, (float Top, float Bottom)? visibleSpan,
+        out int firstLine, out int endLineExclusive)
+    {
+        int count = WrappedText.Count;
+        firstLine = 0;
+        endLineExclusive = count;
+        float step = font.EffectiveLineHeight(EffectiveFontScale, DrawLineHeightMultiplier);
+        if (visibleSpan is not { } span || step <= 0)
+        {
+            return;
+        }
+
+        font.GetGlyphVerticalExtent(out int glyphTop, out int glyphBottom);
+        float first = (span.Top - originY - glyphBottom * EffectiveFontScale) / step;
+        float last = (span.Bottom - originY - glyphTop * EffectiveFontScale) / step;
+        firstLine = (int)System.Math.Max(0, System.Math.Min(count, System.Math.Ceiling(first)));
+        endLineExclusive = (int)System.Math.Max(firstLine, System.Math.Min(count, System.Math.Floor(last) + 1));
+    }
+
+    // The rows a font draws a line's glyphs in, from lineTop at scale, joined with its shadow when it has one.
+    private void JoinGlyphRows(BitmapFont font, float lineTop, float scale, ref float top, ref float bottom)
+    {
+        font.GetGlyphVerticalExtent(out int glyphTop, out int glyphBottom);
+        top = System.Math.Min(top, lineTop + glyphTop * scale);
+        bottom = System.Math.Max(bottom, lineTop + glyphBottom * scale);
+        if (font.ShadowFont != null)
+        {
+            float shadowTop = lineTop + DropshadowOffsetY * scale;
+            font.ShadowFont.GetGlyphVerticalExtent(out glyphTop, out glyphBottom);
+            top = System.Math.Min(top, shadowTop + glyphTop * scale);
+            bottom = System.Math.Max(bottom, shadowTop + glyphBottom * scale);
+        }
+    }
+
+    // Whether a line without inline variables, starting at lineTop, draws nothing inside span.
+    private bool IsPlainLineOutside(BitmapFont fontToUse, float lineTop, (float Top, float Bottom) span)
+    {
+        float top = float.MaxValue;
+        float bottom = float.MinValue;
+        JoinGlyphRows(fontToUse, lineTop, EffectiveFontScale, ref top, ref bottom);
+        return bottom < span.Top || top > span.Bottom;
+    }
+
+    // Whether a line of inline-variable text draws nothing inside visibleSpan. Only lines whose runs differ by
+    // color or font are judged: a [Y] or [Custom] run (or any other variable) can move its letters anywhere,
+    // so such a line always draws.
+    private bool IsStyledLineOutside(BitmapFont fontToUse, List<StyledSubstring> substrings, float lineTop, float maxBaseline,
+        (float Top, float Bottom) span)
+    {
+        float top = float.MaxValue;
+        float bottom = float.MinValue;
+        for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
+        {
+            var variables = substrings[substringIndex].Variables;
+            for (int variableIndex = 0; variableIndex < variables.Count; variableIndex++)
+            {
+                string name = variables[variableIndex].VariableName;
+                if (name != nameof(Color) && name != nameof(Red) && name != nameof(Green) && name != nameof(Blue)
+                    && name != nameof(Alpha) && name != nameof(FontScale) && name != nameof(BitmapFont))
+                {
+                    return false;
+                }
+            }
+            ResolveRunFont(variables, fontToUse, out BitmapFont? runFont, out float fontScale);
+            BitmapFont effectiveFont = runFont ?? fontToUse;
+            float runTop = lineTop + maxBaseline - (fontScale * effectiveFont.BaselineY);
+            JoinGlyphRows(effectiveFont, runTop, fontScale, ref top, ref bottom);
+        }
+        return bottom < span.Top || top > span.Bottom;
     }
 
     List<string> lineByLineList = new List<string>() { "" };
@@ -1416,7 +1615,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
     // When drawing line-by-line, we only pass a single 
     List<int> individualLineWidth = new List<int>() { 0 };
-    private void DrawWithInlineVariables(BitmapFont fontToUse, int requiredWidth, SpriteRenderer spriteRenderer)
+    private void DrawWithInlineVariables(BitmapFont fontToUse, int requiredWidth, SpriteRenderer spriteRenderer,
+        (float Top, float Bottom)? visibleSpan)
     {
         // The caller runs UpdateIpsoForRendering first.
         var tempForRendering = mTempForRendering!;
@@ -1447,34 +1647,53 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             {
                 lineByLineList[0] = lineOfText;
 
-                if (HasDropshadow && fontToUse.ShadowFont != null)
+                // A line outside the clip draws nothing, but still takes its row and uses up its letters.
+                if (visibleSpan is not { } plainSpan || !IsPlainLineOutside(fontToUse, startOfLine.Y, plainSpan))
                 {
-                    fontToUse.ShadowFont.DrawTextLines(lineByLineList, HorizontalAlignment,
+                    if (HasDropshadow && fontToUse.ShadowFont != null)
+                    {
+                        fontToUse.ShadowFont.DrawTextLines(lineByLineList, HorizontalAlignment,
+                            this,
+                            requiredWidth, widths, spriteRenderer, DropshadowColor,
+                            startOfLine.X + DropshadowOffsetX * EffectiveFontScale,
+                            startOfLine.Y + DropshadowOffsetY * EffectiveFontScale,
+                            rotation, EffectiveFontScale,
+                            EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
+                            overlapDirection: OverlapDirection);
+                    }
+
+                    fontToUse.DrawTextLines(lineByLineList, HorizontalAlignment,
                         this,
-                        requiredWidth, widths, spriteRenderer, DropshadowColor,
-                        startOfLine.X + DropshadowOffsetX * EffectiveFontScale,
-                        startOfLine.Y + DropshadowOffsetY * EffectiveFontScale,
+                        requiredWidth, widths, spriteRenderer, color,
+                        startOfLine.X,
+                        startOfLine.Y,
                         rotation, EffectiveFontScale,
                         EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
                         overlapDirection: OverlapDirection);
                 }
 
-                fontToUse.DrawTextLines(lineByLineList, HorizontalAlignment,
-                    this,
-                    requiredWidth, widths, spriteRenderer, color,
-                    startOfLine.X,
-                    startOfLine.Y,
-                    rotation, EffectiveFontScale,
-                    EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
-                    overlapDirection: OverlapDirection);
-
                 startOfLine += fontToUse.EffectiveLineHeight(EffectiveFontScale, DrawLineHeightMultiplier) * yAxis;
-                maxLettersToShow -= lineOfText.Length;
+                lettersLeft -= lineOfText.Length;
             }
             else
             {
                 individualLineWidth[0] = widths[i];
                 float lineHeight = ComputeStyledLineHeight(fontToUse, substrings, out float maxBaseline);
+
+                if (visibleSpan is { } styledSpan && IsStyledLineOutside(fontToUse, substrings, startOfLine.Y, maxBaseline, styledSpan))
+                {
+                    // Outside the clip: the line still takes its row and uses up its letters, as drawing it would.
+                    for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
+                    {
+                        lettersLeft -= substrings[substringIndex].Substring.Length;
+                    }
+                    startOfLine += lineHeight * yAxis;
+                    startOfLineIndex += lineOfText.Length;
+                    continue;
+                }
+                StyledSubstring? previousSubstring = null;
+                BitmapFont? previousFont = null;
+                float previousScale = 0;
 
                 for(int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
                 {
@@ -1490,11 +1709,18 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     color = Color;
                     ResolveRunFont(substring.Variables, fontToUse, out BitmapFont? runFont, out float fontScale);
                     BitmapFont effectiveFont = runFont ?? fontToUse;
+                    startOfRun += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, effectiveFont, fontScale) * xAxis;
+                    previousSubstring = substring;
+                    previousFont = effectiveFont;
+                    previousScale = fontScale;
                     float yOffset = 0;
                     float xOffset = 0;
                     float scaleX = 1;
                     float scaleY = 1;
                     float rotationOffset = 0;
+                    // A built-in effect applies after every other variable, [Custom] functions included, and adds
+                    // to their offsets, as on Skia, where it is applied at draw time to the laid-out letter.
+                    ParameterizedLetterCustomizationCall? effectCall = null;
                     for (int variableIndex = 0; variableIndex < substring.Variables.Count; variableIndex++)
                     {
                         var variable = substring.Variables[variableIndex];
@@ -1514,6 +1740,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         {
                             color = color.WithBlue((byte)variable.Value);
                         }
+                        else if (variable.VariableName == nameof(Alpha))
+                        {
+                            color = color.WithAlpha((byte)variable.Value);
+                        }
                         else if(variable.VariableName == nameof(Y))
                         {
                             yOffset = (float)variable.Value;
@@ -1522,7 +1752,11 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         {
                             var function = variable.Value as ParameterizedLetterCustomizationCall;
 
-                            if(function?.Function != null || function?.ContextFunction != null)
+                            if (function?.BuiltInEffect != null)
+                            {
+                                effectCall = function;
+                            }
+                            else if(function?.Function != null || function?.ContextFunction != null)
                             {
                                 LetterCustomization response;
                                 if(function.ContextFunction != null)
@@ -1591,6 +1825,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         }
                     }
 
+
+                    if (effectCall != null)
+                    {
+                        // The letter's distance from the start of its line along the text's own axis.
+                        float letterX = Vector2.Dot(startOfRun - startOfLine, xAxis);
+                        ApplyBuiltInEffect(effectCall, letterX, ref xOffset, ref yOffset, ref color);
+                    }
 
                     var baselineDifference = maxBaseline - (fontScale * effectiveFont.BaselineY);
                     // The baseline shift and the letter offsets are in the text's own space, so they turn with it.
@@ -1717,9 +1958,54 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         return isSizeRun;
     }
 
+    /// <summary>
+    /// The kerning pair between the last letter of <paramref name="previous"/> and the first of <paramref name="run"/>,
+    /// in pixels at <paramref name="runScale"/> (issue #8309). It applies only when both runs draw the same glyphs:
+    /// the same font at the same scale (a Color, alpha or Y run), and no [Custom] callback on either side, since one
+    /// can replace, scale or rotate its letter. Shared by measure and draw so the two cannot disagree.
+    /// </summary>
+    private static float GetKerningAcrossRunBoundary(StyledSubstring? previous, BitmapFont? previousFont, float previousScale,
+        StyledSubstring run, BitmapFont? runFont, float runScale)
+    {
+        if (previous == null || runFont == null || previousFont != runFont || previousScale != runScale
+            || previous.Substring.Length == 0 || run.Substring.Length == 0
+            || HasCustomVariable(previous.Variables) || HasCustomVariable(run.Variables))
+        {
+            return 0;
+        }
+        return runFont.GetKerning(previous.Substring[previous.Substring.Length - 1], run.Substring[0]) * runScale;
+    }
+
+    private static void ApplyBuiltInEffect(ParameterizedLetterCustomizationCall call, float letterX,
+        ref float xOffset, ref float yOffset, ref System.Drawing.Color color)
+    {
+        byte red = color.R, green = color.G, blue = color.B, alpha = color.A;
+        call.BuiltInEffect!.Apply(Gum.Wireframe.BbCodeTextEffect.TimeSeconds(), letterX, call.CharacterIndex,
+            ref xOffset, ref yOffset, ref red, ref green, ref blue, ref alpha);
+        color = System.Drawing.Color.FromArgb(alpha, red, green, blue);
+    }
+
+    private static bool HasCustomVariable(List<InlineVariable> variables)
+    {
+        for (int i = 0; i < variables.Count; i++)
+        {
+            // A built-in effect moves or recolors its letter but never changes the glyph, so the pair across its
+            // boundary still kerns. A [Custom] function may replace or scale the letter, so it does not.
+            if (variables[i].VariableName == "Custom"
+                && (variables[i].Value as ParameterizedLetterCustomizationCall)?.BuiltInEffect == null)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // made public for auto tests:
     public List<StyledSubstring> GetStyledSubstrings(int startOfLineIndex, string lineOfText) =>
         styledSubstringSplitter.GetStyledSubstrings(startOfLineIndex, lineOfText, InlineVariables);
+
+    void IWrappedText.SetLastLineEllipsis(int ellipsisStartIndex, int styleSourceIndex) =>
+        styledSubstringSplitter.SetLastLineEllipsis(ellipsisStartIndex, styleSourceIndex);
 
     // For the lines of WrappedText, which are drawn and measured every frame: the runs are cached until the
     // line or the inline variables change. Read-only to callers.
@@ -1828,6 +2114,15 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // instead of re-deriving it here with the wrong scale.
         mTempForRendering.Width = GetDrawnWidthForAlignment();
         mTempForRendering.Height = WrappedTextHeight;
+        if (TextRenderingMode == TextRenderingMode.RenderTarget)
+        {
+            // The render target stops at MaxRenderTargetSize while measurement does not (#8506), so draw it
+            // at the size it stops at and cut off the rest rather than stretch it over the measured size.
+            mTempForRendering.Width = System.Math.Min(mTempForRendering.Width,
+                BitmapFont.MaxRenderTargetSize * MeasurementFontScale);
+            mTempForRendering.Height = System.Math.Min(mTempForRendering.Height,
+                BitmapFont.MaxRenderTargetSize * LineHeightMultiplier * MeasurementFontScale);
+        }
         //mTempForRendering.Parent = this.Parent;
 
         float widthDifference = this.EffectiveWidth - mTempForRendering.Width;
@@ -2044,7 +2339,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             startOfLineIndex += line.Length;
         }
 
-        const int MaxWidthAndHeight = 4096;
         // Width must round UP (not to-nearest): this value becomes the Text's own self-imposed wrap
         // width (RelativeToChildren sets Text.Width to it), which is then compared against the same
         // line's raw, unrounded measurement in IWrappedTextExtensions.UpdateLines. Rounding to-nearest
@@ -2053,8 +2347,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // the width no longer "fits" and gets force-wrapped (#3645). Only affects fractional widths, which
         // only occur via inline-run scaling (e.g. [FontScale]) - the non-inline-variable path measures
         // whole bitmap-font glyph advances, which are already integers.
-        requiredWidth = System.Math.Min((int)System.Math.Ceiling(maxWidth), MaxWidthAndHeight);
-        requiredHeight = System.Math.Min((int)(totalHeight + .5f), MaxWidthAndHeight);
+        // No upper limit, so siblings and parents lay out after every drawn line (#8506).
+        requiredWidth = (int)System.Math.Ceiling(maxWidth);
+        requiredHeight = (int)(totalHeight + .5f);
     }
 
     /// <summary>
@@ -2077,33 +2372,77 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     {
         // Issue #7282: measure with the same font and scale as the plain path (the pinned measurement font
         // while oversampled), so a text with only a [Color] run wraps and sizes like the same text without it.
-        var measurementFont = EffectiveMeasurementFont;
         var effectiveFontScale = MeasurementFontScale;
 
-        float maxRunScale = 0;
+        float lineWidthAtScale = SumStyledRunWidths(substrings, EffectiveMeasurementFont, forMeasurement: true,
+            HorizontalMeasurementStyle.TrimRight, out float maxRunScale);
+        lineHeightFactor = effectiveFontScale > 0 ? maxRunScale / effectiveFontScale : 1;
+        return effectiveFontScale > 0 ? lineWidthAtScale / effectiveFontScale : 0;
+    }
+
+    /// <summary>
+    /// The width of a line already split into styled runs, each run measured with the font and scale
+    /// <see cref="ResolveRunFont"/> gives it against <paramref name="baseFont"/>, plus the kerning across run
+    /// boundaries. Layout passes the measurement font (<paramref name="forMeasurement"/>); hit testing passes the
+    /// drawn font, so both follow the runs the way <see cref="DrawWithInlineVariables"/> does (#8321). Only the
+    /// final run uses <paramref name="lastRunStyle"/>; interior runs use Full so a run boundary keeps its space.
+    /// </summary>
+    private float SumStyledRunWidths(List<StyledSubstring> substrings, BitmapFont? baseFont, bool forMeasurement,
+        HorizontalMeasurementStyle lastRunStyle, out float maxRunHeightScale)
+    {
+        maxRunHeightScale = 0;
         float lineWidthAtScale = 0;
+        StyledSubstring? previousSubstring = null;
+        BitmapFont? previousFont = null;
+        float previousScale = 0;
         for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
         {
             var substring = substrings[substringIndex];
             // runFont is null when no font is loaded yet (see MeasureString); that run then measures as 0.
-            bool isSizeRun = ResolveRunFont(substring.Variables, measurementFont, out BitmapFont? runFont, out float runScale, forMeasurement: true);
+            bool isSizeRun = ResolveRunFont(substring.Variables, baseFont, out BitmapFont? runFont, out float runScale, forMeasurement);
             float runHeightScale = 0;
             if (isSizeRun)
             {
                 runHeightScale = runScale;
-                if (runFont != null && measurementFont != null && measurementFont.LineHeightInPixels > 0)
+                if (runFont != null && baseFont != null && baseFont.LineHeightInPixels > 0)
                 {
-                    runHeightScale = runScale * runFont.LineHeightInPixels / measurementFont.LineHeightInPixels;
+                    runHeightScale = runScale * runFont.LineHeightInPixels / baseFont.LineHeightInPixels;
                 }
             }
             var measurementStyle = substringIndex == substrings.Count - 1
-                ? HorizontalMeasurementStyle.TrimRight
+                ? lastRunStyle
                 : HorizontalMeasurementStyle.Full;
+            lineWidthAtScale += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, runFont, runScale);
             lineWidthAtScale += (runFont?.MeasureString(substring.Substring, measurementStyle) ?? 0) * runScale;
-            maxRunScale = System.Math.Max(maxRunScale, runHeightScale);
+            previousSubstring = substring;
+            previousFont = runFont;
+            previousScale = runScale;
+            maxRunHeightScale = System.Math.Max(maxRunHeightScale, runHeightScale);
         }
-        lineHeightFactor = effectiveFontScale > 0 ? maxRunScale / effectiveFontScale : 1;
-        return effectiveFontScale > 0 ? lineWidthAtScale / effectiveFontScale : 0;
+        return lineWidthAtScale;
+    }
+
+    /// <summary>
+    /// The width of <paramref name="whatToMeasure"/> as it is drawn, in drawn units, honoring the inline runs
+    /// active over it from <paramref name="absoluteStartIndexInStrippedText"/> in the stripped text: each run at
+    /// its own [FontScale], [FontSize], [Font], [IsBold], [IsItalic] or [OutlineThickness] font and scale.
+    /// Without runs it is <see cref="MeasureDrawnString(string, HorizontalMeasurementStyle)"/>. Hit testing
+    /// places letters with this (#8321).
+    /// </summary>
+    public float MeasureDrawnString(string whatToMeasure, int absoluteStartIndexInStrippedText, HorizontalMeasurementStyle style)
+    {
+        if (InlineVariables.Count == 0)
+        {
+            return MeasureDrawnString(whatToMeasure, style);
+        }
+
+        var substrings = GetStyledSubstrings(absoluteStartIndexInStrippedText, whatToMeasure);
+        if (substrings.Count == 0)
+        {
+            return MeasureDrawnString(whatToMeasure, style);
+        }
+
+        return SumStyledRunWidths(substrings, DrawnFont, forMeasurement: false, style, out _);
     }
 
     /// <summary>
@@ -2165,6 +2504,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
         return bitmapFontToUse.MeasureString(whatToMeasure, HorizontalMeasurementStyle.Full);
     }
+
+    /// <inheritdoc/>
+    public float GetKerning(char first, char second) =>
+        (EffectiveMeasurementFont ?? DefaultBitmapFont)?.GetKerning(first, second) ?? 0;
     #endregion
 
     void IRenderableIpso.SetParentDirect(IRenderableIpso? parent)

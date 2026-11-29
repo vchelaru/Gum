@@ -59,7 +59,7 @@ public class PolygonPointNodesVisual : EditorVisualBase
     public override void UpdateToSelection(ICollection<GraphicalUiElement> selectedObjects)
     {
         var selectedPolygon = selectedObjects
-            .FirstOrDefault()?.RenderableComponent as LinePolygon;
+            .FirstOrDefault().GetOutlinePolygon();
 
         UpdateNodeCount(selectedPolygon?.PointCount ?? 0);
 
@@ -99,7 +99,7 @@ public class PolygonPointNodesVisual : EditorVisualBase
     private void UpdateNodePositions()
     {
         var selectedPolygon = Context.SelectedObjects
-            .FirstOrDefault()?.RenderableComponent as LinePolygon;
+            .FirstOrDefault().GetOutlinePolygon();
 
         if (selectedPolygon == null) return;
 

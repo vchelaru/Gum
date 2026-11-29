@@ -63,7 +63,7 @@ Numeric drag-scrub reports every intermediate tick as `VariablePropertyCommitTyp
 
 ## Deleting a Custom Variable
 
-`DeleteVariableService` (`Tools/Gum.Presentation/Plugins/InternalPlugins/VariableGrid/DeleteVariableService.cs`) handles the right-click delete. It still blocks when the variable is referenced through a `VariableReferences` binding, or when an inheriting element exposes a *different* inner variable under the same name. An instance-level value elsewhere in the project, or an inheriting element's own value for the variable, is instead cascaded through `InstanceOverrideRemover`: removed there too, and recorded via `IUndoManager.RecordCrossElementVariableChanges` so undo restores it there as well. See ADR 0016 and the `gum-tool-undo` skill's cross-element exception.
+`DeleteVariableService` (`Tools/Gum.Presentation/Plugins/InternalPlugins/VariableGrid/DeleteVariableService.cs`) handles the right-click delete; the rules and the data change are in `VariableRemovalLogic` (`Tools/Gum.ProjectServices/Editing/`), shared with `gumcli edit`. It blocks when the variable is referenced through a `VariableReferences` binding, or when an inheriting element exposes a *different* inner variable under the same name. An instance-level value elsewhere in the project, or an inheriting element's own value for the variable, is instead cascaded through `InstanceOverrideRemover`: removed there too, and recorded via `IUndoManager.RecordCrossElementVariableChanges` so undo restores it there as well. See ADR 0016 and the `gum-tool-undo` skill's cross-element exception.
 
 ---
 
@@ -141,7 +141,7 @@ Same opt-in-per-displayer trap for click-drag-over-label-to-scrub a numeric valu
 
 ## Composite Members (several variables, one row)
 
-A separate mechanism from `PreferredDisplayer` above: `CompositeMemberLogic.Apply` runs after categories are built and collapses a fixed set of sibling "channel" `InstanceMember`s into a single `CompositeInstanceMember` row, driven by an `IDataUi` control bound to one composed value (not a raw variable). The registered descriptors are color (`Red`/`Green`/`Blue` → one swatch row, key `GumDisplayers.Color`) and corner radius (`GumDisplayers.CornerRadius`), both in `CompositeMemberRegistry`; use those as the template for a new one, and register a control for the new key in each head.
+A separate mechanism from `PreferredDisplayer` above: `CompositeMemberLogic.Apply` runs after categories are built and collapses a fixed set of sibling "channel" `InstanceMember`s into a single `CompositeInstanceMember` row, driven by an `IDataUi` control bound to one composed value (not a raw variable). The registered descriptors, all in `CompositeMemberRegistry`, are color (`Red`/`Green`/`Blue` → one swatch row, key `GumDisplayers.Color`), corner radius, and the two NineSlice per-side rows (border scale and source cut), which share `NineSliceSidesComposite` and the Avalonia `NineSliceSidesDisplay`. A new value-plus-four-overrides row reuses `LinkedOverridesDisplay`; register a control for each new key in each head.
 
 Landmine: `CompositeMemberLogic.GroupTriples` matches channels by finding the **first channel's root name as a literal substring** inside a candidate member's root name, splitting off the prefix/suffix, then requiring every other `ChannelRootNames` entry to exist verbatim at that same prefix/suffix. **All channels must be present as real, non-excluded `VariableSave`s in the same category** (mind `MinimumGumxVersion` gating in `ShapeVariableVersionGate.cs`) — if even one is missing, no composite forms and the rest render as ordinary individual rows, silently, with no error.
 
@@ -230,8 +230,9 @@ Call `PropertyGridManager.RefreshEntireGrid(force: true)`. The `force` flag bypa
 
 ### Writing a variable's `DetailText` (the grid help blurb)
 
-A `VariableSave.DetailText` renders as the help text under that variable in the Variables tab. It is **end-user authoring help shown inside the running tool**, so write it from the tool user's perspective and keep it to what they're choosing right now. Two recurring mistakes when adding a standard variable in `StandardElementsManager`:
+A `VariableSave.DetailText` renders as the help text under that variable in the Variables tab. It is **end-user authoring help shown inside the running tool**, so write it from the tool user's perspective and keep it to what they're choosing right now. Three recurring mistakes when adding a standard variable in `StandardElementsManager`:
 
+- **Keep it to one short line that states the effect.** No "When true", no restating the variable's name, no examples or explanation the docs page covers. A needed warning (such as "Overrides Source File.") stays; everything else goes.
 - **Don't restate a visibility condition the exclusion logic already enforces.** If the variable is hidden unless some other variable is set (via `ExclusionsPlugin`), the user only ever sees it when that condition holds — "only used when X is checked" is redundant noise.
 - **Don't leak runtime/integration/implementation details the tool user neither sees nor controls** — e.g. "requires a consumer-registered resolver," codegen specifics, or platform backends. Those belong in code-side XML docs or the runtime skill, not in tool UI help. (`SourceShaderFile` originally carried both mistakes because the text was lifted from the runtime/issue framing.)
 

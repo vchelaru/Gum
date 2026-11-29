@@ -248,6 +248,10 @@ public abstract class GumServiceSkiaBase : IGumService
     /// </summary>
     public DeferredActionQueue DeferredQueue { get; private set; } = null!;
 
+    private readonly Gum.Input.InputBlocker _inputBlocker = new();
+
+    Gum.Input.InputBlocker? IGumService.InputBlocker => _inputBlocker;
+
     float? IGumService.GameTime => _hasReceivedUpdate ? (float?)_previousTotalSeconds : null;
 
     /// <inheritdoc/>
@@ -371,7 +375,8 @@ public abstract class GumServiceSkiaBase : IGumService
             loadAnimationsFromProvider: GumAnimationLoader.LoadAnimationsFromProvider,
             disposeCachedAsset: path => LoaderManager.Self.Dispose(path))
         {
-            LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService
+            LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
+            ReplaceCachedImage = global::RenderingLibrary.Content.ContentLoader.ReplaceCachedBitmap
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);
@@ -564,6 +569,7 @@ public abstract class GumServiceSkiaBase : IGumService
             Name = "Main Root",
             HasEvents = false,
         };
+        Root.PausesBindingsOfRemovedChildren = true;
 
         DeferredQueue = new DeferredActionQueue();
 
@@ -733,6 +739,8 @@ public abstract class GumServiceSkiaBase : IGumService
 
         _windowFit?.Reset();
         _hostWindowSize = null;
+
+        SystemManagers.Default?.ReleaseRenderTargets();
 
         SystemManagers.Default = null!;
         IGumService.Default = null;

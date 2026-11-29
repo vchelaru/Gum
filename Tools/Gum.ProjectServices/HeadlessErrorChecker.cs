@@ -3,7 +3,9 @@ using Gum.Content.AnimationChain;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Diagnostics;
 using Gum.Managers;
+using Gum.ProjectServices.CodeGeneration;
 using Gum.StateAnimation.SaveClasses;
 using GumRuntime;
 using RenderingLibrary.Graphics;
@@ -40,18 +42,25 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     private readonly Dictionary<string, Type?> _enumTypesByName;
     // Shared across calls so a check doesn't re-list every directory an element references.
     private readonly IFileNameCaseChecker _caseChecker;
+    private readonly IOrphanCodeFileProvider? _orphanCodeFileProvider;
+
+    // The font cache a check shares between its walks; the tool hands out one per unchanged project.
+    private readonly IFontReferenceCacheSource _fontReferences;
 
     public HeadlessErrorChecker(ITypeResolver typeResolver)
         : this(typeResolver, Array.Empty<IAdditionalErrorSource>())
     {
     }
 
-    public HeadlessErrorChecker(ITypeResolver typeResolver, IEnumerable<IAdditionalErrorSource> additionalErrorSources)
+    public HeadlessErrorChecker(ITypeResolver typeResolver, IEnumerable<IAdditionalErrorSource> additionalErrorSources,
+        IOrphanCodeFileProvider? orphanCodeFileProvider = null, IFontReferenceCacheSource? fontReferences = null)
     {
         _typeResolver = typeResolver;
         _additionalErrorSources = new List<IAdditionalErrorSource>(additionalErrorSources);
         _enumTypesByName = new Dictionary<string, Type?>();
         _caseChecker = new FileNameCaseChecker();
+        _orphanCodeFileProvider = orphanCodeFileProvider;
+        _fontReferences = fontReferences ?? new NewFontReferenceCacheEachCall();
     }
 
     // ObjectFinder.Self is the project of the current GumService (or the tool), which other threads keep
@@ -70,7 +79,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         ObjectFinder.Self.EnableCache();
         try
         {
-            return GetErrorsForInternal(element, project);
+            return GetErrorsForInternal(element, project, caseMismatchPaths: null, _fontReferences.For(project));
         }
         finally
         {
@@ -84,6 +93,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         var errors = new List<ErrorResult>();
         // Paths the element checks already reported as GUM0008, so the project pass skips them.
         var caseMismatchPaths = new HashSet<string>(StringComparer.Ordinal);
+        // The element walks and the project walk read the same fonts; nothing changes between them.
+        var fontReferences = _fontReferences.For(project);
 
         using IDisposable? finderScope = UseOwnFinder(project);
         ObjectFinder.Self.EnableCache();
@@ -91,21 +102,22 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             foreach (var screen in project.Screens)
             {
-                errors.AddRange(GetErrorsForInternal(screen, project, caseMismatchPaths));
+                errors.AddRange(GetErrorsForInternal(screen, project, caseMismatchPaths, fontReferences));
             }
             foreach (var component in project.Components)
             {
-                errors.AddRange(GetErrorsForInternal(component, project, caseMismatchPaths));
+                errors.AddRange(GetErrorsForInternal(component, project, caseMismatchPaths, fontReferences));
             }
             foreach (var standard in project.StandardElements)
             {
-                errors.AddRange(GetErrorsForInternal(standard, project, caseMismatchPaths));
+                errors.AddRange(GetErrorsForInternal(standard, project, caseMismatchPaths, fontReferences));
             }
-            errors.AddRange(GetProjectFileCaseMismatchErrors(project, caseMismatchPaths));
+            errors.AddRange(GetProjectFileCaseMismatchErrors(project, caseMismatchPaths, fontReferences));
             errors.AddRange(GetFontRangeEntryErrors(project));
             errors.AddRange(GetMissingComponentBaseTypeErrors(project));
             errors.AddRange(GetMissingBehaviorFileErrors(project, caseMismatchPaths));
             errors.AddRange(GetDuplicateReferenceErrors(project));
+            errors.AddRange(GetOrphanCodeFileErrors(project));
         }
         finally
         {
@@ -118,36 +130,42 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// <inheritdoc/>
     public IReadOnlyList<ErrorResult> GetProjectErrors(GumProjectSave project)
     {
-        // The element checks own the GUM0008 rows for element files and the files elements
-        // reference; running only those two checks finds the paths to skip.
-        var caseMismatchPaths = new HashSet<string>(StringComparer.Ordinal);
+        ProjectErrorCheck check = new ProjectErrorCheck(this, project, _fontReferences.For(project), _caseChecker);
+        while (!check.IsPrepared)
+        {
+            check.PrepareNext();
+        }
+        return check.Check();
+    }
 
-        using IDisposable? finderScope = UseOwnFinder(project);
-        ObjectFinder.Self.EnableCache();
-        try
-        {
-            foreach (var element in project.AllElements)
-            {
-                GetMissingSourceFileErrorsFor(element, project, caseMismatchPaths);
-                GetMissingExternalFileErrorsFor(element, project, caseMismatchPaths);
-            }
-            List<ErrorResult> errors = GetProjectFileCaseMismatchErrors(project, caseMismatchPaths);
-            errors.AddRange(GetFontRangeEntryErrors(project));
-            errors.AddRange(GetMissingComponentBaseTypeErrors(project));
-            errors.AddRange(GetMissingBehaviorFileErrors(project, caseMismatchPaths));
-            errors.AddRange(GetDuplicateReferenceErrors(project));
-            return errors;
-        }
-        finally
-        {
-            ObjectFinder.Self.DisableCache();
-        }
+    /// <inheritdoc/>
+    public ProjectErrorCheck BeginProjectErrors(GumProjectSave project) =>
+        // A listing cache of its own: the check may run on another thread while element checks use the shared one.
+        new ProjectErrorCheck(this, project, _fontReferences.For(project), new FileNameCaseChecker());
+
+    internal IDisposable? UseOwnFinderFor(GumProjectSave project) => UseOwnFinder(project);
+
+    internal List<ErrorResult> GetFontRangeEntryErrorsFor(GumProjectSave project) => GetFontRangeEntryErrors(project);
+
+    internal List<ErrorResult> GetMissingComponentBaseTypeErrorsFor(GumProjectSave project) => GetMissingComponentBaseTypeErrors(project);
+
+    internal List<ErrorResult> GetDuplicateReferenceErrorsFor(GumProjectSave project) => GetDuplicateReferenceErrors(project);
+
+    internal List<ErrorResult> GetOrphanCodeFileErrorsFor(GumProjectSave project) => GetOrphanCodeFileErrors(project);
+
+    // GUM0005: code files no element accounts for. Only when the caller supplied a provider, since finding
+    // them walks the code output folder.
+    private List<ErrorResult> GetOrphanCodeFileErrors(GumProjectSave project)
+    {
+        OrphanCodeFileScanResult? scan = _orphanCodeFileProvider?.GetOrphans(project);
+        return scan == null ? new List<ErrorResult>() : OrphanCodeFileErrors.Create(scan.Orphans);
     }
 
     /// <summary>
     /// Internal version that skips ObjectFinder setup (already done by caller).
     /// </summary>
-    private List<ErrorResult> GetErrorsForInternal(ElementSave element, GumProjectSave project, ISet<string>? caseMismatchPaths = null)
+    private List<ErrorResult> GetErrorsForInternal(ElementSave element, GumProjectSave project,
+        ISet<string>? caseMismatchPaths = null, FontReferenceCache? fontReferences = null)
     {
         var errors = new List<ErrorResult>();
 
@@ -157,7 +175,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             errors.AddRange(GetBehaviorErrorsFor(asComponent, project));
         }
         errors.AddRange(GetMissingSourceFileErrorsFor(element, project, caseMismatchPaths));
-        errors.AddRange(GetMissingExternalFileErrorsFor(element, project, caseMismatchPaths));
+        errors.AddRange(GetMissingExternalFileErrorsFor(element, project, caseMismatchPaths, fontReferences));
         errors.AddRange(GetMissingElementBaseTypeErrorFor(element));
         errors.AddRange(GetCircularBaseTypeErrorFor(element));
         errors.AddRange(GetInstanceCycleErrorFor(element));
@@ -326,7 +344,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         // The Roslyn evaluator (GumExpressionService) returns null when desiredType is null
         // because its CastTo(null) returns false. Pass the materialized scalar's type so
         // type-aware evaluation succeeds for cross-element refs and literal RHSes.
-        object? evaluated = EvaluateRightSide(referenceOwnerState, right, materialized.Type);
+        object? evaluated = EvaluateRightSide(referenceOwnerState, right,
+            ElementSaveExtensions.GetReferenceCastType(materialized.Type, qualifiedLeft, element));
         if (evaluated == null) return;
 
         if (ValuesEqual(materialized.Value, evaluated)) return;
@@ -365,6 +384,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 // The evaluator leaves a refused value here for TryReadReference; nothing reads it in this check.
                 ElementSaveExtensions.RejectedCastValue = null;
+                ElementSaveExtensions.EvaluationFailure = null;
             }
         }
         var rfv = new RecursiveVariableFinder(ownerState);
@@ -588,6 +608,21 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                         .FirstOrDefault(found => found != null);
                     if (problem == null)
                     {
+                        // Every name exists, so Gum.Expressions gives no value only when it cannot evaluate the line.
+                        string? evaluationProblem = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner)
+                            .Select(expanded => FindEvaluationProblem(element, state, variableList.SourceObject, expanded))
+                            .FirstOrDefault(found => found != null);
+                        if (evaluationProblem != null)
+                        {
+                            errors.Add(new ErrorResult
+                            {
+                                ElementName = element.Name,
+                                Code = "GUM0047",
+                                Severity = ErrorSeverity.Warning,
+                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" {evaluationProblem}, so it never applies.",
+                                Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
+                            });
+                        }
                         continue;
                     }
                     errors.Add(new ErrorResult
@@ -602,6 +637,20 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             }
         }
         return errors;
+    }
+
+    // GUM0047: why Gum.Expressions cannot evaluate the right side of a line whose names all exist, read against the
+    // state that holds it, or null. The runtime reports the same failure when it applies the line.
+    private static string? FindEvaluationProblem(ElementSave owner, StateSave state, string? ownerInstanceName, string line)
+    {
+        int equalsIndex = line.IndexOf('=');
+        if (equalsIndex <= 0 || equalsIndex + 1 >= line.Length || line[equalsIndex + 1] == '=' || "!<>".IndexOf(line[equalsIndex - 1]) >= 0)
+        {
+            return null;
+        }
+        string rightSide = ElementSaveExtensions.ResolveOwnerPrefix(line.Substring(equalsIndex + 1).Trim(), ownerInstanceName,
+            ElementSaveExtensions.GetReferencableInstanceNames(owner));
+        return ElementSaveExtensions.FindEvaluationProblem(state, rightSide);
     }
 
     /// <summary>
@@ -1103,11 +1152,29 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
                         if (instance == null)
                         {
+                            // Only reclassifies a variable that already errored: a stale source with a valid parent stays silent.
+                            if (elementSave.GetInstance(variable.SourceObject) == null)
+                            {
+                                errors.Add(new ErrorResult
+                                {
+                                    ElementName = elementSave.Name,
+                                    Code = "GUM0048",
+                                    Message = $"{elementSave.Name} has a stale variable {variable.Name}: no instance {variable.SourceObject} exists in this element (state {state.Name})",
+                                    Details = new StaleVariableDetails
+                                    {
+                                        InstanceName = variable.SourceObject!,
+                                        VariableName = variable.Name,
+                                        StateName = state.Name
+                                    }
+                                });
+                                continue;
+                            }
+
                             errors.Add(new ErrorResult
                             {
                                 ElementName = elementSave.Name,
                                 Code = "GUM0034",
-                                Message = $"{variable.SourceObject} has a parent set to {value} which does not exist in the state {state.Name}",
+                                Message = $"{variable.SourceObject} has a parent set to {instanceName} which does not exist in the state {state.Name}",
                                 Details = new MissingParentDetails
                                 {
                                     InstanceName = variable.SourceObject!,
@@ -1138,12 +1205,15 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// comment in ElementReference.ToElementSave), because saving the element is exactly what
     /// recreates the missing file.
     /// </summary>
+    internal static string GetExpectedRelativePath(ElementSave element, GumProjectSave? project) =>
+        $"{element.Subfolder}/{element.Name}." +
+        element.GetFileExtension(GumProjectSave.IsJsonFormat(project?.FullFileName ?? ""));
+
     private List<ErrorResult> GetMissingSourceFileErrorsFor(ElementSave element, GumProjectSave project, ISet<string>? caseMismatchPaths)
     {
         var errors = new List<ErrorResult>();
 
-        var expectedRelativePath = $"{element.Subfolder}/{element.Name}." +
-            element.GetFileExtension(GumProjectSave.IsJsonFormat(project?.FullFileName ?? ""));
+        var expectedRelativePath = GetExpectedRelativePath(element, project);
 
         // A file that exists under a different case is GUM0008, whether or not this file system found it.
         if (TryGetCaseMismatchError(element.Name, project, element.Name, expectedRelativePath, caseMismatchPaths, out var caseMismatch))
@@ -1185,7 +1255,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// generation for that element - the same reasoning <see cref="GetAchxOriginErrorsFor"/>
     /// already uses for its content-drift warning.
     /// </summary>
-    private List<ErrorResult> GetMissingExternalFileErrorsFor(ElementSave element, GumProjectSave project, ISet<string>? reportedCaseMismatchPaths)
+    private List<ErrorResult> GetMissingExternalFileErrorsFor(ElementSave element, GumProjectSave project,
+        ISet<string>? reportedCaseMismatchPaths, FontReferenceCache? fontReferences = null)
     {
         var errors = new List<ErrorResult>();
 
@@ -1194,16 +1265,34 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             return errors;
         }
 
+        return CheckExternalFiles(element.Name, project.FullFileName!, PrepareExternalFiles(element, project, fontReferences)!.Run(),
+            reportedCaseMismatchPaths, _caseChecker);
+    }
+
+    /// <summary>The model half of <see cref="GetMissingExternalFileErrorsFor"/>; null for a project with no file.</summary>
+    internal static PreparedWalk? PrepareExternalFiles(ElementSave element, GumProjectSave project, FontReferenceCache? fontReferences)
+    {
+        if (string.IsNullOrEmpty(project.FullFileName))
+        {
+            return null;
+        }
         var projectRootDirectory = FileManager.GetDirectory(project.FullFileName);
-        var walker = new GumProjectDependencyWalker();
-        var result = walker.Walk(project, projectRootDirectory, GumBundleInclusion.ExternalFiles, element);
+        return new GumProjectDependencyWalker { FontReferences = fontReferences }
+            .Prepare(project, projectRootDirectory, GumBundleInclusion.ExternalFiles, element);
+    }
+
+    /// <summary>The disk half of <see cref="GetMissingExternalFileErrorsFor"/>, which uses only strings.</summary>
+    internal List<ErrorResult> CheckExternalFiles(string elementName, string projectFullFileName, WalkResult result,
+        ISet<string>? reportedCaseMismatchPaths, IFileNameCaseChecker caseChecker)
+    {
+        var errors = new List<ErrorResult>();
         // A case-sensitive file system lists a mismatched file as missing and may also include it;
         // one GUM0008 per path, attributed to the instance when the walker names one.
         var caseMismatchPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var warning in result.MissingFiles)
         {
-            if (TryGetCaseMismatchError(element.Name, project, warning.ReferencedFromElementName, warning.ReferencedPath, reportedCaseMismatchPaths, out var caseMismatch))
+            if (TryGetCaseMismatchError(elementName, projectFullFileName, caseChecker, warning.ReferencedFromElementName, warning.ReferencedPath, reportedCaseMismatchPaths, out var caseMismatch))
             {
                 if (caseMismatchPaths.Add(warning.ReferencedPath))
                 {
@@ -1214,7 +1303,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
             errors.Add(new ErrorResult
             {
-                ElementName = element.Name,
+                ElementName = elementName,
                 Code = "GUM0006",
                 Severity = ErrorSeverity.Warning,
                 Message = $"{warning.ReferencedFromElementName} references \"{warning.ReferencedPath}\", " +
@@ -1231,7 +1320,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         foreach (var includedFile in result.ExternalFiles.Concat(result.FontCacheFiles))
         {
             if (!caseMismatchPaths.Contains(includedFile)
-                && TryGetCaseMismatchError(element.Name, project, element.Name, includedFile, reportedCaseMismatchPaths, out var caseMismatch))
+                && TryGetCaseMismatchError(elementName, projectFullFileName, caseChecker,
+                    result.ReferencedFrom.GetValueOrDefault(includedFile, elementName), includedFile, reportedCaseMismatchPaths, out var caseMismatch))
             {
                 caseMismatchPaths.Add(includedFile);
                 errors.Add(caseMismatch);
@@ -1259,16 +1349,39 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         string relativePath,
         ISet<string>? reportedPaths,
         out ErrorResult error,
+        bool failsOnEveryFileSystem = false) =>
+        TryGetCaseMismatchError(elementName, project?.FullFileName, _caseChecker, referencedFrom, relativePath, reportedPaths,
+            out error, failsOnEveryFileSystem);
+
+    private static bool TryGetCaseMismatchError(
+        (string ElementName, string ReferencedFrom) owner,
+        string? projectFullFileName,
+        IFileNameCaseChecker caseChecker,
+        string relativePath,
+        ISet<string>? reportedPaths,
+        out ErrorResult error,
+        bool failsOnEveryFileSystem = false) =>
+        TryGetCaseMismatchError(owner.ElementName, projectFullFileName, caseChecker, owner.ReferencedFrom, relativePath, reportedPaths,
+            out error, failsOnEveryFileSystem);
+
+    internal static bool TryGetCaseMismatchError(
+        string elementName,
+        string? projectFullFileName,
+        IFileNameCaseChecker caseChecker,
+        string referencedFrom,
+        string relativePath,
+        ISet<string>? reportedPaths,
+        out ErrorResult error,
         bool failsOnEveryFileSystem = false)
     {
         error = null!;
-        if (string.IsNullOrEmpty(project?.FullFileName))
+        if (string.IsNullOrEmpty(projectFullFileName))
         {
             return false;
         }
 
-        var projectRootDirectory = FileManager.GetDirectory(project!.FullFileName);
-        var onDiskPath = _caseChecker.FindCaseMismatch(projectRootDirectory, relativePath);
+        var projectRootDirectory = FileManager.GetDirectory(projectFullFileName);
+        var onDiskPath = caseChecker.FindCaseMismatch(projectRootDirectory, relativePath);
         if (onDiskPath == null)
         {
             return false;
@@ -1299,17 +1412,47 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// element animation files, and the files a referenced file loads (<c>.fnt</c> pages,
     /// <c>.achx</c> frames). Skips paths already in <paramref name="reportedPaths"/>.
     /// </summary>
-    private List<ErrorResult> GetProjectFileCaseMismatchErrors(GumProjectSave project, ISet<string> reportedPaths)
+    private List<ErrorResult> GetProjectFileCaseMismatchErrors(GumProjectSave project, ISet<string> reportedPaths,
+        FontReferenceCache fontReferences)
     {
-        var errors = new List<ErrorResult>();
+        PreparedProjectFiles? prepared = PrepareProjectFiles(project, fontReferences);
+        return prepared == null ? new List<ErrorResult>() : CheckProjectFiles(prepared, reportedPaths, _caseChecker);
+    }
+
+    /// <summary>What <see cref="GetProjectFileCaseMismatchErrors"/> reads from the project.</summary>
+    internal sealed class PreparedProjectFiles
+    {
+        public PreparedProjectFiles(string projectFullFileName, PreparedWalk walk, HashSet<string> animationFiles,
+            Dictionary<string, (string ElementName, string ReferencedFrom)> owners, HashSet<string> elementNames)
+        {
+            ProjectFullFileName = projectFullFileName;
+            Walk = walk;
+            AnimationFiles = animationFiles;
+            Owners = owners;
+            ElementNames = elementNames;
+        }
+
+        public string ProjectFullFileName { get; }
+        public PreparedWalk Walk { get; }
+        public HashSet<string> AnimationFiles { get; }
+
+        /// <summary>Who owns the files the walk does not attribute: element animations, behaviors and localization files.</summary>
+        public Dictionary<string, (string ElementName, string ReferencedFrom)> Owners { get; }
+
+        /// <summary>Every element name, to split a walk owner (<c>Element.Instance</c>) back into its element.</summary>
+        public HashSet<string> ElementNames { get; }
+    }
+
+    internal static PreparedProjectFiles? PrepareProjectFiles(GumProjectSave project, FontReferenceCache fontReferences)
+    {
         if (string.IsNullOrEmpty(project.FullFileName))
         {
-            return errors;
+            return null;
         }
 
         var projectRootDirectory = FileManager.GetDirectory(project.FullFileName);
-        var result = new GumProjectDependencyWalker().Walk(
-            project, projectRootDirectory, GumBundleInclusion.Core | GumBundleInclusion.ExternalFiles);
+        var walk = new GumProjectDependencyWalker { FontReferences = fontReferences }.Prepare(
+            project, projectRootDirectory, GumBundleInclusion.Core | GumBundleInclusion.ExternalFiles, scopeElement: null);
 
         // The walker lists an animation file only when File.Exists finds it, which a case-sensitive
         // file system doesn't for a mismatched name, so they are listed here too. A mismatch is an
@@ -1320,8 +1463,87 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             project.AllElements.Select(element => $"{element.Subfolder}/{element.Name}{animationSuffix}"),
             StringComparer.Ordinal);
 
+        var owners = new Dictionary<string, (string ElementName, string ReferencedFrom)>(StringComparer.Ordinal);
+        foreach (var element in project.AllElements)
+        {
+            owners[$"{element.Subfolder}/{element.Name}{animationSuffix}"] = (element.Name, $"The animations of \"{element.Name}\"");
+        }
+        bool isJson = GumProjectSave.IsJsonFormat(project.FullFileName);
+        foreach (var behavior in project.BehaviorReferences)
+        {
+            owners[behavior.GetRelativeFilePath(isJson)] = (behavior.Name, $"Behavior \"{behavior.Name}\"");
+        }
+        foreach (var localizationFile in project.LocalizationFiles)
+        {
+            owners[localizationFile.Replace('\\', '/')] = ("(project)", "The project's localization list");
+        }
+
+        return new PreparedProjectFiles(project.FullFileName!, walk, animationFiles, owners,
+            new HashSet<string>(project.AllElements.Select(element => element.Name), StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Where a project-level path is referenced from, as the element it belongs to (or "(project)") and
+    /// text for the message. A file loaded by another file (<c>.fnt</c> page, <c>.achx</c> frame) is named
+    /// with the file that loads it, then the owner of that file.
+    /// </summary>
+    private static (string ElementName, string ReferencedFrom) DescribeOwner(PreparedProjectFiles prepared,
+        WalkResult result, string relativePath)
+    {
+        if (prepared.Owners.TryGetValue(relativePath, out var known))
+        {
+            return known;
+        }
+
+        if (!result.ReferencedFrom.TryGetValue(relativePath, out string? owner))
+        {
+            return ("(project)", "The project");
+        }
+
+        string? viaFile = null;
+        for (int hops = 0; hops < 8 && result.ReferencedFrom.TryGetValue(owner, out string? next); hops++)
+        {
+            viaFile ??= owner;
+            owner = next;
+        }
+
+        string elementName = "(project)";
+        string display = owner;
+        if (owner == "(project)")
+        {
+            display = "the project's single pixel texture file";
+        }
+        else if (prepared.ElementNames.Contains(owner))
+        {
+            elementName = owner;
+        }
+        else
+        {
+            string? element = prepared.ElementNames.Where(name => owner.StartsWith(name + ".", StringComparison.Ordinal))
+                .OrderByDescending(name => name.Length).FirstOrDefault();
+            if (element != null)
+            {
+                elementName = element;
+            }
+        }
+
+        if (viaFile != null)
+        {
+            return (elementName, $"{viaFile} (used by {display})");
+        }
+        return (elementName, owner == "(project)" ? "The project's single pixel texture file" : display);
+    }
+
+    /// <summary>The disk half of <see cref="GetProjectFileCaseMismatchErrors"/>, which uses only strings.</summary>
+    internal static List<ErrorResult> CheckProjectFiles(PreparedProjectFiles prepared, ISet<string> reportedPaths,
+        IFileNameCaseChecker caseChecker)
+    {
+        var errors = new List<ErrorResult>();
+        var result = prepared.Walk.Run();
+        var animationFiles = prepared.AnimationFiles;
+
         // The .gumx is opened by whatever path the caller passes, so its own name is not checked.
-        var projectFileName = Path.GetFileName(project.FullFileName);
+        var projectFileName = Path.GetFileName(prepared.ProjectFullFileName);
 
         var candidates = result.CoreFiles
             .Concat(result.ExternalFiles)
@@ -1332,7 +1554,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             if (relativePath != projectFileName
                 && !reportedPaths.Contains(relativePath)
-                && TryGetCaseMismatchError("(project)", project, "The project", relativePath, reportedPaths, out var caseMismatch,
+                && TryGetCaseMismatchError(DescribeOwner(prepared, result, relativePath), prepared.ProjectFullFileName, caseChecker, relativePath, reportedPaths, out var caseMismatch,
                     failsOnEveryFileSystem: animationFiles.Contains(relativePath)))
             {
                 errors.Add(caseMismatch);

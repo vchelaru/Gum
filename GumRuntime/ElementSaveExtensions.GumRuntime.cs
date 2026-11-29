@@ -50,6 +50,32 @@ namespace GumRuntime
 #nullable enable
         [ThreadStatic]
         internal static object? RejectedCastValue;
+
+        // Why Gum.Expressions gave no value for a right side whose names all exist ("is not a valid expression", "divides
+        // by zero"), the same kind of side channel as RejectedCastValue.
+        [ThreadStatic]
+        internal static string? EvaluationFailure;
+
+        /// <summary>
+        /// Says why the evaluator behind <see cref="CustomEvaluateExpression"/> gives no value for
+        /// <paramref name="rightSide"/> read against <paramref name="stateSave"/> although every name it reads exists
+        /// ("is not a valid expression", "divides by zero"). Null when it has a value, reads a missing name, or no
+        /// evaluator is wired. A variable reference that fails this way keeps its value and is reported.
+        /// </summary>
+        public static string? FindEvaluationProblem(StateSave stateSave, string rightSide)
+        {
+            if (CustomEvaluateExpression == null)
+            {
+                return null;
+            }
+            EvaluationFailure = null;
+            RejectedCastValue = null;
+            object? value = CustomEvaluateExpression(stateSave, rightSide, null, null);
+            string? failure = value == null ? EvaluationFailure : null;
+            EvaluationFailure = null;
+            RejectedCastValue = null;
+            return failure;
+        }
 #nullable restore
 
         /// <summary>
@@ -131,6 +157,21 @@ namespace GumRuntime
             {
                 WriteLayer.SetFunc(elementName, templateFunc);
             }
+        }
+
+        /// <summary>
+        /// Records <paramref name="backend"/> as the owner of the standard runtimes in the layer being written.
+        /// Returns true when another backend, or none, registered them there last; the caller then overwrites
+        /// them, so a process that initializes skia, then MonoGame, then skia again builds skia runtimes.
+        /// Returns false when the backend's own registrations are already in effect, so a repeat Initialize
+        /// keeps a host's replacements.
+        /// </summary>
+        internal static bool ClaimStandardRuntimes(object backend)
+        {
+            ElementTypeRegistry layer = WriteLayer;
+            bool claimed = !Equals(layer.StandardRuntimesOwner, backend);
+            layer.StandardRuntimesOwner = backend;
+            return claimed;
         }
 
         internal static bool IsRegistered(string elementName)
@@ -449,7 +490,7 @@ namespace GumRuntime
         private static HashSet<ElementSave> _elementsBeingBuilt =>
             _elementsBeingBuiltOfThread ??= new HashSet<ElementSave>();
 
-        // Takes the report of a skipped circular instance in place of RaiseReferenceError while set: the hot
+        // Takes the report of a skipped circular instance in place of ReportDiagnostic while set: the hot
         // reload adds it to the reload's result, which prints it. Per thread, like the set it reports on.
         [ThreadStatic]
         private static Action<InstanceSave, string>? _circularInstanceReporterOfThread;
@@ -517,7 +558,7 @@ namespace GumRuntime
             }
             else
             {
-                RaiseReferenceError(message);
+                ReportDiagnostic(message);
             }
             return true;
         }
@@ -747,18 +788,25 @@ namespace GumRuntime
         /// </summary>
         public static void ApplyAllVariableReferences(this GumProjectSave project)
         {
-            lock (ReportedWithoutOwner)
-            {
-                ReportedWithoutOwner.Clear();
-            }
-
             List<ElementSave> allElements = new List<ElementSave>();
             allElements.AddRange(project.StandardElements);
             allElements.AddRange(project.Components);
             allElements.AddRange(project.Screens);
 
             // An element that reads another is applied after it. Elements in a cycle keep project order.
-            List<ElementSave> sorted = ReferenceDependencies.OrderByDependency(allElements);
+            ApplyVariableReferencesInOrder(ReferenceDependencies.OrderByDependency(allElements));
+        }
+
+        /// <summary>
+        /// Applies the rows of every state of each element, in the given order: the order
+        /// <see cref="ReferenceDependencies.OrderByDependency"/> returns, or a subsequence of it.
+        /// </summary>
+        internal static void ApplyVariableReferencesInOrder(IEnumerable<ElementSave> sorted)
+        {
+            lock (ReportedWithoutOwner)
+            {
+                ReportedWithoutOwner.Clear();
+            }
 
             // The rows do not change during the pass, so loops through other elements are looked up once.
             VariableReferenceGraph.BeginBatch();
@@ -1182,7 +1230,7 @@ namespace GumRuntime
                     }
                 }
 
-                RaiseReferenceError($"Circular variable reference in {owner.Name} ({state.Name}): {string.Join("; ", rows)}. " +
+                ReportDiagnostic($"Circular variable reference in {owner.Name} ({state.Name}): {string.Join("; ", rows)}. " +
                     "These rows are not evaluated and keep their stored values; remove one of them to break the loop.");
             }
         }
@@ -1252,6 +1300,11 @@ namespace GumRuntime
             {
                 "BorderScale", "CustomBorderScaleLeft", "CustomBorderScaleTop",
                 "CustomBorderScaleRight", "CustomBorderScaleBottom"
+            }),
+            new CompositeReferenceDescriptor("CustomFrameTextureCoordinateWidth", new[]
+            {
+                "CustomFrameTextureCoordinateWidth", "CustomFrameTextureCoordinateLeft", "CustomFrameTextureCoordinateTop",
+                "CustomFrameTextureCoordinateRight", "CustomFrameTextureCoordinateBottom"
             }),
         };
 
@@ -1549,6 +1602,25 @@ namespace GumRuntime
         {
             return leftVariableOnState?.Type ?? GetRootVariableType(leftVariableName, instanceLeft, stateSave);
         }
+
+        private static string? GetCastType(string? leftSideType, string leftVariableName, InstanceSave? instanceLeft, StateSave stateSave) =>
+            GetReferenceCastType(leftSideType, leftVariableName, instanceLeft?.ParentContainer ?? stateSave.ParentContainer);
+
+        /// <summary>
+        /// The type a reference's evaluated right side is cast to when it writes <paramref name="qualifiedLeftName"/>
+        /// (declared as <paramref name="declaredType"/>) in <paramref name="owner"/>. A category state's value is the
+        /// state's name, so it is a string whatever the category is called: a category can share its name with an enum
+        /// (Orientation, or one that generated code nests in its element's class), which must not turn the name into that enum.
+        /// </summary>
+        public static string? GetReferenceCastType(string? declaredType, string qualifiedLeftName, ElementSave? owner)
+        {
+            if (owner == null || !qualifiedLeftName.EndsWith("State", StringComparison.Ordinal))
+            {
+                return declaredType;
+            }
+
+            return new VariableSave { Name = qualifiedLeftName }.IsState(owner) ? "string" : declaredType;
+        }
 #nullable restore
 
         public struct VariableReferenceAssignmentResult
@@ -1782,24 +1854,48 @@ namespace GumRuntime
             if (CustomEvaluateExpression == null && !IsNegation(right))
             {
                 value = ReadPlainReference(readState, right, findSourceType: true, out sourceType);
+                if (value == null && !IsPlainPath(right))
+                {
+                    // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
+                    if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
+                    {
+                        ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
+                            $"{DecodeOwnerName(right)} is an expression. Add the Gum.Expressions package and call " +
+                            "GumExpressionService.Initialize() to evaluate it.");
+                    }
+                    mismatchReported = true;
+                }
             }
             else
             {
                 RejectedCastValue = null;
-                value = GetRightSideValue(readState, right, leftSideType, liveRoot);
+                EvaluationFailure = null;
+                value = GetRightSideValue(readState, right, GetCastType(leftSideType, leftVariableName, instanceLeft, stateSave), liveRoot);
                 sourceType = CustomEvaluateExpression == null ? "bool" : null;
                 object? rejectedValue = RejectedCastValue;
+                string? evaluationFailure = EvaluationFailure;
                 RejectedCastValue = null;
+                EvaluationFailure = null;
                 if (value == null && CustomEvaluateExpression != null && rejectedValue != null && leftSideType != null
                     && ReportedRejectedCast(referenceString, right, leftVariableName, leftSideType, rejectedValue, stateSave, liveRoot))
                 {
                     // Gum.Expressions evaluated the right side but refused to cast it to the left side's type.
                     mismatchReported = true;
                 }
+                else if (value == null && CustomEvaluateExpression != null && evaluationFailure != null)
+                {
+                    // Gum.Expressions could not evaluate it (a parse error, a division by zero). Never silent.
+                    if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
+                    {
+                        ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
+                            $"{DecodeOwnerName(right)} {evaluationFailure}.");
+                    }
+                    mismatchReported = true;
+                }
             }
 
             // With Gum.Expressions the evaluator converts what it can and refuses the rest (reported above).
-            if (CustomEvaluateExpression == null
+            if (CustomEvaluateExpression == null && !mismatchReported
                 && ReportedMismatch(referenceString, right, left, leftVariableName, leftSideType, sourceType, value, leftVariableOnState, instanceLeft, stateSave, liveRoot))
             {
                 value = null;
@@ -1929,7 +2025,28 @@ namespace GumRuntime
         {
             object? owner = liveRoot?.Tag ?? stateSave.ParentContainer;
             string where = owner == null ? string.Empty : $" in {owner}";
-            RaiseReferenceError($"Variable reference '{referenceString}' was not applied{where}: {detail} {leftVariableName} keeps its current value.");
+            string message = $"Variable reference '{referenceString}' was not applied{where}: {detail} {leftVariableName} keeps its current value.";
+
+            // A project loaded from files is applied as data first, then each built element applies the same rows live. A
+            // live owner does not repeat the exact message the data pass already printed for that element; one with a
+            // different value does.
+            ElementSave? element = stateSave.ParentContainer;
+            if (element != null)
+            {
+                HashSet<string> printed = PrintedWithoutOwner.GetOrCreateValue(element);
+                lock (printed)
+                {
+                    if (liveRoot == null)
+                    {
+                        printed.Add(message);
+                    }
+                    else if (printed.Contains(message))
+                    {
+                        return;
+                    }
+                }
+            }
+            ReportDiagnostic(message);
         }
 
         private static string TypeNameOf(object value)
@@ -1946,6 +2063,25 @@ namespace GumRuntime
         // bounds are exclusive (2^31 and -2^31 - 1) so a fraction such as -2147483648.5 still truncates to int.MinValue. NaN
         // fails both comparisons. A float widens to a double exactly, so one overload serves both.
         internal static bool IsInIntRange(double value) => value > -2147483649.0 && value < 2147483648.0;
+
+        // True for what the plain lookup reads by name: a variable path such as Other.Width or Components/Styles.Red,
+        // or a reserved global:: name. Anything else (an operator, a literal, a call) needs Gum.Expressions.
+        private static bool IsPlainPath(string right)
+        {
+            if (right.Length == 0 || !(char.IsLetter(right[0]) || right[0] == '_'))
+            {
+                return false;
+            }
+            for (int i = 1; i < right.Length; i++)
+            {
+                char c = right[i];
+                if (!(char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == '/' || c == ':'))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         private static bool IsNegation(string right)
         {
@@ -2042,12 +2178,26 @@ namespace GumRuntime
         private static readonly HashSet<(string Owner, string Line, string Variable)> ReportedWithoutOwner =
             new HashSet<(string Owner, string Line, string Variable)>();
 
+        // The messages the owner-less (data) reports printed, per element. A reloaded project has new elements, so it
+        // reports again.
+        private static readonly ConditionalWeakTable<ElementSave, HashSet<string>> PrintedWithoutOwner =
+            new ConditionalWeakTable<ElementSave, HashSet<string>>();
+
         // Set by each platform's SystemManagers to CustomSetPropertyOnRenderable.RaisePropertyAssignmentError, which
         // writes the [Gum] line to Console.Error and raises PropertyAssignmentError. GumRuntime sits below that class.
         internal static Action<string>? ReportPropertyAssignmentError;
 
+        // Above zero while a caller applies references only to read the result and roll it back (FontReferenceCollector).
+        // Such a read reports nothing and records nothing, so the real apply still reports.
+        [ThreadStatic]
+        internal static int QuietReadDepth;
+
         private static bool IsFirstReport(GraphicalUiElement? liveRoot, StateSave stateSave, string referenceString, string variableName)
         {
+            if (QuietReadDepth > 0)
+            {
+                return false;
+            }
             if (liveRoot != null)
             {
                 return IsFirstReport(liveRoot, referenceString, variableName);
@@ -2070,7 +2220,9 @@ namespace GumRuntime
             }
         }
 
-        private static void RaiseReferenceError(string message)
+        // The [Gum] diagnostic channel for code below the platform dispatcher: variable references, circular
+        // instances, hot reload and binding paths all report through it.
+        internal static void ReportDiagnostic(string message)
         {
             try
             {
@@ -2083,10 +2235,10 @@ namespace GumRuntime
                     Console.Error.WriteLine($"[Gum] {message}");
                 }
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                // A subscriber that throws must not break the screen being created.
-                Console.Error.WriteLine($"[Gum] A PropertyAssignmentError subscriber threw while reporting a variable reference: {exception}");
+                // A subscriber that throws must not break the caller that is reporting.
+                Console.Error.WriteLine($"[Gum] A PropertyAssignmentError subscriber threw while reporting '{message}': {exception}");
             }
         }
 #nullable restore
@@ -2255,7 +2407,7 @@ namespace GumRuntime
             string? leftSideType = GetLeftSideType(variableOnState, leftVariableName, instanceLeft, stateSave);
 
             var right = ResolveOwnerPrefix(split[1], instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
-            var values =GetAllRightSideValues(stateSave, right, leftSideType, liveRoot).ToList();
+            var values = GetAllRightSideValues(stateSave, right, GetCastType(leftSideType, leftVariableName, instanceLeft, stateSave), liveRoot).ToList();
 
             return (leftVariableName, values);
         }
@@ -2266,30 +2418,40 @@ namespace GumRuntime
 
             if (isExternalElement)
             {
-                var lastDot = right.LastIndexOf('.');
                 var firstDot = right.IndexOf('.');
-
-                var elementNameToFind = right.Substring(0, firstDot);
-
-                ElementSave? element = null;
-                if (TryStripPrefix(elementNameToFind, ElementReference.ComponentSubfolder, out var componentName))
+                if (firstDot < 0)
                 {
-                    element = ObjectFinder.Self.GetComponent(componentName);
-                }
-                else if (TryStripPrefix(elementNameToFind, ElementReference.ScreenSubfolder, out var screenName))
-                {
-                    element = ObjectFinder.Self.GetScreen(screenName);
-                }
-                else if (TryStripPrefix(elementNameToFind, ElementReference.StandardSubfolder, out var standardName))
-                {
-                    element = ObjectFinder.Self.GetStandardElement(standardName);
+                    // A division such as "10 / 2", or an element path naming no variable: nothing to look up.
+                    return;
                 }
 
+                ElementSave? element = GetElementByQualifiedName(right.Substring(0, firstDot));
                 if (element != null)
                 {
                     stateSave = GetRightSide(ref right, firstDot, element);
                 }
             }
+        }
+
+        /// <summary>
+        /// The element a reference's element segment, such as <c>Components/Styles</c>, names, found the way
+        /// rows are evaluated (through <see cref="ObjectFinder"/>), or null.
+        /// </summary>
+        internal static ElementSave? GetElementByQualifiedName(string qualifiedElementName)
+        {
+            if (TryStripPrefix(qualifiedElementName, ElementReference.ComponentSubfolder, out var componentName))
+            {
+                return ObjectFinder.Self.GetComponent(componentName);
+            }
+            if (TryStripPrefix(qualifiedElementName, ElementReference.ScreenSubfolder, out var screenName))
+            {
+                return ObjectFinder.Self.GetScreen(screenName);
+            }
+            if (TryStripPrefix(qualifiedElementName, ElementReference.StandardSubfolder, out var standardName))
+            {
+                return ObjectFinder.Self.GetStandardElement(standardName);
+            }
+            return null;
         }
 
         private static bool TryStripPrefix(string qualifiedElementName, string subfolder, out string elementName)
@@ -2359,6 +2521,7 @@ namespace GumRuntime
             // The flag is thread-wide, so it must be cleared even when the build throws (a component
             // constructor, a custom variable setter). Otherwise every later build on this thread
             // skips its own layout flush and no layout is applied again (#6066).
+            GraphicalUiElement.BuildDepth++;
             try
             {
                 // We need to set categories and states first since those are used below;
@@ -2408,6 +2571,7 @@ namespace GumRuntime
             }
             finally
             {
+                GraphicalUiElement.BuildDepth--;
                 if (!wasSuspended)
                 {
                     GraphicalUiElement.IsAllLayoutSuspended = false;

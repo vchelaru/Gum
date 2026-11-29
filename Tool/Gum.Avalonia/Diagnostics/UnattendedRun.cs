@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
+using Gum.Diagnostics;
 
 namespace Gum.Avalonia.Diagnostics;
 
@@ -38,6 +39,8 @@ public static class UnattendedRun
     /// <param name="output">Where the zoom-to-fit description goes.</param>
     /// <param name="error">Where a failure's reason goes.</param>
     /// <param name="describeCanvas">Describes the canvas's frame state; appended to a failure that waited on a frame (#5680).</param>
+    /// <param name="settle">Completes once the window's UI has stopped changing (loaded-event work such as icon glyphs done and drawn); awaited just before the capture (#8091).</param>
+    /// <param name="hasShownNotice">True when the tool showed a message nobody confirmed; the run still captures, then exits 1 (#8451).</param>
     public static async Task<int?> RunAsync(
         Task<UnattendedStartupOutcome> startup,
         Task deadline,
@@ -47,7 +50,9 @@ public static class UnattendedRun
         Action? capture,
         TextWriter output,
         TextWriter error,
-        Func<string?>? describeCanvas = null)
+        Func<string?>? describeCanvas = null,
+        Func<Task>? settle = null,
+        Func<bool>? hasShownNotice = null)
     {
         if (!await CompletesBefore(startup, deadline))
         {
@@ -67,6 +72,7 @@ public static class UnattendedRun
         {
             return Fail(error, exitAfterSeconds, "the canvas had not drawn a frame after the project loaded", describeCanvas);
         }
+        StartupTiming.Mark("unattended: first canvas frame");
 
         if (zoomToFit != null)
         {
@@ -77,7 +83,23 @@ public static class UnattendedRun
             }
         }
 
+        // Controls such as FluentIcon fill in their content from Loaded handlers that run after the
+        // canvas's first frames, so a capture right here would miss every icon (#8091).
+        if (settle != null && !await CompletesBefore(settle(), deadline))
+        {
+            return Fail(error, exitAfterSeconds, "the window's UI had not settled (icons and other loaded content were still changing)", describeCanvas);
+        }
+        StartupTiming.Mark("unattended: UI settled");
+
         capture?.Invoke();
+
+        // A notice such as a load error was dismissed unseen (#8451); the capture shows the state it left.
+        if (hasShownNotice?.Invoke() == true)
+        {
+            error.WriteLine("The run captured, but the tool showed a message (above) that may report an error.");
+            error.Flush();
+            return 1;
+        }
         return 0;
     }
 

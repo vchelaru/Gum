@@ -44,9 +44,12 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     private readonly DispatcherTimer _frameTimer;
 
     private ISharedRenderDeviceHost? _deviceHost;
+    private bool _isCreatingDeviceHost;
     private RenderTargetFrameLoop? _frameLoop;
     private AvaloniaInputHostAdapter? _inputHost;
     private readonly ICanvasRedrawScheduler _redrawScheduler;
+    private readonly Func<ISharedRenderDeviceHost> _createDeviceHost;
+    private readonly Func<bool> _isSharedDeviceReady;
     private readonly CanvasFrameGate _frameGate;
     private float _desiredFramesPerSecondBeforeInit = 30;
     private WindowBase? _hostWindow;
@@ -61,8 +64,19 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     /// says something changed. The shared device is taken on first use, not here.
     /// </summary>
     public AvaloniaGraphicsDeviceControl(ICanvasRedrawScheduler redrawScheduler)
+        : this(redrawScheduler, () => new GameRenderDeviceHost(), () => GameRenderDeviceHost.IsSharedDeviceReady)
+    {
+    }
+
+    /// <summary>Creates the control with its own source of device hosts. For tests.</summary>
+    internal AvaloniaGraphicsDeviceControl(
+        ICanvasRedrawScheduler redrawScheduler,
+        Func<ISharedRenderDeviceHost> createDeviceHost,
+        Func<bool> isSharedDeviceReady)
     {
         _redrawScheduler = redrawScheduler;
+        _createDeviceHost = createDeviceHost;
+        _isSharedDeviceReady = isSharedDeviceReady;
         _frameGate = new CanvasFrameGate(redrawScheduler);
         _surface = new AvaloniaRenderSurface();
 
@@ -173,8 +187,8 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     // Plugin StartUp builds this control long before the head draws anything, and creating the
     // KNI device is not something to do speculatively: on a machine without a usable GL driver
     // the attempt fails, and KNI's half-built device then crashes the process from its
-    // finalizer. So the device is taken on first use, the first frame or the first caller
-    // asking for it, never in the constructor.
+    // finalizer. So the device is taken on first use, by the first caller asking for it (or a
+    // frame once the shared device exists), never in the constructor.
     private ISharedRenderDeviceHost DeviceHost
     {
         get
@@ -190,7 +204,21 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         {
             return;
         }
-        _deviceHost = new GameRenderDeviceHost();
+        if (_isCreatingDeviceHost)
+        {
+            // Only a dispatcher callback pumped by the creation can get here. Frame ticks wait in
+            // HandleRenderFrame; anything else that needs the device this early has no device to get.
+            throw new InvalidOperationException("The canvas's device was requested while it was still being created.");
+        }
+        _isCreatingDeviceHost = true;
+        try
+        {
+            _deviceHost = _createDeviceHost();
+        }
+        finally
+        {
+            _isCreatingDeviceHost = false;
+        }
         _deviceHost.RenderTargetRecreated += HandleRenderTargetRecreated;
         _frameLoop = new RenderTargetFrameLoop(_deviceHost, new FrameRateThrottle())
         {
@@ -264,7 +292,7 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         base.OnPointerPressed(e);
     }
 
-    private void HandleRenderFrame()
+    internal void HandleRenderFrame()
     {
         if (Design.IsDesignMode)
         {
@@ -275,6 +303,14 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
         if (!ShouldRenderFrame(IsVisible && IsEffectivelyVisible, hostWindowState))
         {
             _hiddenTickCount++;
+            _frameGate.MarkSkipped();
+            return;
+        }
+        // The head creates the shared device after the startup project loads, a step at a time so
+        // the UI keeps running, and creating it pumps the dispatcher, so this tick can run before
+        // or inside that creation. A tick never creates the device itself; the next one draws.
+        if (_deviceHost == null && (_isCreatingDeviceHost || !_isSharedDeviceReady()))
+        {
             _frameGate.MarkSkipped();
             return;
         }

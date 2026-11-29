@@ -63,6 +63,27 @@ namespace Gum.Managers
         private List<FilePath>? _referencedFileChecksWhileDeferring;
         private HashSet<FilePath>? _shaderFiles;
 
+        /// <summary>
+        /// The project file changed while a scope was open and the project is reloading, which replaces every element
+        /// and behavior, so the element and behavior files later in the same batch are not reloaded one by one.
+        /// </summary>
+        private bool _projectReloadedWhileDeferring;
+
+        /// <summary>
+        /// Elements or behaviors were reloaded while a scope was open, so closing it initializes the project and
+        /// refreshes the tree once instead of once per file (#8445).
+        /// </summary>
+        private bool _projectRefreshPending;
+
+        /// <summary>Names of the elements whose ElementReloaded event waits for the scope to close; null outside a scope.</summary>
+        private List<string>? _elementReloadedEventsWhileDeferring;
+
+        /// <summary>What each reaction in the scope did, printed when it closes; null outside a scope.</summary>
+        private List<(string WhatHappened, FilePath File)>? _outputWhileDeferring;
+
+        /// <summary>A batch with more reactions than this prints one summary line for its plain reloads.</summary>
+        private const int MaxReloadLinesPerBatch = 10;
+
         public FileChangeReactionLogic(
             ISelectedState selectedState,
             IWireframeCommands wireframeCommands,
@@ -110,6 +131,8 @@ namespace Gum.Managers
             _reloadedWhileDeferring ??= new Dictionary<string, ElementSave>();
             _referencedFileChecksWhileDeferring ??= new List<FilePath>();
             _behaviorsReloadedWhileDeferring ??= new Dictionary<string, BehaviorSave>();
+            _elementReloadedEventsWhileDeferring ??= new List<string>();
+            _outputWhileDeferring ??= new List<(string, FilePath)>();
             return new DeferredDependentUpdates(this);
         }
 
@@ -125,15 +148,50 @@ namespace Gum.Managers
                 Dictionary<string, BehaviorSave>? reloadedBehaviors = _owner._behaviorsReloadedWhileDeferring;
                 List<FilePath>? filesToCheck = _owner._referencedFileChecksWhileDeferring;
                 bool shouldRefresh = _owner._contentReloadPending;
+                bool projectRefreshPending = _owner._projectRefreshPending;
+                List<string>? elementReloadedEvents = _owner._elementReloadedEventsWhileDeferring;
+                List<(string WhatHappened, FilePath File)>? output = _owner._outputWhileDeferring;
                 _owner._reloadedWhileDeferring = null;
                 _owner._behaviorsReloadedWhileDeferring = null;
                 _owner._referencedFileChecksWhileDeferring = null;
                 _owner._contentReloadPending = false;
+                _owner._projectRefreshPending = false;
+                _owner._projectReloadedWhileDeferring = false;
+                _owner._elementReloadedEventsWhileDeferring = null;
+                _owner._outputWhileDeferring = null;
+                try
+                {
+                    if (output != null)
+                    {
+                        _owner.PrintBatchOutput(output);
+                    }
+                    if (projectRefreshPending)
+                    {
+                        // Before anything below reads the reloaded elements: they are not initialized yet.
+                        _owner.InitializeProject();
+                        _owner._guiCommands.RefreshElementTreeView();
+                    }
+                    if (elementReloadedEvents != null)
+                    {
+                        foreach (string name in elementReloadedEvents)
+                        {
+                            if (ObjectFinder.Self.GetElementSave(name) is { } element)
+                            {
+                                _owner._pluginManager.ElementReloaded(element);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _owner._outputManager.AddError("Could not refresh the elements reloaded from disk: " + ex.Message);
+                }
                 try
                 {
                     if (filesToCheck != null && _owner.AnyIsReferencedFileAndForgetWhatTheyList(filesToCheck))
                     {
                         shouldRefresh = true;
+                        _owner.PrintCanvasReloadFor(filesToCheck.Where(_owner.IsReferencedFile).ToList());
                     }
                 }
                 catch (Exception ex)
@@ -208,48 +266,147 @@ namespace Gum.Managers
 
         public void ReactToFileChanged(FilePath file)
         {
-            var extension = file.Extension;
+            // What the reaction did, for one Output line: a reload replaces objects and can change the
+            // selection, so it is never silent (#8414).
+            string? whatHappened = ReactToFileChangedInCore(file);
 
-            if(IsElementExtension(extension))
+            _pluginManager.ReactToFileChanged(file);
+
+            if (whatHappened == null && HasItsOwnReaction(file.Extension))
             {
-                ReactToElementSaveChanged(file);
+                // A plugin owns these (animations, font ranges, code settings) and reports nothing back.
+                whatHappened = "Passed to plugins";
             }
-            else if(extension == GumProjectSave.ProjectExtension || extension == GumProjectSave.ProjectJsonExtension)
+            if (whatHappened == null)
             {
-                var isCurrentProject = _projectState.GumProjectSave?.FullFileName is { } projectFileName && file == projectFileName;
-                if(isCurrentProject)
-                {
-                    ReactToProjectChanged(file);
-                }
+                return;
             }
-            // .ganx/.ganj (animation collection) reload is handled by the StateAnimationPlugin via the
-            // _pluginManager.ReactToFileChanged call below. The animation data is a per-element
-            // sidecar owned by that plugin (not part of GumProjectSave), so there is no core-side
-            // reload to perform here (issue #3410).
-            else if(extension == BehaviorReference.Extension || extension == BehaviorReference.JsonExtension)
+            if (_outputWhileDeferring != null)
             {
-                ReactToBehaviorChanged(file);
-            }
-            else if(extension == "csv" || extension == "resx")
-            {
-                ReactToLocalizationFileChanged(file);
-            }
-            else if(IsEngineProfile(file))
-            {
-                ReactToEngineProfileChanged();
-            }
-            else if(IsShaderFile(file) || _shaderIncludes.IsIncluded(file))
-            {
-                ReactToShaderFileChanged(file);
+                _outputWhileDeferring.Add((whatHappened, file));
             }
             else
             {
-                // Images, svg, lottie, animation chains, fonts and any other file a variable names: no list of
-                // extensions, the project's references decide (#7027).
-                ReactToReferencedFileChanged(file);
+                PrintChangedOnDisk(whatHappened, file);
+            }
+        }
+
+        /// <summary>
+        /// Prints what a scope's reactions did: a line each for a small batch, and for a large one (a CLI edit or a
+        /// git checkout) one summary line for its plain reloads plus a line each for the rest (kept unsaved
+        /// changes, the project, plugins).
+        /// </summary>
+        private void PrintBatchOutput(List<(string WhatHappened, FilePath File)> output)
+        {
+            const int maxNamed = 3;
+            if (output.Count <= MaxReloadLinesPerBatch)
+            {
+                foreach ((string whatHappened, FilePath file) in output)
+                {
+                    PrintChangedOnDisk(whatHappened, file);
+                }
+                return;
+            }
+            List<FilePath> reloaded = new List<FilePath>();
+            foreach ((string whatHappened, FilePath file) in output)
+            {
+                if (whatHappened.StartsWith(ReloadedPrefix, StringComparison.Ordinal) && whatHappened != Reloaded(ProjectPromptName))
+                {
+                    reloaded.Add(file);
+                }
+                else
+                {
+                    PrintChangedOnDisk(whatHappened, file);
+                }
+            }
+            if (reloaded.Count > 0)
+            {
+                string named = string.Join(", ", reloaded.Take(maxNamed).Select(RelativeToProject));
+                string more = reloaded.Count > maxNamed ? $" and {reloaded.Count - maxNamed} more" : "";
+                _outputManager.AddOutput($"Reloaded {reloaded.Count} files changed on disk: {named}{more}");
+            }
+        }
+
+        private void InitializeProject()
+        {
+            GumProjectSave gumProject = _projectState.GetLoadedProject();
+            gumProject.Initialize();
+            _standardElementsManagerGumTool.FixCustomTypeConverters(gumProject);
+        }
+
+        private void PrintChangedOnDisk(string whatHappened, FilePath file) =>
+            _outputManager.AddOutput($"{whatHappened}: {RelativeToProject(file)} changed on disk");
+
+        // One line for a whole flush, so a build touching many referenced files stays readable.
+        private void PrintCanvasReloadFor(List<FilePath> files)
+        {
+            const int maxNamed = 3;
+            if (files.Count == 0)
+            {
+                return;
+            }
+            string named = string.Join(", ", files.Take(maxNamed).Select(RelativeToProject));
+            string more = files.Count > maxNamed ? $" and {files.Count - maxNamed} more" : "";
+            _outputManager.AddOutput($"Reloaded the canvas: {named}{more} changed on disk");
+        }
+
+        private string RelativeToProject(FilePath file) =>
+            _fileCommands.ProjectDirectory is { } projectDirectory
+                ? file.RelativeTo(projectDirectory).Replace("\\", "/")
+                : file.FullPath;
+
+        private const string ReloadedPrefix = "Reloaded ";
+
+        private static string Reloaded(string name) => ReloadedPrefix + name;
+
+        private static string KeptUnsavedChangesTo(string name) => "Kept unsaved changes to " + name;
+
+        /// <summary>Runs the core reaction for <paramref name="file"/> and returns what it did, or null when nothing reacted.</summary>
+        private string? ReactToFileChangedInCore(FilePath file)
+        {
+            var extension = file.Extension;
+
+            if (_projectReloadedWhileDeferring &&
+                (IsElementExtension(extension) || extension == BehaviorReference.Extension || extension == BehaviorReference.JsonExtension))
+            {
+                // The project reload earlier in this batch reads this file along with every other one.
+                return null;
             }
 
-            _pluginManager.ReactToFileChanged(file);
+            if(IsElementExtension(extension))
+            {
+                return ReactToElementSaveChanged(file);
+            }
+            if(extension == GumProjectSave.ProjectExtension || extension == GumProjectSave.ProjectJsonExtension)
+            {
+                var isCurrentProject = _projectState.GumProjectSave?.FullFileName is { } projectFileName && file == projectFileName;
+                return isCurrentProject ? ReactToProjectChanged(file) : null;
+            }
+            // .ganx/.ganj (animation collection) reload is handled by the StateAnimationPlugin via the
+            // _pluginManager.ReactToFileChanged call. The animation data is a per-element sidecar owned
+            // by that plugin (not part of GumProjectSave), so there is no core-side reload to perform
+            // here (issue #3410).
+            if(extension == BehaviorReference.Extension || extension == BehaviorReference.JsonExtension)
+            {
+                return ReactToBehaviorChanged(file);
+            }
+            if(extension == "csv" || extension == "resx")
+            {
+                return ReactToLocalizationFileChanged(file) ? "Reloaded localization" : null;
+            }
+            if(IsEngineProfile(file))
+            {
+                ReactToEngineProfileChanged();
+                return "Reloaded the engine profile";
+            }
+            if(IsShaderFile(file) || _shaderIncludes.IsIncluded(file))
+            {
+                return ReactToShaderFileChanged(file) ? "Rebuilt the canvas" : null;
+            }
+            // Images, svg, lottie, animation chains, fonts and any other file a variable names: no list of
+            // extensions, the project's references decide (#7027). Inside a flush the decision waits for
+            // the flush to end, which prints it then.
+            return ReactToReferencedFileChanged(file) ? "Reloaded the canvas" : null;
         }
 
         /// <summary>
@@ -281,6 +438,23 @@ namespace Gum.Managers
                 // The rebuilt canvas reports the missing file the way it does when the file is picked.
                 ReactToReferencedFileChanged(file);
             }
+        }
+
+        /// <summary>
+        /// True when a change to <paramref name="file"/> can change what the project reports or shows: a Gum file
+        /// (project, element, behavior), a localization, animation or font-range file, the engine profile, or a
+        /// file an element references or the canvas cached. False for anything else in a watched folder, such as
+        /// the tool's own event export or a build's output.
+        /// </summary>
+        public bool IsRelevantToProject(FilePath file)
+        {
+            string extension = file.Extension;
+            return IsElementExtension(extension)
+                || extension == GumProjectSave.ProjectExtension || extension == GumProjectSave.ProjectJsonExtension
+                || extension == BehaviorReference.Extension || extension == BehaviorReference.JsonExtension
+                || extension is "csv" or "resx" or "ganx" or "ganj" or "gumfcs" or "codsj"
+                || IsEngineProfile(file)
+                || IsReferencedFile(file);
         }
 
         /// <summary>
@@ -437,14 +611,14 @@ namespace Gum.Managers
             return element != null && element.IsSourceFileMissing;
         }
 
-        private void ReactToLocalizationFileChanged(FilePath file)
+        private bool ReactToLocalizationFileChanged(FilePath file)
         {
             var gumProject = _projectState.GumProjectSave;
             var projectFiles = gumProject?.LocalizationFiles;
 
             if(projectFiles == null || projectFiles.Count == 0)
             {
-                return;
+                return false;
             }
 
             var projectDirectory = _projectState.ProjectDirectory;
@@ -462,7 +636,9 @@ namespace Gum.Managers
                 // but if flickering becomes noticeable this should be gated on whether the changed
                 // satellite matches the active language.
                 _wireframeCommands.Refresh();
+                return true;
             }
+            return false;
         }
 
         /// <summary>
@@ -510,7 +686,7 @@ namespace Gum.Managers
             return changedName.StartsWith(baseName + ".", StringComparison.OrdinalIgnoreCase);
         }
 
-        private void ReactToProjectChanged(FilePath file)
+        private string ReactToProjectChanged(FilePath file)
         {
             ForgetReferencedFiles();
 
@@ -519,7 +695,7 @@ namespace Gum.Managers
             if (_projectState.GumProjectSave is { } project && _unsavedChangesTracker.HasAnyUnsavedChanges(project)
                 && UserKeepsUnsavedChanges(ProjectPromptName, file))
             {
-                return;
+                return KeptUnsavedChangesTo(ProjectPromptName);
             }
 
             var currentElement = _selectedState.SelectedElement;
@@ -530,7 +706,12 @@ namespace Gum.Managers
             // file's reload doesn't block the rest of the queue. The load itself now runs off the
             // calling thread (#4871), so this needs its own error reporting - a faulted task here
             // wouldn't otherwise surface anywhere.
+            if (_reloadedWhileDeferring != null)
+            {
+                _projectReloadedWhileDeferring = true;
+            }
             _ = ReloadProjectAndReselectAsync(file, elementName);
+            return Reloaded(ProjectPromptName);
         }
 
         private async Task ReloadProjectAndReselectAsync(FilePath file, string? elementName)
@@ -565,18 +746,20 @@ namespace Gum.Managers
         /// element in the project references it or the canvas cached it (a font the tool generated is cached
         /// without a variable naming it); anything else, such as build output, does nothing.
         /// A flush of several such files reloads once, when its scope closes.
+        /// Returns true when the file was judged and the canvas reloads for it; false when it is not the tool's
+        /// business or the judgment waits for the open scope (which reports it).
         /// </summary>
-        private void ReactToReferencedFileChanged(FilePath file)
+        private bool ReactToReferencedFileChanged(FilePath file)
         {
             if (_referencedFileChecksWhileDeferring != null)
             {
                 _referencedFileChecksWhileDeferring.Add(file);
-                return;
+                return false;
             }
 
             if (!IsReferencedFile(file))
             {
-                return;
+                return false;
             }
 
             if (ListsOtherFiles(file))
@@ -593,6 +776,7 @@ namespace Gum.Managers
             {
                 RefreshCanvasAndVariables();
             }
+            return true;
         }
 
         /// <summary>
@@ -714,14 +898,14 @@ namespace Gum.Managers
         /// rebuilt now, which also rebuilds the selected instance's rows. Images and fonts stay cached, so the
         /// rebuild is cheap. A shader no element references shows nothing, so nothing is touched.
         /// </summary>
-        private void ReactToShaderFileChanged(FilePath file)
+        private bool ReactToShaderFileChanged(FilePath file)
         {
             List<FilePath> shaders = new List<FilePath> { file };
             shaders.AddRange(_shaderIncludes.GetShadersIncluding(file));
             shaders = shaders.Where(IsReferencedByProject).ToList();
             if (shaders.Count == 0)
             {
-                return;
+                return false;
             }
 
             foreach (FilePath shader in shaders)
@@ -735,6 +919,7 @@ namespace Gum.Managers
             {
                 _wireframeObjectManager.RefreshAll(true);
             }
+            return true;
         }
 
         private static void DropCachedEffect(FilePath file)
@@ -782,7 +967,17 @@ namespace Gum.Managers
         /// </summary>
         public void InvalidateReferencedFiles() => ForgetReferencedFiles();
 
-        private void ReactToElementSaveChanged(FilePath file)
+        /// <summary>
+        /// An edit that can add a reference only through a variable's value (see
+        /// <see cref="IProjectReferencedFiles.InvalidateFilesNamedByVariables"/>).
+        /// </summary>
+        public void InvalidateReferencedFilesNamedByVariables()
+        {
+            _referencedFiles.InvalidateFilesNamedByVariables();
+            _shaderFiles = null;
+        }
+
+        private string? ReactToElementSaveChanged(FilePath file)
         {
             // What the project references may have changed.
             ForgetReferencedFiles();
@@ -790,31 +985,42 @@ namespace Gum.Managers
             var projectDirectory = _fileCommands.ProjectDirectory;
             var relativeToFolderForType = GetElementNameForElementFile(file, projectDirectory);
             ////////////////////////Early Out////////////////////////////
-            if (relativeToFolderForType == null) return;
+            if (relativeToFolderForType == null) return null;
             ///////////////////////End Early Out/////////////////////////
 
             var element = ObjectFinder.Self.GetElementSave(relativeToFolderForType);
 
             var refreshingSelected = element == _selectedState.SelectedElement;
             bool dependentsUpdated = false;
+            string? whatHappened = null;
 
             if (element != null && _unsavedChangesTracker.HasUnsavedChanges(element)
                 && UserKeepsUnsavedChanges(element.Name, file))
             {
                 KeepUnsavedElement(element);
-                return;
+                return KeptUnsavedChangesTo(element.Name);
             }
 
             if(element != null)
             {
+                whatHappened = Reloaded(element.Name);
                 // The copy the reload replaces, to find what its behaviors materialized and no longer do.
                 ElementSave previousElement = element;
                 // File changes are only watched while a project is open.
                 var gumProject = _projectState.GetLoadedProject();
                 gumProject.ReloadElement(element);
-                gumProject.Initialize();
-                _standardElementsManagerGumTool.FixCustomTypeConverters(gumProject);
 
+                // In a batch, the project initializes and the tree refreshes once when the scope closes. The
+                // selected element is the exception: re-selecting it needs both now.
+                bool deferRefresh = _reloadedWhileDeferring != null && !refreshingSelected;
+                if (deferRefresh)
+                {
+                    _projectRefreshPending = true;
+                }
+                else
+                {
+                    InitializeProject();
+                }
 
                 // The reload replaces every InstanceSave, so remember the selection by name.
                 List<string> selectedInstanceNames = refreshingSelected
@@ -825,7 +1031,10 @@ namespace Gum.Managers
                 {
                     _selectedState.SelectedElement = null;
                 }
-                _guiCommands.RefreshElementTreeView();
+                if (!deferRefresh)
+                {
+                    _guiCommands.RefreshElementTreeView();
+                }
 
                 element = ObjectFinder.Self.GetElementSave(relativeToFolderForType);
 
@@ -837,7 +1046,14 @@ namespace Gum.Managers
                 // The reloaded file can hold an element under another name.
                 if (element != null)
                 {
-                    _pluginManager.ElementReloaded(element);
+                    if (deferRefresh)
+                    {
+                        _elementReloadedEventsWhileDeferring?.Add(element.Name);
+                    }
+                    else
+                    {
+                        _pluginManager.ElementReloaded(element);
+                    }
 
                     if (_reloadedWhileDeferring != null)
                     {
@@ -877,9 +1093,19 @@ namespace Gum.Managers
 
             if(shouldReloadWireframe)
             {
-                // todo - this isn't working if I rename a variable...
-                RefreshCanvasAndVariables();
+                if (_reloadedWhileDeferring != null)
+                {
+                    // One rebuild for the whole batch when the scope closes.
+                    _contentReloadPending = true;
+                }
+                else
+                {
+                    // todo - this isn't working if I rename a variable...
+                    RefreshCanvasAndVariables();
+                }
+                whatHappened ??= "Rebuilt the canvas";
             }
+            return whatHappened;
         }
 
         private List<string> GetSelectedInstanceNames()
@@ -972,7 +1198,7 @@ namespace Gum.Managers
             }
         }
 
-        private void ReactToBehaviorChanged(FilePath file)
+        private string? ReactToBehaviorChanged(FilePath file)
         {
             ForgetReferencedFiles();
             // File changes are only watched while a project is open.
@@ -986,22 +1212,30 @@ namespace Gum.Managers
             if (behavior != null && _unsavedChangesTracker.HasUnsavedChanges(behavior)
                 && UserKeepsUnsavedChanges(behavior.Name, file))
             {
-                return;
+                return KeptUnsavedChangesTo(behavior.Name);
             }
 
+            string? whatHappened = null;
             if (behavior != null)
             {
+                whatHappened = Reloaded(behavior.Name);
                 // The copy the reload replaces, to find the variables its removed lines materialized.
                 BehaviorSave previousBehavior = behavior;
                 gumProject.ReloadBehavior(behavior);
-                gumProject.Initialize();
-                _standardElementsManagerGumTool.FixCustomTypeConverters(gumProject);
 
-                if (refreshingSelected)
+                if (_behaviorsReloadedWhileDeferring != null && !refreshingSelected)
                 {
-                    _selectedState.SelectedBehavior = null;
+                    _projectRefreshPending = true;
                 }
-                _guiCommands.RefreshElementTreeView();
+                else
+                {
+                    InitializeProject();
+                    if (refreshingSelected)
+                    {
+                        _selectedState.SelectedBehavior = null;
+                    }
+                    _guiCommands.RefreshElementTreeView();
+                }
 
                 if (refreshingSelected)
                 {
@@ -1025,6 +1259,7 @@ namespace Gum.Managers
                     RefreshCanvasAndVariables();
                 }
             }
+            return whatHappened;
         }
 
     }

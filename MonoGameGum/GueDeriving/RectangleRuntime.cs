@@ -2011,13 +2011,8 @@ public class RectangleRuntime : GraphicalUiElement
         // RenderableComponent on next access. The fill slot color/dimensions were copied
         // by RoundedRectangle.Clone (ICloneable, MemberwiseClone).
         toReturn.containedLineRectangle = null!;
-        // Issue #2790 recipe - drop the inherited stroke-slot reference and rebuild a fresh
-        // one parented to the clone fill so the clone is fully independent.
-        toReturn.ClearStrokeRenderable();
-        toReturn.SetStrokeRenderable(new ContainedLineRectangle { CornerRadius = 0 });
-        // Re-fire StrokeColor so the user color (held on _strokeColor via MemberwiseClone)
-        // is pushed into the fresh stroke slot.
-        toReturn.StrokeColor = toReturn.StrokeColor;
+        // Issue #2790: a fresh stroke slot parented to the clone's fill, so the clone is fully independent.
+        toReturn.ReplaceStrokeRenderableForClone(new ContainedLineRectangle { CornerRadius = 0 });
         return toReturn;
     }
 #endif

@@ -433,6 +433,33 @@ public  class ComboBoxTests : BaseTestClass
 
         comboBox.ListBox.ListBoxItems.Count.ShouldBe(0);
         comboBox.SelectedIndex.ShouldBe(-1);
+        comboBox.Items.ShouldNotBeNull();
+        comboBox.Items.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Items_BoundToNullCollection_ShouldBeEmptyAndLeaveViewModelNull()
+    {
+        NullableItemsViewModel vm = new() { Items = new ObservableCollection<string> { "A", "B" } };
+        ComboBox comboBox = new();
+        comboBox.SetBinding(nameof(ComboBox.Items), nameof(NullableItemsViewModel.Items));
+        comboBox.BindingContext = vm;
+
+        vm.Items = null;
+
+        comboBox.Items.ShouldNotBeNull();
+        comboBox.Items.Count.ShouldBe(0);
+        comboBox.ListBox.ListBoxItems.Count.ShouldBe(0);
+        vm.Items.ShouldBeNull("because a null view-model collection is not replaced by the control's empty one");
+    }
+
+    private class NullableItemsViewModel : Gum.Mvvm.ViewModel
+    {
+        public ObservableCollection<string>? Items
+        {
+            get => Get<ObservableCollection<string>?>();
+            set => Set(value);
+        }
     }
 
     [Fact]
@@ -1077,7 +1104,7 @@ public  class ComboBoxTests : BaseTestClass
     }
 
     [Fact]
-    public void Activity_ComboBoxMovesNearBottomEdge_OpenDropDownIsClampedToCanvas()
+    public void Activity_ComboBoxMovesNearBottomEdge_OpenDropDownMovesAboveComboBox()
     {
         ComboBox comboBox = CreateComboBox("Apple", "Banana", "Cherry");
         comboBox.Anchor(Anchor.BottomRight);
@@ -1092,9 +1119,10 @@ public  class ComboBoxTests : BaseTestClass
         FrameworkElement.PopupRoot.UpdateLayout();
         Tick();
 
+        // The drop-down no longer fits below, but it fits above (#8435).
         float bottom = popup.AbsoluteY + popup.AbsoluteHeight;
         float right = popup.AbsoluteX + popup.AbsoluteWidth;
-        bottom.ShouldBe(GraphicalUiElement.CanvasHeight, 0.5f);
+        bottom.ShouldBe(comboBox.Visual.AbsoluteTop, 0.5f);
         right.ShouldBeLessThanOrEqualTo(GraphicalUiElement.CanvasWidth + 0.5f);
     }
 

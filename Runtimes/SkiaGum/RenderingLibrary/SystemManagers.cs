@@ -85,12 +85,24 @@ namespace RenderingLibrary
 
         IRenderer ISystemManagers.Renderer => Renderer;
 
+        // Shutdown: disposes the renderer's cached render-target surfaces; nothing before Initialize.
+        internal void ReleaseRenderTargets() => _renderer?.ReleaseRenderTargets();
+
         // Null before Initialize, so a renderable drawn by hand onto a canvas does not throw.
         internal RenderingLibrary.Graphics.RenderStateChangeStatistics? RenderStatisticsIfInitialized =>
             _renderer?.RenderStateChangeStatistics;
 
         // Null outside a Renderer draw entry point, so a sprite rendered by hand draws immediately.
         internal RenderingLibrary.Graphics.SpriteAtlasBatch? ActiveSpriteBatch => _renderer?.ActiveSpriteBatch;
+
+        // Null outside a Renderer draw entry point, so a NineSlice or Text rendered by hand draws immediately.
+        internal RenderingLibrary.Graphics.NineSliceVertexBatch? ActiveNineSliceBatch => _renderer?.ActiveNineSliceBatch;
+
+        // Null outside a Renderer draw entry point, so a Text rendered by hand draws immediately.
+        internal RenderingLibrary.Graphics.TextBlobBatch? ActiveTextBatch => _renderer?.ActiveTextBatch;
+
+        // Null outside a Renderer walk, so a renderable drawn by hand applies its own clip.
+        internal IRenderableIpso? ClipAppliedByWalk => _renderer?.ClipAppliedByWalk;
 
         #endregion
 
@@ -138,10 +150,7 @@ namespace RenderingLibrary
             GraphicalUiElement.AddRenderableToManagers = AddRenderableToManagers;
             GraphicalUiElement.RemoveRenderableFromManagers = RemoveRenderableFromManagers;
 
-            // The first Initialize in the process registers every standard runtime. A repeat one fills
-            // only the names missing from the registry, so a host's own registration survives and a
-            // registry cleared by ClearRegistrations or ElementSaveExtensions.Reset gets them back.
-            RegisterComponentRuntimeInstantiations(overwrite: !HasInitializedGlobal);
+            RegisterComponentRuntimeInstantiations(overwrite: false);
 
             if(!HasInitializedGlobal)
             {
@@ -190,6 +199,7 @@ namespace RenderingLibrary
                 // font property changed and re-ran this bridge (issue #4077 follow-up).
                 asText.BoldWeight = textRuntime.BoldWeight;
                 asText.FontSize = textRuntime.FontSize;
+                asText.UseFontSmoothing = textRuntime.UseFontSmoothing;
                 // Push OutlineThickness/OutlineColor here too: this delegate is the code-property path
                 // (GraphicalUiElement.OutlineThickness setter -> UpdateToFontValues -> this). #3675
                 // only wired the string/SetProperty path (CustomSetPropertyOnRenderable.UpdateToFontValues),
@@ -215,8 +225,12 @@ namespace RenderingLibrary
             }
         }
 
+        // Overwrites the standard registrations when another backend (or nobody) registered them last in this
+        // process, else fills only the missing ones so a host's replacements survive a repeat Initialize.
         private void RegisterComponentRuntimeInstantiations(bool overwrite)
         {
+            overwrite = ElementSaveExtensions.ClaimStandardRuntimes(typeof(SystemManagers)) || overwrite;
+
             // Construct the SkiaGum.GueDeriving shim subclasses (not the new Gum.GueDeriving base
             // types). This file has `using Gum.GueDeriving;`, so an unqualified `new ContainerRuntime()`
             // resolves to the base type — but already-generated user code casts the loaded instance to

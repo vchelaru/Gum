@@ -1,14 +1,17 @@
+using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.TreeView;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.ProjectServices.Editing;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
+using System;
 
 namespace Gum.Logic;
 
@@ -18,12 +21,13 @@ public class AddInstanceLogic : IAddInstanceLogic
     private readonly ISelectedState _selectedState;
     private readonly IElementCommands _elementCommands;
     private readonly IDialogService _dialogService;
-    private readonly ICircularReferenceManager _circularReferenceManager;
+    private readonly IInstanceAddRules _instanceAddRules;
     private readonly IUndoManager _undoManager;
     private readonly ISetVariableLogic _setVariableLogic;
     private readonly IAddDestinationTracker _addDestinationTracker;
     private readonly IWireframeObjectManager _wireframeObjectManager;
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly IFileCommands _fileCommands;
 
     public AddInstanceLogic(ISelectedState selectedState,
         IElementCommands elementCommands,
@@ -33,14 +37,16 @@ public class AddInstanceLogic : IAddInstanceLogic
         ISetVariableLogic setVariableLogic,
         IAddDestinationTracker addDestinationTracker,
         IWireframeObjectManager wireframeObjectManager,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        IFileCommands fileCommands)
     {
+        _fileCommands = fileCommands;
         _projectRestrictions = projectRestrictions;
         _wireframeObjectManager = wireframeObjectManager;
         _selectedState = selectedState;
         _elementCommands = elementCommands;
         _dialogService = dialogService;
-        _circularReferenceManager = circularReferenceManager;
+        _instanceAddRules = new InstanceAddRules(circularReferenceManager);
         _undoManager = undoManager;
         _setVariableLogic = setVariableLogic;
         _addDestinationTracker = addDestinationTracker;
@@ -126,21 +132,9 @@ public class AddInstanceLogic : IAddInstanceLogic
         {
             return "No Screen or Component selected";
         }
-        if (target is StandardElementSave)
+        if (_instanceAddRules.GetWhyCannotAdd(elementToAdd, target) is { } ruleMessage)
         {
-            return $"Standard type {target} cannot contain objects instances, so {elementToAdd} cannot be added here";
-        }
-        if (elementToAdd is ScreenSave)
-        {
-            return "Screens can't be added to other Screens or Components";
-        }
-        if (!_circularReferenceManager.CanTypeBeAddedToElement(target, elementToAdd.Name))
-        {
-            return $"Cannot add {elementToAdd.Name} to {target.Name} because it would create a circular reference";
-        }
-        if (target.IsSourceFileMissing)
-        {
-            return $"The source file for {target.Name} is missing, so it cannot be edited";
+            return ruleMessage;
         }
         if (target == _selectedState.SelectedElement && _selectedState.SelectedStateSave != target.DefaultState)
         {
@@ -154,6 +148,9 @@ public class AddInstanceLogic : IAddInstanceLogic
         // One undo entry for the add and its parenting, recorded on the target even when a drop
         // targets an element that was not selected: selecting it under the lock captures no baseline.
         using UndoLock undoLock = _undoManager.RequestLock(target);
+        // The add saves the element and so does setting its Parent below: one write once both are
+        // done, while the undo lock is still held (#8417).
+        using IDisposable saveBatch = _fileCommands.BeginAutoSaveBatch();
 
         name ??= _elementCommands.GetUniqueNameForNewInstance(elementToAdd, target);
 

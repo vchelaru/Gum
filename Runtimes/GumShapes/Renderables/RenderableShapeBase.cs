@@ -138,7 +138,10 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
             return null;
         }
 
-        Gum.BlendState gumBlendState = Gum.RenderingLibrary.BlendExtensions.ToBlendState(Blend);
+        // Apos.Shapes writes premultiplied color (Normal keeps its AlphaBlend default), so Subtract takes
+        // the premultiplied variant; the straight one would weight the color by alpha twice (#8263).
+        Gum.BlendState gumBlendState = Gum.RenderingLibrary.BlendExtensions.ToBlendState(Blend,
+            isUsingPremultipliedAlpha: Blend == Gum.RenderingLibrary.Blend.Subtract);
 
         // #5671/#5673/#5682 — the alpha-only blends must keep the premultiplied baked texture
         // consistent. Sprites get this swap in Renderer.AdjustRenderStates; shapes resolve their
@@ -562,6 +565,47 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// <c>!HasVisibleOutput</c> so neither the body nor the shadow draws in that case.
     /// </summary>
     public bool HasVisibleOutput => IsFilled || StrokeWidth > 0;
+
+    /// <summary>
+    /// True when a fill-or-stroke shape draws no pixels: nothing to fill or stroke, a hidden paired
+    /// stroke, or a fully transparent color under the normal blend with no gradient and no shadow
+    /// (a CircleRuntime with IsFilled false keeps a transparent fill slot). An alpha-only blend
+    /// changes pixels even when transparent, so it never counts.
+    /// </summary>
+    protected bool DrawsNoPixels =>
+        !HasVisibleOutput
+        || IsHiddenPairedStroke
+        || (Color.A == 0 && Blend == Gum.RenderingLibrary.Blend.Normal && !ShouldPaintGradient(null) && !HasDropshadow);
+
+    /// <summary>
+    /// How far past the layout box the body draws. A rectangle, circle or arc is inset to its box,
+    /// so only a pixel of anti-aliasing reaches past it.
+    /// </summary>
+    protected virtual float DrawnOutsetPastBox => 1;
+
+    /// <summary>
+    /// The layout box grown by <see cref="DrawnOutsetPastBox"/>, joined with the drop shadow: the
+    /// box moved by the shadow offset and grown by the blur, which reaches that far past the edge.
+    /// </summary>
+    public override bool TryGetLocalDrawnBounds(out float left, out float top, out float right, out float bottom)
+    {
+        this.GetLocalLayoutBounds(out float boxLeft, out float boxTop, out float boxRight, out float boxBottom);
+        float outset = DrawnOutsetPastBox;
+        left = boxLeft - outset;
+        top = boxTop - outset;
+        right = boxRight + outset;
+        bottom = boxBottom + outset;
+
+        if (HasDropshadow)
+        {
+            float shadowOutset = outset + System.Math.Max(System.Math.Abs(DropshadowBlurX), System.Math.Abs(DropshadowBlurY));
+            left = System.Math.Min(left, boxLeft + DropshadowOffsetX - shadowOutset);
+            top = System.Math.Min(top, boxTop + DropshadowOffsetY - shadowOutset);
+            right = System.Math.Max(right, boxRight + DropshadowOffsetX + shadowOutset);
+            bottom = System.Math.Max(bottom, boxBottom + DropshadowOffsetY + shadowOutset);
+        }
+        return true;
+    }
 
     /// <summary>
     /// Returns the (effectiveRadius_world, effectiveAaSize_screenPx, alphaScale) trio to hand

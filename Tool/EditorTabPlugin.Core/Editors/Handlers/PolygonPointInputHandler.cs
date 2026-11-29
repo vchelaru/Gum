@@ -39,7 +39,7 @@ public class PolygonPointInputHandler : InputHandlerBase
     /// Gets the currently selected point index and polygon.
     /// </summary>
     private LinePolygon? SelectedLinePolygon => Context.SelectedObjects
-        .FirstOrDefault()?.RenderableComponent as LinePolygon;
+        .FirstOrDefault().GetOutlinePolygon();
 
     public PolygonPointInputHandler(
         EditorContext context,

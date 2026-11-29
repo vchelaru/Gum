@@ -96,10 +96,7 @@ public class ComboBox :
                     listBox.DisplayMemberPath = _displayMemberPath;
                 }
 
-                if (!IsDataBound(nameof(Text)))
-                {
-                    UpdateToObject(listBox.SelectedObject);
-                }
+                UpdateToObject(listBox.SelectedObject);
             }
         }
     }
@@ -179,10 +176,14 @@ public class ComboBox :
         }
     }
     
-    public IList? Items
-
+    /// <summary>
+    /// The items shown in the drop-down. Never null: assigning null clears the rows and assigns a new
+    /// empty collection.
+    /// </summary>
+    [AllowNull]
+    public IList Items
     {
-        get => listBox != null ? listBox.Items : _pendingItems;
+        get => listBox != null ? listBox.Items : PendingItems;
         set
         {
             if (value != Items)
@@ -194,7 +195,7 @@ public class ComboBox :
                 else
                 {
                     // Like ListBox: swapping Items drops the selection, even when the new items contain it.
-                    SetPendingItems(value);
+                    SetPendingItems(value ?? new System.Collections.ObjectModel.ObservableCollection<object>());
                     SetPendingSelection(-1);
                 }
 
@@ -287,12 +288,12 @@ public class ComboBox :
         {
             if (listBox != null)
             {
-                listBox.SelectedObject = value;
+                listBox.SetSelectedObject(value, deferIfNotFound: IsDataBound(nameof(SelectedObject)));
             }
             else
             {
                 // Like ListBox: an object that is not in Items clears the selection.
-                SetPendingSelection(value == null ? -1 : (Items?.IndexOf(value) ?? -1));
+                SetPendingSelection(value == null ? -1 : Items.IndexOf(value));
             }
         }
     }
@@ -308,17 +309,24 @@ public class ComboBox :
         }
         set
         {
+            bool deferIfPastEnd = IsDataBound(nameof(SelectedIndex));
             if (listBox != null)
             {
-                listBox.SelectedIndex = value;
+                listBox.SetSelectedIndex(value, deferIfPastEnd);
             }
             else
             {
-                IList? items = Items;
-                // Like ListBox (#6737): -1 clears the selection and any other out-of-range index is ignored.
-                if (value == -1 || (items != null && value >= 0 && value < items.Count))
+                IList items = Items;
+                // Like ListBox (#6737): -1 clears the selection and any other out-of-range index is
+                // ignored, unless a binding delivered it ahead of its items.
+                if (value == -1 || (value >= 0 && value < items.Count))
                 {
+                    _deferredSelectedIndex = -1;
                     SetPendingSelection(value);
+                }
+                else if (deferIfPastEnd && value >= items.Count)
+                {
+                    _deferredSelectedIndex = value;
                 }
             }
         }
@@ -328,21 +336,37 @@ public class ComboBox :
     // itself and hands them to the ListBox when it is built on the first open.
     VisualTemplate? _lazyDropDownTemplate;
     IList? _pendingItems;
+
+    private IList PendingItems
+    {
+        get
+        {
+            if (_pendingItems == null)
+            {
+                SetPendingItems(new System.Collections.ObjectModel.ObservableCollection<object>());
+            }
+            return _pendingItems!;
+        }
+    }
     // The selection is kept by position, as ListBox keeps it by row: inserting or removing other items
     // moves the index, and removing or replacing the selected item clears it.
     int _pendingSelectedIndex = -1;
     object? _pendingSelectedObject;
+    // A bound SelectedIndex that arrived before the items it points at (see ListBox.SetSelectedIndex).
+    int _deferredSelectedIndex = -1;
+
+    // Weak, so a long-lived collection (such as a view model's) never keeps this control alive.
+    WeakCollectionChangedListener<ComboBox>? _pendingItemsListener;
 
     private void SetPendingItems(IList? items)
     {
-        if (_pendingItems is System.Collections.Specialized.INotifyCollectionChanged oldItems)
-        {
-            oldItems.CollectionChanged -= HandlePendingItemsChanged;
-        }
+        _pendingItemsListener?.Dispose();
+        _pendingItemsListener = null;
         _pendingItems = items;
         if (_pendingItems is System.Collections.Specialized.INotifyCollectionChanged newItems)
         {
-            newItems.CollectionChanged += HandlePendingItemsChanged;
+            _pendingItemsListener = new(newItems, this,
+                static (owner, sender, e) => owner.HandlePendingItemsChanged(sender, e));
         }
     }
 
@@ -350,6 +374,13 @@ public class ComboBox :
     // item, or resetting the collection, clears the selection; other changes shift it.
     private void HandlePendingItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        if (_deferredSelectedIndex >= 0 && _deferredSelectedIndex < (_pendingItems?.Count ?? 0))
+        {
+            int deferred = _deferredSelectedIndex;
+            _deferredSelectedIndex = -1;
+            SetPendingSelection(deferred);
+            return;
+        }
         if (_pendingSelectedIndex < 0)
         {
             return;
@@ -452,23 +483,43 @@ public class ComboBox :
         {
             built.DisplayMemberPath = _displayMemberPath;
         }
-        IList? items = _pendingItems;
+        IList items = PendingItems;
         int selectedIndex = _pendingSelectedIndex;
         SetPendingItems(null);
         _pendingSelectedIndex = -1;
         _pendingSelectedObject = null;
         built.Items = items;
         built.SelectedIndex = selectedIndex;
+        if (_deferredSelectedIndex >= 0)
+        {
+            built.SetSelectedIndex(_deferredSelectedIndex, deferIfPastEnd: true);
+            _deferredSelectedIndex = -1;
+        }
 
         listBox = built;
         SubscribeToListBox();
     }
 
-    public List<Keys> IgnoredKeys => throw new NotImplementedException();
+    /// <summary>
+    /// A list of keys that should be ignored by this control. Empty by default.
+    /// </summary>
+    public List<Keys> IgnoredKeys => _ignoredKeys ??= new List<Keys>();
+    List<Keys>? _ignoredKeys;
 
-    public bool TakingInput => throw new NotImplementedException();
+    /// <summary>
+    /// Whether this control is currently capable of receiving input. Always true.
+    /// </summary>
+    public bool TakingInput => true;
 
-    public IInputReceiver NextInTabSequence { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
+    /// <summary>
+    /// The next control to receive focus when the user presses the tab key.
+    /// </summary>
+#if FRB
+    // FRB's IInputReceiver declares this non-nullable.
+    public IInputReceiver NextInTabSequence { get; set; } = null!;
+#else
+    public IInputReceiver? NextInTabSequence { get; set; }
+#endif
 
     // These values are the list box values before the list box has been expanded.
     // The reason we need these is because the list box may have values (like Width)
@@ -519,6 +570,12 @@ public class ComboBox :
     // What the popup was last placed against, so an open drop-down can be placed again when the
     // ComboBox moves or resizes (including through an ancestor) or the canvas is resized.
     PopupPlacement _popupPlacement;
+
+#if !FRB
+    // The rows' height when the drop-down was last placed. A drop-down sized to its children is
+    // placed again when this changes, so it grows and shrinks with its items while open (#8412).
+    float _placedRowsHeight;
+#endif
 
     #endregion
 
@@ -641,10 +698,6 @@ public class ComboBox :
         {
             // A from-file ComboBox with no ListBoxInstance child: the drop-down is built on the first open.
             _lazyDropDownTemplate = lazyDropDownTemplate;
-            if (listBox == null && _pendingItems == null)
-            {
-                SetPendingItems(new System.Collections.ObjectModel.ObservableCollection<object>());
-            }
             Text = null;
             return;
         }
@@ -900,11 +953,18 @@ public class ComboBox :
 #if !FRB
         // A drop-down taller than the root it opens in is shrunk to that root's height and scrolls;
         // ShowPopupListBox then moves it to the root's top, as it does any popup that does not fit (#6769).
-        float availableHeight = ListBox.GetPopupTargetRoot(this.Visual).AbsoluteHeight;
+        GraphicalUiElement targetRoot = ListBox.GetPopupTargetRoot(this.Visual);
+        float availableHeight = targetRoot.AbsoluteHeight;
         if (height > availableHeight)
         {
             FillShrunkLevels();
             height = availableHeight;
+        }
+        // A drop-down that does not fit below but fits above opens above, without covering the
+        // ComboBox. One that fits neither way is shifted onto the root by ShowPopupListBox (#8435).
+        else if (y + height > targetRoot.AbsoluteBottom && Visual.AbsoluteTop - height >= targetRoot.AbsoluteTop)
+        {
+            y = Visual.AbsoluteTop - height;
         }
 #endif
 
@@ -942,6 +1002,9 @@ public class ComboBox :
         // Recorded last, with the list box detached: this is the state later frames compare against,
         // and a ComboBox sized to its children has a different rect while the list box is attached.
         _popupPlacement.Record(Visual, listBoxVisual);
+#if !FRB
+        _placedRowsHeight = listBox.InnerPanel.AbsoluteHeight;
+#endif
     }
 
     private void RestoreListBoxLayoutValues()
@@ -1019,7 +1082,8 @@ public class ComboBox :
             return;
         }
 
-        if (_popupPlacement.DidBoundsChange(listBox.Visual) || _popupPlacement.DidOwnerChange(Visual))
+        if (_popupPlacement.DidBoundsChange(listBox.Visual) || _popupPlacement.DidOwnerChange(Visual) ||
+            (listBoxHeightUnits == DimensionUnitType.RelativeToChildren && listBox.InnerPanel.AbsoluteHeight != _placedRowsHeight))
         {
             PlaceListBoxRelativeToComboBox();
         }
@@ -1234,11 +1298,7 @@ public class ComboBox :
 
     private void RaiseSelectionChanged(object? selectedObject, SelectionChangedEventArgs args)
     {
-        // If we bind the Text, then don't set this here, the binding will take care of it
-        if (!IsDataBound(nameof(Text)))
-        {
-            UpdateToObject(selectedObject);
-        }
+        UpdateToObject(selectedObject);
 
         // OnBindingContextChanged resolves and pushes the selection once every binding re-attached.
         if (!IsRebindingBothSelectionBindings)
@@ -1252,6 +1312,11 @@ public class ComboBox :
 
     internal override void OnBindingContextRelayed()
     {
+        // Same release as ItemsControl: a bound Items that lost its context stops following it.
+        if (BindingContext is null && IsDataBound(nameof(Items)))
+        {
+            Items = null;
+        }
         if (ApplySelectionBindingsAfterRebind())
         {
             // The new view model may hold either value from before, so push both unconditionally.
@@ -1285,11 +1350,20 @@ public class ComboBox :
         }
     }
 
+    /// <summary>
+    /// Displays the given object (or its DisplayMemberPath value) as the text, unless the Text or
+    /// the TextInstance's Text is data bound.
+    /// </summary>
     [UnconditionalSuppressMessage("Trimming", "IL2075",
         Justification = "Only reflects when DisplayMemberPath is set, and its setter carries the " +
             "RequiresUnreferencedCode warning that surfaces the risk at the caller.")]
     public virtual void UpdateToObject(object? o)
     {
+        if (IsDataBound(nameof(Text)) || IsTextDataBound(textComponent))
+        {
+            return;
+        }
+
         if(!string.IsNullOrEmpty(DisplayMemberPath ))
         {
             var display = o
@@ -1450,7 +1524,7 @@ public class ComboBox :
 #endif
     }
 
-    int ItemCount => Items?.Count ?? 0;
+    int ItemCount => Items.Count;
 
     private void DoDropDownOpenFocusUpdate(bool movedDown, bool movedUp, bool pressedButton)
     {

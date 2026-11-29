@@ -1382,6 +1382,19 @@ public partial class CustomSetPropertyOnRenderable
         {
             // Resolver registered but couldn't produce an effect (missing file or compile error).
             // Mirror Sprite source-file handling: honor MissingFileBehavior, else report the error.
+            if (RenderingLibrary.Graphics.ShaderResolverRequirement.IsCompileFailure(resolveException))
+            {
+                // The file was read and the compiler rejected it, so "check if the file exists" would mislead.
+                string compileMessage = RenderingLibrary.Graphics.ShaderResolverRequirement.BuildCompileFailureMessage(value, graphicalUiElement.Tag, resolveException!);
+                if (GraphicalUiElement.MissingFileBehavior == MissingFileBehavior.ThrowException)
+                {
+                    throw new System.IO.FileNotFoundException(compileMessage, resolveException);
+                }
+                effectOwner.RenderTargetEffect = null;
+                PropertyAssignmentError?.Invoke(compileMessage);
+                return;
+            }
+
             string message = "Error setting SourceShaderFile on Container";
             if (graphicalUiElement.Tag != null)
             {
@@ -1537,6 +1550,34 @@ public partial class CustomSetPropertyOnRenderable
                 if (nineSliceRuntime != null)
                 {
                     nineSliceRuntime.CustomFrameTextureCoordinateWidth = (float?)value;
+                    return true;
+                }
+                break;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateLeft):
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.CustomFrameTextureCoordinateLeft = (float?)value;
+                    return true;
+                }
+                break;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateTop):
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.CustomFrameTextureCoordinateTop = (float?)value;
+                    return true;
+                }
+                break;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateRight):
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.CustomFrameTextureCoordinateRight = (float?)value;
+                    return true;
+                }
+                break;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateBottom):
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.CustomFrameTextureCoordinateBottom = (float?)value;
                     return true;
                 }
                 break;
@@ -1804,6 +1845,15 @@ public partial class CustomSetPropertyOnRenderable
             }
             handled = true;
         }
+        else if (propertyName == "IsBbCodeEnabled")
+        {
+            // TextRuntime owns the re-parse and re-layout (#8329).
+            if (gueAsTextRuntime != null)
+            {
+                gueAsTextRuntime.IsBbCodeEnabled = (bool)value;
+            }
+            handled = true;
+        }
         else if (propertyName == "Font Scale" || propertyName == "FontScale")
         {
             // Redispatched onto TextRuntime (issue #3706/ADR 0010, mirroring the core dispatcher's
@@ -1889,7 +1939,6 @@ public partial class CustomSetPropertyOnRenderable
             }
             ReactToFontValueChange();
         }
-#if !SKIA
         else if (propertyName == nameof(gueAsTextRuntime.UseFontSmoothing))
         {
             if (gueAsTextRuntime != null)
@@ -1898,7 +1947,6 @@ public partial class CustomSetPropertyOnRenderable
             }
             ReactToFontValueChange();
         }
-#endif
         else if (propertyName == nameof(Blend))
         {
 #if SKIA

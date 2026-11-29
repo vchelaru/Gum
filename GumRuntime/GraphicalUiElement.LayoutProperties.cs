@@ -146,6 +146,31 @@ public partial class GraphicalUiElement
         }
     }
 
+    bool ignoredByParentLayout;
+    /// <summary>
+    /// Whether the parent's <see cref="ChildrenLayout"/> skips this child. The child is positioned by its own
+    /// X, Y, units and origin as if the parent's ChildrenLayout were Regular, and its siblings stack or fill grid
+    /// cells as if it were not there. It still counts toward a parent sized to its children, the way a child of a
+    /// Regular parent does; <see cref="IgnoredByParentSize"/> controls that separately.
+    /// </summary>
+    public bool IgnoredByParentLayout
+    {
+        get => ignoredByParentLayout;
+        set
+        {
+            if (ignoredByParentLayout != value)
+            {
+                ignoredByParentLayout = value;
+                // Only a stacking or grid parent reads the flag; a Regular parent reads it when its layout changes.
+                if (EffectiveParentGue is GraphicalUiElement parent && parent.ChildrenLayout != ChildrenLayout.Regular)
+                {
+                    UpdateLayout();
+                }
+                ReportTypedPropertyChanged(nameof(IgnoredByParentLayout));
+            }
+        }
+    }
+
     ChildrenLayout childrenLayout;
     public ChildrenLayout ChildrenLayout
     {
@@ -346,18 +371,19 @@ public partial class GraphicalUiElement
 #endif
                 mX = value;
 
-                var skipLayout = XUnits == GeneralUnitType.PixelsFromSmall && XOrigin == HorizontalAlignment.Left &&
-                    CanPlacePositionDirectly(XOrY.X);
-                if (skipLayout)
+                if (XUnits == GeneralUnitType.PixelsFromSmall && CanPlacePositionDirectly(XOrY.X))
                 {
+                    float originOffsetX = 0;
+                    float originOffsetY = 0;
+                    AdjustOffsetsByOrigin(isParentFlippedHorizontally: false, ref originOffsetX, ref originOffsetY);
                     var oldX = this.mContainedObjectAsIpso.X;
-                    this.mContainedObjectAsIpso.X = mX;
-                    if (oldX != mX)
+                    this.mContainedObjectAsIpso.X = mX + originOffsetX;
+                    if (oldX != this.mContainedObjectAsIpso.X)
                     {
                         PositionChanged?.Invoke(this, EventArgs.Empty);
                     }
                 }
-                if (!skipLayout)
+                else
                 {
                     var refreshParent = IgnoredByParentSize == false;
                     UpdateLayout(refreshParent, 0);
@@ -394,12 +420,14 @@ public partial class GraphicalUiElement
                 mY = value;
 
 
-                if (Parent as GraphicalUiElement == null && YUnits == GeneralUnitType.PixelsFromSmall && YOrigin == VerticalAlignment.Top &&
-                    CanPlacePositionDirectly(XOrY.Y))
+                if (YUnits == GeneralUnitType.PixelsFromSmall && CanPlacePositionDirectly(XOrY.Y))
                 {
+                    float originOffsetX = 0;
+                    float originOffsetY = 0;
+                    AdjustOffsetsByOrigin(isParentFlippedHorizontally: false, ref originOffsetX, ref originOffsetY);
                     var oldY = this.mContainedObjectAsIpso.Y;
-                    this.mContainedObjectAsIpso.Y = mY;
-                    if (oldY != mY)
+                    this.mContainedObjectAsIpso.Y = mY + originOffsetY;
+                    if (oldY != this.mContainedObjectAsIpso.Y)
                     {
                         PositionChanged?.Invoke(this, EventArgs.Empty);
                     }
@@ -415,18 +443,12 @@ public partial class GraphicalUiElement
     }
 
 
-    // Whether a top-left, PixelsFromSmall position can be copied straight to the renderable instead of
-    // running layout: true only when no parent logic (stacking, grid cells, content sizing, flip or
-    // rotation) would move it or depend on it.
+    // Whether a PixelsFromSmall position can be placed on the renderable (position plus the origin
+    // offset layout would add) instead of running layout: true only when no parent logic (stacking,
+    // grid cells, content sizing, flip or rotation) would move it or depend on it. A size that is stale
+    // under suspension is recorded dirty, so the resumed layout replaces the offset placed here.
     bool CanPlacePositionDirectly(XOrY axis)
     {
-        // A rotated element's origin offset turns with it, so the position on this axis also depends
-        // on the origin on the other axis, unless that origin is the top-left one.
-        if (mRotation != 0 &&
-            (axis == XOrY.X ? mYOrigin != VerticalAlignment.Top : mXOrigin != HorizontalAlignment.Left))
-        {
-            return false;
-        }
         var effectiveParent = EffectiveParentGue;
         if (effectiveParent == null)
         {

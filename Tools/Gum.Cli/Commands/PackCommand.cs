@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.Bundle;
-using Gum.Expressions;
 using Gum.Localization;
 using Gum.Managers;
 using Gum.ProjectServices;
@@ -134,11 +133,6 @@ public static class PackCommand
         // resolve correctly.
         ObjectFinder.Self.GumProjectSave = loadResult.Project;
 
-        // Wires Roslyn-based evaluation of VariableReferences so conditional (ternary) Font
-        // expressions resolve (and every branch gets pregenerated for FontCache - see #4042)
-        // instead of silently failing to resolve at all (mirrors CheckReferencesCommand).
-        GumExpressionService.Initialize();
-
         string resolvedOutputPath = outputPath != null
             ? Path.GetFullPath(outputPath)
             : Path.Combine(projectDirectory, Path.GetFileNameWithoutExtension(fullPath) + ".gumpkg");
@@ -242,6 +236,7 @@ public static class PackCommand
             uncompressedBytes += bytes.Length;
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(resolvedOutputPath)!);
         using (FileStream output = File.Create(resolvedOutputPath))
         {
             GumBundleWriter.Write(output, entries);

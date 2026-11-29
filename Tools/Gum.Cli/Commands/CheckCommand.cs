@@ -7,8 +7,8 @@ using System.Linq;
 using System.Text.Json;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
-using Gum.Expressions;
 using Gum.ProjectServices;
+using Gum.ProjectServices.CodeGeneration;
 
 namespace Gum.Cli.Commands;
 
@@ -74,32 +74,47 @@ public static class CheckCommand
             return 2;
         }
 
-        // GUM0002 evaluates reference right-hand sides (including cross-element ones) with the Roslyn evaluator.
-        GumExpressionService.Initialize();
-
-        ITypeResolver typeResolver = new DefaultTypeResolver();
-        HeadlessErrorChecker checker = new HeadlessErrorChecker(
-            typeResolver,
-            new IAdditionalErrorSource[] { new AnimationKeyframeErrorSource(new FileElementAnimationsProvider()) })
-        {
-            ReportsLeftoverInstanceVariables = true
-        };
-        IReadOnlyList<ErrorResult> checkerErrors = checker.GetAllErrors(loadResult.Project!);
+        IReadOnlyList<ErrorResult> checkerErrors = CreateChecker().GetAllErrors(loadResult.Project!);
 
         var allErrors = new List<ErrorResult>();
         allErrors.AddRange(loadResult.LoadErrors);
         allErrors.AddRange(checkerErrors);
 
+        WriteReport(allErrors, json);
+
+        return allErrors.Any(e => e.Severity == ErrorSeverity.Error) ? 1 : 0;
+    }
+
+    /// <summary>
+    /// The checker <c>check</c> runs, which <c>edit</c> also runs before and after its changes.
+    /// </summary>
+    internal static HeadlessErrorChecker CreateChecker() => CreateChecker(new FileElementAnimationsProvider());
+
+    /// <summary>
+    /// The checker <c>check</c> runs, reading element animations through <paramref name="animationsProvider"/>.
+    /// </summary>
+    internal static HeadlessErrorChecker CreateChecker(IElementAnimationsProvider animationsProvider) =>
+        new HeadlessErrorChecker(
+            new DefaultTypeResolver(),
+            new IAdditionalErrorSource[] { new AnimationKeyframeErrorSource(animationsProvider) },
+            new HeadlessOrphanCodeFileProvider(Console.Error))
+        {
+            ReportsLeftoverInstanceVariables = true
+        };
+
+    /// <summary>
+    /// Writes <paramref name="errors"/> to stdout the way <c>check</c> reports them.
+    /// </summary>
+    internal static void WriteReport(IReadOnlyList<ErrorResult> errors, bool json)
+    {
         if (json)
         {
-            WriteJson(allErrors);
+            WriteJson(errors);
         }
         else
         {
-            WriteHumanReadable(allErrors);
+            WriteHumanReadable(errors);
         }
-
-        return allErrors.Any(e => e.Severity == ErrorSeverity.Error) ? 1 : 0;
     }
 
     private static readonly HashSet<string> ElementFileExtensions = new HashSet<string>
@@ -168,7 +183,7 @@ public static class CheckCommand
     {
         if (errorCount == 0)
         {
-            return "No errors found.";
+            return warningCount == 0 ? "No errors found." : $"No errors found. {warningCount} warning(s) found.";
         }
 
         if (warningCount == 0)

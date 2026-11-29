@@ -57,10 +57,10 @@ public class CanvasHostTests
         public void ReportError(Exception exception) => LastError = exception.ToString();
     }
 
-    [SkippableFact]
+    [Fact]
     public void FrameLoop_DrawsIntoTheSharedDevice_AndReadsBack()
     {
-        Skip.IfNot(HasDisplay, SkipReason);
+        Assert.SkipUnless(HasDisplay, SkipReason);
 
         OnUiThread(() =>
         {
@@ -82,10 +82,10 @@ public class CanvasHostTests
         });
     }
 
-    [SkippableFact]
+    [Fact]
     public void TwoHosts_ShareOneDevice()
     {
-        Skip.IfNot(HasDisplay, SkipReason);
+        Assert.SkipUnless(HasDisplay, SkipReason);
 
         OnUiThread(() =>
         {
@@ -100,10 +100,10 @@ public class CanvasHostTests
     // #5259: disposing the device runs SDL_Quit and tears down the GL context, which sometimes
     // never returns under Xvfb and Mesa. The device lives for the process, so releasing the last
     // host must leave it for the next one.
-    [SkippableFact]
+    [Fact]
     public void ReleasingTheLastHost_KeepsTheSharedDevice()
     {
-        Skip.IfNot(HasDisplay, SkipReason);
+        Assert.SkipUnless(HasDisplay, SkipReason);
 
         OnUiThread(() =>
         {
@@ -135,6 +135,97 @@ public class CanvasHostTests
         using AvaloniaGraphicsDeviceControl control = new AvaloniaGraphicsDeviceControl(new CanvasRedrawScheduler(TimeProvider.System));
 
         GameRenderDeviceHost.ReferenceCount.ShouldBe(referencesBefore);
+    }
+
+    // Creating the device pumps the UI dispatcher, so the frame timer can tick while the first
+    // device host is still being built. That tick must skip, not build a second one.
+    [AvaloniaFact]
+    public void Control_FrameTickDuringDeviceCreation_DoesNotCreateASecondDeviceHost()
+    {
+        int factoryCalls = 0;
+        AvaloniaGraphicsDeviceControl? control = null;
+        control = new AvaloniaGraphicsDeviceControl(
+            new CanvasRedrawScheduler(TimeProvider.System),
+            () =>
+            {
+                factoryCalls++;
+                if (factoryCalls == 1)
+                {
+                    control!.HandleRenderFrame();
+                }
+                return new FailingDeviceHost();
+            },
+            isSharedDeviceReady: () => true);
+
+        control.HandleRenderFrame();
+
+        factoryCalls.ShouldBe(1);
+        control.Dispose();
+    }
+
+    // A caller other than the frame tick that asks for the device mid-creation cannot wait, and
+    // must not get a second device either. No such caller runs at startup today (traced on a launch).
+    [AvaloniaFact]
+    public void Control_DeviceRequestDuringDeviceCreation_Throws_WithoutCreatingASecondDeviceHost()
+    {
+        int factoryCalls = 0;
+        InvalidOperationException? nested = null;
+        AvaloniaGraphicsDeviceControl? control = null;
+        control = new AvaloniaGraphicsDeviceControl(
+            new CanvasRedrawScheduler(TimeProvider.System),
+            () =>
+            {
+                factoryCalls++;
+                if (factoryCalls == 1)
+                {
+                    nested = Should.Throw<InvalidOperationException>(() => control!.RenderDeviceHost);
+                }
+                return new FailingDeviceHost();
+            },
+            isSharedDeviceReady: () => true);
+
+        IRenderDeviceHost host = control.RenderDeviceHost;
+
+        host.ShouldBeOfType<FailingDeviceHost>();
+        nested.ShouldNotBeNull();
+        factoryCalls.ShouldBe(1);
+        control.Dispose();
+    }
+
+    // The head creates the shared device after the startup project loads, in steps that let the
+    // UI run in between (and the creation itself pumps the dispatcher). A frame tick before it
+    // exists, or while it is being created, must not create it in one blocking go.
+    [AvaloniaFact]
+    public void Control_FrameTick_TakesTheDevice_OnlyOnceTheSharedDeviceExists()
+    {
+        int factoryCalls = 0;
+        bool isSharedDeviceReady = false;
+        using AvaloniaGraphicsDeviceControl control = new AvaloniaGraphicsDeviceControl(
+            new CanvasRedrawScheduler(TimeProvider.System),
+            () =>
+            {
+                factoryCalls++;
+                return new FailingDeviceHost();
+            },
+            () => isSharedDeviceReady);
+
+        control.HandleRenderFrame();
+        factoryCalls.ShouldBe(0);
+
+        isSharedDeviceReady = true;
+        control.HandleRenderFrame();
+        factoryCalls.ShouldBe(1);
+    }
+
+    // A device host whose surface never comes up, so a frame stops before touching a device.
+    private sealed class FailingDeviceHost : ISharedRenderDeviceHost
+    {
+        public GraphicsDevice GraphicsDevice => throw new NotSupportedException();
+        public IServiceProvider Services => throw new NotSupportedException();
+        public RenderTarget2D? RenderTarget => null;
+        public event Action<int, int>? RenderTargetRecreated { add { } remove { } }
+        public void EnsureSurfaceSize(int surfaceWidth, int surfaceHeight, RenderingError error) => error.Message = "no surface";
+        public void Dispose() { }
     }
 
     // The bitmap needs the Avalonia platform, which the UI thread session provides.
@@ -182,10 +273,10 @@ public class CanvasHostTests
     // The Texture Coordinates canvas draws a texture over its opaque background, so its frames must
     // be shown opaque or the window bleeds through translucent texels (#5171). With no texture it
     // draws nothing, and forcing that transparent frame opaque would show black.
-    [SkippableFact]
+    [Fact]
     public void ImageRegionCanvas_DrawsOpaqueFrames_OnlyWhileShowingATexture()
     {
-        Skip.IfNot(HasDisplay, SkipReason);
+        Assert.SkipUnless(HasDisplay, SkipReason);
 
         OnUiThread(() =>
         {

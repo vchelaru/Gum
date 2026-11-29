@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Gum.Bundle;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -139,6 +140,120 @@ public class GumProjectDependencyWalkerFontTests : IDisposable
         result.FontCacheFiles.ShouldContain("FontCache/" + fntBase + "_0.png");
     }
 
+    // #8399: gumcli fonts writes "<font>-shadow.fnt" next to a dropshadow font; the runtime probes
+    // for it by name, so a bundle without it loads the text with no shadow.
+    [Fact]
+    public void Walk_with_FontCache_includes_the_shadow_fnt_of_a_dropshadow_font()
+    {
+        ScreenSave screen = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithFontCache(screen, "Label", "Arial", 18);
+        screen.DefaultState!.Variables.Add(new VariableSave { SetsValue = true, Name = "Label.HasDropshadow", Type = "bool", Value = true });
+        GumProjectSave project = TestProjectBuilder.BuildProject(
+            screens: new[] { screen },
+            standards: new[] { TestProjectBuilder.BuildStandard("Text") });
+
+        string fntRelative = BmfcSave.GetFontCacheFileNameFor(
+            18, "Arial", outline: 0, useFontSmoothing: true, isItalic: false, isBold: false,
+            hasDropshadow: true).Replace('\\', '/');
+        string fntBase = Path.GetFileNameWithoutExtension(fntRelative);
+        string shadowRelative = "FontCache/" + fntBase + "-shadow.fnt";
+
+        // The shadow .fnt shares the primary's page, as gumcli fonts writes it.
+        byte[] shadowFnt = System.Text.Encoding.UTF8.GetBytes(
+            "info face=\"Arial\" size=18\ncommon lineHeight=18 base=14 pages=1\npage id=0 file=\"" + fntBase + "_0.png\"\n");
+        string root = CreateProjectRoot(new[]
+        {
+            (fntRelative, PrimaryFnt(fntBase)),
+            ("FontCache/" + fntBase + "_0.png", EmptyContent),
+            (shadowRelative, shadowFnt),
+        });
+        ObjectFinder.Self.GumProjectSave = project;
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.FontCache);
+
+        result.FontCacheFiles.ShouldContain(fntRelative);
+        result.FontCacheFiles.ShouldContain(shadowRelative);
+        result.FontCacheFiles.ShouldContain("FontCache/" + fntBase + "_0.png");
+        result.MissingFiles.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Walk_with_FontCache_includes_the_separate_page_of_a_shadow_fnt()
+    {
+        ScreenSave screen = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithFontCache(screen, "Label", "Arial", 18);
+        screen.DefaultState!.Variables.Add(new VariableSave { SetsValue = true, Name = "Label.HasDropshadow", Type = "bool", Value = true });
+        GumProjectSave project = TestProjectBuilder.BuildProject(
+            screens: new[] { screen },
+            standards: new[] { TestProjectBuilder.BuildStandard("Text") });
+
+        string fntRelative = BmfcSave.GetFontCacheFileNameFor(
+            18, "Arial", outline: 0, useFontSmoothing: true, isItalic: false, isBold: false,
+            hasDropshadow: true).Replace('\\', '/');
+        string fntBase = Path.GetFileNameWithoutExtension(fntRelative);
+        byte[] shadowFnt = System.Text.Encoding.UTF8.GetBytes(
+            "info face=\"Arial\" size=18\ncommon lineHeight=18 base=14 pages=1\npage id=0 file=\"Shadow.png\"\n");
+        string root = CreateProjectRoot(new[]
+        {
+            (fntRelative, PrimaryFnt(fntBase)),
+            ("FontCache/" + fntBase + "_0.png", EmptyContent),
+            ("FontCache/" + fntBase + "-shadow.fnt", shadowFnt),
+            ("FontCache/Shadow.png", EmptyContent),
+        });
+        ObjectFinder.Self.GumProjectSave = project;
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.FontCache);
+
+        result.FontCacheFiles.ShouldContain("FontCache/Shadow.png");
+    }
+
+    [Fact]
+    public void Walk_with_FontCache_reports_nothing_missing_when_a_font_has_no_shadow_fnt()
+    {
+        ScreenSave screen = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithFontCache(screen, "Label", "Arial", 18);
+        GumProjectSave project = TestProjectBuilder.BuildProject(
+            screens: new[] { screen },
+            standards: new[] { TestProjectBuilder.BuildStandard("Text") });
+        string fntRelative = BmfcSave.GetFontCacheFileNameFor(
+            18, "Arial", outline: 0, useFontSmoothing: true, isItalic: false, isBold: false).Replace('\\', '/');
+        string fntBase = Path.GetFileNameWithoutExtension(fntRelative);
+        string root = CreateProjectRoot(new[]
+        {
+            (fntRelative, PrimaryFnt(fntBase)),
+            ("FontCache/" + fntBase + "_0.png", EmptyContent),
+        });
+        ObjectFinder.Self.GumProjectSave = project;
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.FontCache);
+
+        result.FontCacheFiles.ShouldNotContain(file => file.Contains("-shadow"));
+        result.MissingFiles.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Walk_with_ExternalFiles_includes_the_shadow_fnt_beside_a_CustomFontFile()
+    {
+        const string customFnt = "Fonts/normal.fnt";
+        const string customShadow = "Fonts/normal-shadow.fnt";
+        ScreenSave screen = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithCustomFont(screen, "Label", customFnt);
+        GumProjectSave project = TestProjectBuilder.BuildProject(
+            screens: new[] { screen },
+            standards: new[] { TestProjectBuilder.BuildStandard("Text") });
+        byte[] pagelessFnt = System.Text.Encoding.UTF8.GetBytes("info face=\"Arial\" size=8\ncommon lineHeight=8 base=6 pages=0\n");
+        string root = CreateProjectRoot(new[]
+        {
+            (customFnt, pagelessFnt),
+            (customShadow, pagelessFnt),
+        });
+        ObjectFinder.Self.GumProjectSave = project;
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.ExternalFiles);
+
+        result.ExternalFiles.ShouldContain(customShadow);
+    }
+
     [Fact]
     public void Walk_with_FontCache_resolves_partial_state_override_via_Standards_inheritance()
     {
@@ -234,6 +349,61 @@ public class GumProjectDependencyWalkerFontTests : IDisposable
         result.FontCacheFiles.ShouldBeEmpty();
         result.MissingFiles.ShouldBeEmpty();
     }
+
+    [Fact]
+    public void Walk_with_a_FontReferenceCache_filled_by_scoped_walks_matches_an_uncached_walk()
+    {
+        ScreenSave menu = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithFontCache(menu, "Label", "Fonts/Present.ttf", 18);
+        ScreenSave options = TestProjectBuilder.BuildScreen("Options");
+        TestProjectBuilder.AddTextInstanceWithFontCache(options, "Label", "Fonts/Missing.ttf", 18);
+        StandardElementSave textStandard = TestProjectBuilder.BuildStandard("Text");
+        textStandard.DefaultState.Variables.Add(new VariableSave { SetsValue = true, Name = "Font", Value = "Arial" });
+        GumProjectSave project = TestProjectBuilder.BuildProject(
+            screens: new[] { menu, options },
+            standards: new[] { textStandard });
+        string root = CreateProjectRoot(new[] { ("Fonts/Present.ttf", EmptyContent) });
+        ObjectFinder.Self.GumProjectSave = project;
+        FontReferenceCache cache = new FontReferenceCache();
+        GumProjectDependencyWalker cachedWalker = new GumProjectDependencyWalker { FontReferences = cache };
+        cachedWalker.Walk(project, root, GumBundleInclusion.ExternalFiles, menu);
+        cachedWalker.Walk(project, root, GumBundleInclusion.ExternalFiles, options);
+
+        WalkResult cached = cachedWalker.Walk(project, root, GumBundleInclusion.Core | GumBundleInclusion.ExternalFiles);
+
+        WalkResult uncached = new GumProjectDependencyWalker().Walk(
+            project, root, GumBundleInclusion.Core | GumBundleInclusion.ExternalFiles);
+        cached.ExternalFiles.ShouldBe(uncached.ExternalFiles);
+        cached.ExternalFiles.ShouldContain("Fonts/Present.ttf");
+        cached.MissingFiles.Select(warning => warning.ReferencedPath)
+            .ShouldBe(uncached.MissingFiles.Select(warning => warning.ReferencedPath));
+        cached.MissingFiles.ShouldContain(warning => warning.ReferencedPath == "Fonts/Missing.ttf");
+    }
+
+    // Translated text adds fonts that walks without a lookup never collect, so such a walk keeps to its own.
+    [Fact]
+    public void Walk_with_a_localization_lookup_leaves_the_FontReferenceCache_alone()
+    {
+        ScreenSave menu = TestProjectBuilder.BuildScreen("MainMenu");
+        TestProjectBuilder.AddTextInstanceWithFontCache(menu, "Label", "Fonts/Present.ttf", 18);
+        GumProjectSave project = TestProjectBuilder.BuildProject(screens: new[] { menu });
+        string root = CreateProjectRoot(new[] { ("Fonts/Present.ttf", EmptyContent) });
+        ObjectFinder.Self.GumProjectSave = project;
+        FontReferenceCache cache = new FontReferenceCache();
+        GumProjectDependencyWalker walker = new GumProjectDependencyWalker
+        {
+            FontReferences = cache,
+            FontTranslationsOf = _ => Array.Empty<string>()
+        };
+
+        WalkResult result = walker.Walk(project, root, GumBundleInclusion.ExternalFiles);
+
+        result.ExternalFiles.ShouldContain("Fonts/Present.ttf");
+        cache.CollectionCount.ShouldBe(0);
+    }
+
+    private static byte[] PrimaryFnt(string fntBase) => System.Text.Encoding.UTF8.GetBytes(
+        "info face=\"Arial\" size=18\ncommon lineHeight=18 base=14 pages=1\npage id=0 file=\"" + fntBase + "_0.png\"\n");
 
     private string CreateProjectRoot(IEnumerable<(string, byte[])> files)
     {

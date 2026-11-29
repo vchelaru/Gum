@@ -67,15 +67,106 @@ public class PolygonRuntime : InteractiveGue
         }
     }
 
+#if XNALIKE
+    // Issue #8598 - resolved once at construction like CircleRuntime's fill slot. Null without the
+    // MonoGameGumShapes package; then the outline is the contained object and nothing fills.
+    IFilledPolygonRenderable? _fill;
+
+    /// <summary>
+    /// The <c>LinePolygon</c> that draws the outline and holds the points used for hit testing. It is
+    /// the contained object unless the MonoGameGumShapes package supplies a fill, which then becomes
+    /// the contained object with this outline as its first child so the outline draws on top.
+    /// </summary>
+    public ContainedPolygonType OutlinePolygon => ContainedPolygon;
+
+    bool _isFilled;
+
+    /// <summary>
+    /// Whether the inside is painted with <see cref="FillColor"/>, under the outline. Defaults to
+    /// <c>false</c>. Drawing a fill requires the MonoGameGumShapes (Apos.Shapes) package; without it
+    /// only the outline draws.
+    /// </summary>
+    public bool IsFilled
+    {
+        get => _isFilled;
+        set
+        {
+            _isFilled = value;
+            PushFillColor();
+            NotifyPropertyChanged();
+        }
+    }
+
+    Color _fillColor = Color.White;
+
+    /// <summary>
+    /// Color of the inside while <see cref="IsFilled"/> is <c>true</c>. Defaults to opaque white, so
+    /// setting <see cref="IsFilled"/> alone shows a white fill. The outline keeps <see cref="Color"/>.
+    /// </summary>
+    public Color FillColor
+    {
+        get => _fillColor;
+        set
+        {
+            _fillColor = value;
+            PushFillColor();
+            NotifyPropertyChanged();
+        }
+    }
+
+    void PushFillColor()
+    {
+        if (_fill != null)
+        {
+            _fill.Color = _isFilled ? _fillColor : Color.Transparent;
+        }
+    }
+
+    void PushPointsToFill()
+    {
+        if (_fill == null)
+        {
+            return;
+        }
+        int count = ContainedPolygon.PointCount;
+        var points = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            points[i] = ContainedPolygon.PointAt(i);
+        }
+        _fill.SetPoints(points);
+    }
+#endif
+
 #if SKIA
     /// <summary>
     /// Routes <see cref="SkiaShapeRuntime"/>'s solid/gradient/stroke/dropshadow accessors
-    /// to the contained <see cref="Polygon"/>.
+    /// to the contained <see cref="Polygon"/>, which is the fill slot and holds the points.
     /// </summary>
     protected override RenderableShapeBase ContainedRenderable => ContainedPolygon;
 
-    // A polygon is an outline on every backend (MonoGame's LinePolygon draws only lines), so these
-    // override SkiaShapeRuntime's fill/stroke-agnostic slot with StrokeColor.
+    // The outline is SkiaShapeRuntime's stroke slot (#8598), so the fill draws under it as on MonoGame.
+    // It draws the fill's points: shared each frame, so every way of changing them reaches it.
+    void SyncStrokeShape()
+    {
+        if (StrokeRenderable is ContainedPolygonType stroke)
+        {
+            stroke.Points = ContainedPolygon.Points;
+            stroke.IsClosed = ContainedPolygon.IsClosed;
+            stroke.PointXUnits = ContainedPolygon.PointXUnits;
+            stroke.PointYUnits = ContainedPolygon.PointYUnits;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void PreRender()
+    {
+        base.PreRender();
+        SyncStrokeShape();
+    }
+
+    // A polygon's color is its outline on every backend, so these override SkiaShapeRuntime's
+    // fill/stroke-agnostic slot with StrokeColor.
 
     /// <summary>
     /// The red component of the polygon color (<see cref="SkiaShapeRuntime.StrokeColor"/>). Ranges from 0 to 255.
@@ -474,10 +565,26 @@ public class PolygonRuntime : InteractiveGue
     /// then deep-clones the renderable (via <see cref="System.ICloneable"/>) and stores it as
     /// the clone's contained object, so the cached field is the only stale link to drop.
     /// </remarks>
+    /// <remarks>
+    /// With a fill slot (XNA-likes with MonoGameGumShapes) the contained object is the fill, whose
+    /// copy has no children, so the clone gets a copy of this outline parented to its fill.
+    /// </remarks>
     public override GraphicalUiElement Clone()
     {
         var toReturn = (PolygonRuntime)base.Clone();
         toReturn.containedPolygon = null;
+#if XNALIKE
+        if (_fill != null)
+        {
+            var fill = (IFilledPolygonRenderable)toReturn.RenderableComponent!;
+            var outline = ContainedPolygon.Clone();
+            outline.Parent = (IRenderableIpso)fill;
+            toReturn._fill = fill;
+            toReturn.containedPolygon = outline;
+        }
+#elif SKIA
+        toReturn.ReplaceStrokeRenderableForClone(new ContainedPolygonType());
+#endif
         return toReturn;
     }
 
@@ -489,9 +596,14 @@ public class PolygonRuntime : InteractiveGue
             var polygon = new ContainedPolygonType();
             SetContainedObject(polygon);
             containedPolygon = polygon;
+            SetStrokeRenderable(new ContainedPolygonType());
+
+            // Same fill defaults as MonoGame and CircleRuntime: off, white once turned on.
+            FillColor = SKColors.White;
+            IsFilled = false;
 
             // Defaults match the pre-unification SkiaGum PolygonRuntime: white outline,
-            // 1 px screen-pixel stroke, IsFilled = false. Width / Height = 1 ensures the
+            // 1 px screen-pixel stroke. Width / Height = 1 ensures the
             // renderer's bounding rect is non-empty so the polygon actually draws even
             // before the user sets a size (the bounding rect is only used to translate
             // and Percentage-scale points; PixelsFromSmall points render at face value).
@@ -502,12 +614,29 @@ public class PolygonRuntime : InteractiveGue
             Height = 1;
 #else
             var polygon = new ContainedPolygonType(systemManagers ?? SystemManagers.Default);
+#if XNALIKE
+            // The fill, when there is one, is the contained object and the outline its first child:
+            // the renderer draws a parent before its children, so the outline stays on top.
+            _fill = RenderableRegistry.Create<IFilledPolygonRenderable>(this);
+            if (_fill is IRenderableIpso fillIpso)
+            {
+                SetContainedObject(_fill);
+                polygon.Parent = fillIpso;
+            }
+            else
+            {
+                _fill = null;
+                SetContainedObject(polygon);
+            }
+            PushFillColor();
+#else
             SetContainedObject(polygon);
+#endif
             containedPolygon = polygon;
 
             polygon.Color = ColorExtensions.White;
 
-            polygon.SetPoints(new Vector2[]
+            SetPoints(new Vector2[]
             {
                 new Vector2(0, 0),
                 new Vector2(0, 32),
@@ -531,10 +660,36 @@ public class PolygonRuntime : InteractiveGue
     /// <param name="index">The 0-based index, less than <see cref="PointCount"/>.</param>
     public Vector2 GetPointAt(int index) => ContainedPolygon.PointAt(index);
 
-    public void SetPoints(ICollection<Vector2> points) => ContainedPolygon.SetPoints(points);
-    public void InsertPointAt(Vector2 point, int index) => ContainedPolygon.InsertPointAt(point, index);
-    public void RemovePointAtIndex(int index) => ContainedPolygon.RemovePointAtIndex(index);
-    public void SetPointAt(Vector2 point, int index) => ContainedPolygon.SetPointAt(point, index);
+    public void SetPoints(ICollection<Vector2> points)
+    {
+        ContainedPolygon.SetPoints(points);
+        OnPointsChanged();
+    }
+
+    public void InsertPointAt(Vector2 point, int index)
+    {
+        ContainedPolygon.InsertPointAt(point, index);
+        OnPointsChanged();
+    }
+
+    public void RemovePointAtIndex(int index)
+    {
+        ContainedPolygon.RemovePointAtIndex(index);
+        OnPointsChanged();
+    }
+
+    public void SetPointAt(Vector2 point, int index)
+    {
+        ContainedPolygon.SetPointAt(point, index);
+        OnPointsChanged();
+    }
+
+    void OnPointsChanged()
+    {
+#if XNALIKE
+        PushPointsToFill();
+#endif
+    }
 
     public override bool IsPointInside(float worldX, float worldY) =>
         ContainedPolygon.IsPointInside(worldX, worldY);

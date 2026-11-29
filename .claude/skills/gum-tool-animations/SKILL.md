@@ -20,6 +20,7 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
   in either view. Tab is hidden until View ▸ View Animations.
 - VMs (in Gum.Presentation): `ElementAnimationsViewModel` → `AnimationViewModel` →
   `AnimatedKeyframeViewModel`; the business logic is `AnimationTabController`.
+- Rules the tab shares with `gumcli edit` live in `Gum.ProjectServices/Editing/` (`AnimationNameRules`, `AnimationKeyframeOrder`, `AnimationTopLevelNames`, `ElementAnimationFiles`); change them there, not in the VMs.
 
 ## Data model & serialization
 - Persisted as a **per-element `.ganx` sidecar**: `<ElementName>Animations.ganx` next to
@@ -43,6 +44,12 @@ non-FRB docs.
   `GumCommon/Runtime/AnimationController.cs` + `AnimationRuntime.cs` (undocumented elsewhere).
 - **AnimationChains** — `.achx`, sprite-sheet flipbook on Sprite/NineSlice; see
   [[gum-runtime-animation-chains]]. **Different concept, different file, different runtime.**
+
+## The editor canvas redraws every frame
+The canvas runs a continuous frame loop: a `DispatcherTimer` in
+`Tool/Gum.Avalonia/Canvas/AvaloniaGraphicsDeviceControl.cs` calls `WireframeCanvasCore.Activity`,
+which ticks `TimeManager` and `SpriteManager` each frame. Anything time-driven (.achx playback,
+state animation preview, an animated text effect) animates in the editor with no new redraw support.
 
 ## Landmines
 - **"Keyframe" is a union of 3 things.** `AnimatedKeyframeViewModel` is a state keyframe OR

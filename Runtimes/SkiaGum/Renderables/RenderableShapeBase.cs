@@ -859,6 +859,12 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// </summary>
     private protected SpriteAtlasBatch? AtlasBatch { get; private set; }
 
+    /// <summary>
+    /// The renderer's NineSlice batch while <see cref="Render"/> runs, null otherwise. NineSlices add to it; a draw that
+    /// does not go through it must flush it first.
+    /// </summary>
+    private protected NineSliceVertexBatch? VertexBatch { get; private set; }
+
     private void DrawBoundCounted(RenderableShapeBase shape, SKRect boundingRect, SKCanvas canvas)
     {
         RenderStateChangeStatistics? statistics = DrawStatistics;
@@ -886,6 +892,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         var canvas = systemManagers.Canvas;
         DrawStatistics = systemManagers.RenderStatisticsIfInitialized;
         AtlasBatch = systemManagers.ActiveSpriteBatch;
+        VertexBatch = systemManagers.ActiveNineSliceBatch;
         try
         {
             RenderToCanvas(canvas);
@@ -894,6 +901,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
         {
             DrawStatistics = null;
             AtlasBatch = null;
+            VertexBatch = null;
         }
 #endif
     }
@@ -948,6 +956,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
             {
                 // The layer's clip must not reach sprites queued before this shape.
                 AtlasBatch?.Flush();
+                VertexBatch?.Flush();
                 // See BlendsWholeBounds: draw the shape normally into a layer clipped to the bounds,
                 // then composite that layer with the blend. A fill slot draws its stroke slot into the
                 // same layer, so the pair blends as one shape (#6246).
@@ -1116,7 +1125,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// </summary>
     protected virtual bool DrawsBlurredShadow => false;
 
-    // The mask filter takes one sigma and ignores a gradient's per-stop alpha, so a gradient shape keeps the image filter. So does a Replace (Src) blend: the image filter replaces the whole shadow-and-shape bounds, which a blurred draw does not (it replaces only where it has coverage), so that output stays as it was. A rotated shape keeps it
+    // The mask filter takes one sigma and ignores a gradient's per-stop alpha, so a gradient whose stops differ in alpha keeps the image filter; stops that share one alpha give a uniform silhouette alpha, like a solid fill (#8192). So does a Replace (Src) blend: the image filter replaces the whole shadow-and-shape bounds, which a blurred draw does not (it replaces only where it has coverage), so that output stays as it was. A rotated shape keeps it
     // too: the image filter offsets the shadow in unrotated surface space, which the rotated canvas would not match. So does a shape
     // that crosses the edge of a clip (or lies outside it): rendered side by side, the two draws differ by up to 31 levels along
     // the cut rim. A shape inside its clips, whose blur may still cross
@@ -1125,7 +1134,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     {
         get
         {
-            if (!DrawsBlurredShadow || !HasDropshadow || UseGradient || Blend == Gum.RenderingLibrary.Blend.Replace || this.GetAbsoluteRotation() != 0 || _replacesPaintBelow || !IsInsideEveryClip())
+            if (!DrawsBlurredShadow || !HasDropshadow || (UseGradient && Alpha1 != Alpha2) || Blend == Gum.RenderingLibrary.Blend.Replace || this.GetAbsoluteRotation() != 0 || _replacesPaintBelow || !IsInsideEveryClip())
             {
                 return false;
             }
@@ -1192,8 +1201,10 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
             shadow.PathEffect = shapePaint.PathEffect;
         }
         // The image filter shadow takes its alpha from the shape's silhouette, so a translucent fill
-        // gives a proportionally fainter shadow.
-        byte alpha = (byte)Math.Round(DropshadowColor.Alpha * shapePaint.Color.Alpha / 255f);
+        // gives a proportionally fainter shadow. A gradient's paint is forced opaque, so its silhouette alpha
+        // is the stops' common alpha (UsesBlurredShadowDraw requires them equal).
+        int silhouetteAlpha = UseGradient ? Alpha1 : shapePaint.Color.Alpha;
+        byte alpha = (byte)Math.Round(DropshadowColor.Alpha * silhouetteAlpha / 255f);
         shadow.Color = DropshadowColor.WithAlpha(alpha);
         // The shadow blends like the shape. A whole-bounds blend is applied once to the layer around both draws.
         if (Blend.HasValue && !UsesBoundsLayer)
@@ -1260,10 +1271,19 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// single pass; otherwise Color is blended with <paramref name="tintBlendMode"/> (Modulate, or
     /// SrcIn for ColorTextureAlpha). The filter's tint is opaque because the paint's own alpha,
     /// which Skia applies to every image draw, already carries <see cref="Alpha"/>; an Alpha of 128
-    /// draws at half opacity, as on MonoGame.
+    /// draws at half opacity, as on MonoGame. Returns whether it set a filter; reading
+    /// <see cref="SKPaint.ColorFilter"/> back instead allocates a managed wrapper on every call.
     /// </summary>
-    protected void ApplyTextureTint(SKPaint paint, SKBlendMode tintBlendMode)
+    protected bool ApplyTextureTint(SKPaint paint, SKBlendMode tintBlendMode, bool skipOpaqueWhite = false)
     {
+        if (skipOpaqueWhite && ColorOperation != ColorOperation.Add && tintBlendMode == SKBlendMode.Modulate && Color.Alpha == 255
+            && Color.Red == 255 && Color.Green == 255 && Color.Blue == 255)
+        {
+            // Opaque Modulate by white is the identity, but Skia still runs a color filter for it (about 0.0008 ms per
+            // image draw). White is the default for every sprite and nine-slice.
+            return false;
+        }
+
         if (ColorOperation == ColorOperation.Add)
         {
             // The offset is added in unpremultiplied space and gets scaled by the pixel's own alpha
@@ -1283,6 +1303,7 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
             using SKColorFilter blendFilter = SKColorFilter.CreateBlendMode(Color.WithAlpha(255), tintBlendMode);
             paint.ColorFilter = blendFilter;
         }
+        return true;
     }
 
     /// <summary>

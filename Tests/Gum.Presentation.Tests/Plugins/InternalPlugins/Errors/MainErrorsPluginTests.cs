@@ -24,6 +24,7 @@ public class MainErrorsPluginTests : BaseTestClass
     private readonly Mock<IErrorChecker> _errorChecker = new();
     private readonly Mock<IProjectState> _projectState = new();
     private readonly Mock<ISelectedState> _selectedState = new();
+    private readonly Mock<Gum.Logic.FileWatch.IFileWatchManager> _fileWatchManager = new();
     private readonly IMessenger _messenger = new WeakReferenceMessenger();
     private readonly GumProjectSave _project;
     private readonly ScreenSave _screen;
@@ -33,6 +34,7 @@ public class MainErrorsPluginTests : BaseTestClass
 
     public MainErrorsPluginTests()
     {
+        _fileWatchManager.Setup(f => f.IsRelevantToProject(It.IsAny<ToolsUtilities.FilePath>())).Returns(true);
         _project = new GumProjectSave();
         _screen = new ScreenSave { Name = "MyScreen" };
         _project.Screens.Add(_screen);
@@ -56,7 +58,8 @@ public class MainErrorsPluginTests : BaseTestClass
             Mock.Of<IClipboardService>(),
             Mock.Of<IFileSystemRevealService>(),
             _projectState.Object,
-            dispatcher.Object)
+            dispatcher.Object,
+            _fileWatchManager.Object)
         {
             TabManager = tabManager.Object,
         };
@@ -85,6 +88,7 @@ public class MainErrorsPluginTests : BaseTestClass
     [InlineData("VariableRemovedFromCategory")]
     [InlineData("BehaviorReferencesChanged")]
     [InlineData("RequestErrorRefreshMessage")]
+    [InlineData("AfterUndo")]
     public void ANotificationTheTreeIndicatorReliesOn_ChecksTheElementOnce(string notification)
     {
         _selectedState.Setup(s => s.SelectedElement).Returns(_screen);
@@ -109,6 +113,9 @@ public class MainErrorsPluginTests : BaseTestClass
                 break;
             case "BehaviorReferencesChanged":
                 _plugin.CallBehaviorReferencesChanged(_screen);
+                break;
+            case "AfterUndo":
+                _plugin.CallAfterUndo();
                 break;
             case "RequestErrorRefreshMessage":
                 _messenger.Send(new RequestErrorRefreshMessage());
@@ -244,6 +251,25 @@ public class MainErrorsPluginTests : BaseTestClass
     }
 
     [Fact]
+    public void ReactToFileChanged_QueuesTheProjectPass_WhenTheFileIsRelevantToTheProject()
+    {
+        _plugin.CallReactToFileChanged(new ToolsUtilities.FilePath("C:/Proj/Textures/Hero.png"));
+
+        _posted.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void ReactToFileChanged_DoesNotQueueTheProjectPass_WhenNothingInTheProjectCanBeAffected()
+    {
+        // The tool writes gum_events.json itself; a pass for it walks the whole project for nothing.
+        _fileWatchManager.Setup(f => f.IsRelevantToProject(It.IsAny<ToolsUtilities.FilePath>())).Returns(false);
+
+        _plugin.CallReactToFileChanged(new ToolsUtilities.FilePath("C:/Proj/EventExport/gum_events.json"));
+
+        _posted.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void ProjectLoad_DropsThePreviousProjectsRows_BeforeItsPassRuns()
     {
         _errorChecker.Setup(c => c.GetProjectErrors(_project))
@@ -276,7 +302,8 @@ public class MainErrorsPluginTests : BaseTestClass
             .Returns(new ErrorResult[0]);
         ErrorChecker errorChecker = new ErrorChecker(headlessErrorChecker.Object, pluginManager.Object,
             new ErrorDocsRegistry(), Mock.Of<IFileSystemRevealService>(),
-            Mock.Of<Gum.Plugins.InternalPlugins.VariableGrid.IVariableReferenceConflictFixer>());
+            Mock.Of<Gum.Plugins.InternalPlugins.VariableGrid.IVariableReferenceConflictFixer>(),
+            Mock.Of<Gum.Plugins.Errors.IFileCaseMismatchFixer>());
         List<ErrorViewModel[]> elementChecks = new();
         errorChecker.ErrorsChecked += (_, errors) => elementChecks.Add(errors);
         AllErrorsViewModel viewModel = null!;
@@ -287,7 +314,7 @@ public class MainErrorsPluginTests : BaseTestClass
         IMessenger messenger = new WeakReferenceMessenger();
         MainErrorsPlugin plugin = new MainErrorsPlugin(errorChecker, messenger, _selectedState.Object,
             Mock.Of<IClipboardService>(), Mock.Of<IFileSystemRevealService>(), _projectState.Object,
-            Mock.Of<IDispatcher>())
+            Mock.Of<IDispatcher>(), _fileWatchManager.Object)
         {
             TabManager = tabManager.Object,
         };
@@ -302,5 +329,80 @@ public class MainErrorsPluginTests : BaseTestClass
         plugin.CallElementSelected(_screen);
         viewModel.Errors.ShouldBe(new[] { orphanRow });
         elementChecks.ShouldHaveSingleItem().ShouldBeEmpty();
+    }
+
+    // A fix that changes a stored file reference asks for the project rows too; every other request leaves
+    // them alone, since that pass walks the whole project.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void RequestErrorRefreshMessage_QueuesTheProjectPass_OnlyWhenItIncludesTheProject(bool includesProject, int expectedPasses)
+    {
+        List<Action> posted = new();
+        Mock<IDispatcher> dispatcher = new();
+        dispatcher.Setup(d => d.Post(It.IsAny<Action>())).Callback<Action>(posted.Add);
+        IMessenger messenger = new WeakReferenceMessenger();
+        MainErrorsPlugin plugin = new MainErrorsPlugin(_errorChecker.Object, messenger,
+            _selectedState.Object, Mock.Of<IClipboardService>(), Mock.Of<IFileSystemRevealService>(),
+            _projectState.Object, dispatcher.Object, _fileWatchManager.Object)
+        {
+            TabManager = Mock.Of<ITabManager>(),
+        };
+        plugin.StartUp();
+
+        messenger.Send(new RequestErrorRefreshMessage { IncludesProject = includesProject });
+
+        posted.Count.ShouldBe(expectedPasses);
+    }
+
+    // After a load the project pass waits for the project's fonts to be collected, so it doesn't spend
+    // the collection in one long block of its own.
+    [Fact]
+    public void ProjectLoad_QueuesTheProjectPassBehindTheFontCollection()
+    {
+        List<Action> afterWarmUp = new();
+        Mock<IProjectFontWarmUp> warmUp = new();
+        warmUp.Setup(w => w.PostAfterWarmUp(It.IsAny<Action>())).Callback<Action>(afterWarmUp.Add);
+        MainErrorsPlugin plugin = new MainErrorsPlugin(_errorChecker.Object, new WeakReferenceMessenger(),
+            _selectedState.Object, Mock.Of<IClipboardService>(), Mock.Of<IFileSystemRevealService>(),
+            _projectState.Object, Mock.Of<IDispatcher>(), _fileWatchManager.Object, warmUp.Object)
+        {
+            TabManager = Mock.Of<ITabManager>(),
+        };
+        plugin.StartUp();
+
+        plugin.CallProjectLoad(_project);
+        _errorChecker.Verify(c => c.GetProjectErrors(It.IsAny<GumProjectSave>()), Times.Never);
+        afterWarmUp.ShouldHaveSingleItem()();
+
+        _errorChecker.Verify(c => c.GetProjectErrors(_project), Times.Once);
+    }
+
+    // With a change version the project pass reads the project in slices and checks the disk elsewhere.
+    [Fact]
+    public void ProjectLoad_ChecksTheProjectInTheBackground_WhenGivenAChangeVersion()
+    {
+        // The worker thread posts its result too.
+        System.Collections.Concurrent.ConcurrentQueue<Action> posted = new();
+        Mock<IDispatcher> dispatcher = new();
+        dispatcher.Setup(d => d.Post(It.IsAny<Action>())).Callback<Action>(posted.Enqueue);
+        _errorChecker.Setup(c => c.BeginProjectErrors(_project))
+            .Returns(new HeadlessErrorChecker(new Mock<ITypeResolver>().Object).BeginProjectErrors(_project));
+        MainErrorsPlugin plugin = new MainErrorsPlugin(_errorChecker.Object, new WeakReferenceMessenger(),
+            _selectedState.Object, Mock.Of<IClipboardService>(), Mock.Of<IFileSystemRevealService>(),
+            _projectState.Object, dispatcher.Object, _fileWatchManager.Object, changeVersion: new ProjectChangeVersion())
+        {
+            TabManager = Mock.Of<ITabManager>(),
+        };
+        plugin.StartUp();
+
+        plugin.CallProjectLoad(_project);
+        while (posted.TryDequeue(out Action? next))
+        {
+            next();
+        }
+
+        _errorChecker.Verify(c => c.BeginProjectErrors(_project), Times.Once);
+        _errorChecker.Verify(c => c.GetProjectErrors(It.IsAny<GumProjectSave>()), Times.Never);
     }
 }

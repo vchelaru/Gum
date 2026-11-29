@@ -22,10 +22,10 @@ The rest of this page adds Gum to a game you already have.
 
 Gum has one package per graphics API. Add only one of them:
 
-| Graphics API | Gum package |
-| --- | --- |
-| OpenGL 3.3 | `Gum.Brutal.OGL` |
-| Vulkan 1.3 | `Gum.Brutal.Vulkan` |
+| Graphics API | Gum package         |
+| ------------ | ------------------- |
+| OpenGL 3.3   | `Gum.Brutal.OGL`    |
+| Vulkan 1.3   | `Gum.Brutal.Vulkan` |
 
 {% tabs %}
 {% tab title="OpenGL" %}
@@ -55,7 +55,7 @@ Or add through command line:
 dotnet add package Gum.Brutal.Vulkan --prerelease
 ```
 
-The Vulkan program in [Full Program](#full-program) uses `unsafe` blocks, so also allow them in your csproj:
+The Vulkan program in [Full Program](brutal.md#full-program) uses `unsafe` blocks, so also allow them in your csproj:
 
 ```xml
 <PropertyGroup>
@@ -65,7 +65,7 @@ The Vulkan program in [Full Program](#full-program) uses `unsafe` blocks, so als
 {% endtab %}
 {% endtabs %}
 
-Both packages read mouse, keyboard and gamepad input from your BRUTAL `GlfwWindow` and draw Gum to it, so you never write rendering code for Gum. They work on Windows, Linux and macOS (see [macOS](#macos)).
+Both packages read mouse, keyboard and gamepad input from your BRUTAL `GlfwWindow` and draw Gum to it, so you never write rendering code for Gum. They work on Windows, Linux and macOS (see [macOS](brutal.md#macos)).
 
 Do not reference both packages in one project. They declare the same `GumService` type.
 
@@ -95,7 +95,7 @@ Vulkan runs on MoltenVK. Install the Vulkan loader and MoltenVK:
 brew install molten-vk vulkan-loader
 ```
 
-Skia draws with Metal on macOS, so the instance must export the Metal device and queue, and the device must enable `VK_EXT_metal_objects`. [Full Program](#full-program) does not include this; the [Vulkan sample](https://github.com/vchelaru/Gum/tree/main/Samples/BrutalGum/BrutalGumSample) shows it. Retina displays need nothing extra, since Gum scales the cursor to the framebuffer.
+Skia draws with Metal on macOS, so the instance must export the Metal device and queue, and the device must enable `VK_EXT_metal_objects`. [Full Program](brutal.md#full-program) does not include this; the [Vulkan sample](../../../../../Samples/BrutalGum/BrutalGumSample/) shows it. To keep the UI's size on a Retina display, see [High-DPI Displays](brutal.md#high-dpi-displays).
 
 ## Adding Source (Optional)
 
@@ -118,7 +118,7 @@ Next, add it as a project reference in your game project. Your project might loo
 <ProjectReference Include="..\Gum\Runtimes\BrutalGum.OGL\BrutalGum.OGL.csproj" />
 ```
 
-To link an extra from [Optional Extras](#optional-extras), add its project instead of its package:
+To link an extra from [Optional Extras](brutal.md#optional-extras), add its project instead of its package:
 
 * ShadowDusk: \<Gum Root>/Runtimes/SkiaGum.ShadowDusk/SkiaGum.ShadowDusk.csproj
 * Expressions: \<Gum Root>/Runtimes/GumExpressions/GumExpressions.csproj
@@ -162,7 +162,7 @@ Gum never destroys the objects you pass. Destroy them after `GumUI.Uninitialize(
 {% endtab %}
 {% endtabs %}
 
-You can add controls as soon as `Initialize` returns. To load a Gum project too, see [Loading Your Gum Project](#loading-your-gum-project).
+You can add controls as soon as `Initialize` returns. To load a Gum project too, see [Loading Your Gum Project](brutal.md#loading-your-gum-project).
 
 ## Updating and Drawing Gum
 
@@ -179,7 +179,7 @@ GumUI.Draw();
 window.SwapBuffers();
 ```
 
-`Draw` composites Gum's frame over the window's default framebuffer, so call `SwapBuffers` after it. Skia leaves the OpenGL program, vertex array, buffers, viewport, scissor, blend and depth state as it used them, so set your own again if you draw after Gum.
+`Draw` composites Gum's frame over the window's default framebuffer (or [your own framebuffer](#drawing-into-your-own-framebuffer-opengl) when one is bound), so call `SwapBuffers` after it. Skia leaves the OpenGL program, vertex array, buffers, viewport, scissor, blend and depth state as it used them, so set your own again if you draw after Gum.
 {% endtab %}
 
 {% tab title="Vulkan" %}
@@ -197,9 +197,28 @@ GumUI.Draw();
 
 Gum's canvas is the window's framebuffer. When the window is resized, `Draw` follows the new size and lays out your controls for it. Mouse positions are scaled from window coordinates to framebuffer pixels, so high-DPI displays line up. Gum draws over whatever your game already drew to the framebuffer (OpenGL), so clear or draw your background before calling `Draw`.
 
+### High-DPI Displays
+
+Because the canvas is the framebuffer, Gum's UI looks smaller on a Retina Mac or on Windows at 150%. To keep it the same size, pass the window's `ContentScale` to [Expand To Window](../../../layout/resizing-the-game-window.md#high-dpi-displays), and again when the window moves to a display with another scale:
+
+```csharp
+// Class scope
+float displayScale;
+
+// Update
+if (window.ContentScale.X != displayScale)
+{
+    displayScale = window.ContentScale.X;
+    GumUI.EnableExpandToWindow(defaultZoom: displayScale);
+}
+GumUI.Update(gameTime);
+```
+
+If you [supply your own input](brutal.md#supplying-input-from-your-own-window), read the scale from your window instead, such as SDL's `SDL_GetWindowDisplayScale`.
+
 ### Using Your Own Renderer (Vulkan)
 
-If your game already has its own Vulkan renderer, turn presenting off and sample Gum's image yourself. Do this right after `Initialize`, before the first `Draw`. The surface passed to `Initialize` is then not used and may be `default`:
+If your game already has its own Vulkan renderer, turn presenting off and sample Gum's image yourself. Do this before or after `Initialize`, before the first `Draw`. The surface passed to `Initialize` is then not used and may be `default`:
 
 ```csharp
 GumUI.Initialize(window, instance, physicalDevice, device, queue, queueFamily, default);
@@ -216,7 +235,38 @@ Things to know:
 * Read `RenderTargetImage` again after every `Draw`. The image is replaced when the window size changes, and the old one is freed after the GPU finishes the last frame.
 * The image is plain UNORM and holds sRGB bytes. If your pass writes to an sRGB target without decoding the sampled value first, colors are encoded twice and look washed out.
 
-OpenGL has no equivalent switch. `Draw` writes the whole default framebuffer, so anything of yours must be drawn after it.
+### Drawing Into Your Own Framebuffer (OpenGL)
+
+Bind your own framebuffer before `Draw` and Gum draws into its color attachment instead of the window. Give the framebuffer the window's size and set the viewport to cover it, since Gum takes its drawing area from the viewport. With no framebuffer bound, `Draw` writes the window's default framebuffer.
+
+{% hint style="info" %}
+Drawing into your own OpenGL framebuffer is available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+### Sharing the Queue With Other Threads (Vulkan)
+
+Vulkan requires a queue to be used by one thread at a time. If another thread of your game also submits to the queue you passed to `Initialize` (a texture upload worker, for example), pass the lock that thread uses as `acquireQueueLock`. It is a function that takes the lock and returns an `IDisposable` that releases it:
+
+```csharp
+// Class scope
+readonly object _queueLock = new object();
+
+sealed class QueueLockRelease(object queueLock) : System.IDisposable
+{
+    public void Dispose() => System.Threading.Monitor.Exit(queueLock);
+}
+
+// Initialize
+var release = new QueueLockRelease(_queueLock);
+GumUI.Initialize(window, instance, physicalDevice, device, queue, queueFamily, surface,
+    acquireQueueLock: () =>
+    {
+        System.Threading.Monitor.Enter(_queueLock);
+        return release;
+    });
+```
+
+Your other threads take the same `_queueLock` around their own submits. Gum holds it while it draws a frame, around presenting, while it waits for the GPU after a window resize, and while it frees images (on a resize and in `Uninitialize`). Gum never takes it while it already holds it, so the lock does not need to be re-entrant. Do not hold the lock yourself while calling `Draw`, `Initialize` or `Uninitialize`, since Gum takes it inside them. Returning one cached `IDisposable`, as above, keeps `Draw` free of allocations. Leave `acquireQueueLock` out if only the thread that calls Gum uses the queue.
 
 ## Full Program
 
@@ -240,7 +290,6 @@ using GlfwWindow window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = 
 window.MakeContextCurrent();
 Glfw.SwapInterval(1);
 
-GumService GumUI = GumService.Default;
 GumUI.Initialize(window);
 GumUI.UseKeyboardDefaults();
 GumUI.UseGamepadDefaults();
@@ -262,6 +311,11 @@ while (!window.ShouldClose)
 }
 
 Glfw.Terminate();
+
+partial class Program
+{
+    static GumService GumUI => GumService.Default;
+}
 ```
 {% endtab %}
 
@@ -345,7 +399,6 @@ unsafe
 using Device deviceScope = device;
 Queue queue = device.GetQueue(queueFamily, 0);
 
-GumService GumUI = GumService.Default;
 GumUI.Initialize(window, instance, physicalDevice, device, queue, queueFamily, surface);
 GumUI.UseKeyboardDefaults();
 GumUI.UseGamepadDefaults();
@@ -369,6 +422,11 @@ device.WaitIdle();
 GumUI.Uninitialize();
 instance.DestroySurfaceKHR(surface, null);
 Glfw.Terminate();
+
+partial class Program
+{
+    static GumService GumUI => GumService.Default;
+}
 ```
 {% endtab %}
 {% endtabs %}
@@ -379,11 +437,11 @@ The button in the center of the window confirms Gum works. Delete it once you st
 
 Each extra is a separate package. Add the package, then add its line right after `GumUI.Initialize`.
 
-| Extra | Package | Line after `Initialize` |
-| --- | --- | --- |
-| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
-| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `GumUI.UseExpressions();` |
-| [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` (add with `--prerelease`) | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
+| Extra                                                                                                                           | Package                                                                            | Line after `Initialize`                    |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------ |
+| [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk`                                                         | `GumUI.UseShadowDusk();`                   |
+| [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references                               | `Gum.Expressions`                                                                  | `GumUI.UseExpressions();`                  |
+| [Themes](../../../styling/themes/): restyles Forms controls created in code                                                     | One package per theme, such as `Gum.Themes.DarkPro.Skia` (add with `--prerelease`) | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 
 {% hint style="info" %}
 The `.Skia` theme packages are available in December 2026, or now if building Gum from source.
@@ -420,6 +478,8 @@ Then copy the Gum project to the output folder by adding this to your `.csproj`:
 ```
 
 To create the Gum project and show its screens, see [Loading a Gum Project](../loading-a-gum-project-.gumx.md).
+
+To start building UI, continue with the [code-only Forms tutorial](../../tutorials/code-only-gum-forms-tutorial/).
 
 ## Supplying Input From Your Own Window
 

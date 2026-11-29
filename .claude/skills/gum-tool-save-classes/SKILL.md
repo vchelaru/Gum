@@ -1,6 +1,6 @@
 ---
 name: gum-tool-save-classes
-description: Gum save/load data model. Triggers: GumProjectSave, ScreenSave, ComponentSave, StandardElementSave, ElementSave, StateSave, VariableSave, InstanceSave, BehaviorSave, project file (de)serialization.
+description: Gum save/load data model. Triggers: GumProjectSave, ScreenSave, ComponentSave, StandardElementSave, ElementSave, StateSave, VariableSave, InstanceSave, BehaviorSave, project file (de)serialization, custom variables (IsCustomVariable), which variable names are valid, any API that sets or adds variables.
 ---
 
 # Gum Save/Load Data Model Reference
@@ -37,7 +37,7 @@ The Gum tool's core responsibility is editing and serializing save classes (the 
 
 `ElementSave` is the abstract base for `ScreenSave`, `ComponentSave`, and `StandardElementSave`. All three are structurally identical — they differ only in subfolder and file extension. Each element owns a list of `StateSave`, `StateSaveCategory`, `InstanceSave`, and `EventSave`.
 
-**A `ScreenSave` can never become an `InstanceSave` inside another element — only `ComponentSave`/`StandardElementSave` can.** Every instance-creation entry point (drag-drop, palette, tree-click add) must reuse `DragDropManager`'s existing rejection rather than re-deriving this rule; see `ValidateDrop`/`GetDropElementErrorMessage` in `Tools/Gum.Presentation/Managers/DragDropManager.cs`.
+**A `ScreenSave` can never become an `InstanceSave` inside another element — only `ComponentSave`/`StandardElementSave` can.** Every instance-creation entry point (drag-drop, palette, tree-click add) must reuse `InstanceAddRules` (`Tools/Gum.ProjectServices/Editing/`), which `AddInstanceLogic` and `gumcli edit` call, rather than re-deriving this rule.
 
 `StateSave` holds a list of `VariableSave` (and `VariableListSave`). A `VariableSave` stores a name/value pair. Variable names can be qualified with an instance name (e.g. `"MyButton.X"`) or unqualified for element-level values (e.g. `"Width"`).
 
@@ -57,6 +57,8 @@ The Gum tool's core responsibility is editing and serializing save classes (the 
 3. **Present with `SetsValue = true`** — the `VariableSave` actively sets its value. The edited icon shows in the tree view.
 
 When reverting a variable after failed validation, you must restore the exact previous state — not just the value. If the variable didn't exist before, remove it from the list. If it existed with `SetsValue = false`, restore that. If it had a value, restore the value. Getting this wrong causes spurious undo entries or broken exposed variables.
+
+**Which variable names are valid.** A variable is valid only when its type defines it: a variable of the root standard element (or Component/Screen), a custom variable (`VariableSave.IsCustomVariable`, made by the tool's Add Variable) or an exposed variable (`ExposedAsName`) along the base chain, or a category's selector. `IVariableDefinedByTypeLogic` (`Tools/Gum.ProjectServices/Editing/`) is the one check for this; `gumcli edit`'s `setVariable` runs it, and `HeadlessErrorChecker` does not. Setting a value never creates a variable, so an unknown name is a typo. Any API, command or op that writes variables keeps "set" (the name must already be defined) and "add" (creates a custom variable) as separate operations.
 
 **A base type change prunes (#7191):** `InheritanceLogic.HandleElementBaseType` / `HandleInstanceVariableBaseTypeSet` call `BaseTypeVariablePruner`, which removes, in every state, the variables, variable lists and `VariableReferences` lines (by left side) the new type does not define (`IVariableDefinedByTypeLogic`, the type half of the Variables tab's active test); custom variables and the object's own `Name`/`BaseType`/`Parent` are kept. A pruned exposed variable is cleaned like an un-exposed one (`InstanceOverrideRemover`), and undo restores it from the element snapshot. Projects saved by an earlier Gum can still hold such leftovers, which load, check and generate without any new message. Elements deriving from the changed element are not pruned.
 

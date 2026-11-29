@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Input;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Managers;
+using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services;
 using Gum.Services.Dialogs;
@@ -22,12 +23,6 @@ namespace OrphanCodeFilePlugin;
 /// </summary>
 public class OrphanCodeFileReporter
 {
-    /// <summary>
-    /// Error code for an orphaned code file, registered in the docs registry so the Errors tab can
-    /// link to the explanation of what orphans are and why the scan is best effort.
-    /// </summary>
-    public const string ErrorCode = "GUM0005";
-
     private readonly IOrphanCodeFileScanService _scanService;
     private readonly IFileCommands _fileCommands;
     private readonly IDialogService _dialogService;
@@ -70,6 +65,27 @@ public class OrphanCodeFileReporter
     public event Action? OrphansChanged;
 
     /// <summary>
+    /// Drops the rows and any running scan when <paramref name="project"/> is not the project they were
+    /// found for, since they would offer to delete that other project's files. Call it on the UI thread
+    /// as soon as a project loads, even when the scan for it waits.
+    /// </summary>
+    public void ForgetOtherProject(GumProjectSave? project)
+    {
+        if (project == _scannedProject)
+        {
+            return;
+        }
+        _scannedProject = project;
+        _currentScan?.Cancel();
+        _currentScan = null;
+        if (_orphans.Count > 0)
+        {
+            _orphans.Clear();
+            OrphansChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// Re-runs the scan and replaces <see cref="Orphans"/>. The list clears as soon as the refresh
     /// starts when <paramref name="project"/> is a different project (or none) from the last refresh.
     /// Call it on the UI thread: the project is read there, the disk walk runs on the thread pool, and
@@ -81,19 +97,12 @@ public class OrphanCodeFileReporter
     public async Task RefreshAsync(GumProjectSave? project, CodeOutputProjectSettings projectSettings,
         Action<OrphanCodeFileScanResult>? onApplied = null, CodeOutputProjectSettings? previousSettings = null)
     {
+        // Rows found for another project go now rather than when this scan's result arrives. A rescan
+        // of the same project keeps them.
+        ForgetOtherProject(project);
         _currentScan?.Cancel();
         CancellationTokenSource scan = new CancellationTokenSource();
         _currentScan = scan;
-
-        // Rows found for another project would offer to delete that project's files, so they go now
-        // rather than when this scan's result arrives. A rescan of the same project keeps them.
-        bool isDifferentProject = project != _scannedProject;
-        _scannedProject = project;
-        if (isDifferentProject && _orphans.Count > 0)
-        {
-            _orphans.Clear();
-            OrphansChanged?.Invoke();
-        }
 
         if (project == null)
         {
@@ -152,23 +161,27 @@ public class OrphanCodeFileReporter
     /// whose file has since vanished (deleted outside the tool) is left out, since the scan result
     /// is only a snapshot (#6167).
     /// </summary>
-    public IEnumerable<ErrorViewModel> CreateErrors() =>
-        _orphans.ToList().Where(orphan => orphan.FilePath.Exists()).Select(orphan =>
+    public IEnumerable<ErrorViewModel> CreateErrors()
+    {
+        List<OrphanCodeFile> existing = _orphans.ToList().Where(orphan => orphan.FilePath.Exists()).ToList();
+        List<ErrorResult> results = OrphanCodeFileErrors.Create(existing);
+        List<ErrorViewModel> errors = new List<ErrorViewModel>();
+        for (int i = 0; i < existing.Count; i++)
         {
+            OrphanCodeFile orphan = existing[i];
             Action? migrate = MigrateAction;
-            bool isMigratable = migrate != null && orphan.ElementName != null
-                && ObjectFinder.Self.GetElementSave(orphan.ElementName) != null;
-            return new ErrorViewModel
+            bool isMigratable = migrate != null && ((OrphanCodeFileDetails)results[i].Details!).ElementExists;
+            errors.Add(new ErrorViewModel
             {
-                Code = ErrorCode,
-                ElementName = orphan.ElementName ?? string.Empty,
-                Message = isMigratable
-                    ? $"{Capitalized(GetKindDescription(orphan.Kind))} left at an old path by a code settings change: {orphan.FilePath.FullPath}"
-                    : $"Orphaned {GetKindDescription(orphan.Kind)}, no matching element in the project: {orphan.FilePath.FullPath}",
+                Code = results[i].Code,
+                ElementName = results[i].ElementName,
+                Message = results[i].Message,
                 ActionName = isMigratable ? "Migrate Code Files" : "Delete File",
                 ActionCommand = isMigratable ? new RelayCommand(migrate!) : new RelayCommand(() => Resolve(orphan))
-            };
-        });
+            });
+        }
+        return errors;
+    }
 
     /// <summary>
     /// Moves an orphaned file to the Recycle Bin and drops it from <see cref="Orphans"/>. A generated
@@ -206,13 +219,4 @@ public class OrphanCodeFileReporter
         _orphans.Remove(orphan);
         OrphansChanged?.Invoke();
     }
-
-    private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text.Substring(1);
-
-    private static string GetKindDescription(OrphanCodeFileKind kind) => kind switch
-    {
-        OrphanCodeFileKind.Generated => "generated code file",
-        OrphanCodeFileKind.CustomCode => "custom code file",
-        _ => "element code settings file"
-    };
 }

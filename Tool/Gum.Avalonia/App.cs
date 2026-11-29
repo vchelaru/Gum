@@ -11,10 +11,12 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Avalonia.Accessibility;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Diagnostics;
+using Gum.Avalonia.Diagnostics.CrashReporting;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Shell.MacOS;
@@ -104,6 +106,7 @@ public sealed class App : Application
             IDisposable inputHooks = AppInputHooks.Install(_services.GetRequiredService<ICanvasRedrawScheduler>(),
                 _services.GetRequiredService<IOperatingSystemInfo>());
             MainWindow window = _services.GetRequiredService<MainWindow>();
+            _services.GetService<ICrashReportingConsent>()?.AddHelpMenuItem(_services.GetRequiredService<MenuModel>());
             // Agents and CI run this hundreds of times; don't take the user's focus.
             if (_options.ExitAfterSeconds != null)
             {
@@ -198,6 +201,8 @@ public sealed class App : Application
 
     private async Task<UnattendedStartupOutcome> RunStartupStepsAsync(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        // Before the startup sequence, which may open the New Project dialog, so the two never come back to back.
+        _services.GetService<ICrashReportingConsent>()?.PromptIfUnset(isUnattended: _options.ExitAfterSeconds != null);
         await new GumStartupSequence(_services, _services.GetRequiredService<AvaloniaHeadStartup>()).RunAsync();
         StartupTiming.Mark("InitializeGum complete");
         if (!ApplyStartupSelection() && _options.ExitAfterSeconds != null)
@@ -245,7 +250,9 @@ public sealed class App : Application
                 capture: _options.ScreenshotPath is { } path ? () => CaptureWindow(window, path) : null,
                 Console.Out,
                 Console.Error,
-                describeCanvas: () => messenger.Send(new EditorCanvasStateRequestMessage()).Response);
+                describeCanvas: () => messenger.Send(new EditorCanvasStateRequestMessage()).Response,
+                settle: () => UiSettle.SettleAsync(window),
+                hasShownNotice: () => _services.GetService<UnattendedDialogService>()?.HasShownNotice == true);
         }
         catch (Exception exception)
         {
@@ -359,11 +366,14 @@ public sealed class App : Application
 
     private static void CaptureWindow(Window window, string path)
     {
+        // Avalonia 12 draws the caption buttons in a layer of the window's host, above the window's own
+        // visual, so a render of the host is the one that shows them.
+        Visual root = window.GetVisualParent() ?? window;
         PixelSize pixelSize = new PixelSize(
-            (int)Math.Round(window.Bounds.Width * window.RenderScaling),
-            (int)Math.Round(window.Bounds.Height * window.RenderScaling));
+            (int)Math.Round(root.Bounds.Width * window.RenderScaling),
+            (int)Math.Round(root.Bounds.Height * window.RenderScaling));
         using RenderTargetBitmap bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * window.RenderScaling, 96 * window.RenderScaling));
-        bitmap.Render(window);
+        bitmap.Render(root);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         bitmap.Save(path);
     }

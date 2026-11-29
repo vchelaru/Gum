@@ -104,10 +104,6 @@ public class FormsThemesTemplateTests
         "FormsThemes/Meadow", "FormsThemes/Neon", "FormsThemes/Retro95"
     };
 
-    // The Standard template ships no FontCache; its text resolves through the runtime font creator.
-    public static IEnumerable<object[]> ThemeFolders =>
-        AllTemplateFolders.Where(folder => folder != "FormsTemplate").Select(folder => new object[] { folder });
-
     public static IEnumerable<object[]> TemplateFolders => AllTemplateFolders.Select(folder => new object[] { folder });
 
     public static IEnumerable<object[]> TemplateFoldersAndSubfolders =>
@@ -288,6 +284,27 @@ public class FormsThemesTemplateTests
             .ShouldBe(new[] { "Enabled", "Highlighted", "Selected", "Focused", "Disabled" }, ignoreOrder: true);
     }
 
+    // Every template offers the Standard template's text ladder in its Styles component, so a screen
+    // built against one theme's text styles keeps working in another (#8509). Theme extras (Icon, Body)
+    // come after the ladder. Emphasis and Strong are body variants, so only the other rungs must grow.
+    [Theory]
+    [MemberData(nameof(TemplateFolders))]
+    public void Styles_ShouldHaveTheFullTextStyleLadder(string templateFolder)
+    {
+        StandardElementsManager.Self.Initialize();
+        GumProjectSave project = LoadTemplate(templateFolder);
+        ComponentSave styles = project.Components.Single(c => c.Name == GetPrefix(templateFolder) + "Styles");
+
+        styles.Instances.Where(i => i.BaseType == "Text").Select(i => i.Name).Take(9)
+            .ShouldBe(new[] { "Tiny", "Small", "Normal", "Emphasis", "Strong", "H3", "H2", "H1", "Title" });
+
+        int[] growingSizes = new[] { "Tiny", "Small", "Normal", "H3", "H2", "H1", "Title" }
+            .Select(name => (int)styles.DefaultState!.GetValue(name + ".FontSize")!)
+            .ToArray();
+        growingSizes.Zip(growingSizes.Skip(1), (smaller, larger) => smaller < larger)
+            .ShouldAllBe(grows => grows, $"{templateFolder} sizes: {string.Join(", ", growingSizes)}");
+    }
+
     private static GumProjectSave LoadTemplate(string templateFolder) =>
         new ProjectLoader().Load(Path.Combine(GetTemplateDir(templateFolder), "GumProject.gumx")).Project!;
 
@@ -402,12 +419,12 @@ public class FormsThemesTemplateTests
         }
     }
 
-    // The release loads a template without a runtime font creator, so a font missing from FontCache
-    // silently falls back to the default font, and an icon glyph such as the ComboBox arrow draws as
-    // '?' (#7387). Every font an element uses has a cached .fnt, which was baked with the project's
-    // FontRanges (the glyph block the icons live in).
+    // A new project, and the release loading a template, have no runtime font creator, so a font
+    // missing from FontCache silently falls back to the default font, and an icon glyph such as the
+    // ComboBox arrow draws as '?' (#7387). Every font an element uses has a cached .fnt, which was
+    // baked with the project's FontRanges (the glyph block the icons live in).
     [Theory]
-    [MemberData(nameof(ThemeFolders))]
+    [MemberData(nameof(TemplateFolders))]
     public void FontCache_ShouldContainEveryFontTheTemplateUses(string templateFolder)
     {
         StandardElementsManager.Self.Initialize();

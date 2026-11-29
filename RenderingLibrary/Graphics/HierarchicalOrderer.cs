@@ -18,6 +18,69 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     /// <summary>Shared stateless instance.</summary>
     public static readonly HierarchicalOrderer Instance = new HierarchicalOrderer();
 
+    /// <summary>
+    /// True for a plain container: a bare <see cref="InvisibleRenderable"/> (or a
+    /// <c>GraphicalUiElement</c> wrapping one) that is not a render target, does not clip, and has
+    /// default alpha, blend and color operation. It draws nothing, so the orderers leave it out of
+    /// the draw list and walk only its children; submitting it would only cost a render-state check
+    /// and a batch-key check per container. A derived renderable may draw, so it is never skipped.
+    /// Also true for a renderable (or an element wrapping one) whose <c>IRenderable.RendersNothing</c>
+    /// is true this frame, such as a fully transparent shape.
+    /// </summary>
+    internal static bool DrawsNothing(IRenderableIpso renderable)
+    {
+        if (renderable.IsRenderTarget || renderable.ClipsChildren)
+        {
+            return false;
+        }
+
+        object? contained = renderable;
+        if (renderable is Gum.Wireframe.GraphicalUiElement element)
+        {
+            if (!RendersOnlyItsContainedObject(element))
+            {
+                return false;
+            }
+            contained = element.RenderableComponent;
+        }
+
+#if NET8_0_OR_GREATER
+        if (contained is IRenderable drawn && drawn.RendersNothing)
+        {
+            return true;
+        }
+#endif
+
+        if (renderable.Alpha != 255 || renderable.ColorOperation != ColorOperation.Modulate)
+        {
+            return false;
+        }
+        if (contained == null || contained.GetType() != typeof(InvisibleRenderable))
+        {
+            return false;
+        }
+
+        Gum.BlendState? blend = ((IRenderable)renderable).BlendState;
+        return blend == null || blend == Renderer.NormalBlendState;
+    }
+
+    // Per element type: whether its Render is GraphicalUiElement's own, which only renders the
+    // contained object. A subclass that overrides Render may draw, so its containers are emitted.
+    // Read on the render thread only.
+    private static readonly Dictionary<System.Type, bool> _rendersOnlyContainedByType = new();
+
+    private static bool RendersOnlyItsContainedObject(Gum.Wireframe.GraphicalUiElement element)
+    {
+        System.Type type = element.GetType();
+        if (!_rendersOnlyContainedByType.TryGetValue(type, out bool rendersOnlyContained))
+        {
+            System.Action<ISystemManagers> render = element.Render;
+            rendersOnlyContained = render.Method.DeclaringType == typeof(Gum.Wireframe.GraphicalUiElement);
+            _rendersOnlyContainedByType[type] = rendersOnlyContained;
+        }
+        return rendersOnlyContained;
+    }
+
     /// <inheritdoc/>
     public void BuildDrawList(Layer layer, List<DrawCommand> destination, Camera? camera = null)
     {
@@ -75,7 +138,10 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                 destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable));
             }
 
-            destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable));
+            if (!DrawsNothing(renderable))
+            {
+                destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable));
+            }
 
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
             {

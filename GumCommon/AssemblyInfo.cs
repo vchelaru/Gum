@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("MonoGameGum.TestsCommon")]
 [assembly: InternalsVisibleTo("RaylibGum.Tests")]
 [assembly: InternalsVisibleTo("SkiaGum.Tests")]
+[assembly: InternalsVisibleTo("SkiaGum.GpuTests")]
 [assembly: InternalsVisibleTo("Gum.Bundle.Tests")]
 [assembly: InternalsVisibleTo("Gum.Avalonia.Tests")]
 // Gum.Expressions shares the int-range guard (ElementSaveExtensions.IsInIntRange) with its CastTo.
@@ -50,3 +51,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("SilkNetGum")]
 [assembly: InternalsVisibleTo("StrideGum")]
 [assembly: InternalsVisibleTo("UnityGum")]
+
+// FlatRedBall's Glue GumPlugin (FRB1) source-links GumRuntime/BbCodeParser.cs,
+// which uses the internal BbCodeTextEffect.
+[assembly: InternalsVisibleTo("GumPlugin")]

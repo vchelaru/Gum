@@ -118,6 +118,48 @@ public class Renderer : IRenderer
     private Layer? _currentRenderLayer;
     internal Layer CurrentRenderLayer => _currentRenderLayer ?? _layers[0];
 
+    /// <summary>
+    /// The world rows the active scissor can show, widened by
+    /// <see cref="CameraScissorExtensions.OffscreenCullMarginInPixels"/> on each side, for a renderable that
+    /// draws only the parts of itself inside the clip (Text lines, #8503). False when nothing should be
+    /// skipped: no clip, culling turned off with <see cref="CameraScissorExtensions.CullOffscreenWhenClipped"/>,
+    /// a <see cref="SpriteRenderer.ForcedMatrix"/> (the scissor ignores it), a turned render-target bake, or a
+    /// camera mapping that does not keep world rows as screen rows.
+    /// </summary>
+    internal bool TryGetActiveClipWorldSpanY(out float worldTop, out float worldBottom)
+    {
+        worldTop = 0;
+        worldBottom = 0;
+        System.Drawing.Rectangle? scissor = spriteRenderer.CurrentScissorRectangle;
+        if (!CameraScissorExtensions.CullOffscreenWhenClipped
+            || scissor == null
+            || spriteRenderer.ForcedMatrix != null
+            || (_bakedContainer != null && _bakedContainer.IsRenderTargetTurned()))
+        {
+            return false;
+        }
+
+        // The same mapping GetScissorRectangleFor builds the scissor with.
+        WorldToScreenTransform worldToScreen = Camera.GetWorldToScreenTransform(CurrentRenderLayer);
+        worldToScreen.Transform(0, 0, out _, out float screenYAtZero);
+        worldToScreen.Transform(1, 0, out _, out float screenYAlongX);
+        worldToScreen.Transform(0, 1, out _, out float screenYAtOne);
+        float screenPerWorld = screenYAtOne - screenYAtZero;
+        if (screenYAlongX != screenYAtZero || screenPerWorld <= 0)
+        {
+            return false;
+        }
+#if FRB
+        // GetScissorRectangleForWorldBounds adds the client offset under FRB.
+        screenYAtZero += Camera.ClientTop;
+#endif
+
+        int margin = CameraScissorExtensions.OffscreenCullMarginInPixels;
+        worldTop = (scissor.Value.Top - margin - screenYAtZero) / screenPerWorld;
+        worldBottom = (scissor.Value.Bottom + margin - screenYAtZero) / screenPerWorld;
+        return true;
+    }
+
     Texture2D mSinglePixelTexture = null!;
     Texture2D mDottedLineTexture = null!;
 
@@ -1952,6 +1994,18 @@ public class Renderer : IRenderer
                 renderTargetEffect?.Parameters[ShaderParameterCollection.TexelSizeName]?.SetValue(
                     new Vector2(Camera.Zoom / renderTarget.Width, Camera.Zoom / renderTarget.Height));
             }
+            // A shader ShadowDusk converted from SkSL declares its host contract: the child's texel size and
+            // iResolution, the drawn size in canvas pixels. A user-set value of either wins.
+            if (effectOwner?.ShaderParameters?.TryGetValue(ShaderParameterCollection.SpriteTextureTexelSizeName, out _) != true)
+            {
+                renderTargetEffect?.Parameters[ShaderParameterCollection.SpriteTextureTexelSizeName]?.SetValue(
+                    new Vector2(Camera.Zoom / renderTarget.Width, Camera.Zoom / renderTarget.Height));
+            }
+            if (effectOwner?.ShaderParameters?.TryGetValue(ShaderParameterCollection.ResolutionName, out _) != true)
+            {
+                renderTargetEffect?.Parameters[ShaderParameterCollection.ResolutionName]?.SetValue(
+                    new Vector3(renderTargetRenderableSprite.Width, renderTargetRenderableSprite.Height, 1));
+            }
 
             spriteRenderer.BeginSpriteBatch(mRenderStateVariables, layer, BeginType.Begin, mCamera, renderable, effectOverride: renderTargetEffect);
             Sprite.Render(managers, spriteRenderer, renderTargetRenderableSprite, renderTarget, color, sourceRectangle, rotationInDegrees: rotation, objectCausingRendering: renderable);
@@ -2172,7 +2226,7 @@ public class Renderer : IRenderer
     // drawn opts out through IRenderable.SkipColorPremultiply (not available before .NET 8).
     internal static bool ShouldPremultiplyColor(object? renderable)
     {
-        if (UseCustomEffectRendering || NormalBlendState != BlendState.AlphaBlend)
+        if (UseCustomEffectRendering || !IsPremultipliedPipeline)
         {
             return false;
         }
@@ -2210,9 +2264,15 @@ public class Renderer : IRenderer
             return BlendState.AlphaBlend;
         }
 
-        if (blendState != null && NormalBlendState != BlendState.AlphaBlend && IsFieldEquivalent(blendState, BlendState.Additive))
+        if (blendState != null && !IsPremultipliedPipeline && IsFieldEquivalent(blendState, BlendState.Additive))
         {
             return BlendState.AdditivePremultiplied;
+        }
+
+        // #8263: same reason as Additive; the premultiplied target is subtracted once.
+        if (blendState != null && !IsPremultipliedPipeline && IsFieldEquivalent(blendState, BlendState.Subtract))
+        {
+            return BlendState.SubtractPremultiplied;
         }
 
         return null;
@@ -2225,7 +2285,7 @@ public class Renderer : IRenderer
     // blit read the default as a deliberately custom blend and drew the premultiplied target with
     // straight alpha, multiplying its color by alpha a second time (a 50% target came out at 25%).
     public static bool IsUnconfiguredRenderTargetCompositeBlend(BlendState? blendState) =>
-        blendState == Renderer.NormalBlendState
+        (blendState != null && IsFieldEquivalent(blendState, Renderer.NormalBlendState))
         || blendState == _bakeToRenderTargetBlendState
         || blendState == BlendState.NonPremultiplied;
 
@@ -2265,7 +2325,7 @@ public class Renderer : IRenderer
             return renderBlendState;
         }
 
-        if (Renderer.NormalBlendState == BlendState.AlphaBlend)
+        if (IsPremultipliedPipeline)
         {
             // Premultiplied pipeline (FRB): ToBlendState hands out the *Premultiplied mask states, and
             // SubtractAlphaPremultiplied already is a destination-out. ReplaceAlphaPremultiplied and
@@ -2285,7 +2345,7 @@ public class Renderer : IRenderer
             return renderBlendState;
         }
 
-        if (renderBlendState == Renderer.NormalBlendState)
+        if (IsFieldEquivalent(renderBlendState, Renderer.NormalBlendState))
         {
             return _bakeToRenderTargetBlendState;
         }
@@ -2308,17 +2368,13 @@ public class Renderer : IRenderer
         return renderBlendState;
     }
 
-    // A Sprite's Blend setter round-trips MinAlpha/SubtractAlpha through XNA's BlendState and back
-    // (Gum -> XNA -> Gum), and only the four core presets (Opaque/AlphaBlend/Additive/
-    // NonPremultiplied) survive that round-trip as the same static reference — they arrive here as
-    // field-identical but distinct instances. So detect them structurally instead of by reference.
+    // Blend states arrive here as field-identical but distinct instances (an XNA round trip, a
+    // hand-built copy, a custom NormalBlendState), so they are compared by value, never by reference.
     private static bool IsFieldEquivalent(BlendState blendState, BlendState preset) =>
-        blendState.ColorSourceBlend == preset.ColorSourceBlend
-        && blendState.ColorBlendFunction == preset.ColorBlendFunction
-        && blendState.ColorDestinationBlend == preset.ColorDestinationBlend
-        && blendState.AlphaSourceBlend == preset.AlphaSourceBlend
-        && blendState.AlphaBlendFunction == preset.AlphaBlendFunction
-        && blendState.AlphaDestinationBlend == preset.AlphaDestinationBlend;
+        Gum.RenderingLibrary.BlendExtensions.IsSameBlend(blendState, preset);
+
+    // A premultiplied pipeline (FRB, UsePremultipliedAlpha) is one whose Normal blend is AlphaBlend.
+    private static bool IsPremultipliedPipeline => IsFieldEquivalent(NormalBlendState, BlendState.AlphaBlend);
 
     /// <summary>
     /// True for ReplaceAlpha and MinAlpha, on either pipeline: the blends that rewrite the destination's
@@ -2333,7 +2389,7 @@ public class Renderer : IRenderer
 
         // Same split as AdjustBlendStateForRenderTargetBake: the premultiplied pipeline hands out the
         // *Premultiplied states, and ReplaceAlphaPremultiplied is field-identical to Opaque.
-        return NormalBlendState == BlendState.AlphaBlend
+        return IsPremultipliedPipeline
             ? IsFieldEquivalent(blendState, BlendState.ReplaceAlphaPremultiplied)
                 || IsFieldEquivalent(blendState, BlendState.MinAlphaPremultiplied)
             : IsFieldEquivalent(blendState, BlendState.ReplaceAlpha)
@@ -2342,6 +2398,17 @@ public class Renderer : IRenderer
 
     private void AdjustNonClipRenderStates(RenderStateVariables renderState, Layer layer, IRenderableIpso renderable, SystemManagers managers)
     {
+        // A renderable with its own batch (Apos.Shapes) begins that batch with its own blend, so
+        // its blend, color operation and wrap mean nothing to SpriteBatch, and restarting
+        // SpriteBatch for it costs an End and a Begin into the shape and another on the way back
+        // out. An empty key keeps the old behavior, since such a renderable may draw through
+        // SpriteBatch itself.
+        string batchKey = renderable.BatchKey;
+        if (!renderable.IsRenderTarget && batchKey.Length > 0 && batchKey != SpriteBatchRenderableBase.SpriteBatchKey)
+        {
+            return;
+        }
+
         BlendState renderBlendState = renderable.BlendState ?? Renderer.NormalBlendState;
         renderBlendState = AdjustBlendStateForRenderTargetBake(renderBlendState, UsesRenderTargetBakeBlendStates);
         bool wrap = renderable.Wrap;

@@ -61,6 +61,73 @@ public class RenderTargetShaderResolverTests
         bytecode.Length.ShouldBeGreaterThan(0);
     }
 
+    // #7955: a .sksl file is read by ShadowDusk's SkSL frontend; the text alone does not identify it.
+    [Fact]
+    public void Compile_SkslFile_ProducesOpenGlBytecode()
+    {
+        const string sksl = "uniform shader SpriteTexture;\nhalf4 main(float2 coord) { return SpriteTexture.eval(coord); }";
+
+        byte[] bytecode = RenderTargetShaderResolver.Compile(sksl, PlatformTarget.OpenGL, "Tint.sksl");
+
+        bytecode.Length.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void Compile_SkslWithFragCoord_ThrowsNamingSkFragCoord()
+    {
+        const string sksl = "half4 main(float2 coord) { return half4(sk_FragCoord.x); }";
+
+        string message = Should.Throw<InvalidOperationException>(
+            () => RenderTargetShaderResolver.Compile(sksl, PlatformTarget.OpenGL, "Bad.sksl")).Message;
+
+        message.ShouldContain("sk_FragCoord");
+        message.ShouldContain("SD0666");
+        message.ShouldContain("Bad.sksl(1,");
+        message.ShouldContain("uniform shader SpriteTexture");
+    }
+
+    // What the Output tab shows for a .sksl file that does not compile: the dispatcher's report around the
+    // compiler's own text, with no advice to check that the file exists. Uses the dispatcher's message builder
+    // directly, not the static PropertyAssignmentError event: earlier tests leave tool plugins subscribed to it,
+    // and their Output handler waits on a UI thread that no longer pumps (a hang on Linux CI).
+    [Fact]
+    public void SkslThatDoesNotCompile_IsReportedAsACompileFailure_WithTheCodeLineAndSupportedForm()
+    {
+        InvalidOperationException failure = Should.Throw<InvalidOperationException>(
+            () => RenderTargetShaderResolver.Compile("half4 main(float2 coord) { return half4(sk_FragCoord.x); }", PlatformTarget.OpenGL, "Bad.sksl"));
+
+        global::RenderingLibrary.Graphics.ShaderResolverRequirement.IsCompileFailure(failure).ShouldBeTrue();
+        string output = global::RenderingLibrary.Graphics.ShaderResolverRequirement.BuildCompileFailureMessage("Bad.sksl", "Box", failure);
+
+        output.ShouldStartWith("Could not compile the SourceShaderFile Bad.sksl on Container in Box:");
+        output.ShouldContain("SD0666");
+        output.ShouldContain("Bad.sksl(1,");
+        output.ShouldContain("uniform shader SpriteTexture");
+        output.ShouldNotContain("Check if the file exists");
+    }
+
+    // A file that cannot be read is still a missing file, whatever the extension.
+    [Fact]
+    public void AMissingShaderFile_IsNotReportedAsACompileFailure()
+    {
+        global::RenderingLibrary.Graphics.ShaderResolverRequirement.IsCompileFailure(new FileNotFoundException("x")).ShouldBeFalse();
+    }
+
+    // Order independence: nothing above may leave the static dispatcher state changed for the next test.
+    [Fact]
+    public void TheSkslTests_LeaveTheDispatcherStateAsTheyFoundIt()
+    {
+        Func<string, object?>? resolver = Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver;
+        Gum.Wireframe.MissingFileBehavior behavior = Gum.Wireframe.GraphicalUiElement.MissingFileBehavior;
+
+        Should.Throw<InvalidOperationException>(
+            () => RenderTargetShaderResolver.Compile("half4 main(float2 coord) { return half4(sk_FragCoord.x); }", PlatformTarget.OpenGL, "Bad.sksl"));
+
+        Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver.ShouldBe(resolver);
+        Gum.Wireframe.GraphicalUiElement.MissingFileBehavior.ShouldBe(behavior);
+    }
+
+
     // #7104: ShadowDusk tells Slang from .fx by the text, so a Slang shader compiles under any name.
     private const string GrayscaleSlang = """
         Texture2D SpriteTexture;
@@ -294,6 +361,93 @@ public class RenderTargetShaderResolverTests
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    // #8137: plain OpenGL output is MGFX v10, which KNI 4.3 reports as an older version; the head asks for the
+    // KNIFX version the KNI it loads takes.
+    [Fact]
+    public void KniOpenGlProfile_IsTheKnifxVersionTheReferencedKniLoads()
+    {
+        CapabilityProfile? profile = RenderTargetShaderResolver.KniOpenGlProfile();
+
+        profile.ShouldNotBeNull();
+        profile.GraphicsTarget.ShouldBe(PlatformTarget.OpenGL);
+        profile.KnifxVersion.ShouldBe((short)12);
+    }
+
+    // KNI 4.2 loads plain OpenGL silently and 4.1 and older cannot read KNIFX at all, so only 4.3 and later get it.
+    [Theory]
+    [InlineData("4.0.9001.0", false)]
+    [InlineData("4.1.9001.0", false)]
+    [InlineData("4.2.9001.0", false)]
+    [InlineData("4.3.9001.0", true)]
+    [InlineData("4.4.0.0", true)]
+    [InlineData("5.0.0.0", true)]
+    public void KniOpenGlProfile_OnlyForKni43AndLater(string version, bool expectsProfile)
+    {
+        (RenderTargetShaderResolver.KniOpenGlProfile(new Version(version)) != null).ShouldBe(expectsProfile);
+    }
+
+    [Fact]
+    public void KniOpenGlProfile_UnknownVersion_IsPlainOpenGl()
+    {
+        RenderTargetShaderResolver.KniOpenGlProfile(null).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Compile_WithTheKniProfile_WritesKnifxV12_InsteadOfMgfx()
+    {
+        byte[] knifx = RenderTargetShaderResolver.Compile(
+            GrayscaleFx, PlatformTarget.OpenGL, "Grayscale.fx", profile: RenderTargetShaderResolver.KniOpenGlProfile());
+        byte[] mgfx = RenderTargetShaderResolver.Compile(GrayscaleFx, PlatformTarget.OpenGL, "Grayscale.fx");
+
+        System.Text.Encoding.ASCII.GetString(knifx, 0, 4).ShouldBe("KNIF");
+        BitConverter.ToInt16(knifx, 4).ShouldBe((short)12);
+        System.Text.Encoding.ASCII.GetString(mgfx, 0, 4).ShouldNotBe("KNIF");
+    }
+
+    [Fact]
+    public void KniLoadsTheHeadsBytecode_WithoutTheOlderVersionMessage()
+    {
+        Assert.SkipUnless(
+            TestEnvironment.CanCreateDeviceInProcess("GUM_RUN_CANVAS_DEVICE_TESTS"),
+            "needs a display and a GL driver, and not macOS; set GUM_RUN_CANVAS_DEVICE_TESTS=1 to run on CI");
+
+        string defaultOutput = "";
+        string profileOutput = "";
+        DeviceTestThread.Run(() =>
+        {
+            using Gum.Avalonia.Canvas.GameRenderDeviceHost host = new Gum.Avalonia.Canvas.GameRenderDeviceHost();
+            byte[] mgfx = RenderTargetShaderResolver.Compile(GrayscaleFx, PlatformTarget.OpenGL, "Grayscale.fx");
+            byte[] knifx = RenderTargetShaderResolver.Compile(
+                GrayscaleFx, PlatformTarget.OpenGL, "Grayscale.fx", profile: RenderTargetShaderResolver.KniOpenGlProfile());
+
+            // The plain MGFX is the control: it proves the capture sees the message at all.
+            defaultOutput = CaptureConsole(() => new Microsoft.Xna.Framework.Graphics.Effect(host.GraphicsDevice, mgfx).Dispose());
+            profileOutput = CaptureConsole(() => new Microsoft.Xna.Framework.Graphics.Effect(host.GraphicsDevice, knifx).Dispose());
+        });
+
+        defaultOutput.ShouldContain("older version of KNI");
+        profileOutput.ShouldNotContain("older version");
+    }
+
+    private static string CaptureConsole(Action action)
+    {
+        TextWriter originalOut = Console.Out;
+        TextWriter originalError = Console.Error;
+        StringWriter captured = new StringWriter();
+        Console.SetOut(captured);
+        Console.SetError(captured);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+        return captured.ToString();
     }
 
     [Fact]

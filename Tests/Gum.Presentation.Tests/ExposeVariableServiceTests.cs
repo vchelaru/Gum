@@ -58,7 +58,8 @@ public class ExposeVariableServiceTests : BaseTestClass
             _dialogService.Object,
             _variableSaveLogic.Object,
             _pluginManager.Object,
-            new InstanceOverrideRemover(_undoManager.Object, _fileCommands.Object, _pluginManager.Object));
+            new InstanceOverrideRemover(_undoManager.Object, _fileCommands.Object, _pluginManager.Object, new Gum.ProjectServices.Editing.VariableOverrideRemover()),
+            new Gum.ProjectServices.Editing.ExposeVariableLogic());
     }
 
     private delegate void ShowChoiceCallback(Action<ChoiceDialogViewModel>? initializer, out ChoiceDialogViewModel viewModel);
@@ -251,6 +252,30 @@ public class ExposeVariableServiceTests : BaseTestClass
         variable.ExposedAsName.ShouldBe("MyExposedVisible");
         _dialogService.Verify(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
         _pluginManager.Verify(x => x.VariableDelete(It.IsAny<ElementSave>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void HandleUnexposeVariableClick_WhenVariableIsReferenced_NamesEachReferencingLine()
+    {
+        ComponentSave component = new ComponentSave { Name = "MyComponent" };
+        VariableSave variable = new VariableSave { Name = "MyInstance.Visible", ExposedAsName = "MyExposedVisible" };
+        VariableChangeResponse changes = new VariableChangeResponse();
+        changes.VariableReferenceChanges.Add(new VariableReferenceChange
+        {
+            Container = component,
+            LineIndex = 0,
+            VariableReferenceList = new VariableListSave<string> { Name = "SomeVariableReferences", Value = new List<string> { "SomeInstance.Visible = true" } }
+        });
+        _renameLogic
+            .Setup(x => x.GetChangesForRenamedVariable(component, variable.Name, "MyExposedVisible"))
+            .Returns(changes);
+
+        _service.HandleUnexposeVariableClick(variable, component);
+
+        _dialogService.Verify(x => x.ShowMessage(
+            "Cannot unexpose variable MyExposedVisible because it is referenced by:\n\n" +
+            "SomeInstance.Visible = true in SomeVariableReferences (MyComponent)\n",
+            It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
     }
 
     [Fact]
