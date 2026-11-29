@@ -164,7 +164,8 @@ public class NewProjectDialogServiceConsistencyTests : IDisposable
         viewModel.UseXmlFormat.ShouldBeFalse();
         viewModel.SourceLinkedChoice.ShouldBeFalse();
         viewModel.RunRestore.ShouldBeTrue();
-        viewModel.CommandLine.ShouldBe($"gumcli new \"{Path.Combine(_folder, "Game", "Game.gumj")}\"");
+        // The dialog ticks the demo screen by default; gumcli new leaves it out unless --demo is passed.
+        viewModel.CommandLine.ShouldBe($"gumcli new \"{Path.Combine(_folder, "Game", "Game.gumj")}\" --demo");
     }
 
     [Theory]

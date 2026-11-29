@@ -33,7 +33,11 @@ public interface IPlatformProjectScaffolder
     /// Whether the Gum package reference may resolve to a preview (prerelease) version: <c>Version="*-*"</c> instead of <c>Version="*"</c>,
     /// which does not resolve prereleases. Ignored with <paramref name="gumSourceDirectory"/>.
     /// </param>
+    /// <param name="includeDemoScreen">
+    /// Whether a Forms project keeps the template's demo screen (<c>DemoScreenGum</c>). Without it the host game shows no screen.
+    /// </param>
     PlatformProjectResult Create(
         string projectDirectory, HostPlatform platform, bool includeFormsTemplate, string? gumSourceDirectory = null,
-        string? themeDirectory = null, bool useXmlFormat = false, IReadOnlyList<string>? linkedAddOns = null, bool preview = false);
+        string? themeDirectory = null, bool useXmlFormat = false, IReadOnlyList<string>? linkedAddOns = null, bool preview = false,
+        bool includeDemoScreen = true);
 }

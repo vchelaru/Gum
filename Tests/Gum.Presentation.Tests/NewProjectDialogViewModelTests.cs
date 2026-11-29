@@ -142,17 +142,19 @@ public class NewProjectDialogViewModelTests
             vm.IsIncludeDemoScreenGum = true;
         });
 
-        viewModel.CommandLine.ShouldBe($"gumcli new \"{GumOnlyPath(extension: ".gumx")}\"");
+        viewModel.CommandLine.ShouldBe($"gumcli new \"{GumOnlyPath(extension: ".gumx")}\" --demo");
         viewModel.CommandLineNote.ShouldBe("The extension in the path picks the file format.");
     }
 
     [Fact]
-    public void CommandLineNote_SaysDemoScreenCannotBeLeftOut_WhenFormsAreOnAndTheDemoIsUnchecked()
+    public void CommandLine_AddsDemo_OnlyWhileTheDemoIsTicked()
     {
-        NewProjectDialogViewModel viewModel = Create(vm => vm.IsIncludeDemoScreenGum = false);
+        NewProjectDialogViewModel viewModel = Create(vm => vm.IsIncludeDemoScreenGum = true);
+        viewModel.CommandLine.ShouldEndWith(" --demo");
 
-        viewModel.CommandLineNote.ShouldBe("gumcli new has no option to leave out DemoScreenGum yet.");
-        viewModel.IsIncludeFormsControls = false;
+        viewModel.IsIncludeDemoScreenGum = false;
+
+        viewModel.CommandLine.ShouldNotContain("--demo");
         viewModel.CommandLineNote.ShouldBeEmpty();
     }
 

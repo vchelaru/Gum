@@ -1,7 +1,7 @@
 # new
 
 ```
-gumcli new [<path>] [--template <name>] [--theme <name>] [--platform <name>] [--source-linked] [--preview] [--no-restore] [--canvas <width>x<height>]
+gumcli new [<path>] [--template <name>] [--theme <name>] [--platform <name>] [--source-linked] [--preview] [--no-restore] [--canvas <width>x<height>] [--demo]
 ```
 
 Creates a new Gum project. The path is optional — when omitted, a `GumProject` subdirectory is created in the current directory.
@@ -20,9 +20,14 @@ The New Project dialog in the Gum tool shows the matching command under **Comman
 - `--preview`: With `--platform`, references the newest preview (prerelease) Gum NuGet packages instead of the stable ones. Preview packages may be unstable. Cannot be combined with `--source-linked`.
 - `--no-restore`: With `--platform`, skips the `dotnet restore` that otherwise runs after the project is created.
 - `--canvas`: Sets the project's canvas size in pixels, written as width `x` height, for example `256x224`. Without it, the project keeps the template's canvas size.
+- `--demo`: With the `forms` template, also adds the demo screen (`DemoScreenGum`), a sample screen that shows the Forms controls in use. Without it, the project has no screens, and a `--platform` game shows no screen.
 
 {% hint style="info" %}
 `--canvas` is available in December 2026, or now if building Gum from source.
+{% endhint %}
+
+{% hint style="info" %}
+`--demo` is available in December 2026, or now if building Gum from source. Before that, the `forms` template always added the demo screen.
 {% endhint %}
 
 ## Templates
@@ -34,8 +39,8 @@ Creates a project pre-populated with the full Forms UI control set:
 - All Forms behaviors (Button, CheckBox, ComboBox, ListBox, Slider, TextBox, etc.)
 - All Forms components and element variants
 - Standard elements and StandardGraphics assets
-- A demo screen (`DemoScreenGum`)
 - `UISpriteSheet.png`
+- A demo screen (`DemoScreenGum`), only with `--demo`
 
 ### `empty`
 
@@ -52,7 +57,7 @@ gumcli new MyGame --platform monogame
 dotnet run --project MyGame/MyGame.csproj
 ```
 
-The first command creates a MonoGame game that references Gum through NuGet, with a Gum project inside it. The second runs it, showing a window with a clickable button.
+The first command creates a MonoGame game that references Gum through NuGet, with a Gum project inside it. The second runs it, showing an empty window. Add `--demo` to the first command to show the demo screen instead.
 
 `gumcli new MyGame --platform monogame` creates the following files:
 
@@ -67,7 +72,7 @@ MyGame/
     ProjectCodeSettings.codsj
 ```
 
-`MyGame.slnx` is a solution file next to the project. `Game1.cs` initializes Gum, loads the Gum project, and adds a test button. KNI creates the same files. raylib and Stride have no `Game1.cs` because everything is in `Program.cs`. The Stride project uses Stride's Windows host package, so it runs only on Windows, and it renders with Skia on the GPU (Direct3D11 by default). The project targets `net10.0-windows7.0`, which Direct3D11 and Direct3D12 require; see [Skia Render Path](../code/getting-started/setup/adding-initializing-gum/stride.md#skia-render-path).
+`MyGame.slnx` is a solution file next to the project. `Game1.cs` initializes Gum and loads the Gum project. With `--demo`, it also shows the demo screen. KNI creates the same files. raylib and Stride have no `Game1.cs` because everything is in `Program.cs`. The Stride project uses Stride's Windows host package, so it runs only on Windows, and it renders with Skia on the GPU (Direct3D11 by default). The project targets `net10.0-windows7.0`, which Direct3D11 and Direct3D12 require; see [Skia Render Path](../code/getting-started/setup/adding-initializing-gum/stride.md#skia-render-path).
 
 The Silk.NET project runs on Windows, macOS, and Linux. It creates its window with SDL and draws through SkiaSharp on desktop OpenGL 3.3, so its NuGet packages bring every native library it needs and it does not use ANGLE. It requires a graphics driver that supports OpenGL 3.3. For the window and input setup in `Program.cs`, see [Silk.NET](../code/getting-started/setup/adding-initializing-gum/silk.net.md).
 
@@ -100,6 +105,7 @@ gumcli new
 gumcli new MyProject
 gumcli new path/to/MyProject.gumj
 gumcli new MyProject --template forms
+gumcli new MyProject --demo
 gumcli new MyProject -t empty
 gumcli new MyGame --platform monogame
 gumcli new MyGame -p kni

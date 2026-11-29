@@ -136,11 +136,11 @@ public class NewCommandTests : BaseTestClass
     }
 
     [Fact]
-    public void New_WithEditorTheme_ShouldWriteOnlyTheDemoScreen()
+    public void New_WithEditorThemeAndDemo_ShouldWriteOnlyTheDemoScreen()
     {
         string filePath = Path.Combine(TempDirectory, "Themed.gumx");
 
-        CliTestHelper result = CliTestHelper.Run("new", filePath, "--theme", "editor");
+        CliTestHelper result = CliTestHelper.Run("new", filePath, "--theme", "editor", "--demo");
 
         result.ExitCode.ShouldBe(0);
         Directory.GetFiles(Path.Combine(TempDirectory, "Screens"), "*", SearchOption.AllDirectories)
@@ -290,11 +290,11 @@ public class NewCommandTests : BaseTestClass
     }
 
     [Fact]
-    public void New_DefaultTemplate_ShouldWriteOnlyTheDemoScreen()
+    public void New_WithDemo_ShouldWriteOnlyTheDemoScreen()
     {
         string filePath = Path.Combine(TempDirectory, "FormsDefault.gumx");
 
-        CliTestHelper result = CliTestHelper.Run("new", filePath);
+        CliTestHelper result = CliTestHelper.Run("new", filePath, "--demo");
 
         result.ExitCode.ShouldBe(0);
         Directory.GetFiles(Path.Combine(TempDirectory, "Screens"), "*", SearchOption.AllDirectories)
@@ -303,11 +303,11 @@ public class NewCommandTests : BaseTestClass
     }
 
     [Fact]
-    public void New_WithPlatform_ShouldWriteOnlyTheDemoScreen()
+    public void New_WithPlatformAndDemo_ShouldWriteOnlyTheDemoScreen()
     {
         string projectDir = Path.Combine(TempDirectory, "MyGame");
 
-        CliTestHelper result = CliTestHelper.Run("new", projectDir, "--platform", "monogame", "--no-restore");
+        CliTestHelper result = CliTestHelper.Run("new", projectDir, "--platform", "monogame", "--no-restore", "--demo");
 
         result.ExitCode.ShouldBe(0, result.StandardError);
         Directory.GetFiles(Path.Combine(projectDir, "Content", "GumProject", "Screens"), "*", SearchOption.AllDirectories)
@@ -365,7 +365,7 @@ public class NewCommandTests : BaseTestClass
     public void New_WithPlatform_ShouldProduceProjectThatCodegenAcceptsAndChecksClean()
     {
         string projectDir = Path.Combine(TempDirectory, "MyGame");
-        CliTestHelper.Run("new", projectDir, "--platform", "monogame", "--no-restore");
+        CliTestHelper.Run("new", projectDir, "--platform", "monogame", "--no-restore", "--demo");
         string gumjPath = Path.Combine(projectDir, "Content", "GumProject", "GumProject.gumj");
 
         CliTestHelper checkResult = CliTestHelper.Run("check", gumjPath);
@@ -674,6 +674,61 @@ public class NewCommandTests : BaseTestClass
 
     #endregion
 
+    #region Demo screen
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Meadow")]
+    public void New_WithoutDemo_ShouldWriteNoDemoScreenAndCheckClean(string? theme)
+    {
+        string filePath = Path.Combine(TempDirectory, "NoDemo.gumx");
+        List<string> arguments = new List<string> { "new", filePath };
+        if (theme != null)
+        {
+            arguments.AddRange(new[] { "--theme", theme });
+        }
+
+        CliTestHelper result = CliTestHelper.Run(arguments.ToArray());
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        string screens = Path.Combine(TempDirectory, "Screens");
+        (Directory.Exists(screens) ? Directory.GetFiles(screens, "*", SearchOption.AllDirectories) : Array.Empty<string>()).ShouldBeEmpty();
+        Gum.DataTypes.GumProjectSave project = new ProjectLoader().Load(filePath).Project!;
+        project.ScreenReferences.ShouldBeEmpty();
+        File.Exists(Path.Combine(TempDirectory, "UISpriteSheet.png")).ShouldBeTrue();
+        CliTestHelper check = CliTestHelper.Run("check", filePath);
+        check.ExitCode.ShouldBe(0, check.StandardOutput + check.StandardError);
+    }
+
+    [Fact]
+    public void New_WithDemo_ShouldReferenceTheDemoScreen()
+    {
+        string filePath = Path.Combine(TempDirectory, "WithDemo.gumx");
+
+        CliTestHelper result = CliTestHelper.Run("new", filePath, "--demo");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        Gum.DataTypes.GumProjectSave project = new ProjectLoader().Load(filePath).Project!;
+        project.ScreenReferences.Select(reference => reference.Name).ShouldBe(new[] { "DemoScreenGum" });
+    }
+
+    [Fact]
+    public void New_WithPlatformWithoutDemo_ShouldWriteAGameThatNamesNoScreenAndCheckClean()
+    {
+        string projectDir = Path.Combine(TempDirectory, "MyGame");
+
+        CliTestHelper result = CliTestHelper.Run("new", projectDir, "--platform", "monogame", "--no-restore");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        string gumjPath = Path.Combine(projectDir, "Content", "GumProject", "GumProject.gumj");
+        Directory.GetFiles(Path.GetDirectoryName(gumjPath)!, "DemoScreenGum*", SearchOption.AllDirectories).ShouldBeEmpty();
+        File.ReadAllText(Path.Combine(projectDir, "Game1.cs")).ShouldNotContain("DemoScreenGum");
+        CliTestHelper check = CliTestHelper.Run("check", gumjPath);
+        check.ExitCode.ShouldBe(0, check.StandardOutput + check.StandardError);
+    }
+
+    #endregion
+
     [Theory]
     [InlineData("--template")]
     [InlineData("-t")]
@@ -683,6 +738,7 @@ public class NewCommandTests : BaseTestClass
     [InlineData("--no-restore")]
     [InlineData("--source-linked")]
     [InlineData("--preview")]
+    [InlineData("--demo")]
     public void New_HasEveryOptionTheDialogsCommandLineUses(string alias)
     {
         Command command = NewCommand.Create();
@@ -696,7 +752,7 @@ public class NewCommandTests : BaseTestClass
         string cliDir = Path.Combine(TempDirectory, "FromCli", "Parity_Game");
         string serviceDir = Path.Combine(TempDirectory, "FromService", "Parity_Game");
 
-        CliTestHelper result = CliTestHelper.Run("new", cliDir, "--platform", "kni", "--theme", "Bubblegum", "--no-restore");
+        CliTestHelper result = CliTestHelper.Run("new", cliDir, "--platform", "kni", "--theme", "Bubblegum", "--no-restore", "--demo");
         NewProjectService service = new NewProjectService(
             FormsThemeLocator.CreateDefault(AppContext.BaseDirectory, Directory.GetCurrentDirectory()),
             new NoRestore(), new[] { AppContext.BaseDirectory });

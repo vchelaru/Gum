@@ -1099,7 +1099,8 @@ public class NewProjectDialogViewModel : DialogViewModel
                 generatesCode ? GumProjectPath : null,
                 SourceLinked,
                 LinkedAddOnProjects(),
-                IsPreview)
+                IsPreview,
+                IsIncludeDemoScreenGum)
             : NewProjectCommandLine.Build(
                 path,
                 game ? PlatformName : null,
@@ -1107,7 +1108,8 @@ public class NewProjectDialogViewModel : DialogViewModel
                 IsIncludeFormsControls ? SelectedThemeName : null,
                 game && SourceLinked,
                 RunRestore,
-                IsPreview);
+                IsPreview,
+                IsIncludeDemoScreenGum);
 
         List<string> notes = new List<string>();
         if (chained)
@@ -1121,10 +1123,6 @@ public class NewProjectDialogViewModel : DialogViewModel
         if (game && (AddsRecommendedPackages || generatesCode))
         {
             notes.Add(NewProjectDialogText.DemoHostCommandNote);
-        }
-        if (IsIncludeFormsControls && !IsIncludeDemoScreenGum)
-        {
-            notes.Add(NewProjectDialogText.NoDemoCommandNote);
         }
         if (!game && UseXmlFormat)
         {

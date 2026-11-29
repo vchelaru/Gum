@@ -79,4 +79,10 @@ public class NewProjectRequest
     /// <see langword="null"/> to keep the template's. Both values are positive.
     /// </summary>
     public (int Width, int Height)? CanvasSize { get; init; }
+
+    /// <summary>
+    /// Whether a Forms project keeps the template's demo screen (<c>DemoScreenGum</c>). On by default; <c>gumcli new</c>
+    /// leaves it out unless <c>--demo</c> is passed.
+    /// </summary>
+    public bool IncludeDemoScreen { get; init; } = true;
 }

@@ -63,6 +63,17 @@ public class NewProjectCommandLineTests
         command.ShouldBe("gumcli new \"/p/Game\"" + expectedOptions);
     }
 
+    [Theory]
+    [InlineData(true, true, " --demo")]
+    [InlineData(true, false, "")]
+    [InlineData(false, true, " --template empty")]
+    public void Build_AddsDemoOnlyForAFormsProjectThatKeepsIt(bool includeForms, bool includeDemo, string expectedOptions)
+    {
+        string command = NewProjectCommandLine.Build("/p/Game", platform: null, includeForms, theme: null, sourceLinked: false, restore: true, includeDemo: includeDemo);
+
+        command.ShouldBe("gumcli new \"/p/Game\"" + expectedOptions);
+    }
+
     [Fact]
     public void GetPath_ForAGumOnlyProject_IsTheProjectFileInsideAFolderOfTheSameName()
     {

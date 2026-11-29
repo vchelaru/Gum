@@ -27,7 +27,8 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
     /// <inheritdoc/>
     public PlatformProjectResult Create(
         string projectDirectory, HostPlatform platform, bool includeFormsTemplate, string? gumSourceDirectory = null,
-        string? themeDirectory = null, bool useXmlFormat = false, IReadOnlyList<string>? linkedAddOns = null, bool preview = false)
+        string? themeDirectory = null, bool useXmlFormat = false, IReadOnlyList<string>? linkedAddOns = null, bool preview = false,
+        bool includeDemoScreen = true)
     {
         string fullDirectory = GetFullDirectory(projectDirectory);
         string projectName = Path.GetFileName(fullDirectory);
@@ -74,7 +75,7 @@ public class PlatformProjectScaffolder : IPlatformProjectScaffolder
         string rootNamespace = NameRules.ToCSharpIdentifier(projectName);
         WriteHostFiles(fullDirectory, csprojPath, projectName, platform, gumReference, Path.GetFileName(gumProjectPath), linkedProjects);
 
-        GumProjectTemplateWriter.Write(gumProjectPath, includeFormsTemplate, themeDirectory);
+        GumProjectTemplateWriter.Write(gumProjectPath, includeFormsTemplate, themeDirectory, includeDemoScreen);
 
         CodeOutputProjectSettings settings = WriteCodeGenerationSettings(gumProjectPath, csprojPath);
 

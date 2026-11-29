@@ -23,7 +23,9 @@ public static class NewProjectCommandLine
     /// <param name="sourceLinked">Adds <c>--source-linked</c>; only with a platform.</param>
     /// <param name="restore">False adds <c>--no-restore</c>; only with a platform.</param>
     /// <param name="preview">Adds <c>--preview</c> (the preview Gum packages); only with a platform, and never together with <paramref name="sourceLinked"/>.</param>
-    public static string Build(string path, string? platform, bool includeForms, string? theme, bool sourceLinked, bool restore, bool preview = false)
+    /// <param name="includeDemo">Adds <c>--demo</c> (the demo screen) when Forms are included.</param>
+    public static string Build(string path, string? platform, bool includeForms, string? theme, bool sourceLinked, bool restore, bool preview = false,
+        bool includeDemo = false)
     {
         string command = $"gumcli new \"{path}\"";
         if (platform != null)
@@ -50,6 +52,10 @@ public static class NewProjectCommandLine
         {
             command += " --no-restore";
         }
+        if (includeForms && includeDemo)
+        {
+            command += " --demo";
+        }
         return command;
     }
 
@@ -65,19 +71,21 @@ public static class NewProjectCommandLine
     /// <param name="linkedProjects">Full paths of the Gum checkout's add-on projects of a source-linked project, each added with <c>dotnet add reference</c> instead of a package.</param>
     /// <param name="preview">Adds <c>--preview</c> to the new step and <c>--prerelease</c> to each <c>dotnet add package</c>.</param>
     /// <param name="gumProjectPath">The Gum project file; when set, the last step is <c>gumcli codegen "&lt;gumj&gt;"</c> (every screen and component), after the restore (the generator reads the restored runtime package). Null adds none.</param>
+    /// <param name="includeDemo">Adds <c>--demo</c> to the new step when Forms are included.</param>
     public static string BuildChained(
         string path, string platform, bool includeForms, string? theme, bool restore, IReadOnlyList<string> packages, string csprojPath,
-        string? gumProjectPath = null, bool sourceLinked = false, IReadOnlyList<string>? linkedProjects = null, bool preview = false)
+        string? gumProjectPath = null, bool sourceLinked = false, IReadOnlyList<string>? linkedProjects = null, bool preview = false,
+        bool includeDemo = false)
     {
         string codegen = gumProjectPath == null ? string.Empty : $" && gumcli codegen \"{gumProjectPath}\"";
         linkedProjects ??= new string[0];
 
         if (packages.Count == 0 && linkedProjects.Count == 0)
         {
-            return Build(path, platform, includeForms, theme, sourceLinked, restore, preview) + codegen;
+            return Build(path, platform, includeForms, theme, sourceLinked, restore, preview, includeDemo) + codegen;
         }
 
-        string command = Build(path, platform, includeForms, theme, sourceLinked, restore: false, preview);
+        string command = Build(path, platform, includeForms, theme, sourceLinked, restore: false, preview, includeDemo);
         foreach (string package in packages)
         {
             command += $" && dotnet add \"{csprojPath}\" package {package} --no-restore" + (preview && !sourceLinked ? " --prerelease" : "");
