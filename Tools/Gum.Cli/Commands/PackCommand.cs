@@ -236,6 +236,7 @@ public static class PackCommand
             uncompressedBytes += bytes.Length;
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(resolvedOutputPath)!);
         using (FileStream output = File.Create(resolvedOutputPath))
         {
             GumBundleWriter.Write(output, entries);

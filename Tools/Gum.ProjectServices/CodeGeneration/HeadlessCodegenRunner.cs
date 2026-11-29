@@ -162,7 +162,8 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         var localizationService = new Gum.Localization.LocalizationService();
         IHeadlessLocalizationLoader localizationLoader = new HeadlessLocalizationLoader(logger);
         localizationLoader.LoadLocalizationFiles(project, projectDirectory!, localizationService);
-        var syntaxVersionDetectionService = new SyntaxVersionDetectionService(logger);
+        // Detection runs once per generated element, so its fallback warning would repeat per element.
+        var syntaxVersionDetectionService = new SyntaxVersionDetectionService(new DistinctMessageCodeGenLogger(logger));
 
         // Warning only: a stale tool still generates, just for an older runtime than the project uses.
         if (_toolVersion != null)
@@ -404,5 +405,33 @@ public class TextWriterCodeGenLogger : ICodeGenLogger
     {
         ErrorCount++;
         _error.WriteLine(message);
+    }
+}
+
+/// <summary>Forwards each distinct message to another logger only the first time it is printed.</summary>
+internal class DistinctMessageCodeGenLogger : ICodeGenLogger
+{
+    private readonly ICodeGenLogger _inner;
+    private readonly HashSet<string> _printed = new();
+
+    public DistinctMessageCodeGenLogger(ICodeGenLogger inner)
+    {
+        _inner = inner;
+    }
+
+    public void PrintOutput(string message)
+    {
+        if (_printed.Add(message))
+        {
+            _inner.PrintOutput(message);
+        }
+    }
+
+    public void PrintError(string message)
+    {
+        if (_printed.Add(message))
+        {
+            _inner.PrintError(message);
+        }
     }
 }

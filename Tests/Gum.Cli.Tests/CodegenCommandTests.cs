@@ -122,6 +122,20 @@ public class CodegenCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Codegen_WhenSyntaxVersionFallsBack_PrintsTheFallbackOncePerRun()
+    {
+        string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");
+        new FormsTemplateCreator().Create(gumxPath);
+        File.WriteAllText(Path.Combine(TempDirectory, "MyGame.csproj"),
+            "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>");
+
+        CliTestHelper result = CliTestHelper.Run("codegen", gumxPath);
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.Split('\n').Count(line => line.Contains("Falling back")).ShouldBe(1);
+    }
+
+    [Fact]
     public void Codegen_WhenNoCodsjAndCsprojFound_PrintsAutoConfigMessage()
     {
         string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");

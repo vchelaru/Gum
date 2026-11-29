@@ -46,6 +46,17 @@ Generated code for 11 element(s).
 - When `--element` is specified, `codegen` also auto-generates code for any referenced elements whose code files do not yet exist.
 - Errors go to stderr; the summary line goes to stdout.
 
+## Public or Internal Classes
+
+Generated classes have no access modifier, so C# makes them `internal`. Gum has no setting for this, in the tool or in `codegen`. To make a class `public`, add the modifier to its custom code file, which `codegen` creates once and never overwrites:
+
+```csharp
+// ScoreComponent.cs, the custom code file
+public partial class ScoreComponent
+```
+
+C# applies one partial's modifier to the whole class.
+
 ## Pruning Orphaned Files
 
 `--prune` runs after generation and removes generated code files that no longer have a matching element, so a deleted or renamed element does not leave a stale `.cs` file compiling into the game forever.
