@@ -138,6 +138,27 @@ public class StandardDefaultStateValuesTests : BaseTestClass
         nineSlice.AnimationLogic.Animate.ShouldBeTrue();
     }
 
+    public static IEnumerable<object[]> SpriteAndNineSliceVariables() => new (string, string, Func<GraphicalUiElement>)[]
+    {
+        ("Sprite", "FlipVertical", () => new SpriteRuntime()),
+        ("Sprite", "ColorOperation", () => new SpriteRuntime()),
+        ("NineSlice", "Animate", () => new NineSliceRuntime()),
+        ("NineSlice", "ColorOperation", () => new NineSliceRuntime()),
+    }.Select(item => new object[] { item.Item1, item.Item2, item.Item3 });
+
+    // A value that does not convert is skipped, as the reflection fallback skipped it.
+    [Theory]
+    [MemberData(nameof(SpriteAndNineSliceVariables))]
+    public void SetProperty_ValueThatDoesNotConvert_IsSkipped(string standardName, string variableName, Func<GraphicalUiElement> create)
+    {
+        GraphicalUiElement runtime = create();
+        object? before = runtime.GetType().GetProperty(variableName)!.GetValue(runtime);
+
+        Should.NotThrow(() => runtime.SetProperty(variableName, "abc"), $"{standardName}.{variableName}");
+
+        runtime.GetType().GetProperty(variableName)!.GetValue(runtime).ShouldBe(before);
+    }
+
     [Fact]
     public void SetProperty_NineSliceAnimate_RaisesPropertyChanged()
     {

@@ -1616,6 +1616,21 @@ public partial class CustomSetPropertyOnRenderable
         return false;
     }
 
+    // Converts as the reflection fallback did; false for a value it could not convert, which it skipped.
+    private static bool TryConvert<T>(object value, Func<object, T> convert, out T result)
+    {
+        try
+        {
+            result = convert(value);
+            return true;
+        }
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+        {
+            result = default!;
+            return false;
+        }
+    }
+
     private static bool TrySetPropertyOnNineSlice(NineSlice asNineSlice, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
         var nineSliceRuntime = graphicalUiElement as NineSliceRuntime;
@@ -1678,8 +1693,12 @@ public partial class CustomSetPropertyOnRenderable
                 break;
             // Reflection reached these only through the runtime or the renderable (#8615). Through the runtime
             // when there is one, so its PropertyChanged fires.
+            // A value that does not convert falls through and is skipped, as reflection skipped it.
             case nameof(NineSliceRuntime.Animate):
-                bool animate = System.Convert.ToBoolean(value);
+                if (!TryConvert(value, System.Convert.ToBoolean, out bool animate))
+                {
+                    break;
+                }
                 if (nineSliceRuntime != null)
                 {
                     nineSliceRuntime.Animate = animate;
@@ -1690,7 +1709,10 @@ public partial class CustomSetPropertyOnRenderable
                 }
                 return true;
             case nameof(NineSliceRuntime.ColorOperation):
-                ColorOperation nineSliceColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value);
+                if (!TryConvert(value, GraphicalUiElement.ToEnum<ColorOperation>, out ColorOperation nineSliceColorOperation))
+                {
+                    break;
+                }
                 if (nineSliceRuntime != null)
                 {
                     nineSliceRuntime.ColorOperation = nineSliceColorOperation;
@@ -1912,8 +1934,12 @@ public partial class CustomSetPropertyOnRenderable
                 break;
             // Reflection used to write these to the renderable (#8615). Through the runtime when there is one,
             // so its PropertyChanged fires.
+            // A value that does not convert falls through and is skipped, as reflection skipped it.
             case nameof(SpriteRuntime.FlipVertical):
-                bool flipVertical = System.Convert.ToBoolean(value);
+                if (!TryConvert(value, System.Convert.ToBoolean, out bool flipVertical))
+                {
+                    break;
+                }
                 if (spriteRuntime != null)
                 {
                     spriteRuntime.FlipVertical = flipVertical;
@@ -1924,7 +1950,10 @@ public partial class CustomSetPropertyOnRenderable
                 }
                 return true;
             case nameof(SpriteRuntime.ColorOperation):
-                ColorOperation spriteColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value);
+                if (!TryConvert(value, GraphicalUiElement.ToEnum<ColorOperation>, out ColorOperation spriteColorOperation))
+                {
+                    break;
+                }
                 if (spriteRuntime != null)
                 {
                     spriteRuntime.ColorOperation = spriteColorOperation;
