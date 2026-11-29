@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.DataTypes.Serialization.Json;
 using Gum.DataTypes.Variables;
 using Gum.Localization;
 using Gum.Managers;
@@ -149,5 +150,104 @@ public class CodeGeneratorStandardElementsFallbackTests : BaseTestClass
         darkGrayState.Variables.Single(item => item.Name == "Red").Value.ShouldBe(64);
         darkGrayState.Variables.Single(item => item.Name == "Green").Value.ShouldBe(64);
         darkGrayState.Variables.Single(item => item.Name == "Blue").Value.ShouldBe(64);
+    }
+
+    [Fact]
+    public void GenerateStandardElementsFallbackCode_JsonProject_EmbedsJsonReadByJsonSerializer()
+    {
+        GumProjectSave project = Project;
+        project.FullFileName = "C:/MyGame/Content/GumProject.gumj";
+        AddNineSliceWithColorCategory(project);
+
+        string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
+            project,
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "5" });
+
+        code.ShouldNotBeNull();
+        code.ShouldContain("GumJsonFileSerializer.DeserializeElement<StandardElementSave>(");
+        code.ShouldContain("ObjectFinder.Self.RegisterFallbackStandardElements(");
+        code.ShouldNotContain("XmlSerializer");
+        code.ShouldNotContain("System.Xml");
+    }
+
+    [Fact]
+    public void GenerateStandardElementsFallbackCode_JsonProject_EmbeddedJsonDeserializesBackToEquivalentStandardElement()
+    {
+        GumProjectSave project = Project;
+        project.FullFileName = "C:/MyGame/Content/GumProject.gumj";
+        AddNineSliceWithColorCategory(project);
+
+        string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
+            project,
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "5" });
+
+        code.ShouldNotBeNull();
+
+        // Each standard is embedded as one verbatim string literal; read every literal back the
+        // way the generated method does.
+        List<StandardElementSave> standards = new List<StandardElementSave>();
+        int searchFrom = 0;
+        while (true)
+        {
+            int start = code!.IndexOf("@\"", searchFrom);
+            if (start < 0)
+            {
+                break;
+            }
+            start += 2;
+            int end = start;
+            while (true)
+            {
+                end = code.IndexOf('"', end);
+                if (end + 1 < code.Length && code[end + 1] == '"')
+                {
+                    end += 2;
+                    continue;
+                }
+                break;
+            }
+            string json = code.Substring(start, end - start).Replace("\"\"", "\"");
+            standards.Add(GumJsonFileSerializer.DeserializeElement<StandardElementSave>(json));
+            searchFrom = end + 1;
+        }
+
+        standards.Count.ShouldBe(project.StandardElements.Count);
+        StandardElementSave? nineSlice = standards.Find(item => item.Name == "NineSlice");
+        nineSlice.ShouldNotBeNull();
+        StateSave? darkGrayState = nineSlice.Categories.Single(item => item.Name == "ColorCategory")
+            .States.Find(item => item.Name == "DarkGray");
+        darkGrayState.ShouldNotBeNull();
+        darkGrayState.Variables.Single(item => item.Name == "Red").Value.ShouldBe(64);
+    }
+
+    [Fact]
+    public void GenerateStandardElementsFallbackCode_JsonProjectBelowSyntaxVersion5_KeepsXml()
+    {
+        // GumJsonFileSerializer is guaranteed only in runtimes stamped syntax version 5 or later.
+        GumProjectSave project = Project;
+        project.FullFileName = "C:/MyGame/Content/GumProject.gumj";
+
+        string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
+            project,
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "4" });
+
+        code.ShouldNotBeNull();
+        code.ShouldContain("GumFileSerializer.GetCompactSerializer(typeof(List<StandardElementSave>))");
+        code.ShouldNotContain("GumJsonFileSerializer");
+    }
+
+    [Fact]
+    public void GenerateStandardElementsFallbackCode_XmlProject_KeepsXmlSerializer()
+    {
+        GumProjectSave project = Project;
+        project.FullFileName = "C:/MyGame/Content/GumProject.gumx";
+
+        string? code = CreateCodeGenerator().GenerateStandardElementsFallbackCode(
+            project,
+            new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms, RootNamespace = "MyGame", SyntaxVersion = "8" });
+
+        code.ShouldNotBeNull();
+        code.ShouldContain("GumFileSerializer.GetCompactSerializer(typeof(List<StandardElementSave>))");
+        code.ShouldNotContain("GumJsonFileSerializer");
     }
 }
