@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("MonoGameGum.TestsCommon")]
 [assembly: InternalsVisibleTo("RaylibGum.Tests")]
 [assembly: InternalsVisibleTo("SkiaGum.Tests")]
+[assembly: InternalsVisibleTo("MonoGameGum.Shapes.Tests")]
 [assembly: InternalsVisibleTo("SkiaGum.GpuTests")]
 [assembly: InternalsVisibleTo("Gum.Bundle.Tests")]
 [assembly: InternalsVisibleTo("Gum.Avalonia.Tests")]
@@ -32,6 +33,11 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("MonoGameGum")]
 [assembly: InternalsVisibleTo("KniGum")]
 [assembly: InternalsVisibleTo("FnaGum")]
+
+// The Apos.Shapes packages link SkiaGum's CustomSetPropertyOnRenderable.cs, which shares SkiaGum's typed
+// cases (GraphicalUiElement.ToEnum, RecordVariableWithoutMember) and reports to ReflectionFallbackObserver.
+[assembly: InternalsVisibleTo("MonoGameGumShapes")]
+[assembly: InternalsVisibleTo("KniGumShapes")]
 
 // RaylibGum/SokolGum source-link MonoGameGum's Forms control files (Forms/Controls/**/*.cs)
 // and need internal access to FrameworkElement.PropertyRegistry from those file's

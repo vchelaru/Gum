@@ -23,10 +23,12 @@ using Gum.GueDeriving;
 using SkiaGum.Renderables;
 using SkiaSharp;
 using RenderableShapeBase = SkiaGum.Renderables.RenderableShapeBase;
+using ShapeRuntimeBase = Gum.GueDeriving.SkiaShapeRuntime;
 namespace SkiaGum;
 #else
 using Gum.Renderables;
 using Gum.GueDeriving;
+using ShapeRuntimeBase = Gum.GueDeriving.AposShapeRuntime;
 namespace MonoGameGumShapes;
 
 #endif
@@ -178,14 +180,11 @@ public partial class CustomSetPropertyOnRenderable
     // solid stroke instead of a gradient one, because `_stroke.UseGradient` never flipped.
     private static bool TrySetPropertyOnRuntime(GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
-#if SKIA
         if (TrySetStandardRuntimeProperty(graphicalUiElement, propertyName, value))
         {
             return true;
         }
-        // The Apos.Shapes builds of this file cannot see GumCommon internals.
         GraphicalUiElement.ReflectionFallbackObserver?.Invoke(graphicalUiElement, propertyName);
-#endif
         System.Reflection.PropertyInfo? pi = graphicalUiElement.GetType().GetProperty(propertyName);
         if (pi == null || !pi.CanWrite)
         {
@@ -229,16 +228,17 @@ public partial class CustomSetPropertyOnRenderable
         }
     }
 
-#if SKIA
-    // The standard variables of Skia's shape runtimes, which TrySetPropertyOnRuntime below used to find by
-    // reflection (#8615). The conversions are the ones it made; a value it could not convert still falls through.
+    // The standard variables of the Skia and Apos.Shapes shape runtimes, which TrySetPropertyOnRuntime below used
+    // to find by reflection (#8615). The conversions are the ones it made; a value it could not convert still falls through.
     private static bool TrySetStandardRuntimeProperty(GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
 #pragma warning disable CS0618 // ColoredRectangleRuntime is obsolete but still the stock runtime of its standard
         switch (graphicalUiElement)
         {
-            case SkiaShapeRuntime shapeRuntime:
+            case ShapeRuntimeBase shapeRuntime:
                 return TrySetStandardShapeProperty(shapeRuntime, propertyName, value);
+#if SKIA
+            // On MonoGame/KNI a ColoredRectangle is a core runtime, set by the core dispatch.
             case ColoredRectangleRuntime coloredRectangle:
                 try
                 {
@@ -259,12 +259,13 @@ public partial class CustomSetPropertyOnRenderable
                     return false;
                 }
                 break;
+#endif
         }
 #pragma warning restore CS0618
         return false;
     }
 
-    private static bool TrySetStandardShapeProperty(SkiaShapeRuntime runtime, string propertyName, object value)
+    private static bool TrySetStandardShapeProperty(ShapeRuntimeBase runtime, string propertyName, object value)
     {
         try
         {
@@ -286,9 +287,11 @@ public partial class CustomSetPropertyOnRenderable
                         case nameof(ArcRuntime.Alpha1): arc.Alpha1 = System.Convert.ToInt32(value); return true;
                     }
                     break;
+#if SKIA
                 // RectangleRuntime and CircleRuntime hide the color channels with obsolete members that write the
                 // stroke; reflection found those, not the base's fill members. Their Red1..Alpha1 are obsolete as errors and
-                // not in any default state, so they still take the reflection below.
+                // not in any default state, so they still take the reflection below. On Apos.Shapes they are core
+                // runtimes, not AposShapeRuntime, and the core dispatch writes the same obsolete members.
                 case RectangleRuntime rectangle:
                     switch (propertyName)
                     {
@@ -309,6 +312,7 @@ public partial class CustomSetPropertyOnRenderable
                         case "Alpha1" or "Red1" or "Green1" or "Blue1": return false;
                     }
                     break;
+#endif
                 case LineRuntime line when propertyName == nameof(LineRuntime.IsRounded):
                     line.IsRounded = System.Convert.ToBoolean(value);
                     return true;
@@ -319,23 +323,23 @@ public partial class CustomSetPropertyOnRenderable
 #pragma warning restore CS0618
             switch (propertyName)
             {
-                case nameof(SkiaShapeRuntime.Alpha): runtime.Alpha = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Red): runtime.Red = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Green): runtime.Green = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Blue): runtime.Blue = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Alpha1): runtime.Alpha1 = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Red1): runtime.Red1 = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Green1): runtime.Green1 = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Blue1): runtime.Blue1 = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.Blend): runtime.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value); return true;
-                case nameof(SkiaShapeRuntime.IsFilled): runtime.IsFilled = System.Convert.ToBoolean(value); return true;
-                case nameof(SkiaShapeRuntime.HasDropshadow): runtime.HasDropshadow = System.Convert.ToBoolean(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowOffsetX): runtime.DropshadowOffsetX = System.Convert.ToSingle(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowOffsetY): runtime.DropshadowOffsetY = System.Convert.ToSingle(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowAlpha): runtime.DropshadowAlpha = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowRed): runtime.DropshadowRed = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowGreen): runtime.DropshadowGreen = System.Convert.ToInt32(value); return true;
-                case nameof(SkiaShapeRuntime.DropshadowBlue): runtime.DropshadowBlue = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Alpha): runtime.Alpha = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Red): runtime.Red = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Green): runtime.Green = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Blue): runtime.Blue = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Alpha1): runtime.Alpha1 = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Red1): runtime.Red1 = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Green1): runtime.Green1 = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Blue1): runtime.Blue1 = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.Blend): runtime.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value); return true;
+                case nameof(ShapeRuntimeBase.IsFilled): runtime.IsFilled = System.Convert.ToBoolean(value); return true;
+                case nameof(ShapeRuntimeBase.HasDropshadow): runtime.HasDropshadow = System.Convert.ToBoolean(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowOffsetX): runtime.DropshadowOffsetX = System.Convert.ToSingle(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowOffsetY): runtime.DropshadowOffsetY = System.Convert.ToSingle(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowAlpha): runtime.DropshadowAlpha = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowRed): runtime.DropshadowRed = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowGreen): runtime.DropshadowGreen = System.Convert.ToInt32(value); return true;
+                case nameof(ShapeRuntimeBase.DropshadowBlue): runtime.DropshadowBlue = System.Convert.ToInt32(value); return true;
                 // The runtime holds one blur per axis and no member takes the single variable, so it was dropped.
                 case "DropshadowBlur":
                     float blur = System.Convert.ToSingle(value);
@@ -350,7 +354,6 @@ public partial class CustomSetPropertyOnRenderable
         }
         return ShapeGradientProperties.TrySetGradientProperty(runtime, propertyName, value);
     }
-#endif
 
     private static bool TrySetPropertiesOnRenderableBase(RenderableShapeBase renderableBase, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
@@ -627,6 +630,30 @@ public partial class CustomSetPropertyOnRenderable
 
         return false;
     }
+
+#if !SKIA
+    // The Apos SvgRuntime has no color API (see its remarks), so these went to the renderable by reflection (#8615).
+    // Same sets and conversions, typed.
+    private static bool TrySetPropertyOnAposSvg(Svg asSvg, string propertyName, object value)
+    {
+        try
+        {
+            switch (propertyName)
+            {
+                case nameof(Svg.Alpha): asSvg.Alpha = System.Convert.ToInt32(value); return true;
+                case nameof(Svg.Red): asSvg.Red = System.Convert.ToInt32(value); return true;
+                case nameof(Svg.Green): asSvg.Green = System.Convert.ToInt32(value); return true;
+                case nameof(Svg.Blue): asSvg.Blue = System.Convert.ToInt32(value); return true;
+                case nameof(Svg.Blend): asSvg.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value); return true;
+            }
+        }
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+        {
+            return false;
+        }
+        return false;
+    }
+#endif
 
     // bool return: whether the assignment was actually handled here, so GraphicalUiElement.SetProperty
     // can fall back to a Component's own custom variable when nothing in this dispatch claims the
@@ -1309,7 +1336,7 @@ public partial class CustomSetPropertyOnRenderable
             }
         }
 #if !SKIA
-        else if (containedObjectAsIpso is Svg)
+        else if (containedObjectAsIpso is Svg asSvg)
         {
             // An SvgRuntime takes SourceFile through its own setter. Left to the reflection fallback it would
             // surface a load failure as a TargetInvocationException instead of the FileNotFoundException a
@@ -1318,6 +1345,10 @@ public partial class CustomSetPropertyOnRenderable
             {
                 svgRuntime.SourceFile = value as string;
                 handled = true;
+            }
+            else
+            {
+                handled = TrySetPropertyOnAposSvg(asSvg, propertyName, value);
             }
         }
 #endif
