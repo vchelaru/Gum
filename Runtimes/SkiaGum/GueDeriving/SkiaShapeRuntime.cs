@@ -79,7 +79,7 @@ namespace Gum.GueDeriving;
 /// the resulting runtime API surface is identical, by design.
 /// </para>
 /// </remarks>
-public abstract class SkiaShapeRuntime : InteractiveGue
+public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientProperties
 {
     protected abstract RenderableShapeBase ContainedRenderable { get; }
 

@@ -178,6 +178,14 @@ public partial class CustomSetPropertyOnRenderable
     // solid stroke instead of a gradient one, because `_stroke.UseGradient` never flipped.
     private static bool TrySetPropertyOnRuntime(GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
+#if SKIA
+        if (TrySetStandardRuntimeProperty(graphicalUiElement, propertyName, value))
+        {
+            return true;
+        }
+        // The Apos.Shapes builds of this file cannot see GumCommon internals.
+        GraphicalUiElement.ReflectionFallbackObserver?.Invoke(graphicalUiElement, propertyName);
+#endif
         System.Reflection.PropertyInfo? pi = graphicalUiElement.GetType().GetProperty(propertyName);
         if (pi == null || !pi.CanWrite)
         {
@@ -220,6 +228,101 @@ public partial class CustomSetPropertyOnRenderable
             return false;
         }
     }
+
+#if SKIA
+    // The standard variables of Skia's shape runtimes, which TrySetPropertyOnRuntime below used to find by
+    // reflection (#8615). The conversions are the ones it made; a value it could not convert still falls through.
+    private static bool TrySetStandardRuntimeProperty(GraphicalUiElement graphicalUiElement, string propertyName, object value)
+    {
+#pragma warning disable CS0618 // ColoredRectangleRuntime is obsolete but still the stock runtime of its standard
+        switch (graphicalUiElement)
+        {
+            case SkiaShapeRuntime shapeRuntime:
+                return TrySetStandardShapeProperty(shapeRuntime, propertyName, value);
+            case ColoredRectangleRuntime coloredRectangle:
+                try
+                {
+                    switch (propertyName)
+                    {
+                        case nameof(ColoredRectangleRuntime.Alpha): coloredRectangle.Alpha = System.Convert.ToInt32(value); return true;
+                        case nameof(ColoredRectangleRuntime.Red): coloredRectangle.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(ColoredRectangleRuntime.Green): coloredRectangle.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(ColoredRectangleRuntime.Blue): coloredRectangle.Blue = System.Convert.ToInt32(value); return true;
+                        // The Skia runtime has no Blend, so reflection wrote the renderable's.
+                        case "Blend" when coloredRectangle.RenderableComponent is RenderableShapeBase coloredRectangleRenderable:
+                            coloredRectangleRenderable.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value);
+                            return true;
+                    }
+                }
+                catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+                {
+                    return false;
+                }
+                break;
+        }
+#pragma warning restore CS0618
+        return false;
+    }
+
+    private static bool TrySetStandardShapeProperty(SkiaShapeRuntime runtime, string propertyName, object value)
+    {
+        try
+        {
+#pragma warning disable CS0618 // obsolete runtimes are still the stock runtimes of their standards
+            switch (runtime)
+            {
+                case ArcRuntime arc:
+                    switch (propertyName)
+                    {
+                        case nameof(ArcRuntime.Thickness): arc.Thickness = System.Convert.ToSingle(value); return true;
+                        case nameof(ArcRuntime.StartAngle): arc.StartAngle = System.Convert.ToSingle(value); return true;
+                        case nameof(ArcRuntime.SweepAngle): arc.SweepAngle = System.Convert.ToSingle(value); return true;
+                        case nameof(ArcRuntime.IsEndRounded): arc.IsEndRounded = System.Convert.ToBoolean(value); return true;
+                        case nameof(ArcRuntime.DropshadowBlur): arc.DropshadowBlur = System.Convert.ToSingle(value); return true;
+                    }
+                    break;
+                case LineRuntime line when propertyName == nameof(LineRuntime.IsRounded):
+                    line.IsRounded = System.Convert.ToBoolean(value);
+                    return true;
+                case RoundedRectangleRuntime roundedRectangle when propertyName == nameof(RoundedRectangleRuntime.CornerRadius):
+                    roundedRectangle.CornerRadius = System.Convert.ToSingle(value);
+                    return true;
+            }
+#pragma warning restore CS0618
+            switch (propertyName)
+            {
+                case nameof(SkiaShapeRuntime.Alpha): runtime.Alpha = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Red): runtime.Red = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Green): runtime.Green = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Blue): runtime.Blue = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Alpha1): runtime.Alpha1 = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Red1): runtime.Red1 = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Green1): runtime.Green1 = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Blue1): runtime.Blue1 = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.Blend): runtime.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value); return true;
+                case nameof(SkiaShapeRuntime.IsFilled): runtime.IsFilled = System.Convert.ToBoolean(value); return true;
+                case nameof(SkiaShapeRuntime.HasDropshadow): runtime.HasDropshadow = System.Convert.ToBoolean(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowOffsetX): runtime.DropshadowOffsetX = System.Convert.ToSingle(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowOffsetY): runtime.DropshadowOffsetY = System.Convert.ToSingle(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowAlpha): runtime.DropshadowAlpha = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowRed): runtime.DropshadowRed = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowGreen): runtime.DropshadowGreen = System.Convert.ToInt32(value); return true;
+                case nameof(SkiaShapeRuntime.DropshadowBlue): runtime.DropshadowBlue = System.Convert.ToInt32(value); return true;
+                // The runtime holds one blur per axis and no member takes the single variable, so it was dropped.
+                case "DropshadowBlur":
+                    float blur = System.Convert.ToSingle(value);
+                    runtime.DropshadowBlurX = blur;
+                    runtime.DropshadowBlurY = blur;
+                    return true;
+            }
+        }
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+        {
+            return false;
+        }
+        return ShapeGradientProperties.TrySetGradientProperty(runtime, propertyName, value);
+    }
+#endif
 
     private static bool TrySetPropertiesOnRenderableBase(RenderableShapeBase renderableBase, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
@@ -1157,6 +1260,19 @@ public partial class CustomSetPropertyOnRenderable
                     }
                     handled = true;
                     break;
+#if SKIA
+                // Blend lives on the runtime only; a plain GraphicalUiElement still takes the fallback (#8615).
+                case "Blend" when containerRuntime != null:
+                    try
+                    {
+                        containerRuntime.Blend = GraphicalUiElement.ToEnum<Gum.RenderingLibrary.Blend>(value);
+                        handled = true;
+                    }
+                    catch (System.Exception exception) when (exception is System.InvalidCastException or System.ArgumentException)
+                    {
+                    }
+                    break;
+#endif
                 default:
                     // A saved shader parameter variable such as Outline_Thickness (#7010).
                     handled = RenderingLibrary.Graphics.ShaderParameterVariables.TrySetVariable(
@@ -1245,6 +1361,11 @@ public partial class CustomSetPropertyOnRenderable
             // pre-render, not a pass-through to the renderable. Falling straight to
             // TrySetPropertiesOnRenderableBase would write the renderable's own StrokeWidth, which
             // the runtime never reads.
+            // No runtime member holds Points, so it skips the runtime's reflection lookup (#8615).
+            if(!handled && propertyName == "Points")
+            {
+                handled = TrySetPropertyOnPolygon(asPolygon, graphicalUiElement, propertyName, value);
+            }
             if(!handled)
             {
                 handled = TrySetPropertyOnRuntime(graphicalUiElement, propertyName, value);
@@ -1257,6 +1378,10 @@ public partial class CustomSetPropertyOnRenderable
             {
                 handled = TrySetPropertyOnPolygon(asPolygon, graphicalUiElement, propertyName, value);
             }
+        }
+        if (!handled)
+        {
+            handled = TrySetRenderableOnlyProperty(containedObjectAsIpso, graphicalUiElement, propertyName, value);
         }
         // RenderableShapeBase derivatives with no dedicated branch above (SolidRectangle,
         // LineRectangle, LineGrid, etc.) fall through to the reflection helper below. Core
@@ -1426,6 +1551,53 @@ public partial class CustomSetPropertyOnRenderable
         effectOwner.RenderTargetEffect = resolvedEffect;
     }
 
+    // Standard variables of renderables with no dedicated branch above. Reflection used to find them (#8615);
+    // the conversions are the ones it made. Through the runtime when there is one, so its PropertyChanged fires.
+    private static bool TrySetRenderableOnlyProperty(IRenderableIpso renderable, GraphicalUiElement graphicalUiElement, string propertyName, object value)
+    {
+        try
+        {
+            switch (renderable)
+            {
+                case VectorSprite vectorSprite:
+                    SvgRuntime? svgRuntime = graphicalUiElement as SvgRuntime;
+                    switch (propertyName)
+                    {
+                        case nameof(VectorSprite.Alpha):
+                            int alpha = System.Convert.ToInt32(value);
+                            if (svgRuntime != null) svgRuntime.Alpha = alpha; else vectorSprite.Alpha = alpha;
+                            return true;
+                        case nameof(VectorSprite.Red):
+                            int red = System.Convert.ToInt32(value);
+                            if (svgRuntime != null) svgRuntime.Red = red; else vectorSprite.Red = red;
+                            return true;
+                        case nameof(VectorSprite.Green):
+                            int green = System.Convert.ToInt32(value);
+                            if (svgRuntime != null) svgRuntime.Green = green; else vectorSprite.Green = green;
+                            return true;
+                        case nameof(VectorSprite.Blue):
+                            int blue = System.Convert.ToInt32(value);
+                            if (svgRuntime != null) svgRuntime.Blue = blue; else vectorSprite.Blue = blue;
+                            return true;
+                        // Nothing on Skia draws an Svg's blend.
+                        case "Blend":
+                            graphicalUiElement.RecordVariableWithoutMember(propertyName, value);
+                            return true;
+                    }
+                    break;
+                // Nothing on Skia draws a LottieAnimation's blend.
+                case LottieAnimation when propertyName == "Blend":
+                    graphicalUiElement.RecordVariableWithoutMember(propertyName, value);
+                    return true;
+            }
+        }
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+        {
+            return false;
+        }
+        return false;
+    }
+
     private static bool TrySetPropertyOnPolygon(Polygon asPolygon, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
         switch(propertyName)
@@ -1504,6 +1676,30 @@ public partial class CustomSetPropertyOnRenderable
                     return true;
                 }
                 break;
+            // Reflection reached these only through the runtime or the renderable (#8615). Through the runtime
+            // when there is one, so its PropertyChanged fires.
+            case nameof(NineSliceRuntime.Animate):
+                bool animate = System.Convert.ToBoolean(value);
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.Animate = animate;
+                }
+                else
+                {
+                    asNineSlice.AnimationLogic.Animate = animate;
+                }
+                return true;
+            case nameof(NineSliceRuntime.ColorOperation):
+                ColorOperation nineSliceColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value);
+                if (nineSliceRuntime != null)
+                {
+                    nineSliceRuntime.ColorOperation = nineSliceColorOperation;
+                }
+                else
+                {
+                    asNineSlice.ColorOperation = nineSliceColorOperation;
+                }
+                return true;
             case nameof(NineSliceRuntime.BorderScale):
                 if (nineSliceRuntime != null)
                 {
@@ -1714,6 +1910,30 @@ public partial class CustomSetPropertyOnRenderable
                     return true;
                 }
                 break;
+            // Reflection used to write these to the renderable (#8615). Through the runtime when there is one,
+            // so its PropertyChanged fires.
+            case nameof(SpriteRuntime.FlipVertical):
+                bool flipVertical = System.Convert.ToBoolean(value);
+                if (spriteRuntime != null)
+                {
+                    spriteRuntime.FlipVertical = flipVertical;
+                }
+                else
+                {
+                    asSprite.FlipVertical = flipVertical;
+                }
+                return true;
+            case nameof(SpriteRuntime.ColorOperation):
+                ColorOperation spriteColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value);
+                if (spriteRuntime != null)
+                {
+                    spriteRuntime.ColorOperation = spriteColorOperation;
+                }
+                else
+                {
+                    asSprite.ColorOperation = spriteColorOperation;
+                }
+                return true;
             case "Animate":
                 if (spriteRuntime != null)
                 {
