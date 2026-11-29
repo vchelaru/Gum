@@ -225,14 +225,8 @@ public class RoundedRectangleRuntime
         toReturn._containedRoundedRectangle = null;
 
 #if SKIA
-        // Issue #2814 recipe (mirror of CircleRuntime.Clone): drop the inherited reference to
-        // the source stroke slot and rebuild a fresh one parented to the clone fill so the
-        // clone is fully independent.
-        toReturn.ClearStrokeRenderable();
-        toReturn.SetStrokeRenderable(new RoundedRectangle());
-        // Re-fire StrokeColor so the user color (held on _strokeColor via MemberwiseClone) is
-        // pushed into the fresh stroke slot.
-        toReturn.StrokeColor = toReturn.StrokeColor;
+        // Issue #2814: a fresh stroke slot parented to the clone's fill, so the clone is fully independent.
+        toReturn.ReplaceStrokeRenderableForClone(new RoundedRectangle());
 #endif
 
         return toReturn;

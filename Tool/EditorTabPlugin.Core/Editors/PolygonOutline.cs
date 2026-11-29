@@ -10,7 +10,7 @@ public static class PolygonOutline
 {
     /// <summary>
     /// The polygon's outline, or null when <paramref name="element"/> is not a polygon. A
-    /// <see cref="PolygonRuntime"/> with a fill contains the fill, not the outline (#8598), so its
+    /// <see cref="PolygonRuntime"/> with a fill contains the fill, not the outline, so its
     /// outline is not the <see cref="GraphicalUiElement.RenderableComponent"/>.
     /// </summary>
     public static LinePolygon? GetOutlinePolygon(this GraphicalUiElement? element) => element switch

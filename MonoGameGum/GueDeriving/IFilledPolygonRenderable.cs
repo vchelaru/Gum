@@ -6,7 +6,7 @@ using System.Collections.Generic;
 namespace Gum.GueDeriving;
 
 /// <summary>
-/// Fill slot of <see cref="PolygonRuntime"/> (issue #8598). Core ships no implementation: the
+/// Fill slot of <see cref="PolygonRuntime"/>. Core ships no implementation: the
 /// optional MonoGameGumShapes (Apos.Shapes) package registers one with <see cref="RenderableRegistry"/>.
 /// Without it the polygon draws only its outline and <see cref="PolygonRuntime.FillColor"/> has no
 /// visible effect.

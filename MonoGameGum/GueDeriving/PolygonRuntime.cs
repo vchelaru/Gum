@@ -141,12 +141,32 @@ public class PolygonRuntime : InteractiveGue
 #if SKIA
     /// <summary>
     /// Routes <see cref="SkiaShapeRuntime"/>'s solid/gradient/stroke/dropshadow accessors
-    /// to the contained <see cref="Polygon"/>.
+    /// to the contained <see cref="Polygon"/>, which is the fill slot and holds the points.
     /// </summary>
     protected override RenderableShapeBase ContainedRenderable => ContainedPolygon;
 
-    // A polygon is an outline on every backend (MonoGame's LinePolygon draws only lines), so these
-    // override SkiaShapeRuntime's fill/stroke-agnostic slot with StrokeColor.
+    // The outline is SkiaShapeRuntime's stroke slot (#8598), so the fill draws under it as on MonoGame.
+    // It draws the fill's points: shared each frame, so every way of changing them reaches it.
+    void SyncStrokeShape()
+    {
+        if (StrokeRenderable is ContainedPolygonType stroke)
+        {
+            stroke.Points = ContainedPolygon.Points;
+            stroke.IsClosed = ContainedPolygon.IsClosed;
+            stroke.PointXUnits = ContainedPolygon.PointXUnits;
+            stroke.PointYUnits = ContainedPolygon.PointYUnits;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void PreRender()
+    {
+        base.PreRender();
+        SyncStrokeShape();
+    }
+
+    // A polygon's color is its outline on every backend, so these override SkiaShapeRuntime's
+    // fill/stroke-agnostic slot with StrokeColor.
 
     /// <summary>
     /// The red component of the polygon color (<see cref="SkiaShapeRuntime.StrokeColor"/>). Ranges from 0 to 255.
@@ -562,6 +582,8 @@ public class PolygonRuntime : InteractiveGue
             toReturn._fill = fill;
             toReturn.containedPolygon = outline;
         }
+#elif SKIA
+        toReturn.ReplaceStrokeRenderableForClone(new ContainedPolygonType());
 #endif
         return toReturn;
     }
@@ -574,9 +596,14 @@ public class PolygonRuntime : InteractiveGue
             var polygon = new ContainedPolygonType();
             SetContainedObject(polygon);
             containedPolygon = polygon;
+            SetStrokeRenderable(new ContainedPolygonType());
+
+            // Same fill defaults as MonoGame and CircleRuntime: off, white once turned on.
+            FillColor = SKColors.White;
+            IsFilled = false;
 
             // Defaults match the pre-unification SkiaGum PolygonRuntime: white outline,
-            // 1 px screen-pixel stroke, IsFilled = false. Width / Height = 1 ensures the
+            // 1 px screen-pixel stroke. Width / Height = 1 ensures the
             // renderer's bounding rect is non-empty so the polygon actually draws even
             // before the user sets a size (the bounding rect is only used to translate
             // and Percentage-scale points; PixelsFromSmall points render at face value).

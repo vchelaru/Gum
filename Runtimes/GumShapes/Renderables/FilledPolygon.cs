@@ -9,7 +9,7 @@ using NumericsVector2 = System.Numerics.Vector2;
 namespace Gum.Renderables;
 
 /// <summary>
-/// The inside of a <see cref="Gum.GueDeriving.PolygonRuntime"/> (issue #8598), drawn under the
+/// The inside of a <see cref="Gum.GueDeriving.PolygonRuntime"/>, drawn under the
 /// runtime's <c>LinePolygon</c> outline.
 /// </summary>
 /// <remarks>

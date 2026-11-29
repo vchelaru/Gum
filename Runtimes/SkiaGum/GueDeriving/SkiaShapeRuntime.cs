@@ -36,9 +36,9 @@ namespace Gum.GueDeriving;
 /// </item>
 /// <item>
 /// Override <see cref="GraphicalUiElement.Clone"/> on the derived runtime: call
-/// <see cref="ClearStrokeRenderable"/> on the clone (its <see cref="StrokeRenderable"/>
-/// field was shallow-copied via MemberwiseClone and still points at the source's stroke),
-/// then <see cref="SetStrokeRenderable"/> with a fresh instance. See
+/// <see cref="ReplaceStrokeRenderableForClone"/> on the clone with a fresh instance (its
+/// <see cref="StrokeRenderable"/> field was shallow-copied via MemberwiseClone and still points
+/// at the source's stroke). See
 /// <c>CircleRuntime.Clone</c> (Skia branch) for the canonical example.
 /// </item>
 /// <item>
@@ -69,8 +69,8 @@ namespace Gum.GueDeriving;
 /// </list>
 /// <para>
 /// Runtimes that don't opt in stay on the legacy single-slot model where fill and stroke
-/// share one renderable's color + IsFilled toggle (last non-null setter wins). Most existing
-/// Skia shape runtimes (RoundedRectangle, Arc, Polygon, ColoredCircle, Line, LineGrid) are
+/// share one renderable's color + IsFilled toggle (last non-null setter wins). Most other
+/// Skia shape runtimes (Arc, ColoredCircle, Line, LineGrid) are
 /// still single-slot; opting them in is a per-runtime change following the recipe above.
 /// </para>
 /// <para>
@@ -126,6 +126,19 @@ public abstract class SkiaShapeRuntime : InteractiveGue
         // Setting Parent walks the RenderableShapeBase setter which appends to fill's Children
         // collection, so the Skia Renderer's hierarchy walk reaches it after the fill draws.
         strokeRenderable.Parent = ContainedRenderable;
+    }
+
+    /// <summary>
+    /// Gives a clone its own stroke slot, for derived <see cref="GraphicalUiElement.Clone"/> overrides. The
+    /// clone's <see cref="StrokeRenderable"/> still points at the source's stroke (MemberwiseClone copies the
+    /// field), so this drops it, registers <paramref name="strokeRenderable"/> under the clone's fill, and
+    /// pushes the clone's <see cref="StrokeColor"/> into it.
+    /// </summary>
+    protected void ReplaceStrokeRenderableForClone(RenderableShapeBase strokeRenderable)
+    {
+        ClearStrokeRenderable();
+        SetStrokeRenderable(strokeRenderable);
+        StrokeColor = StrokeColor;
     }
 
     /// <summary>

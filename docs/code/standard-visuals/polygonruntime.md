@@ -6,7 +6,7 @@
 
 ### Fill
 
-On MonoGame, KNI, and FNA, set `IsFilled = true` to paint the inside with `FillColor` (opaque white by default). The outline keeps drawing on top in `Color`.
+Set `IsFilled = true` to paint the inside with `FillColor` (opaque white by default). The outline keeps drawing on top in `Color`.
 
 ```csharp
 var polygon = new PolygonRuntime();
@@ -16,4 +16,4 @@ polygon.FillColor = Color.Orange;
 polygon.AddToRoot();
 ```
 
-The fill needs the shape support package (see [Shapes](shapes-apos.shapes.md)); without it only the outline draws.
+On MonoGame, KNI, and FNA, the fill needs the shape support package (see [Shapes](shapes-apos.shapes.md)); without it only the outline draws.
