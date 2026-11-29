@@ -273,7 +273,9 @@ prove it wrote. Clean them up yourself.
 `StandardElements.Generated.cs` is written directly under `CodeProjectRoot`, with no subfolder. It
 registers Standard-Element-owned category and state assignments so they still work in a code-only game.
 It belongs to the project rather than to any element, so no reconciliation path ever treats it as
-orphaned.
+orphaned. A `.gumj` project at syntax version 5 or later embeds the standards as JSON read by
+`GumJsonFileSerializer`, so the game stays trim/AOT-safe; every other project embeds XML read by
+`XmlSerializer` (`GenerateStandardElementsFallbackCode`).
 
 ## When generation runs
 
