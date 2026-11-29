@@ -131,7 +131,6 @@ public class EditStandardElementsTests : BaseTestClass
     [InlineData("""{ "op": "exposeVariable", "element": "Text", "instance": "Child", "variable": "X", "name": "ChildX" }""")]
     [InlineData("""{ "op": "unexposeVariable", "element": "Text", "name": "ChildX" }""")]
     [InlineData("""{ "op": "extractToComponent", "element": "Text", "instance": "Child", "name": "Part", "replace": false }""")]
-    [InlineData("""{ "op": "setVariableReferences", "element": "Text", "lines": [] }""")]
     public void Edit_OpThatNeedsInstancesOnStandard_IsRefusedAndNothingIsWritten(string operation)
     {
         string projectPath = CreateEmptyProject();
@@ -142,6 +141,47 @@ public class EditStandardElementsTests : BaseTestClass
         result.ExitCode.ShouldBe(1);
         result.StandardError.ShouldContain("Text is a standard element");
         result.StandardError.ShouldContain("Screen or Component");
+        File.ReadAllText(TextFile(projectPath)).ShouldBe(before);
+    }
+
+    [Fact]
+    public void Edit_SetVariableReferencesOnStandardColorState_SavesTheLinesAndTheReferencedValues()
+    {
+        string projectPath = CreateEmptyProject();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Styles" },
+              { "op": "addInstance", "element": "Styles", "name": "Danger", "type": "Text" },
+              { "op": "setVariable", "element": "Styles", "name": "Danger.Red", "value": 212 },
+              { "op": "setVariable", "element": "Styles", "name": "Danger.Green", "value": 40 },
+              { "op": "addCategory", "element": "Text", "name": "ColorCategory" },
+              { "op": "addState", "element": "Text", "name": "Red", "category": "ColorCategory" },
+              { "op": "setVariableReferences", "element": "Text", "state": "Red", "category": "ColorCategory",
+                "lines": [ "Red = Components/Styles.Danger.Red", "Green = Components/Styles.Danger.Green" ] }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        StateSave red = Load(projectPath, "Text").Categories.Single(item => item.Name == "ColorCategory").States.Single();
+        red.VariableLists.Single(item => item.Name == "VariableReferences").ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "Red = Components/Styles.Danger.Red", "Green = Components/Styles.Danger.Green" });
+        red.GetValue("Red").ShouldBe(212);
+        red.GetValue("Green").ShouldBe(40);
+    }
+
+    [Fact]
+    public void Edit_SetVariableReferencesOnStandardInstance_IsRefusedAndNothingIsWritten()
+    {
+        string projectPath = CreateEmptyProject();
+        string before = File.ReadAllText(TextFile(projectPath));
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [ { "op": "setVariableReferences", "element": "Text", "instance": "Child", "lines": [] } ] }
+            """);
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("Text is a standard element, which has no instances");
         File.ReadAllText(TextFile(projectPath)).ShouldBe(before);
     }
 
@@ -195,7 +235,7 @@ public class EditStandardElementsTests : BaseTestClass
             .Select(item => item.GetProperty("op").GetString()!)
             .Order()
             .ToArray();
-        standardOps.ShouldBe(new[] { "addCategory", "addState", "clearVariable", "removeCategory", "removeState", "setVariable" });
+        standardOps.ShouldBe(new[] { "addCategory", "addState", "clearVariable", "removeCategory", "removeState", "setVariable", "setVariableReferences" });
     }
 
     [Fact]
