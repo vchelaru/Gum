@@ -688,7 +688,12 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         }
         else
         {
-            AddEntry(renderable, currentWindow);
+            // A plain container draws nothing; leaving it out also drops the precedence edges its
+            // box would add over everything it overlaps.
+            if (!HierarchicalOrderer.DrawsNothing(renderable))
+            {
+                AddEntry(renderable, currentWindow);
+            }
 
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
             {

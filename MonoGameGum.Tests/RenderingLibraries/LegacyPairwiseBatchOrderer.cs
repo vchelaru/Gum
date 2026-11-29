@@ -108,7 +108,10 @@ internal sealed class LegacyPairwiseBatchOrderer
         }
         else
         {
-            Add(renderable, currentWindow);
+            if (!HierarchicalOrderer.DrawsNothing(renderable))
+            {
+                Add(renderable, currentWindow);
+            }
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
             {
                 foreach (IRenderableIpso child in renderable.Children)

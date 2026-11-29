@@ -37,6 +37,7 @@ public class BatchKeyGroupedOrdererDifferentialTests : BaseTestClass
         };
 
         List<OrdererFake> all = new List<OrdererFake>();
+        List<InvisibleRenderable> containers = new List<InvisibleRenderable>();
         List<IRenderableIpso> roots = new List<IRenderableIpso>();
         for (int i = 0; i < nodeCount; i++)
         {
@@ -66,6 +67,19 @@ public class BatchKeyGroupedOrdererDifferentialTests : BaseTestClass
                     break;
             }
 
+            if (random.Next(6) == 0)
+            {
+                // A plain container: the orderers leave it out of the draw list and walk its
+                // children, which later nodes may become.
+                InvisibleRenderable container = new InvisibleRenderable
+                {
+                    Name = $"n{i}", X = x, Y = y, Width = width, Height = height,
+                };
+                roots.Add(container);
+                containers.Add(container);
+                continue;
+            }
+
             string batchKey = batchKeys[random.Next(batchKeys.Length)];
             OrdererFake node = new OrdererFake($"n{i}", batchKey)
             {
@@ -76,7 +90,13 @@ public class BatchKeyGroupedOrdererDifferentialTests : BaseTestClass
                 Visible = random.Next(30) != 0,
             };
 
-            if (all.Count > 0 && random.Next(2) == 0)
+            if (containers.Count > 0 && random.Next(3) == 0)
+            {
+                InvisibleRenderable container = containers[random.Next(containers.Count)];
+                node.SetParentDirect(container);
+                container.Children.Add(node);
+            }
+            else if (all.Count > 0 && random.Next(2) == 0)
             {
                 OrdererFake parent = all[random.Next(all.Count)];
                 node.SetParentDirect(parent);

@@ -174,6 +174,9 @@ public class DrawStateCounterTests : BaseTestClass
         using Texture2D b = CreateTexture(game.GraphicsDevice, Color.Blue);
 
         AddClipContainer(a, b, renderer.MainLayer, 4);
+        // The first draw also switches the blend state left over from earlier draws on the shared
+        // device, a one-time begin that the summary attributes to whichever renderable is first.
+        renderer.Draw(SystemManagers.Default);
         renderer.Draw(SystemManagers.Default);
         DrawStateSummary one = renderer.GetDrawStateSummary();
 
