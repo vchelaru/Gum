@@ -21,9 +21,9 @@ Not the same thing as `.gumx` file format versioning (see `gum-project-versionin
 
 ## How detection works
 
-A manual `SyntaxVersion` in `.codsj` wins. Otherwise reads the consumer's `.csproj` (`CodeProjectCsprojLocator` prefers `Assembly-CSharp.csproj`, then the shortest name):
+A manual `SyntaxVersion` in `.codsj` wins. Otherwise reads the consumer's `.csproj` (`CodeProjectCsprojLocator` prefers `Assembly-CSharp.csproj`, then the shortest name), then the projects it `ProjectReference`s, breadth-first, each read once so a cycle ends (XML only, no MSBuild evaluation). Each project runs the three checks below before the next project is read:
 1. If `ProjectReference` to a runtime → opens `AssemblyAttributes.cs` in that project's folder, or the folder above it (KniGum/FnaGum), and regex-parses the version.
-2. Else if `PackageReference` → locates the DLL in the NuGet cache (`NUGET_PACKAGES` if set, else `~/.nuget/packages`), reads the attribute via `MetadataLoadContext`. A floating `Version="*"` / `"2026.*"` resolves to the highest restored stable version in the cache, so the package must be restored before detection works.
+2. Else if `PackageReference` → locates the DLL in the NuGet cache (`NUGET_PACKAGES` if set, else `~/.nuget/packages`), reads the attribute via `MetadataLoadContext`. A floating `Version="*"` / `"2026.*"` resolves to the highest restored stable version in the cache, so the package must be restored before detection works. The version comes from `VersionOverride`, then `Version` (attribute or child element), then, under Central Package Management, the `PackageVersion` in the nearest `Directory.Packages.props` above that csproj (the search keeps walking up when the nearest one lacks the package).
 3. Else if a `<Reference>` has a `<HintPath>` to a runtime DLL (how Unity references Gum) → reads that DLL's attribute.
 
 A runtime project or dll is recognized by name: `<Engine>Gum` or `<Engine>Gum.<Host>` (`IsRuntimeName`), so a new runtime or host named that way needs no list entry for ProjectReference or HintPath. Its NuGet package ID must still be added to `GumPackageNames`, because add-on packages (`Gum.Expressions`, `Gum.Shapes.*`) share the `Gum.` prefix. It does not go in the legacy-era lists.

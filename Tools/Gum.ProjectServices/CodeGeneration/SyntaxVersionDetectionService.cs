@@ -139,34 +139,29 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
             return CreateFallback($"Could not read {csprojPath}: {ex.Message}");
         }
 
-        // Try ProjectReference first (direct source linking)
-        SyntaxVersionResult? result = TryDetectFromProjectReference(csprojContents, csprojPath);
-        if (result != null)
+        // The runtime can come in through a project this one references (a shared game library), so every
+        // project in the ProjectReference graph is checked, nearest first. Per project: a ProjectReference to
+        // a runtime (source linking), then a NuGet PackageReference, then a plain assembly Reference with a
+        // HintPath to a runtime dll (e.g. Unity, which copies dlls into the project).
+        List<CodeProjectFile> projects = ReadProjectGraph(csprojPath, csprojContents);
+        foreach (CodeProjectFile project in projects)
         {
-            return result;
+            string via = project.Path == csprojPath ? "" : $", through {Path.GetFileName(project.Path)}";
+            SyntaxVersionResult? result = TryDetectFromProjectReference(project.Contents, project.Path, via)
+                ?? TryDetectFromNuGetPackage(project.Contents, project.Path, via)
+                ?? TryDetectFromAssemblyReference(project.Contents, project.Path, via);
+            if (result != null)
+            {
+                return result;
+            }
         }
 
-        // Try NuGet PackageReference
-        result = TryDetectFromNuGetPackage(csprojContents);
-        if (result != null)
+        if (projects.Any(project => ReferencesLegacyEraRuntime(project.Contents)))
         {
-            return result;
+            return CreateLegacyFallback("A Gum runtime is referenced but its version could not be read.");
         }
 
-        // Try a plain assembly Reference with a HintPath to a runtime dll (e.g. Unity, which
-        // references dlls copied into the project rather than NuGet packages or projects)
-        result = TryDetectFromAssemblyReference(csprojContents, csprojPath);
-        if (result != null)
-        {
-            return result;
-        }
-
-        if (ReferencesLegacyEraRuntime(csprojContents))
-        {
-            return CreateLegacyFallback("A Gum runtime is referenced in the .csproj but its version could not be read.");
-        }
-
-        return CreateFallback("No Gum runtime with a legacy version found in the .csproj.");
+        return CreateFallback("No Gum runtime with a legacy version found in the .csproj or the projects it references.");
     }
 
     /// <summary>
@@ -193,44 +188,80 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
             return null;
         }
 
-        foreach (string packageName in GumPackageNames)
+        foreach (CodeProjectFile project in ReadProjectGraph(csprojPath, csprojContents))
         {
-            string? packageVersion = ExtractPackageReferenceVersion(csprojContents, packageName);
-            if (packageVersion != null)
+            foreach (string packageName in GumPackageNames)
             {
-                return ResolveFloatingVersion(packageName, packageVersion);
+                string? packageVersion = ResolvePackageReferenceVersion(project.Contents, project.Path, packageName);
+                if (packageVersion != null)
+                {
+                    return ResolveFloatingVersion(packageName, packageVersion);
+                }
             }
         }
 
         return null;
     }
 
-    private SyntaxVersionResult? TryDetectFromProjectReference(string csprojContents, string csprojPath)
+    private readonly record struct CodeProjectFile(string Path, string Contents);
+
+    // The code project first, then the projects it references, breadth-first, so nearer references win.
+    // Only XML is read, no MSBuild evaluation: an Include built from properties or a missing file is skipped.
+    // Each project is read once, which also ends a reference cycle.
+    private static List<CodeProjectFile> ReadProjectGraph(string csprojPath, string csprojContents)
+    {
+        List<CodeProjectFile> projects = new() { new CodeProjectFile(csprojPath, csprojContents) };
+        HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(csprojPath) };
+        for (int i = 0; i < projects.Count; i++)
+        {
+            foreach (Match referenceMatch in ProjectReferenceIncludeRegex.Matches(projects[i].Contents))
+            {
+                string? referencedPath = ResolveProjectReferencePath(projects[i].Path, referenceMatch.Groups[1].Value);
+                if (referencedPath == null || !visited.Add(referencedPath) || !File.Exists(referencedPath))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    projects.Add(new CodeProjectFile(referencedPath, File.ReadAllText(referencedPath)));
+                }
+                catch
+                {
+                    // An unreadable project contributes nothing.
+                }
+            }
+        }
+
+        return projects;
+    }
+
+    private static string? ResolveProjectReferencePath(string csprojPath, string include)
+    {
+        // The attribute text is XML-escaped, and MSBuild reads %XX as a character. csproj Include paths use
+        // backslash separators by MSBuild convention, even in projects authored on macOS/Linux, where '\'
+        // is not a separator, so normalize to forward slashes before the Path APIs see them.
+        string relativePath = Uri.UnescapeDataString(System.Net.WebUtility.HtmlDecode(include)).Replace('\\', '/');
+        string csprojDir = Path.GetDirectoryName(csprojPath) ?? csprojPath;
+        try
+        {
+            return Path.GetFullPath(Path.Combine(csprojDir, relativePath));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private SyntaxVersionResult? TryDetectFromProjectReference(string csprojContents, string csprojPath, string via)
     {
         // Look for a ProjectReference to a Gum runtime that stamps a GumSyntaxVersion.
         foreach (Match referenceMatch in ProjectReferenceIncludeRegex.Matches(csprojContents))
         {
-            // The attribute text is XML-escaped, and MSBuild reads %XX as a character.
-            string relativePath = Uri.UnescapeDataString(System.Net.WebUtility.HtmlDecode(referenceMatch.Groups[1].Value));
-            string projectName = Path.GetFileNameWithoutExtension(relativePath.Replace('\\', '/'));
-            if (!IsRuntimeName(projectName))
-            {
-                continue;
-            }
-
-            // csproj Include paths use backslash separators by MSBuild convention, even in
-            // projects authored on macOS/Linux. Normalize to forward slashes so the Path
-            // APIs below resolve the directory correctly on non-Windows platforms (where
-            // '\' is not a separator and Path.GetDirectoryName would return an empty string).
-            relativePath = relativePath.Replace('\\', '/');
-
-            string csprojDir = Path.GetDirectoryName(csprojPath) ?? csprojPath;
-            string referencedProjectDir;
-            try
-            {
-                referencedProjectDir = Path.GetFullPath(Path.Combine(csprojDir, Path.GetDirectoryName(relativePath) ?? ""));
-            }
-            catch
+            string? referencedPath = ResolveProjectReferencePath(csprojPath, referenceMatch.Groups[1].Value);
+            string projectName = Path.GetFileNameWithoutExtension(referencedPath ?? "");
+            string? referencedProjectDir = Path.GetDirectoryName(referencedPath ?? "");
+            if (referencedProjectDir == null || !IsRuntimeName(projectName))
             {
                 continue;
             }
@@ -249,7 +280,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 {
                     Version = version.Value,
                     Source = SyntaxVersionSource.ProjectReference,
-                    Description = $"Syntax Version: {version.Value} (auto-detected from ProjectReference to {projectName})"
+                    Description = $"Syntax Version: {version.Value} (auto-detected from ProjectReference to {projectName}{via})"
                 };
             }
         }
@@ -257,7 +288,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return null;
     }
 
-    private SyntaxVersionResult? TryDetectFromAssemblyReference(string csprojContents, string csprojPath)
+    private SyntaxVersionResult? TryDetectFromAssemblyReference(string csprojContents, string csprojPath, string via)
     {
         foreach (Match referenceMatch in ReferenceHintPathRegex.Matches(csprojContents))
         {
@@ -294,7 +325,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 {
                     Version = version.Value,
                     Source = SyntaxVersionSource.AssemblyReference,
-                    Description = $"Syntax Version: {version.Value} (auto-detected from assembly Reference to {Path.GetFileName(dllPath)})"
+                    Description = $"Syntax Version: {version.Value} (auto-detected from assembly Reference to {Path.GetFileName(dllPath)}{via})"
                 };
             }
         }
@@ -302,11 +333,11 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return null;
     }
 
-    private SyntaxVersionResult? TryDetectFromNuGetPackage(string csprojContents)
+    private SyntaxVersionResult? TryDetectFromNuGetPackage(string csprojContents, string csprojPath, string via)
     {
         foreach (string packageName in GumPackageNames)
         {
-            string? packageVersion = ExtractPackageReferenceVersion(csprojContents, packageName);
+            string? packageVersion = ResolvePackageReferenceVersion(csprojContents, csprojPath, packageName);
             if (packageVersion == null)
             {
                 continue;
@@ -326,7 +357,7 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
                 {
                     Version = version.Value,
                     Source = SyntaxVersionSource.NuGetPackage,
-                    Description = $"Syntax Version: {version.Value} (auto-detected from NuGet package {packageName} {packageVersion})"
+                    Description = $"Syntax Version: {version.Value} (auto-detected from NuGet package {packageName} {packageVersion}{via})"
                 };
             }
         }
@@ -375,7 +406,53 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    internal static string? ExtractPackageReferenceVersion(string csprojContents, string packageName)
+    // The version a PackageReference asks for: VersionOverride or Version on the reference, otherwise
+    // (Central Package Management) the PackageVersion in Directory.Packages.props. Null when the package
+    // is not referenced or no version is found.
+    private static string? ResolvePackageReferenceVersion(string csprojContents, string csprojPath, string packageName)
+    {
+        Match? element = FindPackageReferenceElement(csprojContents, packageName);
+        if (element == null)
+        {
+            return null;
+        }
+
+        return ReadPackageReferenceVersion(element)
+            ?? FindCentralPackageVersion(Path.GetDirectoryName(csprojPath), packageName);
+    }
+
+    // MSBuild imports the nearest Directory.Packages.props above the project. A nearer one that lacks the
+    // package usually imports its parent, so the search continues upward rather than evaluating the import.
+    internal static string? FindCentralPackageVersion(string? directory, string packageName)
+    {
+        string pattern =
+            $"<PackageVersion\\b(?=[^>]*\\bInclude=\"{Regex.Escape(packageName)}\")[^>]*?\\bVersion=\"([^\"]*)\"";
+        for (; directory != null; directory = Path.GetDirectoryName(directory))
+        {
+            string propsPath = Path.Combine(directory, "Directory.Packages.props");
+            if (!File.Exists(propsPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                Match match = Regex.Match(File.ReadAllText(propsPath), pattern, RegexOptions.IgnoreCase);
+                if (match.Success)
+                {
+                    return match.Groups[1].Value;
+                }
+            }
+            catch
+            {
+                // An unreadable props file contributes nothing.
+            }
+        }
+
+        return null;
+    }
+
+    private static Match? FindPackageReferenceElement(string csprojContents, string packageName)
     {
         // Capture the whole element so Version can be found either as an attribute
         // (<PackageReference Include="X" Version="Y" />) or, for csproj files migrated
@@ -384,12 +461,24 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
         string elementPattern =
             $"<PackageReference\\b(?=[^>]*\\bInclude=\"{Regex.Escape(packageName)}\")[^>]*?(?:/>|>(?<body>.*?)</PackageReference>)";
         Match elementMatch = Regex.Match(csprojContents, elementPattern, RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        if (!elementMatch.Success)
+        return elementMatch.Success ? elementMatch : null;
+    }
+
+    internal static string? ExtractPackageReferenceVersion(string csprojContents, string packageName)
+    {
+        Match? elementMatch = FindPackageReferenceElement(csprojContents, packageName);
+        return elementMatch == null ? null : ReadPackageReferenceVersion(elementMatch);
+    }
+
+    private static string? ReadPackageReferenceVersion(Match elementMatch)
+    {
+        // Under Central Package Management, VersionOverride replaces the central version for this project.
+        Match versionAttribute = Regex.Match(elementMatch.Value, "\\bVersionOverride=\"([^\"]*)\"", RegexOptions.IgnoreCase);
+        if (!versionAttribute.Success)
         {
-            return null;
+            versionAttribute = Regex.Match(elementMatch.Value, "\\bVersion=\"([^\"]*)\"", RegexOptions.IgnoreCase);
         }
 
-        Match versionAttribute = Regex.Match(elementMatch.Value, "\\bVersion=\"([^\"]*)\"", RegexOptions.IgnoreCase);
         if (versionAttribute.Success)
         {
             return versionAttribute.Groups[1].Value;
@@ -667,5 +756,5 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
     private static bool ReferencesLegacyEraRuntime(string csprojContents) =>
         LegacyEraRuntimeNames.Any(name => ExtractProjectReferencePath(csprojContents, name) != null
             || ExtractReferenceHintPath(csprojContents, name) != null)
-        || LegacyEraPackageNames.Any(name => ExtractPackageReferenceVersion(csprojContents, name) != null);
+        || LegacyEraPackageNames.Any(name => FindPackageReferenceElement(csprojContents, name) != null);
 }
