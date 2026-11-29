@@ -289,6 +289,9 @@ public class LinePolygon : SpriteBatchRenderableBase, IVisible, IRenderableIpso,
 
             var absoluteRotation = this.GetAbsoluteRotation();
 
+            // A closed outline sits inside its edge, like LineRectangle and LineCircle, whichever way it winds.
+            mLinePrimitive.IsThicknessOnLeft = mLinePrimitive.IsClosedCounterClockwise();
+
             if (IsDotted)
             {
                 var textureToUse = renderer.DottedLineTexture;

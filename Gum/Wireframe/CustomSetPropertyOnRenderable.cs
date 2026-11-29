@@ -370,7 +370,13 @@ public partial class CustomSetPropertyOnRenderable
         {
             handled = TrySetPropertyOnLineRectangle(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
-        else if (renderableIpso is LinePolygon)
+        // A PolygonRuntime with a fill (#8598) contains the fill rather than its LinePolygon, so it
+        // dispatches here by runtime type too; the handler routes everything through the runtime.
+        else if (renderableIpso is LinePolygon
+#if !FRB
+            || graphicalUiElement is PolygonRuntimeType
+#endif
+            )
         {
             handled = TrySetPropertyOnLinePolygon(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
@@ -3472,7 +3478,18 @@ public partial class CustomSetPropertyOnRenderable
         {
             var points = (List<Vector2>)value;
 
+#if FRB
             ((LinePolygon)mContainedObjectAsIpso).SetPoints(points);
+#else
+            if (polygonRuntime != null)
+            {
+                polygonRuntime.SetPoints(points);
+            }
+            else
+            {
+                ((LinePolygon)mContainedObjectAsIpso).SetPoints(points);
+            }
+#endif
             handled = true;
         }
 

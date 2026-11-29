@@ -76,7 +76,7 @@ public class AddPointSpriteVisual : EditorVisualBase
         }
 
         var selectedPolygon = Context.SelectedObjects
-            .FirstOrDefault()?.RenderableComponent as LinePolygon;
+            .FirstOrDefault().GetOutlinePolygon();
 
         if (selectedPolygon == null || selectedPolygon.PointCount < 2)
         {
@@ -106,7 +106,7 @@ public class AddPointSpriteVisual : EditorVisualBase
         {
             // Give preferential treatment to existing points
             var pointNodesVisual = Context.SelectedObjects
-                .FirstOrDefault()?.RenderableComponent as LinePolygon;
+                .FirstOrDefault().GetOutlinePolygon();
             // Check if over an existing point - if so, hide the add button
             // This is handled by the input handler, so we just position the sprite
 

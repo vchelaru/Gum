@@ -48,6 +48,12 @@ namespace RenderingLibrary.Math.Geometry
 
         public float LinePixelWidth = 1;
 
+        /// <summary>
+        /// Each segment's <see cref="LinePixelWidth"/> lies to the right of the segment's direction
+        /// (screen space, Y down). When true it lies to the left instead. Defaults to false.
+        /// </summary>
+        public bool IsThicknessOnLeft;
+
         #endregion
 
         /// <summary>
@@ -173,6 +179,26 @@ namespace RenderingLibrary.Math.Geometry
             {
                 Render(spriteRenderer, managers, mTexture, .2f);
             }
+        }
+
+        /// <summary>
+        /// Whether the last point repeats the first and the loop runs counterclockwise on screen (Y down),
+        /// which puts each segment's right side, where its thickness lies, outside the loop.
+        /// </summary>
+        internal bool IsClosedCounterClockwise()
+        {
+            int count = mVectors.Count;
+            if (count < 4 || mVectors[0] != mVectors[count - 1])
+            {
+                return false;
+            }
+
+            float doubleSignedArea = 0;
+            for (int i = 0; i < count - 1; i++)
+            {
+                doubleSignedArea += mVectors[i].X * mVectors[i + 1].Y - mVectors[i + 1].X * mVectors[i].Y;
+            }
+            return doubleSignedArea < 0;
         }
 
         internal bool IsPointInside(float worldX, float worldY, System.Numerics.Matrix4x4 rotationMatrix)
@@ -372,6 +398,11 @@ namespace RenderingLibrary.Math.Geometry
             {
                 Vector2 vector1 = mVectors[i - 1];
                 Vector2 vector2 = mVectors[i];
+                if (IsThicknessOnLeft)
+                {
+                    // Drawn from its end back to its start, the segment's thickness falls on the other side.
+                    (vector1, vector2) = (vector2, vector1);
+                }
 
 
                 // rotation should be handled in the object creating "this"

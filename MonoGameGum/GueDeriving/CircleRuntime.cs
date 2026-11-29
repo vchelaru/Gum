@@ -1844,14 +1844,8 @@ public class CircleRuntime : GraphicalUiElement
         // RenderableComponent on next access. The fill slot's Color/Radius/etc. were copied
         // by Circle.Clone (ICloneable, MemberwiseClone) so the clone's fill matches source.
         toReturn.containedLineCircle = null!;
-        // Issue #2790: drop the inherited reference to the source's stroke slot and rebuild a
-        // fresh one parented to the clone's fill so the clone is fully independent.
-        toReturn.ClearStrokeRenderable();
-        toReturn.SetStrokeRenderable(new ContainedCircleType());
-        // The fresh stroke renderable defaults to red; re-fire the StrokeColor setter so the
-        // user's color (held on _strokeColor via MemberwiseClone) is pushed into the new
-        // slot. Same trick for Width/Height mirrored in PreRender — no need here.
-        toReturn.StrokeColor = toReturn.StrokeColor;
+        // Issue #2790: a fresh stroke slot parented to the clone's fill, so the clone is fully independent.
+        toReturn.ReplaceStrokeRenderableForClone(new ContainedCircleType());
         return toReturn;
     }
 #endif

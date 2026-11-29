@@ -67,6 +67,7 @@ public class Polygon : RenderableShapeBase
         clone.Points = new List<SKPoint>(Points);
         // The copied path and its point snapshot belong to the source.
         clone._cachedPath = null;
+        clone._cachedInsideStroke = null;
         clone._cachedPathPoints = new List<SKPoint>();
         return clone;
     }
@@ -208,19 +209,77 @@ public class Polygon : RenderableShapeBase
     {
         var paint = GetCachedPaint(boundingRect, absoluteRotation);
 
-        if (!IsCachedPathCurrent(boundingRect))
+        // A closed outline sits inside its edge like Rectangle's and Circle's. The bounds arrive moved in by half
+        // the stroke, which suits a rectangle but would move a polygon's points instead of insetting them, so
+        // the path uses the shape's own bounds and the stroke is drawn as the inner half of one twice as wide.
+        bool strokesInside = !IsFilled && IsClosed && IsOffsetAppliedForStroke && StrokeWidth > 0;
+        SKRect pathBounds = boundingRect;
+        if (strokesInside)
+        {
+            pathBounds.Inflate(StrokeWidth / 2, StrokeWidth / 2);
+        }
+
+        if (!IsCachedPathCurrent(pathBounds))
         {
             _cachedPath?.Dispose();
-            _cachedPath = BuildPath(boundingRect);
-            _cachedPathBounds = boundingRect;
+            _cachedPath = BuildPath(pathBounds);
+            _cachedPathBounds = pathBounds;
             _cachedPathIsClosed = IsClosed;
             _cachedPathXUnits = PointXUnits;
             _cachedPathYUnits = PointYUnits;
             _cachedPathPoints.Clear();
             _cachedPathPoints.AddRange(Points);
+            _cachedInsideStroke?.Dispose();
+            _cachedInsideStroke = null;
         }
 
-        canvas.DrawPath(_cachedPath, paint);
+        SKPath? insideStroke = strokesInside ? GetInsideStroke(paint) : null;
+        if (insideStroke == null)
+        {
+            canvas.DrawPath(_cachedPath, paint);
+            return;
+        }
+
+        // The inside stroke is already the outline's shape, so it is filled; a dash is already cut into it.
+        SKPathEffect? pathEffect = paint.PathEffect;
+        paint.Style = SKPaintStyle.Fill;
+        paint.PathEffect = null;
+        canvas.DrawPath(insideStroke, paint);
+        paint.Style = SKPaintStyle.Stroke;
+        paint.PathEffect = pathEffect;
+    }
+
+    SKPath? _cachedInsideStroke;
+    float _cachedInsideStrokeWidth;
+    float _cachedInsideStrokeDash;
+    float _cachedInsideStrokeGap;
+
+    // The part of a stroke twice as wide (dashed like the paint) that lies inside the path. Null if Skia
+    // cannot intersect the two, in which case the plain stroke draws.
+    SKPath? GetInsideStroke(SKPaint paint)
+    {
+        if (_cachedInsideStroke == null
+            || _cachedInsideStrokeWidth != StrokeWidth
+            || _cachedInsideStrokeDash != StrokeDashLength
+            || _cachedInsideStrokeGap != StrokeGapLength)
+        {
+            _cachedInsideStroke?.Dispose();
+            using SKPaint doubled = new SKPaint
+            {
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = StrokeWidth * 2,
+                StrokeJoin = paint.StrokeJoin,
+                StrokeMiter = paint.StrokeMiter,
+                StrokeCap = paint.StrokeCap,
+                PathEffect = paint.PathEffect,
+            };
+            using SKPath doubledStroke = doubled.GetFillPath(_cachedPath!);
+            _cachedInsideStroke = doubledStroke.Op(_cachedPath, SKPathOp.Intersect);
+            _cachedInsideStrokeWidth = StrokeWidth;
+            _cachedInsideStrokeDash = StrokeDashLength;
+            _cachedInsideStrokeGap = StrokeGapLength;
+        }
+        return _cachedInsideStroke;
     }
 
     /// <inheritdoc/>
@@ -228,6 +287,8 @@ public class Polygon : RenderableShapeBase
     {
         _cachedPath?.Dispose();
         _cachedPath = null;
+        _cachedInsideStroke?.Dispose();
+        _cachedInsideStroke = null;
         base.Dispose();
     }
 
