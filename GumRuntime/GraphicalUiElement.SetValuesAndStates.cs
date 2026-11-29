@@ -1163,7 +1163,7 @@ public partial class GraphicalUiElement
     // A standard variable that no member of this visual holds (HasEvents on a non-interactive visual):
     // kept where a reference reads it, as the reflection fallback kept it, without
     // the reflection lookup or the walk of the element's states (#8615).
-    private void RecordVariableWithoutMember(string propertyName, object? value)
+    internal void RecordVariableWithoutMember(string propertyName, object? value)
     {
         if (ElementSave != null)
         {

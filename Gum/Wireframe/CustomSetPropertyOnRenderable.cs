@@ -404,10 +404,10 @@ public partial class CustomSetPropertyOnRenderable
             handled = AdditionalPropertyOnRenderable(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
 
-#if !FRB && !RAYLIB
+#if !FRB
         if (!handled)
         {
-            handled = TrySetRenderableOnlyProperty(renderableIpso, propertyName, dispatchValue);
+            handled = TrySetRenderableOnlyProperty(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
 #endif
 
@@ -486,7 +486,7 @@ public partial class CustomSetPropertyOnRenderable
 
         switch (propertyName)
         {
-#if !FRB && !RAYLIB
+#if !FRB
             // Blend lives on the runtime only; a plain GraphicalUiElement still takes the fallback (#8615).
             case "Blend" when containerRuntime != null:
                 try
@@ -1871,7 +1871,7 @@ public partial class CustomSetPropertyOnRenderable
         {
             graphicalUiElement.TextOverflowVerticalMode = (TextOverflowVerticalMode)value;
             graphicalUiElement.RefreshTextOverflowVerticalMode();
-#if !FRB && !RAYLIB
+#if !FRB
             // The renderable keeps its own copy, which reflection used to write (#8615).
             textRenderable.TextOverflowVerticalMode = (TextOverflowVerticalMode)value;
             handled = true;
@@ -4036,17 +4036,19 @@ public partial class CustomSetPropertyOnRenderable
                 return true;
         }
 #if RAYLIB
-        return TrySetGradientUnit(circleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value);
-#else
-        return TrySetGradientProperty(circleRuntime, propertyName, value);
+        // The units keep raylib's own conversion (#7306); the other gradient variables share the typed case.
+        if (TrySetGradientUnit(circleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value))
+        {
+            return true;
+        }
 #endif
+        return TrySetGradientProperty(circleRuntime, propertyName, value);
 #pragma warning restore CS0618
     }
 
-#if !RAYLIB
     // Standard variables that only the renderable holds. Reflection used to find them (#8615); the
     // conversions are the ones it made.
-    private static bool TrySetRenderableOnlyProperty(IRenderableIpso renderable, string propertyName, object value)
+    private static bool TrySetRenderableOnlyProperty(IRenderableIpso renderable, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
         try
         {
@@ -4062,11 +4064,44 @@ public partial class CustomSetPropertyOnRenderable
                 case NineSlice nineSlice:
                     switch (propertyName)
                     {
-                        case nameof(NineSlice.Animate): nineSlice.Animate = System.Convert.ToBoolean(value); return true;
+                        // AnimationLogic, which the MonoGame renderable's Animate wraps; raylib's has no Animate.
+                        case "Animate": nineSlice.AnimationLogic.Animate = System.Convert.ToBoolean(value); return true;
                         case nameof(NineSlice.Alpha): nineSlice.Alpha = System.Convert.ToInt32(value); return true;
                         case nameof(NineSlice.ColorOperation): nineSlice.ColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value); return true;
                     }
                     break;
+#if RAYLIB
+                // ColoredRectangle's renderable on raylib.
+                case SolidRectangle solidRectangle:
+                    switch (propertyName)
+                    {
+                        case nameof(SolidRectangle.Red): solidRectangle.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(SolidRectangle.Green): solidRectangle.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(SolidRectangle.Blue): solidRectangle.Blue = System.Convert.ToInt32(value); return true;
+                        // Nothing on raylib draws a ColoredRectangle's blend.
+                        case "Blend": graphicalUiElement.RecordVariableWithoutMember(propertyName, value); return true;
+                    }
+                    break;
+                case LinePolygon linePolygon:
+                    switch (propertyName)
+                    {
+                        case nameof(LinePolygon.Red): linePolygon.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(LinePolygon.Green): linePolygon.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(LinePolygon.Blue): linePolygon.Blue = System.Convert.ToInt32(value); return true;
+                        // Reflection found no settable Points, so a project's points never reached the polygon.
+                        case "Points" when value is System.Collections.Generic.ICollection<System.Numerics.Vector2> points:
+                            if (graphicalUiElement is PolygonRuntimeType polygonRuntime)
+                            {
+                                polygonRuntime.SetPoints(points);
+                            }
+                            else
+                            {
+                                linePolygon.SetPoints(points);
+                            }
+                            return true;
+                    }
+                    break;
+#endif
             }
         }
         catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
@@ -4111,7 +4146,6 @@ public partial class CustomSetPropertyOnRenderable
         }
         return false;
     }
-#endif
 
     // Issue #2925 — same pattern for RectangleRuntime.
     private static bool TrySetPropertyOnRectangleRuntime(Gum.GueDeriving.RectangleRuntime rectangleRuntime, string propertyName, object value)
@@ -4268,10 +4302,13 @@ public partial class CustomSetPropertyOnRenderable
                 return true;
         }
 #if RAYLIB
-        return TrySetGradientUnit(rectangleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value);
-#else
-        return TrySetGradientProperty(rectangleRuntime, propertyName, value);
+        // The units keep raylib's own conversion (#7306); the other gradient variables share the typed case.
+        if (TrySetGradientUnit(rectangleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value))
+        {
+            return true;
+        }
 #endif
+        return TrySetGradientProperty(rectangleRuntime, propertyName, value);
 #pragma warning restore CS0618
     }
 #endif

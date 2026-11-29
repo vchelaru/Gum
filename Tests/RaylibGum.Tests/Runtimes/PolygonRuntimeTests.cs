@@ -8,6 +8,24 @@ namespace RaylibGum.Tests.Runtimes;
 public class PolygonRuntimeTests : BaseTestClass
 {
     [Fact]
+    public void ApplyState_PointsVariable_SetsThePolygonsPoints()
+    {
+        PolygonRuntime sut = new();
+        Gum.DataTypes.Variables.StateSave state = new();
+        state.VariableLists.Add(new Gum.DataTypes.Variables.VariableListSave<Vector2>
+        {
+            Name = "Points",
+            Type = "Vector2",
+            Value = { new Vector2(1, 2), new Vector2(30, 4), new Vector2(5, 60) },
+        });
+
+        sut.ApplyState(state);
+
+        sut.PointCount.ShouldBe(3);
+        sut.GetPointAt(1).ShouldBe(new Vector2(30, 4));
+    }
+
+    [Fact]
     public void Alpha_ShouldDefaultTo255()
     {
         PolygonRuntime sut = new();
