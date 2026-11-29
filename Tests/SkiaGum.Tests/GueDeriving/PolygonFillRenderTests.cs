@@ -61,7 +61,73 @@ public class PolygonFillRenderTests : BaseTestClass
         });
 
         bitmap.GetPixel(80, 80).ShouldBe(Fill);
-        bitmap.GetPixel(100, 80).ShouldBe(Outline);
+        bitmap.GetPixel(98, 80).ShouldBe(Outline);
+    }
+
+    // A closed outline sits inside the shape's edge, like RectangleRuntime and CircleRuntime, whichever
+    // way the points wind. The 60x60 square's edges are at x = 40 and x = 100.
+    [Theory]
+    [InlineData(false, 8)]
+    [InlineData(true, 8)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    public void ClosedOutline_SitsInsideTheEdge_InEitherWinding(bool counterClockwise, int strokeWidth)
+    {
+        NumericsVector2[] square = counterClockwise
+            ? new NumericsVector2[] { new(0, 0), new(0, 60), new(60, 60), new(60, 0), new(0, 0) }
+            : new NumericsVector2[] { new(0, 0), new(60, 0), new(60, 60), new(0, 60), new(0, 0) };
+
+        using SKBitmap bitmap = Render(polygon =>
+        {
+            polygon.SetPoints(square);
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = strokeWidth;
+        });
+
+        bitmap.GetPixel(39, 70).ShouldBe(Backdrop);
+        bitmap.GetPixel(40, 70).ShouldBe(Outline);
+        bitmap.GetPixel(40 + strokeWidth - 1, 70).ShouldBe(Outline);
+        bitmap.GetPixel(40 + strokeWidth, 70).ShouldBe(Fill);
+        bitmap.GetPixel(100 - strokeWidth, 70).ShouldBe(Outline);
+        bitmap.GetPixel(99, 70).ShouldBe(Outline);
+        bitmap.GetPixel(100, 70).ShouldBe(Backdrop);
+    }
+
+    [Fact]
+    public void ConcaveOutline_SitsInsideTheNotchEdges()
+    {
+        using SKBitmap bitmap = Render(polygon =>
+        {
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        });
+
+        // The left arm's right edge (x = 60) and the top arm's bottom edge (y = 60) border the notch.
+        bitmap.GetPixel(51, 70).ShouldBe(Fill);
+        bitmap.GetPixel(52, 70).ShouldBe(Outline);
+        bitmap.GetPixel(59, 70).ShouldBe(Outline);
+        bitmap.GetPixel(60, 70).ShouldBe(Backdrop);
+        bitmap.GetPixel(80, 52).ShouldBe(Outline);
+        bitmap.GetPixel(80, 59).ShouldBe(Outline);
+        bitmap.GetPixel(80, 60).ShouldBe(Backdrop);
+    }
+
+    [Fact]
+    public void OpenOutline_CentersOnTheLineMovedInByHalfTheStroke()
+    {
+        // An open path has no inside. Its points are measured from the bounds moved in by half the
+        // stroke, so the line down the left edge centers on x = 44 and covers x 40..47.
+        using SKBitmap bitmap = Render(polygon =>
+        {
+            polygon.SetPoints(new NumericsVector2[] { new(0, 0), new(0, 60), new(60, 60), new(60, 0) });
+            polygon.IsClosed = false;
+            polygon.StrokeWidth = 8;
+        });
+
+        bitmap.GetPixel(39, 70).ShouldBe(Backdrop);
+        bitmap.GetPixel(40, 70).ShouldBe(Outline);
+        bitmap.GetPixel(47, 70).ShouldBe(Outline);
+        bitmap.GetPixel(48, 70).ShouldBe(Backdrop);
     }
 
     [Fact]

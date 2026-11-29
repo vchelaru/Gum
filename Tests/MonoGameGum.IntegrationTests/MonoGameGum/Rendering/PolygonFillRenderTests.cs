@@ -60,6 +60,74 @@ public class PolygonFillRenderTests : BaseTestClass
         Pixel(pixels, 80, 80).ShouldBe(Backdrop);
     }
 
+    // A closed outline sits inside the shape's edge, like RectangleRuntime and CircleRuntime, whichever
+    // way the points wind. The 60x60 square's edges are at x = 40 and x = 100.
+    [Theory]
+    [InlineData(false, 8)]
+    [InlineData(true, 8)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    public void ClosedOutline_SitsInsideTheEdge_InEitherWinding(bool counterClockwise, int strokeWidth)
+    {
+        NumericsVector2[] square = counterClockwise
+            ? new NumericsVector2[] { new(0, 0), new(0, 60), new(60, 60), new(60, 0), new(0, 0) }
+            : new NumericsVector2[] { new(0, 0), new(60, 0), new(60, 60), new(0, 60), new(0, 0) };
+        PolygonRuntime? drawn = null;
+
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(square);
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = strokeWidth;
+            drawn = polygon;
+        }, x: 40, y: 40, rotation: 0);
+
+        Pixel(pixels, 39, 70).ShouldBe(Backdrop);
+        Pixel(pixels, 40, 70).ShouldBe(Outline);
+        Pixel(pixels, 40 + strokeWidth - 1, 70).ShouldBe(Outline);
+        Pixel(pixels, 40 + strokeWidth, 70).ShouldBe(Fill);
+        Pixel(pixels, 100 - strokeWidth, 70).ShouldBe(Outline);
+        Pixel(pixels, 99, 70).ShouldBe(Outline);
+        Pixel(pixels, 100, 70).ShouldBe(Backdrop);
+        drawn!.IsPointInside(70, 70).ShouldBeTrue();
+        drawn.IsPointInside(110, 70).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ConcaveOutline_SitsInsideTheNotchEdges()
+    {
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 40, rotation: 0);
+
+        // The left arm's right edge (x = 60) and the top arm's bottom edge (y = 60) border the notch.
+        Pixel(pixels, 51, 70).ShouldBe(Fill);
+        Pixel(pixels, 52, 70).ShouldBe(Outline);
+        Pixel(pixels, 59, 70).ShouldBe(Outline);
+        Pixel(pixels, 60, 70).ShouldBe(Backdrop);
+        Pixel(pixels, 80, 52).ShouldBe(Outline);
+        Pixel(pixels, 80, 59).ShouldBe(Outline);
+        Pixel(pixels, 80, 60).ShouldBe(Backdrop);
+    }
+
+    [Fact]
+    public void OpenOutline_DrawsOnTheRightOfEachSegment()
+    {
+        // An open path has no inside. Going down the left edge from (40,40), the line's thickness lies
+        // to the right of its direction, which is screen left: x 32..39.
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(new NumericsVector2[] { new(0, 0), new(0, 60), new(60, 60), new(60, 0) });
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 40, rotation: 0);
+
+        Pixel(pixels, 32, 70).ShouldBe(Outline);
+        Pixel(pixels, 39, 70).ShouldBe(Outline);
+        Pixel(pixels, 40, 70).ShouldBe(Backdrop);
+    }
+
     private static XnaColor Pixel(XnaColor[] pixels, int x, int y) => pixels[(y * CaptureSize) + x];
 
     private static XnaColor[] Render(Action<PolygonRuntime> configure, float x, float y, float rotation)
