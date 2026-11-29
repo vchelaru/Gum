@@ -150,10 +150,10 @@ public class TextStackLayoutAllocationTests : BaseTestClass
         _host.Update();
         _host.Draw();
 
-        AllocationResult result = MeasureFrames(frame => text.Y = frame % 2, out int layoutCalls);
+        AllocationResult result = MeasureFrames(frame => text.Y = frame % 2, out _);
 
         _output.WriteLine($"Lone Text Y toggle: {result.BytesPerIteration:N0} bytes/frame");
-        layoutCalls.ShouldBeGreaterThan(0);
+        text.AbsoluteTop.ShouldBe(text.Y, "Y moved the Text");
         _host.CountPaintedSamples().ShouldBeGreaterThan(0);
         result.TotalBytes.ShouldBe(0);
     }
