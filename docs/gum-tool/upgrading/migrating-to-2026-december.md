@@ -10,150 +10,96 @@ Available in December 2026, or now if building Gum from source.
 
 ## Forms
 
-### Bound Properties Reset When the BindingContext Becomes Null
-
-When a control's `BindingContext` becomes null, each bound property now shows the binding's `FallbackValue`, or the value the property held before it was bound when no `FallbackValue` is set. This happens when you set `BindingContext` to null and when the control leaves the parent it inherited its context from. Previously the property kept the last value from the view model, so a `Label` bound to a player name kept showing that name. Assigning a `BindingContext` again shows the new view model's values. `OneWayToSource` bindings leave the control unchanged.
-
-You are affected if your game clears a `BindingContext` while the screen is still visible, for example during a transition, and expects the old values to stay on screen. Clear the context after the screen is hidden, or set `FallbackValue` on the binding to choose what it shows.
-
-`ClearBinding` also sets the property back to the value it held before it was first bound. Previously it set the property to null, or to 0 or `false` for a number or `bool` property. If your code relied on that, assign the value you want after calling `ClearBinding`.
-
 ### TextBox Text Is Not Reformatted While the User Types
 
-A `TextBox` or `PasswordBox` bound with `UpdateSourceTrigger.PropertyChanged` now keeps the text the user types until editing ends. Previously the view model's value replaced the text after every keystroke, so typing `1.50` into a box bound to a `float` ended as `1.5`, and a trailing `.` disappeared. The view model's value now shows when the control loses focus or the user presses Enter. A change the view model makes on its own still shows immediately.
+A `TextBox` or `PasswordBox` bound with `UpdateSourceTrigger.PropertyChanged` now keeps the text the user types until editing ends (focus leaves or the user presses Enter). Previously the view model's value replaced the text after every keystroke, so typing `1.50` into a `float` box ended as `1.5`. A change the view model makes on its own still shows immediately.
 
-You are affected if your view model reformats or clamps the value and you expect the box to show that result while the user is still typing. The result now shows when editing ends.
+You are affected if your view model reformats or clamps the value and you expect the box to show the result while the user is still typing.
 
 ### Multi-Line TextBox Selection Height Follows the Line Height
 
-In a multi-line `TextBox`, the selection highlight's `Height` is now set to the font's line height whenever the selection instance's `HeightUnits` is `Absolute`. Previously the highlight kept the height from the Visual, which is 20 in the default Visual, so it did not match the text when the font was larger or smaller than the default. Single-line `TextBox` controls and selection instances with any other `HeightUnits` are unchanged.
-
-You are affected if you set a deliberately different absolute height on the selection instance of a multi-line `TextBox`. To keep control of the height, set the selection instance's `HeightUnits` to a unit other than `Absolute`. A thin fixed-height highlight, such as an underline, cannot be done with this property and needs a different approach.
+In a multi-line `TextBox`, the selection highlight's `Height` is now set to the font's line height when the selection instance's `HeightUnits` is `Absolute`. You are affected if you set a different absolute height on it on purpose. To keep control of the height, set its `HeightUnits` to a unit other than `Absolute`.
 
 See [Properties Set by Forms Controls](../../code/styling/properties-set-by-forms-controls.md) for everything the control writes to its Visual.
 
 ### Thumb Members Moved From RangeBase to ThumbRangeBase
 
-`RangeBase` now holds only `Minimum`, `Maximum`, `Value`, `ValueChanged` and `Orientation`. The thumb and track members (`SmallChange`, `LargeChange`, `IsMoveToPointEnabled`, `ValueChangeCompleted`, `ValueChangedByUi`, `Track` and the thumb drag methods) are on the new `ThumbRangeBase` class, which `Slider` and `ScrollBar` derive from.
+`SmallChange`, `LargeChange`, `IsMoveToPointEnabled`, `ValueChangeCompleted`, `ValueChangedByUi`, `Track` and the thumb drag methods moved from `RangeBase` to the new `ThumbRangeBase`, which `Slider` and `ScrollBar` derive from. If a variable of type `RangeBase` reads one of them, or you subclass `RangeBase` directly, change the type to `ThumbRangeBase`. Code that uses `Slider` or `ScrollBar` does not change.
 
-You are affected if a variable of type `RangeBase` reads one of those members, or if you subclass `RangeBase` directly. Change the type to `ThumbRangeBase`. Code that uses `Slider` or `ScrollBar` does not change.
+### TextBoxBase Word Helpers Replaced
 
-### Removed Screens Stop Updating Until Added Again
-
-A screen removed from the root (with `RemoveFromRoot`, `Root.Children.Clear()` or any other way) keeps its `BindingContext`, but its bindings stop updating from and writing to the view model. Calling `AddToRoot` again shows the view model's current values. Previously a removed screen kept updating, which kept the view model holding on to it.
-
-You are affected if a hidden screen must keep up with its view model while it is out of the root. Keep it in the root and set `Visible` to `false` instead.
-
-### Bound Items Empty When BindingContext Becomes Null
-
-A `ListBox`, `ComboBox` or other items control whose `Items` is bound now shows no items while its `BindingContext` is null, and shows the view model's collection again when the context returns. Before, it kept the collection, which kept the control alive and kept adding rows after it was removed from the screen.
-
-You are affected if you move a control with bound `Items` by removing it from one parent's `Children` and adding it to another. The control briefly has no `BindingContext`, so it loses its selection and scroll position. To keep both, move the control by assigning its `Parent` directly. To keep only the selection, bind `SelectedObject` to a view model property.
+If you subclass `TextBox` or `PasswordBox`, the protected `GetCtrlBeforeTarget`, `GetSpaceIndexBefore` and `GetSpaceIndexAfter` methods are removed. `GetPreviousWordStart(int index)` replaces `GetCtrlBeforeTarget`; it returns `int` and the start of the previous word rather than the index of a space. `GetSpaceIndexBefore` and `GetSpaceIndexAfter` have no replacement, so move any logic that depended on them into your subclass.
 
 ## Binding
 
-Visuals (`GraphicalUiElement` and every `*Runtime`) now bind through the same engine as Forms controls. A visual binding still copies the ViewModel value to the visual only, and writes back only through `PushValueToViewModel`, unless its `Binding` sets `Mode`. The entries below are the places where a visual binding used to behave differently.
+Visuals (`GraphicalUiElement` and every `*Runtime`) now bind through the same engine as Forms controls, so the rules below apply to both.
 
-### Visual Properties Reset When the BindingContext Becomes Null
+### Bound Properties Reset When There Is No BindingContext
 
-A bound visual property resets when its `BindingContext` becomes null, the same way a Forms control's does (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)). This includes a visual removed from the parent it inherited its context from. Previously the visual kept the last value from the view model.
+A bound property now shows the binding's `FallbackValue` (or the value it held before it was bound) whenever its element has no `BindingContext`. Previously it kept the last view model value. This happens when:
 
-You are affected if a visual must keep showing the last view model value after its context is cleared or it leaves its parent. Keep the context assigned until the visual is hidden, or set `FallbackValue` on the `Binding` to the value it should show.
+* `BindingContext` is set to null. Setting it to null now means "no view model", even when the parent has one.
+* The element leaves the parent it inherited its context from.
+* A `BindingContext` bound with `SetBinding(nameof(BindingContext), path)` resolves to null. The element no longer falls back to its parent's view model.
+* A screen is removed from the root. It keeps its `BindingContext` but stops updating until `AddToRoot` is called again.
 
-### One ViewModel Property Can Feed Several Visual Properties
+A bound `Items` collection on a `ListBox`, `ComboBox` or other items control empties the same way.
 
-Binding two properties of one visual to the same ViewModel property now keeps both bindings. Previously the second binding removed the first.
+You are affected if:
 
-You are affected if code relied on the second `SetBinding` replacing the first. Bind the first property to a different path, or stop binding it.
+* **A screen clears its context while still visible**, for example during a transition. Clear it after the screen is hidden, or set `FallbackValue`.
+* **Code sets `BindingContext` to null so the element follows its parent again.** Call `ClearBindingContext()` instead:
 
-### Missing ViewModel Property Resets the Visual Property
+  ```csharp
+  // Initialize
+  // Before
+  label.BindingContext = null;
+  // After
+  label.ClearBindingContext();
+  ```
+* **A panel bound to a property such as `SelectedItem` showed the parent's values while that property was null.** Bind its children to the parent's view model directly, or set `FallbackValue`.
+* **A hidden screen must keep up with its view model.** Keep it in the root and set `Visible` to `false` instead of removing it.
+* **You move a control with bound `Items` by removing it from one parent and adding it to another.** It loses its selection and scroll position. Assign its `Parent` directly instead.
 
-A path that names a member the `BindingContext` does not have now sets the visual property to the binding's `FallbackValue`, or to the property's default when none is set. Previously the visual kept its current value. The `[Gum]` warning is unchanged.
+`ClearBinding` also restores the value the property held before it was bound, where it used to set null, `0` or `false`. Assign the value you want after `ClearBinding` if you relied on that.
 
-You are affected if a visual showed a value from the tool or from code while its binding path was wrong. Fix the path, or set `FallbackValue` to the value to show.
+### Missing or Unconvertible Values Set the Default
 
-### Values the Target Cannot Take Set Its Default
+A binding path naming a member the view model does not have, or a value that does not convert to the property's type (such as `"yes"` bound to `Visible`), now sets the property to `FallbackValue` or its default, with one `[Gum]` warning. Previously the first kept the current value and the second threw. A number outside a `byte` property's range now sets `0` instead of clamping, so an alpha computed slightly above 255 makes the element invisible. A `decimal` bound to an `int` now rounds instead of truncating.
 
-A ViewModel value that does not convert to the visual property's type, such as the string `"yes"` bound to `Visible`, now sets the property's default (or `FallbackValue`) instead of throwing, and Gum writes one `[Gum]` warning for that binding. A `decimal` bound to an `int` property now rounds instead of truncating. A number outside a `byte` property's range sets `0` instead of clamping to `0` or `255`, with the same warning, so an alpha computed slightly above 255 makes the element invisible. A Forms control binding writes the same warning.
+You are affected if you relied on any of the old results. Fix the path, convert or clamp the value in the view model, or use a `Converter`.
 
-You are affected if you relied on the exception or on the old rounding or clamping. Convert or clamp the value in the ViewModel, or use a `Converter`.
+### Two Bindings to One ViewModel Property Both Stay
 
-### The toStringFormat Argument Formats Every Value
+Binding two properties of one visual to the same view model property now keeps both bindings. Previously the second removed the first. If you relied on that, remove the first binding.
 
-The `toStringFormat` argument of a visual's `SetBinding` now formats any value, and a value that has no format of its own, such as a `bool`, shows its text. Previously only number types were formatted and other values threw. `SetBinding(ui, path, "N0")` is the same as `new Binding(path) { StringFormat = "{0:N0}" }`.
+### PushValueToViewModel Follows the Forms Rules
 
-No change is needed unless code caught that exception.
-
-### PushValueToViewModel
-
-`PushValueToViewModel` in a derived visual follows the Forms rules when it writes to the ViewModel:
-
-* A ViewModel property with no setter is left alone instead of throwing, and Gum writes one `[Gum]` warning for that binding.
-* A ViewModel field is never written. Gum writes the same one-time warning, where the old engine skipped it without a message.
-* A path that ends in an index, such as `Names[0]`, writes that item. Previously nothing was written.
-* A binding whose `Mode` is `OneWay` is not written.
-
-You are affected if a ViewModel relied on the exception or on the indexed item staying unchanged. Bind that property with `Mode = BindingMode.OneWay`.
+`PushValueToViewModel` in a derived visual now skips a view model property with no setter or a field (with one `[Gum]` warning) instead of throwing, writes the item for a path ending in an index such as `Names[0]`, and writes nothing when the binding's `Mode` is `OneWay`. If a view model relied on the exception or on the indexed item staying unchanged, bind that property with `Mode = BindingMode.OneWay`.
 
 ### Forms Controls Read ViewModel Fields
 
-A Forms control binding now reads a public ViewModel field, as a visual binding already did. Previously a path to a field was treated as missing, so the control showed its `FallbackValue`. A field is never written back, on a Forms control or a visual, and it raises no change notification.
-
-You are affected if a ViewModel has a field whose name matches a binding path that used to fall back. Rename the field, or bind to a property.
-
-### BindingContext Bindings
-
-A `SetBinding(nameof(BindingContext), path)` call made before the visual has a parent now resolves the path once the visual is added to one. It also follows changes to that ViewModel property even when the parent has no binding of its own. Previously the visual kept the parent's `BindingContext` in the first case and missed the change in the second.
-
-No change is needed unless code set `BindingContext` by hand to work around this. Remove that code.
-
-### A Bound BindingContext That Becomes Null Stays Null
-
-When an element's `BindingContext` is bound with `SetBinding(nameof(BindingContext), path)` and that ViewModel property becomes null, or the element loses its parent's `BindingContext` (it is removed from its parent, or the parent's `BindingContext` becomes null), the element's `BindingContext` is now null, so its children's bound properties reset (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)). Previously the element fell back to its parent's `BindingContext`, so a child showed a same-named property of the parent's ViewModel, or null. An element that lost its parent's `BindingContext` kept the ViewModel it last resolved. Clearing the binding with `ClearBinding` gives the element back what it had before it was bound: its own `BindingContext`, or its parent's. Previously, when the element already had a parent at `SetBinding` time, it kept that parent's `BindingContext` and did not follow later changes to it.
-
-You are affected if a panel bound to a property such as `SelectedItem` or `Player` relied on showing the parent's values while that property was null. Bind those children to the parent's ViewModel directly, or set `FallbackValue` on their bindings.
-
-### Setting BindingContext to Null Means No ViewModel
-
-Setting an element's `BindingContext` to null now gives it no ViewModel, so its bound properties and its children's reset (see [Bound Properties Reset When the BindingContext Becomes Null](#bound-properties-reset-when-the-bindingcontext-becomes-null)), even when its parent has a `BindingContext`. Previously the element inherited its parent's `BindingContext` again. This matches WPF's `DataContext`. A row that a `ListBox`, `ComboBox`, `Menu` or `TabControl` creates for a null item now has no `BindingContext` too, instead of the list's.
-
-You are affected if code sets `BindingContext` to null so the element follows its parent again. Call `ClearBindingContext()` instead:
-
-```csharp
-// Initialize
-// Before
-label.BindingContext = null;
-// After
-label.ClearBindingContext();
-```
-
-A null assigned from a `BindingContextChanged` handler arrives after the children already showed the inherited `BindingContext`'s values for a moment. Assign null before adding the element to its parent, or before setting the parent's `BindingContext`.
+A Forms control binding now reads a public view model field, as a visual binding already did. If a field's name matches a binding path that used to show its `FallbackValue`, rename the field or bind to a property.
 
 ### ViewModel Events Follow BindingContext Changes
 
-A ViewModel event bound to a method now unsubscribes from the old `BindingContext` and subscribes to the new one whenever it changes. Previously the method stayed subscribed to a `BindingContext` that does not implement `INotifyPropertyChanged`, and was not subscribed to the new one. A Forms control can now bind a ViewModel event to a method too.
+A view model event bound to a method now moves to the new `BindingContext` whenever it changes. Remove any code that subscribes to the new view model's event by hand, or the method runs twice.
 
-You are affected if code subscribed to the new ViewModel's event by hand after changing `BindingContext`. Remove that code, or the method runs twice.
+### Obsolete Members
 
-### Error Messages and Obsolete Members
-
-The error for a visual property with no setter now names the binding mode (`OneWay` unless the `Binding` sets one). Binding a Forms control to a name that is neither a property nor a method now throws the same message as a visual. `GraphicalUiElement.PropertyUnsubscribeCallCount` and `GraphicalUiElement.GetTypeCallCount` are obsolete and always `0`, and `GraphicalUiElement.ConvertValue` is obsolete because bindings no longer call it.
-
-You are affected if code compares the message text or uses one of these members. Update the comparison, delete the counter references, and replace `ConvertValue` with a `Converter` on the `Binding`.
+`GraphicalUiElement.PropertyUnsubscribeCallCount` and `GetTypeCallCount` are obsolete and always `0`; delete references to them. `GraphicalUiElement.ConvertValue` is obsolete; use a `Converter` on the `Binding` instead.
 
 ## Raylib
 
 ### Gum Draws With Normal Blending
 
-On Raylib, `SpriteRuntime`, `NineSliceRuntime`, `TextRuntime`, `RectangleRuntime`, `CircleRuntime` and `ArcRuntime` now default `Blend` to `Normal`, the same as every other runtime. Previously a `Blend` that was `null` (the default for a sprite, nine slice or text created in code) drew with whatever Raylib blend mode your game had set, so Gum content drawn between your own `BeginBlendMode` and `EndBlendMode` calls used that mode. Gum now draws each of these with `Normal`, and a `null` `Blend` also draws as `Normal`. After each of these items Raylib is left in its default blend mode, so your own draws after Gum drawing lose the mode you set.
+Gum now draws every element with `Normal` blending unless the element's `Blend` says otherwise, and `Draw()` leaves Raylib in `Normal` blending. Previously an element with no `Blend` set used whatever blend mode your game had set.
 
-You are affected if you wrap Gum drawing in your own Raylib blend mode, for example additive. Set `Blend` to the mode you want on the Gum elements instead, such as `sprite.Blend = Blend.Additive`. `ColoredRectangleRuntime` and `PolygonRuntime` have no `Blend` and now also draw with `Normal`. `Draw()` sets Raylib to `Normal` when it starts and leaves it in `Normal` when it ends, even when the scene has no sprite, nine slice or text, so call `BeginBlendMode` again after `Draw()` for your own drawing.
+If you wrap Gum drawing in your own blend mode, set `Blend` on the Gum elements instead, such as `sprite.Blend = Blend.Additive`. Call `BeginBlendMode` again after `Draw()` for your own drawing.
 
 ### Color Operation Shader Classes Merged
 
-On Raylib, the `AdditiveColorOverlayShader` and `ColorTextureAlphaShader` classes are replaced by one class, `ColorOperationShader`. `Renderer.AdditiveColorOverlayShader` and `BatchDrawCallCounter.BeginBlendModeAddColorPreserveDestinationAlpha` are removed. Gum now picks and binds the shader for `ColorOperation.Add` and `ColorOperation.ColorTextureAlpha` itself, so delete any code that binds these shaders around a draw.
-
-`Renderer.ColorTextureAlphaShader` keeps its name, but its type is now `ColorOperationShader`.
+`AdditiveColorOverlayShader` and `ColorTextureAlphaShader` are replaced by one class, `ColorOperationShader`, and `Renderer.AdditiveColorOverlayShader` and `BatchDrawCallCounter.BeginBlendModeAddColorPreserveDestinationAlpha` are removed. Gum binds these shaders itself, so delete any code that binds them around a draw. `Renderer.ColorTextureAlphaShader` keeps its name but is now a `ColorOperationShader`.
 
 ## Silk.NET
 
@@ -180,7 +126,7 @@ GumUI.Initialize(window, "Content/GumProject/GumProject.gumj");
 GumUI.Draw();
 ```
 
-Add `GumUI.UseGamepadDefaults();` after `Initialize`. Delete your `GRGlInterface`, `GRContext`, `GRBackendRenderTarget`, and `SKSurface` setup, your `window.Resize` handling, the `FrameworkElement.GamePadsForUiControl` wiring, and the manual `GraphicalUiElement.CanvasWidth`/`CanvasHeight` assignment. Your game still clears the framebuffer before `Draw()` and calls `window.GLContext.SwapBuffers()` after it. The overloads taking an `SKCanvas` are no longer public on Silk.NET, so create the host from the window as shown here.
+Add `GumUI.UseGamepadDefaults();` after `Initialize`. Delete your `GRGlInterface`, `GRContext`, `GRBackendRenderTarget`, and `SKSurface` setup, your `window.Resize` handling, the `FrameworkElement.GamePadsForUiControl` wiring, and the manual `GraphicalUiElement.CanvasWidth`/`CanvasHeight` assignment. Your game still clears the framebuffer before `Draw()` and calls `window.GLContext.SwapBuffers()` after it.
 
 See [Silk.NET setup](../../code/getting-started/setup/adding-initializing-gum/silk.net.md).
 
@@ -215,9 +161,7 @@ GraphicsDevice.Clear(Color.CornflowerBlue);
 GumUI.Draw();
 ```
 
-Delete your `SkiaRenderTarget2D`, your `SkiaRenderer.Initialize` call, and your resize code. Clear the back buffer yourself before `Draw()`, since Gum draws over it.
-
-If you draw with `GumBatch`, call `Begin` and `End` in your `Draw` method before or after `GumUI.Draw()`, with no canvas. Leave no `GumBatch` pass open when `GumUI.Draw()` runs, or it throws.
+Delete your `SkiaRenderTarget2D`, your `SkiaRenderer.Initialize` call, and your resize code. Clear the back buffer yourself before `Draw()`, since Gum draws over it. If you draw with `GumBatch`, call `Begin` and `End` before or after `GumUI.Draw()`, never around it.
 
 See [KNI with Skia setup](../../code/getting-started/setup/adding-initializing-gum/kni-skia.md).
 
@@ -244,7 +188,7 @@ GumUI.Draw();
 window.SwapBuffers();
 ```
 
-Delete your Skia context and render target. For Vulkan, the `Initialize` arguments are in the setup page. `Draw()` composites over whatever you drew to the framebuffer first, so clear it yourself before `Draw()`.
+Delete your Skia context and render target, and clear the framebuffer yourself before `Draw()`. For Vulkan, the `Initialize` arguments are in the setup page.
 
 See [BRUTAL setup](../../code/getting-started/setup/adding-initializing-gum/brutal.md).
 
@@ -252,96 +196,53 @@ See [BRUTAL setup](../../code/getting-started/setup/adding-initializing-gum/brut
 
 ### Direct3D Needs net10.0-windows7.0
 
-The CPU fallback is removed. A project that uses Direct3D11 or Direct3D12 must target `net10.0-windows7.0`; on plain `net10.0` only Vulkan works and `Initialize` throws a `NotSupportedException`. Change `TargetFramework` to `net10.0-windows7.0`.
+A project that uses Direct3D11 or Direct3D12 must target `net10.0-windows7.0`. On plain `net10.0` only Vulkan works, and `Initialize` throws a `NotSupportedException`.
 
 See [Stride setup](../../code/getting-started/setup/adding-initializing-gum/stride.md#skia-render-path).
-
-## Skia Hosts
-
-### UseKeyboardDefaults, UseGamepadDefaults and UseSingleThreadedAsync Need `using Gum;`
-
-On the Skia hosts (Silk.NET, Stride, Unity, KNI Skia, Brutal and the standalone SkiaGum service), these three calls are now extension methods in the `Gum` namespace, so they can chain with the other `Use...` calls. Add `using Gum;` to any file that calls them, or the call fails with CS1061. Calls such as `GumUI.UseKeyboardDefaults().UseGamepadDefaults();` then work as written.
-
-## KNI
-
-### KNI 4.3 Is Required
-
-`Gum.KNI`, `Gum.KniSkia` and `Gum.Shapes.KNI` are now built for KNI `4.3.9001`, and `Gum.Shapes.KNI` uses `Apos.Shapes.KNI` `0.10.1`, which requires it. In your project, update every `nkast.Xna.Framework*` and `nkast.Kni.Platform.*` package reference from `4.2.9001` to `4.3.9001`. Then follow [KNI's 4.2 to 4.3 migration guide](https://github.com/kniEngine/kni/blob/main/Documentation/articles/migrate_4_2.md) for your platform.
 
 ## Unity
 
 ### GumRenderer Draws Only on the GPU
 
-`GumRenderer` no longer has a CPU fallback, so `ForceCpu` and `IsUsingGpu` are removed. Delete any code that sets or reads them. On a graphics API that SkiaGameRendering does not support, Gum logs one error and draws nothing.
+`GumRenderer.ForceCpu` and `IsUsingGpu` are removed. Delete any code that sets or reads them.
+
+## Skia Hosts
+
+### UseKeyboardDefaults, UseGamepadDefaults and UseSingleThreadedAsync Need `using Gum;`
+
+On the Skia hosts these three calls are now extension methods in the `Gum` namespace. Add `using Gum;` to any file that calls them, or the call fails with CS1061.
 
 ### Theme Packages Renamed to `.Skia`
 
-The `Gum.Themes.<Name>.SilkNet` and `Gum.Themes.<Name>.KniSkia` theme packages are replaced by one `Gum.Themes.<Name>.Skia` package per theme, which works on every Skia host (Silk.NET, KNI with Skia, BRUTAL and Stride). Remove the old theme package and add the `.Skia` one, for example `Gum.Themes.DarkPro.Skia` in place of `Gum.Themes.DarkPro.SilkNet`. The `Apply` call does not change.
+The `Gum.Themes.<Name>.SilkNet` and `Gum.Themes.<Name>.KniSkia` packages are replaced by one `Gum.Themes.<Name>.Skia` package per theme. Replace the old package with the `.Skia` one, for example `Gum.Themes.DarkPro.Skia` in place of `Gum.Themes.DarkPro.SilkNet`.
 
 See [Themes](../../code/styling/themes/README.md).
 
-## Skia Rendering
-
 ### Blend Defaults to Normal
 
-On SkiaSharp runtimes, the Skia renderables (shapes, `Sprite`, `NineSlice` and `Text`) now default `Blend` to `Normal` instead of `null`. The property type is still `Blend?`, and they draw the same as before.
-
-You are affected if your code reads `Blend` from a renderable to find out whether a blend was set.
-
-❌ Old:
-
-```csharp
-// Update
-bool hasBlend = renderable.Blend != null;
-```
-
-✅ New:
-
-```csharp
-// Update
-bool hasBlend = renderable.Blend != Gum.RenderingLibrary.Blend.Normal;
-```
+The Skia renderables (shapes, `Sprite`, `NineSlice` and `Text`) now default `Blend` to `Normal` instead of `null`, and draw the same as before. If your code checks `renderable.Blend != null` to find out whether a blend was set, compare against `Gum.RenderingLibrary.Blend.Normal` instead.
 
 ### Loaded Textures Are Shared
 
-Gum shares one copy of the pixels of every texture it loads on a SkiaSharp runtime. Editing them in place does not throw. It changes the texture for every sprite and nine slice that uses it, and a GPU surface may not show the edit. Edit a copy and assign the copy to `Texture` instead.
+Every sprite and nine slice that uses a loaded texture shares one copy of its pixels, so editing them in place changes all of them. Edit a copy and assign the copy to `Texture` instead.
 
 See [Editing a Loaded Texture on SkiaSharp](../../code/files-and-fonts/file-loading.md#editing-a-loaded-texture-on-skiasharp).
+
+## KNI
+
+### KNI 4.3 Is Required
+
+`Gum.KNI`, `Gum.KniSkia` and `Gum.Shapes.KNI` now need KNI `4.3.9001`. Update every `nkast.Xna.Framework*` and `nkast.Kni.Platform.*` package reference from `4.2.9001` to `4.3.9001`, then follow [KNI's 4.2 to 4.3 migration guide](https://github.com/kniEngine/kni/blob/main/Documentation/articles/migrate_4_2.md) for your platform.
 
 ## BBCode
 
 ### Tag Names Are PascalCase
 
-`BbCodeParser.KnownTags` now holds PascalCase names such as `Color`, `IsBold` and `FontScale`, where it held lowercase ones. The set still ignores case, and tags render the same. The tag name Gum reports (`TextTagSpan.Name`, `FoundTag.Name`) is now the spelling stored in the set, not the casing typed in the text. A tag you added to `KnownTags` reports the spelling you added.
-
-You are affected if your code compares a reported tag name to a lowercase literal with a case-sensitive comparison, or enumerates `KnownTags` expecting lowercase.
-
-❌ Old:
+`BbCodeParser.KnownTags` now holds PascalCase names such as `Color` and `IsBold`, and `TextTagSpan.Name` and `FoundTag.Name` report that spelling, not the casing typed in the text. Tags render the same. If your code compares a tag name to a lowercase literal, compare without case:
 
 ```csharp
-// Initialize
-foreach (FoundTag tag in BbCodeParser.Parse("[Link=shop]Shop[/Link]", BbCodeParser.KnownTags))
+// Update
+if (string.Equals(tag.Name, "link", System.StringComparison.OrdinalIgnoreCase))
 {
-    if (tag.Name == "link")
-    {
-    }
 }
 ```
-
-✅ New:
-
-```csharp
-// Initialize
-foreach (FoundTag tag in BbCodeParser.Parse("[Link=shop]Shop[/Link]", BbCodeParser.KnownTags))
-{
-    if (string.Equals(tag.Name, "link", System.StringComparison.OrdinalIgnoreCase))
-    {
-    }
-}
-```
-
-## Forms Text Editing
-
-### TextBoxBase Word Helpers Replaced
-
-If you subclass `TextBox` or `PasswordBox`, the protected `GetCtrlBeforeTarget`, `GetSpaceIndexBefore` and `GetSpaceIndexAfter` methods are removed. `GetPreviousWordStart(int index)` replaces `GetCtrlBeforeTarget`. It returns `int` instead of `int?` and returns the start of the previous word, not the index of a space, so it can give a different result for the same input, for example after leading whitespace. `GetSpaceIndexBefore` and `GetSpaceIndexAfter` have no direct replacement; Ctrl+Right now uses a private `GetNextWordStart`. Move any logic that depended on the old results into your subclass.
