@@ -19,6 +19,13 @@ public interface IRenderable
     public string BatchKey => string.Empty;
 
     /// <summary>
+    /// True when <see cref="Render"/> would draw nothing this frame (for example a shape with a
+    /// fully transparent color and no stroke). The orderers then leave it out of the draw list and
+    /// walk only its children. Read after <see cref="PreRender"/>. Default false.
+    /// </summary>
+    public bool RendersNothing => false;
+
+    /// <summary>
     /// When true, <c>Sprite.Render</c> and <c>BitmapFont.DrawTextLines</c> pass this renderable's
     /// <c>Color</c> to the draw call as set, even on a premultiplied pipeline (where they would
     /// otherwise scale the RGB by the alpha). For a renderable that begins its own batch with its

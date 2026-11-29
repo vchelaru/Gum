@@ -24,11 +24,12 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     /// default alpha, blend and color operation. It draws nothing, so the orderers leave it out of
     /// the draw list and walk only its children; submitting it would only cost a render-state check
     /// and a batch-key check per container. A derived renderable may draw, so it is never skipped.
+    /// Also true for a renderable (or an element wrapping one) whose <c>IRenderable.RendersNothing</c>
+    /// is true this frame, such as a fully transparent shape.
     /// </summary>
     internal static bool DrawsNothing(IRenderableIpso renderable)
     {
-        if (renderable.IsRenderTarget || renderable.ClipsChildren || renderable.Alpha != 255
-            || renderable.ColorOperation != ColorOperation.Modulate)
+        if (renderable.IsRenderTarget || renderable.ClipsChildren)
         {
             return false;
         }
@@ -41,6 +42,18 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                 return false;
             }
             contained = element.RenderableComponent;
+        }
+
+#if NET8_0_OR_GREATER
+        if (contained is IRenderable drawn && drawn.RendersNothing)
+        {
+            return true;
+        }
+#endif
+
+        if (renderable.Alpha != 255 || renderable.ColorOperation != ColorOperation.Modulate)
+        {
+            return false;
         }
         if (contained == null || contained.GetType() != typeof(InvisibleRenderable))
         {

@@ -163,6 +163,12 @@ public abstract class RenderableBase : IVisible, IRenderableIpso,
 
     public virtual string BatchKey => string.Empty;
 
+    /// <summary>
+    /// True when <see cref="Render"/> would draw nothing this frame, so the orderers can leave this
+    /// renderable out of the draw list. Default false.
+    /// </summary>
+    public virtual bool RendersNothing => false;
+
     public virtual object? BatchSortKey => null;
 
 
