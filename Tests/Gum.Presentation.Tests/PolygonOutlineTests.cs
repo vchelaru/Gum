@@ -32,7 +32,7 @@ public class PolygonOutlineTests : BaseTestClass
     public override void Dispose()
     {
         RenderableRegistry.ClearFactory<IFilledPolygonRenderable>();
-        SystemManagers.Default = _previousDefault;
+        SystemManagers.Default = _previousDefault!;
         base.Dispose();
     }
 

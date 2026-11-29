@@ -34,7 +34,7 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
     public void FillColor_ReachesFillSlot_OnlyWhileFilled()
     {
         PolygonRuntime sut = new();
-        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent;
+        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent!;
 
         sut.FillColor = Color.Red;
         fill.Color.A.ShouldBe((byte)0);
@@ -50,7 +50,7 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
     public void Points_ReachFillAndOutline_ThroughSettersAndSetProperty()
     {
         PolygonRuntime sut = new();
-        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent;
+        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent!;
         LinePolygon outline = (LinePolygon)fill.Children[0];
 
         sut.SetPoints(new[] { new NumericsVector2(0, 0), new NumericsVector2(10, 0), new NumericsVector2(0, 10) });
@@ -73,7 +73,7 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
     public void Color_StillRoutesToOutline_WhenFillIsContained()
     {
         PolygonRuntime sut = new();
-        LinePolygon outline = (LinePolygon)((FilledPolygon)sut.RenderableComponent).Children[0];
+        LinePolygon outline = (LinePolygon)((FilledPolygon)sut.RenderableComponent!).Children[0];
 
         sut.SetProperty("Red", 10);
         outline.Color.R.ShouldBe((byte)10);
@@ -103,6 +103,6 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
         cloneOutline.ShouldNotBeSameAs(source.OutlinePolygon);
         cloneOutline.PointAt(0).ShouldBe(new NumericsVector2(99, 99));
         source.GetPointAt(0).ShouldBe(new NumericsVector2(0, 0));
-        ((FilledPolygon)source.RenderableComponent).Points[0].ShouldBe(new NumericsVector2(0, 0));
+        ((FilledPolygon)source.RenderableComponent!).Points[0].ShouldBe(new NumericsVector2(0, 0));
     }
 }
