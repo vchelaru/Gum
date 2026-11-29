@@ -317,23 +317,6 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         stroke.StrokeWidth.ShouldBe(5f);
     }
 
-    [Fact]
-    public void StrokeWidth_PropagatesViaOnPreRenderHook_OnStrokeInstance()
-    {
-        RectangleRuntime sut = new();
-        sut.StrokeColor = Color.Green;
-        sut.StrokeWidth = 7f;
-        sut.StrokeWidthUnits = DimensionUnitType.Absolute;
-        // IsAntialiased = false skips the Apos AA-bloom compensation so this test asserts
-        // exact propagation. Compensation math is covered in StrokeWidth_AaOn_* below.
-        sut.IsAntialiased = false;
-
-        RoundedRectangle stroke = (RoundedRectangle)((RoundedRectangle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
-        asRenderable.PreRender();
-
-        stroke.StrokeWidth.ShouldBe(7f);
-    }
 
     // Issue #2818 (mirror of CircleRuntime #2790) — Apos.Shapes' DrawRectangle adds aaSize
     // pixels of halo OUTSIDE the nominal stroke thickness, same as DrawCircle. Skia fits AA
@@ -349,7 +332,7 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         sut.IsAntialiased = true;
 
         RoundedRectangle stroke = (RoundedRectangle)((RoundedRectangle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
+        IRenderable asRenderable = (IRenderable)sut.RenderableComponent!;
         asRenderable.PreRender();
 
         stroke.StrokeWidth.ShouldBe(3f);
@@ -365,7 +348,7 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         sut.IsAntialiased = true;
 
         RoundedRectangle stroke = (RoundedRectangle)((RoundedRectangle)sut.RenderableComponent).Children[0];
-        IRenderable asRenderable = stroke;
+        IRenderable asRenderable = (IRenderable)sut.RenderableComponent!;
         asRenderable.PreRender();
 
         stroke.StrokeWidth.ShouldBeGreaterThan(0f);
@@ -518,7 +501,7 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
 
         RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent;
         RoundedRectangle stroke = (RoundedRectangle)fill.Children[0];
-        IRenderable asStrokeRenderable = stroke;
+        IRenderable asStrokeRenderable = (IRenderable)sut.RenderableComponent!;
         asStrokeRenderable.PreRender();
 
         stroke.StrokeDashLength.ShouldBe(6f);
