@@ -194,6 +194,8 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     /// </summary>
     public static int UpdateLayoutCallCount;
     public static int ChildrenUpdatingParentLayoutCalls;
+    // Times a layout walked its parent's children looking for a Ratio size; a skipped layout must not (#8616).
+    internal static int ParentRatioSiblingScanCount;
 
     // Elements checked for a deferred font load. Tests read it to prove a recursive resume checks each element once (#7732).
     internal static int FontCheckCount;

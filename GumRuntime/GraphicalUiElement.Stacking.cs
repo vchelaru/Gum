@@ -288,6 +288,7 @@ public partial class GraphicalUiElement
 
     private bool GetIfParentHasRatioChildren()
     {
+        ParentRatioSiblingScanCount++;
         // A renderable-less element's Children is an empty collection, so read the layout siblings.
         var siblings = GetLayoutSiblings(out bool onlyParentless);
         if (siblings != null)
@@ -340,20 +341,7 @@ public partial class GraphicalUiElement
         }
 
         // if any siblings are ratio-based, then they need to re-split the space
-        var siblings = GetLayoutSiblings(out bool onlyParentless);
-        if (siblings != null)
-        {
-            for (int i = 0; i < siblings.Count; i++)
-            {
-                var sibling = siblings[i];
-                if (IsLayoutSibling(sibling, onlyParentless) &&
-                    (sibling.WidthUnits == DimensionUnitType.Ratio || sibling.HeightUnits == DimensionUnitType.Ratio))
-                {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return GetIfParentHasRatioChildren();
     }
 
     // The elements this one is laid out among: its Parent's Children or, for a child with no Parent,
