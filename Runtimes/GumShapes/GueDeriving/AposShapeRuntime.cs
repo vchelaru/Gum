@@ -64,7 +64,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement
 #pragma warning restore CA2255 // The 'ModuleInitializer' attribute should not be used in libraries
     public static void RegisterRuntimeTypes()
     {
-        // All four factory registrations live OUTSIDE the _registered guard on purpose.
+        // All factory registrations live OUTSIDE the _registered guard on purpose.
         // ElementSave + event registrations are idempotent and guarded; registry factories
         // must be re-applied every call because GumService.Uninitialize and
         // BaseTestClass.Dispose both reset RenderableRegistry between Initialize cycles
@@ -112,6 +112,15 @@ public abstract class AposShapeRuntime : GraphicalUiElement
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new RoundedRectangle { IsFilled = false, IsPairedStroke = true };
+            WireOnPreRender(shape, gue);
+            return shape;
+        });
+        // Issue #8598 - a polygon has a fill slot only. Its outline stays core's LinePolygon, which
+        // also holds the points that hit testing and the tool's point editing read.
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledPolygonRenderable>(gue =>
+        {
+            if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
+            var shape = new FilledPolygon { IsFilled = true };
             WireOnPreRender(shape, gue);
             return shape;
         });
@@ -214,6 +223,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement
             AposShapeRuntime apos => apos.PreRender,
             Gum.GueDeriving.CircleRuntime circle => circle.PreRender,
             Gum.GueDeriving.RectangleRuntime rect => rect.PreRender,
+            Gum.GueDeriving.PolygonRuntime polygon => polygon.PreRender,
             _ => null,
         };
         if (runtimePreRender == null)

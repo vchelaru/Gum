@@ -32,7 +32,7 @@ public class PolygonScaleInputHandler : InputHandlerBase
     public override int Priority => 96;
 
     private LinePolygon? SelectedLinePolygon => Context.SelectedObjects
-        .FirstOrDefault()?.RenderableComponent as LinePolygon;
+        .FirstOrDefault().GetOutlinePolygon();
 
     /// <param name="isOverPointNode">Whether a polygon point node is under the given world position.
     /// Such a node takes the gesture, so a point on the bounding box can still be grabbed.</param>

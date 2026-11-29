@@ -49,7 +49,7 @@ public class PolygonScaleHandlesVisual : EditorVisualBase, IResizeHandlesVisual
     public override void UpdateToSelection(ICollection<GraphicalUiElement> selectedObjects)
     {
         LinePolygon? polygon = selectedObjects.Count == 1
-            ? selectedObjects.First().RenderableComponent as LinePolygon
+            ? selectedObjects.First().GetOutlinePolygon()
             : null;
 
         if (polygon == null || polygon.PointCount < 2 || Context.IsSelectionLocked())
