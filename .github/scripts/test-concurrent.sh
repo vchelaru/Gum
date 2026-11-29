@@ -64,6 +64,14 @@ if [ -n "${SPLIT:-}" ]; then
   fi
 fi
 echo "Streams:" $streams
+
+# A test host that dies in native code (Skia, Mesa) prints only its managed frames, and `--blame-crash` needs
+# ProcDump for that kind of crash. The runtime's own minidump covers it on every OS: every thread's stack plus the
+# module list, uploaded as the crash-dumps artifact (#8590).
+dumps="$results/crash-dumps"; mkdir -p "$dumps"
+dumps_path="$(cd "$dumps" && pwd)"; if command -v cygpath >/dev/null 2>&1; then dumps_path="$(cygpath -w "$dumps_path")"; fi
+export DOTNET_DbgEnableMiniDump=1 DOTNET_DbgMiniDumpType=1 DOTNET_DbgMiniDumpName="$dumps_path/crash-%p.dmp"
+
 has_timeout=""; if command -v timeout >/dev/null 2>&1; then has_timeout=1; fi
 pids=(); names=()
 
@@ -108,6 +116,9 @@ done
 
 tab="$(printf '\t')"
 summary="$(grep -h '^=== .* finished in ' "$results"/stream-*.log | sed -E "s/^=== (.*) finished in ([0-9]+) s, exit ([0-9]+) ===\$/\\2 s${tab}\\1${tab}exit \\3/" | sort -rn)"
+for dump in "$dumps"/*.dmp; do
+  [ -e "$dump" ] && echo "::error::A test process crashed and left $dump; it is in this leg's crash-dumps artifact."
+done
 echo "Wall time $((SECONDS - total_start)) s across $(echo $streams | wc -w | tr -d ' ') streams."
 echo "$summary"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

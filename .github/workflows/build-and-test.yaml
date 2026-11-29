@@ -1026,6 +1026,17 @@ jobs:
           GUM_ALLOCATION_EVENTS: "1"
         run: bash .github/scripts/test-concurrent.sh
 
+      # Minidumps of test processes that crashed in native code, written by test-concurrent.sh (#8590). Open one in
+      # WinDbg or Visual Studio to see the crashing thread's native frames.
+      - name: Upload crash dumps
+        if: failure() && steps.plan.outputs.active == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-dumps-${{ matrix.leg }}
+          path: TestResults/crash-dumps/*.dmp
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Slowest classes and tests in the job summary, so a slow suite can be explained from the run
       # page alone (#6092).
       - name: Slowest tests
