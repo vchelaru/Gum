@@ -60,7 +60,7 @@ namespace Gum.GueDeriving;
 #if SKIA
 public class RectangleRuntime : SkiaShapeRuntime
 #else
-public class RectangleRuntime : GraphicalUiElement
+public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 #endif
 {
 #if XNALIKE

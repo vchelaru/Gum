@@ -70,6 +70,8 @@ containers or service locators. Game runtimes assign `FontService` directly.
 branches, and which one a property takes isn't obvious from this pipeline alone — see
 **gum-architecture-layers** for why both exist and which one new branches should prefer.
 
+**Standard variables never go through reflection.** A variable that neither `TrySetValueOnThis` nor the dispatch claims falls to `SetPropertyThroughReflection` / `TrySetCustomVariableOnThis`, which is slow on interpreted WASM and runs for every child of a by-name build. A new standard variable needs its typed case in the dispatch (a name nothing holds gets an explicit case too); `StandardDefaultStateDispatchTests` fails when one reaches the fallback. Reflection is only for custom variables on generated runtime classes.
+
 ---
 
 ## Combining Variables
