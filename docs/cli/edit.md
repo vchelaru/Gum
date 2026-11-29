@@ -40,7 +40,7 @@ Available in December 2026, or now if building Gum from source.
 Available in December 2026, or now if building Gum from source.
 {% endhint %}
 
-`addState`, `addCategory`, `setVariable`, `clearVariable`, `removeState` and `removeCategory` also edit a standard element such as `Text` or `Sprite`, like editing it in the tool. A new project's `Text` has no categories, so the example first adds a `ColorCategory`, then a `Gold` state in it.
+`addState`, `addCategory`, `setVariable`, `clearVariable`, `setVariableReferences`, `removeState` and `removeCategory` also edit a standard element such as `Text` or `Sprite`, like editing it in the tool. A new project's `Text` has no categories, so the example first adds a `ColorCategory`, then a `Gold` state in it.
 
 ```json
 { "op": "addCategory", "element": "Text", "name": "ColorCategory" }
@@ -48,7 +48,7 @@ Available in December 2026, or now if building Gum from source.
 { "op": "setVariable", "element": "Text", "name": "Red", "value": 255, "state": "Gold", "category": "ColorCategory" }
 ```
 
-A standard element has no instances, custom variables or variable references, so the other operations that take an `element` fail on one and name the Screen or Component to use instead. A standard element cannot be added or removed.
+A standard element has no instances or custom variables, so `setVariableReferences` takes no `instance` on one, and the other operations that take an `element` fail on one and name the Screen or Component to use instead. A standard element cannot be added or removed.
 
 ### addScreen and addComponent
 

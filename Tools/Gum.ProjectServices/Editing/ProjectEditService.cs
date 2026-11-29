@@ -247,7 +247,7 @@ public partial class ProjectEditService : IProjectEditService
             ["extractToComponent"] = new(Fields(Str("element"), Str("instance"), Str("name"), new EditField("replace", EditFieldType.Bool)),
                 None, ExtractToComponent),
             ["setVariableReferences"] = new(Fields(Str("element"), new EditField("lines", EditFieldType.StringArray)),
-                Strings("instance", "state", "category"), SetVariableReferences),
+                Strings("instance", "state", "category"), SetVariableReferences, StandardElements: true),
             ["renameElement"] = new(Strings("name", "newName"), None, RenameElement),
             ["renameInstance"] = new(Strings("element", "name", "newName"), None, RenameInstance),
             ["renameState"] = new(Strings("element", "name", "newName"), Strings("category"), RenameState),
@@ -318,7 +318,7 @@ public partial class ProjectEditService : IProjectEditService
         return new ProjectEditResult { PendingFiles = _pendingFiles };
     }
 
-    // An op that works on instances, custom variables or variable references has nothing to do on a standard element.
+    // An op that works on instances or custom variables has nothing to do on a standard element.
     private static void RefuseStandardElement(GumProjectSave project, string op, OperationSpec spec, JsonElement operation)
     {
         if (!spec.StandardElements
@@ -326,7 +326,7 @@ public partial class ProjectEditService : IProjectEditService
             && ProjectElementFinder.Find(project, element.GetString()!) is StandardElementSave standard)
         {
             throw new EditException(
-                $"{standard.Name} is a standard element, which has no instances, custom variables or variable references. Apply {op} to a Screen or Component.");
+                $"{standard.Name} is a standard element, which has no instances or custom variables. Apply {op} to a Screen or Component.");
         }
     }
 
@@ -828,6 +828,11 @@ public partial class ProjectEditService : IProjectEditService
         ElementSave element = GetElement(project, operation);
         string? instanceName = GetOptionalString(operation, "instance");
         InstanceSave? instance = null;
+        if (instanceName != null && element is StandardElementSave)
+        {
+            throw new EditException(
+                $"{element.Name} is a standard element, which has no instances. Remove \"instance\" to set the element's own references.");
+        }
         if (instanceName != null)
         {
             instance = element.GetInstance(instanceName)
