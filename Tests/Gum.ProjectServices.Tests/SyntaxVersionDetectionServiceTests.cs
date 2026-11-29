@@ -1353,6 +1353,175 @@ $@"<Project ToolsVersion=""4.0"">
 
     #endregion
 
+    // Writes a file under _tempDirectory; the relative path uses '/' so nesting works on every OS.
+    private string WriteTempFile(string relativePath, string contents)
+    {
+        string path = Path.Combine(_tempDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, contents);
+        return path;
+    }
+
+    private SyntaxVersionDetectionService CreateServiceWithCachedMonoGamePackage(string version)
+    {
+        string nuGetCacheRoot = Path.Combine(_tempDirectory, "nuget-cache");
+        string tfmDir = Path.Combine(nuGetCacheRoot, "gum.monogame", version, "lib", "net8.0");
+        Directory.CreateDirectory(tfmDir);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "GumCommon.dll"), Path.Combine(tfmDir, "GumCommon.dll"));
+        return new SyntaxVersionDetectionService(_logger, nuGetCacheRoot);
+    }
+
+    private const string GameReferencingLib =
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <ProjectReference Include=""..\lib\Lib.csproj"" />
+  </ItemGroup>
+</Project>";
+
+    private const string LibWithCentrallyManagedMonoGame =
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <PackageReference Include=""Gum.MonoGame"" />
+  </ItemGroup>
+</Project>";
+
+    [Fact]
+    public void Detect_TransitiveProjectReference_ReadsTheReferencedProjectsPackageReference()
+    {
+        SyntaxVersionDetectionService sut = CreateServiceWithCachedMonoGamePackage("2026.1.1");
+        WriteTempFile("game/Game.csproj", GameReferencingLib);
+        WriteTempFile("lib/Lib.csproj",
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <PackageReference Include=""Gum.MonoGame"" Version=""2026.1.1"" />
+  </ItemGroup>
+</Project>");
+
+        SyntaxVersionResult result = sut.Detect(AutoDetectSettings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.NuGetPackage);
+        result.Description.ShouldContain("Lib");
+    }
+
+    [Fact]
+    public void Detect_TransitiveProjectReferenceToRuntimeProject_ReadsItsStamp()
+    {
+        WriteTempFile("game/Game.csproj", GameReferencingLib);
+        WriteTempFile("lib/Lib.csproj",
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <ProjectReference Include=""..\gum\MonoGameGum\MonoGameGum.csproj"" />
+  </ItemGroup>
+</Project>");
+        WriteTempFile("gum/MonoGameGum/AssemblyAttributes.cs", "[assembly: GumSyntaxVersion(Version = 0)]");
+
+        SyntaxVersionResult result = _sut.Detect(AutoDetectSettings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.ProjectReference);
+        result.Version.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Detect_CentralPackageManagement_ReadsVersionFromNearestDirectoryPackagesProps()
+    {
+        SyntaxVersionDetectionService sut = CreateServiceWithCachedMonoGamePackage("2026.1.1");
+        WriteTempFile("Directory.Packages.props",
+@"<Project>
+  <ItemGroup>
+    <PackageVersion Include=""Gum.MonoGame"" Version=""2026.1.1"" />
+  </ItemGroup>
+</Project>");
+        WriteTempFile("src/game/Game.csproj", LibWithCentrallyManagedMonoGame);
+        string gameDir = Path.Combine(_tempDirectory, "src", "game");
+
+        SyntaxVersionResult result = sut.Detect(AutoDetectSettings, gameDir);
+
+        result.Source.ShouldBe(SyntaxVersionSource.NuGetPackage);
+        result.Description.ShouldContain("2026.1.1");
+        sut.FindRuntimePackageVersion(AutoDetectSettings, gameDir).ShouldBe("2026.1.1");
+    }
+
+    [Fact]
+    public void Detect_VersionOverride_WinsOverDirectoryPackagesProps()
+    {
+        SyntaxVersionDetectionService sut = CreateServiceWithCachedMonoGamePackage("2026.1.1");
+        WriteTempFile("Directory.Packages.props",
+@"<Project>
+  <ItemGroup>
+    <PackageVersion Include=""Gum.MonoGame"" Version=""2025.1.1"" />
+  </ItemGroup>
+</Project>");
+        WriteTempFile("game/Game.csproj",
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <PackageReference Include=""Gum.MonoGame"" VersionOverride=""2026.1.1"" />
+  </ItemGroup>
+</Project>");
+
+        SyntaxVersionResult result = sut.Detect(AutoDetectSettings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.NuGetPackage);
+        result.Description.ShouldContain("2026.1.1");
+    }
+
+    [Fact]
+    public void Detect_TransitiveCentrallyManagedRuntimeNotInCache_StaysAtLegacyVersionZero()
+    {
+        WriteTempFile("Directory.Packages.props",
+@"<Project>
+  <ItemGroup>
+    <PackageVersion Include=""Gum.MonoGame"" Version=""2026.1.1"" />
+  </ItemGroup>
+</Project>");
+        WriteTempFile("game/Game.csproj", GameReferencingLib);
+        WriteTempFile("lib/Lib.csproj", LibWithCentrallyManagedMonoGame);
+        SyntaxVersionDetectionService sut = new SyntaxVersionDetectionService(_logger, Path.Combine(_tempDirectory, "empty-cache"));
+
+        SyntaxVersionResult result = sut.Detect(AutoDetectSettings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.Fallback);
+        result.Version.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Detect_ProjectReferenceCycle_FallsBackInsteadOfHanging()
+    {
+        WriteTempFile("game/Game.csproj", GameReferencingLib);
+        WriteTempFile("lib/Lib.csproj",
+@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <ItemGroup>
+    <ProjectReference Include=""..\game\Game.csproj"" />
+    <ProjectReference Include=""Lib.csproj"" />
+  </ItemGroup>
+</Project>");
+
+        SyntaxVersionResult result = _sut.Detect(AutoDetectSettings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.Fallback);
+        result.Version.ShouldBe(GumCommonSyntaxVersion);
+    }
+
+    [Fact]
+    public void Detect_ExplicitVersionWithCentrallyManagedTransitiveRuntime_KeepsManualOverride()
+    {
+        SyntaxVersionDetectionService sut = CreateServiceWithCachedMonoGamePackage("2026.1.1");
+        WriteTempFile("Directory.Packages.props",
+@"<Project>
+  <ItemGroup>
+    <PackageVersion Include=""Gum.MonoGame"" Version=""2026.1.1"" />
+  </ItemGroup>
+</Project>");
+        WriteTempFile("game/Game.csproj", GameReferencingLib);
+        WriteTempFile("lib/Lib.csproj", LibWithCentrallyManagedMonoGame);
+        CodeOutputProjectSettings settings = AutoDetectSettings;
+        settings.SyntaxVersion = "2";
+
+        SyntaxVersionResult result = sut.Detect(settings, Path.Combine(_tempDirectory, "game"));
+
+        result.Source.ShouldBe(SyntaxVersionSource.ManualOverride);
+        result.Version.ShouldBe(2);
+    }
+
     public void Dispose()
     {
         try
