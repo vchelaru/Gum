@@ -823,6 +823,8 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
     /// entries that start before it ends, since any later one cannot intersect it. The test applied
     /// to those candidates is the same strict-inequality test as
     /// <see cref="System.Drawing.Rectangle.IntersectsWith"/>, so the edge set is exactly the all-pairs one.
+    /// When the sweep would test more than about two candidates per entry, a 2-D grid
+    /// (<see cref="TryBuildGridEdges"/>) builds the same edge set if it tests fewer pairs.
     /// </summary>
     private void BuildPrecedenceEdges(List<Entry> window, int n, int[] indegree, List<int>[] successors)
     {
@@ -883,6 +885,24 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         }
         Array.Sort(keys, order, 0, swept);
 
+        // The sweep tests each entry against every later one that starts before it ends. That is
+        // near-linear for a list, but a 2-D layout (a board of tiles, a grid of icons) fills both
+        // axes, and each entry then meets its whole column or row. Count the sweep's candidates
+        // first (a binary search per entry), and when they grow past linear, bucket the entries
+        // into a 2-D grid instead if that tests fewer pairs.
+        long sweepCandidates = 0;
+        for (int a = 0; a < swept; a++)
+        {
+            sweepCandidates += LowerBound(keys, a + 1, swept, hi[order[a]]) - (a + 1);
+        }
+
+        if (sweepCandidates > 2L * swept
+            && TryBuildGridEdges(swept, sweepCandidates, widthSum, heightSum, indegree, successors))
+        {
+            AddOverlapsAllEdges(window, n, overlapsAllCount, indegree, successors);
+            return;
+        }
+
         int pairTests = 0;
         for (int a = 0; a < swept; a++)
         {
@@ -908,8 +928,211 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         }
         PairTestCount += pairTests;
 
-        // An entry with unknown drawn bounds keeps its depth-first place against every other
-        // entry. A pair of them gets its edge once, from the earlier one's pass.
+        AddOverlapsAllEdges(window, n, overlapsAllCount, indegree, successors);
+    }
+
+    /// <summary>Index of the first of <paramref name="keys"/>[from..to) not less than <paramref name="value"/>.</summary>
+    private static int LowerBound(int[] keys, int from, int to, int value)
+    {
+        while (from < to)
+        {
+            int middle = from + ((to - from) >> 1);
+            if (keys[middle] < value)
+            {
+                from = middle + 1;
+            }
+            else
+            {
+                to = middle;
+            }
+        }
+        return from;
+    }
+
+    // TryBuildGridEdges scratch: each entry's first and last grid cell on each axis, and the
+    // entries of every cell stored contiguously (cell c holds _cellItems[_cellStart[c].._cellStart[c + 1])).
+    private int[] _cellX0 = Array.Empty<int>();
+    private int[] _cellY0 = Array.Empty<int>();
+    private int[] _cellX1 = Array.Empty<int>();
+    private int[] _cellY1 = Array.Empty<int>();
+    private int[] _cellStart = Array.Empty<int>();
+    private int[] _cellCursor = Array.Empty<int>();
+    private int[] _cellItems = Array.Empty<int>();
+
+    /// <summary>
+    /// Adds the same edges as the sweep in <see cref="BuildPrecedenceEdges"/> by bucketing the swept
+    /// entries (the first <paramref name="swept"/> of <c>_sweepOrder</c>) into a uniform grid about
+    /// the size of an average entry, and testing only pairs that share a cell, each in the first cell
+    /// they share. Returns false without adding anything when the grid would test at least
+    /// <paramref name="sweepCandidates"/> pairs, so the sweep runs instead.
+    /// </summary>
+    private bool TryBuildGridEdges(int swept, long sweepCandidates, long widthSum, long heightSum,
+        int[] indegree, List<int>[] successors)
+    {
+        int[] order = _sweepOrder;
+        int[] left = _left;
+        int[] right = _right;
+        int[] top = _top;
+        int[] bottom = _bottom;
+
+        // A strict-inequality intersection always shares an integer point that lies in
+        // [left, right - 1] of both entries, so that range is all an entry needs to cover. An
+        // inverted (negative-size) rectangle covers its whole span instead, which is also enough.
+        long minX = long.MaxValue;
+        long maxX = long.MinValue;
+        long minY = long.MaxValue;
+        long maxY = long.MinValue;
+        for (int s = 0; s < swept; s++)
+        {
+            int i = order[s];
+            minX = System.Math.Min(minX, System.Math.Min(left[i], right[i]));
+            maxX = System.Math.Max(maxX, System.Math.Max(left[i], right[i]));
+            minY = System.Math.Min(minY, System.Math.Min(top[i], bottom[i]));
+            maxY = System.Math.Max(maxY, System.Math.Max(top[i], bottom[i]));
+        }
+
+        // Cells the size of an average entry, grown until there are at most about four per entry.
+        long cellWidth = System.Math.Max(1, System.Math.Abs(widthSum) / swept);
+        long cellHeight = System.Math.Max(1, System.Math.Abs(heightSum) / swept);
+        long maxCells = (4L * swept) + 16;
+        long columns = ((maxX - minX) / cellWidth) + 1;
+        long rows = ((maxY - minY) / cellHeight) + 1;
+        while (columns > maxCells || rows > maxCells || columns * rows > maxCells)
+        {
+            if (columns >= rows)
+            {
+                cellWidth *= 2;
+                columns = ((maxX - minX) / cellWidth) + 1;
+            }
+            else
+            {
+                cellHeight *= 2;
+                rows = ((maxY - minY) / cellHeight) + 1;
+            }
+        }
+
+        int columnCount = (int)columns;
+        int cellCount = (int)(columns * rows);
+        EnsureGridCapacity(_left.Length, cellCount + 1);
+        int[] cellX0 = _cellX0;
+        int[] cellY0 = _cellY0;
+        int[] cellX1 = _cellX1;
+        int[] cellY1 = _cellY1;
+        int[] cellStart = _cellStart;
+        Array.Clear(cellStart, 0, cellCount + 1);
+
+        int memberships = 0;
+        for (int s = 0; s < swept; s++)
+        {
+            int i = order[s];
+            long x0 = System.Math.Min(left[i], right[i]);
+            long x1 = left[i] < right[i] ? right[i] - 1L : System.Math.Max(left[i], right[i]);
+            long y0 = System.Math.Min(top[i], bottom[i]);
+            long y1 = top[i] < bottom[i] ? bottom[i] - 1L : System.Math.Max(top[i], bottom[i]);
+            cellX0[i] = (int)((x0 - minX) / cellWidth);
+            cellX1[i] = (int)((x1 - minX) / cellWidth);
+            cellY0[i] = (int)((y0 - minY) / cellHeight);
+            cellY1[i] = (int)((y1 - minY) / cellHeight);
+            for (int cy = cellY0[i]; cy <= cellY1[i]; cy++)
+            {
+                for (int cx = cellX0[i]; cx <= cellX1[i]; cx++)
+                {
+                    cellStart[(cy * columnCount) + cx + 1]++;
+                    memberships++;
+                }
+            }
+        }
+
+        long gridCandidates = 0;
+        for (int c = 1; c <= cellCount; c++)
+        {
+            long inCell = cellStart[c];
+            gridCandidates += inCell * (inCell - 1) / 2;
+            cellStart[c] += cellStart[c - 1];
+        }
+        if (gridCandidates >= sweepCandidates)
+        {
+            return false;
+        }
+
+        if (_cellItems.Length < memberships)
+        {
+            _cellItems = new int[System.Math.Max(memberships, _cellItems.Length * 2)];
+        }
+        int[] cellItems = _cellItems;
+        int[] cursor = _cellCursor;
+        Array.Copy(cellStart, cursor, cellCount);
+        for (int s = 0; s < swept; s++)
+        {
+            int i = order[s];
+            for (int cy = cellY0[i]; cy <= cellY1[i]; cy++)
+            {
+                for (int cx = cellX0[i]; cx <= cellX1[i]; cx++)
+                {
+                    cellItems[cursor[(cy * columnCount) + cx]++] = i;
+                }
+            }
+        }
+
+        int pairTests = 0;
+        for (int c = 0; c < cellCount; c++)
+        {
+            int cx = c % columnCount;
+            int cy = c / columnCount;
+            int end = cellStart[c + 1];
+            for (int p = cellStart[c]; p < end; p++)
+            {
+                int ia = cellItems[p];
+                for (int q = p + 1; q < end; q++)
+                {
+                    int ib = cellItems[q];
+
+                    // Two entries' cell ranges overlap in a rectangle of cells; test the pair only
+                    // in that rectangle's first cell so it is tested once.
+                    if (System.Math.Max(cellX0[ia], cellX0[ib]) != cx || System.Math.Max(cellY0[ia], cellY0[ib]) != cy)
+                    {
+                        continue;
+                    }
+
+                    pairTests++;
+                    if (left[ia] < right[ib] && left[ib] < right[ia] && top[ia] < bottom[ib] && top[ib] < bottom[ia])
+                    {
+                        int first = ia < ib ? ia : ib;
+                        int second = ia < ib ? ib : ia;
+                        successors[first].Add(second);
+                        indegree[second]++;
+                    }
+                }
+            }
+        }
+        PairTestCount += pairTests;
+        return true;
+    }
+
+    private void EnsureGridCapacity(int entries, int cells)
+    {
+        if (_cellX0.Length < entries)
+        {
+            _cellX0 = new int[entries];
+            _cellY0 = new int[entries];
+            _cellX1 = new int[entries];
+            _cellY1 = new int[entries];
+        }
+        if (_cellStart.Length < cells)
+        {
+            int newSize = System.Math.Max(cells, _cellStart.Length * 2);
+            _cellStart = new int[newSize];
+            _cellCursor = new int[newSize];
+        }
+    }
+
+    /// <summary>
+    /// An entry with unknown drawn bounds keeps its depth-first place against every other entry.
+    /// A pair of them gets its edge once, from the earlier one's pass.
+    /// </summary>
+    private void AddOverlapsAllEdges(List<Entry> window, int n, int overlapsAllCount, int[] indegree, List<int>[] successors)
+    {
+        int[] overlapsAll = _overlapsAllIndexes;
         for (int u = 0; u < overlapsAllCount; u++)
         {
             int unknown = overlapsAll[u];

@@ -52,6 +52,36 @@ public class BatchKeyGroupedOrdererPairCountTests : BaseTestClass
     }
 
     [Fact]
+    public void BuildDrawList_750NodeGrid_TestsFarFewerThanAllPairs()
+    {
+        // A 2-D grid of small components (a bubble-shooter board): every column and every row
+        // spans the whole board, so a sweep along either axis alone tests each node against its
+        // whole column or row.
+        List<IRenderableIpso> roots = new List<IRenderableIpso>();
+        for (int row = 0; row < 10; row++)
+        {
+            for (int column = 0; column < 15; column++)
+            {
+                float x = column * 42 + (row % 2) * 21;
+                float y = row * 36;
+                OrdererFake ball = new OrdererFake($"ball{row}_{column}", "") { X = x, Y = y, Width = 38, Height = 38 };
+                AddChildAtAbsolute(ball, $"fill{row}_{column}", Shapes, x, y, 38, 38);
+                AddChildAtAbsolute(ball, $"outline{row}_{column}", Shapes, x, y, 38, 38);
+                AddChildAtAbsolute(ball, $"highlight{row}_{column}", Shapes, x + 8, y + 6, 12, 8);
+                AddChildAtAbsolute(ball, $"sparkle{row}_{column}", Shapes, x + 20, y + 4, 10, 10);
+                roots.Add(ball);
+            }
+        }
+
+        int pairTests = CountPairTests(roots, out int nodes);
+
+        nodes.ShouldBe(750);
+        // All pairs would be 280875, and a sweep along either axis tests about 20000. Each ball's
+        // five nodes overlap each other (1500 pairs), and neighbors 4 pixels apart share cells.
+        pairTests.ShouldBeLessThan(7500);
+    }
+
+    [Fact]
     public void BuildDrawList_AllNodesOverlap_TestsEveryPair()
     {
         // The dense worst case: every pair genuinely intersects, so nothing can be skipped.

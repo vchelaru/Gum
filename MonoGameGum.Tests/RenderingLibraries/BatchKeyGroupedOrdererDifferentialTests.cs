@@ -16,16 +16,16 @@ namespace MonoGameGum.Tests.RenderingLibraries;
 /// </summary>
 public class BatchKeyGroupedOrdererDifferentialTests : BaseTestClass
 {
-    private enum Layout { Dense, Sparse, Rows, Columns, SameRowY }
+    private enum Layout { Dense, Sparse, Rows, Columns, SameRowY, Grid }
 
     private static Layer RandomScene(int seed)
     {
         Random random = new Random(seed);
-        Layout layout = (Layout)(seed % 5);
+        Layout layout = (Layout)(seed % 6);
         // Key mode varies how many nodes share a (BatchKey, BatchSortKey): the original mix, one
         // batch key with many sort keys (some equal by value but different instances), or two keys.
         int keyMode = (seed / 5) % 3;
-        int nodeCount = random.Next(1, seed % 50 == 0 ? 400 : 60);
+        int nodeCount = layout == Layout.Grid ? random.Next(40, 150) : random.Next(1, seed % 50 == 0 ? 400 : 60);
         object[] sortKeys = keyMode == 0
             ? new object[] { new object(), new object() }
             : new object[] { new object(), new object(), 1, 1, new string('a', 2), new string('a', 2), 2.5f };
@@ -58,6 +58,13 @@ public class BatchKeyGroupedOrdererDifferentialTests : BaseTestClass
                 case Layout.Columns:
                     x = i * 12 + random.Next(0, 6); y = random.Next(0, 3) * 5;
                     width = random.Next(0, 20); height = random.Next(10, 300);
+                    break;
+                case Layout.Grid:
+                    // A 2-D board of tiles, some touching or overlapping their neighbors, with an
+                    // occasional large or inverted rectangle: the case the orderer buckets into cells.
+                    x = (i % 12) * 30 + random.Next(-4, 5); y = (i / 12) * 30 + random.Next(-4, 5);
+                    width = random.Next(20, 0 == random.Next(40) ? 400 : 36); height = random.Next(20, 36);
+                    if (random.Next(50) == 0) { width = -width; }
                     break;
                 default:
                     // A few shared Y values with spread-out X: same-Y runs under SecondarySortOnY.
