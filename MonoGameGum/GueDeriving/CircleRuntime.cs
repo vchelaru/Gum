@@ -66,7 +66,7 @@ namespace Gum.GueDeriving;
 #if SKIA
 public class CircleRuntime : SkiaShapeRuntime
 #else
-public class CircleRuntime : GraphicalUiElement
+public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
 #endif
 {
 #if XNALIKE
@@ -1990,3 +1990,31 @@ public class CircleRuntime : GraphicalUiElement
         }
     }
 }
+
+#if !SKIA
+/// <summary>
+/// The gradient variables <see cref="CircleRuntime"/> and <see cref="RectangleRuntime"/> share, so the
+/// property dispatch sets them through one typed case instead of reflection (#8615).
+/// </summary>
+internal interface IShapeGradientProperties
+{
+    bool UseGradient { get; set; }
+    global::RenderingLibrary.Graphics.GradientType GradientType { get; set; }
+    int Alpha2 { get; set; }
+    int Red2 { get; set; }
+    int Green2 { get; set; }
+    int Blue2 { get; set; }
+    float GradientX1 { get; set; }
+    float GradientY1 { get; set; }
+    float GradientX2 { get; set; }
+    float GradientY2 { get; set; }
+    float GradientInnerRadius { get; set; }
+    float GradientOuterRadius { get; set; }
+    Gum.Converters.GeneralUnitType GradientX1Units { get; set; }
+    Gum.Converters.GeneralUnitType GradientY1Units { get; set; }
+    Gum.Converters.GeneralUnitType GradientX2Units { get; set; }
+    Gum.Converters.GeneralUnitType GradientY2Units { get; set; }
+    Gum.DataTypes.DimensionUnitType GradientInnerRadiusUnits { get; set; }
+    Gum.DataTypes.DimensionUnitType GradientOuterRadiusUnits { get; set; }
+}
+#endif

@@ -129,8 +129,11 @@ public partial class GraphicalUiElement
 
 
     // This is made public so that specific implementations can fall back to it if needed:
-    public static bool SetPropertyThroughReflection(IRenderableIpso mContainedObjectAsIpso, GraphicalUiElement graphicalUiElement, string propertyName, object? value) =>
-        TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+    public static bool SetPropertyThroughReflection(IRenderableIpso mContainedObjectAsIpso, GraphicalUiElement graphicalUiElement, string propertyName, object? value)
+    {
+        ReflectionFallbackObserver?.Invoke(graphicalUiElement, propertyName);
+        return TrySetPropertyThroughReflection(mContainedObjectAsIpso.GetType(), mContainedObjectAsIpso, propertyName, value);
+    }
 
     // Shared by SetPropertyThroughReflection (targets the contained renderable) and
     // TrySetCustomVariableOnThis (targets this GUE/generated runtime class itself, issue #4891) so
@@ -189,6 +192,11 @@ public partial class GraphicalUiElement
         return true;
     }
 
+    // Sees each variable that reaches the reflection fallback below. A standard variable never should:
+    // tests assert that every one has a typed case (#8615). Per thread, so parallel tests don't mix.
+    [ThreadStatic]
+    internal static Action<GraphicalUiElement, string>? ReflectionFallbackObserver;
+
     /// <summary>
     /// Last-resort fallback for a variable name that neither TrySetValueOnThis nor the contained
     /// renderable's dispatch (SetPropertyOnRenderable) claims. Covers a Component's custom ("new")
@@ -201,6 +209,7 @@ public partial class GraphicalUiElement
     /// </summary>
     private bool TrySetCustomVariableOnThis(string propertyName, object? value)
     {
+        ReflectionFallbackObserver?.Invoke(this, propertyName);
         var propertyInfo = this.GetType().GetProperty(propertyName);
         if (propertyInfo == null)
         {
@@ -1151,6 +1160,17 @@ public partial class GraphicalUiElement
 
     #endregion
 
+    // A standard variable that no member of this visual holds (HasEvents on a non-interactive visual):
+    // kept where a reference reads it, as the reflection fallback kept it, without
+    // the reflection lookup or the walk of the element's states (#8615).
+    private void RecordVariableWithoutMember(string propertyName, object? value)
+    {
+        if (ElementSave != null)
+        {
+            RecordReferenceInput(propertyName, value);
+        }
+    }
+
     private bool TrySetValueOnThis(string propertyName, object? value)
     {
         bool toReturn = false;
@@ -1160,9 +1180,11 @@ public partial class GraphicalUiElement
             {
                 case "AutoGridHorizontalCells":
                     this.AutoGridHorizontalCells = (int)value!;
+                    toReturn = true;
                     break;
                 case "AutoGridVerticalCells":
                     this.AutoGridVerticalCells = (int)value!;
+                    toReturn = true;
                     break;
                 case "ChildrenLayout":
                 case "Children Layout":
@@ -1180,8 +1202,12 @@ public partial class GraphicalUiElement
                         if (this is InteractiveGue interactiveGue)
                         {
                             interactiveGue.ExposeChildrenEvents = (bool)value!;
-                            toReturn = true;
                         }
+                        else
+                        {
+                            RecordVariableWithoutMember(propertyName, value);
+                        }
+                        toReturn = true;
                     }
                     break;
 #endif
@@ -1195,11 +1221,33 @@ public partial class GraphicalUiElement
                         if (this is InteractiveGue interactiveGue)
                         {
                             interactiveGue.HasEvents = (bool)value!;
-                            toReturn = true;
                         }
+                        else
+                        {
+                            RecordVariableWithoutMember(propertyName, value);
+                        }
+                        toReturn = true;
+                    }
+                    break;
+                case "RaiseChildrenEventsOutsideOfBounds":
+                    {
+                        if (this is InteractiveGue interactiveGue)
+                        {
+                            interactiveGue.RaiseChildrenEventsOutsideOfBounds = (bool)value!;
+                        }
+                        else
+                        {
+                            RecordVariableWithoutMember(propertyName, value);
+                        }
+                        toReturn = true;
                     }
                     break;
 #endif
+                // Every standard element lists it; it configures the tool, so nothing on a visual holds it
+                // and, being a list, no reference reads it.
+                case "VariableReferences":
+                    toReturn = true;
+                    break;
                 case "Height":
                     this.Height = (float)value!;
                     toReturn = true;
@@ -1405,7 +1453,8 @@ public partial class GraphicalUiElement
     /// tolerant as the renderable path; a genuinely invalid value still throws (surfaced under
     /// FULL_DIAGNOSTICS, skipped in release by the surrounding catch).
     /// </summary>
-    private static T ToEnum<T>(object? value) where T : struct, Enum =>
+    // An enum variable as the reflection fallback converts it: by value, or by name ignoring case.
+    internal static T ToEnum<T>(object? value) where T : struct, Enum =>
         value is T typed ? typed
         : value is string name ? (T)Enum.Parse(typeof(T), name, ignoreCase: true)
         : (T)Enum.ToObject(typeof(T), value!);
