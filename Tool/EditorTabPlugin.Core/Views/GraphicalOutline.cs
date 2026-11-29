@@ -47,7 +47,7 @@ namespace Gum.Wireframe
                      // on highlight
                     if (mHighlightedIpso != null && mHighlightedIpso.Component != null &&
                         // We don't want to show the rectangle around line polygons, they don't fit inside a rectangle
-                        (mHighlightedIpso.RenderableComponent) is LinePolygon == false)
+                        mHighlightedIpso.GetOutlinePolygon() == null)
                     {
                         UpdateHighlightElements();
                     }
@@ -157,7 +157,7 @@ namespace Gum.Wireframe
             rectangle.LinePixelWidth = _displayScale.DisplayScale;
 
             float left, top, width, height;
-            if (pso is GraphicalUiElement gue && gue.RenderableComponent is LinePolygon linePolygon)
+            if ((pso as GraphicalUiElement).GetOutlinePolygon() is LinePolygon linePolygon)
             {
                 List<Vector2> points = new List<Vector2>(linePolygon.PointCount);
                 for (int i = 0; i < linePolygon.PointCount; i++)
