@@ -85,6 +85,192 @@ public class GraphicalUiElementTests : BaseTestClass
         }
     }
 
+    // Moving a root element is a pure translation for any origin, so it skips layout and still lands
+    // exactly where a full layout puts it. Entities moving centered-origin visuals every frame rely on this.
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(30f)]
+    public void XY_RootElementAnyOrigin_ShouldSkipLayoutAndMatchFullLayout(float rotation)
+    {
+        foreach (HorizontalAlignment xOrigin in new[] { HorizontalAlignment.Left, HorizontalAlignment.Center, HorizontalAlignment.Right })
+        {
+            foreach (VerticalAlignment yOrigin in new[] { VerticalAlignment.Top, VerticalAlignment.Center, VerticalAlignment.Bottom })
+            {
+                ContainerRuntime sut = new();
+                sut.Width = 37;
+                sut.Height = 21;
+                sut.XOrigin = xOrigin;
+                sut.YOrigin = yOrigin;
+                sut.Rotation = rotation;
+                sut.Children.Add(new ContainerRuntime { XOrigin = HorizontalAlignment.Center, Width = 5 });
+
+                int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+                sut.X = 25.3f;
+                sut.Y = -15.7f;
+                int layouts = GraphicalUiElement.UpdateLayoutCallCount - layoutsBefore;
+                float placedX = ((IPositionedSizedObject)sut).X;
+                float placedY = ((IPositionedSizedObject)sut).Y;
+                sut.UpdateLayout();
+
+                layouts.ShouldBe(0, $"{xOrigin}/{yOrigin}");
+                placedX.ShouldBe(((IPositionedSizedObject)sut).X, $"X, {xOrigin}/{yOrigin}");
+                placedY.ShouldBe(((IPositionedSizedObject)sut).Y, $"Y, {xOrigin}/{yOrigin}");
+            }
+        }
+    }
+
+    [Fact]
+    public void XY_CenteredChildOfRegularParent_ShouldSkipLayoutAndMatchFullLayout()
+    {
+        ContainerRuntime parent = new() { Width = 300, Height = 200 };
+        ContainerRuntime sut = new() { Width = 37, Height = 21, XOrigin = HorizontalAlignment.Center, YOrigin = VerticalAlignment.Center };
+        parent.AddChild(sut);
+
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+        sut.X = 25.3f;
+        sut.Y = 61.9f;
+        int layouts = GraphicalUiElement.UpdateLayoutCallCount - layoutsBefore;
+        float placedX = ((IPositionedSizedObject)sut).X;
+        float placedY = ((IPositionedSizedObject)sut).Y;
+        parent.UpdateLayout();
+
+        layouts.ShouldBe(0);
+        placedX.ShouldBe(((IPositionedSizedObject)sut).X);
+        placedY.ShouldBe(((IPositionedSizedObject)sut).Y);
+    }
+
+    [Fact]
+    public void Y_CenteredChildOfParentSizedToChildren_ShouldResizeParent()
+    {
+        ContainerRuntime parent = new() { HeightUnits = DimensionUnitType.RelativeToChildren, Height = 0 };
+        ContainerRuntime sut = new() { Height = 20, YOrigin = VerticalAlignment.Center, Y = 10 };
+        parent.AddChild(sut);
+        float heightBefore = parent.GetAbsoluteHeight();
+
+        sut.Y = 50;
+
+        parent.GetAbsoluteHeight().ShouldBe(heightBefore + 40);
+    }
+
+    // The origin offset comes from the current size, so a size that follows children or text must
+    // already be laid out when the position is placed directly.
+    [Fact]
+    public void X_CenteredSizedToChildren_AfterChildResize_ShouldMatchFullLayout()
+    {
+        ContainerRuntime sut = new() { WidthUnits = DimensionUnitType.RelativeToChildren, Width = 0, XOrigin = HorizontalAlignment.Center };
+        ContainerRuntime child = new() { Width = 20 };
+        sut.AddChild(child);
+        child.Width = 53;
+
+        sut.X = 11.5f;
+        float placedX = ((IPositionedSizedObject)sut).X;
+        sut.UpdateLayout();
+
+        placedX.ShouldBe(((IPositionedSizedObject)sut).X);
+        placedX.ShouldBe(11.5f - 53 / 2f);
+    }
+
+    [Fact]
+    public void X_CenteredText_AfterTextChange_ShouldMatchFullLayout()
+    {
+        TextRuntime sut = new() { WidthUnits = DimensionUnitType.RelativeToChildren, Width = 0, XOrigin = HorizontalAlignment.Center };
+        sut.Text = "a";
+        sut.Text = "a much longer line of text";
+
+        sut.X = 11.5f;
+        float placedX = ((IPositionedSizedObject)sut).X;
+        sut.UpdateLayout();
+
+        placedX.ShouldBe(((IPositionedSizedObject)sut).X);
+    }
+
+    [Fact]
+    public void X_CenteredWhileLayoutSuspended_ShouldUseSizeFromResumedLayout()
+    {
+        ContainerRuntime sut = new() { Width = 20, XOrigin = HorizontalAlignment.Center };
+
+        sut.SuspendLayout();
+        sut.Width = 80;
+        sut.X = 10;
+        sut.ResumeLayout();
+
+        ((IPositionedSizedObject)sut).X.ShouldBe(10 - 40f);
+    }
+
+    [Fact]
+    public void X_CenteredWhileAllLayoutSuspended_ShouldUseSizeFromResumedLayout()
+    {
+        ContainerRuntime sut = new() { Width = 20, XOrigin = HorizontalAlignment.Center };
+
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            sut.Width = 80;
+            sut.X = 10;
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
+        sut.UpdateLayout();
+
+        ((IPositionedSizedObject)sut).X.ShouldBe(10 - 40f);
+    }
+
+    // A parent sized to its children or stacking them depends on the child's position, so moving a
+    // centered child there still lays the parent out.
+    [Fact]
+    public void X_CenteredChildOfParentSizedToChildren_ShouldResizeParent()
+    {
+        ContainerRuntime parent = new() { WidthUnits = DimensionUnitType.RelativeToChildren, Width = 0 };
+        ContainerRuntime sut = new() { Width = 20, XOrigin = HorizontalAlignment.Center, X = 10 };
+        parent.AddChild(sut);
+        float widthBefore = parent.GetAbsoluteWidth();
+
+        sut.X = 50;
+
+        parent.GetAbsoluteWidth().ShouldBe(widthBefore + 40);
+    }
+
+    // A stacking or wrapping parent places its children, so moving a child there still lays it out:
+    // the child (and the sibling after it) lands where a full layout of the parent puts it.
+    [Theory]
+    [InlineData(Gum.Managers.ChildrenLayout.LeftToRightStack, false)]
+    [InlineData(Gum.Managers.ChildrenLayout.LeftToRightStack, true)]
+    [InlineData(Gum.Managers.ChildrenLayout.TopToBottomStack, false)]
+    [InlineData(Gum.Managers.ChildrenLayout.TopToBottomStack, true)]
+    public void XY_ChildOfStack_ShouldMatchFullLayout(Gum.Managers.ChildrenLayout layout, bool wraps)
+    {
+        foreach (bool centered in new[] { false, true })
+        {
+            ContainerRuntime parent = new() { Width = 60, Height = 60, ChildrenLayout = layout, WrapsChildren = wraps };
+            ContainerRuntime first = new() { Width = 30, Height = 30 };
+            ContainerRuntime sut = new() { Width = 20, Height = 20 };
+            ContainerRuntime last = new() { Width = 20, Height = 20 };
+            if (centered)
+            {
+                sut.XOrigin = HorizontalAlignment.Center;
+                sut.YOrigin = VerticalAlignment.Center;
+            }
+            parent.AddChild(first);
+            parent.AddChild(sut);
+            parent.AddChild(last);
+
+            sut.X = 17;
+            sut.Y = 23;
+            float placedX = ((IPositionedSizedObject)sut).X;
+            float placedY = ((IPositionedSizedObject)sut).Y;
+            float lastX = ((IPositionedSizedObject)last).X;
+            float lastY = ((IPositionedSizedObject)last).Y;
+            parent.UpdateLayout();
+
+            placedX.ShouldBe(((IPositionedSizedObject)sut).X, $"centered {centered}");
+            placedY.ShouldBe(((IPositionedSizedObject)sut).Y, $"centered {centered}");
+            lastX.ShouldBe(((IPositionedSizedObject)last).X, $"centered {centered}");
+            lastY.ShouldBe(((IPositionedSizedObject)last).Y, $"centered {centered}");
+        }
+    }
+
 
     #region Constructor Tests
 
