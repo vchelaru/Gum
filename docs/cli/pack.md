@@ -13,7 +13,7 @@ The Gum WYSIWYG editor still saves loose files. `.gumpkg` is purely a packaging 
 ## Options
 
 - `<project>`: Path to the `.gumj` or `.gumx` project file (positional argument)
-- `-o, --output <path>`: Output path. Defaults to `<ProjectName>.gumpkg` next to the project file.
+- `-o, --output <path>`: Output path. Defaults to `<ProjectName>.gumpkg` next to the project file. `pack` creates the folder if it does not exist.
 - `--include <categories>`: Comma-separated list of file categories to include. Defaults to `core,fontcache,external`. Valid values:
   - `core`: the project file plus all screen, component, standard element, and behavior files referenced by the project
   - `fontcache`: generated bitmap font files under `FontCache/` (`.fnt` + `.png` pages)

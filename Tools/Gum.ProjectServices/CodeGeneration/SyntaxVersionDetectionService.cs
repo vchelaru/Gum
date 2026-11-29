@@ -68,6 +68,9 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
     private readonly ICodeGenLogger _logger;
     private readonly string _nuGetCacheRoot;
 
+    // Detection runs once per generated element, so each distinct fallback message is logged once.
+    private readonly HashSet<string> _loggedFallbackMessages = new();
+
     public SyntaxVersionDetectionService(ICodeGenLogger logger)
         : this(logger, nuGetCacheRoot: null)
     {
@@ -646,7 +649,11 @@ public class SyntaxVersionDetectionService : ISyntaxVersionDetectionService
 
     private SyntaxVersionResult CreateFallback(string reason, int version)
     {
-        _logger.PrintOutput($"Syntax version auto-detection: {reason} Falling back to version {version}.");
+        string message = $"Syntax version auto-detection: {reason} Falling back to version {version}.";
+        if (_loggedFallbackMessages.Add(message))
+        {
+            _logger.PrintOutput(message);
+        }
         return new SyntaxVersionResult
         {
             Version = version,

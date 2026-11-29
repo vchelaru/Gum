@@ -752,6 +752,18 @@ public class PackCommandTests : BaseTestClass
         File.Exists(outputPath).ShouldBeTrue();
     }
 
+    [Fact]
+    public void Pack_creates_missing_output_folders_for_dash_o()
+    {
+        string projectPath = CreateCleanProject("MissingOutFolder");
+        string outputPath = Path.Combine(TempDirectory, "wwwroot", "Content", "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        File.Exists(outputPath).ShouldBeTrue();
+    }
+
     /// <summary>
     /// Creates a minimal project on disk (just the .gumx file with no element references)
     /// and returns the .gumx path. Avoids the gumcli "new" template so tests that do not need

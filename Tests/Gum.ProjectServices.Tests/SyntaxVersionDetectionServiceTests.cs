@@ -64,6 +64,22 @@ public class SyntaxVersionDetectionServiceTests : IDisposable
     }
 
     [Fact]
+    public void Detect_SameFallbackRepeated_LogsItOnce()
+    {
+        CodeOutputProjectSettings settings = new CodeOutputProjectSettings
+        {
+            SyntaxVersion = "*",
+            CodeProjectRoot = "./"
+        };
+
+        _sut.Detect(settings, _tempDirectory);
+        SyntaxVersionResult second = _sut.Detect(settings, _tempDirectory);
+
+        second.Source.ShouldBe(SyntaxVersionSource.Fallback);
+        _logger.OutputMessages.Count(message => message.Contains("Falling back")).ShouldBe(1);
+    }
+
+    [Fact]
     public void Detect_NoCsprojInDirectory_ReturnsFallback()
     {
         CodeOutputProjectSettings settings = new CodeOutputProjectSettings
