@@ -53,7 +53,7 @@ public partial class GraphicalUiElement
         //mCategories[category.Name] = category;
         // Why call "Add"? This makes Gum crash if there are duplicate catgories...
         //mCategories.Add(category.Name, category);
-        mCategories[category.Name] = category;
+        Categories[category.Name] = category;
     }
 
     public void AddStates(List<DataTypes.Variables.StateSave> list)
@@ -68,7 +68,7 @@ public partial class GraphicalUiElement
 #endif
             // Right now this doesn't support inheritance
             // Need to investigate this....at some point:
-            mStates[state.Name] = state;
+            States[state.Name] = state;
         }
     }
 
@@ -404,7 +404,7 @@ public partial class GraphicalUiElement
         {
             foreach (KeyValuePair<string, string> applied in container._appliedCategoryStates)
             {
-                StateSave? state = container.mCategories.TryGetValue(applied.Key, out StateSaveCategory? category)
+                StateSave? state = container.mCategories != null && container.mCategories.TryGetValue(applied.Key, out StateSaveCategory? category)
                     ? category.States.FindByName(applied.Value)
                     : null;
                 if (state != null)
@@ -413,7 +413,10 @@ public partial class GraphicalUiElement
                 }
             }
         }
-        states.AddRange(container.statesInStack);
+        if (container.statesInStack != null)
+        {
+            states.AddRange(container.statesInStack);
+        }
 
         foreach (StateSave state in states)
         {
@@ -431,9 +434,8 @@ public partial class GraphicalUiElement
     private void SetPropertyCore(string propertyName, string? splitInstanceName, string? splitInstanceVariable, object? value)
     {
 
-        if (mExposedVariables.ContainsKey(propertyName))
+        if (mExposedVariables != null && mExposedVariables.TryGetValue(propertyName, out string? underlyingProperty))
         {
-            string underlyingProperty = mExposedVariables[propertyName];
             int indexOfDot = underlyingProperty.IndexOf('.');
 
             // ExposedAsName forwards to a named child instance's property, so the
@@ -954,7 +956,7 @@ public partial class GraphicalUiElement
             // The container may expose this variable under its own name (IsMyButtonVisible for
             // MyButton.Visible). That is the same value, so rows reading the exposed name follow a write
             // through the instance. A write made through the exposed name is reported under it already.
-            if (container.mExposedVariables.Count > 0 && container._exposedForwardDepth == 0 &&
+            if (container.mExposedVariables?.Count > 0 && container._exposedForwardDepth == 0 &&
                 container.FindExposedNameOf(instance.Name, propertyName) is string exposedName &&
                 container.GetReferenceAudience(exposedName, forFormsProperty) != ReferenceAudience.None)
             {
@@ -970,6 +972,10 @@ public partial class GraphicalUiElement
     // The name this element exposes instanceName.memberName under, or null. Allocates nothing.
     private string? FindExposedNameOf(string instanceName, string memberName)
     {
+        if (mExposedVariables == null)
+        {
+            return null;
+        }
         foreach (KeyValuePair<string, string> exposed in mExposedVariables)
         {
             string underlying = exposed.Value;
@@ -1446,9 +1452,8 @@ public partial class GraphicalUiElement
 
     public void ApplyStateRecursive(string categoryName, string stateName)
     {
-        if (mCategories.ContainsKey(categoryName))
+        if (mCategories != null && mCategories.TryGetValue(categoryName, out var category))
         {
-            var category = mCategories[categoryName];
 
             var state = category.States.FindByName(stateName);
             if (state != null)
@@ -1476,9 +1481,8 @@ public partial class GraphicalUiElement
 
     public void ApplyState(string name)
     {
-        if (mStates.ContainsKey(name))
+        if (mStates != null && mStates.TryGetValue(name, out var state))
         {
-            var state = mStates[name];
 
             ApplyState(state);
 
@@ -1487,7 +1491,7 @@ public partial class GraphicalUiElement
 
         // This is a little dangerous because it's ambiguous.
         // Technically categories could have same-named states.
-        foreach (var category in mCategories.Values)
+        foreach (var category in (mCategories ?? EmptyCategories).Values)
         {
             var foundState = category.States.FindByName(name);
 
@@ -1500,9 +1504,8 @@ public partial class GraphicalUiElement
 
     public void ApplyState(string categoryName, string stateName)
     {
-        if (mCategories.ContainsKey(categoryName))
+        if (mCategories != null && mCategories.TryGetValue(categoryName, out var category))
         {
-            var category = mCategories[categoryName];
 
             var state = category.States.FindByName(stateName);
 
@@ -1521,7 +1524,7 @@ public partial class GraphicalUiElement
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? categoryName,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out StateSaveCategory? category)
     {
-        foreach (KeyValuePair<string, StateSaveCategory> pair in mCategories)
+        foreach (KeyValuePair<string, StateSaveCategory> pair in mCategories ?? EmptyCategories)
         {
             string key = pair.Key;
             if (key.Length == prefixLength && string.CompareOrdinal(key, 0, text, 0, prefixLength) == 0)
@@ -1592,7 +1595,7 @@ public partial class GraphicalUiElement
     {
         if (Tag is not InstanceSave instance
             || _buildTimeCategoryStates?.Contains(categoryName) != true
-            || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
+            || mCategories == null || !mCategories.TryGetValue(categoryName, out StateSaveCategory? category)
             || category.States.FindByName(stateName) is not { } state)
         {
             return;
@@ -1640,10 +1643,11 @@ public partial class GraphicalUiElement
         return null;
     }
 
-    HashSet<StateSave> statesInStack = new HashSet<StateSave>();
+    static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
+    HashSet<StateSave>? statesInStack;
     public virtual void ApplyState(DataTypes.Variables.StateSave state)
     {
-        if (statesInStack.Contains(state))
+        if (statesInStack != null && statesInStack.Contains(state))
         {
             return; // don't do anything, this would cause infinite recursion
         }
@@ -1656,7 +1660,7 @@ public partial class GraphicalUiElement
         //    throw new InvalidOperationException("State.ParentContainer is null - did you remember to initialize the state?");
         //}
 #endif
-        statesInStack.Add(state);
+        (statesInStack ??= new HashSet<StateSave>()).Add(state);
         _stateBatchDepth++;
         try
         {
@@ -1673,7 +1677,7 @@ public partial class GraphicalUiElement
         }
         finally
         {
-            statesInStack.Remove(state);
+            statesInStack!.Remove(state);
             _stateBatchDepth--;
         }
 

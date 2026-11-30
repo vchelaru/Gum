@@ -852,9 +852,18 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// </summary>
     internal Action? OnPreRender;
 
+    // The runtime whose PreRender runs while this shape is its contained object. A field rather than a
+    // closure so building a shape runtime allocates no delegates.
+    internal Gum.Wireframe.GraphicalUiElement? PreRenderOwner;
+
     public override void PreRender()
     {
         OnPreRender?.Invoke();
+        Gum.Wireframe.GraphicalUiElement? owner = PreRenderOwner;
+        if (owner != null && ReferenceEquals(owner.RenderableComponent, this))
+        {
+            owner.PreRender();
+        }
     }
 
     protected Gradient GetGradient(float absoluteLeft, float absoluteTop, float rotationRadians = 0f)

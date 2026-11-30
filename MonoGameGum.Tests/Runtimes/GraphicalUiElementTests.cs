@@ -3359,4 +3359,76 @@ public class GraphicalUiElementTests : BaseTestClass
 
         Should.NotThrow(() => element.ApplyState(state));
     }
+
+    // States, categories and exposed variables are created on first use (#8615), so an element that never
+    // uses them allocates nothing for them. These pin that they read the same either way.
+    [Fact]
+    public void States_ShouldStartEmptyAndKeepAddedStates()
+    {
+        GraphicalUiElement sut = new();
+
+        sut.States.ShouldBeEmpty();
+        sut.Categories.ShouldBeEmpty();
+
+        sut.AddStates(new List<StateSave> { new StateSave { Name = "A" } });
+        sut.AddCategory(new StateSaveCategory { Name = "C" });
+
+        sut.States.Keys.ShouldBe(new[] { "A" });
+        sut.Categories.Keys.ShouldBe(new[] { "C" });
+    }
+
+    [Fact]
+    public void ApplyState_ByName_ShouldDoNothing_WhenNoStatesOrCategoriesWereAdded()
+    {
+        GraphicalUiElement sut = new();
+
+        Should.NotThrow(() =>
+        {
+            sut.ApplyState("Missing");
+            sut.ApplyState("Category", "Missing");
+            sut.SetProperty("CategoryState", "Missing");
+        });
+    }
+
+    [Fact]
+    public void IsExposedVariable_ShouldBeFalseUntilAdded()
+    {
+        GraphicalUiElement sut = new();
+
+        sut.IsExposedVariable("Exposed").ShouldBeFalse();
+
+        sut.AddExposedVariable("Exposed", "Child.X");
+
+        sut.IsExposedVariable("Exposed").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Clone_ShouldCopyStatesCategoriesAndExposedVariablesIndependently()
+    {
+        GraphicalUiElement source = new(new InvisibleRenderable());
+        source.AddStates(new List<StateSave> { new StateSave { Name = "A" } });
+        source.AddCategory(new StateSaveCategory { Name = "C" });
+        source.AddExposedVariable("Exposed", "Child.X");
+
+        GraphicalUiElement clone = source.Clone();
+        clone.AddStates(new List<StateSave> { new StateSave { Name = "B" } });
+
+        clone.States.Keys.ShouldBe(new[] { "A", "B" }, ignoreOrder: true);
+        clone.Categories.Keys.ShouldBe(new[] { "C" });
+        clone.IsExposedVariable("Exposed").ShouldBeTrue();
+        source.States.Keys.ShouldBe(new[] { "A" });
+    }
+
+    [Fact]
+    public void Clone_OfElementWithNoStates_ShouldNotShareStatesWithSource()
+    {
+        GraphicalUiElement source = new(new InvisibleRenderable());
+
+        GraphicalUiElement clone = source.Clone();
+        clone.AddStates(new List<StateSave> { new StateSave { Name = "B" } });
+        clone.AddCategory(new StateSaveCategory { Name = "C" });
+
+        source.States.ShouldBeEmpty();
+        source.Categories.ShouldBeEmpty();
+    }
 }

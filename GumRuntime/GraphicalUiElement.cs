@@ -225,7 +225,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
 
     protected List<GraphicalUiElement> WhatThisContains => mWhatThisContains;
 
-    Dictionary<string, string> mExposedVariables = new Dictionary<string, string>();
+    Dictionary<string, string>? mExposedVariables;
 
     GeneralUnitType mXUnits;
     GeneralUnitType mYUnits;
@@ -276,16 +276,14 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     [ThreadStatic]
     public static bool IsAllLayoutSuspended = false;
 
-    Dictionary<string, Gum.DataTypes.Variables.StateSave> mStates =
-        new Dictionary<string, DataTypes.Variables.StateSave>();
+    Dictionary<string, Gum.DataTypes.Variables.StateSave>? mStates;
 
-    public Dictionary<string, Gum.DataTypes.Variables.StateSave> States => mStates;
+    public Dictionary<string, Gum.DataTypes.Variables.StateSave> States => mStates ??= new Dictionary<string, DataTypes.Variables.StateSave>();
 
-    Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory> mCategories =
-        new Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>();
+    Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>? mCategories;
 
     // This needs to be made public so that individual Forms objects can be customized:
-    public Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory> Categories => mCategories;
+    public Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory> Categories => mCategories ??= new Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>();
 
     // The state last applied in each category through SetProperty("<Category>State", name) or
     // ApplyState(category, name). A hot reload re-applies the new default state, which overwrites
@@ -648,8 +646,8 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
             XOrY = currentDirtyState.XOrY
         };
         newClone._spareDirtyState = newClone.currentDirtyState;
-        newClone.fullyUpdatedChildren = new HashSet<GraphicalUiElement>();
-        newClone.statesInStack = new HashSet<StateSave>();
+        newClone.fullyUpdatedChildren = null;
+        newClone.statesInStack = null;
         newClone.StackedRowOrColumnDimensions = null;
         // Layout bookkeeping of the source's own layouts, not the clone's.
         newClone._firstAppendedIndex = -1;
@@ -661,9 +659,9 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._referenceInputs = _referenceInputs == null
             ? null
             : new Dictionary<string, object?>(_referenceInputs);
-        newClone.mExposedVariables = new Dictionary<string, string>(mExposedVariables);
-        newClone.mStates = new Dictionary<string, StateSave>(mStates);
-        newClone.mCategories = new Dictionary<string, StateSaveCategory>(mCategories);
+        newClone.mExposedVariables = mExposedVariables == null ? null : new Dictionary<string, string>(mExposedVariables);
+        newClone.mStates = mStates == null ? null : new Dictionary<string, StateSave>(mStates);
+        newClone.mCategories = mCategories == null ? null : new Dictionary<string, StateSaveCategory>(mCategories);
         newClone._appliedCategoryStates = _appliedCategoryStates == null
             ? null
             : new Dictionary<string, string>(_appliedCategoryStates);
