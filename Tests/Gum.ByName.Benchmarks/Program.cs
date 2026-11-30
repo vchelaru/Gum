@@ -38,7 +38,8 @@ static async Task<List<(string Label, BenchResult Result)>> Alternate(
         foreach (string target in pair % 2 == 0 ? new[] { a, b } : new[] { b, a })
         {
             BenchResult result = await run(target);
-            Console.Error.WriteLine($"pair {pair} {result.GumConfiguration}: median {Median(result.BatchMsPerBuild):F4} ms/build");
+            Console.Error.WriteLine($"pair {pair} {result.GumConfiguration}: " +
+                string.Join(", ", result.Rows.Select(row => $"{row.Name} {Median(row.BatchMsPerBuild):F4}")) + " ms/build");
             results.Add((target == a ? "A" : "B", result));
         }
     }
@@ -119,23 +120,33 @@ static double Percentile(IEnumerable<double> values, double p)
 
 static int Report(List<(string Label, BenchResult Result)> runs)
 {
+    BenchResult first = runs[0].Result;
+    Console.WriteLine($"{runs.Count / 2} runs per side x {first.Rows[0].BatchMsPerBuild.Length} batches x {first.BuildsPerBatch} builds per row");
     foreach (string label in new[] { "A", "B" })
     {
         var side = runs.Where(r => r.Label == label).ToList();
-        double[] all = side.SelectMany(r => r.Result.BatchMsPerBuild).ToArray();
-        Console.WriteLine($"{label} ({side[0].Result.GumConfiguration}): median {Median(all):F4} ms/build, p25 {Percentile(all, 0.25):F4}, " +
-                          $"{side.Count} runs x {side[0].Result.BatchMsPerBuild.Length} batches x {side[0].Result.BuildsPerBatch} builds");
+        Console.WriteLine($"{label} ({side[0].Result.GumConfiguration}):");
+        for (int row = 0; row < first.Rows.Length; row++)
+        {
+            double[] all = side.SelectMany(r => r.Result.Rows[row].BatchMsPerBuild).ToArray();
+            double bytes = side.Average(r => r.Result.Rows[row].BytesPerBuild);
+            Console.WriteLine($"  {first.Rows[row].Name,-10} median {Median(all):F4} ms/build, p25 {Percentile(all, 0.25):F4}, {bytes:F0} bytes/build");
+        }
     }
 
-    // Per pair: B/A of the run medians. Same sign in every pair and two halves agreeing = a real gap.
-    var a = runs.Where(r => r.Label == "A").Select(r => Median(r.Result.BatchMsPerBuild)).ToArray();
-    var b = runs.Where(r => r.Label == "B").Select(r => Median(r.Result.BatchMsPerBuild)).ToArray();
-    double[] ratios = a.Zip(b, (x, y) => y / x).ToArray();
-    Console.WriteLine("B/A per pair: " + string.Join(" ", ratios.Select(r => r.ToString("F3", CultureInfo.InvariantCulture))));
-    int half = ratios.Length / 2;
-    if (half > 0)
+    // Per row and pair: B/A of the run medians. Same sign in every pair and two halves agreeing = a real gap.
+    for (int row = 0; row < first.Rows.Length; row++)
     {
-        Console.WriteLine($"B/A median: all {Median(ratios):F3}, first half {Median(ratios.Take(half)):F3}, second half {Median(ratios.Skip(half)):F3}");
+        var a = runs.Where(r => r.Label == "A").Select(r => Median(r.Result.Rows[row].BatchMsPerBuild)).ToArray();
+        var b = runs.Where(r => r.Label == "B").Select(r => Median(r.Result.Rows[row].BatchMsPerBuild)).ToArray();
+        double[] ratios = a.Zip(b, (x, y) => y / x).ToArray();
+        string line = $"{first.Rows[row].Name,-10} B/A per pair: " + string.Join(" ", ratios.Select(r => r.ToString("F3", CultureInfo.InvariantCulture)));
+        int half = ratios.Length / 2;
+        if (half > 0)
+        {
+            line += $"; median all {Median(ratios):F3}, halves {Median(ratios.Take(half)):F3} / {Median(ratios.Skip(half)):F3}";
+        }
+        Console.WriteLine(line);
     }
     return 0;
 }

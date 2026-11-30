@@ -1,0 +1,9 @@
+{
+  "CodeProjectRoot": "..\\",
+  "GeneratedCodeFolder": "Generated\\",
+  "RootNamespace": "BenchGenerated",
+  "AppendFolderToNamespace": true,
+  "InheritanceLocation": 1,
+  "ObjectInstantiationType": 0,
+  "OutputLibrary": 5
+}

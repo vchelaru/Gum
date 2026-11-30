@@ -22,7 +22,8 @@
 
   <ItemGroup>
     <Compile Include="..\Gum.ByName.Benchmarks\ByNameBench.cs" Link="Shared\ByNameBench.cs" />
-    <EmbeddedResource Include="..\Gum.ByName.Benchmarks\GumProject\**\*.*" Exclude="..\Gum.ByName.Benchmarks\GumProject\Fonts\**" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Gum.ByName.Benchmarks\Generated\**\*.cs" Link="Shared\Generated\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\Gum.ByName.Benchmarks\GumProject\**\*.*" Exclude="..\Gum.ByName.Benchmarks\GumProject\Fonts\**;..\Gum.ByName.Benchmarks\GumProject\*.codsj" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Import Project="..\Gum.ByName.Benchmarks\KniReferences.props" />
