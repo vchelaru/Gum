@@ -63,4 +63,30 @@ public class ShapeRuntimePreRenderOnceTests : RegistrationIsolatedTest
 
         sut.PreRenderCount.ShouldBe(1);
     }
+
+    [Fact]
+    public void PreRender_ClonedCircleSlotsWalked_DoesNotRunTheSourceRuntime()
+    {
+        CountingCircleRuntime source = new() { Width = 20, Height = 20, StrokeWidth = 2 };
+        CountingCircleRuntime clone = (CountingCircleRuntime)source.Clone();
+        IRenderableIpso fill = (IRenderableIpso)clone.RenderableComponent!;
+
+        ((IRenderable)fill).PreRender();
+        ((IRenderable)fill.Children[0]).PreRender();
+
+        source.PreRenderCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PreRender_ClonedRectangleSlotsWalked_DoesNotRunTheSourceRuntime()
+    {
+        CountingRectangleRuntime source = new() { Width = 20, Height = 20, StrokeWidth = 2 };
+        CountingRectangleRuntime clone = (CountingRectangleRuntime)source.Clone();
+        IRenderableIpso fill = (IRenderableIpso)clone.RenderableComponent!;
+
+        ((IRenderable)fill).PreRender();
+        ((IRenderable)fill.Children[0]).PreRender();
+
+        source.PreRenderCount.ShouldBe(0);
+    }
 }

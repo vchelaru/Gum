@@ -38,6 +38,7 @@ public class RoundedRectangle : RenderableShapeBase,
         clone._children = new();
         clone._parent = null;
         clone.OnPreRender = null;
+        clone.PreRenderOwner = null;
         return clone;
     }
 

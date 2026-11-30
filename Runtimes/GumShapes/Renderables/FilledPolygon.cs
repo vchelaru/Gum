@@ -53,6 +53,7 @@ internal class FilledPolygon : RenderableShapeBase, Gum.GueDeriving.IFilledPolyg
         clone._children = new();
         clone._parent = null;
         clone.OnPreRender = null;
+        clone.PreRenderOwner = null;
         return clone;
     }
 

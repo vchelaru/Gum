@@ -76,7 +76,8 @@ public partial class GraphicalUiElement
 
     }
 
-    HashSet<GraphicalUiElement> fullyUpdatedChildren = new HashSet<GraphicalUiElement>();
+    // Created on first use: most elements never lay out children that depend on them, and a null set reads as empty.
+    HashSet<GraphicalUiElement>? fullyUpdatedChildren;
 
     #region Repeated child layouts (#5927)
 
@@ -444,7 +445,7 @@ public partial class GraphicalUiElement
                 UpdateDimensions(parentWidth, parentHeight, XOrY.Y, considerWrappedStacked: false);
             }
 
-            fullyUpdatedChildren.Clear();
+            fullyUpdatedChildren?.Clear();
 
             if (hasChildDependency && childrenUpdateDepth > 0)
             {
@@ -472,7 +473,7 @@ public partial class GraphicalUiElement
                     else if (firstChild.GetChildLayoutType(this) == ChildType.Absolute)
                     {
                         firstChild.UpdateLayout(ParentUpdateType.None, childrenUpdateDepth - 1);
-                        fullyUpdatedChildren.Add(firstChild);
+                        (fullyUpdatedChildren ??= new HashSet<GraphicalUiElement>()).Add(firstChild);
                     }
                     else
                     {
@@ -481,7 +482,7 @@ public partial class GraphicalUiElement
                 }
                 else
                 {
-                    UpdateChildren(childrenUpdateDepth, ChildType.Absolute, skipIgnoreByParentSize: true, trackChildVisits, newlyUpdated: fullyUpdatedChildren);
+                    UpdateChildren(childrenUpdateDepth, ChildType.Absolute, skipIgnoreByParentSize: true, trackChildVisits, newlyUpdated: fullyUpdatedChildren ??= new HashSet<GraphicalUiElement>());
                 }
             }
 

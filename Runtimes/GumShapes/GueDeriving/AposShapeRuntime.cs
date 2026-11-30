@@ -69,7 +69,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // must be re-applied every call because GumService.Uninitialize and
         // BaseTestClass.Dispose both reset RenderableRegistry between Initialize cycles
         // (issue #2761 "load-order contract"). Each factory is context-bearing so it can wire
-        // OnPreRender — an internal member of RenderableShapeBase that core MonoGameGum can't
+        // PreRenderOwner — an internal member of RenderableShapeBase that core MonoGameGum can't
         // reach — pointing back at the calling runtime's PreRender override.
         //
         // Issue #2768 two-slot model: each shape runtime (CircleRuntime, RectangleRuntime)
@@ -91,28 +91,28 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!;
             var shape = new Circle { IsFilled = true };
-            WireOnPreRender(shape, gue);
+            SetPreRenderOwner(shape, gue);
             return shape;
         });
         RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedCircleRenderable>(gue =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new Circle { IsFilled = false, IsPairedStroke = true };
-            WireOnPreRender(shape, gue);
+            SetPreRenderOwner(shape, gue);
             return shape;
         });
         RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledRectangleRenderable>(gue =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new RoundedRectangle { IsFilled = true };
-            WireOnPreRender(shape, gue);
+            SetPreRenderOwner(shape, gue);
             return shape;
         });
         RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedRectangleRenderable>(gue =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new RoundedRectangle { IsFilled = false, IsPairedStroke = true };
-            WireOnPreRender(shape, gue);
+            SetPreRenderOwner(shape, gue);
             return shape;
         });
         // Issue #8598 - a polygon has a fill slot only. Its outline stays core's LinePolygon, which
@@ -121,7 +121,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             var shape = new FilledPolygon { IsFilled = true };
-            WireOnPreRender(shape, gue);
+            SetPreRenderOwner(shape, gue);
             return shape;
         });
 
@@ -206,38 +206,25 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     }
 
     /// <summary>
-    /// Wires the factory-built Apos shape's <c>OnPreRender</c> hook back at the calling
-    /// runtime's <c>PreRender</c>. Each runtime type the shape can back gets its own arm —
+    /// Points the factory-built Apos shape's <c>PreRenderOwner</c> at the calling
+    /// runtime, so the shape runs that runtime's <c>PreRender</c>. Only the shape runtime types get an owner —
     /// the call has to land on the GUE that actually owns the shape so ScreenPixel scaling
     /// resolves against the right camera/zoom. Both fill and stroke instances get this
     /// wiring, but only the slot that is the runtime's contained object forwards: the renderer's
     /// PreRender walk reaches both slots of a two-slot runtime (or the runtime itself and its
     /// stroke slot), and running the runtime's PreRender twice a frame doubled its cost. Which
-    /// slot is contained can change (a runtime with no fill slot contains its stroke), so it is
-    /// checked per call.
+    /// slot is contained can change (a runtime with no fill slot contains its stroke), so
+    /// RenderableShapeBase.PreRender checks it per call. A field, not a closure, so building a shape allocates no delegates.
     /// </summary>
-    private static void WireOnPreRender(RenderableShapeBase shape, GraphicalUiElement gue)
+    private static void SetPreRenderOwner(RenderableShapeBase shape, GraphicalUiElement gue)
     {
-        System.Action? runtimePreRender = gue switch
+        if (gue is AposShapeRuntime
+            or Gum.GueDeriving.CircleRuntime
+            or Gum.GueDeriving.RectangleRuntime
+            or Gum.GueDeriving.PolygonRuntime)
         {
-            AposShapeRuntime apos => apos.PreRender,
-            Gum.GueDeriving.CircleRuntime circle => circle.PreRender,
-            Gum.GueDeriving.RectangleRuntime rect => rect.PreRender,
-            Gum.GueDeriving.PolygonRuntime polygon => polygon.PreRender,
-            _ => null,
-        };
-        if (runtimePreRender == null)
-        {
-            return;
+            shape.PreRenderOwner = gue;
         }
-
-        shape.OnPreRender = () =>
-        {
-            if (ReferenceEquals(gue.RenderableComponent, shape))
-            {
-                runtimePreRender();
-            }
-        };
     }
 
     private static StateSave? HandleCustomGetDefaultState(string arg)

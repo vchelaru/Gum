@@ -397,12 +397,12 @@ public partial class GraphicalUiElement
     // todo:  This should be called on instances and not just on element saves.  This is messing up animation
     public void AddExposedVariable(string variableName, string underlyingVariable)
     {
-        mExposedVariables[variableName] = underlyingVariable;
+        (mExposedVariables ??= new Dictionary<string, string>())[variableName] = underlyingVariable;
     }
 
     public bool IsExposedVariable(string variableName)
     {
-        return this.mExposedVariables.ContainsKey(variableName);
+        return this.mExposedVariables?.ContainsKey(variableName) == true;
     }
 
     partial void CustomRemoveFromManagers();
