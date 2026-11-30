@@ -374,11 +374,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     /// </summary>
     private protected void RaisePropertyChangedEvent([System.Runtime.CompilerServices.CallerMemberName] string propertyName = null!)
     {
-        if (PropertyChanged != null)
-        {
-            MarkReferenceInputsMayHaveChanged();
-            PropertyChanged(this, new PropertyChangedEventArgs(propertyName));
-        }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 
     // A color is its channels: assigning Color changes Red, Green, Blue and Alpha, which are variables, so the

@@ -325,11 +325,7 @@ public partial class GraphicalUiElement
                 ReportTypedPropertyChanged("Rotation", value);
                 // Raised so a TextBox re-places its caret when its text turns (#6637). Rotation
                 // about a top-left origin moves nothing, so no layout event reports it.
-                if (PropertyChanged != null)
-                {
-                    MarkReferenceInputsMayHaveChanged();
-                    PropertyChanged(this, s_rotationChangedArgs);
-                }
+                PropertyChanged?.Invoke(this, s_rotationChangedArgs);
             }
         }
     }
