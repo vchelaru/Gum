@@ -1,6 +1,6 @@
 # Builds both variants and runs the alternating by-name build benchmark (#8638).
-#   pwsh Tests/Gum.ByName.Benchmarks/run.ps1 -Target desktop     about 25 s
-#   pwsh Tests/Gum.ByName.Benchmarks/run.ps1 -Target web         about 60 s (headless Chrome)
+#   pwsh Tests/Gum.ByName.Benchmarks/run.ps1 -Target desktop     about 30 s
+#   pwsh Tests/Gum.ByName.Benchmarks/run.ps1 -Target web         about 75 s (headless Chrome)
 # A is Release (FULL_DIAGNOSTICS on), B is Release_No_Diagnostics (off), unless -A/-B name other configurations.
 param(
     [ValidateSet('desktop', 'web')][string]$Target = 'desktop',

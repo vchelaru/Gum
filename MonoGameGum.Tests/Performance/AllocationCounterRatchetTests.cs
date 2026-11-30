@@ -71,8 +71,9 @@ public class AllocationCounterRatchetTests
 
     private static string RelativePath(string file) => Path.GetRelativePath(RepoRoot(), file).Replace('\\', '/');
 
-    // The shared helper wraps the counter; the Gum.Mvvm benchmark harnesses report allocations as numbers (they
-    // assert nothing and run outside the test host); this file names the API in its messages.
+    // The shared helper wraps the counter; the Gum.Mvvm and Gum.ByName benchmark harnesses (desktop and Wasm)
+    // report allocations as numbers, assert nothing, run outside the test host and cannot reference the
+    // MonoGame-based helper; this file names the API in its messages.
     private static IEnumerable<string> TestSourceFiles()
     {
         string root = RepoRoot();
@@ -88,6 +89,7 @@ public class AllocationCounterRatchetTests
                     continue;
                 }
                 if (relative.StartsWith("Tests/Gum.Mvvm.Benchmarks", StringComparison.Ordinal) ||
+                    relative.StartsWith("Tests/Gum.ByName.Benchmarks", StringComparison.Ordinal) ||
                     relative == "Tests/MonoGameGum.TestsCommon/AllocationMeasurer.cs" ||
                     relative == "MonoGameGum.Tests/Performance/AllocationCounterRatchetTests.cs")
                 {
