@@ -564,19 +564,7 @@ public partial class GraphicalUiElement
     // in a grid, sizes from them, or shares space between Ratio children.
     void UpdateLayoutAfterChildRemoved()
     {
-        var dependsOnChildren = ChildrenLayout != ChildrenLayout.Regular || GetIfDimensionsDependOnChildren();
-        if (!dependsOnChildren)
-        {
-            for (int i = 0; i < Children.Count; i++)
-            {
-                if (Children[i].WidthUnits == DimensionUnitType.Ratio || Children[i].HeightUnits == DimensionUnitType.Ratio)
-                {
-                    dependsOnChildren = true;
-                    break;
-                }
-            }
-        }
-        if (dependsOnChildren)
+        if (ChildrenLayout != ChildrenLayout.Regular || GetIfDimensionsDependOnChildren() || GetIfAnyChildIsRatioSized())
         {
             UpdateLayout();
         }

@@ -286,21 +286,56 @@ public partial class GraphicalUiElement
         return (this.EffectiveParentGue as GraphicalUiElement)?.GetIfDimensionsDependOnChildren() == true;
     }
 
+    // Bumped whenever any element's WidthUnits or HeightUnits changes to or from Ratio, which drops every
+    // Children collection's cached answer to "does an item use Ratio" (#8616). A global count keeps the cache
+    // right without knowing which collections hold the element.
+    static int s_ratioUnitsVersion;
+
+    static void NoteUnitsChange(DimensionUnitType oldUnits, DimensionUnitType newUnits)
+    {
+        if (oldUnits == DimensionUnitType.Ratio || newUnits == DimensionUnitType.Ratio)
+        {
+            System.Threading.Interlocked.Increment(ref s_ratioUnitsVersion);
+        }
+    }
+
     private bool GetIfParentHasRatioChildren()
     {
-        ParentRatioSiblingScanCount++;
-        // A renderable-less element's Children is an empty collection, so read the layout siblings.
-        var siblings = GetLayoutSiblings(out bool onlyParentless);
-        if (siblings != null)
+        if (_parent != null)
         {
-            for (int i = 0; i < siblings.Count; i++)
+            return _parent.GetIfAnyChildIsRatioSized();
+        }
+
+        // A renderable-less element's Children is an empty collection, so read the layout siblings. Which of
+        // them count depends on each one's Parent, so this is not cached.
+        var siblings = GetLayoutSiblings(out bool onlyParentless);
+        return siblings != null && HasRatioSizedLayoutSibling(siblings, onlyParentless);
+    }
+
+    // Cached on the Children collection, because a parent with many children otherwise walks all of them for
+    // each size set on one child (#8616).
+    private bool GetIfAnyChildIsRatioSized()
+    {
+        var children = _childrenWrapper;
+        int version = s_ratioUnitsVersion;
+        if (!children.TryGetHasRatioItem(version, out bool hasRatioItem))
+        {
+            hasRatioItem = HasRatioSizedLayoutSibling(children, onlyParentless: false);
+            children.SetHasRatioItem(version, hasRatioItem);
+        }
+        return hasRatioItem;
+    }
+
+    static bool HasRatioSizedLayoutSibling(IList<GraphicalUiElement> siblings, bool onlyParentless)
+    {
+        ParentRatioSiblingScanCount++;
+        for (int i = 0; i < siblings.Count; i++)
+        {
+            var sibling = siblings[i];
+            if (IsLayoutSibling(sibling, onlyParentless) &&
+                (sibling.WidthUnits == DimensionUnitType.Ratio || sibling.HeightUnits == DimensionUnitType.Ratio))
             {
-                var sibling = siblings[i];
-                if (IsLayoutSibling(sibling, onlyParentless) &&
-                    (sibling.WidthUnits == DimensionUnitType.Ratio || sibling.HeightUnits == DimensionUnitType.Ratio))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
