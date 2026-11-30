@@ -404,10 +404,10 @@ public partial class CustomSetPropertyOnRenderable
             handled = AdditionalPropertyOnRenderable(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
 
-#if !FRB && !RAYLIB
+#if !FRB
         if (!handled)
         {
-            handled = TrySetRenderableOnlyProperty(renderableIpso, propertyName, dispatchValue);
+            handled = TrySetRenderableOnlyProperty(renderableIpso, graphicalUiElement, propertyName, dispatchValue);
         }
 #endif
 
@@ -486,7 +486,7 @@ public partial class CustomSetPropertyOnRenderable
 
         switch (propertyName)
         {
-#if !FRB && !RAYLIB
+#if !FRB
             // Blend lives on the runtime only; a plain GraphicalUiElement still takes the fallback (#8615).
             case "Blend" when containerRuntime != null:
                 try
@@ -1871,7 +1871,7 @@ public partial class CustomSetPropertyOnRenderable
         {
             graphicalUiElement.TextOverflowVerticalMode = (TextOverflowVerticalMode)value;
             graphicalUiElement.RefreshTextOverflowVerticalMode();
-#if !FRB && !RAYLIB
+#if !FRB
             // The renderable keeps its own copy, which reflection used to write (#8615).
             textRenderable.TextOverflowVerticalMode = (TextOverflowVerticalMode)value;
             handled = true;
@@ -3855,8 +3855,8 @@ public partial class CustomSetPropertyOnRenderable
 
     // The gradient *Units variables arrive as PositionUnitType (endpoints) or DimensionUnitType
     // (radii). With no dispatch they fell to SetPropertyThroughReflection and were lost, so a
-    // percent-authored gradient was read as raw pixels (#7306, #7312). Shared by Arc, Circle and
-    // Rectangle: all three renderables resolve the units the same way.
+    // percent-authored gradient was read as raw pixels (#7306, #7312). Arc only: Circle and Rectangle
+    // use TrySetGradientProperty, with the same endpoint-unit conversion.
     private static bool TrySetGradientUnit(Gum.Renderables.GradientShapeRenderable? renderable, string propertyName, object value)
     {
         if (renderable == null)
@@ -3866,16 +3866,16 @@ public partial class CustomSetPropertyOnRenderable
         switch (propertyName)
         {
             case "GradientX1Units":
-                renderable.GradientX1Units = Gum.Converters.UnitConverter.ConvertToGeneralUnit(value);
+                renderable.GradientX1Units = ToGradientPositionUnit(value);
                 return true;
             case "GradientY1Units":
-                renderable.GradientY1Units = Gum.Converters.UnitConverter.ConvertToGeneralUnit(value);
+                renderable.GradientY1Units = ToGradientPositionUnit(value);
                 return true;
             case "GradientX2Units":
-                renderable.GradientX2Units = Gum.Converters.UnitConverter.ConvertToGeneralUnit(value);
+                renderable.GradientX2Units = ToGradientPositionUnit(value);
                 return true;
             case "GradientY2Units":
-                renderable.GradientY2Units = Gum.Converters.UnitConverter.ConvertToGeneralUnit(value);
+                renderable.GradientY2Units = ToGradientPositionUnit(value);
                 return true;
             case "GradientInnerRadiusUnits":
                 renderable.GradientInnerRadiusUnits = (DimensionUnitType)value;
@@ -4035,18 +4035,13 @@ public partial class CustomSetPropertyOnRenderable
                 circleRuntime.DropshadowBlur = System.Convert.ToSingle(value);
                 return true;
         }
-#if RAYLIB
-        return TrySetGradientUnit(circleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value);
-#else
         return TrySetGradientProperty(circleRuntime, propertyName, value);
-#endif
 #pragma warning restore CS0618
     }
 
-#if !RAYLIB
     // Standard variables that only the renderable holds. Reflection used to find them (#8615); the
     // conversions are the ones it made.
-    private static bool TrySetRenderableOnlyProperty(IRenderableIpso renderable, string propertyName, object value)
+    private static bool TrySetRenderableOnlyProperty(IRenderableIpso renderable, GraphicalUiElement graphicalUiElement, string propertyName, object value)
     {
         try
         {
@@ -4062,11 +4057,54 @@ public partial class CustomSetPropertyOnRenderable
                 case NineSlice nineSlice:
                     switch (propertyName)
                     {
-                        case nameof(NineSlice.Animate): nineSlice.Animate = System.Convert.ToBoolean(value); return true;
+                        // Through the runtime, which raises PropertyChanged; raylib's renderable has no Animate.
+                        case "Animate":
+                            bool animate = System.Convert.ToBoolean(value);
+                            if (graphicalUiElement is NineSliceRuntimeType nineSliceRuntime)
+                            {
+                                nineSliceRuntime.Animate = animate;
+                            }
+                            else
+                            {
+                                nineSlice.AnimationLogic.Animate = animate;
+                            }
+                            return true;
                         case nameof(NineSlice.Alpha): nineSlice.Alpha = System.Convert.ToInt32(value); return true;
                         case nameof(NineSlice.ColorOperation): nineSlice.ColorOperation = GraphicalUiElement.ToEnum<ColorOperation>(value); return true;
                     }
                     break;
+#if RAYLIB
+                // ColoredRectangle's renderable on raylib.
+                case SolidRectangle solidRectangle:
+                    switch (propertyName)
+                    {
+                        case nameof(SolidRectangle.Red): solidRectangle.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(SolidRectangle.Green): solidRectangle.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(SolidRectangle.Blue): solidRectangle.Blue = System.Convert.ToInt32(value); return true;
+                        // Nothing on raylib draws a ColoredRectangle's blend.
+                        case "Blend": graphicalUiElement.RecordVariableWithoutMember(propertyName, value); return true;
+                    }
+                    break;
+                case LinePolygon linePolygon:
+                    switch (propertyName)
+                    {
+                        case nameof(LinePolygon.Red): linePolygon.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(LinePolygon.Green): linePolygon.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(LinePolygon.Blue): linePolygon.Blue = System.Convert.ToInt32(value); return true;
+                        // Reflection found no settable Points, so a project's points never reached the polygon.
+                        case "Points" when value is System.Collections.Generic.ICollection<System.Numerics.Vector2> points:
+                            if (graphicalUiElement is PolygonRuntimeType polygonRuntime)
+                            {
+                                polygonRuntime.SetPoints(points);
+                            }
+                            else
+                            {
+                                linePolygon.SetPoints(points);
+                            }
+                            return true;
+                    }
+                    break;
+#endif
             }
         }
         catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
@@ -4076,8 +4114,16 @@ public partial class CustomSetPropertyOnRenderable
         return false;
     }
 
+    // The tool saves a gradient endpoint's unit as a PositionUnitType, whose numbers differ from
+    // GeneralUnitType's, so it converts by meaning (PercentageWidth is Percentage). Any other value
+    // converts as an enum (#8615).
+    private static Gum.Converters.GeneralUnitType ToGradientPositionUnit(object value) =>
+        value is PositionUnitType or DimensionUnitType
+            ? Gum.Converters.UnitConverter.ConvertToGeneralUnit(value)
+            : GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value);
+
     // The gradient variables of CircleRuntime and RectangleRuntime. Without these cases they reached the
-    // reflection fallback (#8615); the conversions are the ones it made, and a value it could not convert
+    // reflection fallback (#8615); the conversions are the ones it made, except the endpoint units, and a value it could not convert
     // is still left unset.
     private static bool TrySetGradientProperty(Gum.GueDeriving.IShapeGradientProperties runtime, string propertyName, object value)
     {
@@ -4097,10 +4143,10 @@ public partial class CustomSetPropertyOnRenderable
                 case "GradientY2": runtime.GradientY2 = System.Convert.ToSingle(value); return true;
                 case "GradientInnerRadius": runtime.GradientInnerRadius = System.Convert.ToSingle(value); return true;
                 case "GradientOuterRadius": runtime.GradientOuterRadius = System.Convert.ToSingle(value); return true;
-                case "GradientX1Units": runtime.GradientX1Units = GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value); return true;
-                case "GradientY1Units": runtime.GradientY1Units = GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value); return true;
-                case "GradientX2Units": runtime.GradientX2Units = GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value); return true;
-                case "GradientY2Units": runtime.GradientY2Units = GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value); return true;
+                case "GradientX1Units": runtime.GradientX1Units = ToGradientPositionUnit(value); return true;
+                case "GradientY1Units": runtime.GradientY1Units = ToGradientPositionUnit(value); return true;
+                case "GradientX2Units": runtime.GradientX2Units = ToGradientPositionUnit(value); return true;
+                case "GradientY2Units": runtime.GradientY2Units = ToGradientPositionUnit(value); return true;
                 case "GradientInnerRadiusUnits": runtime.GradientInnerRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
                 case "GradientOuterRadiusUnits": runtime.GradientOuterRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
             }
@@ -4111,7 +4157,6 @@ public partial class CustomSetPropertyOnRenderable
         }
         return false;
     }
-#endif
 
     // Issue #2925 — same pattern for RectangleRuntime.
     private static bool TrySetPropertyOnRectangleRuntime(Gum.GueDeriving.RectangleRuntime rectangleRuntime, string propertyName, object value)
@@ -4267,11 +4312,7 @@ public partial class CustomSetPropertyOnRenderable
                 rectangleRuntime.DropshadowBlur = System.Convert.ToSingle(value);
                 return true;
         }
-#if RAYLIB
-        return TrySetGradientUnit(rectangleRuntime.RenderableComponent as Gum.Renderables.GradientShapeRenderable, propertyName, value);
-#else
         return TrySetGradientProperty(rectangleRuntime, propertyName, value);
-#endif
 #pragma warning restore CS0618
     }
 #endif
