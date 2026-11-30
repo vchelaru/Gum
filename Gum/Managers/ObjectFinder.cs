@@ -103,10 +103,43 @@ public class ObjectFinder : IObjectFinder
 
 
     /// <summary>
-    /// Provides quick access to Gum objects by name. Elements do not prefix their type
+    /// While the cache is on, maps a name (ignoring case) to every element a lookup by that name can return,
+    /// so each lookup is one hash and returns what the uncached scan returns. Elements do not prefix their type
     /// so a Screen would be "MainScreen" rather than "Screens/MainScreen"
     /// </summary>
-    Dictionary<string, ElementSave>? cachedDictionary;
+    Dictionary<string, CachedElements>? cachedDictionary;
+
+    /// <summary>
+    /// The elements whose names match one cache key ignoring case. Screens and Components keep the first match
+    /// in project order, as the uncached scans do. Standards are compared by exact name, so every case variant
+    /// is kept, in project order.
+    /// </summary>
+    private sealed class CachedElements
+    {
+        public ScreenSave? Screen;
+        public ComponentSave? Component;
+        public StandardElementSave? FirstStandard;
+        public List<StandardElementSave>? OtherStandards;
+
+        public StandardElementSave? GetStandard(string exactName)
+        {
+            if (FirstStandard != null && FirstStandard.Name == exactName)
+            {
+                return FirstStandard;
+            }
+            if (OtherStandards != null)
+            {
+                foreach (StandardElementSave standard in OtherStandards)
+                {
+                    if (standard.Name == exactName)
+                    {
+                        return standard;
+                    }
+                }
+            }
+            return null;
+        }
+    }
 
     /// <summary>
     /// Standard Elements registered via <see cref="RegisterFallbackStandardElements"/>, consulted by
@@ -197,39 +230,58 @@ public class ObjectFinder : IObjectFinder
         cacheEnableCount++;
         if (cacheEnableCount == 1)
         {
-            cachedDictionary = new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
+            cachedDictionary = BuildElementCache(GumProjectSave);
             _cachedVariableContainers = null;
-
-            var gumProject = GumProjectSave;
-
-            // Although it's not valid, we want to prevent a dupe from breaking the plugin, so we
-            // need to do ContainsKey checks
-            if(gumProject != null)
-            {
-                foreach (var screen in gumProject.Screens)
-                {
-                    var name = screen.Name;
-                    if(name == null)
-                    {
-                        throw new InvalidOperationException("The Gum project includes a screen with a null name");
-                    }
-                    cachedDictionary[name] = screen;
-                }
-
-                foreach(var component in gumProject.Components)
-                {
-                    var name = component.Name;
-                    cachedDictionary[name] = component;
-                }
-
-                foreach (var standard in gumProject.StandardElements)
-                {
-                    var name = standard.Name;
-                    cachedDictionary[name] = standard;
-                }
-            }
-
         }
+    }
+
+    private static Dictionary<string, CachedElements> BuildElementCache(GumProjectSave? gumProject)
+    {
+        Dictionary<string, CachedElements> cache = new(StringComparer.OrdinalIgnoreCase);
+        if (gumProject == null)
+        {
+            return cache;
+        }
+
+        // Duplicate names are not valid, but they must not break the cache: the first one wins, as in the scans.
+        foreach (var screen in gumProject.Screens)
+        {
+            if (screen.Name == null)
+            {
+                throw new InvalidOperationException("The Gum project includes a screen with a null name");
+            }
+            GetOrAddCacheEntry(cache, screen.Name).Screen ??= screen;
+        }
+
+        foreach (var component in gumProject.Components)
+        {
+            GetOrAddCacheEntry(cache, component.Name).Component ??= component;
+        }
+
+        foreach (var standard in gumProject.StandardElements)
+        {
+            CachedElements entry = GetOrAddCacheEntry(cache, standard.Name);
+            if (entry.FirstStandard == null)
+            {
+                entry.FirstStandard = standard;
+            }
+            else
+            {
+                (entry.OtherStandards ??= new List<StandardElementSave>()).Add(standard);
+            }
+        }
+
+        return cache;
+    }
+
+    private static CachedElements GetOrAddCacheEntry(Dictionary<string, CachedElements> cache, string name)
+    {
+        if (!cache.TryGetValue(name, out CachedElements? entry))
+        {
+            entry = new CachedElements();
+            cache.Add(name, entry);
+        }
+        return entry;
     }
 
     /// <summary>
@@ -303,9 +355,9 @@ public class ObjectFinder : IObjectFinder
     {
         if(cachedDictionary != null)
         {
-            if (screenName != null && cachedDictionary.ContainsKey(screenName))
+            if (screenName != null && cachedDictionary.TryGetValue(screenName, out CachedElements? cached))
             {
-                return cachedDictionary[screenName] as ScreenSave;
+                return cached.Screen;
             }
         }
         else
@@ -336,9 +388,9 @@ public class ObjectFinder : IObjectFinder
     {
         if (cachedDictionary != null)
         {
-            if (componentName != null && cachedDictionary.ContainsKey(componentName))
+            if (componentName != null && cachedDictionary.TryGetValue(componentName, out CachedElements? cached))
             {
-                return cachedDictionary[componentName] as ComponentSave;
+                return cached.Component;
             }
         }
         else
@@ -372,9 +424,10 @@ public class ObjectFinder : IObjectFinder
         }
         if (cachedDictionary != null)
         {
-            if (cachedDictionary.ContainsKey(elementName))
+            if (cachedDictionary.TryGetValue(elementName, out CachedElements? cached)
+                && cached.GetStandard(elementName) is StandardElementSave cachedStandard)
             {
-                return cachedDictionary[elementName] as StandardElementSave;
+                return cachedStandard;
             }
         }
         else
@@ -426,11 +479,15 @@ public class ObjectFinder : IObjectFinder
         }
         if(cachedDictionary != null)
         {
-            if(cachedDictionary.ContainsKey(elementName))
+            if(cachedDictionary.TryGetValue(elementName, out CachedElements? cached))
             {
-                return cachedDictionary[elementName];
+                ElementSave? match = (ElementSave?)cached.Screen ?? (ElementSave?)cached.Component ?? cached.GetStandard(elementName);
+                if (match != null)
+                {
+                    return match;
+                }
             }
-            else if(_fallbackStandardElements != null && _fallbackStandardElements.TryGetValue(elementName, out StandardElementSave? fallback))
+            if(_fallbackStandardElements != null && _fallbackStandardElements.TryGetValue(elementName, out StandardElementSave? fallback))
             {
                 return fallback;
             }
