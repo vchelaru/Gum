@@ -71,10 +71,14 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
         // Subscribe to inner collection changes
         _innerCollection.CollectionChanged += InnerCollection_CollectionChanged;
 
-        // Initialize with existing items
-        foreach (var item in _innerCollection.OfType<GraphicalUiElement>())
+        // Initialize with existing items. Indexed, not OfType: every runtime constructor builds one of
+        // these, and the LINQ iterator allocated each time (#8615).
+        for (int i = 0; i < _innerCollection.Count; i++)
         {
-            base.Items.Add(item);
+            if (_innerCollection[i] is GraphicalUiElement item)
+            {
+                base.Items.Add(item);
+            }
         }
     }
 
