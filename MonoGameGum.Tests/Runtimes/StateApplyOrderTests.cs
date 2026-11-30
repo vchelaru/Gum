@@ -87,7 +87,7 @@ public class StateApplyOrderTests : BaseTestClass
         ComponentSave outer = CreateOuterWithChildren("A");
         ComponentSave child = ObjectFinder.Self.GetComponent("ChildComponent")!;
         child.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "ChildComponent", ParentContainer = child });
-        child.DefaultState.Variables.Add(new VariableSave { Name = "Inner.LookState", ExposedAsName = "Look", SetsValue = true });
+        child.DefaultState!.Variables.Add(new VariableSave { Name = "Inner.LookState", ExposedAsName = "Look", SetsValue = true });
         StateSave state = CreateState(outer, "A.X", "A.Look");
 
         List<string> ordered = Fill(state, outer);
