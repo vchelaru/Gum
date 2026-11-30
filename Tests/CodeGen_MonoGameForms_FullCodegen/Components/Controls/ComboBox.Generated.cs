@@ -111,13 +111,26 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ComboBox() : base(new ContainerRuntime())
+    private static ContainerRuntime CreateRootVisual()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public ComboBox() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

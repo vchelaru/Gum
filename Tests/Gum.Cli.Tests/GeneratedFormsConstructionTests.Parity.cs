@@ -116,10 +116,13 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8625
+    // A by-name build creates its root with layout live (3 layouts). A Gum Forms constructor creates its root
+    // suspended (#8615); a legacy root is the runtime, so its creation still runs them.
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 4, 7)]
+    [InlineData(OutputLibrary.MonoGame, 7, 7)]
+    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary,
+        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
     {
         string cardType = ParityCardType(outputLibrary);
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard,
@@ -134,7 +137,8 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement byName = BuildByReference(ParityCardName);
         int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
+        byNameLayouts.ShouldBe(expectedByNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
@@ -259,6 +263,10 @@ public partial class GeneratedFormsConstructionTests
         LoadProjectForFindByName();
         string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        if (outputLibrary == OutputLibrary.MonoGame)
+        {
+            RegisterLegacyTypesAsFactories(generated);
+        }
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
@@ -310,16 +318,135 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8633 (4)
+    // Gum Forms: the by-name build creates its root with layout live (3 more layouts, #8615). Legacy: the
+    // by-name build uses the generated classes BuildParityHostBothWays registers, so the counts are equal.
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 9, 12)]
+    [InlineData(OutputLibrary.MonoGame, null, null)]
+    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary,
+        int? expectedFullyInCodeLayouts, int? expectedByNameLayouts)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        if (expectedFullyInCodeLayouts is int expectedFullyInCode && expectedByNameLayouts is int expectedByName)
+        {
+            fullyInCodeLayouts.ShouldBe(expectedFullyInCode);
+            byNameLayouts.ShouldBe(expectedByName);
+        }
+        else
+        {
+            fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        }
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
+    // #8615: a Gum Forms root is created with layout suspended, so the constructor runs only the final
+    // layout: as many real layouts as one UpdateLayout on the finished root.
+    [Fact]
+    public void FullyInCode_Constructor_CreatesTheRootWithLayoutSuspended()
+    {
+        OutputLibrary outputLibrary = OutputLibrary.GumForms;
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            AddComponent(project, "Elements/BareCard", "Container", ("Child", "Container")));
+        LoadProjectForFindByName();
+        string typeName = "BareCard";
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+
+        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement visual = RootVisual(ConstructWithDefaults(generated, typeName));
+        int constructorLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        before = GraphicalUiElement.UpdateLayoutCallCount;
+        visual.UpdateLayout();
+        int finalLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+
+        constructorLayouts.ShouldBe(finalLayouts);
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+    }
+
+    // #8615: root creation that throws restores the layout flag. A ContainerRuntime declared in the
+    // component's own namespace takes the place of Gum's in the generated root creation.
+    [Fact]
+    public void FullyInCode_RootCreationThrows_RestoresLayoutSuspension()
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.GumForms,
+            editProject: project => AddComponent(project, "Throwing/ThrowingRoot", "Container", ("Child", "Text")),
+            afterCodegen: () =>
+            {
+                string generatedFile = Directory.GetFiles(_generatedDirectory, "ThrowingRoot.Generated.cs", SearchOption.AllDirectories).Single();
+                string namespaceName = File.ReadAllLines(generatedFile).First(line => line.StartsWith("namespace "))
+                    .Substring("namespace ".Length).TrimEnd(';', ' ', '{');
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(generatedFile)!, "ThrowingContainerRuntime.cs"),
+                    $"namespace {namespaceName}\n{{\n" +
+                    "class ContainerRuntime : global::Gum.GueDeriving.ContainerRuntime\n{\n" +
+                    "    public ContainerRuntime() => throw new System.InvalidOperationException(\"root\");\n}\n}\n");
+            });
+        LoadProjectForFindByName();
+
+        Should.Throw<TargetInvocationException>(() => ConstructWithDefaults(generated, "ThrowingRoot"));
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+    }
+
+    // #8615: a root sized by its children, holding a nested generated component, ends where a by-name
+    // build puts it.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RootSizedByChildrenWithNestedComponent_MatchesByName(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+        {
+            ComponentSave inner = AddComponent(project, "Elements/SizedInner", "Container", ("Box", "Container"));
+            SetValue(inner, "Width", "float", 0f);
+            SetValue(inner, "WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(inner, "Box.Width", "float", 70f);
+
+            ComponentSave outer = AddComponent(project, "Elements/SizedOuter", "Container", ("Nested", "Elements/SizedInner"));
+            outer.Instances.Add(new InstanceSave { Name = "Title", BaseType = "Text", ParentContainer = outer });
+            SetValue(outer, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
+            SetValue(outer, "Width", "float", 10f);
+            SetValue(outer, "WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(outer, "Height", "float", 5f);
+            SetValue(outer, "HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(outer, "Title.Text", "string", "Hello");
+        });
+        LoadProjectForFindByName();
+        string outerType = outputLibrary == OutputLibrary.GumForms ? "SizedOuter" : "SizedOuterRuntime";
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, outerType));
+        GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, "Elements/SizedOuter");
+
+        // Sized by its children: wider than its own 10.
+        byName.GetAbsoluteWidth().ShouldBeGreaterThan(80f);
+        foreach ((GraphicalUiElement generatedVisual, GraphicalUiElement byNameVisual) in new[]
+        {
+            (fullyInCode, byName),
+            (Child(fullyInCode, "Nested"), Child(byName, "Nested")),
+            (Child(fullyInCode, "Title"), Child(byName, "Title")),
+        })
+        {
+            generatedVisual.GetAbsoluteWidth().ShouldBe(byNameVisual.GetAbsoluteWidth(), byNameVisual.Name);
+            generatedVisual.GetAbsoluteHeight().ShouldBe(byNameVisual.GetAbsoluteHeight(), byNameVisual.Name);
+            generatedVisual.AbsoluteTop.ShouldBe(byNameVisual.AbsoluteTop, byNameVisual.Name);
+        }
+        DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
+    // A registered factory wins over a registered type, so a Gum Forms factory an earlier test registered for
+    // the same element name would build the by-name side. Registering this assembly's legacy classes as
+    // factories makes the by-name build use them whatever ran before.
+    private void RegisterLegacyTypesAsFactories(Assembly generated)
+    {
+        System.Text.RegularExpressions.Regex registration = new System.Text.RegularExpressions.Regex(
+            @"RegisterGueInstantiationType\(""([^""]+)"", typeof\((\w+)\)\)");
+        foreach (string file in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match match in registration.Matches(File.ReadAllText(file)))
+            {
+                string className = match.Groups[2].Value;
+                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiation(match.Groups[1].Value,
+                    () => (GraphicalUiElement)ConstructWithDefaults(generated, className));
+            }
+        }
     }
 
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.

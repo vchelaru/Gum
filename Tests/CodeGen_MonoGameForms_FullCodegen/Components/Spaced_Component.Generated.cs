@@ -64,13 +64,26 @@ partial class Spaced_Component : global::Gum.Forms.Controls.FrameworkElement
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public Spaced_Component() : base(new ContainerRuntime())
+    private static ContainerRuntime CreateRootVisual()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public Spaced_Component() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

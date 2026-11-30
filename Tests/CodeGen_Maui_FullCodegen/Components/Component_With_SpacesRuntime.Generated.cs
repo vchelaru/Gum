@@ -13,15 +13,15 @@ partial class Component_With_SpacesRuntime : global::Gum.GueDeriving.ContainerRu
 
     public Component_With_SpacesRuntime(bool fullInstantiation = true)
     {
-        if(fullInstantiation)
-        {
-            this.SetContainedObject(new InvisibleRenderable());
-        }
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            if(fullInstantiation)
+            {
+                this.SetContainedObject(new InvisibleRenderable());
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

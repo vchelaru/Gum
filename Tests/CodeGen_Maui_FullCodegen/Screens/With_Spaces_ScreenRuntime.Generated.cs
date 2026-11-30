@@ -19,14 +19,14 @@ partial class With_Spaces_ScreenRuntime : global::Gum.Wireframe.GraphicalUiEleme
 
     public With_Spaces_ScreenRuntime(bool fullInstantiation = true)
     {
-        if(fullInstantiation)
-        {
-        }
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            if(fullInstantiation)
+            {
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

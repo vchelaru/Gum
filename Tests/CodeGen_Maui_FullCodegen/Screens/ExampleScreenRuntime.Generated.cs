@@ -21,14 +21,14 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 
     public ExampleScreenRuntime(bool fullInstantiation = true)
     {
-        if(fullInstantiation)
-        {
-        }
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            if(fullInstantiation)
+            {
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

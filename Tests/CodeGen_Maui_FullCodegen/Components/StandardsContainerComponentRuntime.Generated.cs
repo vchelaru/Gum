@@ -19,15 +19,15 @@ partial class StandardsContainerComponentRuntime : global::Gum.GueDeriving.Conta
 
     public StandardsContainerComponentRuntime(bool fullInstantiation = true)
     {
-        if(fullInstantiation)
-        {
-            this.SetContainedObject(new InvisibleRenderable());
-        }
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
+            if(fullInstantiation)
+            {
+                this.SetContainedObject(new InvisibleRenderable());
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

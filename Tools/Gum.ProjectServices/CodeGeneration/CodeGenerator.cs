@@ -4126,6 +4126,28 @@ public class CodeGenerator
 
     private const string GumElementSaveMethodName = "GetGumElementSave";
 
+    private const string CreateRootVisualMethodName = "CreateRootVisual";
+
+    // Runs as the base constructor's argument, before the generated body suspends layout (#8615).
+    private static void GenerateCreateRootVisualMethod(CodeGenerationContext context)
+    {
+        StringBuilder stringBuilder = context.StringBuilder;
+        string runtimeType = context.BaseStandardRuntimeTypeName ?? "ContainerRuntime";
+        stringBuilder.AppendLine(context.Tabs + $"private static {runtimeType} {CreateRootVisualMethodName}()");
+        stringBuilder.AppendLine(context.Tabs + "{");
+        stringBuilder.AppendLine(context.Tabs + "    var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
+        stringBuilder.AppendLine(context.Tabs + "    global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+        stringBuilder.AppendLine(context.Tabs + "    try");
+        stringBuilder.AppendLine(context.Tabs + "    {");
+        stringBuilder.AppendLine(context.Tabs + $"        return new {runtimeType}();");
+        stringBuilder.AppendLine(context.Tabs + "    }");
+        stringBuilder.AppendLine(context.Tabs + "    finally");
+        stringBuilder.AppendLine(context.Tabs + "    {");
+        stringBuilder.AppendLine(context.Tabs + "        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;");
+        stringBuilder.AppendLine(context.Tabs + "    }");
+        stringBuilder.AppendLine(context.Tabs + "}");
+    }
+
     /// <summary>
     /// FullyInCode output whose root is a Gum visual (Gum Forms, legacy MonoGame and Skia) builds the
     /// way a by-name build does. Raylib and Silk have no FullyInCode (<see cref="IsFindByNameOnly"/>),
@@ -4219,9 +4241,16 @@ public class CodeGenerator
                 if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode)
                 {
                     // A derived class gets its Visual, and every level's children, from the root class's constructor.
-                    stringBuilder.AppendLine(context.Tabs + (DoesElementInheritFromCodeGeneratedElement(element, projectSettings)
-                        ? $"public {elementClassName}()"
-                        : $"public {elementClassName}() : base(new {context.BaseStandardRuntimeTypeName ?? "ContainerRuntime"}())"));
+                    if (DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+                    {
+                        stringBuilder.AppendLine(context.Tabs + $"public {elementClassName}()");
+                    }
+                    else
+                    {
+                        // #8615: the root is created with layout suspended, so creating it runs no layout.
+                        GenerateCreateRootVisualMethod(context);
+                        stringBuilder.AppendLine(context.Tabs + $"public {elementClassName}() : base({CreateRootVisualMethodName}())");
+                    }
                 }
                 else
                 {
@@ -4237,6 +4266,18 @@ public class CodeGenerator
             context.TabCount++;
 
             #endregion
+
+            if (BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+            {
+                // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the whole build runs with
+                // layout suspended, and one layout runs at the end (#8625, #8628). The flag is thread-wide, so
+                // an exception must not leave it set; the try also covers the root's own renderable below.
+                stringBuilder.AppendLine(context.Tabs + "var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
+                stringBuilder.AppendLine(context.Tabs + "global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+                stringBuilder.AppendLine(context.Tabs + "try");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                context.TabCount++;
+            }
 
             #region Gum-required constructor code
 
@@ -4377,14 +4418,7 @@ public class CodeGenerator
 
         if (isRootBuiltLikeByName)
         {
-            // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the root gets its element,
-            // the whole build runs with layout suspended, and one layout runs at the end (#8625, #8628). The
-            // flag is thread-wide, so an exception must not leave it set.
-            stringBuilder.AppendLine(context.Tabs + "var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
-            stringBuilder.AppendLine(context.Tabs + "global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
-            stringBuilder.AppendLine(context.Tabs + "try");
-            stringBuilder.AppendLine(context.Tabs + "{");
-            context.TabCount++;
+            // The suspend and the try were opened at the top of the constructor body.
             stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
             stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
             stringBuilder.AppendLine(context.Tabs + "{");
@@ -4883,6 +4917,7 @@ public class CodeGenerator
         "CustomInitialize", "InitializeInstances", "InitializeInstancesFromVisual", "AssignParents",
         "AssignGumReferences", "ApplyDefaultVariables", "ApplyLocalization", "ApplyState", "AfterFullCreation",
         "ReactToVisualChanged", "ReactToGeneratedVisual", "RegisterRuntimeType", GumElementSaveMethodName,
+        CreateRootVisualMethodName,
     };
 
     private IDisposable ReserveMemberNames(ElementSave element, CodeGenerationContext context)
