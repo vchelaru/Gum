@@ -77,7 +77,7 @@ public class RatioChildCacheTests : BaseTestClass
 
     private static List<(float, float, float, float)> Snapshot(GraphicalUiElement root) =>
         new[] { root }.Concat(root.Children)
-            .Select(e => (e.AbsoluteLeft, e.AbsoluteTop, e.GetAbsoluteWidth(), e.GetAbsoluteHeight()))
+            .Select(e => (e.AbsoluteLeft, e.AbsoluteTop, e.AbsoluteWidth, e.AbsoluteHeight))
             .ToList();
 
     private static void ShouldMatchFullLayout(GraphicalUiElement root)
@@ -145,7 +145,7 @@ public class RatioChildCacheTests : BaseTestClass
                 ((IRenderableIpso)ratio).Parent = root;
                 break;
             case AddPath.RenderableChildrenAdd:
-                ((IRenderableIpso)root.RenderableComponent).Children.Add(ratio);
+                ((IRenderableIpso)root.RenderableComponent!).Children.Add(ratio);
                 break;
             case AddPath.InsertWithoutNotification:
                 ((ObservableCollectionNoReset<GraphicalUiElement>)root.Children).InsertWithoutNotification(1, ratio);
@@ -208,7 +208,7 @@ public class RatioChildCacheTests : BaseTestClass
                 ratio.Parent = MakeAbsolute(200, 200);
                 break;
             case RemovePath.RenderableChildrenRemove:
-                ((IRenderableIpso)root.RenderableComponent).Children.Remove(ratio);
+                ((IRenderableIpso)root.RenderableComponent!).Children.Remove(ratio);
                 break;
             case RemovePath.UnitsFromRatio:
                 ratio.WidthUnits = DimensionUnitType.Absolute;
