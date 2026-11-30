@@ -2044,11 +2044,13 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
             if (_fill is IRenderableIpso fillIpso)
             {
-                SetContainedObject(_fill);
+                // Before SetContainedObject, so the children wrapper is built around the stroke instead of
+                // handling its add event (the wrapper mirrors only GraphicalUiElements, so it holds none either way).
                 if (_stroke is IRenderableIpso strokeIpso)
                 {
                     strokeIpso.Parent = fillIpso;
                 }
+                SetContainedObject(_fill);
             }
             else
             {
