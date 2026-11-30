@@ -588,12 +588,16 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
-    /// Evaluates the rows that read a laid-out value (<c>AbsoluteWidth</c> and so on) again on this element
-    /// and everything it contains. A build applies references while layout is suspended, so those rows read
-    /// zero; the build calls this once after its final layout (8026). Elements without such a row cost one
-    /// cached graph lookup.
+    /// Evaluates variable references that read a laid-out value (such as <c>AbsoluteWidth</c>) again on this
+    /// element and everything it contains. A build applies references while layout is suspended, so those
+    /// references read zero until this runs after the build's final layout.
     /// </summary>
-    internal void ReevaluateLiveLayoutReferences()
+    /// <remarks>
+    /// Building from a Gum project and generated code call this for you, so games do not need to call it.
+    /// It exists for code that builds an element itself and lays it out at the end, as generated code does.
+    /// Elements without such a reference cost one cached lookup.
+    /// </remarks>
+    public void ReevaluateLiveLayoutReferences()
     {
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;

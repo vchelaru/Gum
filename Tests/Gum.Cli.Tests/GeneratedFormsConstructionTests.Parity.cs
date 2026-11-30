@@ -142,6 +142,40 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
+    // #8635
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RowReadingALaidOutValue_ReadsItAfterTheFinalLayout(OutputLibrary outputLibrary)
+    {
+        var previousEvaluator = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression;
+        var previousAllBranches = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches;
+        try
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                AddParityCard(project);
+                ComponentSave card = project.Components.Single(item => item.Name == ParityCardName);
+                card.Instances.Add(new InstanceSave { Name = "Mirror", BaseType = "Container", ParentContainer = card });
+                ((VariableListSave<string>)card.DefaultState!.VariableLists.Single(item => item.Name == "VariableReferences"))
+                    .Value.Add("Mirror.Width = Source.AbsoluteWidth");
+            });
+            LoadProjectForFindByName();
+            // Only Gum.Expressions resolves a row reading AbsoluteWidth.
+            global::Gum.Expressions.GumExpressionService.Initialize();
+            GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
+            GraphicalUiElement byName = BuildByReference(ParityCardName);
+
+            Child(byName, "Mirror").Width.ShouldBe(40f);
+            Child(fullyInCode, "Mirror").Width.ShouldBe(Child(byName, "Mirror").Width);
+        }
+        finally
+        {
+            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression = previousEvaluator;
+            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches = previousAllBranches;
+        }
+    }
+
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.
     private static string ParityCardType(OutputLibrary outputLibrary) =>
         outputLibrary == OutputLibrary.GumForms ? "ParityCard" : "ParityCardRuntime";

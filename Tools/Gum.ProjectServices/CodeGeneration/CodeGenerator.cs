@@ -4328,6 +4328,11 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "{");
                 stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateFontRecursive();");
                 stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateLayout();");
+                // References reading AbsoluteWidth and the like read zero while layout was suspended (#8635).
+                if (context.ResolvedSyntaxVersion >= LiveLayoutReferencesMinimumSyntaxVersion)
+                {
+                    stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ReevaluateLiveLayoutReferences();");
+                }
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
@@ -5331,6 +5336,9 @@ public class CodeGenerator
     // #8263: Blend.Subtract exists only from runtime syntax version 8 on. Older runtimes get a comment
     // in place of the assignment, so the value is not dropped without a trace.
     private const int BlendSubtractMinimumSyntaxVersion = 8;
+
+    // #8635: GraphicalUiElement.ReevaluateLiveLayoutReferences is public from runtime syntax version 9 on.
+    private const int LiveLayoutReferencesMinimumSyntaxVersion = 9;
 
     private static string? GetUnsupportedValueComment(VariableSave variable, CodeGenerationContext context)
     {
