@@ -23,7 +23,7 @@ namespace Gum.GueDeriving;
 /// <summary>
 /// Base class for all shapes, providng common properties like color, gradient, and dropshadow.
 /// </summary>
-public abstract class AposShapeRuntime : GraphicalUiElement
+public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientProperties
 {
     private static bool _registered;
 
