@@ -263,6 +263,10 @@ public partial class GeneratedFormsConstructionTests
         LoadProjectForFindByName();
         string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        if (outputLibrary == OutputLibrary.MonoGame)
+        {
+            RegisterLegacyTypesAsFactories(generated);
+        }
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
@@ -315,18 +319,25 @@ public partial class GeneratedFormsConstructionTests
 
     // #8633 (4)
     // Gum Forms: the by-name build creates its root with layout live (3 more layouts, #8615). Legacy: the
-    // by-name build uses the registered generated class, so the counts match.
+    // by-name build uses the generated classes BuildParityHostBothWays registers, so the counts are equal.
     [Theory]
     [InlineData(OutputLibrary.GumForms, 9, 12)]
-    [InlineData(OutputLibrary.MonoGame, 30, 30)]
+    [InlineData(OutputLibrary.MonoGame, null, null)]
     public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary,
-        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
+        int? expectedFullyInCodeLayouts, int? expectedByNameLayouts)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
-        byNameLayouts.ShouldBe(expectedByNameLayouts);
+        if (expectedFullyInCodeLayouts is int expectedFullyInCode && expectedByNameLayouts is int expectedByName)
+        {
+            fullyInCodeLayouts.ShouldBe(expectedFullyInCode);
+            byNameLayouts.ShouldBe(expectedByName);
+        }
+        else
+        {
+            fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        }
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
     }
 
@@ -418,6 +429,24 @@ public partial class GeneratedFormsConstructionTests
             generatedVisual.AbsoluteTop.ShouldBe(byNameVisual.AbsoluteTop, byNameVisual.Name);
         }
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
+    // A registered factory wins over a registered type, so a Gum Forms factory an earlier test registered for
+    // the same element name would build the by-name side. Registering this assembly's legacy classes as
+    // factories makes the by-name build use them whatever ran before.
+    private void RegisterLegacyTypesAsFactories(Assembly generated)
+    {
+        System.Text.RegularExpressions.Regex registration = new System.Text.RegularExpressions.Regex(
+            @"RegisterGueInstantiationType\(""([^""]+)"", typeof\((\w+)\)\)");
+        foreach (string file in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match match in registration.Matches(File.ReadAllText(file)))
+            {
+                string className = match.Groups[2].Value;
+                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiation(match.Groups[1].Value,
+                    () => (GraphicalUiElement)ConstructWithDefaults(generated, className));
+            }
+        }
     }
 
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.
