@@ -101,6 +101,10 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.Height = 256f;
              
             this.Visual.Width = 256f;

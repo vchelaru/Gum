@@ -61,6 +61,10 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
              
             this.Visual.Height = 128f;
              

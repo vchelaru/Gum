@@ -69,6 +69,10 @@ partial class WindowStandard : global::Gum.Forms.Window
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.MinHeight = 10f;
             this.Visual.MinWidth = 10f;
 

@@ -58,6 +58,10 @@ partial class SplitterStandard : global::Gum.Forms.Controls.Splitter
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.Height = 5f;
             this.Visual.Width = -0f;
             this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
