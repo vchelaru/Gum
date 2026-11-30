@@ -149,6 +149,7 @@ partial class KeyboardKey : global::Gum.Forms.Controls.Button
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

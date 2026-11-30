@@ -83,6 +83,7 @@ partial class Label : global::Gum.Forms.Controls.Label
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

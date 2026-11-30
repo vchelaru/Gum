@@ -136,6 +136,7 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

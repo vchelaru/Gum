@@ -101,6 +101,7 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

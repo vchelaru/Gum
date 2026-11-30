@@ -296,6 +296,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

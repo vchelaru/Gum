@@ -58,6 +58,7 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
         {
             this.UpdateFontRecursive();
             this.UpdateLayout();
+            this.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

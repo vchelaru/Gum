@@ -185,6 +185,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }
