@@ -188,6 +188,9 @@ public class CodeGeneratorTextBasedFormsComponentTests : BaseTestClass
         string code = GenerateMeadowLabel();
 
         // The cast above fails at runtime if the parameterless constructor builds any other visual.
-        code.ShouldMatch(@"public Label\(\) : base\(new global::[\w.]+\.TextRuntime\(\)\)");
+        // The root comes from CreateRootVisual, which creates it with layout suspended (#8615).
+        code.ShouldContain("public Label() : base(CreateRootVisual())");
+        code.ShouldMatch(@"private static global::[\w.]+\.TextRuntime CreateRootVisual\(\)");
+        code.ShouldMatch(@"return new global::[\w.]+\.TextRuntime\(\);");
     }
 }
