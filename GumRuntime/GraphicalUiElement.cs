@@ -353,7 +353,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     protected virtual void NotifyPropertyChanged([System.Runtime.CompilerServices.CallerMemberName] string propertyName = null!)
     {
         // Every typed setter that raises PropertyChanged also updates the variable references that read it.
-        if (MayHaveReferenceAudience)
+        if (MayHaveReferenceAudience && HasReferenceRowsToNotify())
         {
             ReportTypedPropertyChanged(propertyName);
             ReportColorChannels(propertyName);

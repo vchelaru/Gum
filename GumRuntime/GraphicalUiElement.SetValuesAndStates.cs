@@ -982,6 +982,30 @@ public partial class GraphicalUiElement
             || (mWhatContainsThis is GraphicalUiElement container && container.IsFullyCreated);
     }
 
+    // False when neither this element's rows nor its container's exist, so no name can have an audience. A color
+    // set reports five names (FillColor and its channels); this validates each graph once instead of once per name.
+    private bool HasReferenceRowsToNotify()
+    {
+        if (IsFullyCreated && ElementSave is ElementSave element && element is not StandardElementSave
+            && GetReferenceGraph() is VariableReferenceGraph graph && graph.HasRows)
+        {
+            return true;
+        }
+        if (mWhatContainsThis is GraphicalUiElement container && container.IsFullyCreated)
+        {
+            // An exposed name reports to whatever reads the container, which this does not walk.
+            if (container.mExposedVariables?.Count > 0)
+            {
+                return true;
+            }
+            if (container.GetReferenceGraph() is VariableReferenceGraph containerGraph && containerGraph.HasRows)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Greater than zero while this element forwards a write made through an exposed name to an instance.
     private int _exposedForwardDepth;
 
