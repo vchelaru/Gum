@@ -671,7 +671,11 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
                 _fill.Color = _isFilled ? _fillColor : new Color(0, 0, 0, 0);
             }
             // Issue #3009 — the fill slot's gradient start mirrors FillColor (no standalone Color1).
-            _gradientState.PushGradientStart(_fillColor, _strokeColor, _fill as IGradientedRenderable, _stroke as IGradientedRenderable);
+            // Turning UseGradient on pushes it, so it is skipped while the gradient is off (#8615).
+            if (_gradientState.UseGradient)
+            {
+                ShapeGradientState.PushSlotGradientStart(_fill as IGradientedRenderable, _fillColor);
+            }
             NotifyPropertyChanged();
         }
     }
@@ -767,7 +771,10 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             _strokeColor = value;
             _stroke.Color = value;
             // Issue #3009 — the stroke slot's gradient start mirrors StrokeColor (no standalone Color1).
-            _gradientState.PushGradientStart(_fillColor, _strokeColor, _fill as IGradientedRenderable, _stroke as IGradientedRenderable);
+            if (_gradientState.UseGradient)
+            {
+                ShapeGradientState.PushSlotGradientStart(_stroke as IGradientedRenderable, _strokeColor);
+            }
             NotifyPropertyChanged();
         }
     }
@@ -919,7 +926,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         get => _gradientState.UseGradient;
         set
         {
-            _gradientState.SetUseGradient(value, _fill as IGradientedRenderable, _stroke as IGradientedRenderable, _isFilled);
+            _gradientState.SetUseGradient(value, _fill as IGradientedRenderable, _stroke as IGradientedRenderable, _isFilled, _fillColor, _strokeColor);
             NotifyPropertyChanged();
         }
     }
@@ -1904,11 +1911,6 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             }
             Width = 32;
             Height = 32;
-
-            // Issue #3009 — seed each slot's gradient start from its (white) body color so flipping
-            // UseGradient on a freshly-constructed circle starts from white rather than a stale
-            // default, matching the no-jump contract.
-            _gradientState.PushGradientStart(_fillColor, _strokeColor, _fill as IGradientedRenderable, _stroke as IGradientedRenderable);
 
             // Dropshadow defaults mirror SkiaShapeRuntime: opaque black, slight downward
             // offset, slight Y blur. HasDropshadow is false so the values are inert until
