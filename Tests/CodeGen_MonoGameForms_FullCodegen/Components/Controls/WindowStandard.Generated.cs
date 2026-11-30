@@ -101,7 +101,25 @@ partial class WindowStandard : global::Gum.Forms.Window
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;

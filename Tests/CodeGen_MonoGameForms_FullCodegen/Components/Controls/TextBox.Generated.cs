@@ -194,7 +194,25 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -202,7 +220,10 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         ClipContainer = new global::Gum.GueDeriving.ContainerRuntime();
         ClipContainer.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ClipContainer.ElementSave != null) ClipContainer.AddStatesAndCategoriesRecursivelyToGue(ClipContainer.ElementSave);
-        if (ClipContainer.ElementSave != null) ClipContainer.SetInitialState();
+        if (ClipContainer.ElementSave != null)
+        {
+            this.ClipContainer.IsRenderTarget = false;
+        }
         ClipContainer.AfterFullCreation();
         ClipContainer.Tag = this.Visual.ElementSave?.GetInstance("ClipContainer");
         ClipContainer.ElementGueContainingThis = this.Visual;
@@ -210,7 +231,25 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         SelectionInstance = new global::Gum.GueDeriving.NineSliceRuntime();
         SelectionInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (SelectionInstance.ElementSave != null) SelectionInstance.AddStatesAndCategoriesRecursivelyToGue(SelectionInstance.ElementSave);
-        if (SelectionInstance.ElementSave != null) SelectionInstance.SetInitialState();
+        if (SelectionInstance.ElementSave != null)
+        {
+            this.SelectionInstance.SetProperty("ExposeChildrenEvents", false);
+            this.SelectionInstance.Animate = false;
+            this.SelectionInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.SelectionInstance.Height = 0f;
+            this.SelectionInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.SelectionInstance.SourceFileName = @"UISpriteSheet.png";
+            this.SelectionInstance.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.SelectionInstance.TextureHeight = 24;
+            this.SelectionInstance.TextureTop = 48;
+            this.SelectionInstance.TextureWidth = 24;
+            this.SelectionInstance.Width = 0f;
+            this.SelectionInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.SelectionInstance.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.SelectionInstance.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.SelectionInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.SelectionInstance.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         SelectionInstance.AfterFullCreation();
         SelectionInstance.Tag = this.Visual.ElementSave?.GetInstance("SelectionInstance");
         SelectionInstance.ElementGueContainingThis = this.Visual;
@@ -218,7 +257,26 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.SetProperty("State", "Default");
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 14;
+            this.TextInstance.Height = 0f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 0f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
@@ -226,7 +284,26 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         PlaceholderTextInstance = new global::Gum.GueDeriving.TextRuntime();
         PlaceholderTextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (PlaceholderTextInstance.ElementSave != null) PlaceholderTextInstance.AddStatesAndCategoriesRecursivelyToGue(PlaceholderTextInstance.ElementSave);
-        if (PlaceholderTextInstance.ElementSave != null) PlaceholderTextInstance.SetInitialState();
+        if (PlaceholderTextInstance.ElementSave != null)
+        {
+            this.PlaceholderTextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.PlaceholderTextInstance.SetProperty("State", "Default");
+            this.PlaceholderTextInstance.CustomFontFile = @"";
+            this.PlaceholderTextInstance.Font = @"Arial";
+            this.PlaceholderTextInstance.FontScale = 1f;
+            this.PlaceholderTextInstance.FontSize = 14;
+            this.PlaceholderTextInstance.Height = 0f;
+            this.PlaceholderTextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.PlaceholderTextInstance.IsBold = false;
+            this.PlaceholderTextInstance.IsItalic = false;
+            this.PlaceholderTextInstance.LineHeightMultiplier = 1f;
+            this.PlaceholderTextInstance.OutlineThickness = 0;
+            this.PlaceholderTextInstance.Text = @"Hello";
+            this.PlaceholderTextInstance.UseCustomFont = false;
+            this.PlaceholderTextInstance.UseFontSmoothing = true;
+            this.PlaceholderTextInstance.Width = 0f;
+            this.PlaceholderTextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         PlaceholderTextInstance.AfterFullCreation();
         PlaceholderTextInstance.Tag = this.Visual.ElementSave?.GetInstance("PlaceholderTextInstance");
         PlaceholderTextInstance.ElementGueContainingThis = this.Visual;
@@ -234,7 +311,25 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
-        if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        if (FocusedIndicator.ElementSave != null)
+        {
+            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.Animate = false;
+            this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.FocusedIndicator.Height = 0f;
+            this.FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.SourceFileName = @"UISpriteSheet.png";
+            this.FocusedIndicator.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.FocusedIndicator.TextureHeight = 24;
+            this.FocusedIndicator.TextureTop = 48;
+            this.FocusedIndicator.TextureWidth = 24;
+            this.FocusedIndicator.Width = 0f;
+            this.FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.FocusedIndicator.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.FocusedIndicator.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.FocusedIndicator.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         FocusedIndicator.AfterFullCreation();
         FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
         FocusedIndicator.ElementGueContainingThis = this.Visual;

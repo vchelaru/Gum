@@ -229,7 +229,25 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -237,7 +255,26 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         ControllerDisplayNameTextInstance = new global::Gum.GueDeriving.TextRuntime();
         ControllerDisplayNameTextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (ControllerDisplayNameTextInstance.ElementSave != null) ControllerDisplayNameTextInstance.AddStatesAndCategoriesRecursivelyToGue(ControllerDisplayNameTextInstance.ElementSave);
-        if (ControllerDisplayNameTextInstance.ElementSave != null) ControllerDisplayNameTextInstance.SetInitialState();
+        if (ControllerDisplayNameTextInstance.ElementSave != null)
+        {
+            this.ControllerDisplayNameTextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.ControllerDisplayNameTextInstance.SetProperty("State", "Default");
+            this.ControllerDisplayNameTextInstance.CustomFontFile = @"";
+            this.ControllerDisplayNameTextInstance.Font = @"Arial";
+            this.ControllerDisplayNameTextInstance.FontScale = 1f;
+            this.ControllerDisplayNameTextInstance.FontSize = 14;
+            this.ControllerDisplayNameTextInstance.Height = 0f;
+            this.ControllerDisplayNameTextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.ControllerDisplayNameTextInstance.IsBold = false;
+            this.ControllerDisplayNameTextInstance.IsItalic = false;
+            this.ControllerDisplayNameTextInstance.LineHeightMultiplier = 1f;
+            this.ControllerDisplayNameTextInstance.OutlineThickness = 0;
+            this.ControllerDisplayNameTextInstance.Text = @"Hello";
+            this.ControllerDisplayNameTextInstance.UseCustomFont = false;
+            this.ControllerDisplayNameTextInstance.UseFontSmoothing = true;
+            this.ControllerDisplayNameTextInstance.Width = 0f;
+            this.ControllerDisplayNameTextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         ControllerDisplayNameTextInstance.AfterFullCreation();
         ControllerDisplayNameTextInstance.Tag = this.Visual.ElementSave?.GetInstance("ControllerDisplayNameTextInstance");
         ControllerDisplayNameTextInstance.ElementGueContainingThis = this.Visual;

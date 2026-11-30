@@ -134,7 +134,25 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -146,7 +164,10 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         ClipContainerInstance = new global::Gum.GueDeriving.ContainerRuntime();
         ClipContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ClipContainerInstance.ElementSave != null) ClipContainerInstance.AddStatesAndCategoriesRecursivelyToGue(ClipContainerInstance.ElementSave);
-        if (ClipContainerInstance.ElementSave != null) ClipContainerInstance.SetInitialState();
+        if (ClipContainerInstance.ElementSave != null)
+        {
+            this.ClipContainerInstance.IsRenderTarget = false;
+        }
         ClipContainerInstance.AfterFullCreation();
         ClipContainerInstance.Tag = this.Visual.ElementSave?.GetInstance("ClipContainerInstance");
         ClipContainerInstance.ElementGueContainingThis = this.Visual;
@@ -154,7 +175,10 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         InnerPanelInstance = new global::Gum.GueDeriving.ContainerRuntime();
         InnerPanelInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.AddStatesAndCategoriesRecursivelyToGue(InnerPanelInstance.ElementSave);
-        if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.SetInitialState();
+        if (InnerPanelInstance.ElementSave != null)
+        {
+            this.InnerPanelInstance.IsRenderTarget = false;
+        }
         InnerPanelInstance.AfterFullCreation();
         InnerPanelInstance.Tag = this.Visual.ElementSave?.GetInstance("InnerPanelInstance");
         InnerPanelInstance.ElementGueContainingThis = this.Visual;
@@ -162,7 +186,25 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
-        if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        if (FocusedIndicator.ElementSave != null)
+        {
+            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.Animate = false;
+            this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.FocusedIndicator.Height = 0f;
+            this.FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.SourceFileName = @"UISpriteSheet.png";
+            this.FocusedIndicator.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.FocusedIndicator.TextureHeight = 24;
+            this.FocusedIndicator.TextureTop = 48;
+            this.FocusedIndicator.TextureWidth = 24;
+            this.FocusedIndicator.Width = 0f;
+            this.FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.FocusedIndicator.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.FocusedIndicator.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.FocusedIndicator.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         FocusedIndicator.AfterFullCreation();
         FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
         FocusedIndicator.ElementGueContainingThis = this.Visual;
@@ -170,7 +212,10 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         ClipAndScrollContainer = new global::Gum.GueDeriving.ContainerRuntime();
         ClipAndScrollContainer.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ClipAndScrollContainer.ElementSave != null) ClipAndScrollContainer.AddStatesAndCategoriesRecursivelyToGue(ClipAndScrollContainer.ElementSave);
-        if (ClipAndScrollContainer.ElementSave != null) ClipAndScrollContainer.SetInitialState();
+        if (ClipAndScrollContainer.ElementSave != null)
+        {
+            this.ClipAndScrollContainer.IsRenderTarget = false;
+        }
         ClipAndScrollContainer.AfterFullCreation();
         ClipAndScrollContainer.Tag = this.Visual.ElementSave?.GetInstance("ClipAndScrollContainer");
         ClipAndScrollContainer.ElementGueContainingThis = this.Visual;
@@ -178,7 +223,10 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         ClipContainerParent = new global::Gum.GueDeriving.ContainerRuntime();
         ClipContainerParent.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ClipContainerParent.ElementSave != null) ClipContainerParent.AddStatesAndCategoriesRecursivelyToGue(ClipContainerParent.ElementSave);
-        if (ClipContainerParent.ElementSave != null) ClipContainerParent.SetInitialState();
+        if (ClipContainerParent.ElementSave != null)
+        {
+            this.ClipContainerParent.IsRenderTarget = false;
+        }
         ClipContainerParent.AfterFullCreation();
         ClipContainerParent.Tag = this.Visual.ElementSave?.GetInstance("ClipContainerParent");
         ClipContainerParent.ElementGueContainingThis = this.Visual;

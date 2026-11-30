@@ -78,4 +78,12 @@ public class StandardDefaultDeltaEquivalenceTests : RegistrationIsolatedTest
         circle.ToGraphicalUiElement().X.ShouldBe(3);
         StandardDefaultDeltaEquivalence.Differences(() => second.ToGraphicalUiElement()).ShouldBeEmpty();
     }
+    // #8615: FullyInCode code skips these values on standard children, trusting the constructor to hold them.
+    [Fact]
+    public void ConstructorBaseline_EveryNameIsAValueTheConstructorProduces()
+    {
+        List<string> violations = StandardDefaultDeltaEquivalence.ConstructorBaselineViolations();
+
+        violations.ShouldBeEmpty(string.Join("\n", violations));
+    }
 }

@@ -110,6 +110,7 @@
 		<Compile Include="..\GumRuntime\BindableGue.cs" Link="BindableGue.cs" />
 		<Compile Include="..\GumRuntime\ElementSaveExtensions.GumRuntime.cs" Link="Wireframe\ElementSaveExtensions.GumRuntime.cs" />
 		<Compile Include="..\GumRuntime\ElementTypeRegistry.cs" Link="Wireframe\ElementTypeRegistry.cs" />
+		<Compile Include="..\GumRuntime\StandardConstructorBaseline.cs" Link="Wireframe\StandardConstructorBaseline.cs" />
 		<Compile Include="..\GumRuntime\GumContext.cs" Link="Wireframe\GumContext.cs" />
 		<Compile Include="..\GumRuntime\InstanceSaveExtensionMethods.GumRuntime.cs" Link="Wireframe\InstanceSaveExtensionMethods.GumRuntime.cs" />
 		<Compile Include="..\GumRuntime\Forms\Input\Keys.cs" Link="Forms\Input\Keys.cs" />

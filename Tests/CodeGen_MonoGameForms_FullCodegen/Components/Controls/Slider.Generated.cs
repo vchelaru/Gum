@@ -156,7 +156,10 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         TrackInstance = new global::Gum.GueDeriving.ContainerRuntime();
         TrackInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (TrackInstance.ElementSave != null) TrackInstance.AddStatesAndCategoriesRecursivelyToGue(TrackInstance.ElementSave);
-        if (TrackInstance.ElementSave != null) TrackInstance.SetInitialState();
+        if (TrackInstance.ElementSave != null)
+        {
+            this.TrackInstance.IsRenderTarget = false;
+        }
         TrackInstance.AfterFullCreation();
         TrackInstance.Tag = this.Visual.ElementSave?.GetInstance("TrackInstance");
         TrackInstance.ElementGueContainingThis = this.Visual;
@@ -164,7 +167,25 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         TrackBackground = new global::Gum.GueDeriving.NineSliceRuntime();
         TrackBackground.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (TrackBackground.ElementSave != null) TrackBackground.AddStatesAndCategoriesRecursivelyToGue(TrackBackground.ElementSave);
-        if (TrackBackground.ElementSave != null) TrackBackground.SetInitialState();
+        if (TrackBackground.ElementSave != null)
+        {
+            this.TrackBackground.SetProperty("ExposeChildrenEvents", false);
+            this.TrackBackground.Animate = false;
+            this.TrackBackground.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.TrackBackground.Height = 0f;
+            this.TrackBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.TrackBackground.SourceFileName = @"UISpriteSheet.png";
+            this.TrackBackground.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.TrackBackground.TextureHeight = 24;
+            this.TrackBackground.TextureTop = 48;
+            this.TrackBackground.TextureWidth = 24;
+            this.TrackBackground.Width = 0f;
+            this.TrackBackground.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.TrackBackground.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.TrackBackground.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.TrackBackground.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.TrackBackground.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         TrackBackground.AfterFullCreation();
         TrackBackground.Tag = this.Visual.ElementSave?.GetInstance("TrackBackground");
         TrackBackground.ElementGueContainingThis = this.Visual;
@@ -176,7 +197,25 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
-        if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        if (FocusedIndicator.ElementSave != null)
+        {
+            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.Animate = false;
+            this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.FocusedIndicator.Height = 0f;
+            this.FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.SourceFileName = @"UISpriteSheet.png";
+            this.FocusedIndicator.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.FocusedIndicator.TextureHeight = 24;
+            this.FocusedIndicator.TextureTop = 48;
+            this.FocusedIndicator.TextureWidth = 24;
+            this.FocusedIndicator.Width = 0f;
+            this.FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.FocusedIndicator.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.FocusedIndicator.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.FocusedIndicator.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         FocusedIndicator.AfterFullCreation();
         FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
         FocusedIndicator.ElementGueContainingThis = this.Visual;

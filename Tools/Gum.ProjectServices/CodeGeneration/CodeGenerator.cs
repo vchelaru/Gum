@@ -2200,6 +2200,77 @@ public class CodeGenerator
         }
     }
 
+    // Variable assignments skip these, and not every standard runtime has them as properties (SpriteRuntime has no
+    // HasEvents), so a standard child's default gets them through SetProperty, as SetInitialState() did.
+    private static readonly HashSet<string> StandardDefaultsSetByName = new HashSet<string>
+    {
+        "HasEvents", "ExposeChildrenEvents", "RaiseChildrenEventsOutsideOfBounds",
+    };
+
+    private void FillWithStandardDefaultsInCode(List<VariableSave> defaults, string instanceName, CodeGenerationContext context)
+    {
+        string tabs = context.Tabs;
+        context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null)");
+        context.StringBuilder.AppendLine($"{tabs}{{");
+        context.TabCount++;
+        foreach (VariableSave variable in defaults.Where(item => StandardDefaultsSetByName.Contains(item.GetRootName())))
+        {
+            context.StringBuilder.AppendLine(
+                $"{context.Tabs}{context.CodePrefixNoTabs}.SetProperty(\"{variable.GetRootName()}\", {(true.Equals(variable.Value) ? "true" : "false")});");
+        }
+        FillWithVariableAssignments(context, context.StringBuilder,
+            defaults.Where(item => !StandardDefaultsSetByName.Contains(item.GetRootName())).ToList());
+        context.TabCount--;
+        context.StringBuilder.AppendLine($"{tabs}}}");
+    }
+
+    // From syntax version 9, a standard child gets its standard's default state as typed sets instead of
+    // SetInitialState(), which applies the state by name (#8615). The sets leave out the values every runtime's
+    // constructor already produces: a variable StandardConstructorBaseline lists, holding its stock value. Null keeps
+    // SetInitialState(): an older runtime, a standard without a baseline, a state with a non-empty variable list
+    // (references, polygon points), or a variable the stock state does not have (a legacy project), which may have
+    // no typed property.
+    private static List<VariableSave>? GetStandardDefaultsToSetInCode(StandardElementSave standard, InstanceSave instance, CodeGenerationContext context)
+    {
+        StateSave? state = standard.DefaultState;
+        StateSave? stock = StandardElementsManager.Self.TryGetDefaultStateFor(standard.Name, throwExceptionOnMissing: false);
+        if (context.ResolvedSyntaxVersion < 9 || state == null || stock == null ||
+            state.VariableLists.Any(list => list.ValueAsIList?.Count > 0) ||
+            !global::GumRuntime.StandardConstructorBaseline.SetByConstructor.TryGetValue(standard.Name, out HashSet<string>? setByConstructor))
+        {
+            return null;
+        }
+        var toSet = new List<VariableSave>();
+        foreach (VariableSave variable in state.Variables)
+        {
+            // Tool-only flags older projects still save; the runtime has no member for them, and an instance's
+            // assignment of them is skipped too (GetCodeLine).
+            if (!variable.SetsValue || variable.Value == null ||
+                variable.Name == "IsOverrideInCodeGen" || variable.Name == "IsXamarinFormsControl")
+            {
+                continue;
+            }
+            VariableSave? stockVariable = stock.GetVariableSave(variable.Name);
+            if (stockVariable == null || !string.IsNullOrEmpty(variable.SourceObject))
+            {
+                return null;
+            }
+            if (setByConstructor.Contains(variable.Name) &&
+                global::GumRuntime.StandardDefaultDelta.ValuesMatch(stockVariable.Value, variable.Value))
+            {
+                continue;
+            }
+            toSet.Add(new VariableSave
+            {
+                Name = instance.Name + "." + variable.Name,
+                Type = variable.Type,
+                Value = variable.Value,
+                SetsValue = true,
+            });
+        }
+        return toSet;
+    }
+
     private void FillWithInstanceInstantiation(CodeGenerationContext context)
     {
         var instance = context.Instance!;
@@ -2260,8 +2331,15 @@ public class CodeGenerator
                 // Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
                 context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null) {instanceName}.AddStatesAndCategoriesRecursivelyToGue({instanceName}.ElementSave);");
 
-
-                context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null) {instanceName}.SetInitialState();");
+                List<VariableSave>? defaultsInCode = GetStandardDefaultsToSetInCode((StandardElementSave)instanceElement, instance, context);
+                if (defaultsInCode == null)
+                {
+                    context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null) {instanceName}.SetInitialState();");
+                }
+                else if (defaultsInCode.Count > 0)
+                {
+                    FillWithStandardDefaultsInCode(defaultsInCode, instanceName, context);
+                }
 
                 // #2775 — SetInitialState applies the legacy default state, whose single-color
                 // variables route to the stroke slot on the collapsed runtimes (#2938 semantics).

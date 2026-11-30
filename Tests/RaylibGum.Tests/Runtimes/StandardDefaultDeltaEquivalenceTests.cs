@@ -40,4 +40,12 @@ public class StandardDefaultDeltaEquivalenceTests : BaseTestClass
         deltaApplies.ShouldBeGreaterThan(0);
         differences.ShouldBeEmpty(string.Join("\n", differences.Take(20)));
     }
+    // #8615: FullyInCode code skips these values on standard children, trusting the constructor to hold them.
+    [Fact]
+    public void ConstructorBaseline_EveryNameIsAValueTheConstructorProduces()
+    {
+        List<string> violations = StandardDefaultDeltaEquivalence.ConstructorBaselineViolations();
+
+        violations.ShouldBeEmpty(string.Join("\n", violations));
+    }
 }

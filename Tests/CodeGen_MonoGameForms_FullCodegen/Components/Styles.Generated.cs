@@ -119,7 +119,10 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Colors = new global::Gum.GueDeriving.ContainerRuntime();
         Colors.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Colors.ElementSave != null) Colors.AddStatesAndCategoriesRecursivelyToGue(Colors.ElementSave);
-        if (Colors.ElementSave != null) Colors.SetInitialState();
+        if (Colors.ElementSave != null)
+        {
+            this.Colors.IsRenderTarget = false;
+        }
         Colors.AfterFullCreation();
         Colors.Tag = this.Visual.ElementSave?.GetInstance("Colors");
         Colors.ElementGueContainingThis = this.Visual;
@@ -247,7 +250,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Tiny = new global::Gum.GueDeriving.TextRuntime();
         Tiny.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Tiny.ElementSave != null) Tiny.AddStatesAndCategoriesRecursivelyToGue(Tiny.ElementSave);
-        if (Tiny.ElementSave != null) Tiny.SetInitialState();
+        if (Tiny.ElementSave != null)
+        {
+            this.Tiny.SetProperty("ExposeChildrenEvents", false);
+            this.Tiny.SetProperty("State", "Default");
+            this.Tiny.CustomFontFile = @"";
+            this.Tiny.Font = @"Arial";
+            this.Tiny.FontScale = 1f;
+            this.Tiny.FontSize = 14;
+            this.Tiny.Height = 0f;
+            this.Tiny.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Tiny.IsBold = false;
+            this.Tiny.IsItalic = false;
+            this.Tiny.LineHeightMultiplier = 1f;
+            this.Tiny.OutlineThickness = 0;
+            this.Tiny.Text = @"Hello";
+            this.Tiny.UseCustomFont = false;
+            this.Tiny.UseFontSmoothing = true;
+            this.Tiny.Width = 0f;
+            this.Tiny.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Tiny.AfterFullCreation();
         Tiny.Tag = this.Visual.ElementSave?.GetInstance("Tiny");
         Tiny.ElementGueContainingThis = this.Visual;
@@ -255,7 +277,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Small = new global::Gum.GueDeriving.TextRuntime();
         Small.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Small.ElementSave != null) Small.AddStatesAndCategoriesRecursivelyToGue(Small.ElementSave);
-        if (Small.ElementSave != null) Small.SetInitialState();
+        if (Small.ElementSave != null)
+        {
+            this.Small.SetProperty("ExposeChildrenEvents", false);
+            this.Small.SetProperty("State", "Default");
+            this.Small.CustomFontFile = @"";
+            this.Small.Font = @"Arial";
+            this.Small.FontScale = 1f;
+            this.Small.FontSize = 14;
+            this.Small.Height = 0f;
+            this.Small.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Small.IsBold = false;
+            this.Small.IsItalic = false;
+            this.Small.LineHeightMultiplier = 1f;
+            this.Small.OutlineThickness = 0;
+            this.Small.Text = @"Hello";
+            this.Small.UseCustomFont = false;
+            this.Small.UseFontSmoothing = true;
+            this.Small.Width = 0f;
+            this.Small.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Small.AfterFullCreation();
         Small.Tag = this.Visual.ElementSave?.GetInstance("Small");
         Small.ElementGueContainingThis = this.Visual;
@@ -263,7 +304,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Normal = new global::Gum.GueDeriving.TextRuntime();
         Normal.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Normal.ElementSave != null) Normal.AddStatesAndCategoriesRecursivelyToGue(Normal.ElementSave);
-        if (Normal.ElementSave != null) Normal.SetInitialState();
+        if (Normal.ElementSave != null)
+        {
+            this.Normal.SetProperty("ExposeChildrenEvents", false);
+            this.Normal.SetProperty("State", "Default");
+            this.Normal.CustomFontFile = @"";
+            this.Normal.Font = @"Arial";
+            this.Normal.FontScale = 1f;
+            this.Normal.FontSize = 14;
+            this.Normal.Height = 0f;
+            this.Normal.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Normal.IsBold = false;
+            this.Normal.IsItalic = false;
+            this.Normal.LineHeightMultiplier = 1f;
+            this.Normal.OutlineThickness = 0;
+            this.Normal.Text = @"Hello";
+            this.Normal.UseCustomFont = false;
+            this.Normal.UseFontSmoothing = true;
+            this.Normal.Width = 0f;
+            this.Normal.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Normal.AfterFullCreation();
         Normal.Tag = this.Visual.ElementSave?.GetInstance("Normal");
         Normal.ElementGueContainingThis = this.Visual;
@@ -271,7 +331,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Emphasis = new global::Gum.GueDeriving.TextRuntime();
         Emphasis.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Emphasis.ElementSave != null) Emphasis.AddStatesAndCategoriesRecursivelyToGue(Emphasis.ElementSave);
-        if (Emphasis.ElementSave != null) Emphasis.SetInitialState();
+        if (Emphasis.ElementSave != null)
+        {
+            this.Emphasis.SetProperty("ExposeChildrenEvents", false);
+            this.Emphasis.SetProperty("State", "Default");
+            this.Emphasis.CustomFontFile = @"";
+            this.Emphasis.Font = @"Arial";
+            this.Emphasis.FontScale = 1f;
+            this.Emphasis.FontSize = 14;
+            this.Emphasis.Height = 0f;
+            this.Emphasis.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Emphasis.IsBold = false;
+            this.Emphasis.IsItalic = false;
+            this.Emphasis.LineHeightMultiplier = 1f;
+            this.Emphasis.OutlineThickness = 0;
+            this.Emphasis.Text = @"Hello";
+            this.Emphasis.UseCustomFont = false;
+            this.Emphasis.UseFontSmoothing = true;
+            this.Emphasis.Width = 0f;
+            this.Emphasis.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Emphasis.AfterFullCreation();
         Emphasis.Tag = this.Visual.ElementSave?.GetInstance("Emphasis");
         Emphasis.ElementGueContainingThis = this.Visual;
@@ -279,7 +358,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Strong = new global::Gum.GueDeriving.TextRuntime();
         Strong.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Strong.ElementSave != null) Strong.AddStatesAndCategoriesRecursivelyToGue(Strong.ElementSave);
-        if (Strong.ElementSave != null) Strong.SetInitialState();
+        if (Strong.ElementSave != null)
+        {
+            this.Strong.SetProperty("ExposeChildrenEvents", false);
+            this.Strong.SetProperty("State", "Default");
+            this.Strong.CustomFontFile = @"";
+            this.Strong.Font = @"Arial";
+            this.Strong.FontScale = 1f;
+            this.Strong.FontSize = 14;
+            this.Strong.Height = 0f;
+            this.Strong.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Strong.IsBold = false;
+            this.Strong.IsItalic = false;
+            this.Strong.LineHeightMultiplier = 1f;
+            this.Strong.OutlineThickness = 0;
+            this.Strong.Text = @"Hello";
+            this.Strong.UseCustomFont = false;
+            this.Strong.UseFontSmoothing = true;
+            this.Strong.Width = 0f;
+            this.Strong.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Strong.AfterFullCreation();
         Strong.Tag = this.Visual.ElementSave?.GetInstance("Strong");
         Strong.ElementGueContainingThis = this.Visual;
@@ -287,7 +385,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         H3 = new global::Gum.GueDeriving.TextRuntime();
         H3.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H3.ElementSave != null) H3.AddStatesAndCategoriesRecursivelyToGue(H3.ElementSave);
-        if (H3.ElementSave != null) H3.SetInitialState();
+        if (H3.ElementSave != null)
+        {
+            this.H3.SetProperty("ExposeChildrenEvents", false);
+            this.H3.SetProperty("State", "Default");
+            this.H3.CustomFontFile = @"";
+            this.H3.Font = @"Arial";
+            this.H3.FontScale = 1f;
+            this.H3.FontSize = 14;
+            this.H3.Height = 0f;
+            this.H3.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.H3.IsBold = false;
+            this.H3.IsItalic = false;
+            this.H3.LineHeightMultiplier = 1f;
+            this.H3.OutlineThickness = 0;
+            this.H3.Text = @"Hello";
+            this.H3.UseCustomFont = false;
+            this.H3.UseFontSmoothing = true;
+            this.H3.Width = 0f;
+            this.H3.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         H3.AfterFullCreation();
         H3.Tag = this.Visual.ElementSave?.GetInstance("H3");
         H3.ElementGueContainingThis = this.Visual;
@@ -295,7 +412,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         H2 = new global::Gum.GueDeriving.TextRuntime();
         H2.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H2.ElementSave != null) H2.AddStatesAndCategoriesRecursivelyToGue(H2.ElementSave);
-        if (H2.ElementSave != null) H2.SetInitialState();
+        if (H2.ElementSave != null)
+        {
+            this.H2.SetProperty("ExposeChildrenEvents", false);
+            this.H2.SetProperty("State", "Default");
+            this.H2.CustomFontFile = @"";
+            this.H2.Font = @"Arial";
+            this.H2.FontScale = 1f;
+            this.H2.FontSize = 14;
+            this.H2.Height = 0f;
+            this.H2.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.H2.IsBold = false;
+            this.H2.IsItalic = false;
+            this.H2.LineHeightMultiplier = 1f;
+            this.H2.OutlineThickness = 0;
+            this.H2.Text = @"Hello";
+            this.H2.UseCustomFont = false;
+            this.H2.UseFontSmoothing = true;
+            this.H2.Width = 0f;
+            this.H2.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         H2.AfterFullCreation();
         H2.Tag = this.Visual.ElementSave?.GetInstance("H2");
         H2.ElementGueContainingThis = this.Visual;
@@ -303,7 +439,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         H1 = new global::Gum.GueDeriving.TextRuntime();
         H1.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H1.ElementSave != null) H1.AddStatesAndCategoriesRecursivelyToGue(H1.ElementSave);
-        if (H1.ElementSave != null) H1.SetInitialState();
+        if (H1.ElementSave != null)
+        {
+            this.H1.SetProperty("ExposeChildrenEvents", false);
+            this.H1.SetProperty("State", "Default");
+            this.H1.CustomFontFile = @"";
+            this.H1.Font = @"Arial";
+            this.H1.FontScale = 1f;
+            this.H1.FontSize = 14;
+            this.H1.Height = 0f;
+            this.H1.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.H1.IsBold = false;
+            this.H1.IsItalic = false;
+            this.H1.LineHeightMultiplier = 1f;
+            this.H1.OutlineThickness = 0;
+            this.H1.Text = @"Hello";
+            this.H1.UseCustomFont = false;
+            this.H1.UseFontSmoothing = true;
+            this.H1.Width = 0f;
+            this.H1.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         H1.AfterFullCreation();
         H1.Tag = this.Visual.ElementSave?.GetInstance("H1");
         H1.ElementGueContainingThis = this.Visual;
@@ -311,7 +466,10 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         TextStyles = new global::Gum.GueDeriving.ContainerRuntime();
         TextStyles.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (TextStyles.ElementSave != null) TextStyles.AddStatesAndCategoriesRecursivelyToGue(TextStyles.ElementSave);
-        if (TextStyles.ElementSave != null) TextStyles.SetInitialState();
+        if (TextStyles.ElementSave != null)
+        {
+            this.TextStyles.IsRenderTarget = false;
+        }
         TextStyles.AfterFullCreation();
         TextStyles.Tag = this.Visual.ElementSave?.GetInstance("TextStyles");
         TextStyles.ElementGueContainingThis = this.Visual;
@@ -319,7 +477,26 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Title = new global::Gum.GueDeriving.TextRuntime();
         Title.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Title.ElementSave != null) Title.AddStatesAndCategoriesRecursivelyToGue(Title.ElementSave);
-        if (Title.ElementSave != null) Title.SetInitialState();
+        if (Title.ElementSave != null)
+        {
+            this.Title.SetProperty("ExposeChildrenEvents", false);
+            this.Title.SetProperty("State", "Default");
+            this.Title.CustomFontFile = @"";
+            this.Title.Font = @"Arial";
+            this.Title.FontScale = 1f;
+            this.Title.FontSize = 14;
+            this.Title.Height = 0f;
+            this.Title.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Title.IsBold = false;
+            this.Title.IsItalic = false;
+            this.Title.LineHeightMultiplier = 1f;
+            this.Title.OutlineThickness = 0;
+            this.Title.Text = @"Hello";
+            this.Title.UseCustomFont = false;
+            this.Title.UseFontSmoothing = true;
+            this.Title.Width = 0f;
+            this.Title.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         Title.AfterFullCreation();
         Title.Tag = this.Visual.ElementSave?.GetInstance("Title");
         Title.ElementGueContainingThis = this.Visual;

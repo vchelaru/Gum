@@ -64,7 +64,10 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         Container_With_Spaces = new global::Gum.GueDeriving.ContainerRuntime();
         Container_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Container_With_Spaces.ElementSave != null) Container_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Container_With_Spaces.ElementSave);
-        if (Container_With_Spaces.ElementSave != null) Container_With_Spaces.SetInitialState();
+        if (Container_With_Spaces.ElementSave != null)
+        {
+            this.Container_With_Spaces.IsRenderTarget = false;
+        }
         Container_With_Spaces.AfterFullCreation();
         Container_With_Spaces.Tag = this.ElementSave?.GetInstance("Container With Spaces");
         Container_With_Spaces.ElementGueContainingThis = this;
@@ -72,7 +75,10 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         Parent_With_Spaces = new global::Gum.GueDeriving.ContainerRuntime();
         Parent_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Parent_With_Spaces.ElementSave != null) Parent_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Parent_With_Spaces.ElementSave);
-        if (Parent_With_Spaces.ElementSave != null) Parent_With_Spaces.SetInitialState();
+        if (Parent_With_Spaces.ElementSave != null)
+        {
+            this.Parent_With_Spaces.IsRenderTarget = false;
+        }
         Parent_With_Spaces.AfterFullCreation();
         Parent_With_Spaces.Tag = this.ElementSave?.GetInstance("Parent With Spaces");
         Parent_With_Spaces.ElementGueContainingThis = this;
@@ -80,7 +86,10 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         Child_With_Spaces = new global::Gum.GueDeriving.ContainerRuntime();
         Child_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Child_With_Spaces.ElementSave != null) Child_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Child_With_Spaces.ElementSave);
-        if (Child_With_Spaces.ElementSave != null) Child_With_Spaces.SetInitialState();
+        if (Child_With_Spaces.ElementSave != null)
+        {
+            this.Child_With_Spaces.IsRenderTarget = false;
+        }
         Child_With_Spaces.AfterFullCreation();
         Child_With_Spaces.Tag = this.ElementSave?.GetInstance("Child With Spaces");
         Child_With_Spaces.ElementGueContainingThis = this;

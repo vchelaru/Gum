@@ -137,7 +137,25 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -145,7 +163,25 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         BarContainer = new global::Gum.GueDeriving.NineSliceRuntime();
         BarContainer.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (BarContainer.ElementSave != null) BarContainer.AddStatesAndCategoriesRecursivelyToGue(BarContainer.ElementSave);
-        if (BarContainer.ElementSave != null) BarContainer.SetInitialState();
+        if (BarContainer.ElementSave != null)
+        {
+            this.BarContainer.SetProperty("ExposeChildrenEvents", false);
+            this.BarContainer.Animate = false;
+            this.BarContainer.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.BarContainer.Height = 0f;
+            this.BarContainer.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.BarContainer.SourceFileName = @"UISpriteSheet.png";
+            this.BarContainer.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.BarContainer.TextureHeight = 24;
+            this.BarContainer.TextureTop = 48;
+            this.BarContainer.TextureWidth = 24;
+            this.BarContainer.Width = 0f;
+            this.BarContainer.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.BarContainer.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.BarContainer.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.BarContainer.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.BarContainer.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         BarContainer.AfterFullCreation();
         BarContainer.Tag = this.Visual.ElementSave?.GetInstance("BarContainer");
         BarContainer.ElementGueContainingThis = this.Visual;
@@ -153,7 +189,25 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         Bar = new global::Gum.GueDeriving.NineSliceRuntime();
         Bar.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Bar.ElementSave != null) Bar.AddStatesAndCategoriesRecursivelyToGue(Bar.ElementSave);
-        if (Bar.ElementSave != null) Bar.SetInitialState();
+        if (Bar.ElementSave != null)
+        {
+            this.Bar.SetProperty("ExposeChildrenEvents", false);
+            this.Bar.Animate = false;
+            this.Bar.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Bar.Height = 0f;
+            this.Bar.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Bar.SourceFileName = @"UISpriteSheet.png";
+            this.Bar.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Bar.TextureHeight = 24;
+            this.Bar.TextureTop = 48;
+            this.Bar.TextureWidth = 24;
+            this.Bar.Width = 0f;
+            this.Bar.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Bar.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Bar.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Bar.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Bar.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Bar.AfterFullCreation();
         Bar.Tag = this.Visual.ElementSave?.GetInstance("Bar");
         Bar.ElementGueContainingThis = this.Visual;
