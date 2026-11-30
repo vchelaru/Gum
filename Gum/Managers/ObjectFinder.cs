@@ -420,6 +420,7 @@ public class ObjectFinder : IObjectFinder
     /// <returns>The matching ElementSave, or null if none is found</returns>
     public ElementSave? GetElementSave(string? elementName)
     {
+        if (Gum.Wireframe.CostProbe.Count) Gum.Wireframe.CostProbe.GetElementSaveCalls++;
         if(elementName == null)
         {
             return null;

@@ -77,6 +77,7 @@ public partial class GraphicalUiElement
 
     public void AddStates(List<DataTypes.Variables.StateSave> list)
     {
+        if (CostProbe.Count) CostProbe.AddStatesCalls++;
         foreach (var state in list)
         {
 #if FULL_DIAGNOSTICS
@@ -307,6 +308,25 @@ public partial class GraphicalUiElement
     // ApplyState passes a VariableSave's own split of a dotted name (its SourceObject and root name) so
     // the name is not split again on every state change (#8218). Both are null for any other caller.
     private void SetProperty(string propertyName, string? instanceName, string? instanceVariable, object? value)
+    {
+        if (CostProbe.Count) { CostProbe.SetPropertyCalls++; ProbeSet(propertyName, instanceName, instanceVariable, value); return; }
+        SetPropertyBody(propertyName, instanceName, instanceVariable, value);
+    }
+    private void ProbeSet(string propertyName, string? instanceName, string? instanceVariable, object? value)
+    {
+        if (instanceName != null || propertyName.IndexOf('.') >= 0) { CostProbe.SetPropertyDotted++; SetPropertyBody(propertyName, instanceName, instanceVariable, value); return; }
+        CostProbe.SetPropertyPlain++;
+        bool readable = this.TryGetProperty(propertyName, out object? before);
+        SetPropertyBody(propertyName, null, null, value);
+        string key = GetType().Name + "." + propertyName;
+        if (!readable) { CostProbe.SetPropertyUnreadable++; CostProbe.Unreadable[key] = CostProbe.Unreadable.TryGetValue(key, out long u) ? u + 1 : 1; return; }
+        this.TryGetProperty(propertyName, out object? after);
+        bool same = GumRuntime.ElementSaveExtensions.ValueEquality(before, after);
+        var d = same ? CostProbe.NoChangeByName : CostProbe.ChangeByName;
+        if (same) CostProbe.SetPropertyNoChange++;
+        d[key] = d.TryGetValue(key, out long c) ? c + 1 : 1;
+    }
+    private void SetPropertyBody(string propertyName, string? instanceName, string? instanceVariable, object? value)
     {
         if (propertyName == "SourceFile")
         {
@@ -614,6 +634,7 @@ public partial class GraphicalUiElement
     /// </summary>
     internal void ReevaluateLiveLayoutReferences()
     {
+        if (CostProbe.SkipRefs) return;
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;
         if (graph != null && element != null && graph.HasLiveLayoutRows)
@@ -645,6 +666,7 @@ public partial class GraphicalUiElement
     // Keeps the value of a variable some row reads. For an instance-qualified name the instance holds it.
     internal void RecordReferenceInput(string name, object? value)
     {
+        if (CostProbe.SkipRefs) return;
         GraphicalUiElement? owner = this;
         string propertyName = name;
         int dot = name.IndexOf('.');
@@ -938,6 +960,8 @@ public partial class GraphicalUiElement
     private ReferenceAudience GetReferenceAudience(string propertyName, bool forFormsProperty = false)
     {
         ReferenceAudience audience = ReferenceAudience.None;
+        if (CostProbe.Count) CostProbe.RefAudienceCalls++;
+        if (CostProbe.SkipRefs) return audience;
         // A row writing its result, or this element applying its own default state: the load applies
         // its rows right after, so a report would only evaluate them twice.
         if (VariableReferenceGraph.IsSuppressed || _referenceLoadDepth > 0)
@@ -1658,6 +1682,7 @@ public partial class GraphicalUiElement
     HashSet<StateSave> statesInStack = new HashSet<StateSave>();
     public virtual void ApplyState(DataTypes.Variables.StateSave state)
     {
+        if (CostProbe.Count) CostProbe.ApplyStateCalls++;
         if (statesInStack.Contains(state))
         {
             return; // don't do anything, this would cause infinite recursion

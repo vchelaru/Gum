@@ -1,0 +1,18 @@
+[cm] r0 base by-name build (incl. category set): 100.10 us, 18039 B/call
+[cm] r0 base by-name build, no category set: 93.54 us, 17868 B/call
+[cm] r0 floor: raw ctors + typed sets + AddChild: 33.07 us, 13752 B/call
+[cm] r0 floor, all-layout suspended + 1 UpdateLayout: 13.44 us, 13752 B/call
+[cm] r0 new ContainerRuntime(): 2.20 us, 1728 B/call
+[cm] r0 new CircleRuntime(): 2.21 us, 2712 B/call
+[cm] r0 new RectangleRuntime(): 2.79 us, 2816 B/call
+[cm] r0 new GraphicalUiElement(): 0.32 us, 1080 B/call
+[cm] r0 new CircleRuntime(false): 0.32 us, 1216 B/call
+[cm] r1 base by-name build (incl. category set): 90.88 us, 18030 B/call
+[cm] r1 base by-name build, no category set: 88.18 us, 17868 B/call
+[cm] r1 floor: raw ctors + typed sets + AddChild: 32.06 us, 13752 B/call
+[cm] r1 floor, all-layout suspended + 1 UpdateLayout: 12.93 us, 13752 B/call
+[cm] r1 new ContainerRuntime(): 1.53 us, 1728 B/call
+[cm] r1 new CircleRuntime(): 1.74 us, 2712 B/call
+[cm] r1 new RectangleRuntime(): 2.48 us, 2816 B/call
+[cm] r1 new GraphicalUiElement(): 0.24 us, 1080 B/call
+[cm] r1 new CircleRuntime(false): 0.26 us, 1216 B/call

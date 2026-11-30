@@ -197,6 +197,7 @@ public partial class GraphicalUiElement
     /// a descendant change does not alter the intermediate element's contribution to the parent.</param>
     public void UpdateLayout(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY = null, bool gateClimbOnSizeChange = false)
     {
+        if (CostProbe.Count) CostProbe.UpdateLayoutCalls++;
         // Anything other than a parent laying out its child starts a new session (see Repeated child layouts).
         s_session = System.Threading.Interlocked.Increment(ref s_lastSession);
         UpdateLayoutWithinSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange, mayBeLaidOutAgain: false);

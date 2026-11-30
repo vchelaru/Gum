@@ -436,7 +436,7 @@ namespace GumRuntime
             // With two or more services, set IGumService.Default to the service these managers belong to before
             // calling this: the build resolves its registrations and project through the default.
             bool isOutermostBuild = _buildDepth == 0;
-            if (isOutermostBuild)
+            if (isOutermostBuild && !CostProbe.SkipCwt)
             {
                 ApplyReferencesOfProjectAwaitingFirstBuild();
             }
@@ -589,7 +589,7 @@ namespace GumRuntime
             {
                 toReturn.AddToManagers(systemManagers, null);
             }
-            else if (isOutermostBuild && systemManagers?.Context is GumContext owner)
+            else if (isOutermostBuild && !CostProbe.SkipCwt && systemManagers?.Context is GumContext owner)
             {
                 // Not attached, so there are no managers to find its service through later: remember it
                 // (GumContext.OwnerOf) for font and source-file changes made afterward.
@@ -749,7 +749,7 @@ namespace GumRuntime
                 // The line above reads every row's inputs from authored values, so a row that reads
                 // another row's result sees it stale. Chains are evaluated again in dependency order, as
                 // are rows a base component owns, which were evaluated before this element's values applied.
-                if (stateSave == elementSave.DefaultState && elementSave is not StandardElementSave)
+                if (!CostProbe.SkipRefs && stateSave == elementSave.DefaultState && elementSave is not StandardElementSave)
                 {
                     VariableReferenceGraph graph = VariableReferenceGraph.GetFor(elementSave);
                     if (graph.HasChains || graph.HasInheritedRows)
@@ -1075,6 +1075,7 @@ namespace GumRuntime
         /// <param name="stateSave">The current state, such as the argument graphicalElement's default state</param>
         public static void ApplyVariableReferences(this GraphicalUiElement graphicalElement, StateSave stateSave)
         {
+            if (CostProbe.SkipRefs) return;
             HashSet<string>? cyclicRows = GetCyclicRowKeys(stateSave);
             foreach (var variableList in stateSave.VariableLists)
             {

@@ -1,0 +1,24 @@
+== base
+[cm] r0 base by-name build (incl. category set): 93.66 us, 18039 B/call
+[cm] r1 base by-name build (incl. category set): 92.27 us, 18030 B/call
+== CM_SKIP_REFS
+[cm] r0 base by-name build (incl. category set): 87.59 us, 17175 B/call
+[cm] r1 base by-name build (incl. category set): 92.63 us, 17166 B/call
+== CM_SKIP_CWT
+[cm] r0 base by-name build (incl. category set): 90.60 us, 17937 B/call
+[cm] r1 base by-name build (incl. category set): 90.20 us, 17937 B/call
+== CM_SKIP_REFS CM_SKIP_CWT
+[cm] r0 base by-name build (incl. category set): 86.38 us, 17073 B/call
+[cm] r1 base by-name build (incl. category set): 86.50 us, 17073 B/call
+== base
+[cm] r0 base by-name build (incl. category set): 91.87 us, 18039 B/call
+[cm] r1 base by-name build (incl. category set): 94.32 us, 18030 B/call
+== CM_SKIP_REFS
+[cm] r0 base by-name build (incl. category set): 90.77 us, 17175 B/call
+[cm] r1 base by-name build (incl. category set): 86.86 us, 17166 B/call
+== CM_SKIP_CWT
+[cm] r0 base by-name build (incl. category set): 89.81 us, 17937 B/call
+[cm] r1 base by-name build (incl. category set): 90.90 us, 17937 B/call
+== CM_SKIP_REFS CM_SKIP_CWT
+[cm] r0 base by-name build (incl. category set): 86.41 us, 17073 B/call
+[cm] r1 base by-name build (incl. category set): 84.80 us, 17073 B/call

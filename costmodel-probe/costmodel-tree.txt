@@ -1,0 +1,211 @@
+weight in root ms 40213.4
+CostModelBench.BuildBase: 100.0% (95.0us) self 0.0%
+  Gum.Forms.Controls.FrameworkElement..ctor: 97.5% (92.6us) self 0.0%
+    Gum.Forms.Controls.FrameworkElement.GetGraphicalUiElementForFrameworkElement: 93.7% (89.0us) self 0.0%
+      GumSetPropertyRepro.BallGum+<>c.<RegisterRuntimeType>b__0_0: 93.7% (89.0us) self 0.0%
+        GumRuntime.ElementSaveExtensions.SetGraphicalUiElement: 85.6% (81.3us) self 0.0%
+          Gum.Wireframe.GraphicalUiElement.CreateChildrenRecursively: 80.2% (76.2us) self 0.0%
+            GumRuntime.InstanceSaveExtensionMethods.ToGraphicalUiElement: 75.3% (71.5us) self 0.0%
+              GumRuntime.ElementSaveExtensions.ToGraphicalUiElement: 75.2% (71.5us) self 0.0%
+                GumRuntime.ElementSaveExtensions.ToGraphicalUiElementCore: 69.0% (65.5us) self 0.0%
+                  GumRuntime.ElementSaveExtensions.BuildElement: 69.0% (65.5us) self 0.0%
+                    GumRuntime.ElementSaveExtensions.CreateGueForElement: 49.4% (46.9us) self 0.0%
+                      GumRuntime.ElementSaveExtensions.TryCreateStrongTypeForElement: 49.4% (46.9us) self 0.0%
+                        RenderingLibrary.SystemManagers+<>c.<RegisterComponentRuntimeInstantiations>b__62_0: 36.9% (35.1us) self 0.0%
+                          Gum.GueDeriving.CircleRuntime..ctor: 27.2% (25.9us) self 0.0%
+                            Gum.GueDeriving.RenderableRegistry.Create: 14.6% (13.9us) self 0.0%
+                              Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_0: 7.0% (6.7us) self 0.0%
+                                CPU_TIME: 3.5% (3.3us) self 3.5%
+                                Gum.GueDeriving.AposShapeRuntime.WireOnPreRender: 2.2% (2.1us) self 0.0%
+                                  CPU_TIME: 2.2% (2.1us) self 2.2%
+                              Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_1: 7.0% (6.6us) self 0.0%
+                                CPU_TIME: 3.5% (3.3us) self 3.5%
+                                Gum.GueDeriving.AposShapeRuntime.WireOnPreRender: 2.2% (2.1us) self 0.0%
+                                  CPU_TIME: 2.2% (2.1us) self 2.2%
+                            Gum.Wireframe.GraphicalUiElement..ctor: 6.6% (6.2us) self 0.0%
+                              Gum.Wireframe.GraphicalUiElement..ctor: 6.6% (6.2us) self 0.0%
+                                CPU_TIME: 5.3% (5.0us) self 5.3%
+                            Gum.Wireframe.GraphicalUiElement.SetContainedObject: 3.8% (3.6us) self 0.0%
+                          CPU_TIME: 9.7% (9.2us) self 9.7%
+                        RenderingLibrary.SystemManagers.<RegisterComponentRuntimeInstantiations>b__62_5: 12.4% (11.8us) self 0.0%
+                          Gum.GueDeriving.RectangleRuntime..ctor: 9.2% (8.8us) self 0.0%
+                            Gum.GueDeriving.RenderableRegistry.Create: 5.1% (4.8us) self 0.0%
+                              Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_3: 2.4% (2.3us) self 0.0%
+                              Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_2: 2.4% (2.3us) self 0.0%
+                            Gum.Wireframe.GraphicalUiElement..ctor: 2.1% (2.0us) self 0.0%
+                              Gum.Wireframe.GraphicalUiElement..ctor: 2.1% (2.0us) self 0.0%
+                          CPU_TIME: 3.2% (3.0us) self 3.2%
+                    GumRuntime.ElementSaveExtensions.SetGraphicalUiElement: 10.5% (10.0us) self 0.0%
+                      GumRuntime.ElementSaveExtensions.SetVariablesRecursively: 6.1% (5.8us) self 0.0%
+                        Gum.Wireframe.GraphicalUiElement.ApplyState: 6.1% (5.8us) self 0.0%
+                          Gum.Wireframe.GraphicalUiElement.ApplyStateVariables: 4.2% (4.0us) self 0.0%
+                            Gum.Wireframe.GraphicalUiElement.SetProperty: 4.1% (3.9us) self 0.0%
+                              Gum.Wireframe.GraphicalUiElement.SetPropertyCore: 4.0% (3.8us) self 0.0%
+                                Gum.Wireframe.GraphicalUiElement.TrySetValueOnThis: 3.6% (3.4us) self 0.0%
+                                  Gum.Wireframe.GraphicalUiElement.RecordReferenceInput: 3.6% (3.4us) self 0.0%
+                                    System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].TryInsert: 2.2% (2.0us) self 0.0%
+                                      System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Initialize: 2.2% (2.0us) self 0.0%
+                                        CPU_TIME: 2.2% (2.0us) self 2.2%
+                      Gum.Wireframe.GraphicalUiElement.AddStates: 2.6% (2.5us) self 0.0%
+                        System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].TryInsert: 2.6% (2.5us) self 0.0%
+                          System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Initialize: 2.6% (2.5us) self 0.0%
+                            CPU_TIME: 2.6% (2.5us) self 2.6%
+                    System.Runtime.CompilerServices.ConditionalWeakTable`2[System.__Canon,System.__Canon].AddOrUpdate: 9.1% (8.6us) self 0.0%
+                      System.Threading.Monitor.Enter_Slowpath: 8.8% (8.3us) self 0.0%
+                        CPU_TIME: 8.8% (8.3us) self 8.8%
+                GumRuntime.ElementSaveExtensions.ApplyReferencesOfProjectAwaitingFirstBuild: 6.2% (5.9us) self 0.0%
+                  System.Runtime.CompilerServices.ConditionalWeakTable`2[System.__Canon,System.__Canon].Remove: 6.2% (5.8us) self 0.0%
+                    System.Threading.Monitor.Enter_Slowpath: 6.2% (5.8us) self 0.0%
+                      CPU_TIME: 6.2% (5.8us) self 6.2%
+            Gum.Wireframe.GraphicalUiElement.set_Parent: 2.4% (2.3us) self 0.0%
+            Gum.Wireframe.GraphicalUiElement.HandleBindingParentChanged: 2.2% (2.1us) self 0.0%
+          GumRuntime.ElementSaveExtensions.SetVariablesRecursively: 2.4% (2.3us) self 0.0%
+        CPU_TIME: 3.6% (3.4us) self 3.6%
+        Gum.GueDeriving.ContainerRuntime.Instantiate: 2.3% (2.2us) self 0.0%
+        Gum.Wireframe.GraphicalUiElement..ctor: 2.2% (2.1us) self 0.0%
+          Gum.Wireframe.GraphicalUiElement..ctor: 2.2% (2.1us) self 0.0%
+    Gum.Forms.Controls.FrameworkElement.set_Visual: 2.5% (2.4us) self 0.0%
+
+TOP INCLUSIVE
+100.0%   95.0us  GumSetPropertyRepro.CostModelBench.BuildBase
+ 99.6%   94.6us  CPU_TIME
+ 97.5%   92.6us  Gum.Forms.Controls.FrameworkElement..ctor
+ 93.7%   89.0us  Gum.Forms.Controls.FrameworkElement.GetGraphicalUiElementForFrameworkElement
+ 93.7%   89.0us  GumSetPropertyRepro.BallGum+<>c.<RegisterRuntimeType>b__0_0
+ 85.6%   81.3us  GumRuntime.ElementSaveExtensions.SetGraphicalUiElement
+ 80.2%   76.2us  Gum.Wireframe.GraphicalUiElement.CreateChildrenRecursively
+ 75.3%   71.5us  GumRuntime.InstanceSaveExtensionMethods.ToGraphicalUiElement
+ 75.2%   71.5us  GumRuntime.ElementSaveExtensions.ToGraphicalUiElement
+ 69.0%   65.5us  GumRuntime.ElementSaveExtensions.ToGraphicalUiElementCore
+ 69.0%   65.5us  GumRuntime.ElementSaveExtensions.BuildElement
+ 49.4%   46.9us  GumRuntime.ElementSaveExtensions.CreateGueForElement
+ 49.4%   46.9us  GumRuntime.ElementSaveExtensions.TryCreateStrongTypeForElement
+ 36.9%   35.1us  RenderingLibrary.SystemManagers+<>c.<RegisterComponentRuntimeInstantiations>b__62_0
+ 27.2%   25.9us  Gum.GueDeriving.CircleRuntime..ctor
+ 19.7%   18.7us  Gum.GueDeriving.RenderableRegistry.Create
+ 16.0%   15.2us  System.Threading.Monitor.Enter_Slowpath
+ 12.4%   11.8us  RenderingLibrary.SystemManagers.<RegisterComponentRuntimeInstantiations>b__62_5
+ 10.9%   10.3us  Gum.Wireframe.GraphicalUiElement..ctor
+  9.2%    8.8us  Gum.GueDeriving.RectangleRuntime..ctor
+  9.1%    8.7us  Gum.Wireframe.GraphicalUiElement.ApplyState
+  9.1%    8.6us  System.Runtime.CompilerServices.ConditionalWeakTable`2[System.__Canon,System.__Canon].AddOrUpdate
+  8.5%    8.1us  GumRuntime.ElementSaveExtensions.SetVariablesRecursively
+  7.0%    6.7us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_0
+  7.0%    6.6us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_1
+  6.8%    6.4us  Gum.Wireframe.GraphicalUiElement.ApplyStateVariables
+  6.4%    6.1us  Gum.Wireframe.GraphicalUiElement.SetContainedObject
+  6.2%    5.9us  GumRuntime.ElementSaveExtensions.ApplyReferencesOfProjectAwaitingFirstBuild
+  6.2%    5.8us  System.Runtime.CompilerServices.ConditionalWeakTable`2[System.__Canon,System.__Canon].Remove
+  6.0%    5.7us  System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].TryInsert
+  6.0%    5.7us  System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Initialize
+  5.9%    5.6us  Gum.GueDeriving.AposShapeRuntime.WireOnPreRender
+  5.5%    5.2us  Gum.Wireframe.GraphicalUiElement.SetProperty
+  5.5%    5.2us  Gum.Wireframe.GraphicalUiElement.SetPropertyCore
+  4.0%    3.8us  Gum.Wireframe.GraphicalUiElement.TrySetValueOnThis
+  3.8%    3.6us  System.Collections.ObjectModel.ObservableCollection`1[System.__Canon].InsertItem
+  3.6%    3.4us  RenderingLibrary.Graphics.RenderableBase..ctor
+  3.6%    3.4us  Gum.Wireframe.GraphicalUiElement.RecordReferenceInput
+  3.2%    3.1us  Gum.Wireframe.GraphicalUiElement.AddStates
+  3.0%    2.8us  Gum.Collections.GraphicalUiElementCollection..ctor
+  2.5%    2.4us  Gum.Forms.Controls.FrameworkElement.set_Visual
+  2.4%    2.3us  System.MulticastDelegate.CombineImpl
+  2.4%    2.3us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_3
+  2.4%    2.3us  Gum.Wireframe.GraphicalUiElement.set_Parent
+  2.4%    2.3us  System.Collections.Generic.HashSet`1[System.__Canon].AddIfNotPresent
+  2.4%    2.3us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_2
+  2.3%    2.2us  System.Collections.Generic.HashSet`1[System.__Canon].Initialize
+  2.3%    2.2us  Gum.GueDeriving.ContainerRuntime.Instantiate
+  2.2%    2.1us  Gum.Wireframe.GraphicalUiElement.HandleBindingParentChanged
+  2.2%    2.1us  GumRuntime.ElementSaveExtensions.AddExposedVariablesRecursively
+  2.0%    1.9us  System.Linq.Enumerable.Where
+  1.9%    1.8us  Gum.Wireframe.GraphicalUiElement.add_BindingContextChanged
+  1.8%    1.7us  Gum.Collections.GraphicalUiElementCollection.InsertItem
+  1.6%    1.5us  System.Collections.Generic.List`1[System.__Canon].Insert
+  1.6%    1.5us  System.Collections.Generic.List`1[System.__Canon].GrowForInsertion
+  1.5%    1.4us  GumSetPropertyRepro.BallGum.set_BallColorCategoryState
+  1.4%    1.4us  System.RuntimeTypeHandle.<InternalAllocNoChecks>g__InternalAllocNoChecksWorker|37_0
+  1.4%    1.3us  Gum.Wireframe.GraphicalUiElement.UpdateLayoutWithinSession
+  1.4%    1.3us  Gum.Wireframe.GraphicalUiElement.OnConstructor
+  1.3%    1.2us  GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue
+  1.1%    1.0us  Gum.Forms.Data.PropertyRegistry..ctor
+  1.0%    0.9us  System.Linq.Enumerable.OfType
+  0.8%    0.8us  System.Collections.Specialized.NotifyCollectionChangedEventArgs..ctor
+  0.8%    0.7us  Gum.Wireframe.CustomSetPropertyOnRenderable.SetPropertyOnRenderable
+  0.7%    0.7us  Gum.Wireframe.GraphicalUiElement.FillInApplyOrder
+  0.7%    0.7us  RenderingLibrary.Graphics.ObservableCollectionNoReset`1[System.__Canon].OnCollectionChanged
+  0.7%    0.7us  Gum.Collections.GraphicalUiElementCollection.InnerCollection_CollectionChanged
+  0.7%    0.7us  System.Collections.Specialized.SingleItemReadOnlyList.GetEnumerator
+  0.7%    0.7us  Gum.Wireframe.GraphicalUiElement.set_Width
+  0.7%    0.6us  Gum.Wireframe.GraphicalUiElement.AddCategory
+  0.6%    0.6us  Gum.Wireframe.GraphicalUiElement.MakeDirty
+  0.6%    0.5us  Gum.DataTypes.VariableSaveExtensionMethods.IsState
+  0.5%    0.4us  Gum.Wireframe.GraphicalUiElement.add_ParentChanged
+  0.4%    0.4us  UNMANAGED_CODE_TIME
+  0.4%    0.4us  System.Collections.Generic.List`1[System.__Canon].Find
+  0.4%    0.4us  GumSetPropertyRepro.BallGum+<>c__DisplayClass5_0.<set_BallColorCategoryState>b__0
+  0.4%    0.4us  Gum.Wireframe.CustomSetPropertyOnRenderable.TrySetPropertyOnCircleRuntime
+  0.4%    0.4us  Gum.Wireframe.GraphicalUiElement.UpdateChildren
+  0.3%    0.3us  Gum.Wireframe.GraphicalUiElement.<UpdateChildren>g__UpdateChild|205_3
+  0.3%    0.3us  Gum.Wireframe.GraphicalUiElement.NotifyPropertyChanged
+  0.3%    0.3us  System.Collections.Generic.List`1[System.__Canon].AddWithResize
+  0.3%    0.3us  System.Collections.Generic.List`1[System.__Canon].set_Capacity
+  0.2%    0.2us  System.Runtime.CompilerServices.ConditionalWeakTable`2+Container[System.__Canon,System.__Canon].Resize
+  0.2%    0.2us  GumRuntime.ElementSaveExtensions.NotifyFormsControlsOfInitialStateApplied
+  0.2%    0.2us  Gum.Wireframe.GraphicalUiElement.GetReferenceAudience
+  0.2%    0.2us  Gum.Wireframe.GraphicalUiElement.UpdatePosition
+  0.2%    0.2us  Gum.Wireframe.GraphicalUiElement.ReportColorChannels
+  0.2%    0.2us  System.Collections.Generic.List`1[System.__Canon].System.Collections.Generic.IEnumerable<T>.GetEnumerator
+  0.2%    0.2us  System.Runtime.CompilerServices.CastHelpers.IsInstanceOfInterface
+  0.2%    0.2us  Gum.Wireframe.GraphicalUiElement.ResumeLayout
+
+TOP SELF
+ 99.6%   94.6us  CPU_TIME
+  0.4%    0.4us  UNMANAGED_CODE_TIME
+  0.0%    0.0us  GumSetPropertyRepro.CostModelBench.BuildBase
+  0.0%    0.0us  Gum.Forms.Controls.FrameworkElement..ctor
+  0.0%    0.0us  GumSetPropertyRepro.BallGum+<>c.<RegisterRuntimeType>b__0_0
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.SetGraphicalUiElement
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.BuildElement
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.CreateChildrenRecursively
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.ToGraphicalUiElement
+  0.0%    0.0us  Gum.GueDeriving.CircleRuntime..ctor
+  0.0%    0.0us  RenderingLibrary.SystemManagers+<>c.<RegisterComponentRuntimeInstantiations>b__62_0
+  0.0%    0.0us  Gum.GueDeriving.RectangleRuntime..ctor
+  0.0%    0.0us  RenderingLibrary.SystemManagers.<RegisterComponentRuntimeInstantiations>b__62_5
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.TryCreateStrongTypeForElement
+  0.0%    0.0us  Gum.GueDeriving.RenderableRegistry.Create
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.SetVariablesRecursively
+  0.0%    0.0us  Gum.Forms.Controls.FrameworkElement.GetGraphicalUiElementForFrameworkElement
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.ApplyState
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.SetPropertyCore
+  0.0%    0.0us  GumRuntime.InstanceSaveExtensionMethods.ToGraphicalUiElement
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.ApplyVariableReferencesInOrder
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.SetProperty
+  0.0%    0.0us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_0
+  0.0%    0.0us  System.Runtime.CompilerServices.ConditionalWeakTable`2[System.__Canon,System.__Canon].AddOrUpdate
+  0.0%    0.0us  Gum.Wireframe.CustomSetPropertyOnRenderable.SetPropertyOnRenderable
+  0.0%    0.0us  GumRuntime.VariableReferenceGraph.BuildCrossLoopIndex
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.CreateGueForElement
+  0.0%    0.0us  GumSetPropertyRepro.BallGum+<>c__DisplayClass5_0.<set_BallColorCategoryState>b__0
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.ApplyStateVariables
+  0.0%    0.0us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_2
+  0.0%    0.0us  System.Collections.ObjectModel.ObservableCollection`1[System.__Canon].InsertItem
+  0.0%    0.0us  Gum.GueDeriving.AposShapeRuntime+<>c.<RegisterRuntimeTypes>b__5_1
+  0.0%    0.0us  Gum.Wireframe.CustomSetPropertyOnRenderable.TrySetPropertyOnContainer
+  0.0%    0.0us  Gum.GueDeriving.ShapeGradientProperties.TrySetGradientProperty
+  0.0%    0.0us  Gum.Collections.GraphicalUiElementCollection.InsertItem
+  0.0%    0.0us  GumSetPropertyRepro.BallGum.set_BallColorCategoryState
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.ToGraphicalUiElementCore
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement..ctor
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.<UpdateChildren>g__UpdateChild|205_3
+  0.0%    0.0us  GumRuntime.VariableReferenceGraph.Create
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.AddExposedVariablesRecursively
+  0.0%    0.0us  Gum.GueDeriving.ContainerRuntime.Instantiate
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.TrySetValueOnThis
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.AddStates
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.FillInApplyOrder
+  0.0%    0.0us  RenderingLibrary.Graphics.ObservableCollectionNoReset`1[System.__Canon].OnCollectionChanged
+  0.0%    0.0us  GumRuntime.ElementSaveExtensions.GetCyclicRowKeys
+  0.0%    0.0us  Gum.Wireframe.CustomSetPropertyOnRenderable.TrySetPropertyOnRectangleRuntime
+  0.0%    0.0us  Gum.Wireframe.GraphicalUiElement.HandleBindingParentChanged
