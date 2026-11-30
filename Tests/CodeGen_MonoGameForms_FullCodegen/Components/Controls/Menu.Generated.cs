@@ -90,6 +90,7 @@ partial class Menu : global::Gum.Forms.Controls.Menu
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

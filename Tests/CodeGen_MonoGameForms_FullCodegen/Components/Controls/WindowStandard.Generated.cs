@@ -92,6 +92,7 @@ partial class WindowStandard : global::Gum.Forms.Window
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

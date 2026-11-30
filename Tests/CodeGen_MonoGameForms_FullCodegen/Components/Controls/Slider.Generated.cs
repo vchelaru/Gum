@@ -147,6 +147,7 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

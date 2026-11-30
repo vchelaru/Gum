@@ -50,6 +50,7 @@ partial class Component_With_SpacesRuntime : Gum.GueDeriving.ContainerRuntime
         {
             this.UpdateFontRecursive();
             this.UpdateLayout();
+            this.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

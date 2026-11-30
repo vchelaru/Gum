@@ -57,6 +57,7 @@ partial class ExampleScreenRuntime : Gum.Wireframe.GraphicalUiElement
         {
             this.UpdateFontRecursive();
             this.UpdateLayout();
+            this.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

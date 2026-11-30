@@ -86,6 +86,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

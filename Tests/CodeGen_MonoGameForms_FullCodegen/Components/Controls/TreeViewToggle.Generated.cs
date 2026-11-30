@@ -171,6 +171,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

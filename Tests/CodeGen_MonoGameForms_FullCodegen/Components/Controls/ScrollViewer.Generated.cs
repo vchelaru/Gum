@@ -141,6 +141,7 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

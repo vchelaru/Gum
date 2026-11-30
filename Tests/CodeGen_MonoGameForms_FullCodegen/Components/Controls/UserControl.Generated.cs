@@ -80,6 +80,7 @@ partial class UserControl : global::Gum.Forms.Controls.UserControl
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

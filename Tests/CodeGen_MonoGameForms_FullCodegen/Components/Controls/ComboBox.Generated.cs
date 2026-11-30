@@ -150,6 +150,7 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

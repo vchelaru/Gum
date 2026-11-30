@@ -50,6 +50,7 @@ partial class EmptyComponentRuntime : Gum.GueDeriving.ContainerRuntime
         {
             this.UpdateFontRecursive();
             this.UpdateLayout();
+            this.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }
