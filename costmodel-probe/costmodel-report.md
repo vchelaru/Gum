@@ -90,3 +90,24 @@ Sampling profiler: `dotnet-trace` `dotnet-sampled-thread-time` (40 s, `costmodel
 | Category set alone | 65 | 36 |
 
 r0 includes interpreter warm-up. Desktop ratio carries over: plan 3.6x on both; the floor gap is larger on web (10.5x vs 7x), so web gains more from the plan's set removal than desktop does.
+
+## 7. Plan A (no skipping) vs plan B (skip constructor-equal values, decided at plan time)
+
+Both are precompiled per type (instance index, setter, already-converted value); no string dispatch for typed entries, no apply-order work, no element lookups per build. `costmodel-desk-planA.txt`.
+
+| Desktop | Sets per build | + Forms + category µs | without Forms/category µs | vs base (92–97) |
+|---|---|---|---|---|
+| A: every variable once, final merged value | 250 (101 typed, 149 through SetProperty: my typed table lacks Dropshadow*, Gradient*, Blend, HasEvents…) | 40.4–42.9 | 33.6–33.9 | 2.3x |
+| A, all typed (bound) | 250 | ≈34–37 | ≈28 | ≈2.6x (typed vs SetProperty measured 0.04 µs/set: P1 vs P2, 2.2 µs over 55 sets) |
+| B: only values that differ from the ctor | 107 (55 typed) | 26.5–30.9 | 22.1–22.3 | 3.0–3.6x |
+
+A does not get most of the way: the setters themselves cost ≈0.09 µs each even typed (A−B ≈ 12–14 µs for 143 extra sets), so the 143 constructor-equal sets are ~40% of A's build. B's per-build cost is A's minus a list that is shorter; nothing is read or compared per build.
+
+What keeps B correct (the plan's invalidation key):
+- The ElementSave (hot reload replaces it; tool/runtime edits to its states): drop the plan on reload/edit, as for A.
+- The runtime type each instance is created as: the diff is against a fresh object from the registered factory, so `RegisterGueInstantiation`/custom runtime types (a ctor that sets other defaults) must clear plans. A plain per-type cache keyed by (ElementSave, factory) covers it.
+- Mutable constructor statics (`TextRuntime.DefaultFont`, `DefaultFontSize`, Default width/height statics and similar): changing one after a plan exists would make B skip a set the ctor no longer satisfies. There is no change event today. Options: snapshot those statics in the plan key and compare at build start (a few field reads), or route the statics through setters that clear plans. Not verified: I did not enumerate every mutable ctor static across runtimes; BallGum uses none (no Text).
+- A constructor whose defaults are not deterministic (theme/service-dependent) can't be skipped against; such types would run plan A.
+What B adds over A: one fresh-instance construction + compare per (type, instance) at plan time, and the ctor-static part of the key. A is the safe fallback for any instance type whose defaults can't be trusted.
+
+Not rebased on main with #8624 (apply order): that only touches the by-name base path (`FillInApplyOrder`, <1% of desktop build in the trace), not the plan rows.

@@ -38,9 +38,10 @@ public sealed class PlanPrototype
         return names;
     }
 
-    public PlanPrototype(string elementName, bool addStates)
+    readonly bool _all;
+    public PlanPrototype(string elementName, bool addStates, bool all = false)
     {
-        AddStates = addStates;
+        AddStates = addStates; _all = all;
         _element = ObjectFinder.Self.GetRequiredElementSave(elementName);
         var reference = new BallGum().Visual;
         var rootStd = ObjectFinder.Self.GetStandardElement(_element.BaseType)!;
@@ -63,7 +64,7 @@ public sealed class PlanPrototype
             if (n == "State" || n.EndsWith("State")) continue;
             if (!final.TryGetProperty(n, out var fv)) continue;
             fresh.TryGetProperty(n, out var nv);
-            if (ElementSaveExtensions.ValueEquality(fv, nv)) continue;
+            if (!_all && ElementSaveExtensions.ValueEquality(fv, nv)) continue;
             var a = new Assign { Name = n, Value = fv, Typed = TypedSetter(n, fv) };
             into.Add(a); TotalAssigns++; if (a.Typed != null) TypedAssigns++;
         }

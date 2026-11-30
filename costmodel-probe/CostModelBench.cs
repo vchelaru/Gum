@@ -44,6 +44,9 @@ public sealed class CostModelBench
         {
             var pS = new PlanPrototype("BallGum", addStates: true);
             var pN = new PlanPrototype("BallGum", addStates: false);
+            var pA = new PlanPrototype("BallGum", addStates: false, all: true);
+            Line($"plan A (no skipping): {pA.TotalAssigns} assignments ({pA.TypedAssigns} typed, rest SetProperty)");
+            pA.Verify(Line, typed: true); Line($"verify plan A: {pA.CheckedVariables} values checked, {pA.Mismatches} mismatches");
             Line($"plan: {pS.TotalAssigns} assignments differ from constructors ({pS.TypedAssigns} have a typed setter)");
             pS.Verify(Line, typed: false); Line($"verify SetProperty plan: {pS.CheckedVariables} values checked, {pS.Mismatches} mismatches");
             pN.Verify(Line, typed: true); Line($"verify typed plan, no states: {pN.CheckedVariables} values checked, {pN.Mismatches} mismatches");
@@ -56,6 +59,8 @@ public sealed class CostModelBench
                 Measure($"r{round} P2 plan, typed setters, states copied, + category", nb, i => { var r = pS.Build(true); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
                 Measure($"r{round} P3 plan, typed, no state copy, + category", nb, i => { var r = pN.Build(true); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
                 Measure($"r{round} P3 without Forms wrap/category", nb, i => pN.Build(true, wrapForms: false));
+                Measure($"r{round} A all sets, typed where available, + category", nb, i => { var r = pA.Build(true); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
+                Measure($"r{round} A all sets, without Forms/category", nb, i => pA.Build(true, wrapForms: false));
                 Measure($"r{round} P3 + Forms wrap, no category", nb, i => pN.Build(true));
                 Measure($"r{round} floor suspended", nb, i => FloorSuspended());
                 var keep = pN.Build(true); var bg = (BallGum)keep.FormsControlAsObject!;
