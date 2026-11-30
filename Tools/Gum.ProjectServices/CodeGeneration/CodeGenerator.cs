@@ -4217,7 +4217,7 @@ public class CodeGenerator
 
         context.Instance = null;
 
-        bool isDerivedGumFormsFullyInCode = IsGumFormsFullyInCode(context) &&
+        bool isDerivedBuiltLikeByName = BuildsLikeByName(context) &&
             DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
         bool isRootBuiltLikeByName = BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
         string rootVisual = GetRootVisual(context);
@@ -4235,6 +4235,7 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
             stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
             stringBuilder.AppendLine(context.Tabs + "{");
+            stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Name = elementSave.Name;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Tag = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ElementSave = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");
@@ -4243,7 +4244,7 @@ public class CodeGenerator
 
         // A derived Gum Forms class assigns its own root values in its ApplyDefaultVariables override.
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
-            !isDerivedGumFormsFullyInCode)
+            !isDerivedBuiltLikeByName)
         {
             FillWithVariableAssignments(visualApi, stringBuilder, context);
         }
@@ -4279,7 +4280,7 @@ public class CodeGenerator
             //stringBuilder.AppendLine(context.Tabs + "if(fullInstantiation)");
             //stringBuilder.AppendLine(context.Tabs + "{");
             //context.TabCount++;
-            if (!isDerivedGumFormsFullyInCode)
+            if (!isDerivedBuiltLikeByName)
             {
                 stringBuilder.AppendLine(context.Tabs + "ApplyDefaultVariables();");
             }
@@ -4297,6 +4298,13 @@ public class CodeGenerator
             // By-name builds create the Forms control after the visual is fully created.
             if (isRootBuiltLikeByName)
             {
+                // The values above were set before the root was fully created, so no row heard them. A by-name
+                // build evaluates the element's rows after applying its state (SetVariablesRecursively).
+                stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                stringBuilder.AppendLine(context.Tabs + "    var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);");
+                stringBuilder.AppendLine(context.Tabs + $"    if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, {rootVisual});");
+                stringBuilder.AppendLine(context.Tabs + "}");
                 stringBuilder.AppendLine(context.Tabs + $"{rootVisual}.AfterFullCreation();");
             }
 
@@ -4311,7 +4319,7 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
-            if (DefersFormsVisualReaction(context) && !isDerivedGumFormsFullyInCode)
+            if (DefersFormsVisualReaction(context) && !isDerivedBuiltLikeByName)
             {
                 stringBuilder.AppendLine(context.Tabs + "ReactToGeneratedVisual();");
             }
@@ -6357,7 +6365,7 @@ public class CodeGenerator
 
     private void GenerateApplyDefaultVariables(CodeGenerationContext context)
     {
-        bool isChained = IsGumFormsFullyInCode(context);
+        bool isChained = BuildsLikeByName(context);
         bool isDerived = DoesElementInheritFromCodeGeneratedElement(context.Element, context.CodeOutputProjectSettings);
         var line = !isChained
             ? "private void ApplyDefaultVariables()"
