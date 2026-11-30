@@ -61,20 +61,26 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    private static bool SuspendLayoutForBuild()
+    private static ContainerRuntime CreateRootVisual()
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public ScrollBar() : this(SuspendLayoutForBuild())
-    {
-    }
-    private ScrollBar(bool wasSuspended) : base(new ContainerRuntime())
-    {
-
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public ScrollBar() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

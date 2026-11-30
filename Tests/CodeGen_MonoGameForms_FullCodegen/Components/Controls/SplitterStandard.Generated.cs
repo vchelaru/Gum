@@ -43,20 +43,26 @@ partial class SplitterStandard : global::Gum.Forms.Controls.Splitter
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    private static bool SuspendLayoutForBuild()
+    private static ContainerRuntime CreateRootVisual()
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public SplitterStandard() : this(SuspendLayoutForBuild())
-    {
-    }
-    private SplitterStandard(bool wasSuspended) : base(new ContainerRuntime())
-    {
-
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public SplitterStandard() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

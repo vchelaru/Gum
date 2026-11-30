@@ -86,20 +86,26 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    private static bool SuspendLayoutForBuild()
+    private static ContainerRuntime CreateRootVisual()
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public ListBox() : this(SuspendLayoutForBuild())
-    {
-    }
-    private ListBox(bool wasSuspended) : base(new ContainerRuntime())
-    {
-
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public ListBox() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

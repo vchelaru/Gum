@@ -98,20 +98,26 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    private static bool SuspendLayoutForBuild()
+    private static ContainerRuntime CreateRootVisual()
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public PasswordBox() : this(SuspendLayoutForBuild())
-    {
-    }
-    private PasswordBox(bool wasSuspended) : base(new ContainerRuntime())
-    {
-
         try
         {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public PasswordBox() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

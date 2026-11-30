@@ -17,23 +17,16 @@ partial class With_Spaces_ScreenRuntime : global::Gum.Wireframe.GraphicalUiEleme
     public Component_With_SpacesRuntime Component_With_SpacesInstance { get; protected set; }
     public Component_With_SpacesRuntime Component_With_SpacesInstance1 { get; protected set; }
 
-    private static bool SuspendLayoutForBuild()
+    public With_Spaces_ScreenRuntime(bool fullInstantiation = true)
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public With_Spaces_ScreenRuntime(bool fullInstantiation = true) : this(fullInstantiation, SuspendLayoutForBuild())
-    {
-    }
-    private With_Spaces_ScreenRuntime(bool fullInstantiation, bool wasSuspended)
-    {
-        if(fullInstantiation)
-        {
-        }
-
         try
         {
+            if(fullInstantiation)
+            {
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

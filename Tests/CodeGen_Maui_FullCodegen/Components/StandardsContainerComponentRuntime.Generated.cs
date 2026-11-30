@@ -17,24 +17,17 @@ partial class StandardsContainerComponentRuntime : global::Gum.GueDeriving.Conta
     public RoundedRectangleRuntime RoundedRectangleInstance { get; protected set; }
     public TextRuntime TextInstance { get; protected set; }
 
-    private static bool SuspendLayoutForBuild()
+    public StandardsContainerComponentRuntime(bool fullInstantiation = true)
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public StandardsContainerComponentRuntime(bool fullInstantiation = true) : this(fullInstantiation, SuspendLayoutForBuild())
-    {
-    }
-    private StandardsContainerComponentRuntime(bool fullInstantiation, bool wasSuspended)
-    {
-        if(fullInstantiation)
-        {
-            this.SetContainedObject(new InvisibleRenderable());
-        }
-
         try
         {
+            if(fullInstantiation)
+            {
+                this.SetContainedObject(new InvisibleRenderable());
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

@@ -11,24 +11,17 @@ namespace CodeGen_Maui_FullCodegen.Components;
 partial class Component_With_SpacesRuntime : global::Gum.GueDeriving.ContainerRuntime
 {
 
-    private static bool SuspendLayoutForBuild()
+    public Component_With_SpacesRuntime(bool fullInstantiation = true)
     {
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
-        return wasSuspended;
-    }
-    public Component_With_SpacesRuntime(bool fullInstantiation = true) : this(fullInstantiation, SuspendLayoutForBuild())
-    {
-    }
-    private Component_With_SpacesRuntime(bool fullInstantiation, bool wasSuspended)
-    {
-        if(fullInstantiation)
-        {
-            this.SetContainedObject(new InvisibleRenderable());
-        }
-
         try
         {
+            if(fullInstantiation)
+            {
+                this.SetContainedObject(new InvisibleRenderable());
+            }
+
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {

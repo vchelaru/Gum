@@ -5,17 +5,18 @@ using Gum.Managers;
 using Gum.ProjectServices.CodeGeneration;
 using Moq;
 using Shouldly;
+using System.Text.RegularExpressions;
 
 namespace Gum.ProjectServices.Tests;
 
 /// <summary>
-/// #8615: a FullyInCode constructor suspends layout before its root visual is created, so creating the root
-/// runs no layout. The public constructor records the previous state in its constructor initializer, which
-/// runs before the base constructor, and hands it to the constructor that builds.
+/// #8615: a Gum Forms FullyInCode constructor creates its root visual with layout suspended, so creating the
+/// root runs no layout. The base constructor argument is a helper that suspends, creates the root and restores
+/// the flag even when creation throws. Legacy roots are the runtime, so they have no argument to do this in.
 /// </summary>
 public class CodeGeneratorSuspendBeforeRootTests : BaseTestClass
 {
-    private const string Suspend = "SuspendLayoutForBuild()";
+    private const string Create = "CreateRootVisual()";
 
     private static CodeGenerator CreateCodeGenerator()
     {
@@ -53,39 +54,40 @@ public class CodeGeneratorSuspendBeforeRootTests : BaseTestClass
         return component;
     }
 
-    [Theory]
-    [InlineData(OutputLibrary.GumForms, "Container", "public Card() : this(" + Suspend + ")", "private Card(bool wasSuspended) : base(new ContainerRuntime())")]
-    [InlineData(OutputLibrary.MonoGame, "Container",
-        "public CardRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true) : this(fullInstantiation, tryCreateFormsObject, " + Suspend + ")",
-        "private CardRuntime(bool fullInstantiation, bool tryCreateFormsObject, bool wasSuspended)")]
-    [InlineData(OutputLibrary.Skia, "Container",
-        "public CardRuntime(bool fullInstantiation = true) : this(fullInstantiation, " + Suspend + ")",
-        "private CardRuntime(bool fullInstantiation, bool wasSuspended)")]
-    public void GetGeneratedCodeForElement_Root_SuspendsBeforeTheRootIsCreated(
-        OutputLibrary outputLibrary, string baseType, string publicConstructor, string buildingConstructor)
+    [Fact]
+    public void GetGeneratedCodeForElement_GumFormsRoot_CreatesTheRootWithLayoutSuspended()
     {
-        string code = Generate(AddComponent("Card", baseType), outputLibrary);
+        string code = Generate(AddComponent("Card", "Container"), OutputLibrary.GumForms);
 
-        code.ShouldContain(publicConstructor);
-        code.ShouldContain(buildingConstructor);
-        code.ShouldContain("private static bool SuspendLayoutForBuild()");
-        // Only the helper suspends; the building constructor must not read the flag it already set.
-        code.Split("IsAllLayoutSuspended = true;").Length.ShouldBe(2);
-        code.Split("var wasSuspended").Length.ShouldBe(2);
-        code.ShouldContain("IsAllLayoutSuspended = wasSuspended;");
+        code.ShouldContain("public Card() : base(" + Create + ")");
+        code.ShouldContain("private static ContainerRuntime " + Create);
+        string helper = code.Substring(code.IndexOf("private static ContainerRuntime " + Create));
+        helper = helper.Substring(0, helper.IndexOf("public Card()"));
+        helper.IndexOf("IsAllLayoutSuspended = true;").ShouldBeLessThan(helper.IndexOf("return new ContainerRuntime();"));
+        helper.IndexOf("finally").ShouldBeGreaterThan(helper.IndexOf("return new ContainerRuntime();"));
+        helper.ShouldContain("IsAllLayoutSuspended = wasSuspended;");
     }
 
-    [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void GetGeneratedCodeForElement_Screen_SuspendsBeforeTheRootIsCreated(OutputLibrary outputLibrary)
+    [Fact]
+    public void GetGeneratedCodeForElement_GumFormsScreen_CreatesTheRootWithLayoutSuspended()
     {
         ScreenSave screen = new ScreenSave { Name = "Title" };
         screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
         Project.Screens.Add(screen);
 
-        Generate(screen, outputLibrary).ShouldContain(": this(" + (outputLibrary == OutputLibrary.MonoGame
-            ? "fullInstantiation, tryCreateFormsObject, " : "") + Suspend + ")");
+        Generate(screen, OutputLibrary.GumForms).ShouldContain("public Title() : base(" + Create + ")");
+    }
+
+    // The root renderable a legacy Skia container sets is inside the try that restores the flag.
+    [Fact]
+    public void GetGeneratedCodeForElement_SkiaRoot_SetsItsRenderableInsideTheTry()
+    {
+        string code = Generate(AddComponent("Card", "Container"), OutputLibrary.Skia);
+
+        code.ShouldNotContain(Create);
+        int tryIndex = Regex.Match(code, @"\btry\b").Index;
+        code.IndexOf("SetContainedObject(new InvisibleRenderable());").ShouldBeGreaterThan(tryIndex);
+        code.IndexOf("IsAllLayoutSuspended = true;").ShouldBeLessThan(tryIndex);
     }
 
     [Theory]
@@ -96,7 +98,7 @@ public class CodeGeneratorSuspendBeforeRootTests : BaseTestClass
         AddComponent("Card", "Container");
         string code = Generate(AddComponent("FancyCard", "Card"), outputLibrary);
 
-        code.ShouldNotContain(Suspend);
+        code.ShouldNotContain(Create);
         code.ShouldNotContain("wasSuspended");
     }
 }
