@@ -4031,6 +4031,13 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + "{");
             context.TabCount++;
 
+            // #8615 measurement spike: suspend layout for the whole build, as by-name does.
+            if (IsGumFormsFullyInCode(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+            {
+                stringBuilder.AppendLine(context.Tabs + "var wasSuspended = GraphicalUiElement.IsAllLayoutSuspended;");
+                stringBuilder.AppendLine(context.Tabs + "GraphicalUiElement.IsAllLayoutSuspended = true;");
+            }
+
             #endregion
 
             #region Gum-required constructor code
@@ -4219,6 +4226,13 @@ public class CodeGenerator
                 // However, it overrides and the base calls AssignParents. Therefore, no need for us to
                 // call it here, I don't think...
                 stringBuilder.AppendLine(context.Tabs + "AssignParents();");
+            }
+
+            // #8615 measurement spike: resume layout like a by-name build (ElementSaveExtensions.SetGraphicalUiElement).
+            if (IsGumFormsFullyInCode(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+            {
+                stringBuilder.AppendLine(context.Tabs + "GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;");
+                stringBuilder.AppendLine(context.Tabs + "if (!wasSuspended) { this.Visual.UpdateFontRecursive(); this.Visual.UpdateLayout(); }");
             }
 
             if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.MonoGame)
