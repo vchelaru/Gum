@@ -575,12 +575,31 @@ namespace GumRuntime
         private static GraphicalUiElement BuildElement(ElementSave elementSave,
             ISystemManagers systemManagers, bool addToManagers, string? genericType, bool isOutermostBuild)
         {
-            // No Name: only an instance name names a visual (#8615).
-            GraphicalUiElement toReturn = CreateGueForElement(elementSave, genericType: genericType);
+            // The root is created with layout suspended, like everything SetGraphicalUiElement builds after it, so
+            // its constructor's size setters run no layout (#8615). The flag is restored before SetGraphicalUiElement,
+            // which then flushes only when this is the outermost build, and an exception must not leave it set (#6066).
+            bool wasSuspended = GraphicalUiElement.IsAllLayoutSuspended;
+            GraphicalUiElement toReturn;
+            GraphicalUiElement.IsAllLayoutSuspended = true;
+            try
+            {
+                // No Name: only an instance name names a visual (#8615).
+                toReturn = CreateGueForElement(elementSave, genericType: genericType);
+            }
+            finally
+            {
+                GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+            }
 
             if(toReturn.IsFullyCreated == false)
             {
                 elementSave.SetGraphicalUiElement(toReturn, systemManagers);
+            }
+            else if (!wasSuspended)
+            {
+                // A registered factory built the whole element inside the suspension above, so its own build did
+                // not flush; lay the finished tree out here, as SetGraphicalUiElement would have.
+                FlushSuspendedBuild(toReturn);
             }
 
             //no layering support yet
@@ -2603,13 +2622,18 @@ namespace GumRuntime
 
             if (!wasSuspended)
             {
-                toReturn.UpdateFontRecursive();
-                toReturn.UpdateLayout();
-
-                // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
-                // zero; now that the tree is laid out they read the real value (8026).
-                toReturn.ReevaluateLiveLayoutReferences();
+                FlushSuspendedBuild(toReturn);
             }
+        }
+
+        private static void FlushSuspendedBuild(GraphicalUiElement built)
+        {
+            built.UpdateFontRecursive();
+            built.UpdateLayout();
+
+            // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
+            // zero; now that the tree is laid out they read the real value (8026).
+            built.ReevaluateLiveLayoutReferences();
         }
 
         /// <summary>

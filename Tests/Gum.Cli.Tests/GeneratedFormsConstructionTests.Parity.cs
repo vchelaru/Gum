@@ -116,10 +116,13 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8625
+    // A by-name build creates its root with layout suspended (#8615); a generated constructor still creates
+    // its root with layout live (3 layouts).
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 7, 4)]
+    [InlineData(OutputLibrary.MonoGame, 7, 4)]
+    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary,
+        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
     {
         string cardType = ParityCardType(outputLibrary);
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard,
@@ -134,7 +137,8 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement byName = BuildByReference(ParityCardName);
         int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
+        byNameLayouts.ShouldBe(expectedByNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
@@ -256,6 +260,9 @@ public partial class GeneratedFormsConstructionTests
         BuildParityHostBothWays(OutputLibrary outputLibrary)
     {
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost);
+        // An earlier test's Gum Forms module initializer registers a factory for Controls/ButtonStandard, which
+        // outranks this assembly's legacy type registration, so the by-name build would use another test's class.
+        global::GumRuntime.ElementSaveExtensions.Reset();
         LoadProjectForFindByName();
         string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
@@ -310,15 +317,19 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8633 (4)
+    // The by-name build creates its root with layout suspended (#8615). Legacy: the by-name build uses the
+    // registered generated class, whose whole build now runs inside that suspension and lays out once.
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 12, 9)]
+    [InlineData(OutputLibrary.MonoGame, 30, 9)]
+    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary,
+        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
+        byNameLayouts.ShouldBe(expectedByNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
     }
 
