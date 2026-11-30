@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -111,6 +112,28 @@ public class ReferenceAudienceSharingTests : BaseTestClass
         box.Color = new Color(10, 20, 30, 40);
 
         log.ShouldBe(new[] { "Red=10", "Green=20", "Alpha=40" });
+    }
+
+    [Fact]
+    public void ColorAssignedInCode_HandlerAddsARowReadingALaterChannel_TheLaterChannelReportsToIt()
+    {
+        GumExpressionService.Initialize();
+        GraphicalUiElement panel = BuildPanel(new[] { "Red = Box.Red" }, new[] { "Text = Box.Red" });
+        TextRuntime box = (TextRuntime)panel.GetGraphicalUiElementByName("Box")!;
+        ColoredRectangleRuntime target = (ColoredRectangleRuntime)panel.GetGraphicalUiElementByName("Target")!;
+        TextRuntime label = (TextRuntime)panel.GetGraphicalUiElementByName("Label")!;
+        VariableListSave targetList = panel.ElementSave!.DefaultState.VariableLists[0];
+        label.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == "Text" && targetList.ValueAsIList.Count == 1)
+            {
+                targetList.ValueAsIList.Add("Blue = Box.Blue");
+            }
+        };
+
+        box.Color = new Color(10, 20, 30, 40);
+
+        target.Blue.ShouldBe(30);
     }
 
     [Fact]

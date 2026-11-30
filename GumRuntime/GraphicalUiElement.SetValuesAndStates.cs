@@ -294,6 +294,12 @@ public partial class GraphicalUiElement
             ReleaseChainsFromPreviousSourceFile(value as string);
         }
 
+        string? outerName = _setPropertyName;
+        ReferenceAudience outerAudience = _setPropertyAudience;
+        int outerStamp = _setPropertyAudienceStamp;
+        _setPropertyName = propertyName;
+        _setPropertyAudience = AudienceNotRecorded;
+
         SetPropertyCore(propertyName, instanceName, instanceVariable, value);
 
         if (propertyName == "SourceFile")
@@ -304,9 +310,38 @@ public partial class GraphicalUiElement
         // These names are reported by their own property setter.
         if (!ReportsFromTypedSetter(propertyName))
         {
-            ReportReferenceSourceChanged(propertyName, value);
+            ReferenceAudience audience = _setPropertyAudience != AudienceNotRecorded && _setPropertyAudienceStamp == _referenceChangeStamp
+                ? _setPropertyAudience
+                : GetReferenceAudience(propertyName);
+            ReportReferenceSourceChanged(propertyName, value, audience);
+        }
+
+        _setPropertyName = outerName;
+        _setPropertyAudience = outerAudience;
+        _setPropertyAudienceStamp = outerStamp;
+    }
+
+    // SetProperty reports the variable after its typed setter has reported it already, so it reuses the
+    // audience the setter found for the same name instead of asking again (#8615). Evaluating rows writes
+    // values only; a PropertyChanged handler is user code that may change the rows, so raising one advances
+    // _referenceChangeStamp, and SetProperty then asks again.
+    private string? _setPropertyName;
+    private ReferenceAudience _setPropertyAudience;
+    private int _setPropertyAudienceStamp;
+    private static int _referenceChangeStamp;
+    private const ReferenceAudience AudienceNotRecorded = (ReferenceAudience)(-1);
+
+    private void RecordSetterAudience(string propertyName, ReferenceAudience audience)
+    {
+        if (_setPropertyName != null && propertyName == _setPropertyName)
+        {
+            _setPropertyAudience = audience;
+            _setPropertyAudienceStamp = _referenceChangeStamp;
         }
     }
+
+    // Called before user code that may change the rows or what they read runs.
+    private static void MarkReferenceInputsMayHaveChanged() => _referenceChangeStamp++;
 
     // The file last assigned through the SourceFile variable. A Sprite or NineSlice shows the texture or
     // animation chains the file produced, not the path, so hot reload needs this to find who shows a
@@ -914,9 +949,26 @@ public partial class GraphicalUiElement
         }
     }
 
+    // The graphs a report asks about its names, each looked up (and checked against the element's rows) at
+    // most once. A color reports itself and its four channels against one lookup (#8615). Reset it after a
+    // report evaluates rows, since evaluation may change what the next lookup finds.
+    private struct ReferenceAudienceGraphs
+    {
+        public bool SelfLookedUp;
+        public VariableReferenceGraph? Self;
+        public bool ContainerLookedUp;
+        public VariableReferenceGraph? Container;
+    }
+
     // Which elements have a reference that reads the variable: this element's own, and the one
     // containing this instance. Allocates nothing, so a typed property can ask before boxing its value.
     private ReferenceAudience GetReferenceAudience(string propertyName, bool forFormsProperty = false)
+    {
+        ReferenceAudienceGraphs graphs = default;
+        return GetReferenceAudience(propertyName, forFormsProperty, ref graphs);
+    }
+
+    private ReferenceAudience GetReferenceAudience(string propertyName, bool forFormsProperty, ref ReferenceAudienceGraphs graphs)
     {
         ReferenceAudience audience = ReferenceAudience.None;
         // A row writing its result, or this element applying its own default state: the load applies
@@ -930,7 +982,12 @@ public partial class GraphicalUiElement
         // reports it to this element itself.
         if (ElementSave != null && IsFullyCreated && propertyName.IndexOf('.') < 0)
         {
-            VariableReferenceGraph? graph = GetReferenceGraph(forFormsProperty);
+            if (!graphs.SelfLookedUp)
+            {
+                graphs.Self = GetReferenceGraph(forFormsProperty);
+                graphs.SelfLookedUp = true;
+            }
+            VariableReferenceGraph? graph = graphs.Self;
             if (graph != null && graph.IsAffectedBy(propertyName, includeLiveLayout: !forFormsProperty))
             {
                 audience |= ReferenceAudience.Self;
@@ -941,7 +998,12 @@ public partial class GraphicalUiElement
         // A container that is loading applies its own rows after the state that wrote this value.
         if (container != null && container.IsFullyCreated && container._referenceLoadDepth == 0 && Tag is InstanceSave instance)
         {
-            VariableReferenceGraph? containerGraph = container.GetReferenceGraph(forFormsProperty);
+            if (!graphs.ContainerLookedUp)
+            {
+                graphs.Container = container.GetReferenceGraph(forFormsProperty);
+                graphs.ContainerLookedUp = true;
+            }
+            VariableReferenceGraph? containerGraph = graphs.Container;
             if (containerGraph != null && containerGraph.IsAffectedBy(instance.Name, propertyName, includeLiveLayout: !forFormsProperty))
             {
                 audience |= ReferenceAudience.Container;
@@ -999,12 +1061,21 @@ public partial class GraphicalUiElement
     /// <param name="propertyName">The variable name, such as <c>Text</c>.</param>
     protected void ReportTypedPropertyChanged(string propertyName)
     {
+        ReferenceAudienceGraphs graphs = default;
+        ReportTypedPropertyChanged(propertyName, ref graphs);
+    }
+
+    private void ReportTypedPropertyChanged(string propertyName, ref ReferenceAudienceGraphs graphs)
+    {
 #if !FRB
         // The property reader is not part of the FlatRedBall build.
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None &&
+        ReferenceAudience audience = GetReferenceAudience(propertyName, forFormsProperty: false, ref graphs);
+        RecordSetterAudience(propertyName, audience);
+        if (audience != ReferenceAudience.None &&
             this.TryGetPropertyExact(propertyName, out object? value))
         {
-            ReportReferenceSourceChanged(propertyName, value);
+            ReportReferenceSourceChanged(propertyName, value, audience);
+            graphs = default;
         }
 #endif
     }
@@ -1016,32 +1087,39 @@ public partial class GraphicalUiElement
     /// </summary>
     protected void ReportTypedPropertyChanged(string propertyName, string? value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        ReferenceAudience audience = GetReferenceAudience(propertyName);
+        RecordSetterAudience(propertyName, audience);
+        if (audience != ReferenceAudience.None)
         {
-            ReportReferenceSourceChanged(propertyName, value);
+            ReportReferenceSourceChanged(propertyName, value, audience);
         }
     }
 
     private void ReportTypedPropertyChanged(string propertyName, float value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        ReferenceAudience audience = GetReferenceAudience(propertyName);
+        if (audience != ReferenceAudience.None)
         {
-            ReportReferenceSourceChanged(propertyName, value);
+            ReportReferenceSourceChanged(propertyName, value, audience);
         }
     }
 
     private void ReportTypedPropertyChanged(string propertyName, bool value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        ReferenceAudience audience = GetReferenceAudience(propertyName);
+        if (audience != ReferenceAudience.None)
         {
-            ReportReferenceSourceChanged(propertyName, value);
+            ReportReferenceSourceChanged(propertyName, value, audience);
         }
     }
 
     // Reports a variable that was just written to the elements whose references read it.
-    private void ReportReferenceSourceChanged(string propertyName, object? value)
+    private void ReportReferenceSourceChanged(string propertyName, object? value) =>
+        ReportReferenceSourceChanged(propertyName, value, GetReferenceAudience(propertyName));
+
+    // The same, with the audience the caller found for the name a moment ago.
+    private void ReportReferenceSourceChanged(string propertyName, object? value, ReferenceAudience audience)
     {
-        ReferenceAudience audience = GetReferenceAudience(propertyName);
         if ((audience & ReferenceAudience.Self) != 0)
         {
             QueueReferenceChange(this, propertyName, value);

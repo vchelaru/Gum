@@ -355,11 +355,14 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     protected virtual void NotifyPropertyChanged([System.Runtime.CompilerServices.CallerMemberName] string propertyName = null!)
     {
         // Every typed setter that raises PropertyChanged also updates the variable references that read it.
-        ReportTypedPropertyChanged(propertyName);
-        ReportColorChannels(propertyName);
+        ReferenceAudienceGraphs graphs = default;
+        ReportTypedPropertyChanged(propertyName, ref graphs);
+        ReportColorChannels(propertyName, ref graphs);
 
         if (PropertyChanged != null)
         {
+            // A handler is user code that may change the rows a SetProperty already asked about.
+            MarkReferenceInputsMayHaveChanged();
             var args = new PropertyChangedEventArgs(propertyName);
             PropertyChanged(this, args);
         }
@@ -371,44 +374,48 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     /// </summary>
     private protected void RaisePropertyChangedEvent([System.Runtime.CompilerServices.CallerMemberName] string propertyName = null!)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        if (PropertyChanged != null)
+        {
+            MarkReferenceInputsMayHaveChanged();
+            PropertyChanged(this, new PropertyChangedEventArgs(propertyName));
+        }
     }
 
     // A color is its channels: assigning Color changes Red, Green, Blue and Alpha, which are variables, so the
     // references that read a channel must follow a color assigned in code (#6410). The same holds for the
     // shape and text colors whose channels are prefixed (FillColor: FillRed, ...). The names are literals so a
     // color set builds no strings (#8218).
-    private void ReportColorChannels(string propertyName)
+    private void ReportColorChannels(string propertyName, ref ReferenceAudienceGraphs graphs)
     {
         switch (propertyName)
         {
             case "FillColor":
-                ReportChannels("FillRed", "FillGreen", "FillBlue", "FillAlpha");
+                ReportChannels("FillRed", "FillGreen", "FillBlue", "FillAlpha", ref graphs);
                 break;
             case "StrokeColor":
-                ReportChannels("StrokeRed", "StrokeGreen", "StrokeBlue", "StrokeAlpha");
+                ReportChannels("StrokeRed", "StrokeGreen", "StrokeBlue", "StrokeAlpha", ref graphs);
                 break;
             case "DropshadowColor":
-                ReportChannels("DropshadowRed", "DropshadowGreen", "DropshadowBlue", "DropshadowAlpha");
+                ReportChannels("DropshadowRed", "DropshadowGreen", "DropshadowBlue", "DropshadowAlpha", ref graphs);
                 break;
             case "Color":
-                ReportChannels("Red", "Green", "Blue", "Alpha");
+                ReportChannels("Red", "Green", "Blue", "Alpha", ref graphs);
                 break;
             case "Color1":
-                ReportChannels("Red1", "Green1", "Blue1", "Alpha1");
+                ReportChannels("Red1", "Green1", "Blue1", "Alpha1", ref graphs);
                 break;
             case "Color2":
-                ReportChannels("Red2", "Green2", "Blue2", "Alpha2");
+                ReportChannels("Red2", "Green2", "Blue2", "Alpha2", ref graphs);
                 break;
         }
     }
 
-    private void ReportChannels(string red, string green, string blue, string alpha)
+    private void ReportChannels(string red, string green, string blue, string alpha, ref ReferenceAudienceGraphs graphs)
     {
-        ReportTypedPropertyChanged(red);
-        ReportTypedPropertyChanged(green);
-        ReportTypedPropertyChanged(blue);
-        ReportTypedPropertyChanged(alpha);
+        ReportTypedPropertyChanged(red, ref graphs);
+        ReportTypedPropertyChanged(green, ref graphs);
+        ReportTypedPropertyChanged(blue, ref graphs);
+        ReportTypedPropertyChanged(alpha, ref graphs);
     }
 
     public static Action<IText, GraphicalUiElement>? UpdateFontFromProperties;
