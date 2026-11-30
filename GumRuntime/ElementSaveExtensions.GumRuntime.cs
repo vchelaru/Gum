@@ -2535,7 +2535,32 @@ namespace GumRuntime
 
                 toReturn.AddExposedVariablesRecursively(elementSave);
 
-                toReturn.CreateChildrenRecursively(elementSave, systemManagers);
+                if (_buildDepth == 0)
+                {
+                    // Called directly (a generated runtime's constructor), so this is the outermost build: it does
+                    // the once-per-build work here, where its first child's build used to, and the children do not
+                    // count as outermost builds of their own. Only the children are inside the depth, so a build
+                    // started later by this element's own code (AfterFullCreation) is still outermost.
+                    ApplyReferencesOfProjectAwaitingFirstBuild();
+                    if (systemManagers?.Context is GumContext owner)
+                    {
+                        // The children find their owner through this element (GumContext.OwnerOf walks up).
+                        GumContext.StampBuiltBy(toReturn, owner);
+                    }
+                    _buildDepth++;
+                    try
+                    {
+                        toReturn.CreateChildrenRecursively(elementSave, systemManagers);
+                    }
+                    finally
+                    {
+                        _buildDepth--;
+                    }
+                }
+                else
+                {
+                    toReturn.CreateChildrenRecursively(elementSave, systemManagers);
+                }
 
 
                 toReturn.Tag = elementSave;

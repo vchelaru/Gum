@@ -505,6 +505,85 @@ public class GumContextTests : BaseTestClass
         GumContext.OwnerOf(child).ShouldBeSameAs(first);
     }
 
+    // A generated runtime's constructor builds itself through SetGraphicalUiElement, not ToGraphicalUiElement.
+    private static ComponentSave CreateHolderProject()
+    {
+        StandardElementSave container = new StandardElementSave { Name = "Container" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+
+        ComponentSave holder = new ComponentSave { Name = "Holder", BaseType = "Container" };
+        holder.States.Add(new StateSave { Name = "Default", ParentContainer = holder });
+        holder.Instances.Add(new InstanceSave { Name = "Child", BaseType = "Container", ParentContainer = holder });
+
+        ComponentSave other = new ComponentSave { Name = "Other", BaseType = "Container" };
+        other.States.Add(new StateSave { Name = "Default", ParentContainer = other });
+
+        GumProjectSave project = new GumProjectSave();
+        project.StandardElements.Add(container);
+        project.Components.Add(holder);
+        project.Components.Add(other);
+        ObjectFinder.Self.GumProjectSave = project;
+        ElementSaveExtensions.RegisterGueInstantiation("Container", () => new Gum.GueDeriving.ContainerRuntime());
+        return holder;
+    }
+
+    private sealed class HolderBuildingOtherAfterCreation : Gum.GueDeriving.ContainerRuntime
+    {
+        public GraphicalUiElement? BuiltAfterCreation { get; private set; }
+
+        public override void AfterFullCreation()
+        {
+            base.AfterFullCreation();
+            BuiltAfterCreation = ObjectFinder.Self.GetElementSave("Other")!
+                .ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
+        }
+    }
+
+    [Fact]
+    public void OwnerOf_ChildOfAnElementBuiltThroughSetGraphicalUiElement_ShouldBeTheBuildingContext()
+    {
+        GumContext context = CreateLiveContext();
+        ComponentSave holder = CreateHolderProject();
+        GumContext? originalContext = SystemManagers.Default.Context;
+        SystemManagers.Default.Context = context;
+        try
+        {
+            Gum.GueDeriving.ContainerRuntime root = new Gum.GueDeriving.ContainerRuntime();
+            holder.SetGraphicalUiElement(root, SystemManagers.Default);
+
+            GraphicalUiElement child = root.GetGraphicalUiElementByName("Child")!;
+            GumContext.OwnerOf(child).ShouldBeSameAs(context);
+        }
+        finally
+        {
+            SystemManagers.Default.Context = originalContext;
+            ObjectFinder.Self.GumProjectSave = null;
+        }
+    }
+
+    [Fact]
+    public void OwnerOf_ElementBuiltByTheRootsOwnCodeAfterCreation_ShouldBeTheBuildingContext()
+    {
+        // Code in a directly built element's AfterFullCreation (CustomInitialize) that builds another element
+        // starts a build of its own, which remembers its owner.
+        GumContext context = CreateLiveContext();
+        ComponentSave holder = CreateHolderProject();
+        GumContext? originalContext = SystemManagers.Default.Context;
+        SystemManagers.Default.Context = context;
+        try
+        {
+            HolderBuildingOtherAfterCreation root = new HolderBuildingOtherAfterCreation();
+            holder.SetGraphicalUiElement(root, SystemManagers.Default);
+
+            GumContext.OwnerOf(root.BuiltAfterCreation!).ShouldBeSameAs(context);
+        }
+        finally
+        {
+            SystemManagers.Default.Context = originalContext;
+            ObjectFinder.Self.GumProjectSave = null;
+        }
+    }
+
     #endregion
 
     private sealed class TestDisposable : System.IDisposable

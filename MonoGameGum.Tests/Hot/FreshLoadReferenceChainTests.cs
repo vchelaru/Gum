@@ -78,6 +78,26 @@ public class FreshLoadReferenceChainTests : BaseTestClass
     }
 
     [Fact]
+    public void FreshLoad_FirstBuildThroughSetGraphicalUiElement_ReaderShowsTheEndOfTheChain()
+    {
+        // A generated runtime's constructor builds itself through SetGraphicalUiElement, not ToGraphicalUiElement.
+        HotReloadReferenceChainTests.UseExpressions(false);
+        GumProjectSave edited = HotReloadReferenceChainTests.Build(Plain, second: true);
+        edited.ApplyAllVariableReferencesBeforeFirstBuild();
+        ObjectFinder.Self.GumProjectSave = edited;
+        Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+        ElementSaveExtensions.RegisterGueInstantiation("ColoredRectangle", () => new Gum.GueDeriving.ColoredRectangleRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("Text", () => new Gum.GueDeriving.TextRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("Container", () => new Gum.GueDeriving.ContainerRuntime());
+
+        GraphicalUiElement screen = new Gum.GueDeriving.ContainerRuntime();
+        edited.Screens.Single(s => s.Name == "TestScreen").SetGraphicalUiElement(screen, RenderingLibrary.SystemManagers.Default);
+
+        HotReloadFormsProjects.Red(HotReloadReferenceChainTests.ReaderVisual(screen, Plain.Reader))
+            .ShouldBe(HotReloadReferenceChainTests.New);
+    }
+
+    [Fact]
     public void Build_SecondBuildAfterTheFirst_DoesNotApplyTheReferencesAgain()
     {
         HotReloadReferenceChainTests.UseExpressions(false);
