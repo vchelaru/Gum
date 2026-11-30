@@ -24,7 +24,7 @@ namespace Gum.Renderables;
 // implemented on the concrete shape classes (Circle, RoundedRectangle) directly, not the
 // shared base. The base no longer participates in any renderable-registry contract — only
 // the concrete shape classes do.
-public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBlendedRenderable, global::RenderingLibrary.Graphics.IStencilRenderable
+public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBlendedRenderable, global::RenderingLibrary.Graphics.IStencilRenderable, Gum.GueDeriving.IPreRenderOwnedRenderable
 {
     protected ShapeRenderer ShapeRenderer => ShapeRenderer.Self;
 
@@ -852,9 +852,18 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// </summary>
     internal Action? OnPreRender;
 
-    // The runtime whose PreRender runs while this shape is its contained object. A field rather than a
+    // The runtime whose PreRender runs while this shape is its contained object, set by the runtime when
+    // the shape becomes its contained object (construction and Clone). PreRender checks it is still the
+    // contained object, because a replaced slot keeps its owner and the renderer's walk reaches both
+    // slots of a two-slot runtime, which would run the runtime twice a frame. A field rather than a
     // closure so building a shape runtime allocates no delegates.
     internal Gum.Wireframe.GraphicalUiElement? PreRenderOwner;
+
+    Gum.Wireframe.GraphicalUiElement? Gum.GueDeriving.IPreRenderOwnedRenderable.PreRenderOwner
+    {
+        get => PreRenderOwner;
+        set => PreRenderOwner = value;
+    }
 
     public override void PreRender()
     {

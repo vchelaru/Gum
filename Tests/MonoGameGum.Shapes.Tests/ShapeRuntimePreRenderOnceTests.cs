@@ -38,6 +38,16 @@ public class ShapeRuntimePreRenderOnceTests : RegistrationIsolatedTest
         }
     }
 
+    private class CountingPolygonRuntime : PolygonRuntime
+    {
+        public int PreRenderCount;
+        public override void PreRender()
+        {
+            PreRenderCount++;
+            base.PreRender();
+        }
+    }
+
     [Fact]
     public void PreRender_BothCircleSlotsWalked_RunsTheRuntimeOnce()
     {
@@ -87,6 +97,52 @@ public class ShapeRuntimePreRenderOnceTests : RegistrationIsolatedTest
         ((IRenderable)fill).PreRender();
         ((IRenderable)fill.Children[0]).PreRender();
 
+        source.PreRenderCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PreRender_ClonedCircleSlotsWalked_PushesTheCloneStrokeWidthOnce()
+    {
+        CountingCircleRuntime source = new() { Width = 20, Height = 20, StrokeWidth = 2, IsAntialiased = false };
+        CountingCircleRuntime clone = (CountingCircleRuntime)source.Clone();
+        clone.StrokeWidth = 7;
+        IRenderableIpso cloneFill = (IRenderableIpso)clone.RenderableComponent!;
+        IRenderableIpso sourceFill = (IRenderableIpso)source.RenderableComponent!;
+
+        ((IRenderable)cloneFill).PreRender();
+        ((IRenderable)cloneFill.Children[0]).PreRender();
+
+        clone.PreRenderCount.ShouldBe(1);
+        ((Circle)cloneFill.Children[0]).StrokeWidth.ShouldBe(7);
+        ((Circle)sourceFill.Children[0]).StrokeWidth.ShouldNotBe(7);
+    }
+
+    [Fact]
+    public void PreRender_ClonedRectangleSlotsWalked_PushesTheCloneStrokeWidthOnce()
+    {
+        CountingRectangleRuntime source = new() { Width = 20, Height = 20, StrokeWidth = 2, IsAntialiased = false };
+        CountingRectangleRuntime clone = (CountingRectangleRuntime)source.Clone();
+        clone.StrokeWidth = 7;
+        IRenderableIpso cloneFill = (IRenderableIpso)clone.RenderableComponent!;
+        IRenderableIpso sourceFill = (IRenderableIpso)source.RenderableComponent!;
+
+        ((IRenderable)cloneFill).PreRender();
+        ((IRenderable)cloneFill.Children[0]).PreRender();
+
+        clone.PreRenderCount.ShouldBe(1);
+        ((RoundedRectangle)cloneFill.Children[0]).StrokeWidth.ShouldBe(7);
+        ((RoundedRectangle)sourceFill.Children[0]).StrokeWidth.ShouldNotBe(7);
+    }
+
+    [Fact]
+    public void PreRender_ClonedPolygonFillWalked_RunsTheCloneOnce()
+    {
+        CountingPolygonRuntime source = new();
+        CountingPolygonRuntime clone = (CountingPolygonRuntime)source.Clone();
+
+        ((IRenderable)clone.RenderableComponent!).PreRender();
+
+        clone.PreRenderCount.ShouldBe(1);
         source.PreRenderCount.ShouldBe(0);
     }
 }

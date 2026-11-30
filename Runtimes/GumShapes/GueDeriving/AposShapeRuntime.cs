@@ -68,9 +68,9 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // ElementSave + event registrations are idempotent and guarded; registry factories
         // must be re-applied every call because GumService.Uninitialize and
         // BaseTestClass.Dispose both reset RenderableRegistry between Initialize cycles
-        // (issue #2761 "load-order contract"). Each factory is context-bearing so it can wire
-        // PreRenderOwner — an internal member of RenderableShapeBase that core MonoGameGum can't
-        // reach — pointing back at the calling runtime's PreRender override.
+        // (issue #2761 "load-order contract"). The runtime that receives a shape as its contained
+        // object points the shape's PreRenderOwner back at itself (OnContainedObjectSet), so the
+        // factories need no context.
         //
         // Issue #2768 two-slot model: each shape runtime (CircleRuntime, RectangleRuntime)
         // resolves a fill renderable AND a stroke renderable at construction. On the Apos
@@ -87,42 +87,32 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         // that throws "ShapeRenderer is null" at draw. Returning null! (not null) keeps the
         // nullable-enabled Func<GraphicalUiElement, T> signature quiet; the registry and the
         // runtime constructors both expect and handle null here.
-        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledCircleRenderable>(gue =>
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledCircleRenderable>(() =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!;
-            var shape = new Circle { IsFilled = true };
-            SetPreRenderOwner(shape, gue);
-            return shape;
+            return new Circle { IsFilled = true };
         });
-        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedCircleRenderable>(gue =>
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedCircleRenderable>(() =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
-            var shape = new Circle { IsFilled = false, IsPairedStroke = true };
-            SetPreRenderOwner(shape, gue);
-            return shape;
+            return new Circle { IsFilled = false, IsPairedStroke = true };
         });
-        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledRectangleRenderable>(gue =>
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledRectangleRenderable>(() =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
-            var shape = new RoundedRectangle { IsFilled = true };
-            SetPreRenderOwner(shape, gue);
-            return shape;
+            return new RoundedRectangle { IsFilled = true };
         });
-        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedRectangleRenderable>(gue =>
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IStrokedRectangleRenderable>(() =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
-            var shape = new RoundedRectangle { IsFilled = false, IsPairedStroke = true };
-            SetPreRenderOwner(shape, gue);
-            return shape;
+            return new RoundedRectangle { IsFilled = false, IsPairedStroke = true };
         });
         // Issue #8598 - a polygon has a fill slot only. Its outline stays core's LinePolygon, which
         // also holds the points that hit testing and the tool's point editing read.
-        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledPolygonRenderable>(gue =>
+        RenderableRegistry.RegisterFactory<Gum.GueDeriving.IFilledPolygonRenderable>(() =>
         {
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
-            var shape = new FilledPolygon { IsFilled = true };
-            SetPreRenderOwner(shape, gue);
-            return shape;
+            return new FilledPolygon { IsFilled = true };
         });
 
         if (_registered) return;
@@ -203,28 +193,6 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
     {
         _registered = false;
         ShapeRenderer.Self.Uninitialize();
-    }
-
-    /// <summary>
-    /// Points the factory-built Apos shape's <c>PreRenderOwner</c> at the calling
-    /// runtime, so the shape runs that runtime's <c>PreRender</c>. Only the shape runtime types get an owner —
-    /// the call has to land on the GUE that actually owns the shape so ScreenPixel scaling
-    /// resolves against the right camera/zoom. Both fill and stroke instances get this
-    /// wiring, but only the slot that is the runtime's contained object forwards: the renderer's
-    /// PreRender walk reaches both slots of a two-slot runtime (or the runtime itself and its
-    /// stroke slot), and running the runtime's PreRender twice a frame doubled its cost. Which
-    /// slot is contained can change (a runtime with no fill slot contains its stroke), so
-    /// RenderableShapeBase.PreRender checks it per call. A field, not a closure, so building a shape allocates no delegates.
-    /// </summary>
-    private static void SetPreRenderOwner(RenderableShapeBase shape, GraphicalUiElement gue)
-    {
-        if (gue is AposShapeRuntime
-            or Gum.GueDeriving.CircleRuntime
-            or Gum.GueDeriving.RectangleRuntime
-            or Gum.GueDeriving.PolygonRuntime)
-        {
-            shape.PreRenderOwner = gue;
-        }
     }
 
     private static StateSave? HandleCustomGetDefaultState(string arg)
