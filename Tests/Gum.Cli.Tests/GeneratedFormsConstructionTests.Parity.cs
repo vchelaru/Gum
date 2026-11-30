@@ -115,17 +115,22 @@ public partial class GeneratedFormsConstructionTests
         Child(fullyInCode, "Target").Width.ShouldBe(Child(byName, "Target").Width);
     }
 
-    // #8625
+    // #8625. A Gum Forms by-name build uses the generated VisualTemplate, which creates its root with layout
+    // suspended (#8615); the FullyInCode constructor still creates its root live (3 layouts).
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 3)]
+    [InlineData(OutputLibrary.MonoGame, 0)]
+    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary, int extraRootLayouts)
     {
         string cardType = ParityCardType(outputLibrary);
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard,
             afterCodegen: () => WriteThrowingParityCard(cardType));
         LoadProjectForFindByName();
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        if (outputLibrary == OutputLibrary.MonoGame)
+        {
+            RegisterLegacyTypesAsFactories(generated);
+        }
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, cardType));
@@ -134,7 +139,7 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement byName = BuildByReference(ParityCardName);
         int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        fullyInCodeLayouts.ShouldBe(byNameLayouts + extraRootLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
@@ -259,6 +264,10 @@ public partial class GeneratedFormsConstructionTests
         LoadProjectForFindByName();
         string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        if (outputLibrary == OutputLibrary.MonoGame)
+        {
+            RegisterLegacyTypesAsFactories(generated);
+        }
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
@@ -309,17 +318,34 @@ public partial class GeneratedFormsConstructionTests
         fullyInCode.Name.ShouldBeNullOrEmpty();
     }
 
-    // #8633 (4)
+    // #8633 (4). Gum Forms: the by-name root is created with layout suspended (#8615), the FullyInCode one live.
     [Theory]
-    [InlineData(OutputLibrary.GumForms)]
-    [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary)
+    [InlineData(OutputLibrary.GumForms, 3)]
+    [InlineData(OutputLibrary.MonoGame, 0)]
+    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary, int extraRootLayouts)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        fullyInCodeLayouts.ShouldBe(byNameLayouts + extraRootLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
+    // A Gum Forms test earlier in the process leaves its templates registered as factories for the same element
+    // names, and a factory wins over a registered type, so the legacy classes are registered as factories too.
+    private void RegisterLegacyTypesAsFactories(Assembly generated)
+    {
+        System.Text.RegularExpressions.Regex registration = new System.Text.RegularExpressions.Regex(
+            @"RegisterGueInstantiationType\(""([^""]+)"", typeof\((\w+)\)\)");
+        foreach (string file in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match match in registration.Matches(File.ReadAllText(file)))
+            {
+                string className = match.Groups[2].Value;
+                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiation(match.Groups[1].Value,
+                    () => (GraphicalUiElement)ConstructWithDefaults(generated, className));
+            }
+        }
     }
 
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.

@@ -102,7 +102,17 @@ public static class ByNameBench
 
     public static GraphicalUiElement BuildByName(int index)
     {
-        var visual = new Gum.GueDeriving.ContainerRuntime();
+        // The VisualTemplate constructs its root with layout suspended (#8615).
+        Gum.GueDeriving.ContainerRuntime visual;
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            visual = new Gum.GueDeriving.ContainerRuntime();
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
         _ball.SetGraphicalUiElement(visual, null!);
         visual.ApplyState(_colorStates[index % _colorStates.Length]);
         return visual;

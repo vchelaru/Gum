@@ -13,17 +13,28 @@ namespace BenchGenerated.Components;
 partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetRequiredElementSave("BallGum");
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            global::Gum.GueDeriving.ContainerRuntime visual;
+            global::Gum.DataTypes.ElementSave element;
+            var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+            try
+            {
+                visual = new global::Gum.GueDeriving.ContainerRuntime();
+                element = ObjectFinder.Self.GetRequiredElementSave("BallGum");
+            }
+            finally
+            {
+                global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+            }
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new BallGum(visual);
             return visual;
         });
@@ -105,7 +116,6 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
-                this.Visual.Name = elementSave.Name;
                 this.Visual.Tag = elementSave;
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
@@ -151,8 +161,7 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
         if (Circle.ElementSave != null) Circle.AddStatesAndCategoriesRecursivelyToGue(Circle.ElementSave);
         if (Circle.ElementSave != null)
         {
-            this.Circle.SetProperty("ExposeChildrenEvents", false);
-            this.Circle.SetProperty("HasEvents", false);
+            if ((object)this.Circle is global::Gum.Wireframe.InteractiveGue CircleInteractive) CircleInteractive.ExposeChildrenEvents = false;
             this.Circle.Alpha2 = 255;
             this.Circle.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Circle.Blue2 = 0;
@@ -176,8 +185,7 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
         if (Outline.ElementSave != null) Outline.AddStatesAndCategoriesRecursivelyToGue(Outline.ElementSave);
         if (Outline.ElementSave != null)
         {
-            this.Outline.SetProperty("ExposeChildrenEvents", false);
-            this.Outline.SetProperty("HasEvents", false);
+            if ((object)this.Outline is global::Gum.Wireframe.InteractiveGue OutlineInteractive) OutlineInteractive.ExposeChildrenEvents = false;
             this.Outline.Alpha2 = 255;
             this.Outline.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Outline.Blue2 = 0;
@@ -201,8 +209,7 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
         if (Highlight.ElementSave != null) Highlight.AddStatesAndCategoriesRecursivelyToGue(Highlight.ElementSave);
         if (Highlight.ElementSave != null)
         {
-            this.Highlight.SetProperty("ExposeChildrenEvents", false);
-            this.Highlight.SetProperty("HasEvents", false);
+            if ((object)this.Highlight is global::Gum.Wireframe.InteractiveGue HighlightInteractive) HighlightInteractive.ExposeChildrenEvents = false;
             this.Highlight.Alpha2 = 255;
             this.Highlight.Blue2 = 0;
             this.Highlight.DropshadowOffsetY = 3f;
@@ -225,8 +232,7 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
         if (Sparkle.ElementSave != null) Sparkle.AddStatesAndCategoriesRecursivelyToGue(Sparkle.ElementSave);
         if (Sparkle.ElementSave != null)
         {
-            this.Sparkle.SetProperty("ExposeChildrenEvents", false);
-            this.Sparkle.SetProperty("HasEvents", false);
+            if ((object)this.Sparkle is global::Gum.Wireframe.InteractiveGue SparkleInteractive) SparkleInteractive.ExposeChildrenEvents = false;
             this.Sparkle.Alpha2 = 255;
             this.Sparkle.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Sparkle.Blue2 = 0;

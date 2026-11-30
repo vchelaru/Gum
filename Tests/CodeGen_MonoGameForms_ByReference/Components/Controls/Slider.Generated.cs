@@ -22,8 +22,19 @@ partial class Slider : global::Gum.Forms.Controls.Slider
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/Slider");
+            global::Gum.GueDeriving.ContainerRuntime visual;
+            global::Gum.DataTypes.ElementSave element;
+            var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+            try
+            {
+                visual = new global::Gum.GueDeriving.ContainerRuntime();
+                element = ObjectFinder.Self.GetRequiredElementSave("Controls/Slider");
+            }
+            finally
+            {
+                global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+            }
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new Slider(visual);
             return visual;

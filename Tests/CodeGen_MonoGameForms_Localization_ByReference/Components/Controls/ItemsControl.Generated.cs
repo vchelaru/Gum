@@ -23,8 +23,19 @@ partial class ItemsControl : global::Gum.Forms.Controls.ItemsControl
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/ItemsControl");
+            global::Gum.GueDeriving.ContainerRuntime visual;
+            global::Gum.DataTypes.ElementSave element;
+            var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+            try
+            {
+                visual = new global::Gum.GueDeriving.ContainerRuntime();
+                element = ObjectFinder.Self.GetRequiredElementSave("Controls/ItemsControl");
+            }
+            finally
+            {
+                global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+            }
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new ItemsControl(visual);
             return visual;

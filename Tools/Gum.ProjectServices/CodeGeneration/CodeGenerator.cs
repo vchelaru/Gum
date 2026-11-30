@@ -2489,6 +2489,26 @@ public class CodeGenerator
 
     #region Register (MonoGame)
 
+    // A ContainerRuntime's constructor only sets its size, which would lay it out. SetGraphicalUiElement lays out
+    // once at its end, before the Forms control is created, so the root is constructed with layout suspended (#8615).
+    private void AppendContainerRootCreatedWithLayoutSuspended(CodeGenerationContext context)
+    {
+        var builder = context.StringBuilder;
+        builder.AppendLine(context.Tabs + $"global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.ContainerRuntime visual;");
+        builder.AppendLine(context.Tabs + "global::Gum.DataTypes.ElementSave element;");
+        builder.AppendLine(context.Tabs + "var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
+        builder.AppendLine(context.Tabs + "global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+        builder.AppendLine(context.Tabs + "try");
+        builder.AppendLine(context.Tabs + "{");
+        builder.AppendLine(context.Tabs + $"    visual = new global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.ContainerRuntime();");
+        builder.AppendLine(context.Tabs + $"    element = {GetElementLookup(context, context.Element)};");
+        builder.AppendLine(context.Tabs + "}");
+        builder.AppendLine(context.Tabs + "finally");
+        builder.AppendLine(context.Tabs + "{");
+        builder.AppendLine(context.Tabs + "    global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;");
+        builder.AppendLine(context.Tabs + "}");
+    }
+
     private void RegisterRuntimeType(CodeGenerationContext context)
     {
 
@@ -2521,17 +2541,14 @@ public class CodeGenerator
                 || (rootStandard == null && context.Element.BaseType == "Text");
             if(inheritsFromText)
             {
-                // special case for label:
+                // special case for label. Its constructor loads the default font, so it stays live.
                 builder.AppendLine(context.Tabs + $"var visual = new global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.TextRuntime();");
+                builder.AppendLine(context.Tabs + $"var element = {GetElementLookup(context, context.Element)};");
             }
             else
             {
-                builder.AppendLine(context.Tabs + $"var visual = new global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.ContainerRuntime();");
+                AppendContainerRootCreatedWithLayoutSuspended(context);
             }
-
-
-            builder.AppendLine(context.Tabs + $"var element = {GetElementLookup(context, context.Element)};");
-
 
             builder.AppendLine(context.Tabs +
                 $"element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);");

@@ -22,8 +22,19 @@ partial class DividerHorizontal : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetRequiredElementSave("Elements/DividerHorizontal");
+            global::Gum.GueDeriving.ContainerRuntime visual;
+            global::Gum.DataTypes.ElementSave element;
+            var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+            try
+            {
+                visual = new global::Gum.GueDeriving.ContainerRuntime();
+                element = ObjectFinder.Self.GetRequiredElementSave("Elements/DividerHorizontal");
+            }
+            finally
+            {
+                global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+            }
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new DividerHorizontal(visual);
             return visual;
