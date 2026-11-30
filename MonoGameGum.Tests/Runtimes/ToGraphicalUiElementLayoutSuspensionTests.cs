@@ -120,14 +120,14 @@ public class ToGraphicalUiElementLayoutSuspensionTests : BaseTestClass
         built.GetGraphicalUiElementByName("Box")!.AbsoluteWidth.ShouldBe(100);
     }
 
-    // #8615: a by-name build creates its root with layout suspended, so the root's constructor runs no layout.
+    // #8615: a by-name build creates a standard's runtime with layout suspended, so the root's constructor runs no layout.
     [Fact]
     public void ToGraphicalUiElement_RootConstructor_RunsNoLayout()
     {
-        ComponentSave probe = new() { Name = "Probe" };
+        ComponentSave probe = new() { Name = "Probe", BaseType = "Container" };
         probe.States.Add(new StateSave { Name = "Default", ParentContainer = probe });
         probe.DefaultState.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 200f });
-        ElementSaveExtensions.RegisterGueInstantiation("Probe", () => new LayoutCountingRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("Container", () => new LayoutCountingRuntime());
 
         GumProjectSave gumProject = new();
         gumProject.StandardElements.Add(CreateStandard("Container"));
@@ -141,13 +141,13 @@ public class ToGraphicalUiElementLayoutSuspensionTests : BaseTestClass
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
-    // #8615: a root whose constructor throws, created under the build's suspension, restores the flag.
+    // #8615: a standard runtime whose constructor throws, created under that suspension, restores the flag.
     [Fact]
     public void ToGraphicalUiElement_ShouldNotLeaveLayoutSuspended_WhenRootCreationThrows()
     {
-        ComponentSave thrower = new() { Name = "Thrower" };
+        ComponentSave thrower = new() { Name = "Thrower", BaseType = "Container" };
         thrower.States.Add(new StateSave { Name = "Default", ParentContainer = thrower });
-        ElementSaveExtensions.RegisterGueInstantiation("Thrower", () => new ThrowingRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("Container", () => new ThrowingRuntime());
 
         GumProjectSave gumProject = new();
         gumProject.StandardElements.Add(CreateStandard("Container"));
@@ -159,10 +159,10 @@ public class ToGraphicalUiElementLayoutSuspensionTests : BaseTestClass
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
-    // #8615: a registered factory that builds the whole element (as Forms codegen's does) runs that build inside
-    // the root's suspension, so the by-name build lays the finished tree out itself.
+    // #8615: a component's registered factory that builds the whole element (as Forms codegen's does) runs with
+    // layout live, so code it runs after its own build (CustomInitialize) reads laid-out values.
     [Fact]
-    public void ToGraphicalUiElement_FactoryBuildsWholeElement_LaysOutAtTheEnd()
+    public void ToGraphicalUiElement_FactoryBuildsWholeElement_CodeAfterItsBuildReadsLaidOutValues()
     {
         GumProjectSave gumProject = new();
         gumProject.StandardElements.Add(CreateStandard("Container"));
@@ -175,15 +175,18 @@ public class ToGraphicalUiElementLayoutSuspensionTests : BaseTestClass
         variables.Add(new VariableSave { Name = "Box.Width", Type = "float", Value = 50f });
         gumProject.Components.Add(card);
         ObjectFinder.Self.GumProjectSave = gumProject;
+        float widthAfterFactoryBuild = -1;
         ElementSaveExtensions.RegisterGueInstantiation("Card", () =>
         {
             GraphicalUiElement visual = new GraphicalUiElement(new InvisibleRenderable());
             card.SetGraphicalUiElement(visual, null!);
+            widthAfterFactoryBuild = visual.GetGraphicalUiElementByName("Box")!.AbsoluteWidth;
             return visual;
         });
 
         GraphicalUiElement built = card.ToGraphicalUiElement();
 
+        widthAfterFactoryBuild.ShouldBe(150);
         built.IsFullyCreated.ShouldBeTrue();
         built.GetGraphicalUiElementByName("Box")!.AbsoluteWidth.ShouldBe(150);
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();

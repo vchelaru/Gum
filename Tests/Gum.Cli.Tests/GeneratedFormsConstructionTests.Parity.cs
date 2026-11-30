@@ -116,13 +116,10 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8625
-    // A by-name build creates its root with layout suspended (#8615); a generated constructor still creates
-    // its root with layout live (3 layouts).
     [Theory]
-    [InlineData(OutputLibrary.GumForms, 7, 4)]
-    [InlineData(OutputLibrary.MonoGame, 7, 4)]
-    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary,
-        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary)
     {
         string cardType = ParityCardType(outputLibrary);
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard,
@@ -137,8 +134,7 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement byName = BuildByReference(ParityCardName);
         int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
-        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
-        byNameLayouts.ShouldBe(expectedByNameLayouts);
+        fullyInCodeLayouts.ShouldBe(byNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
@@ -317,19 +313,15 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8633 (4)
-    // The by-name build creates its root with layout suspended (#8615). Legacy: the by-name build uses the
-    // registered generated class, whose whole build now runs inside that suspension and lays out once.
     [Theory]
-    [InlineData(OutputLibrary.GumForms, 12, 9)]
-    [InlineData(OutputLibrary.MonoGame, 30, 9)]
-    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary,
-        int expectedFullyInCodeLayouts, int expectedByNameLayouts)
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(expectedFullyInCodeLayouts);
-        byNameLayouts.ShouldBe(expectedByNameLayouts);
+        fullyInCodeLayouts.ShouldBe(byNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
     }
 
@@ -358,5 +350,32 @@ public partial class GeneratedFormsConstructionTests
             $"namespace {namespaceName}\n{{\n" +
             $"class ThrowingParityCard : {cardType}\n{{\n" +
             "    protected override void InitializeInstances() => throw new System.InvalidOperationException(\"instances\");\n}\n}\n");
+    }
+
+    // #8615: a by-name build of a FindByName component runs the component's registered factory, whose Forms
+    // constructor calls CustomInitialize after the factory's own build has laid the tree out.
+    [Fact]
+    public void FindByName_CustomInitialize_ReadsLaidOutValues()
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.GumForms, ObjectInstantiationType.FindByName,
+            editProject: AddParityCard, afterCodegen: () =>
+            {
+                string customFile = Directory.GetFiles(_generatedDirectory, "ParityCard.cs", SearchOption.AllDirectories).Single();
+                string generatedFile = Path.Combine(Path.GetDirectoryName(customFile)!, "ParityCard.Generated.cs");
+                string namespaceName = File.ReadAllLines(generatedFile).First(line => line.StartsWith("namespace "))
+                    .Substring("namespace ".Length).TrimEnd(';', ' ', '{');
+                File.WriteAllText(customFile,
+                    $"namespace {namespaceName};\n" +
+                    "partial class ParityCard\n{\n" +
+                    "    public static float WidthAtInitialize = -1;\n" +
+                    "    partial void CustomInitialize() => WidthAtInitialize = Visual.GetChildByNameRecursively(\"Target\")!.AbsoluteWidth;\n" +
+                    "}\n");
+            });
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+        LoadProjectForFindByName();
+
+        BuildByReference(ParityCardName);
+
+        TypeNamed(generated, "ParityCard").GetField("WidthAtInitialize")!.GetValue(null).ShouldBe(40f);
     }
 }

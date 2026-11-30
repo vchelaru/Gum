@@ -261,6 +261,57 @@ namespace GumRuntime
             Justification = "Types reach this dictionary only via RegisterGueInstantiationType, whose parameter is annotated with PublicConstructors.")]
         private static GraphicalUiElement? TryCreateStrongTypeForElement(ElementSave elementSave, bool fullInstantiation, string? genericType)
         {
+            // A standard's runtime is created with layout suspended, so its constructor's size setters run no layout
+            // (#8615); the build that follows lays it out. A component's registration is left alone: it may build the
+            // whole element and run user code (CustomInitialize) that reads laid-out values. The flag is thread-wide,
+            // so a throwing constructor must not leave it set (#6066).
+            bool suspendsLayout = elementSave is StandardElementSave && !GraphicalUiElement.IsAllLayoutSuspended;
+            GraphicalUiElement? toReturn;
+            if (suspendsLayout)
+            {
+                GraphicalUiElement.IsAllLayoutSuspended = true;
+            }
+            try
+            {
+                toReturn = CreateFromRegistration(elementSave, fullInstantiation, genericType);
+            }
+            finally
+            {
+                if (suspendsLayout)
+                {
+                    GraphicalUiElement.IsAllLayoutSuspended = false;
+                }
+            }
+
+            if (toReturn == null)
+            {
+                // try inheritance:
+                var baseTypeName = elementSave.BaseType;
+
+                if(!string.IsNullOrEmpty(baseTypeName))
+                {
+                    var baseElement = ObjectFinder.Self.GetBaseElement(elementSave);
+
+                    if(baseElement != null)
+                    {
+                        toReturn = TryCreateStrongTypeForElement(baseElement, fullInstantiation, genericType);
+                    }
+                    // If it has a base type, but we can't resolve it, it's an error.
+                    // We can still create something useful to avoid falling apart here, unless the editor wants
+                    // this component outlined (#7417): then leave the renderable empty so the factory is asked
+                    // for the base type (Container) and supplies the dotted outline.
+                    if (toReturn == null && !ShouldLeaveRenderableForOutline(elementSave))
+                    {
+                        toReturn = new GraphicalUiElement(new InvisibleRenderable());
+                    }
+                }
+            }
+
+            return toReturn;
+        }
+
+        private static GraphicalUiElement? CreateFromRegistration(ElementSave elementSave, bool fullInstantiation, string? genericType)
+        {
             GraphicalUiElement? toReturn = null;
             var elementName = elementSave.Name;
             var attemptedGenericLookup = false;
@@ -305,30 +356,6 @@ namespace GumRuntime
                 else if (ElementTypeRegistry.TryGetType(layer, elementName, out Type? fallbackType))
                 {
                     toReturn = InstantiateRegisteredType(fallbackType, elementName, fullInstantiation);
-                }
-            }
-
-            if (toReturn == null)
-            {
-                // try inheritance:
-                var baseTypeName = elementSave.BaseType;
-
-                if(!string.IsNullOrEmpty(baseTypeName))
-                {
-                    var baseElement = ObjectFinder.Self.GetBaseElement(elementSave);
-
-                    if(baseElement != null)
-                    {
-                        toReturn = TryCreateStrongTypeForElement(baseElement, fullInstantiation, genericType);
-                    }
-                    // If it has a base type, but we can't resolve it, it's an error.
-                    // We can still create something useful to avoid falling apart here, unless the editor wants
-                    // this component outlined (#7417): then leave the renderable empty so the factory is asked
-                    // for the base type (Container) and supplies the dotted outline.
-                    if (toReturn == null && !ShouldLeaveRenderableForOutline(elementSave))
-                    {
-                        toReturn = new GraphicalUiElement(new InvisibleRenderable());
-                    }
                 }
             }
 
@@ -575,31 +602,12 @@ namespace GumRuntime
         private static GraphicalUiElement BuildElement(ElementSave elementSave,
             ISystemManagers systemManagers, bool addToManagers, string? genericType, bool isOutermostBuild)
         {
-            // The root is created with layout suspended, like everything SetGraphicalUiElement builds after it, so
-            // its constructor's size setters run no layout (#8615). The flag is restored before SetGraphicalUiElement,
-            // which then flushes only when this is the outermost build, and an exception must not leave it set (#6066).
-            bool wasSuspended = GraphicalUiElement.IsAllLayoutSuspended;
-            GraphicalUiElement toReturn;
-            GraphicalUiElement.IsAllLayoutSuspended = true;
-            try
-            {
-                // No Name: only an instance name names a visual (#8615).
-                toReturn = CreateGueForElement(elementSave, genericType: genericType);
-            }
-            finally
-            {
-                GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
-            }
+            // No Name: only an instance name names a visual (#8615).
+            GraphicalUiElement toReturn = CreateGueForElement(elementSave, genericType: genericType);
 
             if(toReturn.IsFullyCreated == false)
             {
                 elementSave.SetGraphicalUiElement(toReturn, systemManagers);
-            }
-            else if (!wasSuspended)
-            {
-                // A registered factory built the whole element inside the suspension above, so its own build did
-                // not flush; lay the finished tree out here, as SetGraphicalUiElement would have.
-                FlushSuspendedBuild(toReturn);
             }
 
             //no layering support yet
@@ -2622,18 +2630,13 @@ namespace GumRuntime
 
             if (!wasSuspended)
             {
-                FlushSuspendedBuild(toReturn);
+                toReturn.UpdateFontRecursive();
+                toReturn.UpdateLayout();
+
+                // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
+                // zero; now that the tree is laid out they read the real value (8026).
+                toReturn.ReevaluateLiveLayoutReferences();
             }
-        }
-
-        private static void FlushSuspendedBuild(GraphicalUiElement built)
-        {
-            built.UpdateFontRecursive();
-            built.UpdateLayout();
-
-            // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
-            // zero; now that the tree is laid out they read the real value (8026).
-            built.ReevaluateLiveLayoutReferences();
         }
 
         /// <summary>
