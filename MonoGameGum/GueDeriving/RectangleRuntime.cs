@@ -2038,13 +2038,15 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             _stroke = RenderableRegistry.Create<IStrokedRectangleRenderable>(this)
                 ?? new DefaultStrokedRectangleRenderable();
 
+            // The stroke is attached before SetContainedObject so the Children wrapper starts
+            // with it instead of handling a change event for it (#8615).
             if (_fill is IRenderableIpso fillIpso)
             {
-                SetContainedObject(_fill);
                 if (_stroke is IRenderableIpso strokeIpso)
                 {
                     strokeIpso.Parent = fillIpso;
                 }
+                SetContainedObject(_fill);
             }
             else
             {
@@ -2070,10 +2072,9 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
             // Issue #2818 (mirror of CircleRuntime #2797): pre-seed opaque-black dropshadow
             // with a slight downward offset/blur so toggling HasDropshadow = true at runtime
-            // produces a visible shadow without further setup.
-            DropshadowAlpha = 255;
-            DropshadowOffsetY = 3;
-            DropshadowBlur = 3;
+            // produces a visible shadow without further setup. Written through the state, not
+            // the setters: nothing can be listening yet (#8615).
+            _dropshadowState.ApplyConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
             if (_fill is IPositionedSizedObject ctorFill && _stroke is IPositionedSizedObject ctorStroke)
             {

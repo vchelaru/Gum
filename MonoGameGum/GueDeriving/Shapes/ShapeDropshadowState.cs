@@ -65,6 +65,18 @@ struct ShapeDropshadowState
         if (target != null) target.HasDropshadow = value;
     }
 
+    /// <summary>
+    /// The defaults a new shape runtime starts with: opaque color, offset Y 3, blur 3. The same
+    /// writes as the runtime's DropshadowAlpha, DropshadowOffsetY and DropshadowBlur setters,
+    /// without their change notifications, which have no listener during construction.
+    /// </summary>
+    public void ApplyConstructorDefaults(IDropshadowRenderable? fill, IDropshadowRenderable? stroke, bool isFilled)
+    {
+        SetDropshadowColor(new Color(DropshadowColor.R, DropshadowColor.G, DropshadowColor.B, (byte)255), fill, stroke, isFilled);
+        SetDropshadowOffsetY(3, fill, stroke, isFilled);
+        SetDropshadowBlur(3, fill, stroke, isFilled);
+    }
+
     public void SetDropshadowColor(Color value, IDropshadowRenderable? fill, IDropshadowRenderable? stroke, bool isFilled)
     {
         DropshadowColor = value;

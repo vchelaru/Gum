@@ -1871,14 +1871,16 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             // Containment: when fill exists, fill is the contained object and stroke is its
             // first child. The renderer draws parent before children, so fill underneath
             // stroke underneath user-added children (which append after stroke into the same
-            // collection). When fill is null, stroke is the contained object directly.
+            // collection). When fill is null, stroke is the contained object directly. The stroke
+            // is attached before SetContainedObject so the Children wrapper starts with it
+            // instead of handling a change event for it (#8615).
             if (_fill is IRenderableIpso fillIpso)
             {
-                SetContainedObject(_fill);
                 if (_stroke is IRenderableIpso strokeIpso)
                 {
                     strokeIpso.Parent = fillIpso;
                 }
+                SetContainedObject(_fill);
             }
             else
             {
@@ -1907,10 +1909,9 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             // Dropshadow defaults mirror SkiaShapeRuntime: opaque black, slight downward
             // offset, slight Y blur. HasDropshadow is false so the values are inert until
             // toggled on at runtime, at which point a visible shadow appears without further
-            // setup. Issue #2797.
-            DropshadowAlpha = 255;
-            DropshadowOffsetY = 3;
-            DropshadowBlur = 3;
+            // setup. Issue #2797. Written through the state, not the setters: nothing can be
+            // listening yet, so their change notifications only cost time (#8615).
+            _dropshadowState.ApplyConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
             // Mirror initial size to the stroke renderable when it's a child of fill — see
             // SyncStrokeSize comment in PreRender. Layout pushed Width/Height to fill but not
