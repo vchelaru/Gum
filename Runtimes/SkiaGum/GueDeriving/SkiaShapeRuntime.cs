@@ -181,18 +181,44 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
     // dropshadow alpha onto the gradient start. Legacy single-slot shapes (Arc, RoundedRectangle,
     // ColoredCircle, Polygon, ...) are NOT two-slot, so they keep their explicit standalone Color1
     // (set through the base Color1 / Red1.. members) and this is a no-op for them.
+    //
+    // #8615: a body color set is hot (codegen sets them), and the starts are read only by a drawn
+    // gradient and by Red1..Alpha1 here. So while the gradient is off a color change only marks the
+    // starts stale; turning the gradient on or reading/writing Red1..Alpha1 syncs them first.
     void SyncGradientStartToBody()
     {
         if (StrokeRenderable == null)
         {
             return;
         }
+        if (!_useGradient)
+        {
+            _isGradientStartStale = true;
+            return;
+        }
+        PushGradientStartToBothSlots();
+    }
+
+    // True when a body color changed while the gradient was off, so the slots' starts lag it.
+    bool _isGradientStartStale;
+
+    void SyncStaleGradientStart()
+    {
+        if (_isGradientStartStale)
+        {
+            PushGradientStartToBothSlots();
+        }
+    }
+
+    void PushGradientStartToBothSlots()
+    {
+        _isGradientStartStale = false;
         ContainedRenderable.Red1 = _fillColor.Red;
         ContainedRenderable.Green1 = _fillColor.Green;
         ContainedRenderable.Blue1 = _fillColor.Blue;
         ContainedRenderable.Alpha1 = _fillColor.Alpha;
 
-        StrokeRenderable.Red1 = _strokeColor.Red;
+        StrokeRenderable!.Red1 = _strokeColor.Red;
         StrokeRenderable.Green1 = _strokeColor.Green;
         StrokeRenderable.Blue1 = _strokeColor.Blue;
         StrokeRenderable.Alpha1 = _strokeColor.Alpha;
@@ -379,7 +405,7 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
             ContainedRenderable.IsFilled = _isFilled;
             ContainedRenderable.Color = pushed;
         }
-        // Issue #3009 — keep each slot's gradient start in lockstep with its body color (two-slot only).
+        // Issue #3009 — each slot's gradient start follows its body color (two-slot only; deferred while the gradient is off).
         SyncGradientStartToBody();
     }
 
@@ -413,7 +439,7 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
                 ContainedRenderable.IsFilled = false;
                 ContainedRenderable.Color = value;
             }
-            // Issue #3009 — keep the stroke slot's gradient start in lockstep with StrokeColor (two-slot only).
+            // Issue #3009 — the stroke slot's gradient start follows StrokeColor (two-slot only; deferred while the gradient is off).
             SyncGradientStartToBody();
             RefreshSlotGradients();
             NotifyPropertyChanged();
@@ -482,9 +508,14 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     public int Blue1
     {
-        get => ContainedRenderable.Blue1;
+        get
+        {
+            SyncStaleGradientStart();
+            return ContainedRenderable.Blue1;
+        }
         set
         {
+            SyncStaleGradientStart();
             ApplyToBothSlots(r => r.Blue1 = value);
             NotifyPropertyChanged();
         }
@@ -492,9 +523,14 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     public int Green1
     {
-        get => ContainedRenderable.Green1;
+        get
+        {
+            SyncStaleGradientStart();
+            return ContainedRenderable.Green1;
+        }
         set
         {
+            SyncStaleGradientStart();
             ApplyToBothSlots(r => r.Green1 = value);
             NotifyPropertyChanged();
         }
@@ -502,9 +538,14 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     public int Red1
     {
-        get => ContainedRenderable.Red1;
+        get
+        {
+            SyncStaleGradientStart();
+            return ContainedRenderable.Red1;
+        }
         set
         {
+            SyncStaleGradientStart();
             ApplyToBothSlots(r => r.Red1 = value);
             NotifyPropertyChanged();
         }
@@ -512,9 +553,14 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
 
     public int Alpha1
     {
-        get => ContainedRenderable.Alpha1;
+        get
+        {
+            SyncStaleGradientStart();
+            return ContainedRenderable.Alpha1;
+        }
         set
         {
+            SyncStaleGradientStart();
             ApplyToBothSlots(r => r.Alpha1 = value);
             NotifyPropertyChanged();
         }
@@ -675,6 +721,10 @@ public abstract class SkiaShapeRuntime : InteractiveGue, IShapeGradientPropertie
         set
         {
             _useGradient = value;
+            if (value)
+            {
+                SyncStaleGradientStart();
+            }
             RefreshSlotGradients();
             NotifyPropertyChanged();
         }
