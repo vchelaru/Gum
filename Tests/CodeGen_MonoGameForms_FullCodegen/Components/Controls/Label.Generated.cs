@@ -41,11 +41,18 @@ partial class Label : global::Gum.Forms.Controls.Label
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public Label() : base(new global::Gum.GueDeriving.TextRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public Label() : this(SuspendLayoutForBuild())
+    {
+    }
+    private Label(bool wasSuspended) : base(new global::Gum.GueDeriving.TextRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

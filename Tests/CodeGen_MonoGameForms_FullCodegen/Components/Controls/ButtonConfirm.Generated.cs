@@ -112,11 +112,18 @@ partial class ButtonConfirm : global::Gum.Forms.Controls.Button
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ButtonConfirm() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ButtonConfirm() : this(SuspendLayoutForBuild())
+    {
+    }
+    private ButtonConfirm(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

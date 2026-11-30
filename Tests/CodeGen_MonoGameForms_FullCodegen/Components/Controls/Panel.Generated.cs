@@ -41,11 +41,18 @@ partial class Panel : global::Gum.Forms.Controls.Panel
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public Panel() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public Panel() : this(SuspendLayoutForBuild())
+    {
+    }
+    private Panel(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

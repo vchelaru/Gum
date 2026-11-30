@@ -11,15 +11,22 @@ namespace CodeGen_Maui_FullCodegen.Components;
 partial class EmptyComponentRuntime : global::Gum.GueDeriving.ContainerRuntime
 {
 
-    public EmptyComponentRuntime(bool fullInstantiation = true)
+    private static bool SuspendLayoutForBuild()
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public EmptyComponentRuntime(bool fullInstantiation = true) : this(fullInstantiation, SuspendLayoutForBuild())
+    {
+    }
+    private EmptyComponentRuntime(bool fullInstantiation, bool wasSuspended)
     {
         if(fullInstantiation)
         {
             this.SetContainedObject(new InvisibleRenderable());
         }
 
-        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
-        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
             var elementSave = GetGumElementSave();

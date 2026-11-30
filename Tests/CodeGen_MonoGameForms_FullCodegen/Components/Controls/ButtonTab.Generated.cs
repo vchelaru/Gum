@@ -112,11 +112,18 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ButtonTab() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ButtonTab() : this(SuspendLayoutForBuild())
+    {
+    }
+    private ButtonTab(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

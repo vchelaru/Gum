@@ -257,11 +257,18 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public CheckBox() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public CheckBox() : this(SuspendLayoutForBuild())
+    {
+    }
+    private CheckBox(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

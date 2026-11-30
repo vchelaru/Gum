@@ -46,11 +46,18 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
         InitializeInstancesFromVisual();
         CustomInitialize();
     }
-    public FormsScreen() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public FormsScreen() : this(SuspendLayoutForBuild())
+    {
+    }
+    private FormsScreen(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

@@ -4126,6 +4126,20 @@ public class CodeGenerator
 
     private const string GumElementSaveMethodName = "GetGumElementSave";
 
+    private const string SuspendLayoutForBuildMethodName = "SuspendLayoutForBuild";
+
+    // Called from a constructor initializer, so it runs before the root visual exists (#8615).
+    private static void GenerateSuspendLayoutForBuildMethod(CodeGenerationContext context)
+    {
+        StringBuilder stringBuilder = context.StringBuilder;
+        stringBuilder.AppendLine(context.Tabs + $"private static bool {SuspendLayoutForBuildMethodName}()");
+        stringBuilder.AppendLine(context.Tabs + "{");
+        stringBuilder.AppendLine(context.Tabs + "    var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
+        stringBuilder.AppendLine(context.Tabs + "    global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+        stringBuilder.AppendLine(context.Tabs + "    return wasSuspended;");
+        stringBuilder.AppendLine(context.Tabs + "}");
+    }
+
     /// <summary>
     /// FullyInCode output whose root is a Gum visual (Gum Forms, legacy MonoGame and Skia) builds the
     /// way a by-name build does. Raylib and Silk have no FullyInCode (<see cref="IsFindByNameOnly"/>),
@@ -4201,7 +4215,28 @@ public class CodeGenerator
 
             #region Constructor Header
 
-            if (UsesUnifiedGumRuntime(context.CodeOutputProjectSettings.OutputLibrary))
+            if (BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+            {
+                // #8615: the public constructor's initializer runs before the base constructor creates the
+                // root visual, so the root is created with layout already suspended. The constructor that
+                // builds gets the previous state and restores it.
+                GenerateSuspendLayoutForBuildMethod(context);
+                (string parameters, string arguments, string buildingParameters) = context.CodeOutputProjectSettings.OutputLibrary switch
+                {
+                    OutputLibrary.GumForms => ("", "", ""),
+                    OutputLibrary.MonoGame => ("bool fullInstantiation = true, bool tryCreateFormsObject = true",
+                        "fullInstantiation, tryCreateFormsObject, ", "bool fullInstantiation, bool tryCreateFormsObject, "),
+                    _ => ("bool fullInstantiation = true", "fullInstantiation, ", "bool fullInstantiation, "),
+                };
+                stringBuilder.AppendLine(context.Tabs + $"public {elementClassName}({parameters}) : this({arguments}{SuspendLayoutForBuildMethodName}())");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                stringBuilder.AppendLine(context.Tabs + "}");
+                string rootBaseCall = context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms
+                    ? $" : base(new {context.BaseStandardRuntimeTypeName ?? "ContainerRuntime"}())"
+                    : "";
+                stringBuilder.AppendLine(context.Tabs + $"private {elementClassName}({buildingParameters}bool wasSuspended){rootBaseCall}");
+            }
+            else if (UsesUnifiedGumRuntime(context.CodeOutputProjectSettings.OutputLibrary))
             {
                 // MonoGame expects 0 or 2-arg constructors. We'll start with 0 for now, and eventually go to 2 if we need Forms support
                 // Update November 3, 2024 - there's code that is generated that expects fullInstantiation. Also the docs recommend a 2-arg
@@ -4380,8 +4415,7 @@ public class CodeGenerator
             // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the root gets its element,
             // the whole build runs with layout suspended, and one layout runs at the end (#8625, #8628). The
             // flag is thread-wide, so an exception must not leave it set.
-            stringBuilder.AppendLine(context.Tabs + "var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
-            stringBuilder.AppendLine(context.Tabs + "global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+            // Suspended by SuspendLayoutForBuild before the root was created (#8615).
             stringBuilder.AppendLine(context.Tabs + "try");
             stringBuilder.AppendLine(context.Tabs + "{");
             context.TabCount++;
@@ -4883,6 +4917,7 @@ public class CodeGenerator
         "CustomInitialize", "InitializeInstances", "InitializeInstancesFromVisual", "AssignParents",
         "AssignGumReferences", "ApplyDefaultVariables", "ApplyLocalization", "ApplyState", "AfterFullCreation",
         "ReactToVisualChanged", "ReactToGeneratedVisual", "RegisterRuntimeType", GumElementSaveMethodName,
+        SuspendLayoutForBuildMethodName,
     };
 
     private IDisposable ReserveMemberNames(ElementSave element, CodeGenerationContext context)

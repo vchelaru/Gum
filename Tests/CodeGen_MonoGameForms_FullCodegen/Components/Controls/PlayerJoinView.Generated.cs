@@ -47,11 +47,18 @@ partial class PlayerJoinView : global::Gum.Forms.Controls.FrameworkElement
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public PlayerJoinView() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public PlayerJoinView() : this(SuspendLayoutForBuild())
+    {
+    }
+    private PlayerJoinView(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

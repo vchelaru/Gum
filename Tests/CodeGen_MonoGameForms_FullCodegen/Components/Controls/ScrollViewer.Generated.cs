@@ -104,11 +104,18 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ScrollViewer() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ScrollViewer() : this(SuspendLayoutForBuild())
+    {
+    }
+    private ScrollViewer(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

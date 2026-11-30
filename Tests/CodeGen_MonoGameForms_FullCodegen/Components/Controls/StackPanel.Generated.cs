@@ -41,11 +41,18 @@ partial class StackPanel : global::Gum.Forms.Controls.StackPanel
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public StackPanel() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public StackPanel() : this(SuspendLayoutForBuild())
+    {
+    }
+    private StackPanel(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

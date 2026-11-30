@@ -108,11 +108,18 @@ partial class KeyboardKey : global::Gum.Forms.Controls.Button
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public KeyboardKey() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public KeyboardKey() : this(SuspendLayoutForBuild())
+    {
+    }
+    private KeyboardKey(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

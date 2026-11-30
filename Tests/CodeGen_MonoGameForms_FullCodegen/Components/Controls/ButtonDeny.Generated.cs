@@ -112,11 +112,18 @@ partial class ButtonDeny : global::Gum.Forms.Controls.Button
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ButtonDeny() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ButtonDeny() : this(SuspendLayoutForBuild())
+    {
+    }
+    private ButtonDeny(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

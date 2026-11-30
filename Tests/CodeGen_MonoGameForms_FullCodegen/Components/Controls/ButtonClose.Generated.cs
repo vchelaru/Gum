@@ -107,11 +107,18 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ButtonClose() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ButtonClose() : this(SuspendLayoutForBuild())
+    {
+    }
+    private ButtonClose(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

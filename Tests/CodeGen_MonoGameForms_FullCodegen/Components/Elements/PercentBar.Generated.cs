@@ -89,11 +89,18 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public PercentBar() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public PercentBar() : this(SuspendLayoutForBuild())
+    {
+    }
+    private PercentBar(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

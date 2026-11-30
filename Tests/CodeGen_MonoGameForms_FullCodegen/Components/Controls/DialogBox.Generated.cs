@@ -46,11 +46,18 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public DialogBox() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public DialogBox() : this(SuspendLayoutForBuild())
+    {
+    }
+    private DialogBox(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

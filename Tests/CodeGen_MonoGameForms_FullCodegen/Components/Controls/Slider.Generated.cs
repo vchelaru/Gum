@@ -108,11 +108,18 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public Slider() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public Slider() : this(SuspendLayoutForBuild())
+    {
+    }
+    private Slider(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

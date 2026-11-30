@@ -43,11 +43,18 @@ partial class UserControl : global::Gum.Forms.Controls.UserControl
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public UserControl() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public UserControl() : this(SuspendLayoutForBuild())
+    {
+    }
+    private UserControl(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

@@ -47,11 +47,18 @@ partial class TreeView : global::Gum.Forms.Controls.FrameworkElement
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public TreeView() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public TreeView() : this(SuspendLayoutForBuild())
+    {
+    }
+    private TreeView(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

@@ -134,7 +134,8 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement byName = BuildByReference(ParityCardName);
         int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        // A by-name build creates its root before it suspends layout; generated code suspends first (#8615).
+        fullyInCodeLayouts.ShouldBeLessThanOrEqualTo(byNameLayouts);
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
@@ -318,7 +319,76 @@ public partial class GeneratedFormsConstructionTests
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
             BuildParityHostBothWays(outputLibrary);
 
-        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        // A by-name build creates its root before it suspends layout; generated code suspends first (#8615).
+        fullyInCodeLayouts.ShouldBeLessThanOrEqualTo(byNameLayouts);
+        DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
+    // #8615: layout is suspended before the root visual is created, so the constructor runs only the
+    // final layout: as many real layouts as one UpdateLayout on the finished root.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Constructor_CreatesTheRootWithLayoutSuspended(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            AddComponent(project, "Elements/BareCard", "Container", ("Child", "Container")));
+        LoadProjectForFindByName();
+        string typeName = outputLibrary == OutputLibrary.GumForms ? "BareCard" : "BareCardRuntime";
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+
+        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement visual = RootVisual(ConstructWithDefaults(generated, typeName));
+        int constructorLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        before = GraphicalUiElement.UpdateLayoutCallCount;
+        visual.UpdateLayout();
+        int finalLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+
+        constructorLayouts.ShouldBe(finalLayouts);
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+    }
+
+    // #8615: a root sized by its children, holding a nested generated component, ends where a by-name
+    // build puts it.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RootSizedByChildrenWithNestedComponent_MatchesByName(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+        {
+            ComponentSave inner = AddComponent(project, "Elements/SizedInner", "Container", ("Box", "Container"));
+            SetValue(inner, "Width", "float", 0f);
+            SetValue(inner, "WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(inner, "Box.Width", "float", 70f);
+
+            ComponentSave outer = AddComponent(project, "Elements/SizedOuter", "Container", ("Nested", "Elements/SizedInner"));
+            outer.Instances.Add(new InstanceSave { Name = "Title", BaseType = "Text", ParentContainer = outer });
+            SetValue(outer, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
+            SetValue(outer, "Width", "float", 10f);
+            SetValue(outer, "WidthUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(outer, "Height", "float", 5f);
+            SetValue(outer, "HeightUnits", "DimensionUnitType", DimensionUnitType.RelativeToChildren);
+            SetValue(outer, "Title.Text", "string", "Hello");
+        });
+        LoadProjectForFindByName();
+        string outerType = outputLibrary == OutputLibrary.GumForms ? "SizedOuter" : "SizedOuterRuntime";
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, outerType));
+        GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, "Elements/SizedOuter");
+
+        // Sized by its children: wider than its own 10.
+        byName.GetAbsoluteWidth().ShouldBeGreaterThan(80f);
+        foreach ((GraphicalUiElement generatedVisual, GraphicalUiElement byNameVisual) in new[]
+        {
+            (fullyInCode, byName),
+            (Child(fullyInCode, "Nested"), Child(byName, "Nested")),
+            (Child(fullyInCode, "Title"), Child(byName, "Title")),
+        })
+        {
+            generatedVisual.GetAbsoluteWidth().ShouldBe(byNameVisual.GetAbsoluteWidth(), byNameVisual.Name);
+            generatedVisual.GetAbsoluteHeight().ShouldBe(byNameVisual.GetAbsoluteHeight(), byNameVisual.Name);
+            generatedVisual.AbsoluteTop.ShouldBe(byNameVisual.AbsoluteTop, byNameVisual.Name);
+        }
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
     }
 

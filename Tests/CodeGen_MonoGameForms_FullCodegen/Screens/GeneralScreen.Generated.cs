@@ -83,11 +83,18 @@ partial class GeneralScreen : global::Gum.Forms.Controls.FrameworkElement
         InitializeInstancesFromVisual();
         CustomInitialize();
     }
-    public GeneralScreen() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public GeneralScreen() : this(SuspendLayoutForBuild())
+    {
+    }
+    private GeneralScreen(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

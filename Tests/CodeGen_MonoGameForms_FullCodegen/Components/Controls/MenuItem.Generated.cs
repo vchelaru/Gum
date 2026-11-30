@@ -91,11 +91,18 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public MenuItem() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public MenuItem() : this(SuspendLayoutForBuild())
+    {
+    }
+    private MenuItem(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();

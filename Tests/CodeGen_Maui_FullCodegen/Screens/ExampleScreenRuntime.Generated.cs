@@ -19,14 +19,21 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
     public TextRuntime TextInstance4 { get; protected set; }
     public EmptyComponentRuntime EmptyComponentInstance { get; protected set; }
 
-    public ExampleScreenRuntime(bool fullInstantiation = true)
+    private static bool SuspendLayoutForBuild()
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public ExampleScreenRuntime(bool fullInstantiation = true) : this(fullInstantiation, SuspendLayoutForBuild())
+    {
+    }
+    private ExampleScreenRuntime(bool fullInstantiation, bool wasSuspended)
     {
         if(fullInstantiation)
         {
         }
 
-        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
-        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
         try
         {
             var elementSave = GetGumElementSave();

@@ -180,11 +180,18 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public RadioButton() : base(new ContainerRuntime())
+    private static bool SuspendLayoutForBuild()
     {
-
         var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
         global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        return wasSuspended;
+    }
+    public RadioButton() : this(SuspendLayoutForBuild())
+    {
+    }
+    private RadioButton(bool wasSuspended) : base(new ContainerRuntime())
+    {
+
         try
         {
             var elementSave = GetGumElementSave();
