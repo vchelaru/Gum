@@ -18,4 +18,14 @@
   <PropertyGroup>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
   </PropertyGroup>
+  <!-- The SDK turns Optimize on only for a configuration named Release, so Release_No_Diagnostics
+       compiled as debug code (#8640). Set it here for every project that defines the configuration,
+       and fail the build if a csproj turns it back off. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release_No_Diagnostics'">
+    <Optimize Condition="'$(Optimize)' == ''">true</Optimize>
+  </PropertyGroup>
+  <Target Name="GumRequireOptimizedNoDiagnostics" BeforeTargets="CoreCompile"
+          Condition="'$(Configuration)' == 'Release_No_Diagnostics' and '$(Optimize)' != 'true'">
+    <Error Text="$(MSBuildProjectName) builds Release_No_Diagnostics without optimizations; Optimize must be true for that configuration." />
+  </Target>
 </Project>
