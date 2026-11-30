@@ -2204,7 +2204,7 @@ public class CodeGenerator
     {
         var instance = context.Instance!;
 
-        var baseElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance.BaseType);
+        var baseElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance);
 
         ///////////////////////Early Out//////////////////////////////
         if(baseElement == null)
@@ -3699,7 +3699,7 @@ public class CodeGenerator
 
             if (!isVariableOwnerSkiaGumCanvasView && context.Instance.BaseType != null)
             {
-                var element = ObjectFinder.Self.GetElementSave(context.Instance.BaseType);
+                var element = ObjectFinder.Self.GetElementSave(context.Instance);
                 return element != null && IsElementSkiaGumCanvasView(element);
             }
         }
@@ -3744,7 +3744,7 @@ public class CodeGenerator
         var instance = context.Instance;
 
         ////////////////////////Early Out////////////////////////////
-        if(instance != null && ObjectFinder.Self.GetElementSave(instance.BaseType) == null)
+        if(instance != null && ObjectFinder.Self.GetElementSave(instance) == null)
         {
             return;
         }
@@ -4336,6 +4336,11 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "{");
                 stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateFontRecursive();");
                 stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateLayout();");
+                // References reading AbsoluteWidth and the like read zero while layout was suspended (#8635).
+                if (context.ResolvedSyntaxVersion >= LiveLayoutReferencesMinimumSyntaxVersion)
+                {
+                    stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ReevaluateLiveLayoutReferences();");
+                }
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
@@ -5340,6 +5345,9 @@ public class CodeGenerator
     // in place of the assignment, so the value is not dropped without a trace.
     private const int BlendSubtractMinimumSyntaxVersion = 8;
 
+    // #8635: GraphicalUiElement.ReevaluateLiveLayoutReferences is public from runtime syntax version 9 on.
+    private const int LiveLayoutReferencesMinimumSyntaxVersion = 9;
+
     private static string? GetUnsupportedValueComment(VariableSave variable, CodeGenerationContext context)
     {
         // Keyed on the value, not the name: an exposed variable carries it under its own name.
@@ -5796,7 +5804,7 @@ public class CodeGenerator
             bool isPolygon = false;
             if (instance != null)
             {
-                var instanceType = ObjectFinder.Self.GetElementSave(instance.BaseType);
+                var instanceType = ObjectFinder.Self.GetElementSave(instance);
                 isPolygon = (instanceType is StandardElementSave && instanceType.Name == "Polygon") ||
                     (instanceType != null && ObjectFinder.Self.GetBaseElements(instanceType).Any(item => item is StandardElementSave && item.Name == "Polygon"));
 
@@ -6122,7 +6130,7 @@ public class CodeGenerator
                 // Glue has base types like Container for all components, and that's not what we want.
                 // Actually we should go one above the inheritance:
 
-                var instanceElement = ObjectFinder.Self.GetElementSave(parentInstance.BaseType);
+                var instanceElement = ObjectFinder.Self.GetElementSave(parentInstance);
 
                 if (instanceElement != null)
                 {
@@ -6890,7 +6898,7 @@ public class CodeGenerator
 
     private VariableSave[] GetVariablesForValueAssignmentCode(InstanceSave instance, ElementSave currentElement, OutputLibrary outputLibrary)
     {
-        var baseElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance.BaseType);
+        var baseElement = Gum.Managers.ObjectFinder.Self.GetElementSave(instance);
         if (baseElement == null)
         {
             // this could happen if the project references an object that has a missing type. Tolerate it, return an empty l ist

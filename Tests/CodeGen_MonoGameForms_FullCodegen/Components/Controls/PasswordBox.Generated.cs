@@ -137,6 +137,7 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

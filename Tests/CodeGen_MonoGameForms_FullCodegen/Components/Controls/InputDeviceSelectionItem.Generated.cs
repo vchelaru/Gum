@@ -118,6 +118,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

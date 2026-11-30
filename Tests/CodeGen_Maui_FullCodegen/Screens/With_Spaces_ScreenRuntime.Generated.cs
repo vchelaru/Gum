@@ -55,6 +55,7 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         {
             this.UpdateFontRecursive();
             this.UpdateLayout();
+            this.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

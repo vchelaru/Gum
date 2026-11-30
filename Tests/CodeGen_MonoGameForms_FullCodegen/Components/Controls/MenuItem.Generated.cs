@@ -138,6 +138,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

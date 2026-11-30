@@ -19,7 +19,7 @@ public class ElementDuplicateRestrictions : IElementDuplicateRestrictions
     {
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is { } instanceType &&
+            if (ObjectFinder.Self.GetElementSave(instance) is { } instanceType &&
                 _projectRestrictions.IsInstanceTypeBlocked(instanceType))
             {
                 return $"The project does not support {instance.BaseType} objects, so {element.Name} cannot be duplicated";

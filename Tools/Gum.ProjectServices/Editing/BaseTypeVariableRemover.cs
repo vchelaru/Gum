@@ -70,7 +70,7 @@ public class BaseTypeVariableRemover : IBaseTypeVariableRemover
     public IReadOnlyList<RemovedVariable> PruneInstance(ElementSave container, InstanceSave instance)
     {
         // A type the project does not have says nothing about what the instance can hold.
-        if (ObjectFinder.Self.GetElementSave(instance.BaseType) is not { } typeElement)
+        if (ObjectFinder.Self.GetElementSave(instance) is not { } typeElement)
         {
             return new List<RemovedVariable>();
         }

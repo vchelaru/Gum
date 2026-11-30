@@ -456,13 +456,14 @@ public class ObjectFinder : IObjectFinder
     }
 
     /// <summary>
-    /// Returns the ElementSave (Screen, Component, or Standard Element) for the argument instance
+    /// Returns the Component or Standard Element the argument instance is made from. Screens are skipped
+    /// because an instance can never be a Screen, so a Screen sharing the name does not hide the Component.
     /// </summary>
     /// <param name="instance">The instance to find the matching element for</param>
     /// <returns>The matching ElementSave, or null if none is found</returns>
     public ElementSave? GetElementSave(InstanceSave instance)
     {
-        return GetElementSave(instance.BaseType);
+        return (ElementSave?)GetComponent(instance.BaseType) ?? GetStandardElement(instance.BaseType);
     }
 
     /// <summary>
@@ -567,7 +568,7 @@ public class ObjectFinder : IObjectFinder
         {
             foreach (InstanceSave instanceSave in screen.Instances)
             {
-                ElementSave? elementForInstance = this.GetElementSave(instanceSave.BaseType);
+                ElementSave? elementForInstance = this.GetElementSave(instanceSave);
 
                 if (elementForInstance != null && elementForInstance.IsOfType(elementSave.Name))
                 {
@@ -593,7 +594,7 @@ public class ObjectFinder : IObjectFinder
         {
             foreach (InstanceSave instanceSave in component.Instances)
             {
-                ElementSave? elementForInstance = this.GetElementSave(instanceSave.BaseType);
+                ElementSave? elementForInstance = this.GetElementSave(instanceSave);
                 
                 if (elementForInstance != null && elementForInstance.IsOfType(elementSave.Name))
                 {
@@ -1457,7 +1458,7 @@ public class ObjectFinder : IObjectFinder
     public VariableSave? GetRootVariable(string name, InstanceSave instance, ElementSave? editingElement)
     {
         // This could be referencing an invalid type
-        var instanceElement = GetElementSave(instance.BaseType);
+        var instanceElement = GetElementSave(instance);
         var afterDot = name.Substring(name.IndexOf('.') + 1);
         if(instanceElement == null)
         {
@@ -1600,7 +1601,7 @@ public class ObjectFinder : IObjectFinder
     public VariableListSave? GetRootVariableList(string name, InstanceSave instance)
     {
         // This could be referencing an invalid type
-        var instanceElement = GetElementSave(instance.BaseType);
+        var instanceElement = GetElementSave(instance);
         var afterDot = name.Substring(name.IndexOf('.') + 1);
         if (instanceElement == null)
         {
@@ -1849,7 +1850,7 @@ public static class InstanceExtensionMethods
         }
         else
         {
-            return ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+            return ObjectFinder.Self.GetElementSave(instanceSave);
         }
     }
 

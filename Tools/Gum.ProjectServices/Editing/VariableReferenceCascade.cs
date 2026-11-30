@@ -230,7 +230,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         ElementSave? instanceElement = null;
         if (instance != null)
         {
-            instanceElement = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            instanceElement = ObjectFinder.Self.GetElementSave(instance);
         }
         if (instance != null && instanceElement != null)
         {

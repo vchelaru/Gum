@@ -1871,7 +1871,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
                 _guiCommands.PrintOutput($"The tree could not find {instance.Name} among the instances of {elementSave.Name}; it is left where it is.");
             }
 
-            var element = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            var element = ObjectFinder.Self.GetElementSave(instance);
 
             int desiredImageIndex = _treeNodeImageLogic.GetInstanceRefreshImageIndex(instance, element);
 
@@ -1925,7 +1925,7 @@ public partial class ElementTreeViewManager : IRecipient<ThemeChangedMessage>, I
     {
         ITreeNodeMutable treeNode = new GumTreeNode();
 
-        bool validBaseType = ObjectFinder.Self.GetElementSave(instance.BaseType) != null;
+        bool validBaseType = ObjectFinder.Self.GetElementSave(instance) != null;
 
         treeNode.ImageIndex = _treeNodeImageLogic.GetInstanceCreateImageIndex(instance, validBaseType, tolerateMissingTypes);
 

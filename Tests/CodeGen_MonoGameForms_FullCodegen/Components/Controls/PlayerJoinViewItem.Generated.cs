@@ -220,6 +220,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

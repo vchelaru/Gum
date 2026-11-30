@@ -78,6 +78,7 @@ partial class StackPanel : global::Gum.Forms.Controls.StackPanel
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

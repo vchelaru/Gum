@@ -219,6 +219,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         {
             this.Visual.UpdateFontRecursive();
             this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
         }
         CustomInitialize();
     }

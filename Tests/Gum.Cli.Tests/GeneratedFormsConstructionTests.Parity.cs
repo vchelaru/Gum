@@ -142,6 +142,91 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
+    // #8635. The by-name build must not reuse the generated class: legacy runtime codegen registers it for
+    // the element name and its constructor builds the whole element, so BuildElement then skips
+    // SetGraphicalUiElement and the comparison would check generated code against itself.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RowReadingALaidOutValue_ReadsItAfterTheFinalLayout(OutputLibrary outputLibrary)
+    {
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                AddParityCard(project);
+                ComponentSave card = project.Components.Single(item => item.Name == ParityCardName);
+                card.Instances.Add(new InstanceSave { Name = "Mirror", BaseType = "Container", ParentContainer = card });
+                ((VariableListSave<string>)card.DefaultState!.VariableLists.Single(item => item.Name == "VariableReferences"))
+                    .Value.Add("Mirror.Width = Source.AbsoluteWidth");
+            });
+            LoadProjectForFindByName();
+            GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
+            GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, ParityCardName);
+
+            Child(byName, "Mirror").Width.ShouldBe(40f);
+            Child(fullyInCode, "Mirror").Width.ShouldBe(Child(byName, "Mirror").Width);
+        });
+    }
+
+    // #8635: an inner generated constructor runs while the outer one has layout suspended, so it never
+    // re-evaluates its own laid-out rows; the outer call has to reach them through ContainedElements.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_NestedComponentRowReadingALaidOutValue_ReadsItAfterTheOuterFinalLayout(OutputLibrary outputLibrary)
+    {
+        WithGumExpressions(() =>
+        {
+            Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+            {
+                ComponentSave inner = AddComponent(project, "Elements/LiveInner", "Container", ("Source", "Container"));
+                inner.Instances.Add(new InstanceSave { Name = "Mirror", BaseType = "Container", ParentContainer = inner });
+                SetValue(inner, "Source.Width", "float", 40f);
+                VariableListSave<string> rows = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+                rows.Value.Add("Mirror.Width = Source.AbsoluteWidth");
+                inner.DefaultState!.VariableLists.Add(rows);
+                AddComponent(project, "Elements/LiveOuter", "Container", ("Nested", "Elements/LiveInner"));
+            });
+            LoadProjectForFindByName();
+            string outerType = outputLibrary == OutputLibrary.GumForms ? "LiveOuter" : "LiveOuterRuntime";
+            GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, outerType));
+            GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, "Elements/LiveOuter");
+
+            Child(Child(byName, "Nested"), "Mirror").Width.ShouldBe(40f);
+            Child(Child(fullyInCode, "Nested"), "Mirror").Width.ShouldBe(Child(Child(byName, "Nested"), "Mirror").Width);
+        });
+    }
+
+    // Only Gum.Expressions resolves a row reading AbsoluteWidth.
+    private static void WithGumExpressions(Action test)
+    {
+        var previousEvaluator = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression;
+        var previousAllBranches = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches;
+        try
+        {
+            global::Gum.Expressions.GumExpressionService.Initialize();
+            test();
+        }
+        finally
+        {
+            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression = previousEvaluator;
+            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches = previousAllBranches;
+        }
+    }
+
+    // A by-name build through SetGraphicalUiElement, with no generated class standing in for any element.
+    private static GraphicalUiElement BuildByNameWithoutGeneratedClasses(Assembly generated, string elementName)
+    {
+        global::GumRuntime.ElementSaveExtensions.UnregisterGueInstantiationTypes(type => type.Assembly == generated);
+        GraphicalUiElement byName = BuildByReference(elementName);
+        foreach (GraphicalUiElement visual in new[] { byName }.Concat(byName.ContainedElements))
+        {
+            visual.GetType().Assembly.ShouldNotBe(generated, visual.Name);
+        }
+        return byName;
+    }
+
     private const string ParityHostName = "Elements/ParityHost";
 
     // A component derived from another generated component, holding a nested component whose instance

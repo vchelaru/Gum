@@ -166,7 +166,7 @@ internal sealed class StateApplyOrder
             InstanceElementLookups++;
             _runSourceObject = sourceObject;
             InstanceSave? instance = container.GetInstance(sourceObject);
-            _runElement = instance == null ? null : ObjectFinder.Self.GetElementSave(instance.BaseType);
+            _runElement = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
             _runElementExposesVariables = _runElement != null && ExposesVariables(_runElement);
             _runNullNamedCategoryFound = null;
         }
