@@ -125,6 +125,8 @@ public class NineSliceVertexBatchGpuTests : IDisposable
             surface.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0);
             pixels = bitmap.Bytes;
             root.RemoveFromManagers();
+            // Free render-target surfaces while the GL context is current; the finalizer thread has none.
+            managers.ReleaseRenderTargets();
         });
         return (pixels, drawCalls);
     }
@@ -370,6 +372,25 @@ public class NineSliceVertexBatchGpuTests : IDisposable
         overFirst.ShouldBe(SKColors.Blue);
         underSecond.Blue.ShouldBeGreaterThan((byte)0);
         underSecond.Green.ShouldBeGreaterThan((byte)0);
+    }
+
+    // A GPU surface left to the finalizer is freed on the finalizer thread, where no GL context is current, while a
+    // later test draws on the shared context.
+    [Fact]
+    public void Render_RenderTargetScene_ReleasesItsSurfaceBeforeTheContextIsLeft()
+    {
+        SystemManagers? usedManagers = null;
+        ContainerRuntime? target = null;
+        Render((root, managers) =>
+        {
+            usedManagers = managers;
+            target = Container(40, 40, 100, 100);
+            target.IsRenderTarget = true;
+            target.AddChild(Frame(_textureA, 0, 0, 60, 60));
+            root.AddChild(target);
+        }, batch: true, beforeFrame: null, frames: 1, batchTexts: true);
+
+        usedManagers!.Renderer.TryGetRenderTargetSurfaceFor((RenderingLibrary.Graphics.IRenderableIpso)target!.RenderableComponent!).ShouldBeNull();
     }
 
     [Fact]

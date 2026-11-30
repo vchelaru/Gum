@@ -308,6 +308,9 @@ for why the parent, not the toggled element, is the source of truth.
 | `childrenUpdateDepth` | Unbounded recursion | `UpdateChildren` decrements per level |
 | `alreadyUpdated` set | Re-updating children measured in pre-pass | `UpdateChildren` |
 | `LayOutChild` repeat-visit skip | 2^depth layouts for nested content-sized stacks | `UpdateChildren` (`ChildUpdates.cs`) |
+| Cached "has a Ratio child" | Walking every sibling on each size set in a Regular parent | `GetIfAnyChildIsRatioSized` (`Stacking.cs`) |
+
+The Ratio-child answer is cached on the `GraphicalUiElementCollection` and is valid only while its items are unchanged and `s_ratioUnitsVersion` is too. Every write to that collection's items must call `InvalidateRatioItemCache`, and every write to `mWidthUnit`/`mHeightUnit` must go through `NoteUnitsChange`; `RatioChildCacheTests` fails when one of them is missing.
 
 ### Diagnostic Counters
 

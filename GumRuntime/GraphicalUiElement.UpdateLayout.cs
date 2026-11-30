@@ -211,6 +211,24 @@ public partial class GraphicalUiElement
     /// its children's visits.</param>
     private void UpdateLayoutWithinSession(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY, bool gateClimbOnSizeChange, bool mayBeLaidOutAgain)
     {
+        #region Early Out - Suspended or invisible
+
+        // The two skips that do not depend on the parent come before updateParent, whose Ratio check walks every
+        // sibling (#8616). MakeDirty records the requested update type, not its result, so the order does not
+        // change what runs on resume or show.
+        if (mIsLayoutSuspended || IsAllLayoutSuspended ||
+            (!AreUpdatesAppliedWhenInvisible &&
+                // If this is a render target, we still want to do updates when it is invisible because
+                // it may be used by something else:
+                !this.IsRenderTarget &&
+                // Rows added to this hidden element, or a resize of them, climb here and stop; the record is what
+                // relays them out after this and its parent are shown (#6307).
+                Visible == false && Parent != null && Parent.IsHiddenWithinRenderTarget()))
+        {
+            MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY);
+            return;
+        }
+
         var updateParent =
             ((parentUpdateType & ParentUpdateType.All) == ParentUpdateType.All) ||
             ((parentUpdateType & ParentUpdateType.IfParentStacks) == ParentUpdateType.IfParentStacks && GetIfParentStacks()) ||
@@ -219,36 +237,12 @@ public partial class GraphicalUiElement
             ((parentUpdateType & ParentUpdateType.IfParentHasRatioSizedChildren) == ParentUpdateType.IfParentHasRatioSizedChildren && GetIfParentHasRatioChildren())
             ;
 
-        #region Early Out - Suspended or invisible
-
-        var asIVisible = this as IVisible;
-
-        var isSuspended = mIsLayoutSuspended || IsAllLayoutSuspended;
-        if (!isSuspended)
-        {
-            isSuspended = !updateParent && !AreUpdatesAppliedWhenInvisible &&
-                (mContainedObjectAsIVisible != null && this.IsHiddenWithinRenderTarget());
-        }
-
-        if (isSuspended)
+        // A hidden element still lays out when its parent depends on it, so this skip needs updateParent.
+        if (!updateParent && !AreUpdatesAppliedWhenInvisible &&
+            mContainedObjectAsIVisible != null && this.IsHiddenWithinRenderTarget())
         {
             MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY);
             return;
-        }
-
-        if (!AreUpdatesAppliedWhenInvisible &&
-            // If this is a render target, we still want to do updates when it is invisible because
-            // it may be used by something else:
-            !this.IsRenderTarget)
-        {
-            if (Visible == false && Parent != null && Parent.IsHiddenWithinRenderTarget())
-            {
-                // Skipped like the suspended case above, so what was asked has to be remembered for when this
-                // is shown. Rows added to this element, or a resize of them, climb here and stop; without the
-                // record nothing relays them out after this and its parent are shown (#6307).
-                MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY);
-                return;
-            }
         }
 
         #endregion
