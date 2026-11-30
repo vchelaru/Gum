@@ -31,6 +31,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\ShimRetention.cs" Link="Shared\ShimRetention.cs" />
     <Compile Include="..\Shared\TypedSetterSweep.cs" Link="Shared\TypedSetterSweep.cs" />
+    <Compile Include="..\Shared\StandardDefaultDeltaEquivalence.cs" Link="Shared\StandardDefaultDeltaEquivalence.cs" />
   </ItemGroup>
 
 </Project>

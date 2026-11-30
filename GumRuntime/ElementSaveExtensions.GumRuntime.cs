@@ -2907,6 +2907,7 @@ namespace GumRuntime
                 if (IsChangeToProbes(variable, probes, isText))
                 {
                     delta.Variables.Add(variable);
+                    ApplyToProbes(variable, probes, isText);
                 }
                 else
                 {
@@ -2992,7 +2993,93 @@ namespace GumRuntime
                     return true;
                 }
             }
+            // The getter matching is not enough: a setter can also write the renderable something other than what
+            // the constructor left there (raylib's CircleRuntime.Blend stores Normal but sets the LineCircle's Blend
+            // to null). So the variable is set on each probe, and it is dropped only if nothing readable changed.
+            foreach (GraphicalUiElement probe in probes)
+            {
+                try
+                {
+                    Dictionary<string, object?> before = SnapshotProbe(probe);
+                    probe.SetProperty(name, variable.Value);
+                    Dictionary<string, object?> after = SnapshotProbe(probe);
+                    foreach (KeyValuePair<string, object?> pair in before)
+                    {
+                        if (!after.TryGetValue(pair.Key, out object? value) || !Equals(pair.Value, value))
+                        {
+                            return true;
+                        }
+                    }
+                }
+                catch
+                {
+                    return true;
+                }
+            }
             return false;
+        }
+
+        // A kept variable is set on the probes too, so each later variable is judged against what the real build
+        // holds at that point. Variables whose setters load files or translate are left off the probes.
+        private static void ApplyToProbes(VariableSave variable, List<GraphicalUiElement> probes, bool isText)
+        {
+            if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName) ||
+                IsAlwaysApplied(isText ? "Text" : null, variable.Name))
+            {
+                return;
+            }
+            foreach (GraphicalUiElement probe in probes)
+            {
+                try
+                {
+                    probe.SetProperty(variable.Name, variable.Value);
+                }
+                catch
+                {
+                    // The probe only guides later variables; a setter that throws here throws in the real build too.
+                }
+            }
+        }
+
+        // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
+        private static Dictionary<string, object?> SnapshotProbe(GraphicalUiElement probe)
+        {
+            var values = new Dictionary<string, object?>();
+            AddToSnapshot(probe, "", values);
+            if (probe.RenderableComponent is IRenderableIpso renderable)
+            {
+                AddToSnapshot(renderable, "R.", values);
+                int i = 0;
+                foreach (IRenderableIpso child in renderable.Children)
+                {
+                    AddToSnapshot(child, $"R.C{i++}.", values);
+                }
+            }
+            return values;
+        }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2075",
+            Justification = "Reads properties of standard runtimes and their renderables; a trimmed property is one nothing reads, so it cannot show a difference.")]
+        private static void AddToSnapshot(object target, string prefix, Dictionary<string, object?> values)
+        {
+            foreach (System.Reflection.PropertyInfo property in target.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                Type type = property.PropertyType;
+                if (!property.CanRead || property.GetIndexParameters().Length > 0 || !(type.IsValueType || type == typeof(string)))
+                {
+                    continue;
+                }
+                object? value;
+                try
+                {
+                    value = property.GetValue(target);
+                }
+                catch
+                {
+                    value = "throws";
+                }
+                values[prefix + property.Name] = value;
+            }
         }
 
         [UnconditionalSuppressMessage("Trimming", "IL2070",
