@@ -123,6 +123,47 @@ public class BuiltStatesAndCategoriesTests : BaseTestClass
     }
 
     [Fact]
+    public void Build_SameElementOnSeveralThreadsAtOnce_ShouldNotThrow()
+    {
+        const int threadCount = 4;
+        var elements = new ComponentSave[100];
+        for (int i = 0; i < elements.Length; i++)
+        {
+            elements[i] = Component("Concurrent" + i);
+        }
+        using var barrier = new System.Threading.Barrier(threadCount);
+        var failures = new System.Collections.Concurrent.ConcurrentBag<System.Exception>();
+
+        var threads = new System.Threading.Thread[threadCount];
+        for (int t = 0; t < threadCount; t++)
+        {
+            threads[t] = new System.Threading.Thread(() =>
+            {
+                foreach (ComponentSave element in elements)
+                {
+                    barrier.SignalAndWait();
+                    try
+                    {
+                        var visual = new GraphicalUiElement();
+                        visual.AddStatesAndCategoriesRecursivelyToGue(element);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        failures.Add(exception);
+                    }
+                }
+            });
+            threads[t].Start();
+        }
+        foreach (System.Threading.Thread thread in threads)
+        {
+            thread.Join(System.TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        }
+
+        failures.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Clone_BuiltVisual_ShouldNotShareStateChangesWithTheSource()
     {
         ComponentSave element = Component("Cloned");

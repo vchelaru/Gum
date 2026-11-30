@@ -654,8 +654,8 @@ namespace GumRuntime
                     return cached;
                 }
                 var snapshot = new StatesAndCategoriesSnapshot(elementSave);
-                Cache.Remove(elementSave);
-                Cache.Add(elementSave, snapshot);
+                // Atomic, so two threads building the same element both succeed; the last one's set is kept.
+                Cache.AddOrUpdate(elementSave, snapshot);
                 return snapshot;
             }
 

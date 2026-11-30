@@ -9,6 +9,23 @@ namespace MonoGameGum.Tests.Runtimes;
 // ParentChanged, so the event's args are allocated only when something subscribes (#8615).
 public class ParentChangedBindingTests : BaseTestClass
 {
+    // The constructor parents before its per-instance wiring runs; that parenting inherits the context
+    // like any other.
+    [Fact]
+    public void Constructor_WithContainingElement_ShouldFollowItsContext()
+    {
+        var context = new object();
+        var laterContext = new object();
+        var parent = new ContainerRuntime { BindingContext = context };
+
+        var child = new GraphicalUiElement(new global::RenderingLibrary.Graphics.InvisibleRenderable(), parent);
+        child.BindingContext.ShouldBeSameAs(context);
+        parent.BindingContext = laterContext;
+
+        child.Parent.ShouldBeSameAs(parent);
+        child.BindingContext.ShouldBeSameAs(laterContext);
+    }
+
     [Fact]
     public void Parent_Reparented_ShouldFollowTheNewParentsContextBeforeParentChangedSubscribersRun()
     {
