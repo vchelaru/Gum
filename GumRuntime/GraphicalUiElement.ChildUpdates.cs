@@ -213,17 +213,17 @@ public partial class GraphicalUiElement
     /// element is laid out once and visits each child once, where recording only costs.</param>
     private void UpdateChildren(int childrenUpdateDepth, ChildType childrenUpdateType, bool skipIgnoreByParentSize, bool trackChildVisits, HashSet<GraphicalUiElement>? alreadyUpdated = null, HashSet<GraphicalUiElement>? newlyUpdated = null)
     {
+        bool isEveryChildTypePass = childrenUpdateType == ChildType.All || childrenUpdateType == ChildType.BothAbsoluteAndRelative;
+
         bool CanDoFullUpdate(ChildType thisChildUpdateType, GraphicalUiElement childGue)
         {
-
             if (skipIgnoreByParentSize && childGue.IgnoredByParentSize)
             {
                 return false;
             }
 
             return
-                childrenUpdateType == ChildType.All ||
-                childrenUpdateType == ChildType.BothAbsoluteAndRelative ||
+                isEveryChildTypePass ||
                 (childrenUpdateType == ChildType.Absolute && thisChildUpdateType == ChildType.Absolute) ||
                 (childrenUpdateType == ChildType.Relative && (thisChildUpdateType == ChildType.Relative || thisChildUpdateType == ChildType.BothAbsoluteAndRelative)) ||
                 (childrenUpdateType == ChildType.StackedWrapped && thisChildUpdateType == ChildType.StackedWrapped);
@@ -427,9 +427,10 @@ public partial class GraphicalUiElement
 
             void UpdateChild(GraphicalUiElement child, bool flagAsUpdated)
             {
-                var childLayoutType = child.GetChildLayoutType(this);
-                var canDoFullUpdate =
-                    CanDoFullUpdate(childLayoutType, child);
+                // A pass over every child type takes any child, so the child's type is worked out only for a filtered pass.
+                var canDoFullUpdate = isEveryChildTypePass
+                    ? !(skipIgnoreByParentSize && child.IgnoredByParentSize)
+                    : CanDoFullUpdate(child.GetChildLayoutType(this), child);
 
 
                 if (canDoFullUpdate)
