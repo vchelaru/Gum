@@ -6757,7 +6757,7 @@ public class CodeGenerator
             // If the element type is of type standard element, we can't assign states because there is no codegen for it that has
             // the state enums. Instead, we have to do it through the SetState method:
 
-            //var isInstanceStandardElement = ObjectFinder.Self.GetElementSave(instance) is StandardElementSave;
+            //var isInstanceStandardElement = ObjectFinder.Self.GetElementSave(instance.BaseType) is StandardElementSave;
 
             if (isVariableDefinedByStandardElement)
             {
@@ -7316,7 +7316,7 @@ public class CodeGenerator
                     }
                     //else if(!string.IsNullOrEmpty(instance.BaseType))
                     //{
-                    //    var instanceBase = ObjectFinder.Self.GetElementSave(instance);
+                    //    var instanceBase = ObjectFinder.Self.GetElementSave(instance.BaseType);
 
                     //    var isComponent = instanceBase is ComponentSave;
 
