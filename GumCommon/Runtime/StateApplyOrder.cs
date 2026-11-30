@@ -20,7 +20,10 @@ internal sealed class StateApplyOrder
     public readonly List<VariableSave> Ordered;
     private readonly List<VariableSave> _plain;
     private readonly List<int> _parentKeys;
-    private readonly HashSet<VariableSave> _seen;
+    // A 1024-bit filter over the variables already ordered, keyed by identity hash. A clear bit proves the
+    // variable is new; a set bit is confirmed by scanning the lists. Cheaper than a HashSet for a state's
+    // 25-65 variables, where a repeated variable object is rare.
+    private readonly ulong[] _seenBits;
 
     // The instance whose variables were last classified. A state lists an instance's variables together, so each
     // run of them looks the instance and its element up once. Reset on every Fill.
@@ -42,7 +45,7 @@ internal sealed class StateApplyOrder
         Ordered = new List<VariableSave>();
         _plain = new List<VariableSave>();
         _parentKeys = new List<int>();
-        _seen = new HashSet<VariableSave>();
+        _seenBits = new ulong[16];
     }
 
     public static StateApplyOrder Rent()
@@ -61,7 +64,6 @@ internal sealed class StateApplyOrder
         order.Ordered.Clear();
         order._plain.Clear();
         order._parentKeys.Clear();
-        order._seen.Clear();
         order.ResetRun();
         _depth--;
     }
@@ -74,33 +76,38 @@ internal sealed class StateApplyOrder
     public void Fill(StateSave state, ElementSave? owner)
     {
         ResetRun();
+        System.Array.Clear(_seenBits, 0, _seenBits.Length);
         List<VariableSave> variables = state.Variables;
+        // Even though state-setting variables on the parent are allowed, states on the contained
+        // objects are set too; both go before the plain variables.
+        ElementSave? container = state.ParentContainer;
 
+        // One pass: Ordered holds the Parent variables (sorted) followed by the state variables; the plain
+        // variables collect in _plain and are appended at the end.
+        int parentCount = 0;
         for (int i = 0; i < variables.Count; i++)
         {
             VariableSave variable = variables[i];
-            if (variable.SetsValue && variable.GetRootName() == "Parent")
+            if (!variable.SetsValue)
+            {
+                continue;
+            }
+            if (variable.GetRootName() == "Parent")
             {
                 // Insertion sort keeps equal keys in list order. Each key is an O(instances) scan, so it is
                 // computed once and kept beside its variable.
                 int key = GetOrderedIndexForParentVariable(variable, owner);
-                int insertAt = Ordered.Count;
+                int insertAt = parentCount;
                 while (insertAt > 0 && _parentKeys[insertAt - 1] > key)
                 {
                     insertAt--;
                 }
                 Ordered.Insert(insertAt, variable);
                 _parentKeys.Insert(insertAt, key);
+                parentCount++;
+                continue;
             }
-        }
-
-        // Even though state-setting variables on the parent are allowed, states on the contained
-        // objects are set too; both go before the plain variables.
-        ElementSave? container = state.ParentContainer;
-        for (int i = 0; i < variables.Count; i++)
-        {
-            VariableSave variable = variables[i];
-            if (!variable.SetsValue || variable.GetRootName() == "Parent" || !_seen.Add(variable))
+            if (!AddSeen(variable, parentCount))
             {
                 continue;
             }
@@ -114,10 +121,35 @@ internal sealed class StateApplyOrder
             }
         }
 
+        Ordered.AddRange(_plain);
+    }
+
+    // False when variable is already in Ordered (past the Parent variables) or _plain.
+    private bool AddSeen(VariableSave variable, int parentCount)
+    {
+        int hash = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(variable);
+        ulong bit = 1UL << (hash & 63);
+        ref ulong word = ref _seenBits[(hash >> 6) & 15];
+        if ((word & bit) == 0)
+        {
+            word |= bit;
+            return true;
+        }
+        for (int i = parentCount; i < Ordered.Count; i++)
+        {
+            if (ReferenceEquals(Ordered[i], variable))
+            {
+                return false;
+            }
+        }
         for (int i = 0; i < _plain.Count; i++)
         {
-            Ordered.Add(_plain[i]);
+            if (ReferenceEquals(_plain[i], variable))
+            {
+                return false;
+            }
         }
+        return true;
     }
 
     // Same answer as variable.IsState(container), with the instance and its element looked up once per run.
@@ -126,7 +158,8 @@ internal sealed class StateApplyOrder
         string? sourceObject = variable.SourceObject;
         if (string.IsNullOrEmpty(sourceObject))
         {
-            return variable.IsState(container);
+            // IsState's own early out, without its out parameters and checks.
+            return VariableSaveExtensionMethods.EndsWithState(variable.GetRootName()) && variable.IsState(container);
         }
         if (sourceObject != _runSourceObject)
         {
