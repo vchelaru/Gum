@@ -71,6 +71,53 @@ public class ReferenceAddedAfterBuildTests : BaseTestClass
         target.Width.ShouldBe(10f);
     }
 
+    [Fact]
+    public void RowAddedByElementReplacement_TextSetByCode_TargetFollows()
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(useExpressions: false);
+        ComponentSave component = NewTextPanel(project);
+        GraphicalUiElement panel = component.ToGraphicalUiElement();
+        TextRuntime source = (TextRuntime)panel.GetGraphicalUiElementByName("Source")!;
+        TextRuntime target = (TextRuntime)panel.GetGraphicalUiElementByName("Target")!;
+        source.Text = "first";
+
+        // Hot reload hands the visual a new element of the same name.
+        ComponentSave reloaded = NewTextPanel(project);
+        AddRow(reloaded, "Text = Source.Text");
+        panel.ElementSave = reloaded;
+        source.Text = "second";
+
+        target.Text.ShouldBe("second");
+    }
+
+    [Fact]
+    public void RowAddedThenApplyAllVariableReferences_TextSetByCode_TargetFollows()
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(useExpressions: false);
+        ComponentSave component = NewTextPanel(project);
+        GraphicalUiElement panel = component.ToGraphicalUiElement();
+        TextRuntime source = (TextRuntime)panel.GetGraphicalUiElementByName("Source")!;
+        TextRuntime target = (TextRuntime)panel.GetGraphicalUiElementByName("Target")!;
+        source.Text = "first";
+
+        AddRow(component, "Text = Source.Text");
+        project.ApplyAllVariableReferences();
+        source.Text = "second";
+
+        target.Text.ShouldBe("second");
+    }
+
+    private static ComponentSave NewTextPanel(GumProjectSave project)
+    {
+        ComponentSave component = new ComponentSave { Name = "TextPanel", BaseType = "Container" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        component.Instances.Add(new InstanceSave { Name = "Source", BaseType = "Text", ParentContainer = component });
+        component.Instances.Add(new InstanceSave { Name = "Target", BaseType = "Text", ParentContainer = component });
+        project.Components.RemoveAll(item => item.Name == component.Name);
+        project.Components.Add(component);
+        return component;
+    }
+
     // The order a FullyInCode constructor uses: each child fully created and tagged, then the container.
     private static (ContainerRuntime Panel, ContainerRuntime Source, ContainerRuntime Target) BuildLikeGeneratedCode(ComponentSave component)
     {
