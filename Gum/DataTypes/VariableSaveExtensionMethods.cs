@@ -121,9 +121,10 @@ namespace Gum.DataTypes
 
         // Whether a variable named rootName, set on an instance whose element is instanceElement, is a state.
         // scanExposedVariables false skips looking for an exposed variable of that name; pass it only when the
-        // element's default state exposes nothing.
+        // element's default state exposes nothing. nullNamedCategoryFound, when given, is whether the element (or a base)
+        // has a category with a null name; the category outs are then left null for a name not ending in "State".
         internal static bool IsStateOnInstanceElement(string rootName, ElementSave instanceElement, bool scanExposedVariables,
-            out ElementSave? categoryContainer, out StateSaveCategory? category, bool recursive)
+            out ElementSave? categoryContainer, out StateSaveCategory? category, bool recursive, bool? nullNamedCategoryFound = null)
         {
             category = null;
             categoryContainer = null;
@@ -154,19 +155,21 @@ namespace Gum.DataTypes
                 return true;
             }
 
-            // Like a variable on the container itself, only a name ending in "State" can name a category.
-            if (!EndsWithState(rootName))
+            // A name not ending in "State" looks up a category with a null name, which matches only a category whose
+            // Name was set to null. That answer is the same for every such name on the element, so a caller can pass it.
+            bool endsWithState = EndsWithState(rootName);
+            if (!endsWithState && nullNamedCategoryFound != null)
             {
-                return false;
+                return nullNamedCategoryFound.Value;
             }
 
-            category = instanceElement.GetStateSaveCategoryRecursively(rootName.Substring(0, rootName.Length - "State".Length),
-                out IStateContainer? foundCategoryContainer);
+            string? categoryName = endsWithState ? rootName.Substring(0, rootName.Length - "State".Length) : null;
+            category = instanceElement.GetStateSaveCategoryRecursively(categoryName, out IStateContainer? foundCategoryContainer);
             categoryContainer = foundCategoryContainer as ElementSave;
             return category != null;
         }
 
-        private static bool EndsWithState(string variableName) =>
+        internal static bool EndsWithState(string variableName) =>
             variableName.Length >= 5 &&
             variableName[variableName.Length - 1] == 'e' &&
             variableName[variableName.Length - 2] == 't' &&

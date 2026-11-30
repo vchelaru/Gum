@@ -32,7 +32,11 @@ public class ApplyStateInstanceVariableOrderTests : BaseTestClass
         ContainerRuntime child = new() { Name = name, ElementSave = childComponent };
         foreach (StateSaveCategory category in childComponent.Categories)
         {
-            child.AddCategory(category);
+            // A runtime keys categories by name, so a null-named one exists only in the save data.
+            if (category.Name != null)
+            {
+                child.AddCategory(category);
+            }
         }
         child.ElementGueContainingThis = root;
         root.AddChild(child);
@@ -56,6 +60,27 @@ public class ApplyStateInstanceVariableOrderTests : BaseTestClass
         root.ApplyState(state);
 
         child.X.ShouldBe(10);
+    }
+
+    [Fact]
+    public void ApplyState_InstanceElementHasANullNamedCategory_InstanceVariablesApplyInListOrder()
+    {
+        // A null-named category makes every instance variable a state, so the state no longer goes first.
+        ComponentSave look = CreateComponentWithCategory("LookComponent", "Look", "Moved");
+        look.Categories.Add(new StateSaveCategory { Name = null! });
+        ComponentSave outer = new() { Name = "Outer" };
+        ObjectFinder.Self.GumProjectSave = new GumProjectSave();
+        ObjectFinder.Self.GumProjectSave.Components.Add(look);
+        ObjectFinder.Self.GumProjectSave.Components.Add(outer);
+        ContainerRuntime root = new() { ElementSave = outer };
+        ContainerRuntime child = AddChild(root, outer, look, "Child");
+        StateSave state = new() { Name = "Applied", ParentContainer = outer };
+        state.Variables.Add(new VariableSave { Name = "Child.X", Type = "float", Value = 10f, SetsValue = true });
+        state.Variables.Add(new VariableSave { Name = "Child.LookState", Type = "LookState", Value = "Moved", SetsValue = true });
+
+        root.ApplyState(state);
+
+        child.X.ShouldBe(5);
     }
 
     [Fact]

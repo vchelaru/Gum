@@ -96,14 +96,20 @@ public class StateApplyOrderTests : BaseTestClass
     }
 
     [Fact]
-    public void Fill_InstanceElementWithANullNamedCategory_PlainInstanceVariableIsNotAState()
+    public void Fill_InstanceElementWithANullNamedCategory_EveryInstanceVariableIsAState()
     {
-        ComponentSave outer = CreateOuterWithChildren("A");
-        ObjectFinder.Self.GetComponent("ChildComponent")!.Categories.Add(new StateSaveCategory { Name = null! });
-        StateSave state = CreateState(outer, "A.X", "A.LookState");
+        // IsState looks a name not ending in "State" up as a null category name, which a null-named category matches.
+        ComponentSave outer = CreateOuterWithChildren("A", "B");
+        ComponentSave other = new() { Name = "OtherComponent" };
+        other.States.Add(new StateSave { Name = "Default", ParentContainer = other });
+        other.Categories.Add(new StateSaveCategory { Name = null! });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(other);
+        outer.Instances[1].BaseType = "OtherComponent";
+        StateSave state = CreateState(outer, "A.X", "B.X", "B.Y", "A.LookState", "B.Width");
 
         List<string> ordered = Fill(state, outer);
 
-        ordered.ShouldBe(new[] { "A.LookState", "A.X" });
+        // B's variables are states, A's X is not.
+        ordered.ShouldBe(new[] { "B.X", "B.Y", "A.LookState", "B.Width", "A.X" });
     }
 }

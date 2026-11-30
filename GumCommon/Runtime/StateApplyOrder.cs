@@ -27,6 +27,9 @@ internal sealed class StateApplyOrder
     private string? _runSourceObject;
     private ElementSave? _runElement;
     private bool _runElementExposesVariables;
+    // Whether the run's element has a null-named category: the answer for every name not ending in "State".
+    // Looked up on first use.
+    private bool? _runNullNamedCategoryFound;
 
     // ThreadStatic because screens can be built on a loading thread while the game thread changes states.
     [System.ThreadStatic]
@@ -132,10 +135,19 @@ internal sealed class StateApplyOrder
             InstanceSave? instance = container.GetInstance(sourceObject);
             _runElement = instance == null ? null : ObjectFinder.Self.GetElementSave(instance.BaseType);
             _runElementExposesVariables = _runElement != null && ExposesVariables(_runElement);
+            _runNullNamedCategoryFound = null;
         }
-        return _runElement != null &&
-            VariableSaveExtensionMethods.IsStateOnInstanceElement(variable.GetRootName(), _runElement,
-                scanExposedVariables: _runElementExposesVariables, out _, out _, recursive: true);
+        if (_runElement == null)
+        {
+            return false;
+        }
+        string rootName = variable.GetRootName();
+        if (_runNullNamedCategoryFound == null && !VariableSaveExtensionMethods.EndsWithState(rootName))
+        {
+            _runNullNamedCategoryFound = _runElement.GetStateSaveCategoryRecursively((string?)null) != null;
+        }
+        return VariableSaveExtensionMethods.IsStateOnInstanceElement(rootName, _runElement,
+            scanExposedVariables: _runElementExposesVariables, out _, out _, recursive: true, _runNullNamedCategoryFound);
     }
 
     // True when the element's default state exposes any variable, or has no default state (IsStateOnInstanceElement
@@ -163,6 +175,7 @@ internal sealed class StateApplyOrder
         _runSourceObject = null;
         _runElement = null;
         _runElementExposesVariables = false;
+        _runNullNamedCategoryFound = null;
     }
 
     private static int GetOrderedIndexForParentVariable(VariableSave item, ElementSave? owner)

@@ -62,6 +62,14 @@ public class VariableSaveIsStateTests : BaseTestClass
     }
 
     [Fact]
+    public void IsState_InstanceElementHasANullNamedCategory_PlainInstanceVariableIsAState()
+    {
+        _middle.Categories.Add(new StateSaveCategory { Name = null! });
+
+        new VariableSave { Name = "Child.X" }.IsState(_outer).ShouldBeTrue();
+    }
+
+    [Fact]
     public void IsState_InstancePlainOrUnknownVariables_AreNotStates()
     {
         new VariableSave { Name = "Child.X" }.IsState(_outer).ShouldBeFalse();
