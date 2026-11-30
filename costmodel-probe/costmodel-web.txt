@@ -1,0 +1,33 @@
+GameFactory not found.
+Initialize input with 'GameFactory.RegisterGameFactory(new ConcreteGameFactory());'.
+Registering ConcreteGameFactoryStrategy through reflection.
+InputFactory not found.
+Initialize input with 'InputFactory.RegisterInputFactory(new ConcreteInputFactory());'.
+Registering ConcreteInputFactoryStrategy through reflection.
+GraphicsFactory not found.
+Initialize graphics with 'GraphicsFactory.RegisterGraphicsFactory(new ConcreteGraphicsFactory());'.
+Registering Concrete GraphicsFactoryStrategy through reflection.
+[Gum] Attempting to load optional 'Content/Shader.xnb'. If your project does not ship a custom shader, any 404 for this file is expected and benign.
+TitleContainerFactory not found.
+Initialize title with 'TitleContainerFactory.RegisterTitleContainerFactory(new ConcreteTitleContainerFactory());'.
+Registering Concrete TitleContainerFactoryStrategy through reflection.
+[cm] plan: 107 assignments differ from constructors (55 have a typed setter)
+[cm] verify SetProperty plan: 270 values checked, 0 mismatches
+[cm] verify typed plan, no states: 270 values checked, 0 mismatches
+[cm] r0 base by-name build (incl. category set): 2169.00 us, 14077 B/call
+[cm] r0 P1 plan, SetProperty, states copied, + category: 773.25 us, 12873 B/call
+[cm] r0 P2 plan, typed setters, states copied, + category: 741.00 us, 12875 B/call
+[cm] r0 P3 plan, typed, no state copy, + category: 693.25 us, 12681 B/call
+[cm] r0 P3 without Forms wrap/category: 486.00 us, 10784 B/call
+[cm] r0 P3 + Forms wrap, no category: 558.25 us, 12080 B/call
+[cm] r0 floor suspended: 367.00 us, 10784 B/call
+[cm] r0 category set alone on a built BallGum: 65.25 us, 512 B/call
+[cm] r1 base by-name build (incl. category set): 2189.75 us, 13986 B/call
+[cm] r1 P1 plan, SetProperty, states copied, + category: 597.25 us, 12872 B/call
+[cm] r1 P2 plan, typed setters, states copied, + category: 576.50 us, 12872 B/call
+[cm] r1 P3 plan, typed, no state copy, + category: 609.00 us, 12680 B/call
+[cm] r1 P3 without Forms wrap/category: 354.00 us, 10784 B/call
+[cm] r1 P3 + Forms wrap, no category: 411.25 us, 12080 B/call
+[cm] r1 floor suspended: 208.25 us, 10784 B/call
+[cm] r1 category set alone on a built BallGum: 35.75 us, 512 B/call
+[repro-done]

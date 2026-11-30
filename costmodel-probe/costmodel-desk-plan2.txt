@@ -1,0 +1,11 @@
+[cm] plan: 107 assignments differ from constructors (55 have a typed setter)
+[cm] verify SetProperty plan: 270 values checked, 0 mismatches
+[cm] verify typed plan, no states: 270 values checked, 0 mismatches
+[cm] r0 base by-name build (incl. category set): 92.30 us, 18039 B/call
+[cm] r0 P1 plan, SetProperty, states copied, + category: 28.34 us, 16777 B/call
+[cm] r0 P2 plan, typed setters, states copied, + category: 25.96 us, 16777 B/call
+[cm] r0 P3 plan, typed, no state copy, + category: 25.72 us, 16505 B/call
+[cm] r0 P3 without Forms wrap/category: 19.86 us, 13752 B/call
+[cm] r0 P3 + Forms wrap, no category: 23.01 us, 15632 B/call
+[cm] r0 floor suspended: 13.52 us, 13752 B/call
+[cm] r0 category set alone on a built BallGum: 2.53 us, 760 B/call

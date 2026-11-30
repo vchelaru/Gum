@@ -25,7 +25,7 @@ public sealed class CostModelBench
 
     public void Run()
     {
-        string mode = Environment.GetEnvironmentVariable("COSTMODEL") ?? "bench";
+        string mode = Environment.GetEnvironmentVariable("COSTMODEL") ?? (OperatingSystem.IsBrowser() ? "plan" : "bench");
         bool web = OperatingSystem.IsBrowser();
         for (int i = 0; i < 50; i++) { BuildBase(i); Floor(); }
 
@@ -38,6 +38,29 @@ public sealed class CostModelBench
             foreach (var kv in CostProbe.ChangeByName.OrderBy(k => k.Key)) Line($"  CHANGE {kv.Key} x{kv.Value / (double)nb}");
             foreach (var kv in CostProbe.NoChangeByName.OrderBy(k => k.Key)) Line($"  same   {kv.Key} x{kv.Value / (double)nb}");
             foreach (var kv in CostProbe.Unreadable.OrderBy(k => k.Key)) Line($"  unread {kv.Key} x{kv.Value / (double)nb}");
+            return;
+        }
+        if (mode == "plan")
+        {
+            var pS = new PlanPrototype("BallGum", addStates: true);
+            var pN = new PlanPrototype("BallGum", addStates: false);
+            Line($"plan: {pS.TotalAssigns} assignments differ from constructors ({pS.TypedAssigns} have a typed setter)");
+            pS.Verify(Line, typed: false); Line($"verify SetProperty plan: {pS.CheckedVariables} values checked, {pS.Mismatches} mismatches");
+            pN.Verify(Line, typed: true); Line($"verify typed plan, no states: {pN.CheckedVariables} values checked, {pN.Mismatches} mismatches");
+            for (int i = 0; i < 50; i++) { pS.Build(false); pN.Build(true); }
+            int nb = web ? 400 : 4000;
+            for (int round = 0; round < 2; round++)
+            {
+                Measure($"r{round} base by-name build (incl. category set)", nb, i => BuildBase(i));
+                Measure($"r{round} P1 plan, SetProperty, states copied, + category", nb, i => { var r = pS.Build(false); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
+                Measure($"r{round} P2 plan, typed setters, states copied, + category", nb, i => { var r = pS.Build(true); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
+                Measure($"r{round} P3 plan, typed, no state copy, + category", nb, i => { var r = pN.Build(true); ((BallGum)r.FormsControlAsObject!).BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return r; });
+                Measure($"r{round} P3 without Forms wrap/category", nb, i => pN.Build(true, wrapForms: false));
+                Measure($"r{round} P3 + Forms wrap, no category", nb, i => pN.Build(true));
+                Measure($"r{round} floor suspended", nb, i => FloorSuspended());
+                var keep = pN.Build(true); var bg = (BallGum)keep.FormsControlAsObject!;
+                Measure($"r{round} category set alone on a built BallGum", nb, i => { bg.BallColorCategoryState = (BallGum.BallColorCategory)(i % 5); return bg; });
+            }
             return;
         }
         if (mode == "trace")
