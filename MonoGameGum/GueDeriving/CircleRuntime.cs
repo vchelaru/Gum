@@ -1916,9 +1916,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
             // offset, slight Y blur. HasDropshadow is false so the values are inert until
             // toggled on at runtime, at which point a visible shadow appears without further
             // setup. Issue #2797.
-            DropshadowAlpha = 255;
-            DropshadowOffsetY = 3;
-            DropshadowBlur = 3;
+            _dropshadowState.SeedConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
             // Mirror initial size to the stroke renderable when it's a child of fill — see
             // SyncStrokeSize comment in PreRender. Layout pushed Width/Height to fill but not
