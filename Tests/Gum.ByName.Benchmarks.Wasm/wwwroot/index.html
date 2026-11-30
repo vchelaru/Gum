@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Gum by-name build benchmark (WASM)</title>
+    <base href="/" />
+    <script>
+        window.gumBench = {
+            query: () => window.location.search,
+            // Shows the result and posts it to the runner (Gum.ByName.Benchmarks web). A plain static server ignores the post.
+            done: text => {
+                document.getElementById('result').textContent = text;
+                fetch('result', { method: 'POST', body: text }).catch(() => {});
+            }
+        };
+    </script>
+</head>
+<body>
+    <h1>BallGum by-name build (#8638)</h1>
+    <pre id="result">Running...</pre>
+    <script src="_framework/blazor.webassembly.js"></script>
+</body>
+</html>
