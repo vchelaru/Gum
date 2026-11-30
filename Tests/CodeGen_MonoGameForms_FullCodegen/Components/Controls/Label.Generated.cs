@@ -56,6 +56,26 @@ partial class Label : global::Gum.Forms.Controls.Label
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("ExposeChildrenEvents", false);
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).CustomFontFile = @"";
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).Font = @"Arial";
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).FontScale = 1f;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).FontSize = 14;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).Height = 0f;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).IsBold = false;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).IsItalic = false;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).LineHeightMultiplier = 1f;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).OutlineThickness = 0;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("State", "Default");
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).Text = @"Hello";
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).UseCustomFont = false;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).UseFontSmoothing = true;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).Width = 0f;
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            }
             ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("ColorCategoryState", "White");
             ((global::Gum.GueDeriving.TextRuntime)this.Visual).Height = 0f;
             ((global::Gum.GueDeriving.TextRuntime)this.Visual).HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
