@@ -1991,9 +1991,8 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     }
 }
 
-#if !SKIA
 /// <summary>
-/// The gradient variables <see cref="CircleRuntime"/> and <see cref="RectangleRuntime"/> share, so the
+/// The gradient variables <see cref="CircleRuntime"/> and <see cref="RectangleRuntime"/> (on Skia, every shape runtime) share, so the
 /// property dispatch sets them through one typed case instead of reflection (#8615).
 /// </summary>
 internal interface IShapeGradientProperties
@@ -2017,4 +2016,51 @@ internal interface IShapeGradientProperties
     Gum.DataTypes.DimensionUnitType GradientInnerRadiusUnits { get; set; }
     Gum.DataTypes.DimensionUnitType GradientOuterRadiusUnits { get; set; }
 }
-#endif
+
+// One typed case for the gradient variables, shared by every dispatch that sets them (#8615).
+internal static class ShapeGradientProperties
+{
+    // The tool saves a gradient endpoint's unit as a PositionUnitType, whose numbers differ from
+    // GeneralUnitType's, so it converts by meaning (PercentageWidth is Percentage). Any other value
+    // converts as an enum (#8615).
+    internal static Gum.Converters.GeneralUnitType ToGradientPositionUnit(object value) =>
+        value is Gum.Managers.PositionUnitType or Gum.DataTypes.DimensionUnitType
+            ? Gum.Converters.UnitConverter.ConvertToGeneralUnit(value)
+            : GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value);
+
+    // The gradient variables of CircleRuntime and RectangleRuntime. Without these cases they reached the
+    // reflection fallback (#8615); the conversions are the ones it made, except the endpoint units, and a value it could not convert
+    // is still left unset.
+    internal static bool TrySetGradientProperty(IShapeGradientProperties runtime, string propertyName, object value)
+    {
+        try
+        {
+            switch (propertyName)
+            {
+                case "UseGradient": runtime.UseGradient = System.Convert.ToBoolean(value); return true;
+                case "GradientType": runtime.GradientType = GraphicalUiElement.ToEnum<GradientType>(value); return true;
+                case "Alpha2": runtime.Alpha2 = System.Convert.ToInt32(value); return true;
+                case "Red2": runtime.Red2 = System.Convert.ToInt32(value); return true;
+                case "Green2": runtime.Green2 = System.Convert.ToInt32(value); return true;
+                case "Blue2": runtime.Blue2 = System.Convert.ToInt32(value); return true;
+                case "GradientX1": runtime.GradientX1 = System.Convert.ToSingle(value); return true;
+                case "GradientY1": runtime.GradientY1 = System.Convert.ToSingle(value); return true;
+                case "GradientX2": runtime.GradientX2 = System.Convert.ToSingle(value); return true;
+                case "GradientY2": runtime.GradientY2 = System.Convert.ToSingle(value); return true;
+                case "GradientInnerRadius": runtime.GradientInnerRadius = System.Convert.ToSingle(value); return true;
+                case "GradientOuterRadius": runtime.GradientOuterRadius = System.Convert.ToSingle(value); return true;
+                case "GradientX1Units": runtime.GradientX1Units = ToGradientPositionUnit(value); return true;
+                case "GradientY1Units": runtime.GradientY1Units = ToGradientPositionUnit(value); return true;
+                case "GradientX2Units": runtime.GradientX2Units = ToGradientPositionUnit(value); return true;
+                case "GradientY2Units": runtime.GradientY2Units = ToGradientPositionUnit(value); return true;
+                case "GradientInnerRadiusUnits": runtime.GradientInnerRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
+                case "GradientOuterRadiusUnits": runtime.GradientOuterRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
+            }
+        }
+        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
+        {
+            return false;
+        }
+        return false;
+    }
+}

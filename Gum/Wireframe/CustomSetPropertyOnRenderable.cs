@@ -3866,16 +3866,16 @@ public partial class CustomSetPropertyOnRenderable
         switch (propertyName)
         {
             case "GradientX1Units":
-                renderable.GradientX1Units = ToGradientPositionUnit(value);
+                renderable.GradientX1Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
                 return true;
             case "GradientY1Units":
-                renderable.GradientY1Units = ToGradientPositionUnit(value);
+                renderable.GradientY1Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
                 return true;
             case "GradientX2Units":
-                renderable.GradientX2Units = ToGradientPositionUnit(value);
+                renderable.GradientX2Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
                 return true;
             case "GradientY2Units":
-                renderable.GradientY2Units = ToGradientPositionUnit(value);
+                renderable.GradientY2Units = Gum.GueDeriving.ShapeGradientProperties.ToGradientPositionUnit(value);
                 return true;
             case "GradientInnerRadiusUnits":
                 renderable.GradientInnerRadiusUnits = (DimensionUnitType)value;
@@ -4035,7 +4035,7 @@ public partial class CustomSetPropertyOnRenderable
                 circleRuntime.DropshadowBlur = System.Convert.ToSingle(value);
                 return true;
         }
-        return TrySetGradientProperty(circleRuntime, propertyName, value);
+        return Gum.GueDeriving.ShapeGradientProperties.TrySetGradientProperty(circleRuntime, propertyName, value);
 #pragma warning restore CS0618
     }
 
@@ -4105,50 +4105,6 @@ public partial class CustomSetPropertyOnRenderable
                     }
                     break;
 #endif
-            }
-        }
-        catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
-        {
-            return false;
-        }
-        return false;
-    }
-
-    // The tool saves a gradient endpoint's unit as a PositionUnitType, whose numbers differ from
-    // GeneralUnitType's, so it converts by meaning (PercentageWidth is Percentage). Any other value
-    // converts as an enum (#8615).
-    private static Gum.Converters.GeneralUnitType ToGradientPositionUnit(object value) =>
-        value is PositionUnitType or DimensionUnitType
-            ? Gum.Converters.UnitConverter.ConvertToGeneralUnit(value)
-            : GraphicalUiElement.ToEnum<Gum.Converters.GeneralUnitType>(value);
-
-    // The gradient variables of CircleRuntime and RectangleRuntime. Without these cases they reached the
-    // reflection fallback (#8615); the conversions are the ones it made, except the endpoint units, and a value it could not convert
-    // is still left unset.
-    private static bool TrySetGradientProperty(Gum.GueDeriving.IShapeGradientProperties runtime, string propertyName, object value)
-    {
-        try
-        {
-            switch (propertyName)
-            {
-                case "UseGradient": runtime.UseGradient = System.Convert.ToBoolean(value); return true;
-                case "GradientType": runtime.GradientType = GraphicalUiElement.ToEnum<GradientType>(value); return true;
-                case "Alpha2": runtime.Alpha2 = System.Convert.ToInt32(value); return true;
-                case "Red2": runtime.Red2 = System.Convert.ToInt32(value); return true;
-                case "Green2": runtime.Green2 = System.Convert.ToInt32(value); return true;
-                case "Blue2": runtime.Blue2 = System.Convert.ToInt32(value); return true;
-                case "GradientX1": runtime.GradientX1 = System.Convert.ToSingle(value); return true;
-                case "GradientY1": runtime.GradientY1 = System.Convert.ToSingle(value); return true;
-                case "GradientX2": runtime.GradientX2 = System.Convert.ToSingle(value); return true;
-                case "GradientY2": runtime.GradientY2 = System.Convert.ToSingle(value); return true;
-                case "GradientInnerRadius": runtime.GradientInnerRadius = System.Convert.ToSingle(value); return true;
-                case "GradientOuterRadius": runtime.GradientOuterRadius = System.Convert.ToSingle(value); return true;
-                case "GradientX1Units": runtime.GradientX1Units = ToGradientPositionUnit(value); return true;
-                case "GradientY1Units": runtime.GradientY1Units = ToGradientPositionUnit(value); return true;
-                case "GradientX2Units": runtime.GradientX2Units = ToGradientPositionUnit(value); return true;
-                case "GradientY2Units": runtime.GradientY2Units = ToGradientPositionUnit(value); return true;
-                case "GradientInnerRadiusUnits": runtime.GradientInnerRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
-                case "GradientOuterRadiusUnits": runtime.GradientOuterRadiusUnits = GraphicalUiElement.ToEnum<DimensionUnitType>(value); return true;
             }
         }
         catch (System.Exception exception) when (exception is System.FormatException or System.InvalidCastException or System.OverflowException or System.ArgumentException)
@@ -4312,7 +4268,7 @@ public partial class CustomSetPropertyOnRenderable
                 rectangleRuntime.DropshadowBlur = System.Convert.ToSingle(value);
                 return true;
         }
-        return TrySetGradientProperty(rectangleRuntime, propertyName, value);
+        return Gum.GueDeriving.ShapeGradientProperties.TrySetGradientProperty(rectangleRuntime, propertyName, value);
 #pragma warning restore CS0618
     }
 #endif
