@@ -4217,7 +4217,7 @@ public class CodeGenerator
 
         context.Instance = null;
 
-        bool isDerivedBuiltLikeByName = BuildsLikeByName(context) &&
+        bool isDerivedGumFormsFullyInCode = IsGumFormsFullyInCode(context) &&
             DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
         bool isRootBuiltLikeByName = BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
         string rootVisual = GetRootVisual(context);
@@ -4244,7 +4244,7 @@ public class CodeGenerator
 
         // A derived Gum Forms class assigns its own root values in its ApplyDefaultVariables override.
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
-            !isDerivedBuiltLikeByName)
+            !isDerivedGumFormsFullyInCode)
         {
             FillWithVariableAssignments(visualApi, stringBuilder, context);
         }
@@ -4280,7 +4280,7 @@ public class CodeGenerator
             //stringBuilder.AppendLine(context.Tabs + "if(fullInstantiation)");
             //stringBuilder.AppendLine(context.Tabs + "{");
             //context.TabCount++;
-            if (!isDerivedBuiltLikeByName)
+            if (!isDerivedGumFormsFullyInCode)
             {
                 stringBuilder.AppendLine(context.Tabs + "ApplyDefaultVariables();");
             }
@@ -4319,7 +4319,7 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
-            if (DefersFormsVisualReaction(context) && !isDerivedBuiltLikeByName)
+            if (DefersFormsVisualReaction(context) && !isDerivedGumFormsFullyInCode)
             {
                 stringBuilder.AppendLine(context.Tabs + "ReactToGeneratedVisual();");
             }
@@ -6365,7 +6365,7 @@ public class CodeGenerator
 
     private void GenerateApplyDefaultVariables(CodeGenerationContext context)
     {
-        bool isChained = BuildsLikeByName(context);
+        bool isChained = IsGumFormsFullyInCode(context);
         bool isDerived = DoesElementInheritFromCodeGeneratedElement(context.Element, context.CodeOutputProjectSettings);
         var line = !isChained
             ? "private void ApplyDefaultVariables()"
