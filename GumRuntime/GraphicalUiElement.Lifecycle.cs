@@ -65,7 +65,7 @@ public partial class GraphicalUiElement
         // An element created in code has no ElementSave, so there is no initial state to apply.
         if (elementSave != null)
         {
-            this.SetVariablesRecursively(elementSave, elementSave.DefaultState!);
+            GumRuntime.ElementSaveExtensions.SetVariablesRecursively(this, elementSave, elementSave.DefaultState!, isInitialState: true);
         }
     }
 

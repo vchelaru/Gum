@@ -525,7 +525,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         {
             foreach (ElementSave container in project.Components.Cast<ElementSave>().Concat(project.Screens))
             {
-                if (container.Instances.Any(instance => ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave baseComponent && staleNames.ContainsKey(baseComponent)))
+                if (container.Instances.Any(instance => ObjectFinder.Self.GetElementSave(instance) is ComponentSave baseComponent && staleNames.ContainsKey(baseComponent)))
                 {
                     affected.Add(container);
                 }
@@ -589,7 +589,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave baseComponent &&
+            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave baseComponent &&
                 staleNames.TryGetValue(baseComponent, out ISet<string>? names) && names.Count > 0)
             {
                 state.Variables.RemoveAll(variable => names.Any(name => variable.Name == instance.Name + "." + name));

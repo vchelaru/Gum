@@ -89,7 +89,7 @@ namespace Gum.DataTypes
 
                 if (instanceSave != null)
                 {
-                    var element = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+                    var element = ObjectFinder.Self.GetElementSave(instanceSave);
 
                     if (element != null)
                     {
@@ -404,7 +404,7 @@ namespace Gum.DataTypes
             }
             else
             {
-                ElementSave? elementForInstance = ObjectFinder.Self.GetElementSave(instance.BaseType);
+                ElementSave? elementForInstance = ObjectFinder.Self.GetElementSave(instance);
                 if (elementForInstance == null)
                 {
                     return false;

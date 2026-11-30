@@ -34,6 +34,16 @@ public class ColoredRectangleRuntime : GraphicalUiElement
     public static float DefaultWidth = 50;
     public static float DefaultHeight = 50;
 
+#if !FRB
+    // The constructor reads these, so a cached cut of the standard default state must see them change (#8615).
+    static ColoredRectangleRuntime()
+    {
+        GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(ColoredRectangleRuntime),
+            () => new object?[] { DefaultWidth, DefaultHeight },
+            captured => (float)captured[0]! == DefaultWidth && (float)captured[1]! == DefaultHeight);
+    }
+#endif
+
     ContainedRectangleType? _containedColoredRectangle;
     ContainedRectangleType ContainedColoredRectangle
     {

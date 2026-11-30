@@ -98,7 +98,7 @@ internal class VariableValueConverter
     private static ElementSave GetInstanceType(ElementSave element, string instanceName)
     {
         InstanceSave instance = GetInstance(element, instanceName);
-        return ObjectFinder.Self.GetElementSave(instance.BaseType)
+        return ObjectFinder.Self.GetElementSave(instance)
             ?? throw new EditException($"{instanceName}'s type {instance.BaseType} is not in the project.");
     }
 

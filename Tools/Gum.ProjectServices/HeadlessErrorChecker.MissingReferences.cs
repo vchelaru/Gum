@@ -60,7 +60,7 @@ public partial class HeadlessErrorChecker
             return false;
         }
         InstanceSave? instance = FindInstanceInInheritance(element, instanceName!);
-        ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance.BaseType);
+        ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
         return instanceType != null && FindExposedVariable(instanceType, variable.GetRootName()) != null;
     }
 

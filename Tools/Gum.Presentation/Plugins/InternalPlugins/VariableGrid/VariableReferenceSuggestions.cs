@@ -171,7 +171,7 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
             return string.Empty;
         }
         InstanceSave? instance = owningInstanceName == null ? null : FindInstance(owner, owningInstanceName);
-        ElementSave? element = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance.BaseType);
+        ElementSave? element = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance);
         return element == null ? string.Empty : ObjectFinder.Self.GetRootVariable(leftName, element)?.Type ?? string.Empty;
     }
 
@@ -209,7 +209,7 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         if (word.StartsWith('@'))
         {
             InstanceSave? ownerInstance = owningInstanceName == null ? null : FindInstance(owner, owningInstanceName);
-            ElementSave? ownerType = ownerInstance == null ? null : ObjectFinder.Self.GetElementSave(ownerInstance.BaseType);
+            ElementSave? ownerType = ownerInstance == null ? null : ObjectFinder.Self.GetElementSave(ownerInstance);
             if (ownerType != null)
             {
                 AddMembers(ownerType, "@", word.Substring(1), word, leftType, candidates, new List<(ElementSave, string)> { (owner, ownerInstance!.Name) });
@@ -260,7 +260,7 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         while ((dot = typedMember.IndexOf('.')) >= 0)
         {
             InstanceSave? instance = FindInstance(element, typedMember.Substring(0, dot));
-            ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
             if (instance == null || instanceType == null)
             {
                 return;

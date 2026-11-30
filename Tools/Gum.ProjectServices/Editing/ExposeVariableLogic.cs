@@ -52,7 +52,7 @@ public class ExposeVariableLogic : IExposeVariableLogic
     public string? GetUnauthoredVariableType(InstanceSave instance, string rootVariableName, ElementSave parentContainer)
     {
         // An instance of a missing type has no base variables.
-        ElementSave? elementForInstance = ObjectFinder.Self.GetElementSave(instance.BaseType);
+        ElementSave? elementForInstance = ObjectFinder.Self.GetElementSave(instance);
 
         VariableSave? variable = elementForInstance?.GetDefaultStateOrThrow().GetVariableSave(rootVariableName)
             ?? ObjectFinder.Self.GetRootVariable(instance.Name + "." + rootVariableName, parentContainer);
