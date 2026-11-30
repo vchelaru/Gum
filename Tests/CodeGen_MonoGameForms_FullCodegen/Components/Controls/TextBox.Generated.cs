@@ -148,16 +148,38 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
     public TextBox() : base(new ContainerRuntime())
     {
 
-        this.Visual.ClipsChildren = false;
-        this.Visual.Height = 24f;
-         
-        this.Visual.Width = 256f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.ClipsChildren = false;
+            this.Visual.Height = 24f;
+             
+            this.Visual.Width = 256f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -166,36 +188,57 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         ClipContainer = new global::Gum.GueDeriving.ContainerRuntime();
         ClipContainer.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ClipContainer.ElementSave != null) ClipContainer.AddStatesAndCategoriesRecursivelyToGue(ClipContainer.ElementSave);
         if (ClipContainer.ElementSave != null) ClipContainer.SetInitialState();
+        ClipContainer.AfterFullCreation();
+        ClipContainer.Tag = this.Visual.ElementSave?.GetInstance("ClipContainer");
+        ClipContainer.ElementGueContainingThis = this.Visual;
         ClipContainer.Name = "ClipContainer";
         SelectionInstance = new global::Gum.GueDeriving.NineSliceRuntime();
         SelectionInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (SelectionInstance.ElementSave != null) SelectionInstance.AddStatesAndCategoriesRecursivelyToGue(SelectionInstance.ElementSave);
         if (SelectionInstance.ElementSave != null) SelectionInstance.SetInitialState();
+        SelectionInstance.AfterFullCreation();
+        SelectionInstance.Tag = this.Visual.ElementSave?.GetInstance("SelectionInstance");
+        SelectionInstance.ElementGueContainingThis = this.Visual;
         SelectionInstance.Name = "SelectionInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         PlaceholderTextInstance = new global::Gum.GueDeriving.TextRuntime();
         PlaceholderTextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (PlaceholderTextInstance.ElementSave != null) PlaceholderTextInstance.AddStatesAndCategoriesRecursivelyToGue(PlaceholderTextInstance.ElementSave);
         if (PlaceholderTextInstance.ElementSave != null) PlaceholderTextInstance.SetInitialState();
+        PlaceholderTextInstance.AfterFullCreation();
+        PlaceholderTextInstance.Tag = this.Visual.ElementSave?.GetInstance("PlaceholderTextInstance");
+        PlaceholderTextInstance.ElementGueContainingThis = this.Visual;
         PlaceholderTextInstance.Name = "PlaceholderTextInstance";
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        FocusedIndicator.AfterFullCreation();
+        FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
+        FocusedIndicator.ElementGueContainingThis = this.Visual;
         FocusedIndicator.Name = "FocusedIndicator";
         CaretInstance = new global::Gum.GueDeriving.SpriteRuntime();
         CaretInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Sprite");
         if (CaretInstance.ElementSave != null) CaretInstance.AddStatesAndCategoriesRecursivelyToGue(CaretInstance.ElementSave);
         if (CaretInstance.ElementSave != null) CaretInstance.SetInitialState();
+        CaretInstance.AfterFullCreation();
+        CaretInstance.Tag = this.Visual.ElementSave?.GetInstance("CaretInstance");
+        CaretInstance.ElementGueContainingThis = this.Visual;
         CaretInstance.Name = "CaretInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -208,6 +251,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         FocusedIndicator = this.Visual?.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CaretInstance = this.Visual?.GetGraphicalUiElementByName("CaretInstance") as global::Gum.GueDeriving.SpriteRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/TextBox");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

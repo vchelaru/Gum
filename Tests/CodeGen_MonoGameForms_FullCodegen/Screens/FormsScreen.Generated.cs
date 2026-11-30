@@ -49,22 +49,47 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
     public FormsScreen() : base(new ContainerRuntime())
     {
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
     {
         TextBoxInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.TextBox();
+        TextBoxInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("TextBoxInstance");
+        TextBoxInstance.Visual.ElementGueContainingThis = this.Visual;
         TextBoxInstance.Name = "TextBoxInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
     {
         TextBoxInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<TextBox>(this.Visual,"TextBoxInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("FormsScreen");
     protected virtual void AssignParents()
     {
         this.AddChild(TextBoxInstance);

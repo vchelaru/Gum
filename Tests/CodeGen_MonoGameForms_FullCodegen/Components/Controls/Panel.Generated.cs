@@ -44,12 +44,34 @@ partial class Panel : global::Gum.Forms.Controls.Panel
     public Panel() : base(new ContainerRuntime())
     {
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -58,6 +80,7 @@ partial class Panel : global::Gum.Forms.Controls.Panel
     protected virtual void InitializeInstancesFromVisual()
     {
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/Panel");
     protected virtual void AssignParents()
     {
     }

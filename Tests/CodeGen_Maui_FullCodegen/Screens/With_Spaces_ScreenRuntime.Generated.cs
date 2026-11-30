@@ -23,11 +23,33 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         {
         }
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Tag = elementSave;
+                this.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.UpdateFontRecursive();
+            this.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -36,22 +58,36 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
         Container_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Container_With_Spaces.ElementSave != null) Container_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Container_With_Spaces.ElementSave);
         if (Container_With_Spaces.ElementSave != null) Container_With_Spaces.SetInitialState();
+        Container_With_Spaces.AfterFullCreation();
+        Container_With_Spaces.Tag = this.ElementSave?.GetInstance("Container With Spaces");
+        Container_With_Spaces.ElementGueContainingThis = this;
         Container_With_Spaces.Name = "Container With Spaces";
         Parent_With_Spaces = new global::Gum.GueDeriving.ContainerRuntime();
         Parent_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Parent_With_Spaces.ElementSave != null) Parent_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Parent_With_Spaces.ElementSave);
         if (Parent_With_Spaces.ElementSave != null) Parent_With_Spaces.SetInitialState();
+        Parent_With_Spaces.AfterFullCreation();
+        Parent_With_Spaces.Tag = this.ElementSave?.GetInstance("Parent With Spaces");
+        Parent_With_Spaces.ElementGueContainingThis = this;
         Parent_With_Spaces.Name = "Parent With Spaces";
         Child_With_Spaces = new global::Gum.GueDeriving.ContainerRuntime();
         Child_With_Spaces.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Child_With_Spaces.ElementSave != null) Child_With_Spaces.AddStatesAndCategoriesRecursivelyToGue(Child_With_Spaces.ElementSave);
         if (Child_With_Spaces.ElementSave != null) Child_With_Spaces.SetInitialState();
+        Child_With_Spaces.AfterFullCreation();
+        Child_With_Spaces.Tag = this.ElementSave?.GetInstance("Child With Spaces");
+        Child_With_Spaces.ElementGueContainingThis = this;
         Child_With_Spaces.Name = "Child With Spaces";
         Component_With_SpacesInstance = new CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
+        Component_With_SpacesInstance.Tag = this.ElementSave?.GetInstance("Component With SpacesInstance");
+        Component_With_SpacesInstance.ElementGueContainingThis = this;
         Component_With_SpacesInstance.Name = "Component With SpacesInstance";
         Component_With_SpacesInstance1 = new CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
+        Component_With_SpacesInstance1.Tag = this.ElementSave?.GetInstance("Component With SpacesInstance1");
+        Component_With_SpacesInstance1.ElementGueContainingThis = this;
         Component_With_SpacesInstance1.Name = "Component With SpacesInstance1";
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("With Spaces Screen");
     protected virtual void AssignParents()
     {
         this.WhatThisContains.Add(Container_With_Spaces);

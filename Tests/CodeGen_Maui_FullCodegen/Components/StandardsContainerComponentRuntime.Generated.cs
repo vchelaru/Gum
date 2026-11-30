@@ -24,13 +24,35 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
             this.SetContainedObject(new InvisibleRenderable());
         }
 
-        this.Height = 274f;
-        this.Width = 470f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Tag = elementSave;
+                this.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
+            }
+            this.Height = 274f;
+            this.Width = 470f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.UpdateFontRecursive();
+            this.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -39,33 +61,52 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
         ArcInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Arc");
         if (ArcInstance.ElementSave != null) ArcInstance.AddStatesAndCategoriesRecursivelyToGue(ArcInstance.ElementSave);
         if (ArcInstance.ElementSave != null) ArcInstance.SetInitialState();
+        ArcInstance.AfterFullCreation();
+        ArcInstance.Tag = this.ElementSave?.GetInstance("ArcInstance");
+        ArcInstance.ElementGueContainingThis = this;
         ArcInstance.Name = "ArcInstance";
         CircleInstance = new global::Gum.GueDeriving.CircleRuntime();
         CircleInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Circle");
         if (CircleInstance.ElementSave != null) CircleInstance.AddStatesAndCategoriesRecursivelyToGue(CircleInstance.ElementSave);
         if (CircleInstance.ElementSave != null) CircleInstance.SetInitialState();
+        CircleInstance.AfterFullCreation();
+        CircleInstance.Tag = this.ElementSave?.GetInstance("CircleInstance");
+        CircleInstance.ElementGueContainingThis = this;
         CircleInstance.Name = "CircleInstance";
         ColoredCircleInstance = new global::Gum.GueDeriving.ColoredCircleRuntime();
         ColoredCircleInstance.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredCircle");
         if (ColoredCircleInstance.ElementSave != null) ColoredCircleInstance.AddStatesAndCategoriesRecursivelyToGue(ColoredCircleInstance.ElementSave);
         if (ColoredCircleInstance.ElementSave != null) ColoredCircleInstance.SetInitialState();
+        ColoredCircleInstance.AfterFullCreation();
+        ColoredCircleInstance.Tag = this.ElementSave?.GetInstance("ColoredCircleInstance");
+        ColoredCircleInstance.ElementGueContainingThis = this;
         ColoredCircleInstance.Name = "ColoredCircleInstance";
         ColoredRectangleInstance = new global::Gum.GueDeriving.ColoredRectangleRuntime();
         ColoredRectangleInstance.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
         if (ColoredRectangleInstance.ElementSave != null) ColoredRectangleInstance.AddStatesAndCategoriesRecursivelyToGue(ColoredRectangleInstance.ElementSave);
         if (ColoredRectangleInstance.ElementSave != null) ColoredRectangleInstance.SetInitialState();
+        ColoredRectangleInstance.AfterFullCreation();
+        ColoredRectangleInstance.Tag = this.ElementSave?.GetInstance("ColoredRectangleInstance");
+        ColoredRectangleInstance.ElementGueContainingThis = this;
         ColoredRectangleInstance.Name = "ColoredRectangleInstance";
         RoundedRectangleInstance = new global::Gum.GueDeriving.RoundedRectangleRuntime();
         RoundedRectangleInstance.ElementSave = ObjectFinder.Self.GetStandardElement("RoundedRectangle");
         if (RoundedRectangleInstance.ElementSave != null) RoundedRectangleInstance.AddStatesAndCategoriesRecursivelyToGue(RoundedRectangleInstance.ElementSave);
         if (RoundedRectangleInstance.ElementSave != null) RoundedRectangleInstance.SetInitialState();
+        RoundedRectangleInstance.AfterFullCreation();
+        RoundedRectangleInstance.Tag = this.ElementSave?.GetInstance("RoundedRectangleInstance");
+        RoundedRectangleInstance.ElementGueContainingThis = this;
         RoundedRectangleInstance.Name = "RoundedRectangleInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this;
         TextInstance.Name = "TextInstance";
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("StandardsContainerComponent");
     protected virtual void AssignParents()
     {
         this.Children.Add(ArcInstance);

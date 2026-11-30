@@ -18,16 +18,39 @@ partial class EmptyComponentRuntime : Gum.GueDeriving.ContainerRuntime
             this.SetContainedObject(new InvisibleRenderable());
         }
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Tag = elementSave;
+                this.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.UpdateFontRecursive();
+            this.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
     {
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("EmptyComponent");
     protected virtual void AssignParents()
     {
     }

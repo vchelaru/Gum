@@ -67,22 +67,44 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
     public Styles() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = -0f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        this.Visual.Width = -0f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        this.Visual.X = 0f;
-        this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
-        this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        this.Visual.Y = 0f;
-        this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
-        this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = -0f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Visual.Width = -0f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Visual.X = 0f;
+            this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Visual.Y = 0f;
+            this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
+            this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -91,6 +113,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         Colors.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Colors.ElementSave != null) Colors.AddStatesAndCategoriesRecursivelyToGue(Colors.ElementSave);
         if (Colors.ElementSave != null) Colors.SetInitialState();
+        Colors.AfterFullCreation();
+        Colors.Tag = this.Visual.ElementSave?.GetInstance("Colors");
+        Colors.ElementGueContainingThis = this.Visual;
         Colors.Name = "Colors";
         Black = new global::Gum.GueDeriving.RectangleRuntime();
         Black.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -98,6 +123,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Black.ElementSave != null) Black.SetInitialState();
         Black.IsFilled = true;
         Black.StrokeWidth = 0f;
+        Black.AfterFullCreation();
+        Black.Tag = this.Visual.ElementSave?.GetInstance("Black");
+        Black.ElementGueContainingThis = this.Visual;
         Black.Name = "Black";
         DarkGray = new global::Gum.GueDeriving.RectangleRuntime();
         DarkGray.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -105,6 +133,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (DarkGray.ElementSave != null) DarkGray.SetInitialState();
         DarkGray.IsFilled = true;
         DarkGray.StrokeWidth = 0f;
+        DarkGray.AfterFullCreation();
+        DarkGray.Tag = this.Visual.ElementSave?.GetInstance("DarkGray");
+        DarkGray.ElementGueContainingThis = this.Visual;
         DarkGray.Name = "DarkGray";
         Gray = new global::Gum.GueDeriving.RectangleRuntime();
         Gray.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -112,6 +143,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Gray.ElementSave != null) Gray.SetInitialState();
         Gray.IsFilled = true;
         Gray.StrokeWidth = 0f;
+        Gray.AfterFullCreation();
+        Gray.Tag = this.Visual.ElementSave?.GetInstance("Gray");
+        Gray.ElementGueContainingThis = this.Visual;
         Gray.Name = "Gray";
         LightGray = new global::Gum.GueDeriving.RectangleRuntime();
         LightGray.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -119,6 +153,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (LightGray.ElementSave != null) LightGray.SetInitialState();
         LightGray.IsFilled = true;
         LightGray.StrokeWidth = 0f;
+        LightGray.AfterFullCreation();
+        LightGray.Tag = this.Visual.ElementSave?.GetInstance("LightGray");
+        LightGray.ElementGueContainingThis = this.Visual;
         LightGray.Name = "LightGray";
         White = new global::Gum.GueDeriving.RectangleRuntime();
         White.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -126,6 +163,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (White.ElementSave != null) White.SetInitialState();
         White.IsFilled = true;
         White.StrokeWidth = 0f;
+        White.AfterFullCreation();
+        White.Tag = this.Visual.ElementSave?.GetInstance("White");
+        White.ElementGueContainingThis = this.Visual;
         White.Name = "White";
         PrimaryDark = new global::Gum.GueDeriving.RectangleRuntime();
         PrimaryDark.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -133,6 +173,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (PrimaryDark.ElementSave != null) PrimaryDark.SetInitialState();
         PrimaryDark.IsFilled = true;
         PrimaryDark.StrokeWidth = 0f;
+        PrimaryDark.AfterFullCreation();
+        PrimaryDark.Tag = this.Visual.ElementSave?.GetInstance("PrimaryDark");
+        PrimaryDark.ElementGueContainingThis = this.Visual;
         PrimaryDark.Name = "PrimaryDark";
         Primary = new global::Gum.GueDeriving.RectangleRuntime();
         Primary.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -140,6 +183,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Primary.ElementSave != null) Primary.SetInitialState();
         Primary.IsFilled = true;
         Primary.StrokeWidth = 0f;
+        Primary.AfterFullCreation();
+        Primary.Tag = this.Visual.ElementSave?.GetInstance("Primary");
+        Primary.ElementGueContainingThis = this.Visual;
         Primary.Name = "Primary";
         PrimaryLight = new global::Gum.GueDeriving.RectangleRuntime();
         PrimaryLight.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -147,6 +193,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (PrimaryLight.ElementSave != null) PrimaryLight.SetInitialState();
         PrimaryLight.IsFilled = true;
         PrimaryLight.StrokeWidth = 0f;
+        PrimaryLight.AfterFullCreation();
+        PrimaryLight.Tag = this.Visual.ElementSave?.GetInstance("PrimaryLight");
+        PrimaryLight.ElementGueContainingThis = this.Visual;
         PrimaryLight.Name = "PrimaryLight";
         Success = new global::Gum.GueDeriving.RectangleRuntime();
         Success.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -154,6 +203,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Success.ElementSave != null) Success.SetInitialState();
         Success.IsFilled = true;
         Success.StrokeWidth = 0f;
+        Success.AfterFullCreation();
+        Success.Tag = this.Visual.ElementSave?.GetInstance("Success");
+        Success.ElementGueContainingThis = this.Visual;
         Success.Name = "Success";
         Warning = new global::Gum.GueDeriving.RectangleRuntime();
         Warning.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -161,6 +213,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Warning.ElementSave != null) Warning.SetInitialState();
         Warning.IsFilled = true;
         Warning.StrokeWidth = 0f;
+        Warning.AfterFullCreation();
+        Warning.Tag = this.Visual.ElementSave?.GetInstance("Warning");
+        Warning.ElementGueContainingThis = this.Visual;
         Warning.Name = "Warning";
         Danger = new global::Gum.GueDeriving.RectangleRuntime();
         Danger.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -168,6 +223,9 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Danger.ElementSave != null) Danger.SetInitialState();
         Danger.IsFilled = true;
         Danger.StrokeWidth = 0f;
+        Danger.AfterFullCreation();
+        Danger.Tag = this.Visual.ElementSave?.GetInstance("Danger");
+        Danger.ElementGueContainingThis = this.Visual;
         Danger.Name = "Danger";
         Accent = new global::Gum.GueDeriving.RectangleRuntime();
         Accent.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredRectangle");
@@ -175,56 +233,89 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Accent.ElementSave != null) Accent.SetInitialState();
         Accent.IsFilled = true;
         Accent.StrokeWidth = 0f;
+        Accent.AfterFullCreation();
+        Accent.Tag = this.Visual.ElementSave?.GetInstance("Accent");
+        Accent.ElementGueContainingThis = this.Visual;
         Accent.Name = "Accent";
         Tiny = new global::Gum.GueDeriving.TextRuntime();
         Tiny.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Tiny.ElementSave != null) Tiny.AddStatesAndCategoriesRecursivelyToGue(Tiny.ElementSave);
         if (Tiny.ElementSave != null) Tiny.SetInitialState();
+        Tiny.AfterFullCreation();
+        Tiny.Tag = this.Visual.ElementSave?.GetInstance("Tiny");
+        Tiny.ElementGueContainingThis = this.Visual;
         Tiny.Name = "Tiny";
         Small = new global::Gum.GueDeriving.TextRuntime();
         Small.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Small.ElementSave != null) Small.AddStatesAndCategoriesRecursivelyToGue(Small.ElementSave);
         if (Small.ElementSave != null) Small.SetInitialState();
+        Small.AfterFullCreation();
+        Small.Tag = this.Visual.ElementSave?.GetInstance("Small");
+        Small.ElementGueContainingThis = this.Visual;
         Small.Name = "Small";
         Normal = new global::Gum.GueDeriving.TextRuntime();
         Normal.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Normal.ElementSave != null) Normal.AddStatesAndCategoriesRecursivelyToGue(Normal.ElementSave);
         if (Normal.ElementSave != null) Normal.SetInitialState();
+        Normal.AfterFullCreation();
+        Normal.Tag = this.Visual.ElementSave?.GetInstance("Normal");
+        Normal.ElementGueContainingThis = this.Visual;
         Normal.Name = "Normal";
         Emphasis = new global::Gum.GueDeriving.TextRuntime();
         Emphasis.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Emphasis.ElementSave != null) Emphasis.AddStatesAndCategoriesRecursivelyToGue(Emphasis.ElementSave);
         if (Emphasis.ElementSave != null) Emphasis.SetInitialState();
+        Emphasis.AfterFullCreation();
+        Emphasis.Tag = this.Visual.ElementSave?.GetInstance("Emphasis");
+        Emphasis.ElementGueContainingThis = this.Visual;
         Emphasis.Name = "Emphasis";
         Strong = new global::Gum.GueDeriving.TextRuntime();
         Strong.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Strong.ElementSave != null) Strong.AddStatesAndCategoriesRecursivelyToGue(Strong.ElementSave);
         if (Strong.ElementSave != null) Strong.SetInitialState();
+        Strong.AfterFullCreation();
+        Strong.Tag = this.Visual.ElementSave?.GetInstance("Strong");
+        Strong.ElementGueContainingThis = this.Visual;
         Strong.Name = "Strong";
         H3 = new global::Gum.GueDeriving.TextRuntime();
         H3.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H3.ElementSave != null) H3.AddStatesAndCategoriesRecursivelyToGue(H3.ElementSave);
         if (H3.ElementSave != null) H3.SetInitialState();
+        H3.AfterFullCreation();
+        H3.Tag = this.Visual.ElementSave?.GetInstance("H3");
+        H3.ElementGueContainingThis = this.Visual;
         H3.Name = "H3";
         H2 = new global::Gum.GueDeriving.TextRuntime();
         H2.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H2.ElementSave != null) H2.AddStatesAndCategoriesRecursivelyToGue(H2.ElementSave);
         if (H2.ElementSave != null) H2.SetInitialState();
+        H2.AfterFullCreation();
+        H2.Tag = this.Visual.ElementSave?.GetInstance("H2");
+        H2.ElementGueContainingThis = this.Visual;
         H2.Name = "H2";
         H1 = new global::Gum.GueDeriving.TextRuntime();
         H1.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (H1.ElementSave != null) H1.AddStatesAndCategoriesRecursivelyToGue(H1.ElementSave);
         if (H1.ElementSave != null) H1.SetInitialState();
+        H1.AfterFullCreation();
+        H1.Tag = this.Visual.ElementSave?.GetInstance("H1");
+        H1.ElementGueContainingThis = this.Visual;
         H1.Name = "H1";
         TextStyles = new global::Gum.GueDeriving.ContainerRuntime();
         TextStyles.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (TextStyles.ElementSave != null) TextStyles.AddStatesAndCategoriesRecursivelyToGue(TextStyles.ElementSave);
         if (TextStyles.ElementSave != null) TextStyles.SetInitialState();
+        TextStyles.AfterFullCreation();
+        TextStyles.Tag = this.Visual.ElementSave?.GetInstance("TextStyles");
+        TextStyles.ElementGueContainingThis = this.Visual;
         TextStyles.Name = "TextStyles";
         Title = new global::Gum.GueDeriving.TextRuntime();
         Title.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (Title.ElementSave != null) Title.AddStatesAndCategoriesRecursivelyToGue(Title.ElementSave);
         if (Title.ElementSave != null) Title.SetInitialState();
+        Title.AfterFullCreation();
+        Title.Tag = this.Visual.ElementSave?.GetInstance("Title");
+        Title.ElementGueContainingThis = this.Visual;
         Title.Name = "Title";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -253,6 +344,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         TextStyles = this.Visual?.GetGraphicalUiElementByName("TextStyles") as global::Gum.GueDeriving.ContainerRuntime;
         Title = this.Visual?.GetGraphicalUiElementByName("Title") as global::Gum.GueDeriving.TextRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Styles");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Colors);

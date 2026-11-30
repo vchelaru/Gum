@@ -110,18 +110,40 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
     public ButtonClose() : base(new ContainerRuntime())
     {
 
-         
-        this.Visual.Height = 32f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
-         
-        this.Visual.Width = 32f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+             
+            this.Visual.Height = 32f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+             
+            this.Visual.Width = 32f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -130,13 +152,21 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         Icon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Icon.Visual.Tag = this.Visual.ElementSave?.GetInstance("Icon");
+        Icon.Visual.ElementGueContainingThis = this.Visual;
         Icon.Name = "Icon";
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        FocusedIndicator.AfterFullCreation();
+        FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
+        FocusedIndicator.ElementGueContainingThis = this.Visual;
         FocusedIndicator.Name = "FocusedIndicator";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -145,6 +175,7 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
         Icon = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"Icon");
         FocusedIndicator = this.Visual?.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/ButtonClose");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

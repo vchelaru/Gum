@@ -48,29 +48,58 @@ partial class TreeViewItem : global::Gum.Forms.Controls.FrameworkElement
     public TreeViewItem() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 0f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-         
-        this.Visual.Width = 0f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 0f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+             
+            this.Visual.Width = 0f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
     {
         ToggleButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.TreeViewToggle();
+        ToggleButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ToggleButtonInstance");
+        ToggleButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         ToggleButtonInstance.Name = "ToggleButtonInstance";
         ListBoxItemInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ListBoxItem();
+        ListBoxItemInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ListBoxItemInstance");
+        ListBoxItemInstance.Visual.ElementGueContainingThis = this.Visual;
         ListBoxItemInstance.Name = "ListBoxItemInstance";
         InnerPanelInstance = new global::Gum.GueDeriving.ContainerRuntime();
         InnerPanelInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.AddStatesAndCategoriesRecursivelyToGue(InnerPanelInstance.ElementSave);
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.SetInitialState();
+        InnerPanelInstance.AfterFullCreation();
+        InnerPanelInstance.Tag = this.Visual.ElementSave?.GetInstance("InnerPanelInstance");
+        InnerPanelInstance.ElementGueContainingThis = this.Visual;
         InnerPanelInstance.Name = "InnerPanelInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -79,6 +108,7 @@ partial class TreeViewItem : global::Gum.Forms.Controls.FrameworkElement
         ListBoxItemInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ListBoxItem>(this.Visual,"ListBoxItemInstance");
         InnerPanelInstance = this.Visual?.GetGraphicalUiElementByName("InnerPanelInstance") as global::Gum.GueDeriving.ContainerRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/TreeViewItem");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.ToggleButtonInstance.Visual);
