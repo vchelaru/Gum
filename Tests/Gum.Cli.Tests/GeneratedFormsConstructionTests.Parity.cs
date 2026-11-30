@@ -142,6 +142,101 @@ public partial class GeneratedFormsConstructionTests
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
+    private const string ParityHostName = "Elements/ParityHost";
+
+    // A component derived from another generated component, holding a nested component whose instance
+    // reads a sibling through a reference row, and a Forms button.
+    private static void AddParityHost(GumProjectSave project)
+    {
+        ComponentSave inner = AddComponent(project, "Elements/ParityInner", "Container", ("Label", "Text"));
+        SetValue(inner, "Width", "float", 80f);
+
+        ComponentSave hostBase = AddComponent(project, "Elements/ParityHostBase", "Container", ("BaseChild", "Container"));
+        SetValue(hostBase, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
+        SetValue(hostBase, "Width", "float", 120f);
+        SetValue(hostBase, "BaseChild.Width", "float", 30f);
+
+        ComponentSave host = AddComponent(project, ParityHostName, "Elements/ParityHostBase", ("Src", "Container"));
+        host.Instances.Add(new InstanceSave { Name = "Nested", BaseType = "Elements/ParityInner", ParentContainer = host });
+        host.Instances.Add(new InstanceSave { Name = "Btn", BaseType = "Controls/ButtonStandard", ParentContainer = host });
+        // The source starts at a different value than the target, so an unapplied row shows.
+        SetValue(host, "Src.Width", "float", 55f);
+        SetValue(host, "Btn.Width", "float", 90f);
+        VariableListSave<string> rows = new VariableListSave<string> { Name = "Nested.VariableReferences", Type = "string" };
+        rows.Value.Add("Width = Src.Width");
+        host.DefaultState!.VariableLists.Add(rows);
+    }
+
+    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName, int FullyInCodeLayouts, int ByNameLayouts)
+        BuildParityHostBothWays(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost);
+        string? dumpTEMP = Environment.GetEnvironmentVariable("FICREST_DUMP");
+        if (dumpTEMP != null) foreach (string f in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories)) { string d = Path.Combine(dumpTEMP, outputLibrary.ToString()); Directory.CreateDirectory(d); File.Copy(f, Path.Combine(d, Path.GetFileName(f)), true); }
+        LoadProjectForFindByName();
+        string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+
+        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
+        int fullyInCodeLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement byName = BuildByReference(ParityHostName);
+        int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        return (fullyInCode, byName, fullyInCodeLayouts, byNameLayouts);
+    }
+
+    // #8633 (1)
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RowIntoANestedComponentInstance_AppliesAtConstruction(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName, _, _) = BuildParityHostBothWays(outputLibrary);
+
+        Child(byName, "Nested").Width.ShouldBe(55f);
+        Child(fullyInCode, "Nested").Width.ShouldBe(Child(byName, "Nested").Width);
+    }
+
+    // #8633 (2)
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_ButtonFocusIndicator_IsPlacedLikeByName(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName, _, _) = BuildParityHostBothWays(outputLibrary);
+
+        GraphicalUiElement byNameIndicator = Child(Child(byName, "Btn"), "FocusedIndicator");
+        GraphicalUiElement fullyInCodeIndicator = Child(Child(fullyInCode, "Btn"), "FocusedIndicator");
+        fullyInCodeIndicator.AbsoluteTop.ShouldBe(byNameIndicator.AbsoluteTop);
+        fullyInCodeIndicator.AbsoluteBottom.ShouldBe(byNameIndicator.AbsoluteBottom);
+    }
+
+    // #8633 (3)
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Root_IsNamedForItsElement(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays(outputLibrary);
+
+        byName.Name.ShouldBe(ParityCardName);
+        fullyInCode.Name.ShouldBe(byName.Name);
+    }
+
+    // #8633 (4)
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_DerivedClass_LaysOutLikeByName(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName, int fullyInCodeLayouts, int byNameLayouts) =
+            BuildParityHostBothWays(outputLibrary);
+
+        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+    }
+
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.
     private static string ParityCardType(OutputLibrary outputLibrary) =>
         outputLibrary == OutputLibrary.GumForms ? "ParityCard" : "ParityCardRuntime";
