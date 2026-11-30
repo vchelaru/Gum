@@ -348,7 +348,9 @@ public class ElementNameValidator : IElementNameValidator
             item != objectToIgnore && _rules.Standardize(item.Name) == newStandardizedNameWithFolder);
         if (standardElement != null)
         {
-            whyNotValid = "There is a standard element named " + standardElement.Name + " so this name can't be used.";
+            // An instance stores only its type's name, so a Screen or Component with a standard's name could not be
+            // told apart from the standard.
+            whyNotValid = "There is a standard element named " + standardElement.Name + " so this name can't be used. Choose a different name.";
         }
         var component = ObjectFinder.Self.GumProjectSave?.Components.FirstOrDefault(item =>
             item != objectToIgnore && _rules.Standardize(item.Name) == newStandardizedNameWithFolder);

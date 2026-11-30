@@ -90,7 +90,6 @@ public class BeginnerToolCodegenTests : BaseTestClass
     [InlineData("Button")]
     [InlineData("Label")]
     [InlineData("TextBox")]
-    [InlineData("Text")]
     public void Codegen_ComponentNamedLikeAFormsControl_InstanceOfItCompiles(string componentName)
     {
         string gumx = CreateGame();
@@ -103,6 +102,28 @@ public class BeginnerToolCodegenTests : BaseTestClass
         Codegen(gumx).ExitCode.ShouldBe(0);
 
         Compile().ShouldBeEmpty();
+    }
+
+    // An instance stores only its type's name, so a Component named after a Standard element could not be told apart
+    // from the Standard. Adding or renaming one is refused with a message that says to choose a different name.
+    [Theory]
+    [InlineData("addComponent", "Text")]
+    [InlineData("addComponent", "sprite")]
+    [InlineData("renameElement", "Container")]
+    public void Edit_ComponentNamedLikeAStandardElement_IsRefusedWithAHintToChooseAnotherName(string op, string componentName)
+    {
+        string gumx = CreateGame();
+        string operations = Path.Combine(TempDirectory, "ops.json");
+        string operation = op == "addComponent"
+            ? $$"""{ "op": "addComponent", "name": "{{componentName}}" }"""
+            : $$"""{ "op": "addComponent", "name": "Card" }, { "op": "renameElement", "name": "Card", "newName": "{{componentName}}" }""";
+        File.WriteAllText(operations, $$"""{ "version": 1, "operations": [ {{operation}} ] }""");
+
+        CliTestHelper result = CliTestHelper.Run("edit", gumx, operations);
+
+        result.ExitCode.ShouldNotBe(0);
+        result.StandardError.ShouldContain("standard element named", Case.Insensitive);
+        result.StandardError.ShouldContain("Choose a different name");
     }
 
     [Fact]
