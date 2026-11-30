@@ -11,7 +11,14 @@ using Gum.ByName.Benchmarks;
 string mode = args.Length > 0 ? args[0] : "bench";
 switch (mode)
 {
+    case "equiv":
+        ByNameBench.Setup();
+        List<string> diffs = ByNameBench.CompareRoutedWithByName();
+        Console.WriteLine($"{diffs.Count} differences");
+        foreach (string diff in diffs.Take(60)) Console.WriteLine(diff);
+        return 0;
     case "bench":
+        ByNameBench.Row = ArgInt(4, 0);
         ByNameBench.Setup();
         Console.WriteLine(ByNameBench.ToJson(ByNameBench.Run(
             batches: ArgInt(1, 8), buildsPerBatch: ArgInt(2, 2000), warmupBatches: ArgInt(3, 4))));
@@ -47,8 +54,11 @@ static async Task<List<(string Label, BenchResult Result)>> Alternate(
 
 static async Task<BenchResult> RunDesktop(string folder)
 {
+    // #8615 spike: "folder|row" picks a bench row.
+    string row = folder.Contains('|') ? folder.Split('|')[1] : "0";
+    folder = folder.Split('|')[0];
     string exe = Path.Combine(folder, OperatingSystem.IsWindows() ? "Gum.ByName.Benchmarks.exe" : "Gum.ByName.Benchmarks");
-    var start = new ProcessStartInfo(exe, "bench") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+    var start = new ProcessStartInfo(exe, $"bench 8 2000 4 {row}") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
     using Process process = Process.Start(start)!;
     string output = await process.StandardOutput.ReadToEndAsync();
     await process.WaitForExitAsync();
@@ -68,7 +78,9 @@ static async Task<int> RunWebAsync(string wwwrootA, string wwwrootB, int pairs, 
 
     async Task<BenchResult> RunPage(string wwwroot)
     {
-        server.Root = wwwroot;
+        // #8615 spike: "wwwroot|row" picks a bench row.
+        string row = wwwroot.Contains('|') ? wwwroot.Split('|')[1] : "0";
+        server.Root = wwwroot.Split('|')[0];
         posted = null;
         // A private profile keeps this headless Chrome separate from any Chrome the user has open.
         var start = new ProcessStartInfo(chrome)
@@ -80,7 +92,7 @@ static async Task<int> RunWebAsync(string wwwrootA, string wwwrootB, int pairs, 
         };
         foreach (string arg in new[] { "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                      "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-                     "--user-data-dir=" + profile, server.Url + query })
+                     "--user-data-dir=" + profile, server.Url + (query.Length == 0 ? "?" : query + "&") + "row=" + row })
         {
             start.ArgumentList.Add(arg);
         }

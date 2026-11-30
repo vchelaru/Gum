@@ -17,6 +17,7 @@ try
         .ToDictionary(parts => parts[0], parts => parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
     int Option(string name, int fallback) => options.TryGetValue(name, out int value) ? value : fallback;
 
+    ByNameBench.Row = Option("row", 0);
     ByNameBench.Setup();
     BenchResult result = ByNameBench.Run(Option("batches", 8), Option("builds", 200), Option("warmup", 4));
     await js.InvokeVoidAsync("gumBench.done", ByNameBench.ToJson(result));

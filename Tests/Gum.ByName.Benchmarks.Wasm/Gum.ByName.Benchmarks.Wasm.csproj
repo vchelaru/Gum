@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Compile Include="..\Gum.ByName.Benchmarks\ByNameBench.cs" Link="Shared\ByNameBench.cs" />
+    <Compile Include="..\Gum.ByName.Benchmarks\Generated\*.cs" Link="Shared\Generated\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Gum.ByName.Benchmarks\GumProject\**\*.*" Exclude="..\Gum.ByName.Benchmarks\GumProject\Fonts\**" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
