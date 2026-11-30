@@ -79,6 +79,35 @@ public class GraphicalUiElementCollectionTests : BaseTestClass
     }
 
     [Fact]
+    public void Constructor_OverItemsAlreadyPresent_MirrorsOnlyGraphicalUiElementsInOrder()
+    {
+        ContainerRuntime first = new() { Name = "first" };
+        ContainerRuntime second = new() { Name = "second" };
+        ObservableCollection<IRenderableIpso> innerCollection = new()
+        {
+            new RawRenderable("raw1"), first, new RawRenderable("raw2"), second
+        };
+
+        GraphicalUiElementCollection wrapper = new(innerCollection);
+
+        wrapper.ShouldBe(new Gum.Wireframe.GraphicalUiElement[] { first, second });
+    }
+
+    [Fact]
+    public void Add_AfterARawItemPresentAtConstruction_InsertsAfterIt()
+    {
+        RawRenderable stroke = new("stroke");
+        ObservableCollection<IRenderableIpso> innerCollection = new() { stroke };
+        GraphicalUiElementCollection wrapper = new(innerCollection);
+
+        ContainerRuntime text = new() { Name = "text" };
+        wrapper.Add(text);
+
+        innerCollection.ShouldBe(new IRenderableIpso[] { stroke, text });
+        wrapper.ShouldBe(new Gum.Wireframe.GraphicalUiElement[] { text });
+    }
+
+    [Fact]
     public void Clear_OnAShapeRuntime_RemovesTheChildrenButKeepsTheAutoWiredStroke()
     {
         // A RectangleRuntime's Children wrap its fill renderable's raw child list, which already
