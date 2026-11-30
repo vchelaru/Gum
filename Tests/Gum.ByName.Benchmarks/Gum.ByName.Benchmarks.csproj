@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    By-name build benchmark (#8638): IGB4's BallGum built from its .gucj, headless, on KniGum.
+    Desktop host plus the runner for both hosts; see README.md. In no solution, so CI never builds it.
+    Build -c Release (FULL_DIAGNOSTICS on) or -c Release_No_Diagnostics (off).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Full JIT from the start, so a short warm-up gives steady numbers. -->
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="GumProject\**\*.*" Exclude="GumProject\Fonts\**" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Import Project="KniReferences.props" />
+
+</Project>
