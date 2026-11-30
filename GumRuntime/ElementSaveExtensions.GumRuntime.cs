@@ -989,7 +989,7 @@ namespace GumRuntime
             }
 
             // (b) and (c): walk matched categorized states reached via state-variable assignments.
-            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
             if (instanceType == null) return result;
 
             for (int i = 0; i < state.Variables.Count; i++)
@@ -1782,7 +1782,7 @@ namespace GumRuntime
                     continue;
                 }
                 InstanceSave? instance = Gum.ProjectServices.FormsBehaviorChain.FindInstanceInElementOrBase(container, read.Substring(0, dot));
-                if (instance == null || ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave component)
+                if (instance == null || ObjectFinder.Self.GetElementSave(instance) is not ComponentSave component)
                 {
                     continue;
                 }

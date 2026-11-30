@@ -325,7 +325,7 @@ public class HotkeyManager : IHotkeyManager
             DataTypes.ElementSave? elementToGoTo = null;
             if (_selectedState.SelectedInstance != null)
             {
-                elementToGoTo = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance.BaseType);
+                elementToGoTo = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance);
             }
             else if (_selectedState.SelectedElement?.BaseType is { } baseType && !string.IsNullOrWhiteSpace(baseType))
             {

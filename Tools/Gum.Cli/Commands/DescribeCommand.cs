@@ -105,7 +105,7 @@ public static class DescribeCommand
                 Console.Error.WriteLine($"error: {elementName} has no instance named {instanceName}.");
                 return 2;
             }
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) == null)
+            if (ObjectFinder.Self.GetElementSave(instance) == null)
             {
                 Console.Error.WriteLine($"error: {instanceName}'s type {instance.BaseType} is not in the project.");
                 return 2;

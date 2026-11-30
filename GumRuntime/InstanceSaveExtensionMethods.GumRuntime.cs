@@ -18,7 +18,7 @@ namespace GumRuntime
                 throw new InvalidOperationException("You need to set the ObjectFinder's GumProjectSave first so it can track references");
             }
 #endif
-            ElementSave? instanceElement = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+            ElementSave? instanceElement = ObjectFinder.Self.GetElementSave(instanceSave);
 
             GraphicalUiElement? toReturn = null;
             if (instanceElement != null && !ElementSaveExtensions.IsCircularInstance(instanceElement, instanceSave))

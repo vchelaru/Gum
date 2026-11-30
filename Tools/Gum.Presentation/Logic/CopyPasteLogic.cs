@@ -704,7 +704,7 @@ public class CopyPasteLogic : ICopyPasteLogic
             return new List<InstanceSave>();
         }
         InstanceSave? blockedInstance = instancesToCopy.FirstOrDefault(instance =>
-            ObjectFinder.Self.GetElementSave(instance.BaseType) is { } typeToPaste &&
+            ObjectFinder.Self.GetElementSave(instance) is { } typeToPaste &&
             _projectRestrictions.IsInstanceTypeBlocked(typeToPaste));
         if (blockedInstance != null)
         {

@@ -289,7 +289,7 @@ public static class StateSaveExtensionMethods
 
             if (instanceSave != null)
             {
-                baseElement = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+                baseElement = ObjectFinder.Self.GetElementSave(instanceSave);
             }
         }
         else

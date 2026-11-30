@@ -240,7 +240,7 @@ public class ParentSetLogic
         }
         else
         {
-            var element = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            var element = ObjectFinder.Self.GetElementSave(instance);
 
             return element != null && IsSkiaCanvasRecursively(element);
         }
