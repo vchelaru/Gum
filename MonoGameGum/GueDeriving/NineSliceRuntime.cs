@@ -64,7 +64,7 @@ public class NineSliceRuntime : InteractiveGue
     public static TextureAddress DefaultTextureAddress;
 
 #if !FRB
-    // #8615 stddelta spike: the constructor reads these, so a cached standard-default delta must see them change.
+    // The constructor reads these, so a cached cut of the standard default state must see them change (#8615).
     static NineSliceRuntime()
     {
         GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(NineSliceRuntime),

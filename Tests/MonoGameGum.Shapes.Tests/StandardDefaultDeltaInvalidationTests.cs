@@ -7,7 +7,10 @@ using Shouldly;
 
 namespace MonoGameGum.Shapes.Tests;
 
-// #8615 stddelta spike: each cached standard-default delta invalidation, one test per path.
+/// <summary>
+/// Each way a cached cut of a standard default state (StandardDefaultDelta) can go stale, one test per path, plus
+/// the setters whose effect a getter cannot show.
+/// </summary>
 public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
 {
     private readonly GumProjectSave? _previousProject = ObjectFinder.Self.GumProjectSave;
@@ -20,19 +23,11 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
 #pragma warning restore CS0618
         StandardDefaultDelta.IsEnabled = true;
         StandardDefaultDelta.Invalidate();
-        // Spike mutation switch: drop one invalidation to see which test catches it.
-        switch (Environment.GetEnvironmentVariable("GUM_STD_DELTA_DROP"))
-        {
-            case "project": StandardDefaultDelta.CheckProject = false; break;
-            case "fingerprint": StandardDefaultDelta.CheckFingerprint = false; break;
-            case "registrations": StandardDefaultDelta.CheckRegistrations = false; break;
-            case "inputs": StandardDefaultDelta.CheckConstructorInputs = false; break;
-        }
     }
 
     public override void Dispose()
     {
-        StandardDefaultDelta.CheckProject = StandardDefaultDelta.CheckFingerprint =
+        StandardDefaultDelta.CheckFingerprint =
             StandardDefaultDelta.CheckRegistrations = StandardDefaultDelta.CheckConstructorInputs = true;
         StandardDefaultDelta.Invalidate();
         ObjectFinder.Self.GumProjectSave = _previousProject;
@@ -129,5 +124,27 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
         built.RefreshStyles();
 
         built.X.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Text_EqualToConstructorText_IsStillTranslated()
+    {
+        string constructorText = new global::MonoGameGum.GueDeriving.TextRuntime().Text!;
+        StandardElementSave text = Standard(NewProject(), "Text");
+        text.DefaultState.GetVariableSave("Text")!.Value = constructorText;
+        Gum.Localization.LocalizationService localization = new();
+        localization.AddDatabase(new Dictionary<string, string[]> { { constructorText, new[] { constructorText, "Translated" } } },
+            new List<string> { "English", "French" });
+        localization.CurrentLanguage = 1;
+        Gum.Localization.ILocalizationService? previous = CustomSetPropertyOnRenderable.LocalizationService;
+        CustomSetPropertyOnRenderable.LocalizationService = localization;
+        try
+        {
+            ((global::MonoGameGum.GueDeriving.TextRuntime)text.ToGraphicalUiElement()).Text.ShouldBe("Translated");
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.LocalizationService = previous;
+        }
     }
 }

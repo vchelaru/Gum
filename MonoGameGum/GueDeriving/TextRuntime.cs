@@ -1858,13 +1858,14 @@ public class TextRuntime : InteractiveGue
     public static int DefaultFontSize = 18;
 
 #if !FRB
-    // #8615 stddelta spike: the constructor reads these, so a cached standard-default delta must see them change.
+    // The constructor reads these, so a cached cut of the standard default state must see them change (#8615).
     static TextRuntime()
     {
         GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(TextRuntime),
-            () => new object?[] { DefaultFont, DefaultFontSize, DefaultTypeface, GraphicalUiElement.GlobalFontScale },
+            () => new object?[] { DefaultFont, DefaultFontSize, DefaultTypeface, GraphicalUiElement.GlobalFontScale, AssignFontInConstructor },
             captured => ReferenceEquals(captured[0], DefaultFont) && (int)captured[1]! == DefaultFontSize &&
-                Equals(captured[2], DefaultTypeface) && (float)captured[3]! == GraphicalUiElement.GlobalFontScale);
+                Equals(captured[2], DefaultTypeface) && (float)captured[3]! == GraphicalUiElement.GlobalFontScale &&
+                (bool)captured[4]! == AssignFontInConstructor);
     }
 #endif
 

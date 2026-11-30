@@ -722,7 +722,7 @@ namespace GumRuntime
 
         // isInitialState: the element was just constructed and is getting its default state for the first time
         // (SetInitialState), so a standard element's default state can be cut to the variables whose value
-        // differs from what the constructor produced (#8615 stddelta spike).
+        // differs from what the constructor produced (StandardDefaultDelta).
         internal static void SetVariablesRecursively(GraphicalUiElement graphicalElement, ElementSave elementSave, Gum.DataTypes.Variables.StateSave stateSave, bool isInitialState)
         {
 #if FULL_DIAGNOSTICS
@@ -2686,48 +2686,86 @@ namespace GumRuntime
 
 #if !FRB
     /// <summary>
-    /// #8615 stddelta spike. Per standard element and runtime type, the variables of the project's default state
-    /// whose value differs from what a freshly constructed runtime of that type holds. A just-constructed runtime
-    /// getting its standard default state (SetInitialState) applies only those, through the same SetProperty path.
+    /// Cuts a standard element's default state, applied to a runtime that was just constructed, down to the
+    /// variables whose value differs from what that runtime's constructor produced (#8615). The cut is computed
+    /// once per standard element and runtime type, and recomputed when the state, the registered runtime types
+    /// or a static value a constructor reads changes. Only <see cref="GraphicalUiElement.SetInitialState"/> uses
+    /// it; every other apply of the state sets every variable.
     /// </summary>
-    public static class StandardDefaultDelta
+    internal static class StandardDefaultDelta
     {
-        public static bool IsEnabled { get; set; } = Environment.GetEnvironmentVariable("GUM_STD_DELTA") != "0";
+        // Tests compare builds with and without the cut.
+        internal static bool IsEnabled { get; set; } = true;
+
+        // Tests turn one invalidation off to prove a test catches its absence.
+        internal static bool CheckFingerprint = true, CheckRegistrations = true, CheckConstructorInputs = true;
 
         [ThreadStatic]
         private static bool _probing;
         internal static bool IsProbing => _probing;
 
+        // Screens can be built on a loading thread while the game thread builds, so every access is locked.
+        private static readonly object _lock = new object();
         private static readonly Dictionary<(StandardElementSave, Type), Entry> _cache = new Dictionary<(StandardElementSave, Type), Entry>();
         private static GumProjectSave? _cachedFor;
-
         private static readonly Dictionary<Type, (Func<object?[]> Capture, Func<object?[], bool> Matches)> _constructorInputs =
             new Dictionary<Type, (Func<object?[]>, Func<object?[], bool>)>();
 
-        // Spike counters.
-        public static int DeltaApplies;
-        public static int Computes;
-        public static readonly List<string> ComputeLog = new List<string>();
+        internal static int DeltaApplies;
+        internal static readonly List<string> ComputeLog = new List<string>();
 
-        // Removable invalidations, for the "fails when removed" checks of the spike's tests.
-        public static bool CheckProject = true, CheckFingerprint = true, CheckRegistrations = true, CheckConstructorInputs = true;
+        // Setting these does more than store a value a getter returns: it translates (Text), parses BBCode,
+        // loads a font, texture, shader or animation, or creates a render target. They are always applied.
+        private static readonly HashSet<string> AlwaysApplied = new HashSet<string>
+        {
+            "Text", "TextNoTranslate",
+            "SourceFile", "SourceShaderFile", "ShaderParameters", "IsRenderTarget",
+            "CurrentChainName", "Current Chain Name", "Animate",
+        };
+
+        // On Text, every font input reloads the font (CustomSetPropertyOnRenderable.TrySetPropertyOnText).
+        private static readonly HashSet<string> AlwaysAppliedOnText = new HashSet<string>
+        {
+            "Font", "FontSize", "IsBold", "IsItalic", "UseCustomFont", "CustomFontFile", "UseFontSmoothing",
+            "OutlineThickness", "FontScale", "Font Scale", "LineHeightMultiplier", "HasDropshadow",
+            "DropshadowAlpha", "DropshadowRed", "DropshadowGreen", "DropshadowBlue", "DropshadowBlur",
+            "DropshadowOffsetX", "DropshadowOffsetY", "Typeface",
+        };
 
         /// <summary>
-        /// Declares the static values a runtime type's constructor reads (TextRuntime.DefaultFont, ...). A cached
-        /// delta for that type is recomputed when <paramref name="matches"/> says the captured values no longer hold.
+        /// Declares the static values <paramref name="runtimeType"/>'s constructor reads (TextRuntime.DefaultFont, ...).
+        /// A cut computed for that type is recomputed once <paramref name="matches"/> says the captured values changed.
         /// </summary>
-        public static void RegisterConstructorInputs(Type runtimeType, Func<object?[]> capture, Func<object?[], bool> matches)
+        internal static void RegisterConstructorInputs(Type runtimeType, Func<object?[]> capture, Func<object?[], bool> matches)
         {
-            lock (_constructorInputs)
+            lock (_lock)
             {
                 _constructorInputs[runtimeType] = (capture, matches);
             }
         }
 
-        public static void Invalidate()
+        internal static bool WatchesConstructorInputsOf(Type runtimeType)
         {
-            _cache.Clear();
-            _cachedFor = null;
+            lock (_lock)
+            {
+                for (Type? t = runtimeType; t != null; t = t.BaseType)
+                {
+                    if (_constructorInputs.ContainsKey(t))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        internal static void Invalidate()
+        {
+            lock (_lock)
+            {
+                _cache.Clear();
+                _cachedFor = null;
+            }
         }
 
         private sealed class Entry
@@ -2744,6 +2782,8 @@ namespace GumRuntime
             public object?[]? InputsAtProbe;
             public Func<object?[], bool>? InputsMatch;
 
+            // Compares the state's own objects by reference: an edit replaces a variable's Value (or the variable),
+            // so any edit, by the tool or by game code, is seen without a notification.
             public bool IsCurrent(StateSave state)
             {
                 if (CheckRegistrations && (RegistrationVersion != ElementTypeRegistry.Version ||
@@ -2786,8 +2826,8 @@ namespace GumRuntime
         }
 
         /// <summary>
-        /// The state to apply in place of <paramref name="state"/> to a just-constructed <paramref name="runtime"/>, or
-        /// null to apply the whole state.
+        /// The state to apply in place of <paramref name="state"/> to a just-constructed <paramref name="runtime"/>,
+        /// or null to apply the whole state.
         /// </summary>
         internal static StateSave? TryGetDelta(StandardElementSave element, StateSave state, GraphicalUiElement runtime)
         {
@@ -2795,44 +2835,31 @@ namespace GumRuntime
             {
                 return null;
             }
-            GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
-            if (CheckProject && !ReferenceEquals(project, _cachedFor))
+            lock (_lock)
             {
-                _cache.Clear();
-                _cachedFor = project;
+                // A project load or hot reload brings new element objects; the old entries are dropped with it.
+                GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+                if (!ReferenceEquals(project, _cachedFor))
+                {
+                    _cache.Clear();
+                    _cachedFor = project;
+                }
+                var key = (element, runtime.GetType());
+                if (!_cache.TryGetValue(key, out Entry? entry) || !entry.IsCurrent(state))
+                {
+                    entry = Compute(element, state, runtime.GetType());
+                    _cache[key] = entry;
+                }
+                if (entry.Delta != null)
+                {
+                    DeltaApplies++;
+                }
+                return entry.Delta;
             }
-            // Keyed by element name rather than element object, so a project load or hot reload (new element
-            // objects) is caught by the project check above, not hidden by a key miss.
-            var key = (CheckProject ? element : FindByName(element), runtime.GetType());
-            if (!_cache.TryGetValue(key, out Entry? entry) || !entry.IsCurrent(state))
-            {
-                entry = Compute(element, state, runtime.GetType());
-                _cache[key] = entry;
-            }
-            if (entry.Delta != null)
-            {
-                DeltaApplies++;
-            }
-            return entry.Delta;
         }
 
-        // Spike only: with CheckProject off, entries are keyed by the first element object seen with this name.
-        private static readonly Dictionary<string, StandardElementSave> _firstByName = new Dictionary<string, StandardElementSave>();
-        private static StandardElementSave FindByName(StandardElementSave element)
-        {
-            if (!_firstByName.TryGetValue(element.Name, out StandardElementSave? first))
-            {
-                _firstByName[element.Name] = first = element;
-            }
-            return first;
-        }
-
-        [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Spike.")]
-        [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Spike.")]
-        [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Spike.")]
         private static Entry Compute(StandardElementSave element, StateSave state, Type runtimeType)
         {
-            Computes++;
             var entry = new Entry
             {
                 Variables = state.Variables.ToArray(),
@@ -2847,56 +2874,14 @@ namespace GumRuntime
 
             for (Type? t = runtimeType; t != null && entry.InputsMatch == null; t = t.BaseType)
             {
-                lock (_constructorInputs)
+                if (_constructorInputs.TryGetValue(t, out var inputs))
                 {
-                    if (_constructorInputs.TryGetValue(t, out var inputs))
-                    {
-                        entry.InputsAtProbe = inputs.Capture();
-                        entry.InputsMatch = inputs.Matches;
-                    }
+                    entry.InputsAtProbe = inputs.Capture();
+                    entry.InputsMatch = inputs.Matches;
                 }
             }
 
-            List<GraphicalUiElement> probes = new List<GraphicalUiElement>();
-            _probing = true;
-            try
-            {
-                // What a by-name build constructs for this standard, up to SetInitialState.
-                GraphicalUiElement registered = ElementSaveExtensions.CreateGueForElement(element);
-                Type registeredType = registered.GetType();
-                if (registeredType == runtimeType)
-                {
-                    if (!registered.IsFullyCreated)
-                    {
-                        element.SetGraphicalUiElement(registered, ISystemManagers.Default);
-                    }
-                    probes.Add(registered);
-                }
-                // What `new T()` constructs (generated code), for the registered type or a base type of it.
-                if (runtimeType == registeredType || (registeredType.IsSubclassOf(runtimeType) &&
-                    runtimeType != typeof(GraphicalUiElement) && runtimeType != typeof(InteractiveGue)))
-                {
-                    GraphicalUiElement? bare = TryConstruct(runtimeType);
-                    if (bare != null)
-                    {
-                        probes.Add(bare);
-                    }
-                    else if (runtimeType != registeredType)
-                    {
-                        probes.Clear();
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                ComputeLog.Add($"{element.Name}/{runtimeType.Name}: probe threw {e.GetType().Name}: {e.Message}");
-                probes.Clear();
-            }
-            finally
-            {
-                _probing = false;
-            }
-
+            List<GraphicalUiElement> probes = GetProbes(element, runtimeType);
             if (probes.Count == 0)
             {
                 ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: not eligible, whole state applies");
@@ -2908,54 +2893,17 @@ namespace GumRuntime
                 Name = state.Name,
                 ParentContainer = state.ParentContainer,
             };
-            int noProperty = 0, differs = 0, dropped = 0;
-            var kept = new List<string>();
+            bool isText = element.Name == "Text";
+            int dropped = 0;
             foreach (VariableSave variable in state.Variables)
             {
                 if (!variable.SetsValue || variable.Value == null)
                 {
                     continue; // ApplyState skips these too
                 }
-                bool keep;
-                if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName))
-                {
-                    keep = true; noProperty++;
-                }
-                else
-                {
-                    System.Reflection.PropertyInfo? property = null;
-                    try
-                    {
-                        property = runtimeType.GetProperty(variable.Name.Replace(" ", ""),
-                            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-                    }
-                    catch (System.Reflection.AmbiguousMatchException)
-                    {
-                    }
-                    if (property == null || !property.CanRead || property.GetIndexParameters().Length > 0)
-                    {
-                        keep = true; noProperty++;
-                    }
-                    else
-                    {
-                        keep = false;
-                        foreach (GraphicalUiElement probe in probes)
-                        {
-                            object? held;
-                            try { held = property.GetValue(probe); }
-                            catch { keep = true; break; }
-                            if (!ValuesMatch(held, variable.Value))
-                            {
-                                keep = true; break;
-                            }
-                        }
-                        if (keep) differs++;
-                    }
-                }
-                if (keep)
+                if (IsChangeToProbes(variable, probes, isText))
                 {
                     delta.Variables.Add(variable);
-                    kept.Add(variable.Name);
                 }
                 else
                 {
@@ -2964,19 +2912,96 @@ namespace GumRuntime
             }
             delta.VariableLists.AddRange(state.VariableLists);
             entry.Delta = delta;
-            ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: probes={probes.Count} kept={delta.Variables.Count} (noProperty={noProperty}, differs={differs}) dropped={dropped} lists={delta.VariableLists.Count} [{string.Join(",", kept)}]");
+            ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: kept={delta.Variables.Count} dropped={dropped} lists={delta.VariableLists.Count} [{string.Join(",", delta.Variables.Select(v => v.Name))}]");
             return entry;
         }
 
-        [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Spike.")]
+        // What a by-name build constructs for this standard up to SetInitialState, and what `new T()` (generated
+        // code) constructs, for the registered type or a base type of it. Empty when neither describes the runtime.
+        private static List<GraphicalUiElement> GetProbes(StandardElementSave element, Type runtimeType)
+        {
+            List<GraphicalUiElement> probes = new List<GraphicalUiElement>();
+            _probing = true;
+            try
+            {
+                GraphicalUiElement registered = ElementSaveExtensions.CreateGueForElement(element);
+                Type registeredType = registered.GetType();
+                if (registeredType == runtimeType)
+                {
+                    if (!registered.IsFullyCreated)
+                    {
+                        element.SetGraphicalUiElement(registered, ISystemManagers.Default);
+                    }
+                    probes.Add(registered);
+                }
+                if (runtimeType == registeredType || (registeredType.IsSubclassOf(runtimeType) &&
+                    runtimeType != typeof(GraphicalUiElement) && runtimeType != typeof(InteractiveGue)))
+                {
+                    GraphicalUiElement? constructed = TryConstruct(runtimeType);
+                    if (constructed != null)
+                    {
+                        probes.Add(constructed);
+                    }
+                    else if (runtimeType != registeredType)
+                    {
+                        probes.Clear();
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                ComputeLog.Add($"{element.Name}/{runtimeType.Name}: probe threw {exception.GetType().Name}: {exception.Message}");
+                probes.Clear();
+            }
+            finally
+            {
+                _probing = false;
+            }
+            return probes;
+        }
+
+        private static bool IsChangeToProbes(VariableSave variable, List<GraphicalUiElement> probes, bool isText)
+        {
+            string name = variable.Name;
+            if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName) ||
+                AlwaysApplied.Contains(name) || (isText && AlwaysAppliedOnText.Contains(name)))
+            {
+                return true;
+            }
+            foreach (GraphicalUiElement probe in probes)
+            {
+                object? held;
+                try
+                {
+                    // A name the runtime has no member for (IsOverrideInCodeGen, a legacy variable) is applied as
+                    // before, since nothing shows what its setter does.
+                    if (!probe.TryGetProperty(name, out held))
+                    {
+                        return true;
+                    }
+                }
+                catch
+                {
+                    return true;
+                }
+                if (!ValuesMatch(held, variable.Value))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        [UnconditionalSuppressMessage("Trimming", "IL2070",
+            Justification = "Only registered standard runtime types and their bases reach here; their constructors are preserved at registration.")]
         private static GraphicalUiElement? TryConstruct(Type type)
         {
-            foreach (System.Reflection.ConstructorInfo ctor in type.GetConstructors())
+            foreach (System.Reflection.ConstructorInfo constructor in type.GetConstructors())
             {
-                System.Reflection.ParameterInfo[] parameters = ctor.GetParameters();
+                System.Reflection.ParameterInfo[] parameters = constructor.GetParameters();
                 if (parameters.All(p => p.IsOptional))
                 {
-                    return (GraphicalUiElement)ctor.Invoke(parameters.Select(p => p.DefaultValue is DBNull ? null : p.DefaultValue).ToArray());
+                    return (GraphicalUiElement)constructor.Invoke(parameters.Select(p => p.DefaultValue is DBNull ? null : p.DefaultValue).ToArray());
                 }
             }
             return null;
@@ -2984,7 +3009,7 @@ namespace GumRuntime
 
         // Compares by value: an enum stored as an int equals the enum member with that value, and numbers compare
         // across numeric types.
-        public static bool ValuesMatch(object? held, object? stored)
+        internal static bool ValuesMatch(object? held, object? stored)
         {
             if (ElementSaveExtensions.ValueEquality(held, stored))
             {

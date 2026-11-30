@@ -35,7 +35,7 @@ public class ColoredRectangleRuntime : GraphicalUiElement
     public static float DefaultHeight = 50;
 
 #if !FRB
-    // #8615 stddelta spike: the constructor reads these, so a cached standard-default delta must see them change.
+    // The constructor reads these, so a cached cut of the standard default state must see them change (#8615).
     static ColoredRectangleRuntime()
     {
         GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(ColoredRectangleRuntime),
