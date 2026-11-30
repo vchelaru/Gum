@@ -31,7 +31,7 @@ public class CodeGeneratorStandardDefaultsTests : BaseTestClass
             directoryProvider);
     }
 
-    private string Generate(int syntaxVersion, float circleWidth, string? extraVariable = null)
+    private string Generate(int syntaxVersion, float circleWidth, string? extraVariable = null, bool containerChildWithoutEvents = false)
     {
         StandardElementSave circle = new StandardElementSave { Name = "Circle" };
         StateSave circleDefault = StandardElementsManager.Self.GetDefaultStateFor("Circle")!.Clone();
@@ -47,6 +47,15 @@ public class CodeGeneratorStandardDefaultsTests : BaseTestClass
         ComponentSave component = new ComponentSave { Name = "Card", BaseType = "Container" };
         component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
         component.Instances.Add(new InstanceSave { Name = "Ring", BaseType = "Circle", ParentContainer = component });
+        if (containerChildWithoutEvents)
+        {
+            StandardElementSave container = Project.StandardElements.Single(item => item.Name == "Container");
+            StateSave containerDefault = StandardElementsManager.Self.GetDefaultStateFor("Container")!.Clone();
+            containerDefault.ParentContainer = container;
+            containerDefault.GetVariableSave("HasEvents")!.Value = false;
+            container.States[0] = containerDefault;
+            component.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = component });
+        }
         Project.Components.Add(component);
         ObjectFinder.Self.GumProjectSave = Project;
 
@@ -109,5 +118,25 @@ public class CodeGeneratorStandardDefaultsTests : BaseTestClass
 
         code.ShouldContain("if (Ring.ElementSave != null) Ring.SetInitialState();");
         code.ShouldNotContain("this.Ring.Red2");
+    }
+
+    // Circle and Rectangle are InteractiveGue only on Skia; elsewhere the event flags have no member to set.
+    [Fact]
+    public void GetGeneratedCodeForElement_StandardChildEventFlags_SetOnlyWhereTheRuntimeHasThem()
+    {
+        string code = Generate(syntaxVersion: 9, circleWidth: 40f);
+
+        code.ShouldNotContain("SetProperty(\"HasEvents\"");
+        code.ShouldNotContain("SetProperty(\"ExposeChildrenEvents\"");
+        code.ShouldContain("if ((object)this.Ring is global::Gum.Wireframe.InteractiveGue RingInteractive) RingInteractive.ExposeChildrenEvents = false;");
+    }
+
+    [Fact]
+    public void GetGeneratedCodeForElement_EditedEventFlagOnAnInteractiveChild_IsATypedSet()
+    {
+        string code = Generate(syntaxVersion: 9, circleWidth: 40f, containerChildWithoutEvents: true);
+
+        code.ShouldContain("this.Box.HasEvents = false;");
+        code.ShouldNotContain("SetProperty(\"HasEvents\"");
     }
 }

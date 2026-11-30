@@ -78,7 +78,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";
             this.TextInstance.FontScale = 1f;
@@ -104,7 +104,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         if (TextInstance1.ElementSave != null) TextInstance1.AddStatesAndCategoriesRecursivelyToGue(TextInstance1.ElementSave);
         if (TextInstance1.ElementSave != null)
         {
-            this.TextInstance1.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance1.ExposeChildrenEvents = false;
             this.TextInstance1.CustomFontFile = @"";
             this.TextInstance1.Font = @"Arial";
             this.TextInstance1.FontScale = 1f;
@@ -130,7 +130,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         if (TextInstance2.ElementSave != null) TextInstance2.AddStatesAndCategoriesRecursivelyToGue(TextInstance2.ElementSave);
         if (TextInstance2.ElementSave != null)
         {
-            this.TextInstance2.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance2.ExposeChildrenEvents = false;
             this.TextInstance2.CustomFontFile = @"";
             this.TextInstance2.Font = @"Arial";
             this.TextInstance2.FontScale = 1f;
@@ -156,7 +156,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         if (TextInstance3.ElementSave != null) TextInstance3.AddStatesAndCategoriesRecursivelyToGue(TextInstance3.ElementSave);
         if (TextInstance3.ElementSave != null)
         {
-            this.TextInstance3.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance3.ExposeChildrenEvents = false;
             this.TextInstance3.CustomFontFile = @"";
             this.TextInstance3.Font = @"Arial";
             this.TextInstance3.FontScale = 1f;
@@ -182,7 +182,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         if (TextInstance4.ElementSave != null) TextInstance4.AddStatesAndCategoriesRecursivelyToGue(TextInstance4.ElementSave);
         if (TextInstance4.ElementSave != null)
         {
-            this.TextInstance4.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance4.ExposeChildrenEvents = false;
             this.TextInstance4.CustomFontFile = @"";
             this.TextInstance4.Font = @"Arial";
             this.TextInstance4.FontScale = 1f;

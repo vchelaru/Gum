@@ -95,6 +95,29 @@ public partial class GeneratedFormsConstructionTests
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
 
+    // Event flags are set typed where the child's runtime has them (Container, NineSlice, Text) and skipped where
+    // it never does (Sprite; Circle and Rectangle outside Skia), so edited flags must still match a by-name build.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_EditedEventFlags_EndWithEveryValueOfAByNameBuild(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, List<string> differences) = BuildShapeCardBothWays(outputLibrary, project =>
+        {
+            AddShapeCard(project);
+            EditStandard(project, "Container", "HasEvents", "bool", false);
+            EditStandard(project, "Container", "ExposeChildrenEvents", "bool", false);
+            EditStandard(project, "NineSlice", "RaiseChildrenEventsOutsideOfBounds", "bool", true);
+            EditStandard(project, "Text", "HasEvents", "bool", true);
+            EditStandard(project, "Circle", "HasEvents", "bool", true);
+            EditStandard(project, "Sprite", "HasEvents", "bool", true);
+        });
+
+        ((InteractiveGue)Child(fullyInCode, "Box")).HasEvents.ShouldBeFalse();
+        ((InteractiveGue)Child(fullyInCode, "Label")).HasEvents.ShouldBeTrue();
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
     // #8646: a generated root starts from its base standard's edited default values, as a by-name root does. The
     // ShapeCard's Plate is centered (edited NineSlice XUnits), so its position also follows the root's width.
     [Theory]

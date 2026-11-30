@@ -112,7 +112,7 @@ partial class StandardsContainerComponentRuntime : global::Gum.GueDeriving.Conta
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";
             this.TextInstance.FontScale = 1f;

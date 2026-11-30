@@ -199,7 +199,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;
@@ -236,7 +236,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         if (SelectionInstance.ElementSave != null) SelectionInstance.AddStatesAndCategoriesRecursivelyToGue(SelectionInstance.ElementSave);
         if (SelectionInstance.ElementSave != null)
         {
-            this.SelectionInstance.SetProperty("ExposeChildrenEvents", false);
+            this.SelectionInstance.ExposeChildrenEvents = false;
             this.SelectionInstance.Animate = false;
             this.SelectionInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.SelectionInstance.Height = 0f;
@@ -262,7 +262,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.SetProperty("State", "Default");
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";
@@ -289,7 +289,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         if (PlaceholderTextInstance.ElementSave != null) PlaceholderTextInstance.AddStatesAndCategoriesRecursivelyToGue(PlaceholderTextInstance.ElementSave);
         if (PlaceholderTextInstance.ElementSave != null)
         {
-            this.PlaceholderTextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.PlaceholderTextInstance.ExposeChildrenEvents = false;
             this.PlaceholderTextInstance.SetProperty("State", "Default");
             this.PlaceholderTextInstance.CustomFontFile = @"";
             this.PlaceholderTextInstance.Font = @"Arial";
@@ -316,7 +316,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null)
         {
-            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.ExposeChildrenEvents = false;
             this.FocusedIndicator.Animate = false;
             this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.FocusedIndicator.Height = 0f;

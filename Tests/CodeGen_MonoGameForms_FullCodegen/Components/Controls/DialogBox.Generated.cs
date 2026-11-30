@@ -100,7 +100,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
         if (NineSliceInstance.ElementSave != null)
         {
-            this.NineSliceInstance.SetProperty("ExposeChildrenEvents", false);
+            this.NineSliceInstance.ExposeChildrenEvents = false;
             this.NineSliceInstance.Animate = false;
             this.NineSliceInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.NineSliceInstance.Height = 0f;
@@ -126,7 +126,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.SetProperty("State", "Default");
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";

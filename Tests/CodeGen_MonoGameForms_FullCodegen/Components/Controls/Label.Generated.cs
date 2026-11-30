@@ -57,7 +57,7 @@ partial class Label : global::Gum.Forms.Controls.Label
             }
             if (this.Visual.ElementSave != null)
             {
-                ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("ExposeChildrenEvents", false);
+                ((global::Gum.GueDeriving.TextRuntime)this.Visual).ExposeChildrenEvents = false;
                 ((global::Gum.GueDeriving.TextRuntime)this.Visual).CustomFontFile = @"";
                 ((global::Gum.GueDeriving.TextRuntime)this.Visual).Font = @"Arial";
                 ((global::Gum.GueDeriving.TextRuntime)this.Visual).FontScale = 1f;

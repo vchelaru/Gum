@@ -170,7 +170,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;
@@ -229,7 +229,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (TitleText.ElementSave != null) TitleText.AddStatesAndCategoriesRecursivelyToGue(TitleText.ElementSave);
         if (TitleText.ElementSave != null)
         {
-            this.TitleText.SetProperty("ExposeChildrenEvents", false);
+            this.TitleText.ExposeChildrenEvents = false;
             this.TitleText.SetProperty("State", "Default");
             this.TitleText.CustomFontFile = @"";
             this.TitleText.Font = @"Arial";
@@ -256,7 +256,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (TitleText1.ElementSave != null) TitleText1.AddStatesAndCategoriesRecursivelyToGue(TitleText1.ElementSave);
         if (TitleText1.ElementSave != null)
         {
-            this.TitleText1.SetProperty("ExposeChildrenEvents", false);
+            this.TitleText1.ExposeChildrenEvents = false;
             this.TitleText1.SetProperty("State", "Default");
             this.TitleText1.CustomFontFile = @"";
             this.TitleText1.Font = @"Arial";
@@ -367,7 +367,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (Background1.ElementSave != null) Background1.AddStatesAndCategoriesRecursivelyToGue(Background1.ElementSave);
         if (Background1.ElementSave != null)
         {
-            this.Background1.SetProperty("ExposeChildrenEvents", false);
+            this.Background1.ExposeChildrenEvents = false;
             this.Background1.Animate = false;
             this.Background1.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background1.Height = 0f;
@@ -458,7 +458,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (DemoHud.ElementSave != null) DemoHud.AddStatesAndCategoriesRecursivelyToGue(DemoHud.ElementSave);
         if (DemoHud.ElementSave != null)
         {
-            this.DemoHud.SetProperty("ExposeChildrenEvents", false);
+            this.DemoHud.ExposeChildrenEvents = false;
             this.DemoHud.Animate = false;
             this.DemoHud.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.DemoHud.Height = 0f;
@@ -484,7 +484,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         if (TitleText2.ElementSave != null) TitleText2.AddStatesAndCategoriesRecursivelyToGue(TitleText2.ElementSave);
         if (TitleText2.ElementSave != null)
         {
-            this.TitleText2.SetProperty("ExposeChildrenEvents", false);
+            this.TitleText2.ExposeChildrenEvents = false;
             this.TitleText2.SetProperty("State", "Default");
             this.TitleText2.CustomFontFile = @"";
             this.TitleText2.Font = @"Arial";

@@ -185,7 +185,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
         if (NineSliceInstance.ElementSave != null)
         {
-            this.NineSliceInstance.SetProperty("ExposeChildrenEvents", false);
+            this.NineSliceInstance.ExposeChildrenEvents = false;
             this.NineSliceInstance.Animate = false;
             this.NineSliceInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.NineSliceInstance.Height = 0f;

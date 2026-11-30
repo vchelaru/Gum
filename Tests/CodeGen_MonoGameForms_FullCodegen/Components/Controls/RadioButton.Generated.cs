@@ -233,7 +233,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         if (RadioBackground.ElementSave != null) RadioBackground.AddStatesAndCategoriesRecursivelyToGue(RadioBackground.ElementSave);
         if (RadioBackground.ElementSave != null)
         {
-            this.RadioBackground.SetProperty("ExposeChildrenEvents", false);
+            this.RadioBackground.ExposeChildrenEvents = false;
             this.RadioBackground.Animate = false;
             this.RadioBackground.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.RadioBackground.Height = 0f;
@@ -263,7 +263,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.SetProperty("State", "Default");
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";
@@ -290,7 +290,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null)
         {
-            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.ExposeChildrenEvents = false;
             this.FocusedIndicator.Animate = false;
             this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.FocusedIndicator.Height = 0f;
