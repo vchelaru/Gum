@@ -31,25 +31,44 @@ public partial class GeneratedFormsConstructionTests
 
         // Edited standard defaults: names the constructors already set (Width, ClipsChildren, StrokeWidth,
         // Blend), a gradient value the constructor does not set (Red2), and a value turning gradients on.
-        void EditStandard(string standard, string name, string type, object value)
+        EditStandard(project, "Circle", "Width", "float", 40f);
+        EditStandard(project, "Circle", "StrokeWidth", "float", 1f);
+        EditStandard(project, "Container", "ClipsChildren", "bool", true);
+        EditStandard(project, "Rectangle", "Red2", "int", 0);
+        EditStandard(project, "Rectangle", "UseGradient", "bool", true);
+        EditStandard(project, "Sprite", "Blend", "Blend", Gum.RenderingLibrary.Blend.Additive);
+    }
+
+    // Text font, size, color, text and dropshadow, and NineSlice and Container values their constructors also set.
+    private static void AddShapeCardWithEditedTextNineSliceAndContainer(GumProjectSave project)
+    {
+        AddShapeCard(project);
+        EditStandard(project, "Text", "Font", "string", "Arial");
+        EditStandard(project, "Text", "FontSize", "int", 24);
+        EditStandard(project, "Text", "Red", "int", 10);
+        EditStandard(project, "Text", "Green", "int", 20);
+        EditStandard(project, "Text", "Text", "string", "Edited");
+        EditStandard(project, "Text", "HasDropshadow", "bool", true);
+        EditStandard(project, "Text", "DropshadowOffsetX", "float", 5f);
+        EditStandard(project, "Text", "DropshadowRed", "int", 200);
+        EditStandard(project, "NineSlice", "Width", "float", 77f);
+        EditStandard(project, "NineSlice", "Alpha", "int", 128);
+        EditStandard(project, "NineSlice", "XUnits", "PositionUnitType", global::Gum.Managers.PositionUnitType.PixelsFromCenterX);
+        EditStandard(project, "Container", "StackSpacing", "float", 4f);
+    }
+
+    private static void EditStandard(GumProjectSave project, string standard, string name, string type, object value)
+    {
+        StateSave state = project.StandardElements.Single(item => item.Name == standard).DefaultState!;
+        VariableSave? existing = state.GetVariableSave(name);
+        if (existing != null)
         {
-            StateSave state = project.StandardElements.Single(item => item.Name == standard).DefaultState!;
-            VariableSave? existing = state.GetVariableSave(name);
-            if (existing != null)
-            {
-                existing.Value = value;
-            }
-            else
-            {
-                state.Variables.Add(new VariableSave { Name = name, Type = type, Value = value, SetsValue = true });
-            }
+            existing.Value = value;
         }
-        EditStandard("Circle", "Width", "float", 40f);
-        EditStandard("Circle", "StrokeWidth", "float", 1f);
-        EditStandard("Container", "ClipsChildren", "bool", true);
-        EditStandard("Rectangle", "Red2", "int", 0);
-        EditStandard("Rectangle", "UseGradient", "bool", true);
-        EditStandard("Sprite", "Blend", "Blend", Gum.RenderingLibrary.Blend.Additive);
+        else
+        {
+            state.Variables.Add(new VariableSave { Name = name, Type = type, Value = value, SetsValue = true });
+        }
     }
 
     [Theory]
@@ -57,7 +76,30 @@ public partial class GeneratedFormsConstructionTests
     [InlineData(OutputLibrary.MonoGame)]
     public void FullyInCode_StandardChildren_EndWithEveryValueOfAByNameBuild(OutputLibrary outputLibrary)
     {
-        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddShapeCard);
+        (GraphicalUiElement fullyInCode, List<string> differences) = BuildShapeCardBothWays(outputLibrary, AddShapeCard);
+
+        // The stock gradient second stop comes only from the standard's default state, not the constructor.
+        SnapshotValues(Child(fullyInCode, "Ring"))["Red2"].ShouldBe("255");
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_EditedTextNineSliceAndContainerDefaults_EndWithEveryValueOfAByNameBuild(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, List<string> differences) =
+            BuildShapeCardBothWays(outputLibrary, AddShapeCardWithEditedTextNineSliceAndContainer);
+
+        SnapshotValues(Child(fullyInCode, "Label"))["Text"].ShouldBe("Edited");
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // One generated build per test: a second GenerateAndCompile in the same test reuses its temp directory.
+    private (GraphicalUiElement FullyInCode, List<string> Differences) BuildShapeCardBothWays(
+        OutputLibrary outputLibrary, Action<GumProjectSave> editProject)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: editProject);
         LoadProjectForFindByName();
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated,
             outputLibrary == OutputLibrary.GumForms ? "ShapeCard" : "ShapeCardRuntime"));
@@ -65,8 +107,6 @@ public partial class GeneratedFormsConstructionTests
         fullyInCode.UpdateLayout();
         byName.UpdateLayout();
 
-        // The stock gradient second stop comes only from the standard's default state, not the constructor.
-        SnapshotValues(Child(fullyInCode, "Ring"))["Red2"].ShouldBe("255");
         var differences = new List<string>();
         foreach (string name in ShapeCardChildren)
         {
@@ -76,7 +116,7 @@ public partial class GeneratedFormsConstructionTests
                 .Where(key => expected.GetValueOrDefault(key) != actual.GetValueOrDefault(key))
                 .Select(key => $"{name}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}"));
         }
-        differences.ShouldBeEmpty(string.Join("\n", differences));
+        return (fullyInCode, differences);
     }
 
     // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
