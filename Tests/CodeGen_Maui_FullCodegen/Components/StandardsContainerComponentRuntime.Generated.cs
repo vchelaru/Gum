@@ -8,7 +8,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Maui_FullCodegen.Components;
-partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRuntime
+partial class StandardsContainerComponentRuntime : global::Gum.GueDeriving.ContainerRuntime
 {
     public ArcRuntime ArcInstance { get; protected set; }
     public CircleRuntime CircleInstance { get; protected set; }

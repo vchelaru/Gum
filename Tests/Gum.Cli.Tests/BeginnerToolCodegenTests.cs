@@ -422,6 +422,27 @@ public class BeginnerToolCodegenTests : BaseTestClass
             .ShouldContain("ButtonBig");
     }
 
+    // Inside namespace Gum.*, a name like RenderingLibrary.SystemManagers binds to Gum.RenderingLibrary first (#8647).
+    [Fact]
+    public void Codegen_RootNamespaceStartingWithGum_BuildsInBothInstantiationModes()
+    {
+        string gumx = CreateGame(template: "forms");
+        SetCodeSetting(gumx, "RootNamespace", "Gum.ByName.Benchmarks");
+        EditProject(gumx, project =>
+        {
+            AddComponent(project, "Controls/StartPanel", "Container", ("StartButton", "Controls/ButtonStandard"), ("Hint", "Text"));
+            AddScreen(project, "MainMenu", ("StartPanelInstance", "Controls/StartPanel"));
+        });
+
+        foreach (int instantiationType in new[] { 1, 0 })
+        {
+            SetCodeSetting(gumx, "ObjectInstantiationType", instantiationType.ToString());
+            CliTestHelper result = Codegen(gumx);
+            result.ExitCode.ShouldBe(0, result.StandardError);
+            Compile().ShouldBeEmpty($"ObjectInstantiationType {instantiationType}");
+        }
+    }
+
     [Fact]
     public void AddForms_RunTwiceOnAnEmptyProject_SecondRunAddsNothingAndStillExitsZero()
     {

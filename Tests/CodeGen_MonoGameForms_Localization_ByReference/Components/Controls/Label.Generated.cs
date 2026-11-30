@@ -13,9 +13,9 @@ namespace CodeGen_MonoGameForms_Localization_ByReference.Components.Controls;
 partial class Label : global::Gum.Forms.Controls.Label
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
@@ -23,7 +23,7 @@ partial class Label : global::Gum.Forms.Controls.Label
         {
             var visual = new global::Gum.GueDeriving.TextRuntime();
             var element = ObjectFinder.Self.GetRequiredElementSave("Controls/Label");
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new Label(visual);
             return visual;
         });

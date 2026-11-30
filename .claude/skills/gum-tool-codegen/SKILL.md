@@ -107,6 +107,8 @@ A Code tab settings edit is the other trigger: `CodeFileLocationWatcher` sends o
 
 **RequestCodeGenerationMessage** -- External systems (like FlatRedBall editor integration) can trigger codegen via this CommunityToolkit.Mvvm message.
 
+**Namespace-qualified names start with `global::`** -- Generated code lives in the game's namespace, so a qualified name such as `RenderingLibrary.SystemManagers` binds to `Gum.RenderingLibrary` when that namespace starts with `Gum.`. Every namespace-qualified type the generator writes (outside `using` lines) carries `global::`; `BeginnerToolCodegenTests` compiles a `Gum.*` root namespace.
+
 **Culture-independent output** -- Generated code must be identical on every machine, so sorting, casing and number formatting in the generators use the invariant culture (`CultureInfo.InvariantCulture`, `StringComparison.Ordinal`/`InvariantCulture`, `ToUpperInvariant`).
 
 **C# name compliance** -- `CodeGenerationNameVerifier` prefixes C# keywords with `@`, leading digits with `_`, and replaces spaces with `_`. Text that is not a validated Gum name (the csproj file name behind `RootNamespace`, element folder segments in a namespace) goes through `NameRules.ToCSharpIdentifier` instead, which also replaces dots, hyphens and other invalid characters; never derive a namespace or identifier with ad-hoc `Replace` calls.

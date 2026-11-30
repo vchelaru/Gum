@@ -17,7 +17,7 @@ namespace CodeGen_Raylib_ByReference;
 internal static class StandardElementsCodeGenRegistration
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
     [ModuleInitializer]
     #endif
@@ -979,7 +979,7 @@ internal static class StandardElementsCodeGenRegistration
   </StandardElementSave>
 </ArrayOfStandardElementSave>";
         using StringReader reader = new StringReader(xml);
-        using System.Xml.XmlReader xmlReader = System.Xml.XmlReader.Create(reader);
+        using global::System.Xml.XmlReader xmlReader = global::System.Xml.XmlReader.Create(reader);
         List<StandardElementSave> standards = (List<StandardElementSave>)serializer.Deserialize(xmlReader);
         foreach (StandardElementSave standard in standards)
         {

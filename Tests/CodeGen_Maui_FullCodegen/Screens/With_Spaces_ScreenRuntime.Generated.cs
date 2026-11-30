@@ -9,7 +9,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Maui_FullCodegen.Screens;
-partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
+partial class With_Spaces_ScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
     public ContainerRuntime Container_With_Spaces { get; protected set; }
     public ContainerRuntime Parent_With_Spaces { get; protected set; }

@@ -23,7 +23,7 @@ public class CodeGeneratorUnityCompatibilityTests : BaseTestClass
     private const string StartupHookPrefix =
         "#if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE";
     private const string UnityAttribute =
-        "[UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]";
+        "[global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]";
 
     private static CodeGenerator CreateCodeGenerator(int? languageVersion)
     {
@@ -94,7 +94,7 @@ public class CodeGeneratorUnityCompatibilityTests : BaseTestClass
     {
         string code = GenerateHost(languageVersion: null, outputLibrary);
 
-        ShouldUseUnityHookOrModuleInitializer(code, "[System.Runtime.CompilerServices.ModuleInitializer]");
+        ShouldUseUnityHookOrModuleInitializer(code, "[global::System.Runtime.CompilerServices.ModuleInitializer]");
     }
 
     [Fact]

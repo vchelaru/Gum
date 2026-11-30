@@ -495,7 +495,7 @@ public class CodeGenerator
     private static void AppendStartupInitializerAttribute(StringBuilder builder, string tabs, string moduleInitializerAttribute)
     {
         builder.AppendLine(tabs + "#if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE");
-        builder.AppendLine(tabs + "[UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]");
+        builder.AppendLine(tabs + "[global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]");
         builder.AppendLine(tabs + "#else");
         builder.AppendLine(tabs + moduleInitializerAttribute);
         builder.AppendLine(tabs + "#endif");
@@ -831,7 +831,7 @@ public class CodeGenerator
     private static string GetElementLookup(CodeGenerationContext context, ElementSave element) =>
         EmitsGumElementLink(context)
             ? $"ObjectFinder.Self.GetRequiredElementSave(\"{element.Name}\")"
-            : $"ObjectFinder.Self.GetElementSave(\"{element.Name}\") ?? throw new System.InvalidOperationException(\"Could not find an element named {element.Name} - did you forget to load a Gum project?\")";
+            : $"ObjectFinder.Self.GetElementSave(\"{element.Name}\") ?? throw new global::System.InvalidOperationException(\"Could not find an element named {element.Name} - did you forget to load a Gum project?\")";
     
     /// <returns>
     /// The corresponding class name, or <c>null</c> if that type couldn't be found.
@@ -939,7 +939,7 @@ public class CodeGenerator
         {
             string fallback = projectSettings.OutputLibrary == OutputLibrary.GumForms
                 ? "global::Gum.Forms.Controls.FrameworkElement"
-                : "Gum.Wireframe.GraphicalUiElement";
+                : "global::Gum.Wireframe.GraphicalUiElement";
 
             if (!string.IsNullOrEmpty(element.BaseType))
             {
@@ -958,7 +958,7 @@ public class CodeGenerator
         }
         else if (element.BaseType == "XamarinForms/SkiaGumCanvasView")
         {
-            inheritance = "SkiaGum.SkiaGumCanvasView";
+            inheritance = "global::SkiaGum.SkiaGumCanvasView";
         }
         else if (element.BaseType == "Container" && UsesUnifiedGumRuntime(projectSettings.OutputLibrary))
         {
@@ -1014,7 +1014,7 @@ public class CodeGenerator
             }
             else
             {
-                inheritance = GetGueDerivingNamespace(resolvedSyntaxVersion, isSkia: true) + ".ContainerRuntime";
+                inheritance = "global::" + GetGueDerivingNamespace(resolvedSyntaxVersion, isSkia: true) + ".ContainerRuntime";
             }
         }
         else
@@ -2423,7 +2423,7 @@ public class CodeGenerator
         {
             var builder = context.StringBuilder;
 
-            AppendStartupInitializerAttribute(builder, context.Tabs, "[System.Runtime.CompilerServices.ModuleInitializer]");
+            AppendStartupInitializerAttribute(builder, context.Tabs, "[global::System.Runtime.CompilerServices.ModuleInitializer]");
             var registerRuntimeTypeBase = ObjectFinder.Self.GetElementSave(context.Element.BaseType);
             var registerRuntimeTypeNewModifier = registerRuntimeTypeBase is ComponentSave ? "new " : "";
             builder.AppendLine(context.Tabs + $"public static {registerRuntimeTypeNewModifier}void RegisterRuntimeType()");
@@ -2459,7 +2459,7 @@ public class CodeGenerator
 
 
             builder.AppendLine(context.Tabs +
-                $"element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);");
+                $"element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);");
 
             builder.AppendLine(context.Tabs +
                 $"if(createForms) visual.FormsControlAsObject = new {className}(visual);");
@@ -2518,7 +2518,7 @@ public class CodeGenerator
         {
             var builder = context.StringBuilder;
 
-            AppendStartupInitializerAttribute(builder, context.Tabs, "[System.Runtime.CompilerServices.ModuleInitializer]");
+            AppendStartupInitializerAttribute(builder, context.Tabs, "[global::System.Runtime.CompilerServices.ModuleInitializer]");
             var registerRuntimeTypeBase = ObjectFinder.Self.GetElementSave(context.Element.BaseType);
             var registerRuntimeTypeNewModifier = registerRuntimeTypeBase is ComponentSave ? "new " : "";
             builder.AppendLine(context.Tabs + $"public static {registerRuntimeTypeNewModifier}void RegisterRuntimeType()");
@@ -2827,7 +2827,7 @@ public class CodeGenerator
             var multiple = "1.0f";
             if (widthUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
             {
-                multiple = "RenderingLibrary.SystemManagers.GlobalFontScale";
+                multiple = "global::RenderingLibrary.SystemManagers.GlobalFontScale";
             }
             if (AdjustPixelValuesForDensity)
             {
@@ -2856,7 +2856,7 @@ public class CodeGenerator
 
             if (heightUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
             {
-                multiple = "RenderingLibrary.SystemManagers.GlobalFontScale";
+                multiple = "global::RenderingLibrary.SystemManagers.GlobalFontScale";
             }
             if (AdjustPixelValuesForDensity)
             {
@@ -3569,11 +3569,11 @@ public class CodeGenerator
 
         if (heightUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
         {
-            heightString = $"({heightString} * RenderingLibrary.SystemManagers.GlobalFontScale)";
+            heightString = $"({heightString} * global::RenderingLibrary.SystemManagers.GlobalFontScale)";
         }
         if (widthUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
         {
-            widthString = $"({widthString} * RenderingLibrary.SystemManagers.GlobalFontScale)";
+            widthString = $"({widthString} * global::RenderingLibrary.SystemManagers.GlobalFontScale)";
         }
 
         // When using AbsoluteLayout in XamarinForms, adding a margin will actually shrink the object. Therefore, if using margin to 
@@ -3674,7 +3674,7 @@ public class CodeGenerator
 
             if (widthUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
             {
-                rightSide = $"{width.ToString(CultureInfo.InvariantCulture)}f * RenderingLibrary.SystemManagers.GlobalFontScale";
+                rightSide = $"{width.ToString(CultureInfo.InvariantCulture)}f * global::RenderingLibrary.SystemManagers.GlobalFontScale";
             }
             else
             {
@@ -3695,7 +3695,7 @@ public class CodeGenerator
 
             if (heightUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
             {
-                rightSide = $"{height.ToString(CultureInfo.InvariantCulture)}f * RenderingLibrary.SystemManagers.GlobalFontScale";
+                rightSide = $"{height.ToString(CultureInfo.InvariantCulture)}f * global::RenderingLibrary.SystemManagers.GlobalFontScale";
             }
             else
             {
@@ -4781,7 +4781,7 @@ public class CodeGenerator
         stringBuilder.AppendLine(indent + "using StringReader reader = new StringReader(xml);");
         // Deserialize(TextReader) trips CA5369 even in generated files; an XmlReader (DTD processing
         // prohibited by default) is what the analyzer asks for.
-        stringBuilder.AppendLine(indent + "using System.Xml.XmlReader xmlReader = System.Xml.XmlReader.Create(reader);");
+        stringBuilder.AppendLine(indent + "using global::System.Xml.XmlReader xmlReader = global::System.Xml.XmlReader.Create(reader);");
         stringBuilder.AppendLine(indent + "List<StandardElementSave> standards = (List<StandardElementSave>)serializer.Deserialize(xmlReader);");
     }
 
@@ -5888,11 +5888,11 @@ public class CodeGenerator
 
                 if (isPolygon)
                 {
-                    context.StringBuilder.AppendLine(context.Tabs + $"this.{_codeGenerationNameVerifier.ToCSharpMemberName(instance.Name)}.SetPoints(new System.Numerics.Vector2[]{{");
+                    context.StringBuilder.AppendLine(context.Tabs + $"this.{_codeGenerationNameVerifier.ToCSharpMemberName(instance.Name)}.SetPoints(new global::System.Numerics.Vector2[]{{");
                     context.TabCount++;
                     foreach (System.Numerics.Vector2 point in variable.ValueAsIList)
                     {
-                        context.StringBuilder.AppendLine(context.Tabs + $"new System.Numerics.Vector2(" +
+                        context.StringBuilder.AppendLine(context.Tabs + $"new global::System.Numerics.Vector2(" +
                             $"{FloatToCode(point.X)}, {FloatToCode(point.Y)}),");
                     }
                     context.TabCount--;

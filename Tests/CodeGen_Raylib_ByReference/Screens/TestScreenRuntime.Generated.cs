@@ -10,12 +10,12 @@ using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Raylib_ByReference.Screens;
 [global::Gum.DataTypes.GumElement("TestScreen")]
-partial class TestScreenRuntime : Gum.Wireframe.GraphicalUiElement
+partial class TestScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {

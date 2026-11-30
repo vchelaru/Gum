@@ -8,7 +8,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Maui_FullCodegen.Components;
-partial class Component_With_SpacesRuntime : Gum.GueDeriving.ContainerRuntime
+partial class Component_With_SpacesRuntime : global::Gum.GueDeriving.ContainerRuntime
 {
 
     public Component_With_SpacesRuntime(bool fullInstantiation = true)

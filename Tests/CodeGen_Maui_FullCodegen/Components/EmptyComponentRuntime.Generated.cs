@@ -8,7 +8,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Maui_FullCodegen.Components;
-partial class EmptyComponentRuntime : Gum.GueDeriving.ContainerRuntime
+partial class EmptyComponentRuntime : global::Gum.GueDeriving.ContainerRuntime
 {
 
     public EmptyComponentRuntime(bool fullInstantiation = true)

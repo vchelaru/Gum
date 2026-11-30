@@ -139,7 +139,7 @@ public class CodeGeneratorSyntaxVersionNamespaceTests
             string? result = CodeGenerator.GetInheritance(component, settings, resolvedSyntaxVersion: 1);
 
             // Skia always emits ContainerRuntime; check the namespace flips.
-            result.ShouldBe("Gum.GueDeriving.ContainerRuntime");
+            result.ShouldBe("global::Gum.GueDeriving.ContainerRuntime");
         }
         finally
         {
@@ -167,7 +167,7 @@ public class CodeGeneratorSyntaxVersionNamespaceTests
 
             string? result = CodeGenerator.GetInheritance(component, settings, resolvedSyntaxVersion: 0);
 
-            result.ShouldBe("SkiaGum.GueDeriving.ContainerRuntime");
+            result.ShouldBe("global::SkiaGum.GueDeriving.ContainerRuntime");
         }
         finally
         {
