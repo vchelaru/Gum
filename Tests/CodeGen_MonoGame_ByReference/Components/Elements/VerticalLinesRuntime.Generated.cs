@@ -19,7 +19,7 @@ partial class VerticalLinesRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/VerticalLines", typeof(VerticalLinesRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/VerticalLines", typeof(VerticalLinesRuntime));
     }
     public SpriteRuntime LinesSprite { get; protected set; }
 

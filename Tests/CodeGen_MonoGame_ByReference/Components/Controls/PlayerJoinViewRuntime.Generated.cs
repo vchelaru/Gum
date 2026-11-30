@@ -20,7 +20,7 @@ partial class PlayerJoinViewRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/PlayerJoinView", typeof(PlayerJoinViewRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/PlayerJoinView", typeof(PlayerJoinViewRuntime));
     }
     public ContainerRuntime InnerPanelInstance { get; protected set; }
     public PlayerJoinViewItemRuntime PlayerJoinViewItem1 { get; protected set; }

@@ -19,7 +19,7 @@ partial class ToastRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Toast", typeof(ToastRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Toast", typeof(ToastRuntime));
     }
     public NineSliceRuntime Background { get; protected set; }
     public TextRuntime TextInstance { get; protected set; }

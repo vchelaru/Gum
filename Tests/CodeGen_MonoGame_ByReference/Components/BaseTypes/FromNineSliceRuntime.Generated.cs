@@ -19,7 +19,7 @@ partial class FromNineSliceRuntime : global::Gum.GueDeriving.NineSliceRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromNineSlice", typeof(FromNineSliceRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromNineSlice", typeof(FromNineSliceRuntime));
     }
 
     public FromNineSliceRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

@@ -19,7 +19,7 @@ partial class FromCircleRuntime : global::Gum.GueDeriving.CircleRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromCircle", typeof(FromCircleRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromCircle", typeof(FromCircleRuntime));
     }
 
     public FromCircleRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

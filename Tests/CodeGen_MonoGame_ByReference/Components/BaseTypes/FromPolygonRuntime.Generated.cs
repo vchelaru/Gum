@@ -19,7 +19,7 @@ partial class FromPolygonRuntime : global::Gum.GueDeriving.PolygonRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromPolygon", typeof(FromPolygonRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromPolygon", typeof(FromPolygonRuntime));
     }
 
     public FromPolygonRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

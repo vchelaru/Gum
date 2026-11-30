@@ -19,7 +19,7 @@ partial class FromTextRuntime : global::Gum.GueDeriving.TextRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromText", typeof(FromTextRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromText", typeof(FromTextRuntime));
     }
 
     public FromTextRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

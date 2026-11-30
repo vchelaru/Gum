@@ -20,7 +20,7 @@ partial class DividerVerticalRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/DividerVertical", typeof(DividerVerticalRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/DividerVertical", typeof(DividerVerticalRuntime));
     }
     public SpriteRuntime AccentTop { get; protected set; }
     public SpriteRuntime Line { get; protected set; }

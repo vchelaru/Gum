@@ -19,7 +19,7 @@ partial class FromSpriteRuntime : global::Gum.GueDeriving.SpriteRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromSprite", typeof(FromSpriteRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromSprite", typeof(FromSpriteRuntime));
     }
 
     public FromSpriteRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

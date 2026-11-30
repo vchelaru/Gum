@@ -19,7 +19,7 @@ partial class FromRectangleRuntime : global::Gum.GueDeriving.RectangleRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromRectangle", typeof(FromRectangleRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromRectangle", typeof(FromRectangleRuntime));
     }
 
     public FromRectangleRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

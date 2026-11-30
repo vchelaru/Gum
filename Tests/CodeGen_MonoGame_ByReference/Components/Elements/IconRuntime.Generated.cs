@@ -20,7 +20,7 @@ partial class IconRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/Icon", typeof(IconRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/Icon", typeof(IconRuntime));
     }
     public enum IconCategory
     {

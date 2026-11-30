@@ -19,7 +19,7 @@ partial class UserControlRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/UserControl", typeof(UserControlRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/UserControl", typeof(UserControlRuntime));
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(global::Gum.Forms.Controls.UserControl)] = new global::Gum.Forms.VisualTemplate((vm, createForms) => new UserControlRuntime(fullInstantiation: true, tryCreateFormsObject: createForms));
     }
     public global::Gum.Forms.Controls.UserControl FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.UserControl;

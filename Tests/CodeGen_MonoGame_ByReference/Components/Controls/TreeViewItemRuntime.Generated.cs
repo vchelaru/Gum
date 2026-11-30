@@ -20,7 +20,7 @@ partial class TreeViewItemRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewItem", typeof(TreeViewItemRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewItem", typeof(TreeViewItemRuntime));
     }
     public TreeViewToggleRuntime ToggleButtonInstance { get; protected set; }
     public ListBoxItemRuntime ListBoxItemInstance { get; protected set; }

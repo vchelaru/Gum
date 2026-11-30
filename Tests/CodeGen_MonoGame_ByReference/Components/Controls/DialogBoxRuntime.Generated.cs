@@ -20,7 +20,7 @@ partial class DialogBoxRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/DialogBox", typeof(DialogBoxRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/DialogBox", typeof(DialogBoxRuntime));
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(global::Gum.Forms.Controls.Games.DialogBox)] = new global::Gum.Forms.VisualTemplate((vm, createForms) => new DialogBoxRuntime(fullInstantiation: true, tryCreateFormsObject: createForms));
     }
     public global::Gum.Forms.Controls.Games.DialogBox FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.Games.DialogBox;

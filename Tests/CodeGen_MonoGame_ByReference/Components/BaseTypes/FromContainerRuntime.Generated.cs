@@ -19,7 +19,7 @@ partial class FromContainerRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromContainer", typeof(FromContainerRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromContainer", typeof(FromContainerRuntime));
     }
 
     public FromContainerRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

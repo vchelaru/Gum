@@ -19,7 +19,7 @@ partial class PanelRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Panel", typeof(PanelRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Panel", typeof(PanelRuntime));
     }
     public global::Gum.Forms.Controls.Panel FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.Panel;
     private bool _tryCreateFormsObject = true;

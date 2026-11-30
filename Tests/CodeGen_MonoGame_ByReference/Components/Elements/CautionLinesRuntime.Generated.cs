@@ -19,7 +19,7 @@ partial class CautionLinesRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/CautionLines", typeof(CautionLinesRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/CautionLines", typeof(CautionLinesRuntime));
     }
     public SpriteRuntime LinesSprite { get; protected set; }
 

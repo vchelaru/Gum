@@ -20,7 +20,7 @@ partial class SettingsViewRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/SettingsView", typeof(SettingsViewRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/SettingsView", typeof(SettingsViewRuntime));
     }
     public CheckBoxRuntime FullscreenCheckboxInstance { get; protected set; }
     public LabelRuntime MusicVolumeLabel { get; protected set; }

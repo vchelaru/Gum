@@ -19,7 +19,7 @@ partial class TestScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("TestScreen", typeof(TestScreenRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("TestScreen", typeof(TestScreenRuntime));
     }
     public TextRuntime TextInstance { get; protected set; }
 

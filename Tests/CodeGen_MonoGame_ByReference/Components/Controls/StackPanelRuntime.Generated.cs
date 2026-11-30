@@ -19,7 +19,7 @@ partial class StackPanelRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/StackPanel", typeof(StackPanelRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/StackPanel", typeof(StackPanelRuntime));
     }
     public global::Gum.Forms.Controls.StackPanel FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.StackPanel;
     private bool _tryCreateFormsObject = true;

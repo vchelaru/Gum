@@ -20,7 +20,7 @@ partial class DividerHorizontalRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/DividerHorizontal", typeof(DividerHorizontalRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/DividerHorizontal", typeof(DividerHorizontalRuntime));
     }
     public SpriteRuntime AccentLeft { get; protected set; }
     public SpriteRuntime Line { get; protected set; }

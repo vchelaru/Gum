@@ -19,7 +19,7 @@ partial class LabelRuntime : global::Gum.GueDeriving.TextRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Label", typeof(LabelRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Label", typeof(LabelRuntime));
     }
     public global::Gum.Forms.Controls.Label FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.Label;
     private bool _tryCreateFormsObject = true;

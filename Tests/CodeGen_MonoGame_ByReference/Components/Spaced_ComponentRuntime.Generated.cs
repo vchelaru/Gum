@@ -19,7 +19,7 @@ partial class Spaced_ComponentRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Spaced Component", typeof(Spaced_ComponentRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Spaced Component", typeof(Spaced_ComponentRuntime));
     }
     public enum Spaced_State_Category
     {

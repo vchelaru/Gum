@@ -19,7 +19,7 @@ partial class StylesRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Styles", typeof(StylesRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Styles", typeof(StylesRuntime));
     }
     public ContainerRuntime Colors { get; protected set; }
     public ColoredRectangleRuntime Black { get; protected set; }

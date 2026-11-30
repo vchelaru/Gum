@@ -20,7 +20,7 @@ partial class PercentBarRuntime : ContainerRuntime
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/PercentBar", typeof(PercentBarRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/PercentBar", typeof(PercentBarRuntime));
     }
     public enum BarDecorCategory
     {
