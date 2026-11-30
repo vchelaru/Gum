@@ -32,7 +32,6 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
-                this.Name = elementSave.Name;
                 this.Tag = elementSave;
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);

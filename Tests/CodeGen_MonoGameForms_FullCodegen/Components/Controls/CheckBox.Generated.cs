@@ -267,7 +267,6 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
-                this.Visual.Name = elementSave.Name;
                 this.Visual.Tag = elementSave;
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);

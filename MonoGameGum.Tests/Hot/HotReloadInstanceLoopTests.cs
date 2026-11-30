@@ -94,7 +94,8 @@ public class HotReloadInstanceLoopTests : BaseTestClass
     private static string Describe(GraphicalUiElement element, int depth = 0)
     {
         StringBuilder text = new StringBuilder();
-        text.Append(' ', depth * 2).Append(element.Name).Append(" <").Append(element.ElementSave?.Name).AppendLine(">");
+        // A standalone root has no name (#8615), so only instances print one.
+        text.Append(' ', depth * 2).Append(string.IsNullOrEmpty(element.Name) ? "" : element.Name + " ").Append("<").Append(element.ElementSave?.Name).AppendLine(">");
         foreach (GraphicalUiElement child in element.ContainedElements.Concat(element.Children).Distinct()
                      .Where(child => child.Tag is InstanceSave))
         {
@@ -142,7 +143,7 @@ public class HotReloadInstanceLoopTests : BaseTestClass
         HotReloadResult result = Reload(screenGue, project);
 
         Describe(screenGue).ShouldBe(DescribeAFreshLoad(screen));
-        Describe(screenGue).ShouldBe("Looped <Looped>\n  First <LoopA>\n    Inner <LoopB>\n".Replace("\n", Environment.NewLine));
+        Describe(screenGue).ShouldBe("<Looped>\n  First <LoopA>\n    Inner <LoopB>\n".Replace("\n", Environment.NewLine));
         HotReloadIssue issue = result.Issues.ShouldHaveSingleItem();
         issue.Kind.ShouldBe(HotReloadIssueKind.InstanceLoop);
         issue.ElementName.ShouldBe("LoopB");
@@ -482,7 +483,7 @@ public class HotReloadInstanceLoopTests : BaseTestClass
 
         GraphicalUiElement built = loopA.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
 
-        Describe(built).ShouldBe("LoopA <LoopA>\n  Inner <LoopB>\n".Replace("\n", Environment.NewLine));
+        Describe(built).ShouldBe("<LoopA>\n  Inner <LoopB>\n".Replace("\n", Environment.NewLine));
         _errors.ShouldHaveSingleItem().ShouldContain("Circular instance");
     }
 
@@ -514,6 +515,6 @@ public class HotReloadInstanceLoopTests : BaseTestClass
 
         Describe(screenGue).ShouldBe(DescribeAFreshLoad(other));
         Describe(screenGue).ShouldBe(
-            "Other <Other>\n  One <LoopB>\n    Back <LoopA>\n  Two <LoopB>\n    Back <LoopA>\n".Replace("\n", Environment.NewLine));
+            "<Other>\n  One <LoopB>\n    Back <LoopA>\n  Two <LoopB>\n    Back <LoopA>\n".Replace("\n", Environment.NewLine));
     }
 }

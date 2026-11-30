@@ -1,4 +1,5 @@
 ﻿using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
@@ -26,6 +27,31 @@ public class ElementSaveExtensionsTests : BaseTestClass
     }
 
 
+
+    // #8615: only an instance name names a visual; a standalone root built from its element gets none.
+    [Fact]
+    public void ToGraphicalUiElement_StandaloneRoot_HasNoName_WhileItsInstancesKeepTheirNames()
+    {
+        StandardElementSave container = new() { Name = "Container" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        ComponentSave card = new() { Name = "Card", BaseType = "Container" };
+        card.States.Add(new StateSave { Name = "Default", ParentContainer = card });
+        ScreenSave screen = new() { Name = "MainMenu" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "CardInstance", BaseType = "Card", ParentContainer = screen });
+        GumProjectSave project = new();
+        project.StandardElements.Add(container);
+        project.Components.Add(card);
+        project.Screens.Add(screen);
+        ObjectFinder.Self.GumProjectSave = project;
+
+        GraphicalUiElement screenRoot = screen.ToGraphicalUiElement();
+        GraphicalUiElement cardRoot = card.ToGraphicalUiElement();
+
+        screenRoot.Name.ShouldBeNullOrEmpty();
+        cardRoot.Name.ShouldBeNullOrEmpty();
+        screenRoot.GetGraphicalUiElementByName("CardInstance").ShouldNotBeNull().ElementSave.ShouldBe(card);
+    }
 
     [Fact]
     public void CreateGueForElement_ShouldCreateGraphicalUiElement_IfNoTypesAreRegistered()

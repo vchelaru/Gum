@@ -51,12 +51,12 @@ public class HotReloadVariableAppliedEventTests : BaseTestClass
         GraphicalUiElement screen = oldProject.Screens.Single().ToGraphicalUiElement();
         GumProjectSave newProject = Build(128f);
         ObjectFinder.Self.GumProjectSave = newProject;
-        List<(string Instance, string Variable, object? Value)> applied = new();
+        List<(GraphicalUiElement Element, string Variable, object? Value)> applied = new();
         void Handler(GraphicalUiElement element, VariableSave variable)
         {
             if (element.ElementSave?.Name == "TestScreen")
             {
-                applied.Add((element.Name + "|" + element.ElementSave?.Name, variable.Name, variable.Value));
+                applied.Add((element, variable.Name, variable.Value));
             }
         }
 
@@ -70,7 +70,7 @@ public class HotReloadVariableAppliedEventTests : BaseTestClass
             GumHotReloadManager.VariableApplied -= Handler;
         }
 
-        applied.ShouldContain(("TestScreen|TestScreen", "Rect.Height", (object?)128f));
+        applied.ShouldContain((screen, "Rect.Height", (object?)128f));
     }
 
     [Fact]
