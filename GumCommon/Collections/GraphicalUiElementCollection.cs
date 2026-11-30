@@ -29,6 +29,31 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
     private bool _isUpdatingFromInner = false;
     private bool _isUpdatingFromOuter = false;
 
+    // Whether an item uses Ratio width or height, so a layout does not walk every child to find out (#8616).
+    // Valid while no item was added or removed and no element anywhere changed to or from Ratio units
+    // (GraphicalUiElement.RatioUnitsVersion). Every path that changes Items clears it.
+    private bool _isRatioItemCacheValid;
+    private int _ratioItemCacheVersion;
+    private bool _hasRatioItem;
+
+    internal bool TryGetHasRatioItem(int ratioUnitsVersion, out bool hasRatioItem)
+    {
+        hasRatioItem = _hasRatioItem;
+        return _isRatioItemCacheValid && _ratioItemCacheVersion == ratioUnitsVersion;
+    }
+
+    internal void SetHasRatioItem(int ratioUnitsVersion, bool hasRatioItem)
+    {
+        _hasRatioItem = hasRatioItem;
+        _ratioItemCacheVersion = ratioUnitsVersion;
+        _isRatioItemCacheValid = true;
+    }
+
+    private void InvalidateRatioItemCache() => _isRatioItemCacheValid = false;
+
+    /// <inheritdoc/>
+    protected override void OnItemsChangedWithoutNotification() => InvalidateRatioItemCache();
+
     /// <summary>
     /// Gets whether this collection is read-only.
     /// </summary>
@@ -71,6 +96,7 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
         if (_isUpdatingFromOuter)
             return;
 
+        InvalidateRatioItemCache();
         _isUpdatingFromInner = true;
         try
         {
@@ -262,6 +288,7 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
     protected override void InsertItem(int index, GraphicalUiElement item)
     {
         ThrowIfReadOnly();
+        InvalidateRatioItemCache();
 
         if (_isUpdatingFromInner)
         {
@@ -295,6 +322,7 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
     protected override void RemoveItem(int index)
     {
         ThrowIfReadOnly();
+        InvalidateRatioItemCache();
 
         if (_isUpdatingFromInner)
         {
@@ -330,6 +358,7 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
     protected override void SetItem(int index, GraphicalUiElement item)
     {
         ThrowIfReadOnly();
+        InvalidateRatioItemCache();
 
         if (_isUpdatingFromInner)
         {
@@ -365,6 +394,7 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
     protected override void ClearItems()
     {
         ThrowIfReadOnly();
+        InvalidateRatioItemCache();
 
         if (_isUpdatingFromInner)
         {

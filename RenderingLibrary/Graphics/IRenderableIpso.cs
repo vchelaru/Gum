@@ -239,25 +239,49 @@ public class ObservableCollectionNoReset<T> : ObservableCollection<T>
     /// collection and raise their own notification, so an event here would only allocate args for
     /// a handler that ignores them.
     /// </summary>
-    public void InsertWithoutNotification(int index, T item) => Items.Insert(index, item);
+    public void InsertWithoutNotification(int index, T item)
+    {
+        Items.Insert(index, item);
+        OnItemsChangedWithoutNotification();
+    }
 
     /// <summary>
     /// Removes the item at the specified index without raising CollectionChanged. See
     /// <see cref="InsertWithoutNotification"/> for when to use this.
     /// </summary>
-    public void RemoveAtWithoutNotification(int index) => Items.RemoveAt(index);
+    public void RemoveAtWithoutNotification(int index)
+    {
+        Items.RemoveAt(index);
+        OnItemsChangedWithoutNotification();
+    }
 
     /// <summary>
     /// Replaces the item at the specified index without raising CollectionChanged. See
     /// <see cref="InsertWithoutNotification"/> for when to use this.
     /// </summary>
-    public void SetWithoutNotification(int index, T item) => Items[index] = item;
+    public void SetWithoutNotification(int index, T item)
+    {
+        Items[index] = item;
+        OnItemsChangedWithoutNotification();
+    }
 
     /// <summary>
     /// Removes all items without raising CollectionChanged. See
     /// <see cref="InsertWithoutNotification"/> for when to use this.
     /// </summary>
-    public void ClearWithoutNotification() => Items.Clear();
+    public void ClearWithoutNotification()
+    {
+        Items.Clear();
+        OnItemsChangedWithoutNotification();
+    }
+
+    /// <summary>
+    /// Called after a *WithoutNotification method changed the items, so a subclass that caches facts
+    /// about its items can drop them.
+    /// </summary>
+    protected virtual void OnItemsChangedWithoutNotification()
+    {
+    }
 
     /// <summary>
     /// Moves an item without raising CollectionChanged. See
@@ -268,5 +292,6 @@ public class ObservableCollectionNoReset<T> : ObservableCollection<T>
         T item = Items[oldIndex];
         Items.RemoveAt(oldIndex);
         Items.Insert(newIndex, item);
+        OnItemsChangedWithoutNotification();
     }
 }
