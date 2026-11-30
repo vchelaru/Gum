@@ -34,6 +34,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\GueDeriving\RenderableRegistry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Localization\LocalizationRuntimeState.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\ReferenceDependencies.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\StateApplyOrder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\VariableReferenceGraph.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\TextHitTesting.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCore\FrbFormsInternalsVisibleTo.cs" />
