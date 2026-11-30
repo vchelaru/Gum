@@ -146,6 +146,8 @@ public class RenderTargetGpuTests
             }
             check(managers, surface, context);
             container.RemoveFromManagers();
+            // Free render-target surfaces while the GL context is current; the finalizer thread has none.
+            managers.ReleaseRenderTargets();
         });
     }
 
@@ -172,6 +174,19 @@ public class RenderTargetGpuTests
             target.ShouldNotBeNull();
             target.Canvas.Context.ShouldNotBeNull();
         });
+    }
+
+    // A GPU surface left to the finalizer is freed on the finalizer thread, where no GL context is current, while a
+    // later test draws on the shared context.
+    [Fact]
+    public void OnGpu_RenderTargetScene_ReleasesItsSurfaceBeforeTheContextIsLeft()
+    {
+        ContainerRuntime container = BuildScene();
+        SystemManagers? usedManagers = null;
+
+        OnGpu(container, 1, (managers, _, _) => usedManagers = managers);
+
+        usedManagers!.Renderer.TryGetRenderTargetSurfaceFor((IRenderableIpso)container.RenderableComponent!).ShouldBeNull();
     }
 
     [Fact]

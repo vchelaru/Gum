@@ -103,6 +103,7 @@ public partial class GraphicalUiElement
         {
             if (mWidthUnit != value)
             {
+                NoteUnitsChange(mWidthUnit, value);
                 mWidthUnit = value; UpdateLayout();
                 ReportTypedPropertyChanged("WidthUnits");
             }
@@ -116,6 +117,7 @@ public partial class GraphicalUiElement
         {
             if (mHeightUnit != value)
             {
+                NoteUnitsChange(mHeightUnit, value);
                 mHeightUnit = value;
 
                 if (mContainedObjectAsIpso is IText)
