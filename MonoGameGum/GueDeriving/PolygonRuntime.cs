@@ -588,6 +588,12 @@ public class PolygonRuntime : InteractiveGue
         return toReturn;
     }
 
+#if XNALIKE
+    // The contained slot runs this runtime's PreRender, including the slot a clone gets (#8653).
+    protected override void OnContainedObjectSet(IRenderable? containedObject) =>
+        PreRenderOwnership.Assign(containedObject, this);
+#endif
+
     public PolygonRuntime(bool fullInstantiation = true, SystemManagers? systemManagers = null)
     {
         if (fullInstantiation)

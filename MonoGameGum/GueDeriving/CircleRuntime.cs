@@ -1421,6 +1421,10 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
 
         return toReturn;
     }
+
+    // The contained slot runs this runtime's PreRender, including the slot a clone gets (#8653).
+    protected override void OnContainedObjectSet(IRenderable? containedObject) =>
+        PreRenderOwnership.Assign(containedObject, this);
 #endif
 
 #if RAYLIB || SOKOL

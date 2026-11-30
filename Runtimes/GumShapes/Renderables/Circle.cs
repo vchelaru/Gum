@@ -22,9 +22,9 @@ public class Circle : RenderableShapeBase,
     /// <summary>
     /// Issue #2790 — required by <see cref="Gum.Wireframe.GraphicalUiElement.Clone"/> so
     /// shape runtimes can be deep-copied. MemberwiseClone copies the property bag; the
-    /// children collection, parent pointer, and the OnPreRender hook (which still points
+    /// children collection, parent pointer, and the PreRender hooks (which still point
     /// back at the source runtime) are reset so the clone is structurally independent.
-    /// CircleRuntime.Clone is responsible for re-wiring OnPreRender against the new runtime.
+    /// The cloning runtime points them at itself when the clone becomes its contained object (#8653).
     /// </summary>
     public object Clone()
     {
