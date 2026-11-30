@@ -276,14 +276,40 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     [ThreadStatic]
     public static bool IsAllLayoutSuspended = false;
 
-    Dictionary<string, Gum.DataTypes.Variables.StateSave>? mStates;
+    // A build may point these at a set shared by every visual built from the same element
+    // (AddStatesAndCategoriesRecursivelyToGue); the public getters copy it before handing it out.
+    internal Dictionary<string, Gum.DataTypes.Variables.StateSave>? mStates;
+    internal Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>? mCategories;
+    internal bool _statesAndCategoriesShared;
 
-    public Dictionary<string, Gum.DataTypes.Variables.StateSave> States => mStates ??= new Dictionary<string, DataTypes.Variables.StateSave>();
-
-    Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>? mCategories;
+    public Dictionary<string, Gum.DataTypes.Variables.StateSave> States
+    {
+        get
+        {
+            UnshareStatesAndCategories();
+            return mStates ??= new Dictionary<string, DataTypes.Variables.StateSave>();
+        }
+    }
 
     // This needs to be made public so that individual Forms objects can be customized:
-    public Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory> Categories => mCategories ??= new Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>();
+    public Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory> Categories
+    {
+        get
+        {
+            UnshareStatesAndCategories();
+            return mCategories ??= new Dictionary<string, Gum.DataTypes.Variables.StateSaveCategory>();
+        }
+    }
+
+    void UnshareStatesAndCategories()
+    {
+        if (_statesAndCategoriesShared)
+        {
+            _statesAndCategoriesShared = false;
+            mStates = mStates == null ? null : new Dictionary<string, StateSave>(mStates);
+            mCategories = mCategories == null ? null : new Dictionary<string, StateSaveCategory>(mCategories);
+        }
+    }
 
     // The state last applied in each category through SetProperty("<Category>State", name) or
     // ApplyState(category, name). A hot reload re-applies the new default state, which overwrites
@@ -665,6 +691,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone.mExposedVariables = mExposedVariables == null ? null : new Dictionary<string, string>(mExposedVariables);
         newClone.mStates = mStates == null ? null : new Dictionary<string, StateSave>(mStates);
         newClone.mCategories = mCategories == null ? null : new Dictionary<string, StateSaveCategory>(mCategories);
+        newClone._statesAndCategoriesShared = false;
         newClone._appliedCategoryStates = _appliedCategoryStates == null
             ? null
             : new Dictionary<string, string>(_appliedCategoryStates);
@@ -722,12 +749,12 @@ public static class GraphicalUiElementExtensions
     public static bool TryGetStateByName(this GraphicalUiElement graphicalUiElement, string name,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Gum.DataTypes.Variables.StateSave? state)
     {
-        if (graphicalUiElement.States.TryGetValue(name, out state))
+        if (graphicalUiElement.mStates?.TryGetValue(name, out state) == true)
         {
             return true;
         }
 
-        foreach (var category in graphicalUiElement.Categories.Values)
+        foreach (var category in (graphicalUiElement.mCategories ?? GraphicalUiElement.EmptyCategories).Values)
         {
             state = category.States.FindByName(name);
             if (state != null)

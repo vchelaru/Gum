@@ -1683,7 +1683,7 @@ public partial class GraphicalUiElement
         return null;
     }
 
-    static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
+    internal static readonly Dictionary<string, StateSaveCategory> EmptyCategories = new();
     HashSet<StateSave>? statesInStack;
     public virtual void ApplyState(DataTypes.Variables.StateSave state)
     {
