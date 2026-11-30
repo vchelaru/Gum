@@ -133,17 +133,39 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
     public TreeViewToggle() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 24f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
-         
-        this.Visual.Width = 24f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 24f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+             
+            this.Visual.Width = 24f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -152,8 +174,13 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         NineSliceInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.SetInitialState();
+        NineSliceInstance.AfterFullCreation();
+        NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
+        NineSliceInstance.ElementGueContainingThis = this.Visual;
         NineSliceInstance.Name = "NineSliceInstance";
         IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
+        IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -161,6 +188,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
         IconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"IconInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/TreeViewToggle");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.NineSliceInstance);

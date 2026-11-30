@@ -64,35 +64,69 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
     public ScrollBar() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 0f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-         
-        this.Visual.Width = 24f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 0f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+             
+            this.Visual.Width = 24f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
     {
         UpButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
+        UpButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("UpButtonInstance");
+        UpButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         UpButtonInstance.Name = "UpButtonInstance";
         DownButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
+        DownButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("DownButtonInstance");
+        DownButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         DownButtonInstance.Name = "DownButtonInstance";
         TrackInstance = new global::Gum.GueDeriving.ContainerRuntime();
         TrackInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (TrackInstance.ElementSave != null) TrackInstance.AddStatesAndCategoriesRecursivelyToGue(TrackInstance.ElementSave);
         if (TrackInstance.ElementSave != null) TrackInstance.SetInitialState();
+        TrackInstance.AfterFullCreation();
+        TrackInstance.Tag = this.Visual.ElementSave?.GetInstance("TrackInstance");
+        TrackInstance.ElementGueContainingThis = this.Visual;
         TrackInstance.Name = "TrackInstance";
         TrackBackground = new global::Gum.GueDeriving.NineSliceRuntime();
         TrackBackground.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (TrackBackground.ElementSave != null) TrackBackground.AddStatesAndCategoriesRecursivelyToGue(TrackBackground.ElementSave);
         if (TrackBackground.ElementSave != null) TrackBackground.SetInitialState();
+        TrackBackground.AfterFullCreation();
+        TrackBackground.Tag = this.Visual.ElementSave?.GetInstance("TrackBackground");
+        TrackBackground.ElementGueContainingThis = this.Visual;
         TrackBackground.Name = "TrackBackground";
         ThumbInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard();
+        ThumbInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ThumbInstance");
+        ThumbInstance.Visual.ElementGueContainingThis = this.Visual;
         ThumbInstance.Name = "ThumbInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -103,6 +137,7 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         TrackBackground = this.Visual?.GetGraphicalUiElementByName("TrackBackground") as global::Gum.GueDeriving.NineSliceRuntime;
         ThumbInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"ThumbInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/ScrollBar");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.UpButtonInstance.Visual);

@@ -185,14 +185,36 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
     public PlayerJoinViewItem() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 80f;
-         
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 80f;
+             
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -201,13 +223,21 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         ControllerDisplayNameTextInstance = new global::Gum.GueDeriving.TextRuntime();
         ControllerDisplayNameTextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (ControllerDisplayNameTextInstance.ElementSave != null) ControllerDisplayNameTextInstance.AddStatesAndCategoriesRecursivelyToGue(ControllerDisplayNameTextInstance.ElementSave);
         if (ControllerDisplayNameTextInstance.ElementSave != null) ControllerDisplayNameTextInstance.SetInitialState();
+        ControllerDisplayNameTextInstance.AfterFullCreation();
+        ControllerDisplayNameTextInstance.Tag = this.Visual.ElementSave?.GetInstance("ControllerDisplayNameTextInstance");
+        ControllerDisplayNameTextInstance.ElementGueContainingThis = this.Visual;
         ControllerDisplayNameTextInstance.Name = "ControllerDisplayNameTextInstance";
         InputDeviceIcon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        InputDeviceIcon.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceIcon");
+        InputDeviceIcon.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceIcon.Name = "InputDeviceIcon";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -216,6 +246,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         ControllerDisplayNameTextInstance = this.Visual?.GetGraphicalUiElementByName("ControllerDisplayNameTextInstance") as global::Gum.GueDeriving.TextRuntime;
         InputDeviceIcon = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"InputDeviceIcon");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/PlayerJoinViewItem");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

@@ -82,15 +82,37 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
     public InputDeviceSelectionItem() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 113f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
-         
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 113f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+             
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -99,15 +121,25 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
+        IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         RemoveDeviceButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonClose();
+        RemoveDeviceButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("RemoveDeviceButtonInstance");
+        RemoveDeviceButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         RemoveDeviceButtonInstance.Name = "RemoveDeviceButtonInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -117,6 +149,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         RemoveDeviceButtonInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonClose>(this.Visual,"RemoveDeviceButtonInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/InputDeviceSelectionItem");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

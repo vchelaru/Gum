@@ -260,15 +260,37 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
     public CheckBox() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 24f;
-         
-        this.Visual.Width = 128f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 24f;
+             
+            this.Visual.Width = 128f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -277,18 +299,29 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         CheckboxBackground.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (CheckboxBackground.ElementSave != null) CheckboxBackground.AddStatesAndCategoriesRecursivelyToGue(CheckboxBackground.ElementSave);
         if (CheckboxBackground.ElementSave != null) CheckboxBackground.SetInitialState();
+        CheckboxBackground.AfterFullCreation();
+        CheckboxBackground.Tag = this.Visual.ElementSave?.GetInstance("CheckboxBackground");
+        CheckboxBackground.ElementGueContainingThis = this.Visual;
         CheckboxBackground.Name = "CheckboxBackground";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         Check = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Check.Visual.Tag = this.Visual.ElementSave?.GetInstance("Check");
+        Check.Visual.ElementGueContainingThis = this.Visual;
         Check.Name = "Check";
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        FocusedIndicator.AfterFullCreation();
+        FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
+        FocusedIndicator.ElementGueContainingThis = this.Visual;
         FocusedIndicator.Name = "FocusedIndicator";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -298,6 +331,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         Check = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"Check");
         FocusedIndicator = this.Visual?.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/CheckBox");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.CheckboxBackground);

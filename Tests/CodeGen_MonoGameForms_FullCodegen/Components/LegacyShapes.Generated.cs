@@ -48,12 +48,34 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
     public LegacyShapes() : base(new ContainerRuntime())
     {
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -64,6 +86,9 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
         if (FilledCircle.ElementSave != null) FilledCircle.SetInitialState();
         FilledCircle.IsFilled = true;
         FilledCircle.StrokeWidth = 0f;
+        FilledCircle.AfterFullCreation();
+        FilledCircle.Tag = this.Visual.ElementSave?.GetInstance("FilledCircle");
+        FilledCircle.ElementGueContainingThis = this.Visual;
         FilledCircle.Name = "FilledCircle";
         OutlineCircle = new global::Gum.GueDeriving.CircleRuntime();
         OutlineCircle.ElementSave = ObjectFinder.Self.GetStandardElement("ColoredCircle");
@@ -71,6 +96,9 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
         if (OutlineCircle.ElementSave != null) OutlineCircle.SetInitialState();
         OutlineCircle.IsFilled = false;
         OutlineCircle.StrokeWidth = 2f;
+        OutlineCircle.AfterFullCreation();
+        OutlineCircle.Tag = this.Visual.ElementSave?.GetInstance("OutlineCircle");
+        OutlineCircle.ElementGueContainingThis = this.Visual;
         OutlineCircle.Name = "OutlineCircle";
         RoundedCustom = new global::Gum.GueDeriving.RectangleRuntime();
         RoundedCustom.ElementSave = ObjectFinder.Self.GetStandardElement("RoundedRectangle");
@@ -79,6 +107,9 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
         RoundedCustom.IsFilled = true;
         RoundedCustom.StrokeWidth = 0f;
         RoundedCustom.CornerRadius = 5f;
+        RoundedCustom.AfterFullCreation();
+        RoundedCustom.Tag = this.Visual.ElementSave?.GetInstance("RoundedCustom");
+        RoundedCustom.ElementGueContainingThis = this.Visual;
         RoundedCustom.Name = "RoundedCustom";
         RoundedDefault = new global::Gum.GueDeriving.RectangleRuntime();
         RoundedDefault.ElementSave = ObjectFinder.Self.GetStandardElement("RoundedRectangle");
@@ -87,6 +118,9 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
         RoundedDefault.IsFilled = true;
         RoundedDefault.StrokeWidth = 0f;
         RoundedDefault.CornerRadius = 5f;
+        RoundedDefault.AfterFullCreation();
+        RoundedDefault.Tag = this.Visual.ElementSave?.GetInstance("RoundedDefault");
+        RoundedDefault.ElementGueContainingThis = this.Visual;
         RoundedDefault.Name = "RoundedDefault";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -96,6 +130,7 @@ partial class LegacyShapes : global::Gum.Forms.Controls.FrameworkElement
         RoundedCustom = this.Visual?.GetGraphicalUiElementByName("RoundedCustom") as global::Gum.GueDeriving.RectangleRuntime;
         RoundedDefault = this.Visual?.GetGraphicalUiElementByName("RoundedDefault") as global::Gum.GueDeriving.RectangleRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("LegacyShapes");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.FilledCircle);

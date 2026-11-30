@@ -48,16 +48,38 @@ partial class DividerVertical : global::Gum.Forms.Controls.FrameworkElement
     public DividerVertical() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 128f;
-         
-        this.Visual.Width = 0f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 128f;
+             
+            this.Visual.Width = 0f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -66,16 +88,25 @@ partial class DividerVertical : global::Gum.Forms.Controls.FrameworkElement
         AccentTop.ElementSave = ObjectFinder.Self.GetStandardElement("Sprite");
         if (AccentTop.ElementSave != null) AccentTop.AddStatesAndCategoriesRecursivelyToGue(AccentTop.ElementSave);
         if (AccentTop.ElementSave != null) AccentTop.SetInitialState();
+        AccentTop.AfterFullCreation();
+        AccentTop.Tag = this.Visual.ElementSave?.GetInstance("AccentTop");
+        AccentTop.ElementGueContainingThis = this.Visual;
         AccentTop.Name = "AccentTop";
         Line = new global::Gum.GueDeriving.SpriteRuntime();
         Line.ElementSave = ObjectFinder.Self.GetStandardElement("Sprite");
         if (Line.ElementSave != null) Line.AddStatesAndCategoriesRecursivelyToGue(Line.ElementSave);
         if (Line.ElementSave != null) Line.SetInitialState();
+        Line.AfterFullCreation();
+        Line.Tag = this.Visual.ElementSave?.GetInstance("Line");
+        Line.ElementGueContainingThis = this.Visual;
         Line.Name = "Line";
         AccentRight = new global::Gum.GueDeriving.SpriteRuntime();
         AccentRight.ElementSave = ObjectFinder.Self.GetStandardElement("Sprite");
         if (AccentRight.ElementSave != null) AccentRight.AddStatesAndCategoriesRecursivelyToGue(AccentRight.ElementSave);
         if (AccentRight.ElementSave != null) AccentRight.SetInitialState();
+        AccentRight.AfterFullCreation();
+        AccentRight.Tag = this.Visual.ElementSave?.GetInstance("AccentRight");
+        AccentRight.ElementGueContainingThis = this.Visual;
         AccentRight.Name = "AccentRight";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -84,6 +115,7 @@ partial class DividerVertical : global::Gum.Forms.Controls.FrameworkElement
         Line = this.Visual?.GetGraphicalUiElementByName("Line") as global::Gum.GueDeriving.SpriteRuntime;
         AccentRight = this.Visual?.GetGraphicalUiElementByName("AccentRight") as global::Gum.GueDeriving.SpriteRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Elements/DividerVertical");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.AccentTop);

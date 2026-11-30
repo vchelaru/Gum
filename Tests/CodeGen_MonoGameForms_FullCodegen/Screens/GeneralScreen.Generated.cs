@@ -86,11 +86,33 @@ partial class GeneralScreen : global::Gum.Forms.Controls.FrameworkElement
     public GeneralScreen() : base(new ContainerRuntime())
     {
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -99,8 +121,13 @@ partial class GeneralScreen : global::Gum.Forms.Controls.FrameworkElement
         CircleInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Circle");
         if (CircleInstance.ElementSave != null) CircleInstance.AddStatesAndCategoriesRecursivelyToGue(CircleInstance.ElementSave);
         if (CircleInstance.ElementSave != null) CircleInstance.SetInitialState();
+        CircleInstance.AfterFullCreation();
+        CircleInstance.Tag = this.Visual.ElementSave?.GetInstance("CircleInstance");
+        CircleInstance.ElementGueContainingThis = this.Visual;
         CircleInstance.Name = "CircleInstance";
         LabelInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        LabelInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("LabelInstance");
+        LabelInstance.Visual.ElementGueContainingThis = this.Visual;
         LabelInstance.Name = "LabelInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -108,6 +135,7 @@ partial class GeneralScreen : global::Gum.Forms.Controls.FrameworkElement
         CircleInstance = this.Visual?.GetGraphicalUiElementByName("CircleInstance") as global::Gum.GueDeriving.CircleRuntime;
         LabelInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Label>(this.Visual,"LabelInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("GeneralScreen");
     protected virtual void AssignParents()
     {
         LabelInstance.AddChild(CircleInstance);
