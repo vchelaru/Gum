@@ -923,6 +923,11 @@ public partial class GraphicalUiElement
     private ReferenceAudience GetReferenceAudience(string propertyName, bool forFormsProperty = false)
     {
         ReferenceAudience audience = ReferenceAudience.None;
+        if (!MayHaveReferenceAudience)
+        {
+            return audience;
+        }
+
         // A row writing its result, or this element applying its own default state: the load applies
         // its rows right after, so a report would only evaluate them twice.
         if (VariableReferenceGraph.IsSuppressed || _referenceLoadDepth > 0)
@@ -962,6 +967,17 @@ public partial class GraphicalUiElement
             }
         }
         return audience;
+    }
+
+    // False when no reference can read a variable of this element: it has no rows of its own (not fully
+    // created, or a standard element, which holds none) and no fully created container. Every child set in
+    // a generated constructor is in this case (#8615), so the report paths check it
+    // first, with field reads only, instead of a call per set.
+    private bool MayHaveReferenceAudience
+    {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        get => (IsFullyCreated && ElementSave is ElementSave element && element is not StandardElementSave)
+            || (mWhatContainsThis is GraphicalUiElement container && container.IsFullyCreated);
     }
 
     // Greater than zero while this element forwards a write made through an exposed name to an instance.
@@ -1005,7 +1021,7 @@ public partial class GraphicalUiElement
     {
 #if !FRB
         // The property reader is not part of the FlatRedBall build.
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None &&
+        if (MayHaveReferenceAudience && GetReferenceAudience(propertyName) != ReferenceAudience.None &&
             this.TryGetPropertyExact(propertyName, out object? value))
         {
             ReportReferenceSourceChanged(propertyName, value);
@@ -1020,7 +1036,7 @@ public partial class GraphicalUiElement
     /// </summary>
     protected void ReportTypedPropertyChanged(string propertyName, string? value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        if (MayHaveReferenceAudience && GetReferenceAudience(propertyName) != ReferenceAudience.None)
         {
             ReportReferenceSourceChanged(propertyName, value);
         }
@@ -1028,7 +1044,7 @@ public partial class GraphicalUiElement
 
     private void ReportTypedPropertyChanged(string propertyName, float value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        if (MayHaveReferenceAudience && GetReferenceAudience(propertyName) != ReferenceAudience.None)
         {
             ReportReferenceSourceChanged(propertyName, value);
         }
@@ -1036,7 +1052,7 @@ public partial class GraphicalUiElement
 
     private void ReportTypedPropertyChanged(string propertyName, bool value)
     {
-        if (GetReferenceAudience(propertyName) != ReferenceAudience.None)
+        if (MayHaveReferenceAudience && GetReferenceAudience(propertyName) != ReferenceAudience.None)
         {
             ReportReferenceSourceChanged(propertyName, value);
         }
