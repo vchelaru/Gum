@@ -2732,6 +2732,9 @@ namespace GumRuntime
             "DropshadowOffsetX", "DropshadowOffsetY", "Typeface",
         };
 
+        internal static bool IsAlwaysApplied(string? standardName, string variableName) =>
+            AlwaysApplied.Contains(variableName) || (standardName == "Text" && AlwaysAppliedOnText.Contains(variableName));
+
         /// <summary>
         /// Declares the static values <paramref name="runtimeType"/>'s constructor reads (TextRuntime.DefaultFont, ...).
         /// A cut computed for that type is recomputed once <paramref name="matches"/> says the captured values changed.
@@ -2964,7 +2967,7 @@ namespace GumRuntime
         {
             string name = variable.Name;
             if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName) ||
-                AlwaysApplied.Contains(name) || (isText && AlwaysAppliedOnText.Contains(name)))
+                IsAlwaysApplied(isText ? "Text" : null, name))
             {
                 return true;
             }

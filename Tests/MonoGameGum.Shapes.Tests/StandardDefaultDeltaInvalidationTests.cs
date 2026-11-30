@@ -21,6 +21,7 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
     {
         ElementSaveExtensions.RegisterGueInstantiation("Circle", () => new global::MonoGameGum.GueDeriving.CircleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Text", () => new global::MonoGameGum.GueDeriving.TextRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("NineSlice", () => new global::MonoGameGum.GueDeriving.NineSliceRuntime());
         StandardDefaultDelta.IsEnabled = true;
         StandardDefaultDelta.Invalidate();
     }
@@ -92,21 +93,21 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
     [Fact]
     public void ConstructorStaticChanged_NextBuildStillAppliesProjectValue()
     {
-        int previous = global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize;
+        int previous = global::MonoGameGum.GueDeriving.NineSliceRuntime.DefaultTextureLeft;
         try
         {
-            StandardElementSave text = Standard(NewProject(), "Text");
-            int projectSize = (int)text.DefaultState!.GetValue("FontSize")!;
-            global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize = projectSize;
-            ((global::MonoGameGum.GueDeriving.TextRuntime)text.ToGraphicalUiElement()).FontSize.ShouldBe(projectSize);
+            StandardElementSave nineSlice = Standard(NewProject(), "NineSlice");
+            int projectLeft = (int)nineSlice.DefaultState!.GetValue("TextureLeft")!;
+            global::MonoGameGum.GueDeriving.NineSliceRuntime.DefaultTextureLeft = projectLeft;
+            ((global::MonoGameGum.GueDeriving.NineSliceRuntime)nineSlice.ToGraphicalUiElement()).TextureLeft.ShouldBe(projectLeft);
 
-            global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize = projectSize + 7;
+            global::MonoGameGum.GueDeriving.NineSliceRuntime.DefaultTextureLeft = projectLeft + 7;
 
-            ((global::MonoGameGum.GueDeriving.TextRuntime)text.ToGraphicalUiElement()).FontSize.ShouldBe(projectSize);
+            ((global::MonoGameGum.GueDeriving.NineSliceRuntime)nineSlice.ToGraphicalUiElement()).TextureLeft.ShouldBe(projectLeft);
         }
         finally
         {
-            global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize = previous;
+            global::MonoGameGum.GueDeriving.NineSliceRuntime.DefaultTextureLeft = previous;
         }
     }
 
