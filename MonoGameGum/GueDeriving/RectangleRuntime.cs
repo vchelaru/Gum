@@ -2080,9 +2080,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             // Issue #2818 (mirror of CircleRuntime #2797): pre-seed opaque-black dropshadow
             // with a slight downward offset/blur so toggling HasDropshadow = true at runtime
             // produces a visible shadow without further setup.
-            DropshadowAlpha = 255;
-            DropshadowOffsetY = 3;
-            DropshadowBlur = 3;
+            _dropshadowState.SeedConstructorDefaults(_fill as IDropshadowRenderable, _stroke as IDropshadowRenderable, _isFilled);
 
             if (_fill is IPositionedSizedObject ctorFill && _stroke is IPositionedSizedObject ctorStroke)
             {

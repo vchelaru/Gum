@@ -58,6 +58,26 @@ struct ShapeDropshadowState
         }
     }
 
+    /// <summary>
+    /// The constructor's dropshadow defaults (opaque black, offset Y 3, blur 3; HasDropshadow stays false), set
+    /// on the fields and pushed to the target as the DropshadowAlpha, DropshadowOffsetY and DropshadowBlur
+    /// setters would, without their notifications: nothing can observe a shape still being constructed.
+    /// </summary>
+    public void SeedConstructorDefaults(IDropshadowRenderable? fill, IDropshadowRenderable? stroke, bool isFilled)
+    {
+        DropshadowColor = new Color((byte)0, (byte)0, (byte)0, (byte)255);
+        DropshadowOffsetY = 3;
+        DropshadowBlur = 3;
+        var target = GetTarget(fill, stroke, isFilled);
+        if (target != null)
+        {
+            target.DropshadowColor = DropshadowColor;
+            target.DropshadowOffsetY = DropshadowOffsetY;
+            target.DropshadowBlurX = DropshadowBlur;
+            target.DropshadowBlurY = DropshadowBlur;
+        }
+    }
+
     public void SetHasDropshadow(bool value, IDropshadowRenderable? fill, IDropshadowRenderable? stroke, bool isFilled)
     {
         HasDropshadow = value;
