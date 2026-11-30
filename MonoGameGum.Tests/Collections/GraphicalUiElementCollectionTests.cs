@@ -56,6 +56,33 @@ public class GraphicalUiElementCollectionTests : BaseTestClass
     }
 
     [Fact]
+    public void Add_AfterConstructingAroundARawNonGraphicalUiElementItem_InsertsAfterIt()
+    {
+        // Shape runtimes attach their stroke before wrapping the fill's children (#8615).
+        RawRenderable stroke = new("stroke");
+        ObservableCollection<IRenderableIpso> innerCollection = new() { stroke };
+        GraphicalUiElementCollection wrapper = new(innerCollection);
+
+        ContainerRuntime child = new() { Name = "child" };
+        wrapper.Add(child);
+
+        wrapper.ShouldBe(new[] { child });
+        innerCollection.ShouldBe(new IRenderableIpso[] { stroke, child });
+    }
+
+    [Fact]
+    public void Constructor_AroundMixedItems_MirrorsOnlyTheGraphicalUiElementsInOrder()
+    {
+        ContainerRuntime first = new() { Name = "first" };
+        ContainerRuntime second = new() { Name = "second" };
+        ObservableCollection<IRenderableIpso> innerCollection = new() { first, new RawRenderable("raw"), second };
+
+        GraphicalUiElementCollection wrapper = new(innerCollection);
+
+        wrapper.ShouldBe(new[] { first, second });
+    }
+
+    [Fact]
     public void Add_AfterARawNonGraphicalUiElementItemWasAlreadyAttached_InsertsAfterIt()
     {
         // Reproduces the bug found investigating RectangleRuntime's fill+stroke composite:
