@@ -131,7 +131,8 @@ public class ObjectFinderCacheParityTests : BaseTestClass
         List<object?[]> results = new();
         foreach (string? name in names)
         {
-            InstanceSave instance = new() { BaseType = name };
+            // A null BaseType is a case the lookups must handle, so the null is passed on purpose.
+            InstanceSave instance = new() { BaseType = name! };
             results.Add(new object?[]
             {
                 finder.GetElementSave(name),
