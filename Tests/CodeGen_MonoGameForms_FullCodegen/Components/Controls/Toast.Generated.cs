@@ -58,6 +58,10 @@ partial class Toast : global::Gum.Forms.Controls.FrameworkElement
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.Height = 57f;
              
             this.Visual.Width = 411f;

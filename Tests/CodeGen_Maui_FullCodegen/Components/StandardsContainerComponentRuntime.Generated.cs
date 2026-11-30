@@ -36,6 +36,10 @@ partial class StandardsContainerComponentRuntime : global::Gum.GueDeriving.Conta
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
             }
+            if (this.ElementSave != null)
+            {
+                this.IsRenderTarget = false;
+            }
             this.Height = 274f;
             this.Width = 470f;
 

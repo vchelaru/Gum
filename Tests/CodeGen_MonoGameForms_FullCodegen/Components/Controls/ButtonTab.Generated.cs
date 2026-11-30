@@ -127,6 +127,10 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.Height = 32f;
              
             this.Visual.Width = 0f;

@@ -160,6 +160,10 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.ClipsChildren = false;
             this.Visual.Height = 24f;
              

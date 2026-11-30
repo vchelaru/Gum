@@ -30,6 +30,10 @@ partial class EmptyComponentRuntime : global::Gum.GueDeriving.ContainerRuntime
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
             }
+            if (this.ElementSave != null)
+            {
+                this.IsRenderTarget = false;
+            }
 
             InitializeInstances();
 

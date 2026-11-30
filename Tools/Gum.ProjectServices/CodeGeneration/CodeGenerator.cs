@@ -2207,7 +2207,8 @@ public class CodeGenerator
         "HasEvents", "ExposeChildrenEvents", "RaiseChildrenEventsOutsideOfBounds",
     };
 
-    private void FillWithStandardDefaultsInCode(List<VariableSave> defaults, string instanceName, CodeGenerationContext context)
+    // instanceName is the child, or the root visual when context.Instance is null.
+    private void FillWithStandardDefaultsInCode(List<VariableSave> defaults, string instanceName, CodeGenerationContext context, VisualApi visualApi)
     {
         string tabs = context.Tabs;
         context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null)");
@@ -2218,10 +2219,54 @@ public class CodeGenerator
             context.StringBuilder.AppendLine(
                 $"{context.Tabs}{context.CodePrefixNoTabs}.SetProperty(\"{variable.GetRootName()}\", {(true.Equals(variable.Value) ? "true" : "false")});");
         }
-        FillWithVariableAssignments(context, context.StringBuilder,
-            defaults.Where(item => !StandardDefaultsSetByName.Contains(item.GetRootName())).ToList());
+        List<VariableSave> typed = defaults.Where(item => !StandardDefaultsSetByName.Contains(item.GetRootName())).ToList();
+        if (context.Instance != null)
+        {
+            FillWithVariableAssignments(context, context.StringBuilder, typed);
+        }
+        else
+        {
+            FillWithRootVariableAssignments(typed, visualApi, context.StringBuilder, context);
+        }
         context.TabCount--;
         context.StringBuilder.AppendLine($"{tabs}}}");
+    }
+
+    // A generated root starts from its base standard's default state, as a by-name build does (#8646): typed sets
+    // where GetStandardDefaultsToSetInCode can make them, otherwise the standard's default state applied by name.
+    // A root deriving from a generated class gets them from its base class's constructor.
+    private void FillWithRootStandardDefaults(VisualApi visualApi, string rootVisual, CodeGenerationContext context)
+    {
+        ElementSave element = context.Element;
+        if (context.ResolvedSyntaxVersion < 9 || element is not ComponentSave ||
+            DoesElementInheritFromCodeGeneratedElement(element, context.CodeOutputProjectSettings) ||
+            ObjectFinder.Self.GetRootStandardElementSave(element) is not StandardElementSave standard)
+        {
+            return;
+        }
+        List<VariableSave>? defaults = GetStandardDefaultsToSetInCode(standard, null, context);
+        if (defaults == null)
+        {
+            string tabs = context.Tabs;
+            context.StringBuilder.AppendLine($"{tabs}if ({rootVisual}.ElementSave != null)");
+            context.StringBuilder.AppendLine($"{tabs}{{");
+            context.StringBuilder.AppendLine($"{tabs}    var standardElement = ObjectFinder.Self.GetStandardElement(\"{standard.Name}\");");
+            context.StringBuilder.AppendLine($"{tabs}    if (standardElement?.DefaultState != null) " +
+                $"global::GumRuntime.ElementSaveExtensions.SetVariablesRecursively({rootVisual}, standardElement, standardElement.DefaultState);");
+            context.StringBuilder.AppendLine($"{tabs}}}");
+        }
+        else if (defaults.Count > 0)
+        {
+            // A Gum Forms Visual is typed InteractiveGue, which lacks setters some Container values need
+            // (IsRenderTarget); this constructor created it as a ContainerRuntime.
+            string? previousThisPrefix = context.ThisPrefix;
+            if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms && standard.Name == "Container")
+            {
+                context.ThisPrefix = $"((global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.ContainerRuntime){rootVisual})";
+            }
+            FillWithStandardDefaultsInCode(defaults, rootVisual, context, visualApi);
+            context.ThisPrefix = previousThisPrefix;
+        }
     }
 
     // From syntax version 9, a standard child gets its standard's default state as typed sets instead of
@@ -2230,7 +2275,7 @@ public class CodeGenerator
     // SetInitialState(): an older runtime, a standard without a baseline, a state with a non-empty variable list
     // (references, polygon points), or a variable the stock state does not have (a legacy project), which may have
     // no typed property.
-    private static List<VariableSave>? GetStandardDefaultsToSetInCode(StandardElementSave standard, InstanceSave instance, CodeGenerationContext context)
+    private static List<VariableSave>? GetStandardDefaultsToSetInCode(StandardElementSave standard, InstanceSave? instance, CodeGenerationContext context)
     {
         StateSave? state = standard.DefaultState;
         StateSave? stock = StandardElementsManager.Self.TryGetDefaultStateFor(standard.Name, throwExceptionOnMissing: false);
@@ -2262,7 +2307,7 @@ public class CodeGenerator
             }
             toSet.Add(new VariableSave
             {
-                Name = instance.Name + "." + variable.Name,
+                Name = instance == null ? variable.Name : instance.Name + "." + variable.Name,
                 Type = variable.Type,
                 Value = variable.Value,
                 SetsValue = true,
@@ -2338,7 +2383,7 @@ public class CodeGenerator
                 }
                 else if (defaultsInCode.Count > 0)
                 {
-                    FillWithStandardDefaultsInCode(defaultsInCode, instanceName, context);
+                    FillWithStandardDefaultsInCode(defaultsInCode, instanceName, context, visualApi);
                 }
 
                 // #2775 — SetInitialState applies the legacy default state, whose single-color
@@ -4318,6 +4363,7 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ElementSave = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");
             stringBuilder.AppendLine(context.Tabs + "}");
+            FillWithRootStandardDefaults(visualApi, rootVisual, context);
         }
 
         // A derived Gum Forms class assigns its own root values in its ApplyDefaultVariables override.
@@ -5662,11 +5708,19 @@ public class CodeGenerator
 
         #endregion
 
+        FillWithRootVariableAssignments(variablesToConsider, visualApi, stringBuilder, context);
+    }
+
+    // Assignments of variables on the element's root (names without an instance prefix).
+    private void FillWithRootVariableAssignments(List<VariableSave> variables, VisualApi visualApi, StringBuilder stringBuilder, CodeGenerationContext context)
+    {
+        var element = context.Element;
+        var defaultState = element.DefaultState!;
         var tabs = new String(' ', 4 * context.TabCount);
 
-        ProcessVariableGroups(variablesToConsider, defaultState, visualApi, stringBuilder, context);
+        ProcessVariableGroups(variables, defaultState, visualApi, stringBuilder, context);
 
-        foreach (var variable in variablesToConsider)
+        foreach (var variable in variables)
         {
             var codeLine = GetCodeLine(variable, element, visualApi, defaultState, context);
             stringBuilder.AppendLine(tabs + codeLine);

@@ -56,6 +56,10 @@ partial class StackPanel : global::Gum.Forms.Controls.StackPanel
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
             this.Visual.ChildrenLayout = global::Gum.Managers.ChildrenLayout.TopToBottomStack;
 
             InitializeInstances();

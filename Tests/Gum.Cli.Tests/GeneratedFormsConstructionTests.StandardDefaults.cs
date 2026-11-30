@@ -95,28 +95,96 @@ public partial class GeneratedFormsConstructionTests
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
 
+    // #8646: a generated root starts from its base standard's edited default values, as a by-name root does. The
+    // ShapeCard's Plate is centered (edited NineSlice XUnits), so its position also follows the root's width.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_RootOfAnEditedContainerStandard_EndsWithEveryValueOfAByNameBuild(OutputLibrary outputLibrary)
+    {
+        (GraphicalUiElement fullyInCode, List<string> differences) = BuildShapeCardBothWays(outputLibrary, project =>
+        {
+            AddShapeCardWithEditedTextNineSliceAndContainer(project);
+            EditStandard(project, "Container", "Width", "float", 150f);
+            EditStandard(project, "Container", "Height", "float", 90f);
+        }, includeRoot: true);
+
+        fullyInCode.Width.ShouldBe(150f);
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // #8646: the same for a component on a non-Container standard (the Forms template's Label, on Text), for a
+    // screen, which by name gets no standard default state, and (legacy runtime classes only, Gum Forms has no base
+    // class for it) for a component on Polygon, a standard with no constructor baseline, which gets the state applied by name.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_TextScreenAndPolygonRoots_EndWithEveryValueOfAByNameBuild(OutputLibrary outputLibrary)
+    {
+        bool forms = outputLibrary == OutputLibrary.GumForms;
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: project =>
+        {
+            EditStandard(project, "Text", "X", "float", 7f);
+            EditStandard(project, "Text", "Alpha", "int", 128);
+            EditStandard(project, "Container", "Width", "float", 150f);
+            AddScreen(project, "Screens/EditedScreen", null, ("Box", "Container"));
+            if (!forms)
+            {
+                EditStandard(project, "Polygon", "X", "float", 33f);
+                AddComponent(project, "Elements/Swatch", "Polygon", ("Inner", "Container"));
+            }
+        });
+        LoadProjectForFindByName();
+        GraphicalUiElement label = RootVisual(ConstructWithDefaults(generated, forms ? "Label" : "LabelRuntime"));
+        GraphicalUiElement screen = RootVisual(ConstructWithDefaults(generated, forms ? "EditedScreen" : "EditedScreenRuntime"));
+        GraphicalUiElement? swatch = forms ? null : RootVisual(ConstructWithDefaults(generated, "SwatchRuntime"));
+
+        List<string> differences = CompareWithByName(generated, "Controls/Label", label, includeRoot: true, Array.Empty<string>());
+        differences.AddRange(CompareWithByName(generated, "Screens/EditedScreen", screen, includeRoot: true, new[] { "Box" }));
+        if (swatch != null)
+        {
+            differences.AddRange(CompareWithByName(generated, "Elements/Swatch", swatch, includeRoot: true, new[] { "Inner" }));
+            swatch.X.ShouldBe(33f);
+        }
+
+        label.X.ShouldBe(7f);
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
     // One generated build per test: a second GenerateAndCompile in the same test reuses its temp directory.
     private (GraphicalUiElement FullyInCode, List<string> Differences) BuildShapeCardBothWays(
-        OutputLibrary outputLibrary, Action<GumProjectSave> editProject)
+        OutputLibrary outputLibrary, Action<GumProjectSave> editProject, bool includeRoot = false)
     {
         Assembly generated = GenerateAndCompile(outputLibrary, editProject: editProject);
         LoadProjectForFindByName();
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated,
             outputLibrary == OutputLibrary.GumForms ? "ShapeCard" : "ShapeCardRuntime"));
-        GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, ShapeCardName);
+        return (fullyInCode, CompareWithByName(generated, ShapeCardName, fullyInCode, includeRoot, ShapeCardChildren));
+    }
+
+    // Builds the element by name without generated classes and lists every snapshot value that differs.
+    private static List<string> CompareWithByName(Assembly generated, string elementName, GraphicalUiElement fullyInCode,
+        bool includeRoot, IEnumerable<string> childNames)
+    {
+        GraphicalUiElement byName = BuildByNameWithoutGeneratedClasses(generated, elementName);
         fullyInCode.UpdateLayout();
         byName.UpdateLayout();
 
-        var differences = new List<string>();
-        foreach (string name in ShapeCardChildren)
+        var pairs = childNames.Select(name => (Label: name, Expected: Child(byName, name), Actual: Child(fullyInCode, name)));
+        if (includeRoot)
         {
-            Dictionary<string, string> expected = SnapshotValues(Child(byName, name));
-            Dictionary<string, string> actual = SnapshotValues(Child(fullyInCode, name));
+            pairs = pairs.Prepend(("(root " + elementName + ")", byName, fullyInCode));
+        }
+        var differences = new List<string>();
+        foreach ((string label, GraphicalUiElement expectedVisual, GraphicalUiElement actualVisual) in pairs)
+        {
+            Dictionary<string, string> expected = SnapshotValues(expectedVisual);
+            Dictionary<string, string> actual = SnapshotValues(actualVisual);
             differences.AddRange(expected.Keys.Union(actual.Keys)
                 .Where(key => expected.GetValueOrDefault(key) != actual.GetValueOrDefault(key))
-                .Select(key => $"{name}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}"));
+                .Select(key => $"{label}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}"));
         }
-        return (fullyInCode, differences);
+        return differences;
     }
 
     // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
