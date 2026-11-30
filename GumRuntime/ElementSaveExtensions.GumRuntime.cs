@@ -202,6 +202,28 @@ namespace GumRuntime
         /// hooks below are cleared only when no other service is still live, so one service's
         /// Uninitialize does not unregister the types another service builds with.
         /// </summary>
+        // #8615 hybrid spike: element names whose generated (FullyInCode) constructor no longer matches the
+        // loaded project, because hot reload changed the element. Generated code checks this and builds those
+        // types by name from their ElementSave instead. Process-wide, like the registrations.
+        private static readonly HashSet<string> _byNameBuildElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static bool _allElementsByName;
+
+        /// <summary>Whether generated code for <paramref name="elementName"/> must build by name (hot reload changed it).</summary>
+        public static bool UsesByNameBuild(string elementName) =>
+            _allElementsByName || (_byNameBuildElements.Count > 0 && _byNameBuildElements.Contains(elementName));
+
+        /// <summary>Routes later builds of <paramref name="elementName"/> from generated code to the by-name build.</summary>
+        public static void UseByNameBuild(string elementName) => _byNameBuildElements.Add(elementName);
+
+        /// <summary>Routes every generated type to the by-name build, for changes generated code bakes into every type (standards).</summary>
+        public static void UseByNameBuildForAll() => _allElementsByName = true;
+
+        public static void ResetByNameBuilds()
+        {
+            _byNameBuildElements.Clear();
+            _allElementsByName = false;
+        }
+
         public static void ClearRegistrations()
         {
             ReadLayer?.Clear();

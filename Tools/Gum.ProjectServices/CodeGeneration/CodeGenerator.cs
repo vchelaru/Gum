@@ -2441,6 +2441,15 @@ public class CodeGenerator
             builder.AppendLine(context.Tabs + "{");
             context.TabCount++;
 
+            if (context.Element is ComponentSave
+                && context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode
+                && context.ResolvedSyntaxVersion >= HybridRoutingMinimumSyntaxVersion)
+            {
+                // #8615 hybrid: a by-name build of this type runs the generated constructor while the loaded
+                // element still matches it; the constructor itself falls back once hot reload changed the type.
+                builder.AppendLine(context.Tabs + $"if (createForms && !global::GumRuntime.ElementSaveExtensions.UsesByNameBuild(\"{context.Element.Name}\")) return new {className}().Visual;");
+            }
+
             var rootStandard = ObjectFinder.Self.GetRootStandardElementSave(context.Element);
             var inheritsFromText = rootStandard?.Name == "Text"
                 || (rootStandard == null && context.Element.BaseType == "Text");
@@ -4300,6 +4309,23 @@ public class CodeGenerator
         bool isRootBuiltLikeByName = BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
         string rootVisual = GetRootVisual(context);
 
+        if (isRootBuiltLikeByName && element is ComponentSave && IsGumFormsFullyInCode(context) && context.ResolvedSyntaxVersion >= HybridRoutingMinimumSyntaxVersion)
+        {
+            // #8615 hybrid: once hot reload changed this type (or a derived one, through the virtual lookup),
+            // its generated values are stale, so it builds by name from the loaded ElementSave instead.
+            stringBuilder.AppendLine(context.Tabs + "{");
+            stringBuilder.AppendLine(context.Tabs + $"    var byNameElement = {GumElementSaveMethodName}();");
+            stringBuilder.AppendLine(context.Tabs + "    if (byNameElement != null && global::GumRuntime.ElementSaveExtensions.UsesByNameBuild(byNameElement.Name))");
+            stringBuilder.AppendLine(context.Tabs + "    {");
+            stringBuilder.AppendLine(context.Tabs + $"        byNameElement.SetGraphicalUiElement({rootVisual}, global::RenderingLibrary.SystemManagers.Default);");
+            stringBuilder.AppendLine(context.Tabs + "        InitializeInstancesFromVisual();");
+            stringBuilder.AppendLine(context.Tabs + "        ReactToGeneratedVisual();");
+            stringBuilder.AppendLine(context.Tabs + "        CustomInitialize();");
+            stringBuilder.AppendLine(context.Tabs + "        return;");
+            stringBuilder.AppendLine(context.Tabs + "    }");
+            stringBuilder.AppendLine(context.Tabs + "}");
+        }
+
         if (isRootBuiltLikeByName)
         {
             // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the root gets its element,
@@ -5425,6 +5451,10 @@ public class CodeGenerator
 
     // #8635: GraphicalUiElement.ReevaluateLiveLayoutReferences is public from runtime syntax version 9 on.
     private const int LiveLayoutReferencesMinimumSyntaxVersion = 9;
+
+    // #8615 hybrid spike: from runtime syntax version 10, a GumForms FullyInCode component's by-name template
+    // builds through the generated constructor unless hot reload changed the type (ElementSaveExtensions.UsesByNameBuild).
+    private const int HybridRoutingMinimumSyntaxVersion = 10;
 
     private static string? GetUnsupportedValueComment(VariableSave variable, CodeGenerationContext context)
     {

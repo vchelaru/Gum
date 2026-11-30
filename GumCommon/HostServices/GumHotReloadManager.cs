@@ -1664,6 +1664,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         // a tool save does, and a reference that reads another reference sees the end of the chain (#6853).
         // Only the elements the new files can change, and what reads them, are applied; the result is the full pass's.
         ReloadReferenceScope.Apply(newProject, oldProject);
+        RouteChangedElementsByName(newProject, oldProject);
 
         Dictionary<string, ElementSave> byName = new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
         foreach (ElementSave element in newProject.AllElements)
@@ -2193,6 +2194,30 @@ public class GumHotReloadManager : IGumHotReloadManager
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return false;
+        }
+    }
+
+    // #8615 hybrid spike: generated constructors bake in the element they were generated from, so an
+    // element this reload changes (or adds) is built by name from now on. A changed standard is baked into
+    // every generated child, so it routes every type.
+    private static void RouteChangedElementsByName(GumProjectSave newProject, GumProjectSave? oldProject)
+    {
+        if (oldProject == null || ReferenceEquals(oldProject, newProject)) return;
+        Dictionary<string, ElementSave> oldByName = new Dictionary<string, ElementSave>(StringComparer.OrdinalIgnoreCase);
+        foreach (ElementSave element in oldProject.AllElements) oldByName[element.Name] = element;
+        foreach (ElementSave element in newProject.AllElements)
+        {
+            if (ElementSaveExtensions.UsesByNameBuild(element.Name)) continue;
+            bool changed = !oldByName.TryGetValue(element.Name, out ElementSave? old)
+                || Gum.DataTypes.Serialization.Json.GumJsonFileSerializer.SerializeElement(old)
+                    != Gum.DataTypes.Serialization.Json.GumJsonFileSerializer.SerializeElement(element);
+            if (!changed) continue;
+            if (element is StandardElementSave)
+            {
+                ElementSaveExtensions.UseByNameBuildForAll();
+                return;
+            }
+            ElementSaveExtensions.UseByNameBuild(element.Name);
         }
     }
 
