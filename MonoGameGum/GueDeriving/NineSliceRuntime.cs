@@ -63,6 +63,18 @@ public class NineSliceRuntime : InteractiveGue
     public static int DefaultTextureHeight;
     public static TextureAddress DefaultTextureAddress;
 
+#if !FRB
+    // #8615 stddelta spike: the constructor reads these, so a cached standard-default delta must see them change.
+    static NineSliceRuntime()
+    {
+        GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(NineSliceRuntime),
+            () => new object?[] { DefaultTextureLeft, DefaultTextureTop, DefaultTextureWidth, DefaultTextureHeight, DefaultTextureAddress },
+            captured => (int)captured[0]! == DefaultTextureLeft && (int)captured[1]! == DefaultTextureTop &&
+                (int)captured[2]! == DefaultTextureWidth && (int)captured[3]! == DefaultTextureHeight &&
+                (TextureAddress)captured[4]! == DefaultTextureAddress);
+    }
+#endif
+
     #endregion
 #endif
 

@@ -24,16 +24,20 @@ internal sealed class ElementTypeRegistry
     /// <summary>The backend whose standard runtimes (Rectangle, Text, ...) were last registered into this layer.</summary>
     internal object? StandardRuntimesOwner { get; set; }
 
-    internal void SetType(string elementName, Type type) => _types[elementName] = type;
+    internal void SetType(string elementName, Type type) { _types[elementName] = type; Version++; }
 
-    internal void SetFunc(string elementName, Func<GraphicalUiElement> func) => _funcs[elementName] = func;
+    internal void SetFunc(string elementName, Func<GraphicalUiElement> func) { _funcs[elementName] = func; Version++; }
 
-    internal void SetTemplate(Func<GraphicalUiElement> func) => _template = func;
+    internal void SetTemplate(Func<GraphicalUiElement> func) { _template = func; Version++; }
+
+    // Bumped by every change to any layer, so a cache built from what a registration constructs knows it is stale.
+    internal static int Version;
 
     internal bool ContainsName(string elementName) => _types.ContainsKey(elementName) || _funcs.ContainsKey(elementName);
 
     internal void RemoveTypes(Func<Type, bool> shouldRemove)
     {
+        Version++;
         List<string>? namesToRemove = null;
         foreach (KeyValuePair<string, Type> pair in _types)
         {
@@ -55,6 +59,7 @@ internal sealed class ElementTypeRegistry
 
     internal void Clear()
     {
+        Version++;
         _types.Clear();
         _funcs.Clear();
         _template = null;
@@ -72,6 +77,7 @@ internal sealed class ElementTypeRegistry
     /// <summary>Replaces this layer's registrations with those of <paramref name="snapshot"/>.</summary>
     internal void Restore(ElementTypeRegistry snapshot)
     {
+        Version++;
         _types.Clear();
         foreach (KeyValuePair<string, Type> pair in snapshot._types)
         {

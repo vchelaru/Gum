@@ -1857,6 +1857,17 @@ public class TextRuntime : InteractiveGue
     public static string DefaultFont = "Arial";
     public static int DefaultFontSize = 18;
 
+#if !FRB
+    // #8615 stddelta spike: the constructor reads these, so a cached standard-default delta must see them change.
+    static TextRuntime()
+    {
+        GumRuntime.StandardDefaultDelta.RegisterConstructorInputs(typeof(TextRuntime),
+            () => new object?[] { DefaultFont, DefaultFontSize, DefaultTypeface, GraphicalUiElement.GlobalFontScale },
+            captured => ReferenceEquals(captured[0], DefaultFont) && (int)captured[1]! == DefaultFontSize &&
+                Equals(captured[2], DefaultTypeface) && (float)captured[3]! == GraphicalUiElement.GlobalFontScale);
+    }
+#endif
+
     /// <summary>
     /// Whether <c>RegenerateOversampledFont</c> (MonoGame/FNA/KNI and raylib; no effect on Skia) is allowed to regenerate fonts at a higher
     /// raster size than <see cref="FontSize"/> for crisper text under camera zoom. Off by default:
