@@ -1,3 +1,5 @@
+#pragma warning disable CS0618 // obsolete MonoGameGum.GueDeriving runtimes are still the stock runtimes of their standards
+using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -17,10 +19,8 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
 
     public StandardDefaultDeltaInvalidationTests()
     {
-#pragma warning disable CS0618
         ElementSaveExtensions.RegisterGueInstantiation("Circle", () => new global::MonoGameGum.GueDeriving.CircleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Text", () => new global::MonoGameGum.GueDeriving.TextRuntime());
-#pragma warning restore CS0618
         StandardDefaultDelta.IsEnabled = true;
         StandardDefaultDelta.Invalidate();
     }
@@ -59,7 +59,7 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
         StandardElementSave circle = Standard(project, "Circle");
         circle.ToGraphicalUiElement().X.ShouldBe(0);
 
-        SetX(circle.DefaultState, 5);
+        SetX(circle.DefaultState!, 5);
 
         circle.ToGraphicalUiElement().X.ShouldBe(5);
     }
@@ -72,7 +72,7 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
 
         GumProjectSave second = NewProject();
         StandardElementSave circle = Standard(second, "Circle");
-        SetX(circle.DefaultState, 5);
+        SetX(circle.DefaultState!, 5);
 
         circle.ToGraphicalUiElement().X.ShouldBe(5);
     }
@@ -83,9 +83,7 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
         StandardElementSave circle = Standard(NewProject(), "Circle");
         circle.ToGraphicalUiElement().X.ShouldBe(0);
 
-#pragma warning disable CS0618
         ElementSaveExtensions.RegisterGueInstantiation("Circle", () => new global::MonoGameGum.GueDeriving.CircleRuntime { X = 9 });
-#pragma warning restore CS0618
 
         // The whole default state used to reset X to the project's 0, so the delta must too.
         circle.ToGraphicalUiElement().X.ShouldBe(0);
@@ -94,12 +92,11 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
     [Fact]
     public void ConstructorStaticChanged_NextBuildStillAppliesProjectValue()
     {
-#pragma warning disable CS0618
         int previous = global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize;
         try
         {
             StandardElementSave text = Standard(NewProject(), "Text");
-            int projectSize = (int)text.DefaultState.GetValue("FontSize")!;
+            int projectSize = (int)text.DefaultState!.GetValue("FontSize")!;
             global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize = projectSize;
             ((global::MonoGameGum.GueDeriving.TextRuntime)text.ToGraphicalUiElement()).FontSize.ShouldBe(projectSize);
 
@@ -111,7 +108,6 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
         {
             global::MonoGameGum.GueDeriving.TextRuntime.DefaultFontSize = previous;
         }
-#pragma warning restore CS0618
     }
 
     [Fact]
@@ -131,7 +127,7 @@ public class StandardDefaultDeltaInvalidationTests : RegistrationIsolatedTest
     {
         string constructorText = new global::MonoGameGum.GueDeriving.TextRuntime().Text!;
         StandardElementSave text = Standard(NewProject(), "Text");
-        text.DefaultState.GetVariableSave("Text")!.Value = constructorText;
+        text.DefaultState!.GetVariableSave("Text")!.Value = constructorText;
         Gum.Localization.LocalizationService localization = new();
         localization.AddDatabase(new Dictionary<string, string[]> { { constructorText, new[] { constructorText, "Translated" } } },
             new List<string> { "English", "French" });

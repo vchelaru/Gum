@@ -1,4 +1,6 @@
+#pragma warning disable CS0618 // obsolete MonoGameGum.GueDeriving runtimes are still the stock runtimes of their standards
 using System.Reflection;
+using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -19,14 +21,12 @@ public class StandardDefaultDeltaEquivalenceTests : RegistrationIsolatedTest
 
     public StandardDefaultDeltaEquivalenceTests()
     {
-#pragma warning disable CS0618
         ElementSaveExtensions.RegisterGueInstantiation("Container", () => new global::MonoGameGum.GueDeriving.ContainerRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Circle", () => new global::MonoGameGum.GueDeriving.CircleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Rectangle", () => new global::MonoGameGum.GueDeriving.RectangleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Sprite", () => new global::MonoGameGum.GueDeriving.SpriteRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("NineSlice", () => new global::MonoGameGum.GueDeriving.NineSliceRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Text", () => new global::MonoGameGum.GueDeriving.TextRuntime());
-#pragma warning restore CS0618
         StandardDefaultDelta.Invalidate();
     }
 
@@ -75,7 +75,7 @@ public class StandardDefaultDeltaEquivalenceTests : RegistrationIsolatedTest
             void Edit(string element, string name, string type, object value)
             {
                 if (rng.Next(2) != 0) return;
-                StateSave state = project.StandardElements.First(e => e.Name == element).DefaultState;
+                StateSave state = project.StandardElements.First(e => e.Name == element).DefaultState!;
                 VariableSave? existing = state.GetVariableSave(name);
                 if (existing != null) existing.Value = value; else Set(state, name, type, value);
             }
@@ -191,14 +191,14 @@ public class StandardDefaultDeltaEquivalenceTests : RegistrationIsolatedTest
     }
 
     [Fact]
-    public void ConcurrentBuilds_WhileAStandardIsEdited_EndOnTheEditedValue()
+    public async Task ConcurrentBuilds_WhileAStandardIsEdited_EndOnTheEditedValue()
     {
         GumProjectSave project = MakeProject(new Random(1), editStandards: false);
         var rng = new Random(2);
         ComponentSave first = MakeComponent(rng, project, "First", null);
         ComponentSave second = MakeComponent(rng, project, "Second", first);
         StandardElementSave circle = project.StandardElements.First(item => item.Name == "Circle");
-        VariableSave x = circle.DefaultState.GetVariableSave("X")!;
+        VariableSave x = circle.DefaultState!.GetVariableSave("X")!;
 
         Task Build(ComponentSave component) => Task.Run(() =>
         {
@@ -217,7 +217,7 @@ public class StandardDefaultDeltaEquivalenceTests : RegistrationIsolatedTest
             x.Value = 3f;
         });
 
-        Task.WaitAll(new[] { Build(first), Build(second), Build(first), edit }, TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        await Task.WhenAll(Build(first), Build(second), Build(first), edit).WaitAsync(TimeSpan.FromSeconds(30));
 
         circle.ToGraphicalUiElement().X.ShouldBe(3);
         Differences(() => second.ToGraphicalUiElement()).ShouldBeEmpty();

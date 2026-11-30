@@ -243,8 +243,8 @@ public sealed class VariableReferenceGraph
         // Live evaluation never re-runs a loop through other elements as a unit; the apply paths find it
         // with GetForApply, so a change to another element cannot leave this cached graph stale.
         VariableReferenceGraph graph = Create(element, states, false);
-        _cache.Remove(element);
-        _cache.Add(element, graph);
+        // AddOrUpdate, not Remove then Add: two threads building the same element would both Add (#8615).
+        _cache.AddOrUpdate(element, graph);
         return graph;
     }
 
