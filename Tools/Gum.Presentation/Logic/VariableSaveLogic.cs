@@ -277,7 +277,7 @@ public class VariableSaveLogic : IVariableSaveLogic
                 {
                     nameWithoutState = defaultVariable.Name.Substring(0, defaultVariable.Name.Length - "State".Length);
 
-                    var instanceElement = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+                    var instanceElement = ObjectFinder.Self.GetElementSave(instanceSave);
 
 
                     // See if this is a category:

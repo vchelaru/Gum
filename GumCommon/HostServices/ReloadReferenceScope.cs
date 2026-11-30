@@ -223,7 +223,7 @@ internal static class ReloadReferenceScope
         {
             if (!string.IsNullOrEmpty(instance.BaseType))
             {
-                yield return Record(ObjectFinder.Self.GetElementSave(instance.BaseType), instance.BaseType, reads);
+                yield return Record(ObjectFinder.Self.GetElementSave(instance), instance.BaseType, reads);
             }
         }
     }

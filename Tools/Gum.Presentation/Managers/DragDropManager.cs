@@ -690,7 +690,7 @@ public class DragDropManager : IDragDropManager
                 }
                 else
                 {
-                    if (ObjectFinder.Self.GetElementSave(draggedInstance.BaseType) is { } draggedType &&
+                    if (ObjectFinder.Self.GetElementSave(draggedInstance) is { } draggedType &&
                         _projectRestrictions.IsInstanceTypeBlocked(draggedType))
                     {
                         return false;

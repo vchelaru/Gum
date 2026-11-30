@@ -58,7 +58,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave instanceComponent)
+            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
                 ApplyBehaviorsOf(instanceComponent, instance, stateSave);
                 passes++;
@@ -82,7 +82,7 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         ComponentSave? component = instance != null
-            ? ObjectFinder.Self.GetElementSave(instance.BaseType) as ComponentSave
+            ? ObjectFinder.Self.GetElementSave(instance) as ComponentSave
             : element as ComponentSave;
         if (component == null)
         {
@@ -115,7 +115,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave instanceComponent)
+            if (ObjectFinder.Self.GetElementSave(instance) is not ComponentSave instanceComponent)
             {
                 continue;
             }
@@ -170,7 +170,7 @@ public static class BehaviorToolOnlyReferencesApplier
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave component)
+            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave component)
             {
                 CollectValuesThroughExposedVariables(effective, instance.Name, component, instance.Name, result, depth: 0);
             }
@@ -339,7 +339,7 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         ComponentSave? component = instance != null
-            ? ObjectFinder.Self.GetElementSave(instance.BaseType) as ComponentSave
+            ? ObjectFinder.Self.GetElementSave(instance) as ComponentSave
             : element as ComponentSave;
 
         if (component == null)
@@ -435,7 +435,7 @@ public static class BehaviorToolOnlyReferencesApplier
     /// <summary>True when the right side of a behavior line of any instance in <paramref name="element"/> matches <paramref name="pattern"/>.</summary>
     public static bool AnyInstanceLineMatches(ElementSave element, System.Text.RegularExpressions.Regex pattern) =>
         element.Instances.Any(instance =>
-            ObjectFinder.Self.GetElementSave(instance.BaseType) is ComponentSave component &&
+            ObjectFinder.Self.GetElementSave(instance) is ComponentSave component &&
             GetReferenceLines(component).Any(line => pattern.IsMatch(line.Right)));
 
     /// <summary>The (unqualified) variables the active reference lines of <paramref name="behavior"/> write.</summary>

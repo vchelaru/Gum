@@ -145,7 +145,7 @@ namespace Gum.DataTypes
         public static VariableSave? GetVariableFromThisOrBase(this InstanceSave instance,
             List<ElementWithState> elementStack, RecursiveVariableFinder rvf, string variable, bool forceDefault, bool onlyIfSetsValue)
         {
-            ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance);
 
             List<StateSave> statesToPullFrom;
             StateSave defaultState;
@@ -303,7 +303,7 @@ namespace Gum.DataTypes
         public static VariableListSave? GetVariableListFromThisOrBase(this InstanceSave instance, ElementSave? parentContainer, string variable)
         {
             // instanceBase can be null here because the instance could reference a type that has been deleted
-            ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance);
 
             VariableListSave? variableListSave = parentContainer?.DefaultState!.GetVariableListRecursive(instance.Name + "." + variable);
             if (variableListSave == null)
@@ -352,7 +352,7 @@ namespace Gum.DataTypes
 
                 if (variableListSave == null)
                 {
-                    ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance.BaseType);
+                    ElementSave? instanceBase = ObjectFinder.Self.GetElementSave(instance);
 
                     if (instanceBase != null)
                     {

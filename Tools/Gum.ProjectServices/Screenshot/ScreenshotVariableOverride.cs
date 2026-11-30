@@ -63,7 +63,7 @@ public record ScreenshotVariableOverride(string Name, string Value)
             ?? throw new EditException($"The type of {Name} could not be found.");
 
         object? value = ConvertText(converter, owner, variableName, type);
-        ElementSave typeElement = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance.BaseType)!;
+        ElementSave typeElement = instance == null ? owner : ObjectFinder.Self.GetElementSave(instance)!;
         ThrowIfUnknownState(typeElement, variableDefinedByType, VariableSave.GetRootName(variableName), value);
         return value;
     }

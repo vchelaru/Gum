@@ -94,7 +94,7 @@ namespace Gum.PropertyGridHelpers.Converters
         public static List<string> GetAvailableStates(InstanceSave instanceSave, string? categoryName)
         {
 
-            ElementSave? elementSave = ObjectFinder.Self.GetElementSave(instanceSave.BaseType);
+            ElementSave? elementSave = ObjectFinder.Self.GetElementSave(instanceSave);
 
             List<string> toReturn = GetAvailableStates(elementSave, categoryName);
 
