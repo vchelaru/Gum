@@ -107,7 +107,25 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 18;
+            this.TextInstance.Height = 50f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 100f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this;

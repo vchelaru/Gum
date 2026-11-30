@@ -94,7 +94,25 @@ partial class SplitterStandard : global::Gum.Forms.Controls.Splitter
         NineSliceInstance = new global::Gum.GueDeriving.NineSliceRuntime();
         NineSliceInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
-        if (NineSliceInstance.ElementSave != null) NineSliceInstance.SetInitialState();
+        if (NineSliceInstance.ElementSave != null)
+        {
+            this.NineSliceInstance.SetProperty("ExposeChildrenEvents", false);
+            this.NineSliceInstance.Animate = false;
+            this.NineSliceInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.NineSliceInstance.Height = 0f;
+            this.NineSliceInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.NineSliceInstance.SourceFileName = @"UISpriteSheet.png";
+            this.NineSliceInstance.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.NineSliceInstance.TextureHeight = 24;
+            this.NineSliceInstance.TextureTop = 48;
+            this.NineSliceInstance.TextureWidth = 24;
+            this.NineSliceInstance.Width = 0f;
+            this.NineSliceInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.NineSliceInstance.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.NineSliceInstance.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.NineSliceInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.NineSliceInstance.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         NineSliceInstance.AfterFullCreation();
         NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
         NineSliceInstance.ElementGueContainingThis = this.Visual;

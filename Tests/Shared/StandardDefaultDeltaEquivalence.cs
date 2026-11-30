@@ -171,4 +171,44 @@ internal static class StandardDefaultDeltaEquivalence
         }
         return (differences, StandardDefaultDelta.DeltaApplies - deltaAppliesBefore);
     }
+    /// <summary>
+    /// Every <see cref="StandardConstructorBaseline"/> name that the cut keeps for the stock standard on
+    /// `new Gum.GueDeriving.XRuntime()`, the type FullyInCode code constructs. Generated code skips those names,
+    /// so each one must be a value this backend's constructor already produces.
+    /// </summary>
+    internal static List<string> ConstructorBaselineViolations()
+    {
+        var violations = new List<string>();
+        GumProjectSave project = MakeProject(new Random(1), editStandards: false);
+        foreach (KeyValuePair<string, HashSet<string>> pair in StandardConstructorBaseline.SetByConstructor)
+        {
+            Type? type = AppDomain.CurrentDomain.GetAssemblies()
+                .Select(assembly => assembly.GetType("Gum.GueDeriving." + pair.Key + "Runtime"))
+                .FirstOrDefault(item => item != null);
+            if (type == null)
+            {
+                violations.Add(pair.Key + ": no Gum.GueDeriving runtime");
+                continue;
+            }
+            ElementSaveExtensions.RegisterGueInstantiation(pair.Key, () => Construct(type));
+            StandardDefaultDelta.Invalidate();
+            StandardElementSave element = project.StandardElements.Single(item => item.Name == pair.Key);
+            StateSave? delta = StandardDefaultDelta.TryGetDelta(element, element.DefaultState!, Construct(type));
+            if (delta == null)
+            {
+                violations.Add(pair.Key + ": no cut computed");
+                continue;
+            }
+            violations.AddRange(delta.Variables.Where(variable => pair.Value.Contains(variable.Name))
+                .Select(variable => $"{pair.Key}.{variable.Name}: the constructor does not produce {variable.Value}"));
+        }
+        return violations;
+    }
+
+    private static GraphicalUiElement Construct(Type type)
+    {
+        ConstructorInfo constructor = type.GetConstructors().First(item => item.GetParameters().All(parameter => parameter.IsOptional));
+        return (GraphicalUiElement)constructor.Invoke(constructor.GetParameters()
+            .Select(parameter => parameter.DefaultValue is DBNull ? null : parameter.DefaultValue).ToArray());
+    }
 }

@@ -95,7 +95,25 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         NineSliceInstance = new global::Gum.GueDeriving.NineSliceRuntime();
         NineSliceInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
-        if (NineSliceInstance.ElementSave != null) NineSliceInstance.SetInitialState();
+        if (NineSliceInstance.ElementSave != null)
+        {
+            this.NineSliceInstance.SetProperty("ExposeChildrenEvents", false);
+            this.NineSliceInstance.Animate = false;
+            this.NineSliceInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.NineSliceInstance.Height = 0f;
+            this.NineSliceInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.NineSliceInstance.SourceFileName = @"UISpriteSheet.png";
+            this.NineSliceInstance.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.NineSliceInstance.TextureHeight = 24;
+            this.NineSliceInstance.TextureTop = 48;
+            this.NineSliceInstance.TextureWidth = 24;
+            this.NineSliceInstance.Width = 0f;
+            this.NineSliceInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.NineSliceInstance.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.NineSliceInstance.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.NineSliceInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.NineSliceInstance.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         NineSliceInstance.AfterFullCreation();
         NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
         NineSliceInstance.ElementGueContainingThis = this.Visual;
@@ -103,7 +121,26 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.SetProperty("State", "Default");
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 14;
+            this.TextInstance.Height = 0f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 0f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;

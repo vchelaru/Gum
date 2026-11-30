@@ -108,7 +108,25 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -116,7 +134,26 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.SetProperty("State", "Default");
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 14;
+            this.TextInstance.Height = 0f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 0f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
@@ -124,7 +161,26 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         TextInstance1 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance1.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance1.ElementSave != null) TextInstance1.AddStatesAndCategoriesRecursivelyToGue(TextInstance1.ElementSave);
-        if (TextInstance1.ElementSave != null) TextInstance1.SetInitialState();
+        if (TextInstance1.ElementSave != null)
+        {
+            this.TextInstance1.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance1.SetProperty("State", "Default");
+            this.TextInstance1.CustomFontFile = @"";
+            this.TextInstance1.Font = @"Arial";
+            this.TextInstance1.FontScale = 1f;
+            this.TextInstance1.FontSize = 14;
+            this.TextInstance1.Height = 0f;
+            this.TextInstance1.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance1.IsBold = false;
+            this.TextInstance1.IsItalic = false;
+            this.TextInstance1.LineHeightMultiplier = 1f;
+            this.TextInstance1.OutlineThickness = 0;
+            this.TextInstance1.Text = @"Hello";
+            this.TextInstance1.UseCustomFont = false;
+            this.TextInstance1.UseFontSmoothing = true;
+            this.TextInstance1.Width = 0f;
+            this.TextInstance1.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance1.AfterFullCreation();
         TextInstance1.Tag = this.Visual.ElementSave?.GetInstance("TextInstance1");
         TextInstance1.ElementGueContainingThis = this.Visual;
@@ -132,7 +188,10 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         ContainerInstance1 = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance1.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance1.ElementSave != null) ContainerInstance1.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance1.ElementSave);
-        if (ContainerInstance1.ElementSave != null) ContainerInstance1.SetInitialState();
+        if (ContainerInstance1.ElementSave != null)
+        {
+            this.ContainerInstance1.IsRenderTarget = false;
+        }
         ContainerInstance1.AfterFullCreation();
         ContainerInstance1.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance1");
         ContainerInstance1.ElementGueContainingThis = this.Visual;
@@ -140,7 +199,10 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         InputDeviceContainerInstance = new global::Gum.GueDeriving.ContainerRuntime();
         InputDeviceContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InputDeviceContainerInstance.ElementSave != null) InputDeviceContainerInstance.AddStatesAndCategoriesRecursivelyToGue(InputDeviceContainerInstance.ElementSave);
-        if (InputDeviceContainerInstance.ElementSave != null) InputDeviceContainerInstance.SetInitialState();
+        if (InputDeviceContainerInstance.ElementSave != null)
+        {
+            this.InputDeviceContainerInstance.IsRenderTarget = false;
+        }
         InputDeviceContainerInstance.AfterFullCreation();
         InputDeviceContainerInstance.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceContainerInstance");
         InputDeviceContainerInstance.ElementGueContainingThis = this.Visual;
@@ -148,7 +210,10 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         ContainerInstance2 = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance2.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance2.ElementSave != null) ContainerInstance2.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance2.ElementSave);
-        if (ContainerInstance2.ElementSave != null) ContainerInstance2.SetInitialState();
+        if (ContainerInstance2.ElementSave != null)
+        {
+            this.ContainerInstance2.IsRenderTarget = false;
+        }
         ContainerInstance2.AfterFullCreation();
         ContainerInstance2.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance2");
         ContainerInstance2.ElementGueContainingThis = this.Visual;

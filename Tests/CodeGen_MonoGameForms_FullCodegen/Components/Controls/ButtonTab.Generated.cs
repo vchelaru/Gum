@@ -164,7 +164,25 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -172,7 +190,26 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
         TabText = new global::Gum.GueDeriving.TextRuntime();
         TabText.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TabText.ElementSave != null) TabText.AddStatesAndCategoriesRecursivelyToGue(TabText.ElementSave);
-        if (TabText.ElementSave != null) TabText.SetInitialState();
+        if (TabText.ElementSave != null)
+        {
+            this.TabText.SetProperty("ExposeChildrenEvents", false);
+            this.TabText.SetProperty("State", "Default");
+            this.TabText.CustomFontFile = @"";
+            this.TabText.Font = @"Arial";
+            this.TabText.FontScale = 1f;
+            this.TabText.FontSize = 14;
+            this.TabText.Height = 0f;
+            this.TabText.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TabText.IsBold = false;
+            this.TabText.IsItalic = false;
+            this.TabText.LineHeightMultiplier = 1f;
+            this.TabText.OutlineThickness = 0;
+            this.TabText.Text = @"Hello";
+            this.TabText.UseCustomFont = false;
+            this.TabText.UseFontSmoothing = true;
+            this.TabText.Width = 0f;
+            this.TabText.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TabText.AfterFullCreation();
         TabText.Tag = this.Visual.ElementSave?.GetInstance("TabText");
         TabText.ElementGueContainingThis = this.Visual;
@@ -180,7 +217,25 @@ partial class ButtonTab : global::Gum.Forms.Controls.Button
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
-        if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        if (FocusedIndicator.ElementSave != null)
+        {
+            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.Animate = false;
+            this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.FocusedIndicator.Height = 0f;
+            this.FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.SourceFileName = @"UISpriteSheet.png";
+            this.FocusedIndicator.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.FocusedIndicator.TextureHeight = 24;
+            this.FocusedIndicator.TextureTop = 48;
+            this.FocusedIndicator.TextureWidth = 24;
+            this.FocusedIndicator.Width = 0f;
+            this.FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.FocusedIndicator.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.FocusedIndicator.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.FocusedIndicator.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         FocusedIndicator.AfterFullCreation();
         FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
         FocusedIndicator.ElementGueContainingThis = this.Visual;

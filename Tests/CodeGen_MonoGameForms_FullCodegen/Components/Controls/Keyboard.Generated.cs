@@ -187,7 +187,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         Row1Keys = new global::Gum.GueDeriving.ContainerRuntime();
         Row1Keys.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Row1Keys.ElementSave != null) Row1Keys.AddStatesAndCategoriesRecursivelyToGue(Row1Keys.ElementSave);
-        if (Row1Keys.ElementSave != null) Row1Keys.SetInitialState();
+        if (Row1Keys.ElementSave != null)
+        {
+            this.Row1Keys.IsRenderTarget = false;
+        }
         Row1Keys.AfterFullCreation();
         Row1Keys.Tag = this.Visual.ElementSave?.GetInstance("Row1Keys");
         Row1Keys.ElementGueContainingThis = this.Visual;
@@ -195,7 +198,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         AllRows = new global::Gum.GueDeriving.ContainerRuntime();
         AllRows.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (AllRows.ElementSave != null) AllRows.AddStatesAndCategoriesRecursivelyToGue(AllRows.ElementSave);
-        if (AllRows.ElementSave != null) AllRows.SetInitialState();
+        if (AllRows.ElementSave != null)
+        {
+            this.AllRows.IsRenderTarget = false;
+        }
         AllRows.AfterFullCreation();
         AllRows.Tag = this.Visual.ElementSave?.GetInstance("AllRows");
         AllRows.ElementGueContainingThis = this.Visual;
@@ -387,7 +393,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         Row2Keys = new global::Gum.GueDeriving.ContainerRuntime();
         Row2Keys.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Row2Keys.ElementSave != null) Row2Keys.AddStatesAndCategoriesRecursivelyToGue(Row2Keys.ElementSave);
-        if (Row2Keys.ElementSave != null) Row2Keys.SetInitialState();
+        if (Row2Keys.ElementSave != null)
+        {
+            this.Row2Keys.IsRenderTarget = false;
+        }
         Row2Keys.AfterFullCreation();
         Row2Keys.Tag = this.Visual.ElementSave?.GetInstance("Row2Keys");
         Row2Keys.ElementGueContainingThis = this.Visual;
@@ -395,7 +404,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         Row3Keys = new global::Gum.GueDeriving.ContainerRuntime();
         Row3Keys.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Row3Keys.ElementSave != null) Row3Keys.AddStatesAndCategoriesRecursivelyToGue(Row3Keys.ElementSave);
-        if (Row3Keys.ElementSave != null) Row3Keys.SetInitialState();
+        if (Row3Keys.ElementSave != null)
+        {
+            this.Row3Keys.IsRenderTarget = false;
+        }
         Row3Keys.AfterFullCreation();
         Row3Keys.Tag = this.Visual.ElementSave?.GetInstance("Row3Keys");
         Row3Keys.ElementGueContainingThis = this.Visual;
@@ -403,7 +415,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         Row4Keys = new global::Gum.GueDeriving.ContainerRuntime();
         Row4Keys.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Row4Keys.ElementSave != null) Row4Keys.AddStatesAndCategoriesRecursivelyToGue(Row4Keys.ElementSave);
-        if (Row4Keys.ElementSave != null) Row4Keys.SetInitialState();
+        if (Row4Keys.ElementSave != null)
+        {
+            this.Row4Keys.IsRenderTarget = false;
+        }
         Row4Keys.AfterFullCreation();
         Row4Keys.Tag = this.Visual.ElementSave?.GetInstance("Row4Keys");
         Row4Keys.ElementGueContainingThis = this.Visual;
@@ -411,7 +426,10 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         Row5Keys = new global::Gum.GueDeriving.ContainerRuntime();
         Row5Keys.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (Row5Keys.ElementSave != null) Row5Keys.AddStatesAndCategoriesRecursivelyToGue(Row5Keys.ElementSave);
-        if (Row5Keys.ElementSave != null) Row5Keys.SetInitialState();
+        if (Row5Keys.ElementSave != null)
+        {
+            this.Row5Keys.IsRenderTarget = false;
+        }
         Row5Keys.AfterFullCreation();
         Row5Keys.Tag = this.Visual.ElementSave?.GetInstance("Row5Keys");
         Row5Keys.ElementGueContainingThis = this.Visual;

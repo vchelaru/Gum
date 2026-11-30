@@ -305,7 +305,25 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         CheckboxBackground = new global::Gum.GueDeriving.NineSliceRuntime();
         CheckboxBackground.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (CheckboxBackground.ElementSave != null) CheckboxBackground.AddStatesAndCategoriesRecursivelyToGue(CheckboxBackground.ElementSave);
-        if (CheckboxBackground.ElementSave != null) CheckboxBackground.SetInitialState();
+        if (CheckboxBackground.ElementSave != null)
+        {
+            this.CheckboxBackground.SetProperty("ExposeChildrenEvents", false);
+            this.CheckboxBackground.Animate = false;
+            this.CheckboxBackground.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.CheckboxBackground.Height = 0f;
+            this.CheckboxBackground.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.CheckboxBackground.SourceFileName = @"UISpriteSheet.png";
+            this.CheckboxBackground.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.CheckboxBackground.TextureHeight = 24;
+            this.CheckboxBackground.TextureTop = 48;
+            this.CheckboxBackground.TextureWidth = 24;
+            this.CheckboxBackground.Width = 0f;
+            this.CheckboxBackground.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.CheckboxBackground.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.CheckboxBackground.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.CheckboxBackground.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.CheckboxBackground.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         CheckboxBackground.AfterFullCreation();
         CheckboxBackground.Tag = this.Visual.ElementSave?.GetInstance("CheckboxBackground");
         CheckboxBackground.ElementGueContainingThis = this.Visual;
@@ -313,7 +331,26 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.SetProperty("State", "Default");
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 14;
+            this.TextInstance.Height = 0f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 0f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
@@ -325,7 +362,25 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         FocusedIndicator = new global::Gum.GueDeriving.NineSliceRuntime();
         FocusedIndicator.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
-        if (FocusedIndicator.ElementSave != null) FocusedIndicator.SetInitialState();
+        if (FocusedIndicator.ElementSave != null)
+        {
+            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.Animate = false;
+            this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.FocusedIndicator.Height = 0f;
+            this.FocusedIndicator.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.SourceFileName = @"UISpriteSheet.png";
+            this.FocusedIndicator.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.FocusedIndicator.TextureHeight = 24;
+            this.FocusedIndicator.TextureTop = 48;
+            this.FocusedIndicator.TextureWidth = 24;
+            this.FocusedIndicator.Width = 0f;
+            this.FocusedIndicator.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.FocusedIndicator.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.FocusedIndicator.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.FocusedIndicator.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.FocusedIndicator.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         FocusedIndicator.AfterFullCreation();
         FocusedIndicator.Tag = this.Visual.ElementSave?.GetInstance("FocusedIndicator");
         FocusedIndicator.ElementGueContainingThis = this.Visual;

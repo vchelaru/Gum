@@ -103,7 +103,10 @@ partial class TreeViewItem : global::Gum.Forms.Controls.FrameworkElement
         InnerPanelInstance = new global::Gum.GueDeriving.ContainerRuntime();
         InnerPanelInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.AddStatesAndCategoriesRecursivelyToGue(InnerPanelInstance.ElementSave);
-        if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.SetInitialState();
+        if (InnerPanelInstance.ElementSave != null)
+        {
+            this.InnerPanelInstance.IsRenderTarget = false;
+        }
         InnerPanelInstance.AfterFullCreation();
         InnerPanelInstance.Tag = this.Visual.ElementSave?.GetInstance("InnerPanelInstance");
         InnerPanelInstance.ElementGueContainingThis = this.Visual;

@@ -147,7 +147,25 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         Background = new global::Gum.GueDeriving.NineSliceRuntime();
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
-        if (Background.ElementSave != null) Background.SetInitialState();
+        if (Background.ElementSave != null)
+        {
+            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.Animate = false;
+            this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.Background.Height = 0f;
+            this.Background.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.SourceFileName = @"UISpriteSheet.png";
+            this.Background.TextureAddress = global::Gum.Managers.TextureAddress.Custom;
+            this.Background.TextureHeight = 24;
+            this.Background.TextureTop = 48;
+            this.Background.TextureWidth = 24;
+            this.Background.Width = 0f;
+            this.Background.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            this.Background.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Background.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        }
         Background.AfterFullCreation();
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
@@ -155,7 +173,26 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.SetProperty("State", "Default");
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 14;
+            this.TextInstance.Height = 0f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 0f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         TextInstance.AfterFullCreation();
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
@@ -163,7 +200,26 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         SubmenuIndicatorInstance = new global::Gum.GueDeriving.TextRuntime();
         SubmenuIndicatorInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (SubmenuIndicatorInstance.ElementSave != null) SubmenuIndicatorInstance.AddStatesAndCategoriesRecursivelyToGue(SubmenuIndicatorInstance.ElementSave);
-        if (SubmenuIndicatorInstance.ElementSave != null) SubmenuIndicatorInstance.SetInitialState();
+        if (SubmenuIndicatorInstance.ElementSave != null)
+        {
+            this.SubmenuIndicatorInstance.SetProperty("ExposeChildrenEvents", false);
+            this.SubmenuIndicatorInstance.SetProperty("State", "Default");
+            this.SubmenuIndicatorInstance.CustomFontFile = @"";
+            this.SubmenuIndicatorInstance.Font = @"Arial";
+            this.SubmenuIndicatorInstance.FontScale = 1f;
+            this.SubmenuIndicatorInstance.FontSize = 14;
+            this.SubmenuIndicatorInstance.Height = 0f;
+            this.SubmenuIndicatorInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.SubmenuIndicatorInstance.IsBold = false;
+            this.SubmenuIndicatorInstance.IsItalic = false;
+            this.SubmenuIndicatorInstance.LineHeightMultiplier = 1f;
+            this.SubmenuIndicatorInstance.OutlineThickness = 0;
+            this.SubmenuIndicatorInstance.Text = @"Hello";
+            this.SubmenuIndicatorInstance.UseCustomFont = false;
+            this.SubmenuIndicatorInstance.UseFontSmoothing = true;
+            this.SubmenuIndicatorInstance.Width = 0f;
+            this.SubmenuIndicatorInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        }
         SubmenuIndicatorInstance.AfterFullCreation();
         SubmenuIndicatorInstance.Tag = this.Visual.ElementSave?.GetInstance("SubmenuIndicatorInstance");
         SubmenuIndicatorInstance.ElementGueContainingThis = this.Visual;
@@ -171,7 +227,10 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         ContainerInstance = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance.ElementSave != null) ContainerInstance.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance.ElementSave);
-        if (ContainerInstance.ElementSave != null) ContainerInstance.SetInitialState();
+        if (ContainerInstance.ElementSave != null)
+        {
+            this.ContainerInstance.IsRenderTarget = false;
+        }
         ContainerInstance.AfterFullCreation();
         ContainerInstance.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance");
         ContainerInstance.ElementGueContainingThis = this.Visual;
