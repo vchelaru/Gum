@@ -1114,6 +1114,9 @@ public partial class GraphicalUiElement
         }
     }
 
+    // How many times a cached graph was checked against its element's rows. Tests count the checks a set makes.
+    internal static int ReferenceGraphValidations;
+
     private VariableReferenceGraph? GetReferenceGraph(bool trustCached = false)
     {
         ElementSave? element = ElementSave;
@@ -1131,6 +1134,7 @@ public partial class GraphicalUiElement
         {
             return graph;
         }
+        ReferenceGraphValidations++;
         if (graph == null || !graph.IsCurrent(element))
         {
             graph = VariableReferenceGraph.GetFor(element);
