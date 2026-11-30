@@ -4235,6 +4235,7 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
             stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
             stringBuilder.AppendLine(context.Tabs + "{");
+            stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Name = elementSave.Name;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Tag = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ElementSave = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");
@@ -4297,6 +4298,13 @@ public class CodeGenerator
             // By-name builds create the Forms control after the visual is fully created.
             if (isRootBuiltLikeByName)
             {
+                // The values above were set before the root was fully created, so no row heard them. A by-name
+                // build evaluates the element's rows after applying its state (SetVariablesRecursively).
+                stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                stringBuilder.AppendLine(context.Tabs + "    var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);");
+                stringBuilder.AppendLine(context.Tabs + $"    if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, {rootVisual});");
+                stringBuilder.AppendLine(context.Tabs + "}");
                 stringBuilder.AppendLine(context.Tabs + $"{rootVisual}.AfterFullCreation();");
             }
 

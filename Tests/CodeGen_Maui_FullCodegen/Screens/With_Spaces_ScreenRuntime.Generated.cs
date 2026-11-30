@@ -30,6 +30,7 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
+                this.Name = elementSave.Name;
                 this.Tag = elementSave;
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
@@ -39,6 +40,11 @@ partial class With_Spaces_ScreenRuntime : Gum.Wireframe.GraphicalUiElement
 
             ApplyDefaultVariables();
             AssignParents();
+            if (elementSave != null)
+            {
+                var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);
+                if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, this);
+            }
             this.AfterFullCreation();
         }
         finally

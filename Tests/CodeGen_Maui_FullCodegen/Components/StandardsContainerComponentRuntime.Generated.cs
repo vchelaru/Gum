@@ -31,6 +31,7 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
+                this.Name = elementSave.Name;
                 this.Tag = elementSave;
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
@@ -42,6 +43,11 @@ partial class StandardsContainerComponentRuntime : Gum.GueDeriving.ContainerRunt
 
             ApplyDefaultVariables();
             AssignParents();
+            if (elementSave != null)
+            {
+                var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);
+                if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, this);
+            }
             this.AfterFullCreation();
         }
         finally
