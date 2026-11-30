@@ -97,7 +97,7 @@ public partial class ElementTreeViewManager
     {
         if (_selectedState.SelectedInstance != null)
         {
-            ElementSave? element = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance.BaseType);
+            ElementSave? element = ObjectFinder.Self.GetElementSave(_selectedState.SelectedInstance);
 
             _selectedState.SelectedElement = element;
         }
@@ -587,7 +587,7 @@ public partial class ElementTreeViewManager
     {
         foreach (InstanceSave instance in instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is not { } instanceType)
+            if (ObjectFinder.Self.GetElementSave(instance) is not { } instanceType)
             {
                 continue;
             }

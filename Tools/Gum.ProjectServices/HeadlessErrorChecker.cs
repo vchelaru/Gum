@@ -277,7 +277,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
 
             InstanceSave? instance = element.GetInstance(variable.SourceObject);
             if (instance == null) continue;
-            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
             if (instanceType == null) continue;
 
             string? stateName = variable.Value as string;
@@ -753,7 +753,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 return true;
             }
-            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
             // A missing instance type is already reported as a missing base type.
             if (instanceType == null || VariableExists(instanceType, variablePath.Substring(dot + 1)))
             {
@@ -821,7 +821,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             return false;
         }
         InstanceSave? instance = FindInstanceInInheritance(element, exposedTarget.Substring(0, dot));
-        ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance.BaseType);
+        ElementSave? instanceType = instance == null ? null : ObjectFinder.Self.GetElementSave(instance);
         string property = exposedTarget.Substring(dot + 1);
         return instanceType != null
             && FormsBehaviorChain.GetFormsPropertyDeclarations(instanceType).Any(declaration => declaration.Name == property);
@@ -854,7 +854,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             return $"exposes {target}, but {element.Name} has no instance {instanceName}";
         }
-        ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance.BaseType);
+        ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
         string? nested = instanceType == null ? null : DescribeBrokenExposedVariable(instanceType, instanceVariable);
         string typeText = $"{instanceName}'s type ({instance.BaseType})";
         return nested != null
@@ -1827,7 +1827,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     {
         foreach (InstanceSave instance in current.Instances)
         {
-            ElementSave? instanceElement = ObjectFinder.Self.GetElementSave(instance.BaseType);
+            ElementSave? instanceElement = ObjectFinder.Self.GetElementSave(instance);
             if (instanceElement == null)
             {
                 continue;

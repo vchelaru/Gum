@@ -116,7 +116,7 @@ public class ElementDescriptionService : IElementDescriptionService
     {
         ElementSave typeElement = instance == null
             ? element
-            : ObjectFinder.Self.GetElementSave(instance.BaseType)
+            : ObjectFinder.Self.GetElementSave(instance)
                 ?? throw new InvalidOperationException($"{instance.Name}'s type {instance.BaseType} is not in the project.");
         string prefix = instance == null ? "" : instance.Name + ".";
 

@@ -120,6 +120,38 @@ public class ObjectFinderCacheParityTests : BaseTestClass
         finder.GetStandardElement("Sprite").ShouldBeSameAs(firstStandard);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GetElementSave_Instance_ShouldSkipScreenWithTheSameName(bool cached)
+    {
+        ComponentSave component = new() { Name = "Inventory" };
+        StandardElementSave standard = new() { Name = "Sprite" };
+        GumProjectSave project = new();
+        project.Screens.Add(new ScreenSave { Name = "Inventory" });
+        project.Screens.Add(new ScreenSave { Name = "Sprite" });
+        project.Components.Add(component);
+        project.StandardElements.Add(standard);
+        ObjectFinder finder = CreateFinder(project);
+        if (cached)
+        {
+            finder.EnableCache();
+        }
+
+        try
+        {
+            finder.GetElementSave(new InstanceSave { BaseType = "Inventory" }).ShouldBeSameAs(component);
+            finder.GetElementSave(new InstanceSave { BaseType = "Sprite" }).ShouldBeSameAs(standard);
+        }
+        finally
+        {
+            if (cached)
+            {
+                finder.DisableCache();
+            }
+        }
+    }
+
     private static readonly string[] LookupNames =
     {
         "GetElementSave", "GetScreen", "GetComponent", "GetStandardElement",

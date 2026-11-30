@@ -2523,7 +2523,7 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
 
             if (!string.IsNullOrEmpty(newInstance.BaseType)
-                && ObjectFinder.Self.GetElementSave(newInstance.BaseType) == null)
+                && ObjectFinder.Self.GetElementSave(newInstance) == null)
             {
                 // The file keeps an instance of a component that was deleted, and a restart cannot
                 // build it. Without this the visual matches itself by its old element's name and stays.
