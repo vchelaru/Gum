@@ -25,11 +25,33 @@ partial class ExampleScreenRuntime : Gum.Wireframe.GraphicalUiElement
         {
         }
 
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Tag = elementSave;
+                this.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
+            }
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.AfterFullCreation();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.UpdateFontRecursive();
+            this.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -38,35 +60,56 @@ partial class ExampleScreenRuntime : Gum.Wireframe.GraphicalUiElement
         ContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance.ElementSave != null) ContainerInstance.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance.ElementSave);
         if (ContainerInstance.ElementSave != null) ContainerInstance.SetInitialState();
+        ContainerInstance.AfterFullCreation();
+        ContainerInstance.Tag = this.ElementSave?.GetInstance("ContainerInstance");
+        ContainerInstance.ElementGueContainingThis = this;
         ContainerInstance.Name = "ContainerInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this;
         TextInstance.Name = "TextInstance";
         TextInstance1 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance1.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance1.ElementSave != null) TextInstance1.AddStatesAndCategoriesRecursivelyToGue(TextInstance1.ElementSave);
         if (TextInstance1.ElementSave != null) TextInstance1.SetInitialState();
+        TextInstance1.AfterFullCreation();
+        TextInstance1.Tag = this.ElementSave?.GetInstance("TextInstance1");
+        TextInstance1.ElementGueContainingThis = this;
         TextInstance1.Name = "TextInstance1";
         TextInstance2 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance2.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance2.ElementSave != null) TextInstance2.AddStatesAndCategoriesRecursivelyToGue(TextInstance2.ElementSave);
         if (TextInstance2.ElementSave != null) TextInstance2.SetInitialState();
+        TextInstance2.AfterFullCreation();
+        TextInstance2.Tag = this.ElementSave?.GetInstance("TextInstance2");
+        TextInstance2.ElementGueContainingThis = this;
         TextInstance2.Name = "TextInstance2";
         TextInstance3 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance3.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance3.ElementSave != null) TextInstance3.AddStatesAndCategoriesRecursivelyToGue(TextInstance3.ElementSave);
         if (TextInstance3.ElementSave != null) TextInstance3.SetInitialState();
+        TextInstance3.AfterFullCreation();
+        TextInstance3.Tag = this.ElementSave?.GetInstance("TextInstance3");
+        TextInstance3.ElementGueContainingThis = this;
         TextInstance3.Name = "TextInstance3";
         TextInstance4 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance4.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance4.ElementSave != null) TextInstance4.AddStatesAndCategoriesRecursivelyToGue(TextInstance4.ElementSave);
         if (TextInstance4.ElementSave != null) TextInstance4.SetInitialState();
+        TextInstance4.AfterFullCreation();
+        TextInstance4.Tag = this.ElementSave?.GetInstance("TextInstance4");
+        TextInstance4.ElementGueContainingThis = this;
         TextInstance4.Name = "TextInstance4";
         EmptyComponentInstance = new CodeGen_Maui_FullCodegen.Components.EmptyComponentRuntime();
+        EmptyComponentInstance.Tag = this.ElementSave?.GetInstance("EmptyComponentInstance");
+        EmptyComponentInstance.ElementGueContainingThis = this;
         EmptyComponentInstance.Name = "EmptyComponentInstance";
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("ExampleScreen");
     protected virtual void AssignParents()
     {
         this.WhatThisContains.Add(ContainerInstance);
