@@ -35,7 +35,7 @@ public class StandardDefaultDeltaAlwaysAppliedTests
         StandardElementsManager.Self.PopulateProjectWithDefaultStandards(project);
 
         List<string> unclassified = project.StandardElements
-            .SelectMany(element => element.DefaultState.Variables
+            .SelectMany(element => element.DefaultState!.Variables
                 .Where(variable => variable.SetsValue && variable.Value != null)
                 .Where(variable => !StandardDefaultDelta.IsAlwaysApplied(element.Name, variable.Name))
                 .Select(variable => element.Name + "." + variable.Name))
