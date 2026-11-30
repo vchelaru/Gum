@@ -65,14 +65,7 @@ namespace Gum.DataTypes
             categoryContainer = null;
 
             var variableName = variableSave.GetRootName();
-
-            // This is called a lot so let's try to make it faster:
-            bool endsWithState = variableName.Length >= 5 &&
-                variableName[variableName.Length - 1] == 'e' &&
-                variableName[variableName.Length - 2] == 't' &&
-                variableName[variableName.Length - 3] == 'a' &&
-                variableName[variableName.Length - 4] == 't' &&
-                variableName[variableName.Length - 5] == 'S';
+            bool endsWithState = EndsWithState(variableName);
 
             ///////////////Early Out
             if (endsWithState == false && string.IsNullOrEmpty(variableSave.SourceObject))
@@ -100,51 +93,8 @@ namespace Gum.DataTypes
 
                     if (element != null)
                     {
-                        var defaultState = element.DefaultState;
-                        if(defaultState == null)
-                        {
-                            throw new NullReferenceException(
-                                $"Could not find a default state for {element} - this happens if the element wasn't initialized, or if its file was not loaded properly.");
-                        }
-                        
-                        // let's try going recursively:
-                        // this happens in a background so let's create a copy to prevent thread access bugs:
-                        //var subVariable = element.DefaultState.Variables.FirstOrDefault(item => item.ExposedAsName == variableSave.GetRootName());
-                        var rootName = variableSave.GetRootName();
-                        // why do we ToArray it? That's slow
-                        //var subVariable = element.DefaultState.Variables.ToArray().FirstOrDefault(item => item.ExposedAsName == rootName);
-                        VariableSave? subVariable = null;
-                        var variables = defaultState.Variables;
-                        for (int i = 0; i < variables.Count; i++)
-                        {
-                            var variableAtI = variables[i];
-                            if(variableAtI.ExposedAsName == rootName)
-                            {
-                                subVariable = variableAtI;
-                                break;
-                            }
-                        }
-
-                        if (subVariable != null && recursive)
-                        {
-                            return subVariable.IsState(element, out categoryContainer, out category);
-                        }
-                        else
-                        {
-                            if (variableName == "State")
-                            {
-                                categoryContainer = element;
-                                category = null;
-                                return true;
-                            }
-                            else
-                            {
-                                
-                                category = element.GetStateSaveCategoryRecursively(categoryName, out IStateContainer? foundCategoryContainer);
-                                categoryContainer = foundCategoryContainer as ElementSave;
-                                return category != null;
-                            }
-                        }
+                        return IsStateOnInstanceElement(variableName, element, scanExposedVariables: true,
+                            out categoryContainer, out category, recursive);
                     }
                 }
             }
@@ -168,6 +118,61 @@ namespace Gum.DataTypes
         }
 
 
+
+        // Whether a variable named rootName, set on an instance whose element is instanceElement, is a state.
+        // scanExposedVariables false skips looking for an exposed variable of that name; pass it only when the
+        // element's default state exposes nothing.
+        internal static bool IsStateOnInstanceElement(string rootName, ElementSave instanceElement, bool scanExposedVariables,
+            out ElementSave? categoryContainer, out StateSaveCategory? category, bool recursive)
+        {
+            category = null;
+            categoryContainer = null;
+
+            var defaultState = instanceElement.DefaultState;
+            if (defaultState == null)
+            {
+                throw new NullReferenceException(
+                    $"Could not find a default state for {instanceElement} - this happens if the element wasn't initialized, or if its file was not loaded properly.");
+            }
+
+            if (scanExposedVariables && recursive)
+            {
+                var variables = defaultState.Variables;
+                for (int i = 0; i < variables.Count; i++)
+                {
+                    var variableAtI = variables[i];
+                    if (variableAtI.ExposedAsName == rootName)
+                    {
+                        return variableAtI.IsState(instanceElement, out categoryContainer, out category);
+                    }
+                }
+            }
+
+            if (rootName == "State")
+            {
+                categoryContainer = instanceElement;
+                return true;
+            }
+
+            // Like a variable on the container itself, only a name ending in "State" can name a category.
+            if (!EndsWithState(rootName))
+            {
+                return false;
+            }
+
+            category = instanceElement.GetStateSaveCategoryRecursively(rootName.Substring(0, rootName.Length - "State".Length),
+                out IStateContainer? foundCategoryContainer);
+            categoryContainer = foundCategoryContainer as ElementSave;
+            return category != null;
+        }
+
+        private static bool EndsWithState(string variableName) =>
+            variableName.Length >= 5 &&
+            variableName[variableName.Length - 1] == 'e' &&
+            variableName[variableName.Length - 2] == 't' &&
+            variableName[variableName.Length - 3] == 'a' &&
+            variableName[variableName.Length - 4] == 't' &&
+            variableName[variableName.Length - 5] == 'S';
 
         public static bool IsEnumeration(this VariableSave variableSave)
         {
