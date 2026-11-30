@@ -55,23 +55,45 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
     public InputDeviceSelector() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 6f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-         
-        this.Visual.Width = 60f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        this.Visual.X = 0f;
-        this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
-        this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        this.Visual.Y = 0f;
-        this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 6f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+             
+            this.Visual.Width = 60f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Visual.X = 0f;
+            this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Visual.Y = 0f;
+            this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -80,39 +102,65 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         TextInstance1 = new global::Gum.GueDeriving.TextRuntime();
         TextInstance1.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance1.ElementSave != null) TextInstance1.AddStatesAndCategoriesRecursivelyToGue(TextInstance1.ElementSave);
         if (TextInstance1.ElementSave != null) TextInstance1.SetInitialState();
+        TextInstance1.AfterFullCreation();
+        TextInstance1.Tag = this.Visual.ElementSave?.GetInstance("TextInstance1");
+        TextInstance1.ElementGueContainingThis = this.Visual;
         TextInstance1.Name = "TextInstance1";
         ContainerInstance1 = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance1.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance1.ElementSave != null) ContainerInstance1.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance1.ElementSave);
         if (ContainerInstance1.ElementSave != null) ContainerInstance1.SetInitialState();
+        ContainerInstance1.AfterFullCreation();
+        ContainerInstance1.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance1");
+        ContainerInstance1.ElementGueContainingThis = this.Visual;
         ContainerInstance1.Name = "ContainerInstance1";
         InputDeviceContainerInstance = new global::Gum.GueDeriving.ContainerRuntime();
         InputDeviceContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InputDeviceContainerInstance.ElementSave != null) InputDeviceContainerInstance.AddStatesAndCategoriesRecursivelyToGue(InputDeviceContainerInstance.ElementSave);
         if (InputDeviceContainerInstance.ElementSave != null) InputDeviceContainerInstance.SetInitialState();
+        InputDeviceContainerInstance.AfterFullCreation();
+        InputDeviceContainerInstance.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceContainerInstance");
+        InputDeviceContainerInstance.ElementGueContainingThis = this.Visual;
         InputDeviceContainerInstance.Name = "InputDeviceContainerInstance";
         ContainerInstance2 = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance2.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance2.ElementSave != null) ContainerInstance2.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance2.ElementSave);
         if (ContainerInstance2.ElementSave != null) ContainerInstance2.SetInitialState();
+        ContainerInstance2.AfterFullCreation();
+        ContainerInstance2.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance2");
+        ContainerInstance2.ElementGueContainingThis = this.Visual;
         ContainerInstance2.Name = "ContainerInstance2";
         InputDeviceSelectionItemInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.InputDeviceSelectionItem();
+        InputDeviceSelectionItemInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceSelectionItemInstance");
+        InputDeviceSelectionItemInstance.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceSelectionItemInstance.Name = "InputDeviceSelectionItemInstance";
         InputDeviceSelectionItemInstance1 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.InputDeviceSelectionItem();
+        InputDeviceSelectionItemInstance1.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceSelectionItemInstance1");
+        InputDeviceSelectionItemInstance1.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceSelectionItemInstance1.Name = "InputDeviceSelectionItemInstance1";
         InputDeviceSelectionItemInstance2 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.InputDeviceSelectionItem();
+        InputDeviceSelectionItemInstance2.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceSelectionItemInstance2");
+        InputDeviceSelectionItemInstance2.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceSelectionItemInstance2.Name = "InputDeviceSelectionItemInstance2";
         InputDeviceSelectionItemInstance3 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.InputDeviceSelectionItem();
+        InputDeviceSelectionItemInstance3.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceSelectionItemInstance3");
+        InputDeviceSelectionItemInstance3.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceSelectionItemInstance3.Name = "InputDeviceSelectionItemInstance3";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -128,6 +176,7 @@ partial class InputDeviceSelector : global::Gum.Forms.Controls.FrameworkElement
         InputDeviceSelectionItemInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<InputDeviceSelectionItem>(this.Visual,"InputDeviceSelectionItemInstance2");
         InputDeviceSelectionItemInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<InputDeviceSelectionItem>(this.Visual,"InputDeviceSelectionItemInstance3");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/InputDeviceSelector");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

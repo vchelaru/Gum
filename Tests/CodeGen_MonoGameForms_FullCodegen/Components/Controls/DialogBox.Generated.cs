@@ -49,16 +49,38 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
     public DialogBox() : base(new ContainerRuntime())
     {
 
-         
-        this.Visual.Height = 128f;
-         
-        this.Visual.Width = 256f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+             
+            this.Visual.Height = 128f;
+             
+            this.Visual.Width = 256f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -67,13 +89,21 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         NineSliceInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.SetInitialState();
+        NineSliceInstance.AfterFullCreation();
+        NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
+        NineSliceInstance.ElementGueContainingThis = this.Visual;
         NineSliceInstance.Name = "NineSliceInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         ContinueIndicatorInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        ContinueIndicatorInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ContinueIndicatorInstance");
+        ContinueIndicatorInstance.Visual.ElementGueContainingThis = this.Visual;
         ContinueIndicatorInstance.Name = "ContinueIndicatorInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -82,6 +112,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         ContinueIndicatorInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"ContinueIndicatorInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/DialogBox");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.NineSliceInstance);

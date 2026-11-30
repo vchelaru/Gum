@@ -50,15 +50,37 @@ partial class PlayerJoinView : global::Gum.Forms.Controls.FrameworkElement
     public PlayerJoinView() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 463f;
-         
-        this.Visual.Width = 144f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 463f;
+             
+            this.Visual.Width = 144f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -67,14 +89,25 @@ partial class PlayerJoinView : global::Gum.Forms.Controls.FrameworkElement
         InnerPanelInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.AddStatesAndCategoriesRecursivelyToGue(InnerPanelInstance.ElementSave);
         if (InnerPanelInstance.ElementSave != null) InnerPanelInstance.SetInitialState();
+        InnerPanelInstance.AfterFullCreation();
+        InnerPanelInstance.Tag = this.Visual.ElementSave?.GetInstance("InnerPanelInstance");
+        InnerPanelInstance.ElementGueContainingThis = this.Visual;
         InnerPanelInstance.Name = "InnerPanelInstance";
         PlayerJoinViewItem1 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.PlayerJoinViewItem();
+        PlayerJoinViewItem1.Visual.Tag = this.Visual.ElementSave?.GetInstance("PlayerJoinViewItem1");
+        PlayerJoinViewItem1.Visual.ElementGueContainingThis = this.Visual;
         PlayerJoinViewItem1.Name = "PlayerJoinViewItem1";
         PlayerJoinViewItem2 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.PlayerJoinViewItem();
+        PlayerJoinViewItem2.Visual.Tag = this.Visual.ElementSave?.GetInstance("PlayerJoinViewItem2");
+        PlayerJoinViewItem2.Visual.ElementGueContainingThis = this.Visual;
         PlayerJoinViewItem2.Name = "PlayerJoinViewItem2";
         PlayerJoinViewItem3 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.PlayerJoinViewItem();
+        PlayerJoinViewItem3.Visual.Tag = this.Visual.ElementSave?.GetInstance("PlayerJoinViewItem3");
+        PlayerJoinViewItem3.Visual.ElementGueContainingThis = this.Visual;
         PlayerJoinViewItem3.Name = "PlayerJoinViewItem3";
         PlayerJoinViewItem4 = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.PlayerJoinViewItem();
+        PlayerJoinViewItem4.Visual.Tag = this.Visual.ElementSave?.GetInstance("PlayerJoinViewItem4");
+        PlayerJoinViewItem4.Visual.ElementGueContainingThis = this.Visual;
         PlayerJoinViewItem4.Name = "PlayerJoinViewItem4";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -85,6 +118,7 @@ partial class PlayerJoinView : global::Gum.Forms.Controls.FrameworkElement
         PlayerJoinViewItem3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<PlayerJoinViewItem>(this.Visual,"PlayerJoinViewItem3");
         PlayerJoinViewItem4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<PlayerJoinViewItem>(this.Visual,"PlayerJoinViewItem4");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/PlayerJoinView");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.InnerPanelInstance);

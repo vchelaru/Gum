@@ -2278,19 +2278,21 @@ public class CodeGenerator
                 }
             }
 
-            if (IsGumFormsFullyInCode(context))
+            if (BuildsLikeByName(context))
             {
                 // Like a by-name build: the child is fully created, knows the element containing it and is
                 // tagged with its InstanceSave, so references inside the component reach it (#8629, #8630).
                 // A component instance's own constructor has already ended it fully created.
                 bool isStandard = instanceElement is StandardElementSave;
-                string instanceVisual = isStandard ? instanceName : instanceName + ".Visual";
+                bool isFormsObject = !isStandard && context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms;
+                string instanceVisual = isFormsObject ? instanceName + ".Visual" : instanceName;
+                string rootVisual = GetRootVisual(context);
                 if (isStandard)
                 {
                     context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.AfterFullCreation();");
                 }
-                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.Tag = this.Visual.ElementSave?.GetInstance(\"{instance.Name}\");");
-                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.ElementGueContainingThis = this.Visual;");
+                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.Tag = {rootVisual}.ElementSave?.GetInstance(\"{instance.Name}\");");
+                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.ElementGueContainingThis = {rootVisual};");
             }
         }
 
@@ -3956,7 +3958,7 @@ public class CodeGenerator
     /// </summary>
     private static void GenerateGumElementSaveMethod(CodeGenerationContext context)
     {
-        if (!IsGumFormsFullyInCode(context))
+        if (!BuildsLikeByName(context))
         {
             return;
         }
@@ -3970,6 +3972,19 @@ public class CodeGenerator
     }
 
     private const string GumElementSaveMethodName = "GetGumElementSave";
+
+    /// <summary>
+    /// FullyInCode output whose root is a Gum visual (Gum Forms, legacy MonoGame and Skia) builds the
+    /// way a by-name build does. Raylib and Silk have no FullyInCode (<see cref="IsFindByNameOnly"/>),
+    /// and Xamarin/MAUI roots are not Gum visuals.
+    /// </summary>
+    private static bool BuildsLikeByName(CodeGenerationContext context) =>
+        context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
+        context.CodeOutputProjectSettings.OutputLibrary is OutputLibrary.GumForms or OutputLibrary.MonoGame or OutputLibrary.Skia;
+
+    // The generated class is the visual itself except for Gum Forms, where it wraps one.
+    private static string GetRootVisual(CodeGenerationContext context) =>
+        context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms ? "this.Visual" : "this";
 
     private static void GenerateDeferredFormsVisualReaction(CodeGenerationContext context)
     {
@@ -4204,9 +4219,10 @@ public class CodeGenerator
 
         bool isDerivedGumFormsFullyInCode = IsGumFormsFullyInCode(context) &&
             DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
-        bool isRootGumFormsFullyInCode = IsGumFormsFullyInCode(context) && !isDerivedGumFormsFullyInCode;
+        bool isRootBuiltLikeByName = BuildsLikeByName(context) && !DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
+        string rootVisual = GetRootVisual(context);
 
-        if (isRootGumFormsFullyInCode)
+        if (isRootBuiltLikeByName)
         {
             // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the root gets its element,
             // the whole build runs with layout suspended, and one layout runs at the end (#8625, #8628). The
@@ -4219,9 +4235,9 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
             stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
             stringBuilder.AppendLine(context.Tabs + "{");
-            stringBuilder.AppendLine(context.Tabs + "    this.Visual.Tag = elementSave;");
-            stringBuilder.AppendLine(context.Tabs + "    this.Visual.ElementSave = elementSave;");
-            stringBuilder.AppendLine(context.Tabs + "    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);");
+            stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Tag = elementSave;");
+            stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ElementSave = elementSave;");
+            stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");
             stringBuilder.AppendLine(context.Tabs + "}");
         }
 
@@ -4278,6 +4294,12 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "AssignParents();");
             }
 
+            // By-name builds create the Forms control after the visual is fully created.
+            if (isRootBuiltLikeByName)
+            {
+                stringBuilder.AppendLine(context.Tabs + $"{rootVisual}.AfterFullCreation();");
+            }
+
             if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.MonoGame)
             {
                 stringBuilder.AppendLine(context.Tabs + "if(tryCreateFormsObject)");
@@ -4289,17 +4311,12 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
-            if (isRootGumFormsFullyInCode)
-            {
-                stringBuilder.AppendLine(context.Tabs + "this.Visual.AfterFullCreation();");
-            }
-
             if (DefersFormsVisualReaction(context) && !isDerivedGumFormsFullyInCode)
             {
                 stringBuilder.AppendLine(context.Tabs + "ReactToGeneratedVisual();");
             }
 
-            if (isRootGumFormsFullyInCode)
+            if (isRootBuiltLikeByName)
             {
                 context.TabCount--;
                 stringBuilder.AppendLine(context.Tabs + "}");
@@ -4309,8 +4326,8 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "}");
                 stringBuilder.AppendLine(context.Tabs + "if (!wasSuspended)");
                 stringBuilder.AppendLine(context.Tabs + "{");
-                stringBuilder.AppendLine(context.Tabs + "    this.Visual.UpdateFontRecursive();");
-                stringBuilder.AppendLine(context.Tabs + "    this.Visual.UpdateLayout();");
+                stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateFontRecursive();");
+                stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.UpdateLayout();");
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 

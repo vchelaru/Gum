@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices.CodeGeneration;
 using Gum.Wireframe;
 using Shouldly;
 using System;
@@ -45,21 +46,23 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // FullyInCode first, then by name, both with the project loaded.
-    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName) BuildParityCardBothWays()
+    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName) BuildParityCardBothWays(OutputLibrary outputLibrary)
     {
-        Assembly generated = GenerateAndCompile(editProject: AddParityCard);
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard);
         LoadProjectForFindByName();
-        GraphicalUiElement fullyInCode = (GraphicalUiElement)Get(Construct(generated, "ParityCard"), "Visual")!;
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
         return (fullyInCode, BuildByReference(ParityCardName));
     }
 
     private static GraphicalUiElement Child(GraphicalUiElement visual, string name) => visual.GetGraphicalUiElementByName(name)!;
 
     // #8628
-    [Fact]
-    public void FullyInCode_Root_HasTheElementIdentityAByNameBuildHas()
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Root_HasTheElementIdentityAByNameBuildHas(OutputLibrary outputLibrary)
     {
-        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays();
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays(outputLibrary);
 
         byName.ElementSave!.Name.ShouldBe(ParityCardName);
         fullyInCode.ElementSave.ShouldBeSameAs(byName.ElementSave);
@@ -73,10 +76,12 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8629
-    [Fact]
-    public void FullyInCode_EveryLevel_EndsFullyCreated_AndTheRootsOwnRowUpdates()
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_EveryLevel_EndsFullyCreated_AndTheRootsOwnRowUpdates(OutputLibrary outputLibrary)
     {
-        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays();
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays(outputLibrary);
 
         foreach (GraphicalUiElement visual in new[] { fullyInCode, Child(fullyInCode, "Source"), Child(fullyInCode, "Title") })
         {
@@ -90,10 +95,12 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8630
-    [Fact]
-    public void FullyInCode_Children_LinkToTheirContainer_AndAChildRowUpdates()
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Children_LinkToTheirContainer_AndAChildRowUpdates(OutputLibrary outputLibrary)
     {
-        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays();
+        (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays(outputLibrary);
 
         fullyInCode.ContainedElements.Select(item => item.Name).ShouldBe(byName.ContainedElements.Select(item => item.Name));
         foreach (string name in new[] { "Source", "Target", "Title" })
@@ -109,15 +116,19 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // #8625
-    [Fact]
-    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult()
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult(OutputLibrary outputLibrary)
     {
-        Assembly generated = GenerateAndCompile(editProject: AddParityCard, afterCodegen: WriteThrowingParityCard);
+        string cardType = ParityCardType(outputLibrary);
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard,
+            afterCodegen: () => WriteThrowingParityCard(cardType));
         LoadProjectForFindByName();
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
-        GraphicalUiElement fullyInCode = (GraphicalUiElement)Get(Construct(generated, "ParityCard"), "Visual")!;
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, cardType));
         int fullyInCodeLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
         before = GraphicalUiElement.UpdateLayoutCallCount;
         GraphicalUiElement byName = BuildByReference(ParityCardName);
@@ -127,18 +138,34 @@ public partial class GeneratedFormsConstructionTests
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
 
         // A build that throws must not leave layout suspended for every later build on the thread.
-        Should.Throw<TargetInvocationException>(() => Construct(generated, "ThrowingParityCard"));
+        Should.Throw<TargetInvocationException>(() => ConstructWithDefaults(generated, "ThrowingParityCard"));
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
     }
 
-    // Hand-written code whose defaults throw partway through the generated constructor.
-    private void WriteThrowingParityCard()
+    // Gum Forms classes wrap their visual; legacy runtime classes are the visual.
+    private static string ParityCardType(OutputLibrary outputLibrary) =>
+        outputLibrary == OutputLibrary.GumForms ? "ParityCard" : "ParityCardRuntime";
+
+    // Legacy runtime classes take only optional arguments (fullInstantiation, tryCreateFormsObject).
+    private static object ConstructWithDefaults(Assembly generated, string typeName)
     {
-        string generatedFile = Directory.GetFiles(_generatedDirectory, "ParityCard.Generated.cs", SearchOption.AllDirectories).Single();
-        string namespaceLine = File.ReadAllLines(generatedFile).First(line => line.StartsWith("namespace "));
+        ConstructorInfo constructor = TypeNamed(generated, typeName).GetConstructors()
+            .First(item => item.GetParameters().All(parameter => parameter.IsOptional));
+        return constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
+    }
+
+    private static GraphicalUiElement RootVisual(object built) =>
+        built as GraphicalUiElement ?? (GraphicalUiElement)Get(built, "Visual")!;
+
+    // Hand-written code that throws partway through the generated constructor.
+    private void WriteThrowingParityCard(string cardType)
+    {
+        string generatedFile = Directory.GetFiles(_generatedDirectory, cardType + ".Generated.cs", SearchOption.AllDirectories).Single();
+        string namespaceName = File.ReadAllLines(generatedFile).First(line => line.StartsWith("namespace "))
+            .Substring("namespace ".Length).TrimEnd(';', ' ', '{');
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(generatedFile)!, "ThrowingParityCard.cs"),
-            namespaceLine.TrimEnd(';', ' ') + ";\n" +
-            "class ThrowingParityCard : ParityCard\n{\n" +
-            "    protected override void ApplyDefaultVariables() => throw new System.InvalidOperationException(\"defaults\");\n}\n");
+            $"namespace {namespaceName}\n{{\n" +
+            $"class ThrowingParityCard : {cardType}\n{{\n" +
+            "    protected override void InitializeInstances() => throw new System.InvalidOperationException(\"instances\");\n}\n}\n");
     }
 }

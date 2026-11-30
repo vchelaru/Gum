@@ -50,28 +50,60 @@ partial class SettingsView : global::Gum.Forms.Controls.FrameworkElement
     public SettingsView() : base(new ContainerRuntime())
     {
 
-        this.Visual.ChildrenLayout = global::Gum.Managers.ChildrenLayout.TopToBottomStack;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
-         
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.ChildrenLayout = global::Gum.Managers.ChildrenLayout.TopToBottomStack;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+             
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
     {
         FullscreenCheckboxInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.CheckBox();
+        FullscreenCheckboxInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("FullscreenCheckboxInstance");
+        FullscreenCheckboxInstance.Visual.ElementGueContainingThis = this.Visual;
         FullscreenCheckboxInstance.Name = "FullscreenCheckboxInstance";
         MusicVolumeLabel = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        MusicVolumeLabel.Visual.Tag = this.Visual.ElementSave?.GetInstance("MusicVolumeLabel");
+        MusicVolumeLabel.Visual.ElementGueContainingThis = this.Visual;
         MusicVolumeLabel.Name = "MusicVolumeLabel";
         MusicSliderInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
+        MusicSliderInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("MusicSliderInstance");
+        MusicSliderInstance.Visual.ElementGueContainingThis = this.Visual;
         MusicSliderInstance.Name = "MusicSliderInstance";
         SoundVolumeLabel = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        SoundVolumeLabel.Visual.Tag = this.Visual.ElementSave?.GetInstance("SoundVolumeLabel");
+        SoundVolumeLabel.Visual.ElementGueContainingThis = this.Visual;
         SoundVolumeLabel.Name = "SoundVolumeLabel";
         SoundSliderInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
+        SoundSliderInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("SoundSliderInstance");
+        SoundSliderInstance.Visual.ElementGueContainingThis = this.Visual;
         SoundSliderInstance.Name = "SoundSliderInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -82,6 +114,7 @@ partial class SettingsView : global::Gum.Forms.Controls.FrameworkElement
         SoundVolumeLabel = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Label>(this.Visual,"SoundVolumeLabel");
         SoundSliderInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Slider>(this.Visual,"SoundSliderInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/SettingsView");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.FullscreenCheckboxInstance.Visual);

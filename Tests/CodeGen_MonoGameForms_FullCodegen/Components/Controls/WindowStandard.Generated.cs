@@ -57,14 +57,36 @@ partial class WindowStandard : global::Gum.Forms.Window
     public WindowStandard() : base(new ContainerRuntime())
     {
 
-        this.Visual.MinHeight = 10f;
-        this.Visual.MinWidth = 10f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.MinHeight = 10f;
+            this.Visual.MinWidth = 10f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -73,26 +95,49 @@ partial class WindowStandard : global::Gum.Forms.Window
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         InnerPanelInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        InnerPanelInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("InnerPanelInstance");
+        InnerPanelInstance.Visual.ElementGueContainingThis = this.Visual;
         InnerPanelInstance.Name = "InnerPanelInstance";
         TitleBarInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        TitleBarInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("TitleBarInstance");
+        TitleBarInstance.Visual.ElementGueContainingThis = this.Visual;
         TitleBarInstance.Name = "TitleBarInstance";
         BorderTopLeftInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderTopLeftInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderTopLeftInstance");
+        BorderTopLeftInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderTopLeftInstance.Name = "BorderTopLeftInstance";
         BorderTopRightInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderTopRightInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderTopRightInstance");
+        BorderTopRightInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderTopRightInstance.Name = "BorderTopRightInstance";
         BorderBottomLeftInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderBottomLeftInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderBottomLeftInstance");
+        BorderBottomLeftInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderBottomLeftInstance.Name = "BorderBottomLeftInstance";
         BorderBottomRightInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderBottomRightInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderBottomRightInstance");
+        BorderBottomRightInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderBottomRightInstance.Name = "BorderBottomRightInstance";
         BorderTopInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderTopInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderTopInstance");
+        BorderTopInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderTopInstance.Name = "BorderTopInstance";
         BorderBottomInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderBottomInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderBottomInstance");
+        BorderBottomInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderBottomInstance.Name = "BorderBottomInstance";
         BorderLeftInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderLeftInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderLeftInstance");
+        BorderLeftInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderLeftInstance.Name = "BorderLeftInstance";
         BorderRightInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Panel();
+        BorderRightInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("BorderRightInstance");
+        BorderRightInstance.Visual.ElementGueContainingThis = this.Visual;
         BorderRightInstance.Name = "BorderRightInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -109,6 +154,7 @@ partial class WindowStandard : global::Gum.Forms.Window
         BorderLeftInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Panel>(this.Visual,"BorderLeftInstance");
         BorderRightInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Panel>(this.Visual,"BorderRightInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/WindowStandard");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

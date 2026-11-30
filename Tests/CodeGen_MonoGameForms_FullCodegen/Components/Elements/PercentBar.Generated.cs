@@ -92,15 +92,37 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
     public PercentBar() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 16f;
-         
-        this.Visual.Width = 128f;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 16f;
+             
+            this.Visual.Width = 128f;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -109,20 +131,33 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         BarContainer = new global::Gum.GueDeriving.NineSliceRuntime();
         BarContainer.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (BarContainer.ElementSave != null) BarContainer.AddStatesAndCategoriesRecursivelyToGue(BarContainer.ElementSave);
         if (BarContainer.ElementSave != null) BarContainer.SetInitialState();
+        BarContainer.AfterFullCreation();
+        BarContainer.Tag = this.Visual.ElementSave?.GetInstance("BarContainer");
+        BarContainer.ElementGueContainingThis = this.Visual;
         BarContainer.Name = "BarContainer";
         Bar = new global::Gum.GueDeriving.NineSliceRuntime();
         Bar.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Bar.ElementSave != null) Bar.AddStatesAndCategoriesRecursivelyToGue(Bar.ElementSave);
         if (Bar.ElementSave != null) Bar.SetInitialState();
+        Bar.AfterFullCreation();
+        Bar.Tag = this.Visual.ElementSave?.GetInstance("Bar");
+        Bar.ElementGueContainingThis = this.Visual;
         Bar.Name = "Bar";
         CautionLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.CautionLines();
+        CautionLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("CautionLinesInstance");
+        CautionLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         CautionLinesInstance.Name = "CautionLinesInstance";
         VerticalLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.VerticalLines();
+        VerticalLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("VerticalLinesInstance");
+        VerticalLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         VerticalLinesInstance.Name = "VerticalLinesInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -133,6 +168,7 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         CautionLinesInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<CautionLines>(this.Visual,"CautionLinesInstance");
         VerticalLinesInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<VerticalLines>(this.Visual,"VerticalLinesInstance");
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Elements/PercentBar");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);

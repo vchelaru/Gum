@@ -94,23 +94,45 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
     public MenuItem() : base(new ContainerRuntime())
     {
 
-        this.Visual.Height = 0f;
-        this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-         
-        this.Visual.Width = -0f;
-        this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        this.Visual.X = 0f;
-        this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
-        this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        this.Visual.Y = 0f;
-        this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
-        this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            this.Visual.Height = 0f;
+            this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+             
+            this.Visual.Width = -0f;
+            this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            this.Visual.X = 0f;
+            this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
+            this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            this.Visual.Y = 0f;
+            this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
+            this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromSmall;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -119,21 +141,33 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         Background.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null) Background.SetInitialState();
+        Background.AfterFullCreation();
+        Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
+        Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
         SubmenuIndicatorInstance = new global::Gum.GueDeriving.TextRuntime();
         SubmenuIndicatorInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (SubmenuIndicatorInstance.ElementSave != null) SubmenuIndicatorInstance.AddStatesAndCategoriesRecursivelyToGue(SubmenuIndicatorInstance.ElementSave);
         if (SubmenuIndicatorInstance.ElementSave != null) SubmenuIndicatorInstance.SetInitialState();
+        SubmenuIndicatorInstance.AfterFullCreation();
+        SubmenuIndicatorInstance.Tag = this.Visual.ElementSave?.GetInstance("SubmenuIndicatorInstance");
+        SubmenuIndicatorInstance.ElementGueContainingThis = this.Visual;
         SubmenuIndicatorInstance.Name = "SubmenuIndicatorInstance";
         ContainerInstance = new global::Gum.GueDeriving.ContainerRuntime();
         ContainerInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Container");
         if (ContainerInstance.ElementSave != null) ContainerInstance.AddStatesAndCategoriesRecursivelyToGue(ContainerInstance.ElementSave);
         if (ContainerInstance.ElementSave != null) ContainerInstance.SetInitialState();
+        ContainerInstance.AfterFullCreation();
+        ContainerInstance.Tag = this.Visual.ElementSave?.GetInstance("ContainerInstance");
+        ContainerInstance.ElementGueContainingThis = this.Visual;
         ContainerInstance.Name = "ContainerInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -143,6 +177,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         SubmenuIndicatorInstance = this.Visual?.GetGraphicalUiElementByName("SubmenuIndicatorInstance") as global::Gum.GueDeriving.TextRuntime;
         ContainerInstance = this.Visual?.GetGraphicalUiElementByName("ContainerInstance") as global::Gum.GueDeriving.ContainerRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Controls/MenuItem");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.Background);
