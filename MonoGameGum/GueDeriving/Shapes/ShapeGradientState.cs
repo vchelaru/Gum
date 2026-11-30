@@ -41,9 +41,12 @@ struct ShapeGradientState
     /// <summary>Composed from <see cref="Red2"/>/<see cref="Green2"/>/<see cref="Blue2"/>/<see cref="Alpha2"/> — no dedicated backing field.</summary>
     public Color Color2 => new Color(Red2, Green2, Blue2, Alpha2);
 
-    public void SetUseGradient(bool value, IGradientedRenderable? fill, IGradientedRenderable? stroke, bool isFilled)
+    public void SetUseGradient(bool value, IGradientedRenderable? fill, IGradientedRenderable? stroke, bool isFilled, Color fillColor, Color strokeColor)
     {
         UseGradient = value;
+        // The starts are not kept in sync while the gradient is off (nothing reads them), so bring
+        // both up to the current body colors before the gate turns the gradient on.
+        PushGradientStart(fillColor, strokeColor, fill, stroke);
         PushGradientGate(fill, stroke, isFilled);
     }
 
@@ -184,24 +187,29 @@ struct ShapeGradientState
     /// <summary>
     /// Mirrors each slot's own solid body color into its Red1/Green1/Blue1/Alpha1 gradient
     /// start so the gradient begins at the color the shape was already showing (no jump when
-    /// <c>UseGradient</c> toggles). Called from the owning runtime's <c>FillColor</c> /
-    /// <c>StrokeColor</c> setters and constructor.
+    /// <c>UseGradient</c> toggles). Only a drawn gradient reads the starts, so this does nothing
+    /// while <see cref="UseGradient"/> is false; <see cref="SetUseGradient"/> pushes both when it
+    /// turns on. The owning runtime's <c>FillColor</c> / <c>StrokeColor</c> setters push only
+    /// their own slot, and only while the gradient is on (#8615: a color set is hot in codegen).
     /// </summary>
     public void PushGradientStart(Color fillColor, Color strokeColor, IGradientedRenderable? fill, IGradientedRenderable? stroke)
     {
-        if (fill != null)
+        if (!UseGradient)
         {
-            fill.Red1 = fillColor.R;
-            fill.Green1 = fillColor.G;
-            fill.Blue1 = fillColor.B;
-            fill.Alpha1 = fillColor.A;
+            return;
         }
-        if (stroke != null)
+        PushSlotGradientStart(fill, fillColor);
+        PushSlotGradientStart(stroke, strokeColor);
+    }
+
+    public static void PushSlotGradientStart(IGradientedRenderable? slot, Color color)
+    {
+        if (slot != null)
         {
-            stroke.Red1 = strokeColor.R;
-            stroke.Green1 = strokeColor.G;
-            stroke.Blue1 = strokeColor.B;
-            stroke.Alpha1 = strokeColor.A;
+            slot.Red1 = color.R;
+            slot.Green1 = color.G;
+            slot.Blue1 = color.B;
+            slot.Alpha1 = color.A;
         }
     }
 
