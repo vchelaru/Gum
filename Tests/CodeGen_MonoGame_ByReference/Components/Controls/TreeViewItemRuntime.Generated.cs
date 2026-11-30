@@ -14,13 +14,13 @@ namespace CodeGen_MonoGame_ByReference.Components.Controls;
 partial class TreeViewItemRuntime : ContainerRuntime
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewItem", typeof(TreeViewItemRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewItem", typeof(TreeViewItemRuntime));
     }
     public TreeViewToggleRuntime ToggleButtonInstance { get; protected set; }
     public ListBoxItemRuntime ListBoxItemInstance { get; protected set; }

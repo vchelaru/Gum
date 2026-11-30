@@ -15,9 +15,9 @@ namespace CodeGenProject.Components.Controls;
 partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
@@ -25,7 +25,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetRequiredElementSave("Controls/TreeViewToggle");
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new TreeViewToggle(visual);
             return visual;
         });

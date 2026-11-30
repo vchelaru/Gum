@@ -189,7 +189,7 @@ public class CodeGeneratorRegisterRuntimeTypeTests : BaseTestClass
 
             code.ShouldNotContain("#if DEBUG");
             code.ShouldContain(
-                "ObjectFinder.Self.GetElementSave(\"Panel\") ?? throw new System.InvalidOperationException(\"Could not find an element named Panel - did you forget to load a Gum project?\");");
+                "ObjectFinder.Self.GetElementSave(\"Panel\") ?? throw new global::System.InvalidOperationException(\"Could not find an element named Panel - did you forget to load a Gum project?\");");
         }
         finally
         {

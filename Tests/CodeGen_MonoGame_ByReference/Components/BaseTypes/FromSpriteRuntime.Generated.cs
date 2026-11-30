@@ -13,13 +13,13 @@ namespace CodeGen_MonoGame_ByReference.Components.BaseTypes;
 partial class FromSpriteRuntime : global::Gum.GueDeriving.SpriteRuntime
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromSprite", typeof(FromSpriteRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromSprite", typeof(FromSpriteRuntime));
     }
 
     public FromSpriteRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

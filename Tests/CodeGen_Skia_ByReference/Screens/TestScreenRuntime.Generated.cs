@@ -8,7 +8,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Skia_ByReference.Screens;
-partial class TestScreenRuntime : Gum.Wireframe.GraphicalUiElement
+partial class TestScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
     public TextRuntime TextInstance { get; protected set; }
 

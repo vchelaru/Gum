@@ -65,7 +65,7 @@ public class CodeGeneratorGetInheritanceTests
 
         string? result = CodeGenerator.GetInheritance(screen, settings);
 
-        result.ShouldBe("Gum.Wireframe.GraphicalUiElement");
+        result.ShouldBe("global::Gum.Wireframe.GraphicalUiElement");
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class CodeGeneratorGetInheritanceTests
 
         string? result = CodeGenerator.GetInheritance(screen, settings);
 
-        result.ShouldBe("Gum.Wireframe.GraphicalUiElement");
+        result.ShouldBe("global::Gum.Wireframe.GraphicalUiElement");
     }
 
     [Fact]

@@ -13,13 +13,13 @@ namespace CodeGen_MonoGame_ByReference.Components.BaseTypes;
 partial class FromNineSliceRuntime : global::Gum.GueDeriving.NineSliceRuntime
 {
     #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromNineSlice", typeof(FromNineSliceRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("BaseTypes/FromNineSlice", typeof(FromNineSliceRuntime));
     }
 
     public FromNineSliceRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)

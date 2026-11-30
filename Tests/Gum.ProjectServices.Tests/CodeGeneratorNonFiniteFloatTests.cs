@@ -116,7 +116,7 @@ public class CodeGeneratorNonFiniteFloatTests : BaseTestClass
     {
         string code = GeneratePolygon(library, x);
 
-        code.ShouldContain($"new System.Numerics.Vector2({expected}, 1f),", Case.Sensitive);
+        code.ShouldContain($"new global::System.Numerics.Vector2({expected}, 1f),", Case.Sensitive);
     }
 
     [Theory]
@@ -131,8 +131,8 @@ public class CodeGeneratorNonFiniteFloatTests : BaseTestClass
 
             string code = GeneratePolygon(OutputLibrary.MonoGame, 0.5f);
 
-            code.ShouldContain("new System.Numerics.Vector2(0.5f, 1f),", Case.Sensitive);
-            code.ShouldContain("new System.Numerics.Vector2(1.5f, 2f),", Case.Sensitive);
+            code.ShouldContain("new global::System.Numerics.Vector2(0.5f, 1f),", Case.Sensitive);
+            code.ShouldContain("new global::System.Numerics.Vector2(1.5f, 2f),", Case.Sensitive);
         }
         finally
         {

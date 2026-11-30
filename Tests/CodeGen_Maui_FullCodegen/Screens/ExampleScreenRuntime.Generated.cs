@@ -9,7 +9,7 @@ using GumRuntime;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace CodeGen_Maui_FullCodegen.Screens;
-partial class ExampleScreenRuntime : Gum.Wireframe.GraphicalUiElement
+partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
     public ContainerRuntime ContainerInstance { get; protected set; }
     public TextRuntime TextInstance { get; protected set; }
