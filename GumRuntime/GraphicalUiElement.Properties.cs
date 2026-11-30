@@ -549,6 +549,9 @@ public partial class GraphicalUiElement
                         stackAppendedTo._firstAppendedIndex = -1;
                     }
                 }
+                // Called directly rather than through ParentChanged, so the event's args are allocated only
+                // when something else subscribes. It runs before every ParentChanged subscriber.
+                OnParentChangedForBinding(oldParent, value);
                 ParentChanged?.Invoke(this, new ParentChangedEventArgs()
                 {
                     OldValue = oldParent,
@@ -557,6 +560,8 @@ public partial class GraphicalUiElement
             }
         }
     }
+
+    partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent);
 
     IRenderableIpso? IRenderableIpso.Parent { get => Parent; set => this.Parent = value as GraphicalUiElement; }
 

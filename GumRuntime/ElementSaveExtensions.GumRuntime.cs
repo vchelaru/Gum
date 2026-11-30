@@ -607,6 +607,16 @@ namespace GumRuntime
             {
                 throw new ArgumentNullException(nameof(graphicalElement));
             }
+            if (graphicalElement.mStates == null && graphicalElement.mCategories == null)
+            {
+                // Nothing to merge into: point at the set every visual built from this element shares,
+                // built again whenever the element chain's states or categories change.
+                StatesAndCategoriesSnapshot snapshot = StatesAndCategoriesSnapshot.GetFor(elementSave);
+                graphicalElement.mStates = snapshot.States;
+                graphicalElement.mCategories = snapshot.Categories;
+                graphicalElement._statesAndCategoriesShared = snapshot.States != null || snapshot.Categories != null;
+                return;
+            }
             if (!string.IsNullOrEmpty(elementSave.BaseType))
             {
                 var baseElementSave = Gum.Managers.ObjectFinder.Self.GetBaseElement(elementSave);
@@ -623,6 +633,106 @@ namespace GumRuntime
             }
 
             graphicalElement.AddStates(elementSave.States);
+        }
+
+        // The states and categories an element chain gives a visual, shared by every visual built from that
+        // element. It records the categories and states (and their names) it was built from, walking the
+        // element and then each base, and is built again when a later build finds any of them changed.
+        sealed class StatesAndCategoriesSnapshot
+        {
+            static readonly ConditionalWeakTable<ElementSave, StatesAndCategoriesSnapshot> Cache = new();
+
+            readonly object[] _sources;
+            readonly string[] _sourceNames;
+            public readonly Dictionary<string, StateSave>? States;
+            public readonly Dictionary<string, StateSaveCategory>? Categories;
+
+            public static StatesAndCategoriesSnapshot GetFor(ElementSave elementSave)
+            {
+                if (Cache.TryGetValue(elementSave, out StatesAndCategoriesSnapshot? cached) && cached.Matches(elementSave))
+                {
+                    return cached;
+                }
+                var snapshot = new StatesAndCategoriesSnapshot(elementSave);
+                // Atomic, so two threads building the same element both succeed; the last one's set is kept.
+                Cache.AddOrUpdate(elementSave, snapshot);
+                return snapshot;
+            }
+
+            static ElementSave? BaseOf(ElementSave elementSave) =>
+                string.IsNullOrEmpty(elementSave.BaseType) ? null : ObjectFinder.Self.GetBaseElement(elementSave);
+
+            StatesAndCategoriesSnapshot(ElementSave elementSave)
+            {
+                var chain = new List<ElementSave>();
+                var sources = new List<object>();
+                var names = new List<string>();
+                for (ElementSave? current = elementSave; current != null; current = BaseOf(current))
+                {
+                    chain.Add(current);
+                    foreach (StateSaveCategory category in current.Categories)
+                    {
+                        sources.Add(category);
+                        names.Add(category.Name);
+                    }
+                    foreach (StateSave state in current.States)
+                    {
+                        sources.Add(state);
+                        names.Add(state.Name);
+                    }
+                }
+                _sources = sources.ToArray();
+                _sourceNames = names.ToArray();
+
+                // Base first, so a derived element's state or category replaces a same-named one from its base.
+                for (int i = chain.Count - 1; i >= 0; i--)
+                {
+                    foreach (StateSaveCategory category in chain[i].Categories)
+                    {
+#if FULL_DIAGNOSTICS
+                        if (string.IsNullOrEmpty(category.Name))
+                        {
+                            throw new ArgumentException("The category must have its Name set before being added to this");
+                        }
+#endif
+                        (Categories ??= new Dictionary<string, StateSaveCategory>())[category.Name] = category;
+                    }
+                    foreach (StateSave state in chain[i].States)
+                    {
+#if FULL_DIAGNOSTICS
+                        if (state.Name == null)
+                        {
+                            throw new ArgumentException("One of the states being added has a null name - be sure to set the name of all states");
+                        }
+#endif
+                        (States ??= new Dictionary<string, StateSave>())[state.Name] = state;
+                    }
+                }
+            }
+
+            bool Matches(ElementSave elementSave)
+            {
+                int index = 0;
+                for (ElementSave? current = elementSave; current != null; current = BaseOf(current))
+                {
+                    List<StateSaveCategory> categories = current.Categories;
+                    for (int i = 0; i < categories.Count; i++)
+                    {
+                        if (!IsSource(index++, categories[i], categories[i].Name)) return false;
+                    }
+                    List<StateSave> states = current.States;
+                    for (int i = 0; i < states.Count; i++)
+                    {
+                        if (!IsSource(index++, states[i], states[i].Name)) return false;
+                    }
+                }
+                return index == _sources.Length;
+            }
+
+            // Names compare by reference: a renamed category or state gets a new string, so it rebuilds.
+            bool IsSource(int index, object source, string name) =>
+                index < _sources.Length && ReferenceEquals(_sources[index], source) &&
+                ReferenceEquals(_sourceNames[index], name);
         }
 
         /// <summary>

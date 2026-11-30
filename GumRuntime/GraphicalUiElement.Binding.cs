@@ -45,11 +45,6 @@ public partial class GraphicalUiElement : IBindingTarget
     // never writes them to the view model; only PushValueToViewModel does.
     BindingMode IBindingTarget.DefaultBindingMode => BindingMode.OneWay;
 
-    partial void OnConstructor()
-    {
-        this.ParentChanged += HandleBindingParentChanged;
-    }
-
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "Replays bindings the source already registered, so the trim risk was surfaced " +
             "at the source's SetBinding call.")]
@@ -86,10 +81,8 @@ public partial class GraphicalUiElement : IBindingTarget
         Justification = "Automatic parent-to-child BindingContext propagation, always wired regardless " +
             "of whether binding is used. The trim risk is already surfaced wherever an ancestor's " +
             "BindingContext/SetBinding was actually called by the app.")]
-    private void HandleBindingParentChanged(object? sender, ParentChangedEventArgs args)
+    partial void OnParentChangedForBinding(GraphicalUiElement? oldParent, GraphicalUiElement? newParent)
     {
-        GraphicalUiElement? oldParent = args.OldValue as GraphicalUiElement;
-        GraphicalUiElement? newParent = args.NewValue as GraphicalUiElement;
         if (oldParent is not null)
         {
             oldParent.BindingContextChanged -= ParentBindingContextChanged;
