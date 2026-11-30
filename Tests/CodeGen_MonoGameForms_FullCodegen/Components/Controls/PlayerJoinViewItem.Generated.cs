@@ -234,7 +234,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;
@@ -260,7 +260,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         if (ControllerDisplayNameTextInstance.ElementSave != null) ControllerDisplayNameTextInstance.AddStatesAndCategoriesRecursivelyToGue(ControllerDisplayNameTextInstance.ElementSave);
         if (ControllerDisplayNameTextInstance.ElementSave != null)
         {
-            this.ControllerDisplayNameTextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.ControllerDisplayNameTextInstance.ExposeChildrenEvents = false;
             this.ControllerDisplayNameTextInstance.SetProperty("State", "Default");
             this.ControllerDisplayNameTextInstance.CustomFontFile = @"";
             this.ControllerDisplayNameTextInstance.Font = @"Arial";

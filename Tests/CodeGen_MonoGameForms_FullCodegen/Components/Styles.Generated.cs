@@ -255,7 +255,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Tiny.ElementSave != null) Tiny.AddStatesAndCategoriesRecursivelyToGue(Tiny.ElementSave);
         if (Tiny.ElementSave != null)
         {
-            this.Tiny.SetProperty("ExposeChildrenEvents", false);
+            this.Tiny.ExposeChildrenEvents = false;
             this.Tiny.SetProperty("State", "Default");
             this.Tiny.CustomFontFile = @"";
             this.Tiny.Font = @"Arial";
@@ -282,7 +282,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Small.ElementSave != null) Small.AddStatesAndCategoriesRecursivelyToGue(Small.ElementSave);
         if (Small.ElementSave != null)
         {
-            this.Small.SetProperty("ExposeChildrenEvents", false);
+            this.Small.ExposeChildrenEvents = false;
             this.Small.SetProperty("State", "Default");
             this.Small.CustomFontFile = @"";
             this.Small.Font = @"Arial";
@@ -309,7 +309,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Normal.ElementSave != null) Normal.AddStatesAndCategoriesRecursivelyToGue(Normal.ElementSave);
         if (Normal.ElementSave != null)
         {
-            this.Normal.SetProperty("ExposeChildrenEvents", false);
+            this.Normal.ExposeChildrenEvents = false;
             this.Normal.SetProperty("State", "Default");
             this.Normal.CustomFontFile = @"";
             this.Normal.Font = @"Arial";
@@ -336,7 +336,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Emphasis.ElementSave != null) Emphasis.AddStatesAndCategoriesRecursivelyToGue(Emphasis.ElementSave);
         if (Emphasis.ElementSave != null)
         {
-            this.Emphasis.SetProperty("ExposeChildrenEvents", false);
+            this.Emphasis.ExposeChildrenEvents = false;
             this.Emphasis.SetProperty("State", "Default");
             this.Emphasis.CustomFontFile = @"";
             this.Emphasis.Font = @"Arial";
@@ -363,7 +363,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Strong.ElementSave != null) Strong.AddStatesAndCategoriesRecursivelyToGue(Strong.ElementSave);
         if (Strong.ElementSave != null)
         {
-            this.Strong.SetProperty("ExposeChildrenEvents", false);
+            this.Strong.ExposeChildrenEvents = false;
             this.Strong.SetProperty("State", "Default");
             this.Strong.CustomFontFile = @"";
             this.Strong.Font = @"Arial";
@@ -390,7 +390,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (H3.ElementSave != null) H3.AddStatesAndCategoriesRecursivelyToGue(H3.ElementSave);
         if (H3.ElementSave != null)
         {
-            this.H3.SetProperty("ExposeChildrenEvents", false);
+            this.H3.ExposeChildrenEvents = false;
             this.H3.SetProperty("State", "Default");
             this.H3.CustomFontFile = @"";
             this.H3.Font = @"Arial";
@@ -417,7 +417,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (H2.ElementSave != null) H2.AddStatesAndCategoriesRecursivelyToGue(H2.ElementSave);
         if (H2.ElementSave != null)
         {
-            this.H2.SetProperty("ExposeChildrenEvents", false);
+            this.H2.ExposeChildrenEvents = false;
             this.H2.SetProperty("State", "Default");
             this.H2.CustomFontFile = @"";
             this.H2.Font = @"Arial";
@@ -444,7 +444,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (H1.ElementSave != null) H1.AddStatesAndCategoriesRecursivelyToGue(H1.ElementSave);
         if (H1.ElementSave != null)
         {
-            this.H1.SetProperty("ExposeChildrenEvents", false);
+            this.H1.ExposeChildrenEvents = false;
             this.H1.SetProperty("State", "Default");
             this.H1.CustomFontFile = @"";
             this.H1.Font = @"Arial";
@@ -482,7 +482,7 @@ partial class Styles : global::Gum.Forms.Controls.FrameworkElement
         if (Title.ElementSave != null) Title.AddStatesAndCategoriesRecursivelyToGue(Title.ElementSave);
         if (Title.ElementSave != null)
         {
-            this.Title.SetProperty("ExposeChildrenEvents", false);
+            this.Title.ExposeChildrenEvents = false;
             this.Title.SetProperty("State", "Default");
             this.Title.CustomFontFile = @"";
             this.Title.Font = @"Arial";

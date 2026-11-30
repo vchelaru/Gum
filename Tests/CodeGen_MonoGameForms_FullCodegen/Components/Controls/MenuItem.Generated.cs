@@ -152,7 +152,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;
@@ -178,7 +178,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
         if (TextInstance.ElementSave != null)
         {
-            this.TextInstance.SetProperty("ExposeChildrenEvents", false);
+            this.TextInstance.ExposeChildrenEvents = false;
             this.TextInstance.SetProperty("State", "Default");
             this.TextInstance.CustomFontFile = @"";
             this.TextInstance.Font = @"Arial";
@@ -205,7 +205,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         if (SubmenuIndicatorInstance.ElementSave != null) SubmenuIndicatorInstance.AddStatesAndCategoriesRecursivelyToGue(SubmenuIndicatorInstance.ElementSave);
         if (SubmenuIndicatorInstance.ElementSave != null)
         {
-            this.SubmenuIndicatorInstance.SetProperty("ExposeChildrenEvents", false);
+            this.SubmenuIndicatorInstance.ExposeChildrenEvents = false;
             this.SubmenuIndicatorInstance.SetProperty("State", "Default");
             this.SubmenuIndicatorInstance.CustomFontFile = @"";
             this.SubmenuIndicatorInstance.Font = @"Arial";

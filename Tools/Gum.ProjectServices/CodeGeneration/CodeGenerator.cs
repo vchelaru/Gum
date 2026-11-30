@@ -2200,26 +2200,56 @@ public class CodeGenerator
         }
     }
 
-    // Variable assignments skip these, and not every standard runtime has them as properties (SpriteRuntime has no
-    // HasEvents), so a standard child's default gets them through SetProperty, as SetInitialState() did.
-    private static readonly HashSet<string> StandardDefaultsSetByName = new HashSet<string>
+    // Variable assignments skip these, and only InteractiveGue has them as properties, so a standard's default sets
+    // them apart from the other values. Each maps to the value InteractiveGue's constructor gives it.
+    private static readonly Dictionary<string, bool> StandardDefaultsSetByName = new Dictionary<string, bool>
     {
-        "HasEvents", "ExposeChildrenEvents", "RaiseChildrenEventsOutsideOfBounds",
+        ["HasEvents"] = false, ["ExposeChildrenEvents"] = true, ["RaiseChildrenEventsOutsideOfBounds"] = false,
     };
 
+    // The standards whose runtime is an InteractiveGue on every backend, and those whose runtime never is. Circle
+    // and Rectangle are one only on Skia.
+    private static readonly HashSet<string> AlwaysInteractiveStandards = new HashSet<string> { "Container", "NineSlice", "Text" };
+    private static readonly HashSet<string> NeverInteractiveStandards = new HashSet<string> { "Sprite" };
+
     // instanceName is the child, or the root visual when context.Instance is null.
-    private void FillWithStandardDefaultsInCode(List<VariableSave> defaults, string instanceName, CodeGenerationContext context, VisualApi visualApi)
+    private void FillWithStandardDefaultsInCode(List<VariableSave> defaults, string instanceName, string standardName,
+        CodeGenerationContext context, VisualApi visualApi)
     {
         string tabs = context.Tabs;
         context.StringBuilder.AppendLine($"{tabs}if ({instanceName}.ElementSave != null)");
         context.StringBuilder.AppendLine($"{tabs}{{");
         context.TabCount++;
-        foreach (VariableSave variable in defaults.Where(item => StandardDefaultsSetByName.Contains(item.GetRootName())))
+        string local = (context.Instance == null ? "root" : _codeGenerationNameVerifier.ToCSharpMemberName(context.Instance.Name)) + "Interactive";
+        var setsIfInteractive = new List<string>();
+        foreach (VariableSave variable in defaults.Where(item => StandardDefaultsSetByName.ContainsKey(item.GetRootName())))
         {
-            context.StringBuilder.AppendLine(
-                $"{context.Tabs}{context.CodePrefixNoTabs}.SetProperty(\"{variable.GetRootName()}\", {(true.Equals(variable.Value) ? "true" : "false")});");
+            string name = variable.GetRootName();
+            bool value = true.Equals(variable.Value);
+            string valueText = value ? "true" : "false";
+            // StandardConstructorBaseline already left out the values these constructors hold.
+            if (AlwaysInteractiveStandards.Contains(standardName))
+            {
+                context.StringBuilder.AppendLine($"{context.Tabs}{context.CodePrefixNoTabs}.{name} = {valueText};");
+            }
+            // On a runtime without the member, a set by name only records the value for a variable reference to
+            // read, and a reference reading an unrecorded value falls back to the authored one, which is this value.
+            // Where Circle and Rectangle are InteractiveGue (Skia), their constructor leaves its default untouched.
+            else if (NeverInteractiveStandards.Contains(standardName) || StandardDefaultsSetByName[name] == value)
+            {
+                continue;
+            }
+            else
+            {
+                setsIfInteractive.Add($"{local}.{name} = {valueText};");
+            }
         }
-        List<VariableSave> typed = defaults.Where(item => !StandardDefaultsSetByName.Contains(item.GetRootName())).ToList();
+        if (setsIfInteractive.Count > 0)
+        {
+            string sets = setsIfInteractive.Count == 1 ? setsIfInteractive[0] : "{ " + string.Join(" ", setsIfInteractive) + " }";
+            context.StringBuilder.AppendLine($"{context.Tabs}if ((object){context.CodePrefixNoTabs} is global::Gum.Wireframe.InteractiveGue {local}) {sets}");
+        }
+        List<VariableSave> typed = defaults.Where(item => !StandardDefaultsSetByName.ContainsKey(item.GetRootName())).ToList();
         if (context.Instance != null)
         {
             FillWithVariableAssignments(context, context.StringBuilder, typed);
@@ -2264,7 +2294,7 @@ public class CodeGenerator
             {
                 context.ThisPrefix = $"((global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.ContainerRuntime){rootVisual})";
             }
-            FillWithStandardDefaultsInCode(defaults, rootVisual, context, visualApi);
+            FillWithStandardDefaultsInCode(defaults, rootVisual, standard.Name, context, visualApi);
             context.ThisPrefix = previousThisPrefix;
         }
     }
@@ -2383,7 +2413,7 @@ public class CodeGenerator
                 }
                 else if (defaultsInCode.Count > 0)
                 {
-                    FillWithStandardDefaultsInCode(defaultsInCode, instanceName, context, visualApi);
+                    FillWithStandardDefaultsInCode(defaultsInCode, instanceName, instanceElement.Name, context, visualApi);
                 }
 
                 // #2775 — SetInitialState applies the legacy default state, whose single-color

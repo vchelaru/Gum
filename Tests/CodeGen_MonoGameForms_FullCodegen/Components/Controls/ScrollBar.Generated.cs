@@ -134,7 +134,7 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         if (TrackBackground.ElementSave != null) TrackBackground.AddStatesAndCategoriesRecursivelyToGue(TrackBackground.ElementSave);
         if (TrackBackground.ElementSave != null)
         {
-            this.TrackBackground.SetProperty("ExposeChildrenEvents", false);
+            this.TrackBackground.ExposeChildrenEvents = false;
             this.TrackBackground.Animate = false;
             this.TrackBackground.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.TrackBackground.Height = 0f;

@@ -94,7 +94,7 @@ partial class UserControl : global::Gum.Forms.Controls.UserControl
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;

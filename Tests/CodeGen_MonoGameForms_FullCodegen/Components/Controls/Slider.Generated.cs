@@ -172,7 +172,7 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         if (TrackBackground.ElementSave != null) TrackBackground.AddStatesAndCategoriesRecursivelyToGue(TrackBackground.ElementSave);
         if (TrackBackground.ElementSave != null)
         {
-            this.TrackBackground.SetProperty("ExposeChildrenEvents", false);
+            this.TrackBackground.ExposeChildrenEvents = false;
             this.TrackBackground.Animate = false;
             this.TrackBackground.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.TrackBackground.Height = 0f;
@@ -202,7 +202,7 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         if (FocusedIndicator.ElementSave != null) FocusedIndicator.AddStatesAndCategoriesRecursivelyToGue(FocusedIndicator.ElementSave);
         if (FocusedIndicator.ElementSave != null)
         {
-            this.FocusedIndicator.SetProperty("ExposeChildrenEvents", false);
+            this.FocusedIndicator.ExposeChildrenEvents = false;
             this.FocusedIndicator.Animate = false;
             this.FocusedIndicator.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.FocusedIndicator.Height = 0f;

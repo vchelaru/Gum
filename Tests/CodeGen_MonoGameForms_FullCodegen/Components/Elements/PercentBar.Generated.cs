@@ -142,7 +142,7 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         if (Background.ElementSave != null) Background.AddStatesAndCategoriesRecursivelyToGue(Background.ElementSave);
         if (Background.ElementSave != null)
         {
-            this.Background.SetProperty("ExposeChildrenEvents", false);
+            this.Background.ExposeChildrenEvents = false;
             this.Background.Animate = false;
             this.Background.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Background.Height = 0f;
@@ -168,7 +168,7 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         if (BarContainer.ElementSave != null) BarContainer.AddStatesAndCategoriesRecursivelyToGue(BarContainer.ElementSave);
         if (BarContainer.ElementSave != null)
         {
-            this.BarContainer.SetProperty("ExposeChildrenEvents", false);
+            this.BarContainer.ExposeChildrenEvents = false;
             this.BarContainer.Animate = false;
             this.BarContainer.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.BarContainer.Height = 0f;
@@ -194,7 +194,7 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         if (Bar.ElementSave != null) Bar.AddStatesAndCategoriesRecursivelyToGue(Bar.ElementSave);
         if (Bar.ElementSave != null)
         {
-            this.Bar.SetProperty("ExposeChildrenEvents", false);
+            this.Bar.ExposeChildrenEvents = false;
             this.Bar.Animate = false;
             this.Bar.Blend = global::Gum.RenderingLibrary.Blend.Normal;
             this.Bar.Height = 0f;
