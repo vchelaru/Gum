@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="GumProject\**\*.*" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="GumProject\**\*.*" Exclude="GumProject\Fonts\**" LogicalName="GumProject/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Import Project="KniReferences.props" />
