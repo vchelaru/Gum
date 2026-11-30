@@ -2277,6 +2277,21 @@ public class CodeGenerator
                     }
                 }
             }
+
+            if (IsGumFormsFullyInCode(context))
+            {
+                // Like a by-name build: the child is fully created, knows the element containing it and is
+                // tagged with its InstanceSave, so references inside the component reach it (#8629, #8630).
+                // A component instance's own constructor has already ended it fully created.
+                bool isStandard = instanceElement is StandardElementSave;
+                string instanceVisual = isStandard ? instanceName : instanceName + ".Visual";
+                if (isStandard)
+                {
+                    context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.AfterFullCreation();");
+                }
+                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.Tag = this.Visual.ElementSave?.GetInstance(\"{instance.Name}\");");
+                context.StringBuilder.AppendLine($"{tabs}{instanceVisual}.ElementGueContainingThis = this.Visual;");
+            }
         }
 
         var shouldSetBinding =
@@ -3934,6 +3949,28 @@ public class CodeGenerator
         context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms &&
         context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode;
 
+    /// <summary>
+    /// The element a Gum Forms FullyInCode constructor gives its Visual, so the root has the ElementSave,
+    /// states and categories a by-name build gives it (#8628). Virtual because the root class's constructor
+    /// builds every level, and the most derived class names the element.
+    /// </summary>
+    private static void GenerateGumElementSaveMethod(CodeGenerationContext context)
+    {
+        if (!IsGumFormsFullyInCode(context))
+        {
+            return;
+        }
+
+        string virtualOrOverride = DoesElementInheritFromCodeGeneratedElement(context.Element, context.CodeOutputProjectSettings)
+            ? "override"
+            : "virtual";
+        context.StringBuilder.AppendLine(context.Tabs +
+            $"protected {virtualOrOverride} global::Gum.DataTypes.ElementSave {GumElementSaveMethodName}() => " +
+            $"global::Gum.Managers.ObjectFinder.Self.GetElementSave(\"{context.Element.Name}\");");
+    }
+
+    private const string GumElementSaveMethodName = "GetGumElementSave";
+
     private static void GenerateDeferredFormsVisualReaction(CodeGenerationContext context)
     {
         if (!DefersFormsVisualReaction(context) ||
@@ -4167,6 +4204,26 @@ public class CodeGenerator
 
         bool isDerivedGumFormsFullyInCode = IsGumFormsFullyInCode(context) &&
             DoesElementInheritFromCodeGeneratedElement(element, projectSettings);
+        bool isRootGumFormsFullyInCode = IsGumFormsFullyInCode(context) && !isDerivedGumFormsFullyInCode;
+
+        if (isRootGumFormsFullyInCode)
+        {
+            // Like a by-name build (ElementSaveExtensions.SetGraphicalUiElement): the root gets its element,
+            // the whole build runs with layout suspended, and one layout runs at the end (#8625, #8628). The
+            // flag is thread-wide, so an exception must not leave it set.
+            stringBuilder.AppendLine(context.Tabs + "var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
+            stringBuilder.AppendLine(context.Tabs + "global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
+            stringBuilder.AppendLine(context.Tabs + "try");
+            stringBuilder.AppendLine(context.Tabs + "{");
+            context.TabCount++;
+            stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
+            stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
+            stringBuilder.AppendLine(context.Tabs + "{");
+            stringBuilder.AppendLine(context.Tabs + "    this.Visual.Tag = elementSave;");
+            stringBuilder.AppendLine(context.Tabs + "    this.Visual.ElementSave = elementSave;");
+            stringBuilder.AppendLine(context.Tabs + "    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);");
+            stringBuilder.AppendLine(context.Tabs + "}");
+        }
 
         // A derived Gum Forms class assigns its own root values in its ApplyDefaultVariables override.
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
@@ -4232,9 +4289,29 @@ public class CodeGenerator
                 stringBuilder.AppendLine(context.Tabs + "}");
             }
 
+            if (isRootGumFormsFullyInCode)
+            {
+                stringBuilder.AppendLine(context.Tabs + "this.Visual.AfterFullCreation();");
+            }
+
             if (DefersFormsVisualReaction(context) && !isDerivedGumFormsFullyInCode)
             {
                 stringBuilder.AppendLine(context.Tabs + "ReactToGeneratedVisual();");
+            }
+
+            if (isRootGumFormsFullyInCode)
+            {
+                context.TabCount--;
+                stringBuilder.AppendLine(context.Tabs + "}");
+                stringBuilder.AppendLine(context.Tabs + "finally");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                stringBuilder.AppendLine(context.Tabs + "    global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;");
+                stringBuilder.AppendLine(context.Tabs + "}");
+                stringBuilder.AppendLine(context.Tabs + "if (!wasSuspended)");
+                stringBuilder.AppendLine(context.Tabs + "{");
+                stringBuilder.AppendLine(context.Tabs + "    this.Visual.UpdateFontRecursive();");
+                stringBuilder.AppendLine(context.Tabs + "    this.Visual.UpdateLayout();");
+                stringBuilder.AppendLine(context.Tabs + "}");
             }
 
             // If not fully in code, we do this in AfterFullCreation
@@ -4441,6 +4518,7 @@ public class CodeGenerator
 
         GenerateInitializeInstancesMethod(context);
         GenerateInitializeInstancesFromVisualMethod(context);
+        GenerateGumElementSaveMethod(context);
 
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode)
         {
@@ -4621,7 +4699,7 @@ public class CodeGenerator
     {
         "CustomInitialize", "InitializeInstances", "InitializeInstancesFromVisual", "AssignParents",
         "AssignGumReferences", "ApplyDefaultVariables", "ApplyLocalization", "ApplyState", "AfterFullCreation",
-        "ReactToVisualChanged", "ReactToGeneratedVisual", "RegisterRuntimeType",
+        "ReactToVisualChanged", "ReactToGeneratedVisual", "RegisterRuntimeType", GumElementSaveMethodName,
     };
 
     private IDisposable ReserveMemberNames(ElementSave element, CodeGenerationContext context)

@@ -3,6 +3,8 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
 using Shouldly;
+using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 
@@ -110,20 +112,33 @@ public partial class GeneratedFormsConstructionTests
     [Fact]
     public void FullyInCode_Constructor_LaysOutOnceAtTheEnd_WithTheSameResult()
     {
-        Assembly generated = GenerateAndCompile(editProject: AddParityCard);
+        Assembly generated = GenerateAndCompile(editProject: AddParityCard, afterCodegen: WriteThrowingParityCard);
         LoadProjectForFindByName();
-        Type cardType = TypeNamed(generated, "ParityCard");
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
 
         int before = GraphicalUiElement.UpdateLayoutCallCount;
-        GraphicalUiElement fullyInCode = (GraphicalUiElement)Get(Activator.CreateInstance(cardType)!, "Visual")!;
-        int constructionLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        GraphicalUiElement fullyInCode = (GraphicalUiElement)Get(Construct(generated, "ParityCard"), "Visual")!;
+        int fullyInCodeLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
         before = GraphicalUiElement.UpdateLayoutCallCount;
-        fullyInCode.UpdateLayout();
-        int onePass = GraphicalUiElement.UpdateLayoutCallCount - before;
+        GraphicalUiElement byName = BuildByReference(ParityCardName);
+        int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
 
+        fullyInCodeLayouts.ShouldBe(byNameLayouts);
+        DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
+
+        // A build that throws must not leave layout suspended for every later build on the thread.
+        Should.Throw<TargetInvocationException>(() => Construct(generated, "ThrowingParityCard"));
         GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
-        constructionLayouts.ShouldBe(onePass);
-        DescribeTree(fullyInCode).ShouldBe(DescribeTree(BuildByReference(ParityCardName)));
+    }
+
+    // Hand-written code whose defaults throw partway through the generated constructor.
+    private void WriteThrowingParityCard()
+    {
+        string generatedFile = Directory.GetFiles(_generatedDirectory, "ParityCard.Generated.cs", SearchOption.AllDirectories).Single();
+        string namespaceLine = File.ReadAllLines(generatedFile).First(line => line.StartsWith("namespace "));
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(generatedFile)!, "ThrowingParityCard.cs"),
+            namespaceLine.TrimEnd(';', ' ') + ";\n" +
+            "class ThrowingParityCard : ParityCard\n{\n" +
+            "    protected override void ApplyDefaultVariables() => throw new System.InvalidOperationException(\"defaults\");\n}\n");
     }
 }
