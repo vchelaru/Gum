@@ -157,7 +157,10 @@ public class CodeGeneratorDebugOnlyTests : BaseTestClass
         string code = Generate(screen);
 
         code.ShouldContain("#if DEBUG\r\n    public Widget W { get; protected set; }\r\n#endif");
-        code.ShouldContain("#if DEBUG\r\n        W = new MyGame.Components.Widget();\r\n        W.Name = \"W\";\r\n#endif");
+        code.ShouldContain("#if DEBUG\r\n        W = new MyGame.Components.Widget();\r\n" +
+            "        W.Visual.Tag = this.Visual.ElementSave?.GetInstance(\"W\");\r\n" +
+            "        W.Visual.ElementGueContainingThis = this.Visual;\r\n" +
+            "        W.Name = \"W\";\r\n#endif");
         code.ShouldContain("#if DEBUG\r\n        this.AddChild(W);\r\n#endif");
     }
 
