@@ -25,7 +25,6 @@ partial class Component_With_SpacesRuntime : Gum.GueDeriving.ContainerRuntime
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
-                this.Name = elementSave.Name;
                 this.Tag = elementSave;
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);

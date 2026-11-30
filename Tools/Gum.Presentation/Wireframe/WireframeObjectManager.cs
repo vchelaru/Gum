@@ -748,17 +748,6 @@ public partial class WireframeObjectManager : IWireframeObjectManager
 
     public bool IsRepresentation(IPositionedSizedObject ipso) => AllIpsos.Contains(ipso);
 
-    public ElementSave? GetElement(IPositionedSizedObject representation)
-    {
-        if (_selectedState.SelectedElement != null &&
-            _selectedState.SelectedElement.Name == representation.Name)
-        {
-            return _selectedState.SelectedElement;
-        }
-
-        return null;
-    }
-
     public IEnumerable<GraphicalUiElement> GetAllVisibleElements()
     {
         // Return all IPSOs that are visible and valid for selection

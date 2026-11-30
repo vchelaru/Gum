@@ -575,9 +575,8 @@ namespace GumRuntime
         private static GraphicalUiElement BuildElement(ElementSave elementSave,
             ISystemManagers systemManagers, bool addToManagers, string? genericType, bool isOutermostBuild)
         {
+            // No Name: only an instance name names a visual (#8615).
             GraphicalUiElement toReturn = CreateGueForElement(elementSave, genericType: genericType);
-
-            toReturn.Name = elementSave.Name;
 
             if(toReturn.IsFullyCreated == false)
             {

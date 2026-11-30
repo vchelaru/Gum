@@ -4358,7 +4358,6 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"var elementSave = {GumElementSaveMethodName}();");
             stringBuilder.AppendLine(context.Tabs + "if (elementSave != null)");
             stringBuilder.AppendLine(context.Tabs + "{");
-            stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Name = elementSave.Name;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.Tag = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    {rootVisual}.ElementSave = elementSave;");
             stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");

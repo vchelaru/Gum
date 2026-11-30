@@ -297,16 +297,16 @@ public partial class GeneratedFormsConstructionTests
         fullyInCodeIndicator.AbsoluteTop.ShouldBe(byNameIndicator.AbsoluteTop);
     }
 
-    // #8633 (3)
+    // #8633 (3), #8615: only an instance name names a visual, so neither build names a standalone root.
     [Theory]
     [InlineData(OutputLibrary.GumForms)]
     [InlineData(OutputLibrary.MonoGame)]
-    public void FullyInCode_Root_IsNamedForItsElement(OutputLibrary outputLibrary)
+    public void FullyInCode_Root_HasNoNameLikeByName(OutputLibrary outputLibrary)
     {
         (GraphicalUiElement fullyInCode, GraphicalUiElement byName) = BuildParityCardBothWays(outputLibrary);
 
-        byName.Name.ShouldBe(ParityCardName);
-        fullyInCode.Name.ShouldBe(byName.Name);
+        byName.Name.ShouldBeNullOrEmpty();
+        fullyInCode.Name.ShouldBeNullOrEmpty();
     }
 
     // #8633 (4)
