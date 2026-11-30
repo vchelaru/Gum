@@ -279,6 +279,34 @@ public partial class CustomSetPropertyOnRenderable
                         case nameof(ArcRuntime.SweepAngle): arc.SweepAngle = System.Convert.ToSingle(value); return true;
                         case nameof(ArcRuntime.IsEndRounded): arc.IsEndRounded = System.Convert.ToBoolean(value); return true;
                         case nameof(ArcRuntime.DropshadowBlur): arc.DropshadowBlur = System.Convert.ToSingle(value); return true;
+                        // ArcRuntime hides these; reflection found its own members, not the base's.
+                        case nameof(ArcRuntime.Red1): arc.Red1 = System.Convert.ToInt32(value); return true;
+                        case nameof(ArcRuntime.Green1): arc.Green1 = System.Convert.ToInt32(value); return true;
+                        case nameof(ArcRuntime.Blue1): arc.Blue1 = System.Convert.ToInt32(value); return true;
+                        case nameof(ArcRuntime.Alpha1): arc.Alpha1 = System.Convert.ToInt32(value); return true;
+                    }
+                    break;
+                // RectangleRuntime and CircleRuntime hide the color channels with obsolete members that write the
+                // stroke; reflection found those, not the base's fill members. Their Red1..Alpha1 are obsolete as errors and
+                // not in any default state, so they still take the reflection below.
+                case RectangleRuntime rectangle:
+                    switch (propertyName)
+                    {
+                        case nameof(RectangleRuntime.Alpha): rectangle.Alpha = System.Convert.ToInt32(value); return true;
+                        case nameof(RectangleRuntime.Red): rectangle.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(RectangleRuntime.Green): rectangle.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(RectangleRuntime.Blue): rectangle.Blue = System.Convert.ToInt32(value); return true;
+                        case "Alpha1" or "Red1" or "Green1" or "Blue1": return false;
+                    }
+                    break;
+                case CircleRuntime circle:
+                    switch (propertyName)
+                    {
+                        case nameof(CircleRuntime.Alpha): circle.Alpha = System.Convert.ToInt32(value); return true;
+                        case nameof(CircleRuntime.Red): circle.Red = System.Convert.ToInt32(value); return true;
+                        case nameof(CircleRuntime.Green): circle.Green = System.Convert.ToInt32(value); return true;
+                        case nameof(CircleRuntime.Blue): circle.Blue = System.Convert.ToInt32(value); return true;
+                        case "Alpha1" or "Red1" or "Green1" or "Blue1": return false;
                     }
                     break;
                 case LineRuntime line when propertyName == nameof(LineRuntime.IsRounded):
