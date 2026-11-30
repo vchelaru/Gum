@@ -615,7 +615,11 @@ public partial class GraphicalUiElement
         var isWrappingStack = WrapsChildren &&
             (ChildrenLayout == ChildrenLayout.LeftToRightStack || ChildrenLayout == ChildrenLayout.TopToBottomStack);
 
-        if (childrenUpdateDepth > 0 || (isWrappingStack && mContainedObjectAsIpso != null))
+        // Without children the pass below visits nothing and its re-measure check finds no child that could
+        // change it; only a wrapping stack re-measures regardless, so it still runs the pass.
+        var isLeaf = mContainedObjectAsIpso != null && Children.Count == 0 && !isWrappingStack;
+
+        if (!isLeaf && (childrenUpdateDepth > 0 || (isWrappingStack && mContainedObjectAsIpso != null)))
         {
             UpdateChildren(childrenUpdateDepth, ChildType.All, skipIgnoreByParentSize: false, trackChildVisits, alreadyUpdated: fullyUpdatedChildren);
 
