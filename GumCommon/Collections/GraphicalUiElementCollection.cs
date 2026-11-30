@@ -72,9 +72,12 @@ public class GraphicalUiElementCollection : ObservableCollectionNoReset<Graphica
         _innerCollection.CollectionChanged += InnerCollection_CollectionChanged;
 
         // Initialize with existing items
-        foreach (var item in _innerCollection.OfType<GraphicalUiElement>())
+        for (int i = 0; i < innerCollection.Count; i++)
         {
-            base.Items.Add(item);
+            if (innerCollection[i] is GraphicalUiElement item)
+            {
+                base.Items.Add(item);
+            }
         }
     }
 

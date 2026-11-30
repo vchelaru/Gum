@@ -493,10 +493,6 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     public GraphicalUiElement()
         : this(null, null)
     {
-        mIsLayoutSuspended = true;
-        Width = 32;
-        Height = 32;
-        mIsLayoutSuspended = false;
     }
 
     public GraphicalUiElement(IRenderable? containedObject, GraphicalUiElement? whatContainsThis = null)
@@ -506,8 +502,11 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         GumContext.StampIfMultipleLive(this);
 
         mIsLayoutSuspended = true;
-        Width = 32;
-        Height = 32;
+        // The same record the Width and Height setters leave on a suspended element, without their layout calls.
+        mWidth = 32;
+        mHeight = 32;
+        MakeDirty(ParentUpdateType.IfParentWidthHeightDependOnChildren | ParentUpdateType.IfParentStacks |
+            ParentUpdateType.IfParentHasRatioSizedChildren, FullUpdateDepth, xOrY: null);
 #if FULL_DIAGNOSTICS
         if (containedObject is GraphicalUiElement)
         {

@@ -36,6 +36,22 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
     }
 
     [Fact]
+    public void Constructor_ChildrenExcludesTheStroke_AndAddChildGoesAfterIt()
+    {
+        RectangleRuntime sut = new();
+        ContainerRuntime child = new();
+
+        sut.Children.Count.ShouldBe(0);
+        sut.AddChild(child);
+
+        sut.Children.ShouldBe(new[] { child });
+        RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent;
+        fill.Children.Count.ShouldBe(2);
+        fill.Children[0].ShouldBeOfType<RoundedRectangle>().IsFilled.ShouldBeFalse();
+        fill.Children[1].ShouldBe(child);
+    }
+
+    [Fact]
     public void CornerRadius_PushedToBothSlots()
     {
         // Apos.Shapes honors CornerRadius on both fill and stroke draws (rounded fill + rounded

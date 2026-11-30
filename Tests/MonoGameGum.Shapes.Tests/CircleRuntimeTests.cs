@@ -61,6 +61,22 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
     }
 
     [Fact]
+    public void Constructor_ChildrenExcludesTheStroke_AndAddChildGoesAfterIt()
+    {
+        CircleRuntime sut = new();
+        ContainerRuntime child = new();
+
+        sut.Children.Count.ShouldBe(0);
+        sut.AddChild(child);
+
+        sut.Children.ShouldBe(new[] { child });
+        Circle fill = (Circle)sut.RenderableComponent;
+        fill.Children.Count.ShouldBe(2);
+        fill.Children[0].ShouldBeOfType<Circle>().IsFilled.ShouldBeFalse();
+        fill.Children[1].ShouldBe(child);
+    }
+
+    [Fact]
     public void FillAndStroke_DrawSimultaneously_BothColorsRoundTrip()
     {
         CircleRuntime sut = new();
