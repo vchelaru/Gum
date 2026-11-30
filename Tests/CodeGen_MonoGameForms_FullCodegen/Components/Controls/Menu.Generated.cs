@@ -54,6 +54,7 @@ partial class Menu : global::Gum.Forms.Controls.Menu
             var elementSave = GetGumElementSave();
             if (elementSave != null)
             {
+                this.Visual.Name = elementSave.Name;
                 this.Visual.Tag = elementSave;
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
@@ -73,6 +74,11 @@ partial class Menu : global::Gum.Forms.Controls.Menu
 
             ApplyDefaultVariables();
             AssignParents();
+            if (elementSave != null)
+            {
+                var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);
+                if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, this.Visual);
+            }
             this.Visual.AfterFullCreation();
             ReactToGeneratedVisual();
         }
