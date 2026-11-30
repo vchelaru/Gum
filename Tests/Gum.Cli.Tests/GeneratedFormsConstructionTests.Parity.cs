@@ -71,8 +71,8 @@ public partial class GeneratedFormsConstructionTests
 
         fullyInCode.ApplyState("Big");
         byName.ApplyState("Big");
-        byName.GetAbsoluteWidth().ShouldBe(200f);
-        fullyInCode.GetAbsoluteWidth().ShouldBe(byName.GetAbsoluteWidth());
+        byName.AbsoluteWidth.ShouldBe(200f);
+        fullyInCode.AbsoluteWidth.ShouldBe(byName.AbsoluteWidth);
     }
 
     // #8629
