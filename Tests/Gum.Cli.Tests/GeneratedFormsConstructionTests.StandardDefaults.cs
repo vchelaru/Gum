@@ -201,10 +201,32 @@ public partial class GeneratedFormsConstructionTests
         var differences = new List<string>();
         foreach ((string label, GraphicalUiElement expectedVisual, GraphicalUiElement actualVisual) in pairs)
         {
-            differences.AddRange(FindSnapshotDifferences(label, SnapshotValues(expectedVisual), SnapshotValues(actualVisual),
+            differences.AddRange(FindSnapshotDifferences(label, SnapshotValues(expectedVisual),
+                WithoutRuntimeMembersByNameLacks(SnapshotValues(actualVisual), expectedVisual, actualVisual, generated),
                 expectedVisual.Categories.Keys));
         }
         return differences;
+    }
+
+    // A by-name screen root is a plain GraphicalUiElement, while a generated Gum Forms root must be an InteractiveGue,
+    // so the generated side has runtime members the by-name type lacks. Those have nothing to compare against; a member
+    // only the by-name side has, or one the generated code declares, is still compared.
+    private static Dictionary<string, string> WithoutRuntimeMembersByNameLacks(Dictionary<string, string> actual,
+        GraphicalUiElement expectedVisual, GraphicalUiElement actualVisual, Assembly generated)
+    {
+        static PropertyInfo? Member(object? target, string name) =>
+            target?.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        return actual.Where(pair =>
+        {
+            bool isRenderable = pair.Key.StartsWith("R.");
+            string name = isRenderable ? pair.Key.Substring(2) : pair.Key;
+            object? expectedTarget = isRenderable ? expectedVisual.RenderableComponent : expectedVisual;
+            object? actualTarget = isRenderable ? actualVisual.RenderableComponent : actualVisual;
+            PropertyInfo? actualMember = Member(actualTarget, name);
+            bool generatedOnlyRuntimeMember = !name.Contains('.') && Member(expectedTarget, name) == null &&
+                actualMember != null && actualMember.DeclaringType!.Assembly != generated;
+            return !generatedOnlyRuntimeMember;
+        }).ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 
     private static IEnumerable<string> FindSnapshotDifferences(string label, Dictionary<string, string> expected,
