@@ -355,6 +355,8 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
 
         this.Radio.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Circle2;
         this.Radio.Visual.SetProperty("IconColor", "White");
+        this.Radio.Visual.ExposeChildrenEvents = false;
+        this.Radio.Visual.HasEvents = false;
         this.Radio.Visual.Height = 0f;
         this.Radio.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Radio.Visual.Width = 0f;

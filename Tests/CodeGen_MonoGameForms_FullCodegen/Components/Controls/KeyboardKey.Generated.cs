@@ -139,7 +139,7 @@ partial class KeyboardKey : global::Gum.Forms.Controls.Button
             {
                 ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
             }
-             
+            this.Visual.ExposeChildrenEvents = false;
             this.Visual.Height = 20f;
              
              

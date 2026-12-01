@@ -444,6 +444,8 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
 
         this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
         this.Check.Visual.SetProperty("IconColor", "White");
+        this.Check.Visual.ExposeChildrenEvents = false;
+        this.Check.Visual.HasEvents = false;
         this.Check.Visual.Height = 0f;
         this.Check.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Check.Visual.Width = 0f;
