@@ -282,4 +282,30 @@ public class SliderTests : BaseTestClass
         // Binds to ThumbRangeBase's virtual, the same call ThumbRangeBase's track-repeat path makes.
         public void ApplyThroughRangeBase(double value) => ApplyValueConsideringSnapping(value);
     }
+
+    [Fact]
+    public void CreatedWhileLayoutSuspended_PlacesThumbAtTrackEndForMaximumValue()
+    {
+        Slider slider;
+        ContainerRuntime parent = new();
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            slider = new Slider();
+            slider.Minimum = 0;
+            slider.Maximum = 100;
+            slider.Value = 100;
+            parent.AddChild(slider);
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
+        parent.UpdateLayout();
+
+        GraphicalUiElement track = slider.Track!;
+        GraphicalUiElement thumb = ((SliderVisual)slider.Visual).ThumbInstance!;
+        track.AbsoluteWidth.ShouldBeGreaterThan(0);
+        thumb.AbsoluteX.ShouldBe(track.AbsoluteLeft + track.AbsoluteWidth, 0.01f);
+    }
 }
