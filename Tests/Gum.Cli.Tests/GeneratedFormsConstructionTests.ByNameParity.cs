@@ -122,17 +122,19 @@ public partial class GeneratedFormsConstructionTests
                 cases.AddRange(element.Categories.SelectMany(category => category.States.Select(state => ((string?)category.Name, (string?)state.Name))));
                 foreach ((string? category, string? state) in cases)
                 {
-                    differences.AddRange(CompareElementWithByName(generated, outputLibrary, element, category, state));
+                    differences.AddRange(CompareElementWithByName(generated, outputLibrary, element,
+                        state == null ? Array.Empty<(string, string)>() : new[] { (category!, state) }));
                 }
             }
         });
         return differences;
     }
 
+    // Compares the element after applying the category states in order, starting from its default state.
     private static List<string> CompareElementWithByName(Assembly generated, OutputLibrary outputLibrary, ElementSave element,
-        string? category, string? state)
+        params (string Category, string State)[] states)
     {
-        string label = element.Name + (state == null ? "" : $"[{category}.{state}]");
+        string label = element.Name + string.Concat(states.Select(item => $"[{item.Category}.{item.State}]"));
         string typeName = element.Name.Substring(element.Name.LastIndexOf('/') + 1) + (outputLibrary == OutputLibrary.GumForms ? "" : "Runtime");
         List<Type> matches = generated.GetTypes().Where(item => item.Name == typeName && !item.IsNested).ToList();
         if (matches.Count != 1)
@@ -148,16 +150,16 @@ public partial class GeneratedFormsConstructionTests
             object generatedObject = constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
             fullyInCode = RootVisual(generatedObject);
             byName = BuildByNameWithoutGeneratedClasses(generated, element.Name);
-            if (state != null)
+            foreach ((string category, string state) in states)
             {
                 // The generated side goes through the generated state property, so its emitted switch is what runs;
                 // GraphicalUiElement.ApplyState would apply the loaded StateSave and test nothing generated.
-                string? missing = SetGeneratedState(generatedObject, category!, state);
+                string? missing = SetGeneratedState(generatedObject, category, state);
                 if (missing != null)
                 {
                     return new List<string> { $"{label}: {missing}" };
                 }
-                byName.ApplyState(category!, state);
+                byName.ApplyState(category, state);
             }
         }
         catch (Exception exception)
