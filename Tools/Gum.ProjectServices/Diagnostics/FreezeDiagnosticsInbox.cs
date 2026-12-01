@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -5,19 +6,25 @@ using System.Linq;
 namespace Gum.Diagnostics;
 
 /// <inheritdoc cref="IFreezeDiagnosticsInbox"/>
+/// <remarks>
+/// Each running instance holds its own sentinel file open with no sharing for its whole lifetime.
+/// The OS releases that handle when the process dies, so a sentinel that can be opened exclusively
+/// belongs to an instance that ended without <see cref="EndSessionCleanly"/>; one that cannot be
+/// opened belongs to an instance that is still running. The plain <c>session-running</c> file older
+/// versions wrote matches the same prefix and is judged the same way.
+/// </remarks>
 public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
 {
-    private const string SentinelFileName = "session-running";
+    private const string SentinelPrefix = "session-running";
     private const string SuppressFileName = "do-not-prompt";
     private const string ReportedFolderName = "Reported";
 
-    private readonly string _sentinelPath;
     private readonly string _suppressPath;
+    private FileStream? _sentinel;
 
     public FreezeDiagnosticsInbox(string directory)
     {
         DirectoryPath = directory;
-        _sentinelPath = Path.Combine(directory, SentinelFileName);
         _suppressPath = Path.Combine(directory, SuppressFileName);
     }
 
@@ -33,17 +40,70 @@ public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
     /// <inheritdoc/>
     public bool BeginSession()
     {
-        bool wasDirty = File.Exists(_sentinelPath);
+        bool wasDirty = false;
+        if (Directory.Exists(DirectoryPath))
+        {
+            foreach (string sentinel in Directory.GetFiles(DirectoryPath, SentinelPrefix + "*"))
+            {
+                if (TryDeleteAbandonedSentinel(sentinel))
+                {
+                    wasDirty = true;
+                }
+            }
+        }
+
+        ReleaseSessionLock();
+        string ownSentinel = Path.Combine(DirectoryPath, SentinelPrefix + "-" + Guid.NewGuid().ToString("N"));
         BestEffortFile.TryRun(() =>
         {
             Directory.CreateDirectory(DirectoryPath);
-            File.WriteAllText(_sentinelPath, "");
+            _sentinel = new FileStream(ownSentinel, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
         });
         return wasDirty;
     }
 
     /// <inheritdoc/>
-    public void EndSessionCleanly() => BestEffortFile.TryRun(() => File.Delete(_sentinelPath));
+    public void EndSessionCleanly()
+    {
+        if (_sentinel == null)
+        {
+            return;
+        }
+
+        string path = _sentinel.Name;
+        ReleaseSessionLock();
+        BestEffortFile.TryRun(() => File.Delete(path));
+    }
+
+    /// <summary>
+    /// Closes this instance's sentinel without deleting it, which is what the OS does when the
+    /// process dies. Tests use it to stand in for a crashed instance.
+    /// </summary>
+    internal void ReleaseSessionLock()
+    {
+        _sentinel?.Dispose();
+        _sentinel = null;
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="sentinel"/> and returns true when no running instance holds it.
+    /// </summary>
+    private static bool TryDeleteAbandonedSentinel(string sentinel)
+    {
+        try
+        {
+            using (new FileStream(sentinel, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+
+            File.Delete(sentinel);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<string> GetUnreportedFiles()
@@ -54,7 +114,7 @@ public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
         }
 
         return Directory.GetFiles(DirectoryPath)
-            .Where(file => file != _sentinelPath && file != _suppressPath)
+            .Where(file => file != _suppressPath && !Path.GetFileName(file).StartsWith(SentinelPrefix, StringComparison.Ordinal))
             .ToList();
     }
 
