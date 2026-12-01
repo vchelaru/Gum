@@ -107,9 +107,6 @@ namespace Gum.Wireframe
             mXLine1.Name = "Resize Handle X Line 1";
             mXLine2.Name = "Resize Handle X Line 2";
 
-            ShapeManager.Self.Add(mXLine1, layer);
-            ShapeManager.Self.Add(mXLine2, layer);
-
             mXOriginLine = new Line();
             mXOriginLine.Name = "Origin X Line";
             mXOriginLine.Color = Color.Red;
@@ -132,6 +129,10 @@ namespace Gum.Wireframe
             mLeftConnectorLine.IsDotted = true;
             ShapeManager.Self.Add(mLeftConnectorLine, layer);
 
+            // Added last so the X draws in front of the offset lines that meet at its center;
+            // the layer draws equal-Z renderables in the order they were added.
+            ShapeManager.Self.Add(mXLine1, layer);
+            ShapeManager.Self.Add(mXLine2, layer);
         }
 
         public void Destroy()

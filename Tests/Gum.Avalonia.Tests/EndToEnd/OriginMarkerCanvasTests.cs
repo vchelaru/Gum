@@ -141,6 +141,8 @@ public class OriginMarkerCanvasTests
                 crossingRows.Count.ShouldBe(1, where);
                 greenColumns.ShouldContain(crossingColumn, where);
                 redRows.ShouldContain(crossingRows[0], where);
+                // The X draws in front of the offset lines, so its crossing shows its own color.
+                IsLit(crossingColumn, crossingRows[0]).ShouldBeTrue($"the crossing pixel is {pixels[crossingColumn, crossingRows[0]]}; " + where);
             }
             finally
             {
