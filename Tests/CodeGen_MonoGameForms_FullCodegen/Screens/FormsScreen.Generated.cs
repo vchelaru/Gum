@@ -30,6 +30,7 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            visual.HasEvents = false;
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(FormsScreen)] = template;
@@ -119,6 +120,7 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
         this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Visual.Height = 0f;
         this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        this.Visual.HasEvents = false;
         this.TextBoxInstance.MaxLettersToShow = 44;
         this.TextBoxInstance.MaxNumberOfLines = 2;
         this.TextBoxInstance.PlaceholderText = @"Placeholder";

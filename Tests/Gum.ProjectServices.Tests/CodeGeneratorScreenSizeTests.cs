@@ -127,4 +127,57 @@ public class CodeGeneratorScreenSizeTests : BaseTestClass
             ObjectFinder.Self.GumProjectSave = null;
         }
     }
+
+    // #8682: a screen holds its children and must not claim the cursor over its empty area, so the Forms
+    // template that builds the screen's visual (either instantiation type) turns HasEvents off with its sizing.
+    [Theory]
+    [InlineData(ObjectInstantiationType.FullyInCode)]
+    [InlineData(ObjectInstantiationType.FindByName)]
+    public void GumForms_Screen_TemplateTurnsOffHasEvents(ObjectInstantiationType instantiationType)
+    {
+        string code = GenerateScreen(OutputLibrary.GumForms, instantiationType);
+
+        code.ShouldContain(" visual.HasEvents = false;", Case.Sensitive);
+    }
+
+    [Fact]
+    public void FullyInCode_GumForms_Screen_DefaultVariablesTurnOffHasEvents()
+    {
+        string code = GenerateScreen(OutputLibrary.GumForms, ObjectInstantiationType.FullyInCode);
+
+        code.ShouldContain("this.Visual.HasEvents = false;", Case.Sensitive);
+    }
+
+    [Fact]
+    public void FullyInCode_MonoGame_Screen_DoesNotSetHasEvents()
+    {
+        // The legacy screen derives from GraphicalUiElement, which has no HasEvents and never claims the cursor.
+        string code = GenerateScreen(OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode);
+
+        code.ShouldNotContain("HasEvents");
+    }
+
+    private string GenerateScreen(OutputLibrary outputLibrary, ObjectInstantiationType instantiationType)
+    {
+        GumProjectSave project = Project;
+        ScreenSave screen = CreateScreenWithNoSize(project);
+
+        ObjectFinder.Self.GumProjectSave = project;
+        try
+        {
+            return CreateCodeGenerator().GetGeneratedCodeForElement(
+                screen,
+                elementSettings: null!,
+                new CodeOutputProjectSettings
+                {
+                    OutputLibrary = outputLibrary,
+                    ObjectInstantiationType = instantiationType,
+                    RootNamespace = "MyGame",
+                });
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = null;
+        }
+    }
 }

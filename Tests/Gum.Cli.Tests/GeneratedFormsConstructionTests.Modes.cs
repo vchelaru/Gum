@@ -140,4 +140,27 @@ public partial class GeneratedFormsConstructionTests
         DescribeTree(visual).ShouldBe(before, "wrapping the tree should not change it");
         ShouldHandleClicksAndBindingContext(screen, generated);
     }
+
+    // #8682: a generated screen does not claim the cursor over its empty area; its children still get events.
+    [Theory]
+    [InlineData(ObjectInstantiationType.FullyInCode)]
+    [InlineData(ObjectInstantiationType.FindByName)]
+    public void GeneratedScreen_VisualHasEventsFalse_AndExposesChildrenEvents(ObjectInstantiationType instantiationType)
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.GumForms, instantiationType, editProject: AddHomeScreen);
+        object visual;
+        if (instantiationType == ObjectInstantiationType.FullyInCode)
+        {
+            visual = Get(Construct(generated, "HomeScreen"), "Visual")!;
+        }
+        else
+        {
+            System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+            LoadProjectForFindByName();
+            visual = BuildByReference(HomeScreenName);
+        }
+
+        Get(visual, "HasEvents").ShouldBe(false);
+        Get(visual, "ExposeChildrenEvents").ShouldBe(true);
+    }
 }
