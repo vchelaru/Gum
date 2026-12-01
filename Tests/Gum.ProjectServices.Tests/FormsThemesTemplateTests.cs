@@ -305,6 +305,29 @@ public class FormsThemesTemplateTests
             .ShouldAllBe(grows => grows, $"{templateFolder} sizes: {string.Join(", ", growingSizes)}");
     }
 
+    // Label offers one TextCategory state per text style, each reading its font from the matching Styles
+    // rung, so the tool offers the same states as the code-only LabelVisual (#8683).
+    [Theory]
+    [MemberData(nameof(TemplateFolders))]
+    public void Label_ShouldHaveATextCategoryStatePerTextStyle(string templateFolder)
+    {
+        string[] ladder = { "Tiny", "Small", "Normal", "Emphasis", "Strong", "H3", "H2", "H1", "Title" };
+        StandardElementsManager.Self.Initialize();
+        GumProjectSave project = LoadTemplate(templateFolder);
+        string prefix = GetPrefix(templateFolder);
+        ComponentSave label = project.Components.Single(c => c.Name == InFolder(prefix, "Controls/") + "Label");
+
+        StateSaveCategory? textCategory = label.Categories.SingleOrDefault(c => c.Name == "TextCategory");
+        textCategory.ShouldNotBeNull($"{templateFolder} Label has no TextCategory");
+        textCategory.States.Select(s => s.Name).ShouldBe(ladder);
+
+        foreach (StateSave state in textCategory.States)
+        {
+            IEnumerable<string> references = ((System.Collections.IList)state.GetValue("VariableReferences")!).Cast<string>();
+            references.ShouldContain($"FontSize = Components/{prefix}Styles.{state.Name}.FontSize", $"{templateFolder} {state.Name}");
+        }
+    }
+
     private static GumProjectSave LoadTemplate(string templateFolder) =>
         new ProjectLoader().Load(Path.Combine(GetTemplateDir(templateFolder), "GumProject.gumx")).Project!;
 

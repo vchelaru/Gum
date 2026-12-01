@@ -1,4 +1,5 @@
 #pragma warning disable CS0618, GUM001 // Default visuals intentionally use deprecated MonoGameGum.GueDeriving shim types for backward compatibility until V1/V2/V3 visuals are retired. See issue #2715.
+using Gum.DataTypes.Variables;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
 
@@ -25,8 +26,49 @@ namespace Gum.Forms.DefaultVisuals.V3;
 /// </summary>
 public class LabelVisual : TextRuntime
 {
+    /// <summary>
+    /// One state per text style in <see cref="Styling.ActiveStyle"/>'s Text ladder, copied when the visual is created.
+    /// </summary>
+    public class TextCategoryStates
+    {
+        public StateSave Tiny { get; set; } = new StateSave() { Name = "Tiny" };
+        public StateSave Small { get; set; } = new StateSave() { Name = "Small" };
+        public StateSave Normal { get; set; } = new StateSave() { Name = "Normal" };
+        public StateSave Emphasis { get; set; } = new StateSave() { Name = "Emphasis" };
+        public StateSave Strong { get; set; } = new StateSave() { Name = "Strong" };
+        public StateSave H3 { get; set; } = new StateSave() { Name = "H3" };
+        public StateSave H2 { get; set; } = new StateSave() { Name = "H2" };
+        public StateSave H1 { get; set; } = new StateSave() { Name = "H1" };
+        public StateSave Title { get; set; } = new StateSave() { Name = "Title" };
+    }
+
+    /// <summary>
+    /// The text style states, matching the TextCategory on the tool's Label component.
+    /// Apply one with ApplyState or by setting the "TextCategoryState" property to its name.
+    /// </summary>
+    public new TextCategoryStates States;
+
+    /// <summary>
+    /// The category holding <see cref="States"/>, named TextCategory like the tool's Label component.
+    /// </summary>
+    public StateSaveCategory TextCategory { get; private set; }
+
     public LabelVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true) : base(fullInstantiation)
     {
+        States = new TextCategoryStates();
+        var styles = Styling.ActiveStyle.Text;
+        TextCategory = new StateSaveCategory { Name = "TextCategory" };
+        AddTextStyleState(States.Tiny, styles.Tiny);
+        AddTextStyleState(States.Small, styles.Small);
+        AddTextStyleState(States.Normal, styles.Normal);
+        AddTextStyleState(States.Emphasis, styles.Emphasis);
+        AddTextStyleState(States.Strong, styles.Strong);
+        AddTextStyleState(States.H3, styles.H3);
+        AddTextStyleState(States.H2, styles.H2);
+        AddTextStyleState(States.H1, styles.H1);
+        AddTextStyleState(States.Title, styles.Title);
+        this.AddCategory(TextCategory);
+
         if (fullInstantiation)
         {
             this.SuspendLayout();
@@ -53,4 +95,10 @@ public class LabelVisual : TextRuntime
     /// Returns the strongly-typed Label Forms control backing this visual.
     /// </summary>
     public Label FormsControl => (Label)FormsControlAsObject!;
+
+    private void AddTextStyleState(StateSave state, StateSave textStyle)
+    {
+        state.Variables.AddRange(textStyle.Clone().Variables);
+        TextCategory.States.Add(state);
+    }
 }
