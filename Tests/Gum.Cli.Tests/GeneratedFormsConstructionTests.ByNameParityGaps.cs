@@ -78,4 +78,25 @@ public partial class GeneratedFormsConstructionTests
 
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
+
+    // A component derived from the Label template has a Text root, whose Text-only members (color channels, font)
+    // exist on TextRuntime and not on the InteractiveGue that Visual is typed as.
+    [Fact]
+    public void FullyInCode_LabelDerivedRootTextMembers_CompileAndMatchByName()
+    {
+        List<string> differences = CompareElementsWithByName(OutputLibrary.GumForms, project =>
+        {
+            ComponentSave label = AddComponent(project, "Gaps/TintedLabel", "Controls/Label", ("Extra", "Container"));
+            SetValue(label, "Red", "int", 40);
+            SetValue(label, "FontSize", "int", 30);
+            StateSaveCategory category = new StateSaveCategory { Name = "Tint" };
+            StateSave reddish = new StateSave { Name = "Reddish", ParentContainer = label };
+            reddish.Variables.Add(new VariableSave { Name = "Red", Type = "int", Value = 10, SetsValue = true });
+            reddish.Variables.Add(new VariableSave { Name = "FontSize", Type = "int", Value = 20, SetsValue = true });
+            category.States.Add(reddish);
+            label.Categories.Add(category);
+        }, element => element.Name == "Gaps/TintedLabel");
+
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
 }
