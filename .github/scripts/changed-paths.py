@@ -28,7 +28,15 @@ ATTEMPTS = 5
 RETRY_DELAY_SECONDS = 20
 
 
+UNSUPPORTED_GLOB_CHARACTERS = set("{}[]()!+@")
+
+
 def glob_to_regex(glob):
+    # Only *, ** and ? are translated; braces, classes and extglobs would silently never match.
+    unsupported = UNSUPPORTED_GLOB_CHARACTERS.intersection(glob)
+    if unsupported:
+        sys.exit(f"Unsupported glob syntax {''.join(sorted(unsupported))} in '{glob}'; "
+                 "only *, ** and ? (and a leading !) are supported.")
     i, out = 0, ""
     while i < len(glob):
         if glob.startswith("**/", i):

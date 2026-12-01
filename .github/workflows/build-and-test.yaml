@@ -60,7 +60,7 @@ jobs:
     steps:
       - name: Check out the path-filter script
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout: .github/scripts
 
