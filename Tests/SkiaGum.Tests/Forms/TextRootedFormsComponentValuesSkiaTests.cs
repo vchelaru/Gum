@@ -16,8 +16,8 @@ using Text = SkiaGum.Text;
 namespace SkiaGum.Tests.Forms;
 
 /// <summary>
-/// A Text component with a non-Label Forms behavior builds as a DefaultFromFile*Runtime (not a TextRuntime)
-/// holding a Text renderable. Text values other than font values still reach that renderable on Skia.
+/// A Text component with a non-Label Forms behavior builds as a DefaultFromFileTextRuntime (a TextRuntime)
+/// holding a Text renderable, so its Text values reach that renderable on Skia.
 /// </summary>
 public class TextRootedFormsComponentValuesSkiaTests : BaseTestClass
 {
@@ -45,7 +45,7 @@ public class TextRootedFormsComponentValuesSkiaTests : BaseTestClass
     {
         GraphicalUiElement visual = Build(defaultValues: [Authored(variable, type, value)], categoryValues: []);
 
-        visual.ShouldNotBeAssignableTo<Gum.GueDeriving.TextRuntime>();
+        visual.ShouldBeAssignableTo<Gum.GueDeriving.TextRuntime>();
         ReadBack(visual, variable).ShouldBe(expected);
     }
 
@@ -91,6 +91,8 @@ public class TextRootedFormsComponentValuesSkiaTests : BaseTestClass
     private static GraphicalUiElement Build(VariableSave[] defaultValues, VariableSave[] categoryValues)
     {
         string gumx = Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx");
+        // The template's Text standard names a .ttf the test output does not hold; the root is a TextRuntime, so it loads it.
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
         GumProjectSave project = GumProjectSave.Load(gumx, out _)!;
         ComponentSave component = new ComponentSave { Name = "TextButton", BaseType = "Text" };
         component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = StandardFormsBehaviorNames.ButtonBehaviorName });

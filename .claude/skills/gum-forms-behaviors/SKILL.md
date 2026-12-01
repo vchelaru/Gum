@@ -28,6 +28,8 @@ At project load time, call order is:
 
 The `DefaultFromFileXxxRuntime` classes exist solely to bridge the file-loading path into the Forms object model. They are distinct from the `DefaultVisuals` classes (which serve the code-only construction path).
 
+The root standard overrides the table below, in one place (`FormsUtilities.RegisterFromFileRuntime`): a component whose root standard (whole base chain) is Text builds as `DefaultFromFileTextRuntime<TControl>` (a `TextRuntime`, so font values have a home), and a non-Container root whose table runtime derives `ContainerRuntime` (Panel, StackPanel) builds as `DefaultFromFileRuntime<TControl>` (an `InteractiveGue`, so the standard keeps its renderable). A new behavior goes through `RegisterFromFileRuntime<TControl>`, never a direct `RegisterGueInstantiationType`.
+
 ## Behavior → Forms Control Mapping
 
 `StandardFormsBehaviorNames` constants → `DefaultFromFile` runtime registered:
@@ -42,7 +44,7 @@ The `DefaultFromFileXxxRuntime` classes exist solely to bridge the file-loading 
 | `ComboBoxBehaviorName` | `DefaultFromFileComboBoxRuntime` |
 | `ListBoxBehaviorName` | `DefaultFromFileListBoxRuntime` |
 | `TextBoxBehaviorName` | `DefaultFromFileTextBoxRuntime` |
-| `LabelBehaviorName` | `DefaultFromFileLabelRuntime` / `DefaultFromFileLabelTextRuntime` |
+| `LabelBehaviorName` | `DefaultFromFileLabelRuntime` |
 | `ItemsControlBehaviorName` | `DefaultFromFileItemsControlRuntime` |
 | `ProgressBarBehaviorName` | `DefaultFromFileProgressBarRuntime` |
 | `RadioButtonBehaviorName` | `DefaultFromFileRadioButtonRuntime` |

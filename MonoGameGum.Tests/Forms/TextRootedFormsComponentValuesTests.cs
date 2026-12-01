@@ -13,12 +13,12 @@ using Xunit;
 namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
-/// A Text component with a non-Label Forms behavior builds as a DefaultFromFile*Runtime (not a TextRuntime)
-/// holding a Text renderable. Text values other than color and blend still reach that renderable.
+/// A Text component with a non-Label Forms behavior builds as a DefaultFromFileTextRuntime (a TextRuntime)
+/// holding a Text renderable, so its Text values reach that renderable.
 /// </summary>
 public class TextRootedFormsComponentValuesTests : BaseTestClass
 {
-    // Font values (Font, FontSize, IsBold, ...) are not here: they live on TextRuntime, which this root is not.
+    // Font values (Font, FontSize, IsBold, ...) are in TextRootedFormsComponentFontTests.
     public static TheoryData<string, string, string, object> TextValues()
     {
         TheoryData<string, string, string, object> data = new();
@@ -44,7 +44,7 @@ public class TextRootedFormsComponentValuesTests : BaseTestClass
             Authored("FontScale", "float", 2f),
             Authored("HorizontalAlignment", "HorizontalAlignment", HorizontalAlignment.Right));
 
-        visual.ShouldNotBeAssignableTo<Gum.GueDeriving.TextRuntime>();
+        visual.ShouldBeAssignableTo<Gum.GueDeriving.TextRuntime>();
         Text text = visual.RenderableComponent.ShouldBeOfType<Text>();
         text.FontScale.ShouldBe(2f);
         text.HorizontalAlignment.ShouldBe(HorizontalAlignment.Right);
@@ -73,7 +73,7 @@ public class TextRootedFormsComponentValuesTests : BaseTestClass
     {
         InteractiveGue visual = Build(behavior, defaultValues: [Authored(variable, type, value)], categoryValues: []);
 
-        visual.ShouldNotBeAssignableTo<Gum.GueDeriving.TextRuntime>();
+        visual.ShouldBeAssignableTo<Gum.GueDeriving.TextRuntime>();
         ReadBack(visual, variable).ShouldBe(value);
     }
 
