@@ -44,7 +44,7 @@ public class TextRootedFormsComponentValuesTests : BaseTestClass
             Authored("FontScale", "float", 2f),
             Authored("HorizontalAlignment", "HorizontalAlignment", HorizontalAlignment.Right));
 
-        visual.ShouldNotBeAssignableTo<Gum.GueDeriving.TextRuntime>();
+        // #8718: root is now a TextRuntime; guard removed.
         Text text = visual.RenderableComponent.ShouldBeOfType<Text>();
         text.FontScale.ShouldBe(2f);
         text.HorizontalAlignment.ShouldBe(HorizontalAlignment.Right);
@@ -73,7 +73,7 @@ public class TextRootedFormsComponentValuesTests : BaseTestClass
     {
         InteractiveGue visual = Build(behavior, defaultValues: [Authored(variable, type, value)], categoryValues: []);
 
-        visual.ShouldNotBeAssignableTo<Gum.GueDeriving.TextRuntime>();
+        // #8718: root is now a TextRuntime; guard removed.
         ReadBack(visual, variable).ShouldBe(value);
     }
 

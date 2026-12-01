@@ -661,6 +661,18 @@ public class FormsUtilities
         public FromFileTooltipTemplate(Func<object?, bool, GraphicalUiElement> creationFunc) : base(creationFunc) { }
     }
 
+    // A Text-rooted Forms component builds as a TextRuntime so its Text values (font, ...) apply (#8718).
+    private static void RegisterFromFileRuntime<
+        [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)] TControl>(
+        ComponentSave component,
+        bool isTextRoot,
+        [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)] Type nonTextRuntime)
+        where TControl : FrameworkElement
+    {
+        Type runtime = isTextRoot ? typeof(DefaultFromFileTextRuntime<TControl>) : nonTextRuntime;
+        ElementSaveExtensions.RegisterGueInstantiationType(component.Name, runtime, overwriteIfAlreadyExists: false);
+    }
+
     public static void RegisterFromFileFormRuntimeDefaults()
     {
         GraphicalUiElement.ReapplyChangedFormsPropertiesAction = (formsObject, visual, oldElement) =>
@@ -715,17 +727,14 @@ public class FormsUtilities
         {
             var categoryNames = component.Categories.Select(item => item.Name).ToList();
             var behaviorNames = component.Behaviors.Select(item => item.BehaviorName).ToList();
+            bool isTextRoot = ObjectFinder.Self.GetRootStandardElementSave(component)?.Name == "Text";
             if (behaviorNames.Contains(StandardFormsBehaviorNames.ButtonBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileButtonRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Button>(component, isTextRoot, typeof(DefaultFromFileButtonRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.CheckBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileCheckBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<CheckBox>(component, isTextRoot, typeof(DefaultFromFileCheckBoxRuntime));
             }
             else if (categoryNames.Contains("ComboBoxCategory") || behaviorNames.Contains(StandardFormsBehaviorNames.ComboBoxBehaviorName))
             {
