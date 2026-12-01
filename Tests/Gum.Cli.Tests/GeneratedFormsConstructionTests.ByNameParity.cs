@@ -145,19 +145,25 @@ public partial class GeneratedFormsConstructionTests
         try
         {
             ConstructorInfo constructor = matches[0].GetConstructors().First(item => item.GetParameters().All(parameter => parameter.IsOptional));
-            fullyInCode = RootVisual(constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray()));
+            object generatedObject = constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
+            fullyInCode = RootVisual(generatedObject);
             byName = BuildByNameWithoutGeneratedClasses(generated, element.Name);
+            if (state != null)
+            {
+                // The generated side goes through the generated state property, so its emitted switch is what runs;
+                // GraphicalUiElement.ApplyState would apply the loaded StateSave and test nothing generated.
+                string? missing = SetGeneratedState(generatedObject, category!, state);
+                if (missing != null)
+                {
+                    return new List<string> { $"{label}: {missing}" };
+                }
+                byName.ApplyState(category!, state);
+            }
         }
         catch (Exception exception)
         {
             Exception inner = exception is TargetInvocationException { InnerException: not null } ? exception.InnerException! : exception;
             return new List<string> { $"{label}: build throws {inner.GetType().Name} {inner.Message}" };
-        }
-
-        if (state != null)
-        {
-            fullyInCode.ApplyState(category!, state);
-            byName.ApplyState(category!, state);
         }
         fullyInCode.UpdateLayout();
         byName.UpdateLayout();
@@ -165,6 +171,31 @@ public partial class GeneratedFormsConstructionTests
         List<string> differences = new List<string>();
         CompareTrees(label, byName, fullyInCode, differences, isRoot: true);
         return differences;
+    }
+
+    // Sets the generated <Category>State property, declared on the Gum Forms class or the legacy runtime, to the
+    // state. Returns why it could not, or null.
+    private static string? SetGeneratedState(object generatedObject, string category, string state)
+    {
+        string propertyName = category + "State";
+        PropertyInfo? property = null;
+        for (Type? type = generatedObject.GetType(); type != null && property == null; type = type.BaseType)
+        {
+            property = type.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        }
+        // The property is typed Category? (null until a state is set).
+        Type? enumType = property == null ? null : Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        if (property == null || !property.CanWrite || enumType?.IsEnum != true)
+        {
+            return $"no generated settable enum property {propertyName}";
+        }
+        string? member = Enum.GetNames(enumType).FirstOrDefault(item => item == state || item == state.Replace(" ", "_"));
+        if (member == null)
+        {
+            return $"{enumType.Name} has no member for state {state}";
+        }
+        property.SetValue(generatedObject, Enum.Parse(enumType, member));
+        return null;
     }
 
     private static void CompareTrees(string label, GraphicalUiElement expected, GraphicalUiElement actual, List<string> differences, bool isRoot)

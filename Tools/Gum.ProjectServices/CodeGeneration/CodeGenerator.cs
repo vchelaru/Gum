@@ -5706,6 +5706,19 @@ public class CodeGenerator
         string.IsNullOrEmpty(variable.SourceObject) &&
         variable.IsState(element, out _, out StateSaveCategory? category) && category != null;
 
+    // A root variable the element declares rather than its standard: a pick of one of its category states, or an
+    // exposed or custom variable of it or a base component. In Gum Forms these live on the generated class.
+    private static bool IsRootVariableDeclaredByElement(VariableSave variable, ElementSave element) =>
+        string.IsNullOrEmpty(variable.SourceObject) &&
+        (IsRootCategoryState(variable, element) || IsDeclaredByComponent(element, variable.Name));
+
+    // True when the element or a base component exposes a variable under this name or declares it as custom.
+    private static bool IsDeclaredByComponent(ElementSave? element, string name) =>
+        element != null && new[] { element }.Concat(ObjectFinder.Self.GetBaseElements(element))
+            .Where(item => item is not StandardElementSave)
+            .Any(item => item.DefaultState?.Variables.Any(variable =>
+                variable.ExposedAsName == name || (variable.IsCustomVariable && variable.Name == name)) == true);
+
     /// <summary>
     /// True when the element's root values are assigned in ApplyDefaultVariables, after its instances exist,
     /// instead of in the constructor before them. A category state the default picks can set instance values, so
@@ -5879,9 +5892,9 @@ public class CodeGenerator
                 var leftSideCast = GetVisualCast(variable, container, context);
 
                 if (context.Instance == null && context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms &&
-                    IsRootCategoryState(variable, container))
+                    IsRootVariableDeclaredByElement(variable, container))
                 {
-                    // The category's property is on the generated Forms class, not its Visual.
+                    // The property is on the generated Forms class, not its Visual.
                     return $"this.{variableName} = {VariableValueToGumCodeValue(variable, context)};";
                 }
                 else if (forceSetDirectlyOnInstance)
@@ -5951,18 +5964,10 @@ public class CodeGenerator
 
         if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms && context.Instance != null)
         {
-            // if the variable is an exposed variable on the instance, then we don't want to do a .Visual., because the
-            // exposed variable lives on the main generated object.
+            // An exposed or custom variable of the instance's type, or of a base of it, lives on the generated class,
+            // not on its Visual.
             instanceElement = ObjectFinder.Self.GetElementSave(context.Instance);
-
-            var defaultState = instanceElement?.DefaultState;
-
-            var matchingExposedVariable = defaultState?.Variables.FirstOrDefault(item => item.ExposedAsName == variableName);
-
-            if (matchingExposedVariable != null)
-            {
-                forceSetDirectlyOnInstance = true;
-            }
+            forceSetDirectlyOnInstance = IsDeclaredByComponent(instanceElement, variableName);
         }
         if (!forceSetDirectlyOnInstance && variable.IsState(container) && context.Instance != null && context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms)
         {
@@ -7177,8 +7182,10 @@ public class CodeGenerator
         if (shouldInclude)
         {
             // A shader parameter value is declared by the container that saved it (its marker), not by the
-            // instance's type, so the type does not have it.
+            // instance's type, so the type does not have it. A root variable the container itself declares (a category
+            // pick, an exposed or custom variable) is not on its base standard either; category states set these.
             shouldInclude = IsShaderParameterVariable(item) ||
+                (instance == null && IsRootVariableDeclaredByElement(item, container)) ||
                 GetIfExposedVariableResolves(baseRecursiveVariableFinder, instanceBaseElement, item.GetRootName(), outputLibrary);
         }
 
