@@ -218,4 +218,34 @@ public partial class GeneratedFormsConstructionTests
 
         differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
     }
+
+    // #8707: an instance whose component reaches a shape standard (with a Forms behavior) through other components gets the shape's
+    // variable translation (Red to the stroke or fill channel), in the default state and in a category state.
+    [Fact]
+    public void FullyInCode_InstanceOfTwoLevelShapeComponent_MatchesByName()
+    {
+        string[] shapes = { "Circle", "Rectangle", "ColoredCircle", "ColoredRectangle", "RoundedRectangle" };
+        List<string> present = new List<string>();
+        List<string> differences = CompareElementsWithByName(OutputLibrary.GumForms, project =>
+        {
+            ComponentSave holder = AddComponent(project, "Shapes/Holder", "Container", ("Spacer", "Container"));
+            StateSaveCategory category = new StateSaveCategory { Name = "Tint" };
+            StateSave reddish = new StateSave { Name = "Reddish", ParentContainer = holder };
+            category.States.Add(reddish);
+            holder.Categories.Add(category);
+            foreach (string shape in shapes.Where(shape => project.StandardElements.Any(item => item.Name == shape)))
+            {
+                present.Add(shape);
+                ComponentSave level1 = AddComponent(project, "Shapes/" + shape + "Level1", shape, ("Extra1", "Container"));
+                level1.Behaviors.Add(new Gum.DataTypes.Behaviors.ElementBehaviorReference { BehaviorName = Gum.DataTypes.Behaviors.StandardFormsBehaviorNames.ButtonBehaviorName });
+                AddComponent(project, "Shapes/" + shape + "Level2", level1.Name, ("Extra2", "Container"));
+                holder.Instances.Add(new InstanceSave { Name = shape + "Item", BaseType = "Shapes/" + shape + "Level2", ParentContainer = holder });
+                SetValue(holder, shape + "Item.Red", "int", 40);
+                reddish.Variables.Add(new VariableSave { Name = shape + "Item.Red", Type = "int", Value = 10, SetsValue = true });
+            }
+        }, element => element.Name == "Shapes/Holder");
+
+        present.ShouldNotBeEmpty();
+        differences.ShouldBeEmpty($"{string.Join(",", present)}: {differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
+    }
 }
