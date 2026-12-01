@@ -49,6 +49,21 @@ public class ShellViewModelPlacementTests
         height.ShouldBe(560);
     }
 
+    [Fact]
+    public void LoadWindowSettings_SizeLargerThanTheWorkingArea_ClampsInPixels()
+    {
+        ShellViewModel shell = CreateShell();
+        Rectangle workingArea = new Rectangle(0, 0, 1920, 1040);
+
+        shell.LoadWindowSettings(new WindowSettings(Width: 2400, Height: 1300, Top: 500, Left: 900), workingArea);
+
+        shell.Width.ShouldBe(1920);
+        shell.Height.ShouldBe(1040);
+        shell.Left.ShouldBe(0);
+        shell.Top.ShouldBe(0);
+        shell.SizeInDips(1.25).ShouldBe((1536d, 832d));
+    }
+
     private static ShellViewModel CreateShell() =>
         new ShellViewModel(new WeakReferenceMessenger(), Mock.Of<IWritableOptions<LayoutSettings>>());
 }

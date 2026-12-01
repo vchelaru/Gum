@@ -129,6 +129,43 @@ public class MainWindowScenarioTests
 
     [AvaloniaFact]
     [Trait("Feature", "VIEW-009")]
+    public void FirstLaunch_WithNoSavedPlacement_OpensCenteredAtTheDefaultSize()
+    {
+        string userDataFolder = Path.Combine(Path.GetTempPath(), "GumAvaloniaTests", "Placement", Guid.NewGuid().ToString("N"));
+        string? originalOverride = FileManager.UserApplicationDataFolderOverride;
+        FileManager.UserApplicationDataFolderOverride = userDataFolder;
+        try
+        {
+            using IHost host = Program.CreateHostBuilder().Build();
+            IWritableOptions<LayoutSettings> layoutSettings = host.Services.GetRequiredService<IWritableOptions<LayoutSettings>>();
+            layoutSettings.CurrentValue.MainWindow = new WindowSettings();
+            ShellViewModel shell = host.Services.GetRequiredService<ShellViewModel>();
+            Window window = new Window { Width = 1280, Height = 720 };
+            _ = new WindowPlacementTracker(window, shell, layoutSettings, isSuspended: () => false);
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                shell.IsFirstLaunch.ShouldBeTrue();
+                window.WindowStartupLocation.ShouldBe(WindowStartupLocation.CenterScreen);
+                window.WindowState.ShouldBe(WindowState.Normal);
+                window.ClientSize.ShouldBe(new Size(1280, 720));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            FileManager.UserApplicationDataFolderOverride = originalOverride;
+            DeleteQuietly(userDataFolder);
+        }
+    }
+
+    [AvaloniaFact]
+    [Trait("Feature", "VIEW-009")]
     public void WindowShownInBackground_IgnoresTheSavedPlacement_AndRecordsNoMove()
     {
         // An unattended run parks the main window off-screen, which is not the user's placement.
