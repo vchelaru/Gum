@@ -148,15 +148,6 @@ public class CodeGeneratorScreenSizeTests : BaseTestClass
         code.ShouldContain("this.Visual.HasEvents = false;", Case.Sensitive);
     }
 
-    [Fact]
-    public void FullyInCode_MonoGame_Screen_DoesNotSetHasEvents()
-    {
-        // The legacy screen derives from GraphicalUiElement, which has no HasEvents and never claims the cursor.
-        string code = GenerateScreen(OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode);
-
-        code.ShouldNotContain("HasEvents");
-    }
-
     private string GenerateScreen(OutputLibrary outputLibrary, ObjectInstantiationType instantiationType)
     {
         GumProjectSave project = Project;

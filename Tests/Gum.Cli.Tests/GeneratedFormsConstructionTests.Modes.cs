@@ -163,4 +163,27 @@ public partial class GeneratedFormsConstructionTests
         Get(visual, "HasEvents").ShouldBe(false);
         Get(visual, "ExposeChildrenEvents").ShouldBe(true);
     }
+
+    // #8682: a legacy FullyInCode screen whose base is an InteractiveGue (here through DefaultScreenBase) also
+    // stops claiming the cursor. The default GraphicalUiElement base, which has no HasEvents, still compiles.
+    [Theory]
+    [InlineData("global::Gum.GueDeriving.ContainerRuntime")]
+    [InlineData("")]
+    public void LegacyMonoGameFullyInCodeScreen_InteractiveBase_HasEventsFalse(string defaultScreenBase)
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.MonoGame, ObjectInstantiationType.FullyInCode,
+            editProject: AddHomeScreen, editSettings: settings => settings.DefaultScreenBase = defaultScreenBase);
+
+        object screen = Activator.CreateInstance(TypeNamed(generated, "HomeScreenRuntime"), true, true)!;
+
+        if (defaultScreenBase.Length > 0)
+        {
+            Get(screen, "HasEvents").ShouldBe(false);
+            Get(screen, "ExposeChildrenEvents").ShouldBe(true);
+        }
+        else
+        {
+            screen.GetType().GetProperty("HasEvents").ShouldBeNull();
+        }
+    }
 }

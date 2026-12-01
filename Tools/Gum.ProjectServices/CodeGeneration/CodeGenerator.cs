@@ -6633,6 +6633,10 @@ public class CodeGenerator
                 context.StringBuilder.AppendLine(context.Tabs + "this.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Height = 0f;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
+                // The base (DefaultScreenBase, a base screen or hand-written custom code) is only known to the
+                // compiler, so the check is in the generated code: only an InteractiveGue can claim the cursor (#8682).
+                context.StringBuilder.AppendLine(context.Tabs +
+                    "if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;");
             }
         }
 

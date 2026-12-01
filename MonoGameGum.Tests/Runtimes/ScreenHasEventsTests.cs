@@ -32,7 +32,7 @@ public class ScreenHasEventsTests : BaseTestClass
     private static void AddContainerInstance(ScreenSave screen, string name, float size)
     {
         screen.Instances.Add(new InstanceSave { Name = name, BaseType = "Container", ParentContainer = screen });
-        StateSave state = screen.DefaultState;
+        StateSave state = screen.DefaultState!;
         state.SetValue(name + ".X", 0f, "float");
         state.SetValue(name + ".Y", 0f, "float");
         state.SetValue(name + ".Width", size, "float");
@@ -124,7 +124,7 @@ public class ScreenHasEventsTests : BaseTestClass
         builtScreen.Height = 0;
         builtScreen.HeightUnits = DimensionUnitType.RelativeToParent;
         builtScreen.UpdateLayout();
-        builtScreen.GetAbsoluteWidth().ShouldBe(800);
+        builtScreen.AbsoluteWidth.ShouldBe(800);
         InteractiveGue button = (InteractiveGue)builtScreen.GetGraphicalUiElementByName("ButtonInstance")!;
         button.HasEvents.ShouldBeTrue();
         int buttonClicks = 0;
