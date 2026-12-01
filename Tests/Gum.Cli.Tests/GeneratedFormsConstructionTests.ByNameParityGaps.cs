@@ -78,4 +78,129 @@ public partial class GeneratedFormsConstructionTests
 
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
+
+    // #8694
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_CategoryStateSetInTheComponentsOwnDefault_IsApplied(OutputLibrary outputLibrary)
+    {
+        List<string> differences = CompareElementsWithByName(outputLibrary, project =>
+        {
+            ComponentSave card = AddLookCard(project, "Gaps/LookCard");
+            SetValue(card, "LookState", "Look", "Big");
+        }, element => element.Name == "Gaps/LookCard");
+
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // #8695
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_DerivedComponentSettingABaseCategoryState_IsApplied(OutputLibrary outputLibrary)
+    {
+        List<string> differences = CompareElementsWithByName(outputLibrary, project =>
+        {
+            AddLookCard(project, "Gaps/LookBase");
+            ComponentSave derived = AddComponent(project, "Gaps/LookDerived", "Gaps/LookBase", ("Extra", "Container"));
+            SetValue(derived, "LookState", "Look", "Big");
+        }, element => element.Name == "Gaps/LookDerived");
+
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // #8694, #8695: category states a default state picks, on the root and on instances, own and inherited, through
+    // two levels of inheritance and on a screen, with states that set several instances and an exposed variable, and
+    // plain values in the same default that override what a state sets.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_CategoryStatesPickedInDefaultStates_MatchAByNameBuild(OutputLibrary outputLibrary)
+    {
+        List<string> differences = CompareElementsWithByName(outputLibrary, project =>
+        {
+            ComponentSave card = AddComponent(project, "Gaps/Card", "Container", ("Label", "Text"));
+            card.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Rectangle", ParentContainer = card });
+            card.DefaultState!.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", Value = "Default", SetsValue = true, ExposedAsName = "LabelText" });
+            SetValue(card, "Box.Width", "float", 10f);
+            AddCategory(card, "Look",
+                ("Big", new (string, string, object)[] { ("Width", "float", 220f), ("Box.Height", "float", 21f), ("Label.Width", "float", 77f) }),
+                ("Small", new (string, string, object)[] { ("Box.X", "float", 5f), ("Label.FontSize", "int", 30) }));
+            AddCategory(card, "Size",
+                ("Tall", new (string, string, object)[] { ("Height", "float", 90f), ("Box.Width", "float", 33f), ("LabelText", "string", "Tall") }),
+                ("Short", new (string, string, object)[] { ("Height", "float", 15f), ("Label.Y", "float", 4f) }));
+            SetValue(card, "LookState", "Look", "Big");
+            SetValue(card, "SizeState", "Size", "Tall");
+            // Plain values in the same default override the states: Width over Big's, Box.Width over Tall's.
+            SetValue(card, "Width", "float", 150f);
+
+            ComponentSave derived = AddComponent(project, "Gaps/CardDerived", "Gaps/Card", ("Extra", "Rectangle"));
+            SetValue(derived, "SizeState", "Size", "Short");
+
+            ComponentSave derived2 = AddComponent(project, "Gaps/CardDerived2", "Gaps/CardDerived", ("Extra2", "Rectangle"));
+            AddCategory(derived2, "Tone",
+                ("Dark", new (string, string, object)[] { ("Extra2.Width", "float", 13f), ("Extra.Height", "float", 14f), ("Label.Text", "string", "Dark") }));
+            SetValue(derived2, "LookState", "Look", "Small");
+            SetValue(derived2, "ToneState", "Tone", "Dark");
+
+            ComponentSave holder = AddComponent(project, "Gaps/Holder", "Container", ("Card1", "Gaps/Card"));
+            holder.Instances.Add(new InstanceSave { Name = "Card2", BaseType = "Gaps/CardDerived2", ParentContainer = holder });
+            SetValue(holder, "Card1.SizeState", "Size", "Short");
+            SetValue(holder, "Card2.ToneState", "Tone", "Dark");
+
+            ScreenSave screen = AddScreen(project, "Screens/GapsScreen", null, ("Holder1", "Gaps/Holder"));
+            screen.Instances.Add(new InstanceSave { Name = "Title", BaseType = "Text", ParentContainer = screen });
+            AddCategory(screen, "Mode",
+                ("On", new (string, string, object)[] { ("Holder1.X", "float", 30f), ("Title.Text", "string", "On") }));
+            SetValue(screen, "ModeState", "Mode", "On");
+        }, element => element.Name.StartsWith("Gaps/") || element.Name == "Screens/GapsScreen");
+
+        differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
+    }
+
+    // An instance value in the default state overrides the same value set by the category state the root picks.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void FullyInCode_InstanceValueInDefault_OverridesTheRootsPickedState(OutputLibrary outputLibrary)
+    {
+        List<string> differences = CompareElementsWithByName(outputLibrary, project =>
+        {
+            ComponentSave card = AddComponent(project, "Gaps/OverrideCard", "Container", ("Box", "Rectangle"));
+            AddCategory(card, "Size", ("Tall", new (string, string, object)[] { ("Box.Width", "float", 33f) }));
+            SetValue(card, "SizeState", "Size", "Tall");
+            SetValue(card, "Box.Width", "float", 10f);
+        }, element => element.Name == "Gaps/OverrideCard");
+
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    private static void AddCategory(ElementSave element, string name, params (string State, (string Name, string Type, object Value)[] Values)[] states)
+    {
+        StateSaveCategory category = new StateSaveCategory { Name = name };
+        foreach ((string stateName, (string Name, string Type, object Value)[] values) in states)
+        {
+            StateSave state = new StateSave { Name = stateName, ParentContainer = element };
+            foreach ((string variableName, string type, object value) in values)
+            {
+                state.Variables.Add(new VariableSave { Name = variableName, Type = type, Value = value, SetsValue = true });
+            }
+            category.States.Add(state);
+        }
+        element.Categories.Add(category);
+    }
+
+    private static ComponentSave AddLookCard(GumProjectSave project, string name)
+    {
+        ComponentSave card = AddComponent(project, name, "Container", ("Label", "Text"));
+        SetValue(card, "Width", "float", 120f);
+        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+        StateSave big = new StateSave { Name = "Big", ParentContainer = card };
+        big.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 220f, SetsValue = true });
+        big.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", Value = "Big", SetsValue = true });
+        look.States.Add(big);
+        card.Categories.Add(look);
+        return card;
+    }
 }
