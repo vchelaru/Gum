@@ -3,6 +3,7 @@ using System.Drawing;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using Gum.Settings;
 using Gum.ViewModels;
 
@@ -50,8 +51,7 @@ public sealed class WindowPlacementTracker
         {
             if (IsTracking)
             {
-                _shell.Width = window.Bounds.Width;
-                _shell.Height = window.Bounds.Height;
+                _shell.RecordSize(window.Bounds.Width, window.Bounds.Height, window.RenderScaling);
             }
         };
         window.PropertyChanged += (_, e) =>
@@ -86,8 +86,15 @@ public sealed class WindowPlacementTracker
         }
 
         _window.Position = new PixelPoint((int)_shell.Left, (int)_shell.Top);
-        _window.Width = _shell.Width;
-        _window.Height = _shell.Height;
-        _window.WindowState = _shell.WindowState == GumWindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        double scaling = screen?.Scaling ?? 1;
+        (double width, double height) = _shell.SizeInDips(scaling);
+        _window.Width = width;
+        _window.Height = height;
+        if (_shell.WindowState == GumWindowState.Maximized)
+        {
+            // Width and Height reach the platform window in a later dispatcher job. Maximize after
+            // it, so the window has the saved size to return to when un-maximized (#8670).
+            Dispatcher.UIThread.Post(() => _window.WindowState = WindowState.Maximized, DispatcherPriority.Background);
+        }
     }
 }

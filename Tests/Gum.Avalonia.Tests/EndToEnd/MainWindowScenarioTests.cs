@@ -82,6 +82,90 @@ public class MainWindowScenarioTests
 
     [AvaloniaFact]
     [Trait("Feature", "VIEW-009")]
+    public void MaximizedLaunch_SizesTheWindowBeforeMaximizing_AndClosingMaximizedKeepsTheSavedSize()
+    {
+        // The size the window has when it maximizes is the size it returns to when un-maximized (#8670).
+        string userDataFolder = Path.Combine(Path.GetTempPath(), "GumAvaloniaTests", "Placement", Guid.NewGuid().ToString("N"));
+        string? originalOverride = FileManager.UserApplicationDataFolderOverride;
+        FileManager.UserApplicationDataFolderOverride = userDataFolder;
+        try
+        {
+            using IHost host = Program.CreateHostBuilder().Build();
+            IWritableOptions<LayoutSettings> layoutSettings = host.Services.GetRequiredService<IWritableOptions<LayoutSettings>>();
+            WindowSettings saved = new WindowSettings(800, 500, Top: 50, Left: 100, IsMaximized: true);
+            layoutSettings.CurrentValue.MainWindow = saved;
+            Window window = new Window { Width = WindowSettings.DefaultWidth, Height = WindowSettings.DefaultHeight };
+            _ = new WindowPlacementTracker(window, host.Services.GetRequiredService<ShellViewModel>(), layoutSettings, isSuspended: () => false);
+            Size? sizeWhenMaximized = null;
+            window.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Window.WindowStateProperty && window.WindowState == WindowState.Maximized)
+                {
+                    sizeWhenMaximized = window.ClientSize;
+                }
+            };
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                window.WindowState.ShouldBe(WindowState.Maximized);
+                sizeWhenMaximized.ShouldBe(new Size(800, 500));
+
+                new ApplicationTeardown(host.Services.GetRequiredService<IMessenger>()).Run();
+                layoutSettings.CurrentValue.MainWindow.ShouldBe(saved);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            FileManager.UserApplicationDataFolderOverride = originalOverride;
+            DeleteQuietly(userDataFolder);
+        }
+    }
+
+    [AvaloniaFact]
+    [Trait("Feature", "VIEW-009")]
+    public void FirstLaunch_WithNoSavedPlacement_OpensCenteredAtTheDefaultSize()
+    {
+        string userDataFolder = Path.Combine(Path.GetTempPath(), "GumAvaloniaTests", "Placement", Guid.NewGuid().ToString("N"));
+        string? originalOverride = FileManager.UserApplicationDataFolderOverride;
+        FileManager.UserApplicationDataFolderOverride = userDataFolder;
+        try
+        {
+            using IHost host = Program.CreateHostBuilder().Build();
+            IWritableOptions<LayoutSettings> layoutSettings = host.Services.GetRequiredService<IWritableOptions<LayoutSettings>>();
+            layoutSettings.CurrentValue.MainWindow = new WindowSettings();
+            ShellViewModel shell = host.Services.GetRequiredService<ShellViewModel>();
+            Window window = new Window { Width = 1280, Height = 720 };
+            _ = new WindowPlacementTracker(window, shell, layoutSettings, isSuspended: () => false);
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+
+                shell.IsFirstLaunch.ShouldBeTrue();
+                window.WindowStartupLocation.ShouldBe(WindowStartupLocation.CenterScreen);
+                window.WindowState.ShouldBe(WindowState.Normal);
+                window.ClientSize.ShouldBe(new Size(1280, 720));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            FileManager.UserApplicationDataFolderOverride = originalOverride;
+            DeleteQuietly(userDataFolder);
+        }
+    }
+
+    [AvaloniaFact]
+    [Trait("Feature", "VIEW-009")]
     public void WindowShownInBackground_IgnoresTheSavedPlacement_AndRecordsNoMove()
     {
         // An unattended run parks the main window off-screen, which is not the user's placement.
