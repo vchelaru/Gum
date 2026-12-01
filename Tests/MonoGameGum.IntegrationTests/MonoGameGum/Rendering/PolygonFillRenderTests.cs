@@ -112,6 +112,94 @@ public class PolygonFillRenderTests : BaseTestClass
         Pixel(pixels, 80, 60).ShouldBe(Backdrop);
     }
 
+    // Issue #8609: Skia miters the concave corner, so the square between the two inner edges is outline.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConcaveCorner_IsMiteredLikeSkia_InEitherWinding(bool counterClockwise)
+    {
+        NumericsVector2[] points = (NumericsVector2[])LShape.Clone();
+        if (counterClockwise)
+        {
+            Array.Reverse(points);
+        }
+
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(points);
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 40, rotation: 0);
+
+        Pixel(pixels, 52, 52).ShouldBe(Outline);
+        Pixel(pixels, 55, 55).ShouldBe(Outline);
+        Pixel(pixels, 59, 59).ShouldBe(Outline);
+        Pixel(pixels, 51, 51).ShouldBe(Fill);
+    }
+
+    // A V notch cut up from the bottom edge to an apex at (50,40). At 35 degrees the miter (length 3.3
+    // strokes) is under Skia's default limit of 4 and reaches up to y = 14; at 12 degrees it is over the
+    // limit, so the corner is beveled and the inside above the apex stays fill.
+    [Theory]
+    [InlineData(19, true)]
+    [InlineData(6, false)]
+    public void SharpConcaveCorner_MitersUnderTheLimit_AndBevelsOverIt(int notchHalfWidth, bool mitered)
+    {
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(new NumericsVector2[]
+            {
+                new(0, 0), new(100, 0), new(100, 100), new(50 + notchHalfWidth, 100), new(50, 40),
+                new(50 - notchHalfWidth, 100), new(0, 100), new(0, 0),
+            });
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 0, rotation: 0);
+
+        Pixel(pixels, 90, 30).ShouldBe(mitered ? Outline : Fill);
+        Pixel(pixels, 90, 10).ShouldBe(Fill);
+    }
+
+    // An acute corner keeps its outline inside the shape, like Skia, which clips the stroke to the path.
+    [Fact]
+    public void AcuteConvexCorner_KeepsTheOutlineInsideTheShape()
+    {
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(new NumericsVector2[] { new(0, 0), new(100, 0), new(0, 30), new(0, 0) });
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 40, rotation: 0);
+
+        Pixel(pixels, 139, 47).ShouldBe(Backdrop);
+        Pixel(pixels, 137, 35).ShouldBe(Backdrop);
+        Pixel(pixels, 80, 44).ShouldBe(Outline);
+        Pixel(pixels, 130, 41).ShouldBe(Outline);
+    }
+
+    // A point in the middle of an edge, or a repeated point, leaves the edge looking like any other.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CollinearOrRepeatedPoint_LeavesTheEdgeUnbroken(bool repeated)
+    {
+        NumericsVector2 extra = repeated ? new(60, 0) : new(30, 0);
+
+        XnaColor[] pixels = Render(polygon =>
+        {
+            polygon.SetPoints(new NumericsVector2[] { new(0, 0), extra, new(60, 0), new(60, 60), new(0, 60), new(0, 0) });
+            polygon.IsFilled = true;
+            polygon.StrokeWidth = 8;
+        }, x: 40, y: 40, rotation: 0);
+
+        Pixel(pixels, 70, 39).ShouldBe(Backdrop);
+        Pixel(pixels, 70, 40).ShouldBe(Outline);
+        Pixel(pixels, 70, 47).ShouldBe(Outline);
+        Pixel(pixels, 70, 48).ShouldBe(Fill);
+        Pixel(pixels, 99, 99).ShouldBe(Outline);
+        Pixel(pixels, 100, 100).ShouldBe(Backdrop);
+    }
+
     [Fact]
     public void OpenOutline_DrawsOnTheRightOfEachSegment()
     {

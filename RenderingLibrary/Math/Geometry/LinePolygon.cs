@@ -291,6 +291,7 @@ public class LinePolygon : SpriteBatchRenderableBase, IVisible, IRenderableIpso,
 
             // A closed outline sits inside its edge, like LineRectangle and LineCircle, whichever way it winds.
             mLinePrimitive.IsThicknessOnLeft = mLinePrimitive.IsClosedCounterClockwise();
+            mLinePrimitive.JoinsClosedCorners = !IsDotted;
 
             if (IsDotted)
             {

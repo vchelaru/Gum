@@ -54,6 +54,16 @@ namespace RenderingLibrary.Math.Geometry
         /// </summary>
         public bool IsThicknessOnLeft;
 
+        /// <summary>
+        /// When true and the last point repeats the first, corners join like Skia's default stroke: a corner
+        /// turning away from the thickness is mitered (beveled past a miter limit of 4), and a sharp corner
+        /// turning toward it is trimmed so the outline stays inside its edges.
+        /// </summary>
+        internal bool JoinsClosedCorners;
+
+        // Skia's default SKPaint.StrokeMiter.
+        const float MiterLimit = 4;
+
         #endregion
 
         /// <summary>
@@ -394,31 +404,38 @@ namespace RenderingLibrary.Math.Geometry
             var right = new Vector2(matrix.M11, matrix.M12);
             var up = new Vector2(matrix.M21, matrix.M22);
 
+            float thickness = LinePixelWidth / renderer.CurrentZoom;
+            int segmentCount = endIndex - startIndex;
+            bool joinsCorners = JoinsClosedCorners && !BreakIntoSegments && mVectors.Count >= 4 &&
+                mVectors[0] == mVectors[mVectors.Count - 1];
+            float[]? startExtensions = null;
+            float[]? endExtensions = null;
+            if (joinsCorners)
+            {
+                startExtensions = new float[segmentCount];
+                endExtensions = new float[segmentCount];
+                RenderCornerJoins(spriteRenderer, renderer, textureToUse, sourceRectangle, right, up, rotation != 0,
+                    thickness, startExtensions, endExtensions);
+            }
+
             for (int i = startIndex; i < endIndex; i++)
             {
-                Vector2 vector1 = mVectors[i - 1];
-                Vector2 vector2 = mVectors[i];
-                if (IsThicknessOnLeft)
+                GetDrawnSegment(i - 1, right, up, rotation != 0, out Vector2 vector1, out Vector2 vector2);
+
+                if (joinsCorners)
                 {
-                    // Drawn from its end back to its start, the segment's thickness falls on the other side.
-                    (vector1, vector2) = (vector2, vector1);
-                }
-
-
-                // rotation should be handled in the object creating "this"
-                // Update December 24, 2024
-                // why? that makes it much harder
-                // to manage points.
-                if (rotation != 0)
-                {
-                    var new1 = vector1.X * right + vector1.Y * up;
-                    var new2 = vector2.X * right + vector2.Y * up;
-
-                    vector1.X = new1.X;
-                    vector1.Y = new1.Y;
-
-                    vector2.X = new2.X;
-                    vector2.Y = new2.Y;
+                    float length = Vector2.Distance(vector1, vector2);
+                    if (length > 0)
+                    {
+                        Vector2 segmentDirection = (vector2 - vector1) / length;
+                        float joinedLength = length + startExtensions![i - 1] + endExtensions![i - 1];
+                        if (joinedLength <= 0)
+                        {
+                            continue;
+                        }
+                        vector1 -= segmentDirection * startExtensions[i - 1];
+                        vector2 = vector1 + segmentDirection * joinedLength;
+                    }
                 }
 
                 // calculate the distance between the two vectors
@@ -446,7 +463,6 @@ namespace RenderingLibrary.Math.Geometry
                     float runAngle = (float)System.Math.Atan2((double)(vector2.Y - vector1.Y),
                         (double)(vector2.X - vector1.X));
                     var direction = new Vector2((float)System.Math.Cos(runAngle), (float)System.Math.Sin(runAngle));
-                    var thickness = LinePixelWidth / renderer.CurrentZoom;
 
                     int runCount = LayoutRepeatedTexture(distance, textureToUse.Width, repetitionsPerLength, out var firstRun, out var secondRun);
                     for (int runIndex = 0; runIndex < runCount; runIndex++)
@@ -503,6 +519,187 @@ namespace RenderingLibrary.Math.Geometry
 
                 i += extraStep;
             }
+        }
+
+        /// <summary>
+        /// The segment from point <paramref name="index"/> to the next, in the direction it is drawn (reversed
+        /// when the thickness is on the left) and rotated.
+        /// </summary>
+        void GetDrawnSegment(int index, Vector2 right, Vector2 up, bool isRotated, out Vector2 start, out Vector2 end)
+        {
+            start = mVectors[index];
+            end = mVectors[index + 1];
+            if (IsThicknessOnLeft)
+            {
+                // Drawn from its end back to its start, the segment's thickness falls on the other side.
+                (start, end) = (end, start);
+            }
+
+            // rotation should be handled in the object creating "this"
+            // Update December 24, 2024
+            // why? that makes it much harder
+            // to manage points.
+            if (isRotated)
+            {
+                start = start.X * right + start.Y * up;
+                end = end.X * right + end.Y * up;
+            }
+        }
+
+        /// <summary>
+        /// Fills in or trims each corner of a closed loop so the outline matches Skia's mitered inside stroke.
+        /// Each segment covers the strip of <paramref name="thickness"/> on its right. A corner turning away
+        /// from the strips needs the miter between them: up to a right angle, extending both segments covers
+        /// it exactly; past that, a bevel quad plus a sliced tip, or the bevel alone past the miter limit. A
+        /// corner turning toward the strips sharper than a right angle makes each strip poke past the other
+        /// edge, so both are shortened and end in a triangle that stops at the other edge.
+        /// </summary>
+        void RenderCornerJoins(SpriteRenderer spriteRenderer, Renderer renderer, Texture2D texture,
+            Rectangle? sourceRectangle, Vector2 right, Vector2 up, bool isRotated, float thickness,
+            float[] startExtensions, float[] endExtensions)
+        {
+            const float epsilon = 0.0001f;
+            int segmentCount = startExtensions.Length;
+            for (int incoming = 0; incoming < segmentCount; incoming++)
+            {
+                // The segment whose start is this one's end, in drawn order.
+                int outgoing = IsThicknessOnLeft
+                    ? (incoming + segmentCount - 1) % segmentCount
+                    : (incoming + 1) % segmentCount;
+
+                GetDrawnSegment(incoming, right, up, isRotated, out Vector2 incomingStart, out Vector2 corner);
+                GetDrawnSegment(outgoing, right, up, isRotated, out _, out Vector2 outgoingEnd);
+                float incomingLength = Vector2.Distance(incomingStart, corner);
+                float outgoingLength = Vector2.Distance(corner, outgoingEnd);
+                if (incomingLength < epsilon || outgoingLength < epsilon)
+                {
+                    continue;
+                }
+
+                Vector2 incomingDirection = (corner - incomingStart) / incomingLength;
+                Vector2 outgoingDirection = (outgoingEnd - corner) / outgoingLength;
+                float cross = incomingDirection.X * outgoingDirection.Y - incomingDirection.Y * outgoingDirection.X;
+                float dot = Vector2.Dot(incomingDirection, outgoingDirection);
+
+                if (cross > epsilon)
+                {
+                    // Turning toward the strips. Sharper than a right angle, trim by thickness * cot(interior angle).
+                    // The trimmed ends become triangles that stop at the other edge.
+                    if (dot < 0)
+                    {
+                        float trim = thickness * -dot / cross;
+                        endExtensions[incoming] -= trim;
+                        startExtensions[outgoing] -= trim;
+
+                        Vector2 incomingTrimEnd = corner - incomingDirection * trim;
+                        DrawSlicedTriangle(spriteRenderer, renderer, texture, sourceRectangle, incomingTrimEnd,
+                            incomingTrimEnd + RightOf(incomingDirection) * thickness, corner);
+                        Vector2 outgoingTrimStart = corner + outgoingDirection * trim;
+                        DrawSlicedTriangle(spriteRenderer, renderer, texture, sourceRectangle, outgoingTrimStart,
+                            outgoingTrimStart + RightOf(outgoingDirection) * thickness, corner);
+                    }
+                }
+                else if (cross < -epsilon)
+                {
+                    float sine = -cross;
+                    // Distance from the corner, along each segment, to the miter point: thickness * tan(turn / 2).
+                    float miterExtension = thickness * (1 - dot) / sine;
+                    if (dot >= 0)
+                    {
+                        endExtensions[incoming] += miterExtension;
+                        startExtensions[outgoing] += miterExtension;
+                        continue;
+                    }
+
+                    Vector2 incomingEdge = corner + RightOf(incomingDirection) * thickness;
+                    Vector2 outgoingEdge = corner + RightOf(outgoingDirection) * thickness;
+                    Vector2 bevelMiddle = (incomingEdge + outgoingEdge) / 2;
+                    DrawQuad(spriteRenderer, texture, sourceRectangle, incomingEdge, outgoingEdge,
+                        corner - bevelMiddle, Vector2.Distance(corner, bevelMiddle));
+
+                    // The miter is 1 / cos(turn / 2) strokes long.
+                    float cosineOfHalfTurn = (float)System.Math.Sqrt((1 + dot) / 2);
+                    if (cosineOfHalfTurn * MiterLimit < 1)
+                    {
+                        continue;
+                    }
+
+                    Vector2 miterPoint = incomingEdge + incomingDirection * miterExtension;
+                    DrawSlicedTriangle(spriteRenderer, renderer, texture, sourceRectangle, incomingEdge, outgoingEdge, miterPoint);
+                }
+            }
+        }
+
+        static Vector2 RightOf(Vector2 direction) => new Vector2(-direction.Y, direction.X);
+
+        /// <summary>
+        /// Draws a triangle, which a sprite cannot, as one-pixel slices parallel to its base. Each slice is as
+        /// wide as the triangle at the slice's middle, so the edges are off by under half a pixel.
+        /// </summary>
+        void DrawSlicedTriangle(SpriteRenderer spriteRenderer, Renderer renderer, Texture2D texture,
+            Rectangle? sourceRectangle, Vector2 baseStart, Vector2 baseEnd, Vector2 apex)
+        {
+            float baseLength = Vector2.Distance(baseStart, baseEnd);
+            if (baseLength <= 0)
+            {
+                return;
+            }
+            Vector2 towardApex = RightOf((baseEnd - baseStart) / baseLength);
+            float height = Vector2.Dot(apex - baseStart, towardApex);
+            if (height < 0)
+            {
+                towardApex = -towardApex;
+                height = -height;
+            }
+            if (height <= 0)
+            {
+                return;
+            }
+
+            int sliceCount = (int)System.Math.Ceiling(height * renderer.CurrentZoom);
+            float sliceDepth = height / sliceCount;
+            for (int slice = 0; slice < sliceCount; slice++)
+            {
+                float middle = (slice + 0.5f) / sliceCount;
+                Vector2 backToSliceStart = towardApex * (sliceDepth / 2);
+                DrawQuad(spriteRenderer, texture, sourceRectangle,
+                    Vector2.Lerp(baseStart, apex, middle) - backToSliceStart,
+                    Vector2.Lerp(baseEnd, apex, middle) - backToSliceStart,
+                    towardApex, sliceDepth);
+            }
+        }
+
+        /// <summary>
+        /// Draws the rectangle with one side from <paramref name="edgeStart"/> to <paramref name="edgeEnd"/>,
+        /// <paramref name="depth"/> deep toward <paramref name="towardDepth"/>.
+        /// </summary>
+        void DrawQuad(SpriteRenderer spriteRenderer, Texture2D texture, Rectangle? sourceRectangle,
+            Vector2 edgeStart, Vector2 edgeEnd, Vector2 towardDepth, float depth)
+        {
+            float length = Vector2.Distance(edgeStart, edgeEnd);
+            if (length <= 0 || depth <= 0)
+            {
+                return;
+            }
+            if (Vector2.Dot(RightOf(edgeEnd - edgeStart), towardDepth) < 0)
+            {
+                (edgeStart, edgeEnd) = (edgeEnd, edgeStart);
+            }
+
+            Rectangle source = sourceRectangle ?? new Rectangle(0, 0, 1, 1);
+            float angle = (float)System.Math.Atan2(edgeEnd.Y - edgeStart.Y, edgeEnd.X - edgeStart.X);
+            spriteRenderer.Draw(texture,
+                Position + edgeStart,
+                source,
+                Color,
+                angle,
+                Vector2.Zero,
+                new Vector2(length / source.Width, depth / source.Height),
+                SpriteEffects.None,
+                Depth,
+                this,
+                renderer: null,
+                offsetPixel: false);
         }
 
         /// <summary>
