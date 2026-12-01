@@ -200,8 +200,8 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     internal Func<(int width, int height)>? WindowSizeOverride { get; set; }
 
     /// <summary>
-    /// The back buffer size, as in MonoGameGum, so <see cref="GumServiceSkiaBase.EnableZoomToWindow"/>
-    /// and <see cref="GumServiceSkiaBase.EnableExpandToWindow"/> follow the window.
+    /// The back buffer size, as in MonoGameGum, so <see cref="GumServiceSkiaExtensions.EnableZoomToWindow{T}"/>
+    /// and <see cref="GumServiceSkiaExtensions.EnableExpandToWindow{T}"/> follow the window.
     /// </summary>
     protected override (int width, int height) GetWindowSize()
     {

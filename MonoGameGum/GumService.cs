@@ -227,8 +227,12 @@ public partial class GumService : IGumService
     /// the first call to <c>EnableZoomToWindow</c> and persists for the lifetime of this
     /// instance.
     /// </remarks>
-    public void EnableZoomToWindow(WindowZoomMode mode = WindowZoomMode.HeightDominant, float defaultZoom = 1f) =>
+    /// <returns>This service, so calls chain.</returns>
+    public GumService EnableZoomToWindow(WindowZoomMode mode = WindowZoomMode.HeightDominant, float defaultZoom = 1f)
+    {
         WindowFit.EnableZoomToWindow(mode, defaultZoom);
+        return this;
+    }
 
     /// <summary>
     /// Enables an expand-based fit policy: the Gum canvas is resized to match the current
@@ -247,8 +251,12 @@ public partial class GumService : IGumService
     /// Calling this replaces any previously enabled fit policy (including one set by
     /// <see cref="EnableZoomToWindow(WindowZoomMode, float)"/>).
     /// </remarks>
-    public void EnableExpandToWindow(float defaultZoom = 1f) =>
+    /// <returns>This service, so calls chain.</returns>
+    public GumService EnableExpandToWindow(float defaultZoom = 1f)
+    {
         WindowFit.EnableExpandToWindow(defaultZoom);
+        return this;
+    }
 
     private void PollWindowSizeAndApplyFit() => WindowFit.PollAndApplyFit();
 
@@ -410,7 +418,8 @@ public partial class GumService : IGumService
     /// <param name="absoluteGumxSourcePath">
     /// Absolute path to the source .gumx file (not the bin/Content copy).
     /// </param>
-    public void EnableHotReload(string absoluteGumxSourcePath)
+    /// <returns>This service, so calls chain.</returns>
+    public GumService EnableHotReload(string absoluteGumxSourcePath)
     {
         _hotReloadManager = new GumHotReloadManager(
             ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
@@ -421,6 +430,7 @@ public partial class GumService : IGumService
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);
         _hotReloadManager.Start(absoluteGumxSourcePath);
+        return this;
     }
 
     /// <summary>

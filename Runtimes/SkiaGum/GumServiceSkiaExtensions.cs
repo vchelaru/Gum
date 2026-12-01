@@ -4,9 +4,9 @@ using System;
 namespace Gum;
 
 /// <summary>
-/// The built-in <c>Use...</c> calls of every Skia host. Each is generic over the service type and returns
+/// The built-in <c>Use...</c> and <c>Enable...</c> calls of every Skia host. Each is generic over the service type and returns
 /// it, so the host's own <c>GumService</c> flows through a chain
-/// (<c>GumUI.UseKeyboardDefaults().UseGamepadDefaults().UseShadowDusk()</c>) and the add-on calls that
+/// (<c>GumUI.EnableExpandToWindow().UseKeyboardDefaults().UseShadowDusk()</c>) and the add-on calls that
 /// follow still bind. They are extensions, not instance members, because an instance member declared on
 /// <see cref="GumServiceSkiaBase"/> could only return that base type.
 /// </summary>
@@ -32,6 +32,50 @@ public static class GumServiceSkiaExtensions
     public static T UseGamepadDefaults<T>(this T gumService) where T : GumServiceSkiaBase
     {
         ((global::RenderingLibrary.IGumService)gumService).UseGamepadDefaults();
+        return gumService;
+    }
+
+    /// <inheritdoc cref="WindowFitController.EnableZoomToWindow" path="/summary"/>
+    /// <inheritdoc cref="WindowFitController.EnableZoomToWindow" path="/remarks"/>
+    /// <param name="gumService">The service whose canvas follows the window.</param>
+    /// <param name="mode">Whether window height or window width drives the zoom factor.</param>
+    /// <param name="defaultZoom">The zoom factor at the reference resolution.</param>
+    /// <returns><paramref name="gumService"/>, so calls chain.</returns>
+    public static T EnableZoomToWindow<T>(this T gumService,
+        WindowZoomMode mode = WindowZoomMode.HeightDominant, float defaultZoom = 1f) where T : GumServiceSkiaBase
+    {
+        gumService.WindowFit.EnableZoomToWindow(mode, defaultZoom);
+        return gumService;
+    }
+
+    /// <inheritdoc cref="WindowFitController.EnableExpandToWindow" path="/summary"/>
+    /// <inheritdoc cref="WindowFitController.EnableExpandToWindow" path="/remarks"/>
+    /// <param name="gumService">The service whose canvas follows the window.</param>
+    /// <param name="defaultZoom">A camera zoom multiplier. With <c>1f</c> the canvas matches the window pixel-for-pixel.</param>
+    /// <returns><paramref name="gumService"/>, so calls chain.</returns>
+    public static T EnableExpandToWindow<T>(this T gumService, float defaultZoom = 1f) where T : GumServiceSkiaBase
+    {
+        gumService.WindowFit.EnableExpandToWindow(defaultZoom);
+        return gumService;
+    }
+
+    /// <summary>
+    /// Starts watching the Gum project source files at the given path.
+    /// When any .gumx, .gucx, .gusx, or .gutx file changes, the project
+    /// is reloaded and active elements in Root have their state reapplied.
+    /// </summary>
+    /// <param name="gumService">The service to reload.</param>
+    /// <param name="absoluteGumxSourcePath">
+    /// Absolute path to the source .gumx file (not the bin/Content copy).
+    /// </param>
+    /// <remarks>
+    /// Reloads the element tree, re-applies *Animations.ganx/.ganj files, and re-applies the project's
+    /// texture filter.
+    /// </remarks>
+    /// <returns><paramref name="gumService"/>, so calls chain.</returns>
+    public static T EnableHotReload<T>(this T gumService, string absoluteGumxSourcePath) where T : GumServiceSkiaBase
+    {
+        gumService.StartHotReload(absoluteGumxSourcePath);
         return gumService;
     }
 

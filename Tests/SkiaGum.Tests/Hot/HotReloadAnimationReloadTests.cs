@@ -16,7 +16,7 @@ namespace SkiaGum.Tests.Hot;
 /// <summary>
 /// Drives the animation side of hot reload through <see cref="GumHotReloadManager.PerformReload"/>
 /// directly (bypassing the FileSystemWatcher + debounce), the same way the MonoGame/Raylib
-/// equivalents do. Pins that <see cref="GumServiceSkiaBase.EnableHotReload"/> wires the real
+/// equivalents do. Pins that <see cref="GumServiceSkiaExtensions.EnableHotReload{T}"/> wires the real
 /// <see cref="GumAnimationLoader.LoadAnimationsFromProvider"/> rather than the pre-#4460 no-op
 /// (issue #4460).
 /// </summary>
