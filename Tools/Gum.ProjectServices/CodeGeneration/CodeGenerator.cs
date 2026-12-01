@@ -104,38 +104,68 @@ public class CodeGenerationContext
     public CodeOutputElementSettings ElementSettings { get; set; } = new();
 
     /// <summary>
-    /// The fully qualified runtime class behind <c>Visual</c> when <see cref="Element"/> is based directly on
-    /// the Text standard element (a Label), or <see langword="null"/> otherwise. Its variables (Font, FontSize,
-    /// ...) are declared on <c>TextRuntime</c>, not on <c>InteractiveGue</c>, which is what <c>Visual</c> is typed
-    /// as. Forms codegen only accepts a Container base or a Forms behavior, and Label is the one behavior whose
-    /// control sits on a non-Container standard.
+    /// The fully qualified runtime class behind <c>Visual</c>: the runtime of the standard element
+    /// <see cref="Element"/>'s BaseType chain ends at (TextRuntime for a Label or a component derived from one,
+    /// ContainerRuntime or NineSliceRuntime), or <see langword="null"/> otherwise. Members such as
+    /// FontSize, Red or a settable IsRenderTarget live on that runtime, not on the <c>InteractiveGue</c> that
+    /// <c>Visual</c> is typed as.
     /// </summary>
-    public string? BaseStandardRuntimeTypeName
+    public string? BaseStandardRuntimeTypeName =>
+        Element is StandardElementSave ? null : GetRootRuntimeTypeName(Element);
+
+    /// <summary>
+    /// The fully qualified runtime class a by-name build creates for <paramref name="element"/>: the runtime of the
+    /// standard its BaseType chain ends at, or <see langword="null"/> when that is no standard or one whose runtime
+    /// is not an <c>InteractiveGue</c> (a Sprite-based Forms control keeps a ContainerRuntime Visual).
+    /// </summary>
+    internal string? GetRootRuntimeTypeName(ElementSave? element)
     {
-        get
+        string? standardName = CodeGenerator.GetRootStandardName(element);
+        if (standardName == null || !CodeGenerator.AlwaysInteractiveStandards.Contains(standardName) ||
+            ObjectFinder.Self.GetStandardElement(standardName) == null)
         {
-            return Element?.BaseType == "Text" ? TextRuntimeTypeName : null;
+            return null;
         }
+        return "global::" + CodeGenerator.GetGueDerivingNamespace(ResolvedSyntaxVersion, isSkia: false) + "." + standardName + "Runtime";
     }
 
     /// <summary>
-    /// Whether <see cref="CodePrefixNoTabs"/> already casts <c>Visual</c> to <c>TextRuntime</c>, so a per-variable
+    /// The runtime class behind the <c>Visual</c> that <see cref="CodePrefixNoTabs"/> reaches (the root's in Gum
+    /// Forms, or a Forms instance's), or <see langword="null"/> when the prefix is not a Forms <c>Visual</c>.
+    /// </summary>
+    internal string? VisualRuntimeTypeName =>
+        Instance == null
+            ? (string.IsNullOrEmpty(ThisPrefix) && CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms
+                ? BaseStandardRuntimeTypeName
+                : null)
+            : InstanceStandardRuntimeTypeName;
+
+    /// <summary>
+    /// The cast <see cref="CodePrefixNoTabs"/> puts on <c>Visual</c>. A ContainerRuntime Visual is not cast as a
+    /// whole: <c>InteractiveGue</c> has nearly all its members, and <see cref="CodeGenerator"/> casts the few it
+    /// lacks per variable.
+    /// </summary>
+    private string? VisualPrefixCastTypeName =>
+        VisualRuntimeTypeName is string runtimeTypeName && !runtimeTypeName.EndsWith(".ContainerRuntime")
+            ? runtimeTypeName
+            : null;
+
+    internal string ContainerRuntimeTypeName =>
+        "global::" + CodeGenerator.GetGueDerivingNamespace(ResolvedSyntaxVersion, isSkia: false) + ".ContainerRuntime";
+
+    /// <summary>
+    /// Whether <see cref="CodePrefixNoTabs"/> already casts <c>Visual</c> to its runtime type, so a per-variable
     /// cast on top of it would be redundant.
     /// </summary>
-    public bool PrefixCastsVisualToTextRuntime =>
-        Instance == null
-            ? BaseStandardRuntimeTypeName != null && string.IsNullOrEmpty(ThisPrefix)
-                && CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms
-            : InstanceStandardRuntimeTypeName != null;
+    public bool PrefixCastsVisual => VisualPrefixCastTypeName != null;
 
     internal string TextRuntimeTypeName =>
         "global::" + CodeGenerator.GetGueDerivingNamespace(ResolvedSyntaxVersion, isSkia: false) + ".TextRuntime";
 
     /// <summary>
     /// The fully qualified runtime class behind the <c>Visual</c> of <see cref="Instance"/> when the instance is a
-    /// Forms object whose component is rooted in the Text standard element (an instance of a Label), or
-    /// <see langword="null"/> otherwise. Same reason as <see cref="BaseStandardRuntimeTypeName"/>: Text-only
-    /// members are not on <c>InteractiveGue</c>.
+    /// Forms object (the runtime of the standard its component's BaseType chain ends at), or <see langword="null"/>
+    /// otherwise.
     /// </summary>
     private string? InstanceStandardRuntimeTypeName
     {
@@ -146,7 +176,7 @@ public class CodeGenerationContext
                 return null;
             }
 
-            return ObjectFinder.Self.GetRootStandardElementSave(_instance)?.Name == "Text" ? TextRuntimeTypeName : null;
+            return GetRootRuntimeTypeName(ObjectFinder.Self.GetElementSave(_instance));
         }
     }
 
@@ -186,7 +216,7 @@ public class CodeGenerationContext
                 {
                     if (CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms)
                     {
-                        return BaseStandardRuntimeTypeName is string runtimeTypeName
+                        return VisualPrefixCastTypeName is string runtimeTypeName
                             ? $"(({runtimeTypeName})this.Visual)"
                             : "this.Visual";
                     }
@@ -209,7 +239,7 @@ public class CodeGenerationContext
                         ? "this." + instanceNameInCode + "." + "Visual"
                         : ThisPrefix + "." + instanceNameInCode + "." + "Visual";
 
-                    return InstanceStandardRuntimeTypeName is string runtimeTypeName
+                    return VisualPrefixCastTypeName is string runtimeTypeName
                         ? $"(({runtimeTypeName}){visualAccess})"
                         : visualAccess;
                 }
@@ -338,6 +368,26 @@ public class CodeGenerator
 
     private DebugOnlyElementLogic.DebugGuard GuardIfDebugOnly(StringBuilder stringBuilder, InstanceSave? instance) =>
         DebugOnlyElementLogic.Begin(stringBuilder, _debugOnlyLogic.IsInstanceDebugOnly(instance));
+
+    /// <summary>
+    /// The name of the standard element <paramref name="element"/>'s BaseType chain ends at, through any number of
+    /// components (Controls/Label, then Text). When the chain reaches a type this project does not contain, that
+    /// type's name.
+    /// </summary>
+    internal static string? GetRootStandardName(ElementSave? element)
+    {
+        ElementSave? current = element;
+        while (current is not null and not StandardElementSave && !string.IsNullOrEmpty(current.BaseType))
+        {
+            ElementSave? baseElement = ObjectFinder.Self.GetElementSave(current.BaseType);
+            if (baseElement == null)
+            {
+                return current.BaseType;
+            }
+            current = baseElement;
+        }
+        return (current as StandardElementSave)?.Name;
+    }
 
     /// <summary>
     /// Returns the namespace generated code should reference for runtime types
@@ -1542,7 +1592,7 @@ public class CodeGenerator
                                 {
                                     sourceObjectCSharpName += ".Visual";
 
-                                    if (ObjectFinder.Self.GetRootStandardElementSave(sourceInstanceElement)?.Name == "Text")
+                                    if (GetRootStandardName(sourceInstanceElement) == "Text")
                                     {
                                         // A Label's Visual is typed InteractiveGue, but Text-only members live on TextRuntime.
                                         textRuntimeCast = context.TextRuntimeTypeName;
@@ -2209,7 +2259,7 @@ public class CodeGenerator
 
     // The standards whose runtime is an InteractiveGue on every backend, and those whose runtime never is. Circle
     // and Rectangle are one only on Skia.
-    private static readonly HashSet<string> AlwaysInteractiveStandards = new HashSet<string> { "Container", "NineSlice", "Text" };
+    internal static readonly HashSet<string> AlwaysInteractiveStandards = new HashSet<string> { "Container", "NineSlice", "Text" };
     private static readonly HashSet<string> NeverInteractiveStandards = new HashSet<string> { "Sprite" };
 
     // instanceName is the child, or the root visual when context.Instance is null.
@@ -2516,13 +2566,9 @@ public class CodeGenerator
             builder.AppendLine(context.Tabs + "{");
             context.TabCount++;
 
-            var rootStandard = ObjectFinder.Self.GetRootStandardElementSave(context.Element);
-            var inheritsFromText = rootStandard?.Name == "Text"
-                || (rootStandard == null && context.Element.BaseType == "Text");
-            if(inheritsFromText)
+            if(context.BaseStandardRuntimeTypeName is string rootRuntimeTypeName)
             {
-                // special case for label:
-                builder.AppendLine(context.Tabs + $"var visual = new global::{GetGueDerivingNamespace(context.ResolvedSyntaxVersion, isSkia: false)}.TextRuntime();");
+                builder.AppendLine(context.Tabs + $"var visual = new {rootRuntimeTypeName}();");
             }
             else
             {
@@ -4134,7 +4180,9 @@ public class CodeGenerator
     private static void GenerateCreateRootVisualMethod(CodeGenerationContext context)
     {
         StringBuilder stringBuilder = context.StringBuilder;
-        string runtimeType = context.BaseStandardRuntimeTypeName ?? "ContainerRuntime";
+        string runtimeType = context.BaseStandardRuntimeTypeName is string rootRuntimeType && rootRuntimeType != context.ContainerRuntimeTypeName
+            ? rootRuntimeType
+            : "ContainerRuntime";
         stringBuilder.AppendLine(context.Tabs + $"private static {runtimeType} {CreateRootVisualMethodName}()");
         stringBuilder.AppendLine(context.Tabs + "{");
         stringBuilder.AppendLine(context.Tabs + "    var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
@@ -5915,7 +5963,7 @@ public class CodeGenerator
                 }
                 else
                 {
-                    if(leftSideCast != null && !context.PrefixCastsVisualToTextRuntime)
+                    if(leftSideCast != null && !context.PrefixCastsVisual)
                     {
                         return $"(({leftSideCast}){context.CodePrefixNoTabs}).{variableName} = {VariableValueToGumCodeValue(variable, context)};";
 
@@ -5947,10 +5995,19 @@ public class CodeGenerator
         }
     }
 
+    private static readonly HashSet<string> ContainerRuntimeOnlyMembers = new HashSet<string> { "Alpha", "Blend", "IsRenderTarget" };
+
     private string? GetVisualCast(VariableSave variable, ElementSave container, CodeGenerationContext context)
     {
         var variableName = GetGumVariableName(variable, context);
         string? toReturn = null;
+
+        // A Forms Visual typed InteractiveGue that is a ContainerRuntime lacks these setters (#8705).
+        if (context.VisualRuntimeTypeName == context.ContainerRuntimeTypeName &&
+            ContainerRuntimeOnlyMembers.Contains(variableName))
+        {
+            return context.ContainerRuntimeTypeName;
+        }
 
         switch (variableName)
         {
@@ -7112,20 +7169,15 @@ public class CodeGenerator
             rootVariable.Name, context.Element, instance, context);
 
     /// <summary>
-    /// The standard element whose runtime receives the variable being generated: the instance's
-    /// base element, or the generated element's own base type.
+    /// The standard element whose runtime receives the variable being generated: the one the instance's, or the
+    /// generated element's, BaseType chain ends at.
     /// </summary>
     private static StandardElementSave? GetVariableOwnerStandardElement(CodeGenerationContext context)
     {
-        if (context.Instance != null)
-        {
-            return ObjectFinder.Self.GetElementSave(context.Instance) as StandardElementSave;
-        }
-        if (!string.IsNullOrEmpty(context.Element?.BaseType))
-        {
-            return ObjectFinder.Self.GetStandardElement(context.Element.BaseType);
-        }
-        return null;
+        string? standardName = context.Instance != null
+            ? GetRootStandardName(ObjectFinder.Self.GetElementSave(context.Instance))
+            : GetRootStandardName(context.Element);
+        return standardName == null ? null : ObjectFinder.Self.GetStandardElement(standardName);
     }
 
     /// <summary>
