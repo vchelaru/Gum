@@ -3,7 +3,6 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Wireframe;
-using MonoGameGum.Tests;
 using Shouldly;
 using System;
 using System.Collections.Generic;
@@ -105,7 +104,7 @@ public partial class GeneratedFormsConstructionTests
     }
 
     // Generates the project, then compares each element the filter picks at its default state and after each of its
-    // category states. Cases are sampled by SweepScale.
+    // category states. Every case runs: generating and compiling dominates, so each case costs little.
     private List<string> CompareElementsWithByName(OutputLibrary outputLibrary, Action<GumProjectSave> editProject,
         Func<ElementSave, bool> includeElement)
     {
@@ -114,7 +113,6 @@ public partial class GeneratedFormsConstructionTests
         {
             Assembly generated = GenerateAndCompile(outputLibrary, editProject: editProject);
             LoadProjectForFindByName();
-            int caseIndex = 0;
             List<ElementSave> elements = ObjectFinder.Self.GumProjectSave!.Components.Cast<ElementSave>()
                 .Concat(ObjectFinder.Self.GumProjectSave.Screens).Where(includeElement).ToList();
             elements.ShouldNotBeEmpty();
@@ -124,10 +122,7 @@ public partial class GeneratedFormsConstructionTests
                 cases.AddRange(element.Categories.SelectMany(category => category.States.Select(state => ((string?)category.Name, (string?)state.Name))));
                 foreach ((string? category, string? state) in cases)
                 {
-                    if (SweepScale.Includes(caseIndex++))
-                    {
-                        differences.AddRange(CompareElementWithByName(generated, outputLibrary, element, category, state));
-                    }
+                    differences.AddRange(CompareElementWithByName(generated, outputLibrary, element, category, state));
                 }
             }
         });

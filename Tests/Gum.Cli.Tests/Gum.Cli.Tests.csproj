@@ -32,7 +32,6 @@
   <!-- ThirdPartyNoticesCoverageTests checks gumcli.deps.json against the notices file; the rest is
        the per-test state restore BaseTestClass shares with the other test projects. -->
   <ItemGroup>
-    <Compile Include="..\..\MonoGameGum.Tests\SweepScale.cs" Link="SweepScale.cs" />
     <Compile Include="..\Shared\ThirdPartyNoticesCoverage.cs" Link="Shared\ThirdPartyNoticesCoverage.cs" />
     <Compile Include="..\Shared\FileManagerState.cs" Link="Shared\FileManagerState.cs" />
     <Compile Include="..\Shared\FileManagerStateAssert.cs" Link="Shared\FileManagerStateAssert.cs" />
