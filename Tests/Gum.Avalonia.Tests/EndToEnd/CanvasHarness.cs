@@ -431,6 +431,13 @@ internal sealed class CanvasHarness : IDisposable
         return _driver.PixelsAlong(start, count);
     }
 
+    /// <summary>The rendered colors of the window pixels in a rectangle from <paramref name="topLeft"/>, indexed [x, y].</summary>
+    public global::Avalonia.Media.Color[,] PixelsIn(Point topLeft, int width, int height)
+    {
+        Frame();
+        return _driver.PixelsIn(topLeft, width, height);
+    }
+
     /// <summary>Ctrl+Z on the canvas, handled app-wide as in the main window.</summary>
     public void Undo() => Press(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
 
@@ -466,6 +473,15 @@ internal sealed class CanvasHarness : IDisposable
         Editor.PercentZoom = 100;
         Camera.X = -30;
         Camera.Y = -30;
+        Services.GetRequiredService<PluginManager>().CameraChanged();
+    }
+
+    /// <summary>Moves the camera, at its current zoom, so world position (<paramref name="worldX"/>, <paramref name="worldY"/>) shows near the window's center.</summary>
+    public void CenterCameraOn(float worldX, float worldY)
+    {
+        Point shown = WindowPointOf(worldX, worldY);
+        Camera.X += (float)Math.Round(shown.X - _driver.Window.Width / 2) / Camera.Zoom;
+        Camera.Y += (float)Math.Round(shown.Y - _driver.Window.Height / 2) / Camera.Zoom;
         Services.GetRequiredService<PluginManager>().CameraChanged();
     }
 

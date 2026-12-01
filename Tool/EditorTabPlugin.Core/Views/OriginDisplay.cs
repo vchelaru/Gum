@@ -311,22 +311,35 @@ namespace Gum.Wireframe
             GetSelectedAbsoluteXAndY(asGue, parentFlips, out float selectedObjectX, out float selectedObjectY);
 
 
-            IPositionedSizedObject asIpso = asGue;
-            float offset = _displayScale.ToWorld(RadiusAtNoZoom * 1.5f, Renderer.Self.Camera.Zoom);
+            Camera camera = Renderer.Self.Camera;
 
+            // A line draws its thickness to one side, so each arm is shifted half its thickness
+            // back across itself. The center sits on a pixel center and the arm ends a whole pixel
+            // plus a quarter from it, so no edge of either arm passes through a pixel center and both
+            // rasterize to the same mirrored staircase (#8690).
+            Vector2 center = SnapToPixelCenter(camera, selectedObjectX, selectedObjectY);
+            float offsetInPixels = System.MathF.Floor(RadiusAtNoZoom * 1.5f * _displayScale.DisplayScale) + 0.25f;
+            float offset = offsetInPixels / camera.Zoom;
+            float halfThicknessAlongAxis = _displayScale.ToWorld(0.5f, camera.Zoom) / System.MathF.Sqrt(2);
 
+            mXLine1.X = center.X - offset + halfThicknessAlongAxis;
+            mXLine1.Y = center.Y - offset - halfThicknessAlongAxis;
 
-            mXLine1.X = selectedObjectX - offset;
-            mXLine1.Y = selectedObjectY - offset;
-
-            mXLine2.X = selectedObjectX - offset;
-            mXLine2.Y = selectedObjectY + offset;
+            mXLine2.X = center.X - offset - halfThicknessAlongAxis;
+            mXLine2.Y = center.Y + offset - halfThicknessAlongAxis;
 
             mXLine1.LinePixelWidth = _displayScale.DisplayScale;
             mXLine2.LinePixelWidth = _displayScale.DisplayScale;
 
             mXLine1.RelativePoint = new Vector2(offset * 2, offset * 2);
             mXLine2.RelativePoint = new Vector2(offset * 2, -offset * 2);
+        }
+
+        private static Vector2 SnapToPixelCenter(Camera camera, float worldX, float worldY)
+        {
+            camera.WorldToScreen(worldX, worldY, out float screenX, out float screenY);
+            camera.ScreenToWorld(System.MathF.Floor(screenX) + 0.5f, System.MathF.Floor(screenY) + 0.5f, out float snappedX, out float snappedY);
+            return new Vector2(snappedX, snappedY);
         }
 
     }
