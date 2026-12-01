@@ -108,7 +108,7 @@ public partial class GeneratedFormsConstructionTests
         object screen = Construct(generated, "HomeScreen");
         string fullyInCode = DescribeTree((global::Gum.Wireframe.GraphicalUiElement)Get(screen, "Visual")!);
         LoadProjectForFindByName();
-        string byReference = DescribeTree(BuildByReference(HomeScreenName));
+        string byReference = DescribeTree(BuildByNameWithoutGeneratedClasses(generated, HomeScreenName));
 
         fullyInCode.ShouldBe(byReference, "FullyInCode and loading the .gumx should show the same tree");
         byReference.ShouldContain("Heading: 0,0 140x");
