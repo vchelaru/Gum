@@ -41,16 +41,16 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
     /// <summary>Text for the status bar's progress slot; empty when idle.</summary>
     public string ProgressText { get => Get<string>(); set => Set(value); }
 
-    /// <summary>Window left edge in device-independent units.</summary>
+    /// <summary>Window left edge in screen pixels.</summary>
     public double Left { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window top edge in device-independent units.</summary>
+    /// <summary>Window top edge in screen pixels.</summary>
     public double Top { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window width in device-independent units.</summary>
+    /// <summary>Window width in whole screen pixels, the units of <see cref="Left"/>.</summary>
     public double Width { get => Get<double>(); set => Set(value); }
 
-    /// <summary>Window height in device-independent units.</summary>
+    /// <summary>Window height in whole screen pixels, the units of <see cref="Top"/>.</summary>
     public double Height { get => Get<double>(); set => Set(value); }
 
     /// <summary>Normal or maximized.</summary>
@@ -72,8 +72,8 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
         }
 
         IsFirstLaunch = false;
-        int width = (int)System.Math.Min(settings.Width, workingArea.Width);
-        int height = (int)System.Math.Min(settings.Height, workingArea.Height);
+        int width = (int)System.Math.Round(System.Math.Min(settings.Width, workingArea.Width));
+        int height = (int)System.Math.Round(System.Math.Min(settings.Height, workingArea.Height));
         int left = System.Math.Max(workingArea.Left, System.Math.Min((int)settings.Left!.Value, workingArea.Right - width));
         int top = System.Math.Max(workingArea.Top, System.Math.Min((int)settings.Top!.Value, workingArea.Bottom - height));
 
@@ -83,6 +83,19 @@ public class ShellViewModel : ViewModel, IRecipient<ApplicationTeardownMessage>
         Height = height;
         WindowState = settings.IsMaximized ? GumWindowState.Maximized : GumWindowState.Normal;
     }
+
+    /// <summary>
+    /// Records the window's size, given in device-independent units at <paramref name="scaling"/>,
+    /// as whole pixels.
+    /// </summary>
+    public void RecordSize(double width, double height, double scaling)
+    {
+        Width = System.Math.Round(width * scaling);
+        Height = System.Math.Round(height * scaling);
+    }
+
+    /// <summary>The saved pixel size in device-independent units at <paramref name="scaling"/>.</summary>
+    public (double Width, double Height) SizeInDips(double scaling) => (Width / scaling, Height / scaling);
 
     /// <summary>The placement to persist, from the current values.</summary>
     public WindowSettings ToWindowSettings() => WindowSettingsLogic.WithUsableSize(new WindowSettings
