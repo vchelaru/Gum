@@ -53,6 +53,62 @@
   <Category>
     <Name>TextCategory</Name>
     <State>
+      <Name>Tiny</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Regular.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">10</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.Tiny.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.Tiny.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.Tiny.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.Tiny.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>Small</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Regular.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">12</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.Small.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.Small.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.Small.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.Small.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Normal</Name>
       <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
         <Value xsi:type="xsd:string">Fonts/DMMono-Regular.ttf</Value>
@@ -81,6 +137,34 @@
       </VariableList>
     </State>
     <State>
+      <Name>Emphasis</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Regular.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">14</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.Emphasis.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.Emphasis.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.Emphasis.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.Emphasis.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Strong</Name>
       <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
         <Value xsi:type="xsd:string">Fonts/DMMono-Medium.ttf</Value>
@@ -105,6 +189,118 @@
           <string>FontSize = Components/DarkPro/Styles.Strong.FontSize</string>
           <string>IsBold = Components/DarkPro/Styles.Strong.IsBold</string>
           <string>IsItalic = Components/DarkPro/Styles.Strong.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>H3</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Medium.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">16</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.H3.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.H3.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.H3.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.H3.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>H2</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Medium.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.H2.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.H2.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.H2.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.H2.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>H1</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Medium.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">22</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.H1.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.H1.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.H1.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.H1.IsItalic</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>Title</Name>
+      <Variable IsFont="true" Type="string" Name="Font" SetsValue="true">
+        <Value xsi:type="xsd:string">Fonts/DMMono-Medium.ttf</Value>
+      </Variable>
+      <Variable Type="int" Name="FontSize" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsBold" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="IsItalic" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Font = Components/DarkPro/Styles.Title.Font</string>
+          <string>FontSize = Components/DarkPro/Styles.Title.FontSize</string>
+          <string>IsBold = Components/DarkPro/Styles.Title.IsBold</string>
+          <string>IsItalic = Components/DarkPro/Styles.Title.IsItalic</string>
         </Value>
       </VariableList>
     </State>
