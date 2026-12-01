@@ -88,12 +88,6 @@ partial class Label : global::Gum.Forms.Controls.Label
                 ((global::Gum.GueDeriving.TextRuntime)this.Visual).Width = 0f;
                 ((global::Gum.GueDeriving.TextRuntime)this.Visual).WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
             }
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("ColorCategoryState", "White");
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).Height = 0f;
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("StyleCategoryState", "Strong");
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).Width = 0f;
-            ((global::Gum.GueDeriving.TextRuntime)this.Visual).WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
 
             InitializeInstances();
 
@@ -131,6 +125,12 @@ partial class Label : global::Gum.Forms.Controls.Label
     }
     protected virtual void ApplyDefaultVariables()
     {
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("ColorCategoryState", "White");
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).SetProperty("StyleCategoryState", "Strong");
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).Height = 0f;
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).Width = 0f;
+        ((global::Gum.GueDeriving.TextRuntime)this.Visual).WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
     }
     private bool _isGeneratedVisualBuilt;
     protected override void ReactToVisualChanged()

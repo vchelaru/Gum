@@ -4431,9 +4431,8 @@ public class CodeGenerator
             FillWithRootStandardDefaults(visualApi, rootVisual, context);
         }
 
-        // A derived Gum Forms class assigns its own root values in its ApplyDefaultVariables override.
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
-            !isDerivedGumFormsFullyInCode)
+            !AreRootVariablesAssignedInApplyDefaultVariables(context))
         {
             FillWithVariableAssignments(visualApi, stringBuilder, context);
         }
@@ -5693,6 +5692,33 @@ public class CodeGenerator
 
     private void FillWithVariableAssignments(VisualApi visualApi, StringBuilder stringBuilder, CodeGenerationContext context)
     {
+        // Like the runtime's StateApplyOrder: the category states the default picks come first, so a plain value
+        // in the same default overrides what they set.
+        List<VariableSave> variables = GetRootVariablesToAssign(context);
+        List<VariableSave> ordered = variables.Where(item => IsRootCategoryState(item, context.Element))
+            .Concat(variables.Where(item => !IsRootCategoryState(item, context.Element)))
+            .ToList();
+        FillWithRootVariableAssignments(ordered, visualApi, stringBuilder, context);
+    }
+
+    // A variable without an instance prefix that picks one of the element's own or inherited category states.
+    private static bool IsRootCategoryState(VariableSave variable, ElementSave element) =>
+        string.IsNullOrEmpty(variable.SourceObject) &&
+        variable.IsState(element, out _, out StateSaveCategory? category) && category != null;
+
+    /// <summary>
+    /// True when the element's root values are assigned in ApplyDefaultVariables, after its instances exist,
+    /// instead of in the constructor before them. A category state the default picks can set instance values, so
+    /// an element whose default picks one assigns there; so does a derived Gum Forms class, which assigns its own
+    /// values in its override.
+    /// </summary>
+    private bool AreRootVariablesAssignedInApplyDefaultVariables(CodeGenerationContext context) =>
+        context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
+        ((IsGumFormsFullyInCode(context) && DoesElementInheritFromCodeGeneratedElement(context.Element, context.CodeOutputProjectSettings)) ||
+            GetRootVariablesToAssign(context).Any(item => IsRootCategoryState(item, context.Element)));
+
+    private List<VariableSave> GetRootVariablesToAssign(CodeGenerationContext context)
+    {
         var element = context.Element;
 
         #region Get variables to consider
@@ -5715,7 +5741,9 @@ public class CodeGenerator
                     item.SetsValue &&
                     string.IsNullOrEmpty(item.SourceObject);
 
-                if (shouldInclude)
+                // A category state can pick one of the element's own categories, which its base lacks, so only the
+                // other variables are checked against the base.
+                if (shouldInclude && !IsRootCategoryState(item, element))
                 {
                     if (recursiveVariableFinder != null)
                     {
@@ -5727,18 +5755,10 @@ public class CodeGenerator
                         shouldInclude = GetIfExposedVariableResolves(
                             recursiveVariableFinder, baseElement!, item.Name, context.CodeOutputProjectSettings.OutputLibrary);
                     }
-                    else
+                    else if (item.Name.EndsWith("State"))
                     {
-                        if (item.Name.EndsWith("State"))
-                        {
-                            var type = item.Type.Substring(item.Type.Length - 5);
-                            var hasCategory = element.GetStateSaveCategoryRecursively(type) != null;
-
-                            if (!hasCategory)
-                            {
-                                shouldInclude = false;
-                            }
-                        }
+                        // It names a category the element lacks.
+                        shouldInclude = false;
                     }
 
                 }
@@ -5774,7 +5794,7 @@ public class CodeGenerator
 
         #endregion
 
-        FillWithRootVariableAssignments(variablesToConsider, visualApi, stringBuilder, context);
+        return variablesToConsider;
     }
 
     // Assignments of variables on the element's root (names without an instance prefix).
@@ -5858,7 +5878,13 @@ public class CodeGenerator
 
                 var leftSideCast = GetVisualCast(variable, container, context);
 
-                if (forceSetDirectlyOnInstance)
+                if (context.Instance == null && context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms &&
+                    IsRootCategoryState(variable, container))
+                {
+                    // The category's property is on the generated Forms class, not its Visual.
+                    return $"this.{variableName} = {VariableValueToGumCodeValue(variable, context)};";
+                }
+                else if (forceSetDirectlyOnInstance)
                 {
                     return $"this.{_codeGenerationNameVerifier.ToCSharpMemberName(context.Instance!.Name)}.{variableName} = {VariableValueToGumCodeValue(variable, context)};";
                 }
@@ -6583,6 +6609,9 @@ public class CodeGenerator
         if (isChained && isDerived)
         {
             context.StringBuilder.AppendLine(context.Tabs + "base.ApplyDefaultVariables();");
+        }
+        if (AreRootVariablesAssignedInApplyDefaultVariables(context))
+        {
             context.Instance = null;
             FillWithVariableAssignments(context.VisualApi, context.StringBuilder, context);
         }
