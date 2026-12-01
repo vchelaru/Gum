@@ -3940,6 +3940,56 @@ public class CodeGenerator
             : null;
     }
 
+    /// <summary>
+    /// The line that parents <paramref name="instance"/> as <paramref name="parentVariable"/> says, or null when it
+    /// names no instance (missing, or hidden or blocked by the engine profile).
+    /// </summary>
+    private string? GetParentAssignmentLine(ElementSave container, InstanceSave instance, VariableSave? parentVariable,
+        VisualApi visualApi, StateSave state, CodeGenerationContext context)
+    {
+        var parentValue = parentVariable?.Value as string;
+        var parentInstance = parentValue != null
+            ? ObjectFinder.Self.GetInstanceRecursively(container, parentValue)
+            : null;
+        // A Parent the engine profile hides is dormant, so the instance is attached as if it had none.
+        if (parentInstance == null || GetIfHiddenByEngineProfile(container, instance, parentVariable!) ||
+            IsInstanceBlockedByEngineProfile(parentInstance))
+        {
+            return null;
+        }
+        return GetCodeLine(parentVariable!, container, visualApi, state, context);
+    }
+
+    /// <summary>
+    /// Writes the Parent assignments of a category state. The runtime applies a state's Parent variables before
+    /// its other variables, in the element's instance order (StateApplyOrder), and leaves an instance where it is
+    /// when its Parent names no instance, so an empty Parent writes nothing.
+    /// </summary>
+    private void FillWithStateParentAssignments(StateSave stateSave, StringBuilder stringBuilder, int tabCount, CodeGenerationContext context)
+    {
+        var container = context.Element;
+        var parentVariables = stateSave.Variables
+            .Where(item => item.SetsValue && item.GetRootName() == "Parent" && item.SourceObject != null)
+            .Select(item => (Variable: item, Instance: container.GetInstance(item.SourceObject)))
+            .Where(item => item.Instance != null && ObjectFinder.Self.GetElementSave(item.Instance) != null &&
+                !IsInstanceBlockedByEngineProfile(item.Instance))
+            .OrderBy(item => container.Instances.IndexOf(item.Instance!))
+            .ToList();
+
+        foreach (var (variable, instance) in parentVariables)
+        {
+            context.Instance = instance;
+            var visualApi = GetVisualApiForInstance(instance!, container);
+            var codeLine = GetParentAssignmentLine(container, instance!, variable, visualApi, stateSave, context);
+            if (!string.IsNullOrWhiteSpace(codeLine))
+            {
+                using var debugGuard = GuardIfDebugOnly(stringBuilder, instance);
+                stringBuilder.AppendLine(ToTabs(tabCount) + codeLine);
+            }
+        }
+        context.Instance = null;
+    }
+
     private void FillWithParentAssignments(CodeGenerationContext context)
     {
         var instance = context.Instance;
@@ -3986,27 +4036,15 @@ public class CodeGenerator
 
         //FillWithVariableAssignments(instance, container, stringBuilder, tabCount, parentVariables);
 
-        var parentValue = parentVariable?.Value as string;
-        var parentInstance = parentValue != null
-            ? ObjectFinder.Self.GetInstanceRecursively(container, parentValue)
-            : (InstanceSave?)null;
-        // A Parent the engine profile hides is dormant, so the instance is attached as if it had none.
-        var hasParent = parentInstance != null && !GetIfHiddenByEngineProfile(container, instance, parentVariable!) &&
-            !IsInstanceBlockedByEngineProfile(parentInstance);
-        //container.GetInstance(parentValue) != null;
+        var codeLine = GetParentAssignmentLine(container, instance, parentVariable, visualApi, defaultState, context);
+        var hasParent = codeLine != null;
 
-        if (hasParent)
+        // the line of code could be " ", a string with a space. This happens
+        // if we want to skip a variable so we dont return null or empty.
+        // But we also don't want a ton of spaces generated.
+        if (!string.IsNullOrWhiteSpace(codeLine))
         {
-            var codeLine = GetCodeLine(parentVariable!, container, visualApi, defaultState, context);
-
-
-            // the line of code could be " ", a string with a space. This happens
-            // if we want to skip a variable so we dont return null or empty.
-            // But we also don't want a ton of spaces generated.
-            if (!string.IsNullOrWhiteSpace(codeLine))
-            {
-                context.StringBuilder.AppendLine(context.Tabs + codeLine);
-            }
+            context.StringBuilder.AppendLine(context.Tabs + codeLine);
         }
 
         // For scrollable GumContainers we need to have the parent assigned *after* the AbsoluteLayout rectangle:
@@ -5219,7 +5257,7 @@ public class CodeGenerator
     private static VariableSave[] GetVariablesToAssignOnState(StateSave stateSave)
     {
         VariableSave[] variablesToConsider = stateSave.Variables
-            // make "Parent" first
+            // Parent is written first, by FillWithStateParentAssignments (Gum Forms only).
             .Where(item => item.GetRootName() != "Parent")
             .ToArray();
         return variablesToConsider;
@@ -5611,6 +5649,11 @@ public class CodeGenerator
             throw new NullReferenceException("context.CodeOutputProjectSettings should not be null");
         }
 #endif
+        if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms)
+        {
+            FillWithStateParentAssignments(stateSave, stringBuilder, tabCount, context);
+        }
+
         VariableSave[] variablesToConsider = GetVariablesToAssignOnState(stateSave)
             .Where(item => GetIfVariableSupportedBySyntaxVersion(item, context))
             .ToArray();
