@@ -136,7 +136,7 @@ foreach ($item in $parsed) {
     foreach ($location in $locations) {
         $qualified = if ($location.Namespace) { "$($location.Namespace).$($item.Class)" } else { $item.Class }
         $terms = if ($item.Method) { @("FullyQualifiedName~$qualified.$($item.Method)") }
-                 else { @("FullyQualifiedName~$qualified.", "FullyQualifiedName~$qualified+") }
+                 else { Get-ClassFilterTerms $location.Namespace $item.Class }
         if (-not $filters.ContainsKey($location.Project)) { $filters[$location.Project] = @() }
         $filters[$location.Project] += $terms
     }

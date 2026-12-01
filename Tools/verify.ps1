@@ -89,7 +89,7 @@ function Find-MissingDependency([string]$csproj, [System.Collections.Generic.Has
 
 . (Join-Path $PSScriptRoot 'TestProjects.ps1')
 
-# Changed test classes grouped by test project (file name == class name by convention), and
+# Changed test classes (the classes each changed file declares) grouped by test project, and
 # changed source projects. Every changed .cs and .projitems is also resolved through the include
 # index, so a file linked into other projects builds those too.
 $testFilters = @{}
@@ -104,11 +104,16 @@ foreach ($file in ($changedFiles | Where-Object { $_ -like '*.cs' -or $_ -like '
         if (-not $indirectProjects.Contains($indirect)) { $indirectProjects[$indirect] = [System.Collections.Generic.List[string]]::new() }
         $indirectProjects[$indirect].Add("$file ($($via[$indirect]))")
     }
+    $classes = @(Get-DeclaredClasses $file)
     foreach ($project in $projects) {
-        if (Test-IsTestProject $project) {
-            $className = [System.IO.Path]::GetFileNameWithoutExtension($file)
+        if ((Test-IsTestProject $project) -and $classes.Count -eq 0) {
+            # No class to filter on (AssemblyInfo.cs, global usings, a deleted file): build the project.
+            Write-Host "no test class  $file, building its project only"
+            [void]$sourceProjects.Add($project)
+        }
+        elseif (Test-IsTestProject $project) {
             if (-not $testFilters.ContainsKey($project)) { $testFilters[$project] = @() }
-            $testFilters[$project] += "FullyQualifiedName~$className"
+            $testFilters[$project] += @($classes | ForEach-Object { Get-ClassFilterTerms $_.Namespace $_.Class })
         }
         else {
             [void]$sourceProjects.Add($project)
@@ -245,7 +250,7 @@ function Get-BuildTarget([string]$project) {
 $buildTargets = @($sourceProjects | ForEach-Object { Get-BuildTarget $_ } | Sort-Object -Unique)
 
 if ($ListOnly) {
-    foreach ($project in $testFilters.Keys | Sort-Object) { Write-Host "test         $($project.Substring($repo.Length + 1))" }
+    foreach ($project in $testFilters.Keys | Sort-Object) { Write-Host "test         $($project.Substring($repo.Length + 1))  $(($testFilters[$project] | Sort-Object -Unique) -join '|')" }
     foreach ($project in $buildTargets) { Write-Host "build        $($project.Substring($repo.Length + 1))" }
     foreach ($entry in $unbuilt) { Write-Host "NOT BUILT    $entry" }
     exit 0

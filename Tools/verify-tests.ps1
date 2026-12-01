@@ -30,13 +30,24 @@ function Assert-Builds([string]$name, [string]$file, [string[]]$expected) {
 # it. A test project is IsTestProject true or a Microsoft.NET.Test.Sdk reference, whatever its name.
 function Assert-Plan([string]$name, [string]$file, [string]$expected) {
     $output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify.ps1') -Files $file -ListOnly 6>&1 | ForEach-Object { "$_" })
-    $actual = @($output | Where-Object { $_ -match '^(test|build)\s+' } | ForEach-Object { (($_ -replace '\s+', ' ').Trim()) -replace '\\', '/' })
+    $actual = @($output | Where-Object { $_ -match '^(test|build|no test class)\s+' } | ForEach-Object { (($_ -replace '\s+', ' ').Trim()) -replace '\\', '/' })
     if (($actual -join '; ') -ceq $expected) { Write-Host "pass  $name" }
     else { Write-Host "FAIL  $name`n  expected: $expected`n  actual:   $($actual -join '; ')"; $script:failures++ }
 }
 
 Assert-Plan 'file in a test project not named *.Tests runs as a test' `
-    'Tests/Gum.Layout.Benchmarks/LayoutTreeShapes.cs' 'test Tests/Gum.Layout.Benchmarks/Gum.Layout.Benchmarks.csproj'
+    'Tests/Gum.Layout.Benchmarks/LayoutTreeShapes.cs' 'test Tests/Gum.Layout.Benchmarks/Gum.Layout.Benchmarks.csproj FullyQualifiedName~Gum.Layout.Benchmarks.LayoutTreeShapes.|FullyQualifiedName~Gum.Layout.Benchmarks.LayoutTreeShapes+'
+
+# The filter comes from the classes a file declares, not its name: a partial file (Class.Part.cs) or
+# a file named differently from its class runs that class, and a file with no class builds only.
+Assert-Plan 'partial-class file Class.Part.cs runs its class' `
+    'MonoGameGum.Tests/Runtimes/LayoutRandomTreeSweepTests.ShallowLayout.cs' 'test MonoGameGum.Tests/MonoGameGum.Tests.csproj FullyQualifiedName~MonoGameGum.Tests.Runtimes.LayoutRandomTreeSweepTests.|FullyQualifiedName~MonoGameGum.Tests.Runtimes.LayoutRandomTreeSweepTests+'
+
+Assert-Plan 'file named differently from the class it declares runs that class' `
+    'MonoGameGum.Tests/Hot/PreviewAccuracy2CircularReferenceTests.cs' 'test MonoGameGum.Tests/MonoGameGum.Tests.csproj FullyQualifiedName~MonoGameGum.Tests.Hot.PreviewAccuracy2Tests.|FullyQualifiedName~MonoGameGum.Tests.Hot.PreviewAccuracy2Tests+'
+
+Assert-Plan 'file in a test project that declares no class builds the project and says so' `
+    'Tests/Gum.Bundle.Tests/AssemblyInfo.cs' 'no test class Tests/Gum.Bundle.Tests/AssemblyInfo.cs, building its project only; build Tests/Gum.Bundle.Tests/Gum.Bundle.Tests.csproj'
 
 Assert-Plan 'file in a *TestsCommon library builds it' `
     'Tests/MonoGameGum.TestsCommon/StaticRegistrationScope.cs' 'build Tests/MonoGameGum.TestsCommon/MonoGameGum.TestsCommon.csproj'
