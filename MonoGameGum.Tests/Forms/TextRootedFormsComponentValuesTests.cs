@@ -50,6 +50,23 @@ public class TextRootedFormsComponentValuesTests : BaseTestClass
         text.HorizontalAlignment.ShouldBe(HorizontalAlignment.Right);
     }
 
+    // Typeface holds a loaded font object, which a project file can't author, so it is set in code.
+    [Fact]
+    public void ByName_TextRootWithButtonBehavior_Typeface_ReachesRenderable()
+    {
+        InteractiveGue visual = Build();
+        BitmapFont font = new BitmapFont((Microsoft.Xna.Framework.Graphics.Texture2D)null!,
+            "info face=\"Arial\" size=-18\n" +
+            "common lineHeight=20 base=20 scaleW=256 scaleH=256 pages=1\n" +
+            "page id=0 file=\"x.png\"\n" +
+            "chars count=1\n" +
+            "char id=65 x=0 y=0 width=10 height=13 xoffset=0 yoffset=4 xadvance=10 page=0 chnl=15\n");
+
+        visual.SetProperty("Typeface", font);
+
+        visual.RenderableComponent.ShouldBeOfType<Text>().BitmapFont.ShouldBeSameAs(font);
+    }
+
     [Theory]
     [MemberData(nameof(TextValues))]
     public void ByName_TextRootWithFormsBehavior_DefaultStateValue_ReachesRenderable(string behavior, string variable, string type, object value)

@@ -49,6 +49,24 @@ public class TextRootedFormsComponentValuesSkiaTests : BaseTestClass
         ReadBack(visual, variable).ShouldBe(expected);
     }
 
+    [Fact]
+    public void ByName_TextRootWithButtonBehavior_FontScale_RelaysOutSizedToChildren()
+    {
+        GraphicalUiElement visual = Build(
+            defaultValues:
+            [
+                Authored("Text", "string", "Hello"),
+                Authored("WidthUnits", "DimensionUnitType", Gum.DataTypes.DimensionUnitType.RelativeToChildren),
+                Authored("Width", "float", 0f),
+            ],
+            categoryValues: []);
+        float widthBefore = visual.GetAbsoluteWidth();
+
+        visual.SetProperty("FontScale", 2f);
+
+        visual.GetAbsoluteWidth().ShouldBeGreaterThan(widthBefore);
+    }
+
     [Theory]
     [MemberData(nameof(TextValues))]
     public void ByName_TextRootWithButtonBehavior_CategoryStateValue_ReachesRenderable(string variable, string type, object value, object expected)

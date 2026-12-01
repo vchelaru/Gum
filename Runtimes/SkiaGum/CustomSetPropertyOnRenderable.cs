@@ -2164,10 +2164,19 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "Font Scale" || propertyName == "FontScale")
         {
-            // Redispatched onto TextRuntime (issue #3706/ADR 0010, mirroring the core dispatcher's
-            // FontScale arm). TextRuntime.FontScale's own setter already calls UpdateLayout() on
-            // change, so the manual RelativeToChildren check this used to duplicate is redundant.
-            if (gueAsTextRuntime != null) { gueAsTextRuntime.FontScale = (float)value; } else { text.FontScale = (float)value; }
+            // TextRuntime.FontScale's own setter lays out; the renderable branch (a Text root that is
+            // not a TextRuntime, #8713) lays out when the size depends on the letters, as the core
+            // dispatcher's renderable branch does.
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.FontScale = (float)value; }
+            else
+            {
+                text.FontScale = (float)value;
+                if (gue.WidthUnits == DimensionUnitType.RelativeToChildren ||
+                    gue.HeightUnits == DimensionUnitType.RelativeToChildren)
+                {
+                    gue.UpdateLayout();
+                }
+            }
             handled = true;
         }
         else if (propertyName == "Font")
