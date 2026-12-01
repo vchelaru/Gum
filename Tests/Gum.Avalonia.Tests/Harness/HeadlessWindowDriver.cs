@@ -334,6 +334,21 @@ internal sealed class HeadlessWindowDriver : IDisposable
         return Enumerable.Range(0, count).Select(offset => ReadPixel(frame, (int)start.X + offset, (int)start.Y)).ToList();
     }
 
+    /// <summary>The rendered colors of the <paramref name="width"/> by <paramref name="height"/> pixels from <paramref name="topLeft"/>, from one frame, indexed [x, y].</summary>
+    public Color[,] PixelsIn(Point topLeft, int width, int height)
+    {
+        using WriteableBitmap frame = CaptureLatestFrame();
+        Color[,] pixels = new Color[width, height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                pixels[x, y] = ReadPixel(frame, (int)topLeft.X + x, (int)topLeft.Y + y);
+            }
+        }
+        return pixels;
+    }
+
     /// <summary>True when any pixel within <paramref name="radius"/> of <paramref name="center"/> satisfies <paramref name="matches"/>.</summary>
     public bool AnyPixelNear(Point center, int radius, Func<Color, bool> matches)
     {

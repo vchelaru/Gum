@@ -107,9 +107,6 @@ namespace Gum.Wireframe
             mXLine1.Name = "Resize Handle X Line 1";
             mXLine2.Name = "Resize Handle X Line 2";
 
-            ShapeManager.Self.Add(mXLine1, layer);
-            ShapeManager.Self.Add(mXLine2, layer);
-
             mXOriginLine = new Line();
             mXOriginLine.Name = "Origin X Line";
             mXOriginLine.Color = Color.Red;
@@ -132,6 +129,10 @@ namespace Gum.Wireframe
             mLeftConnectorLine.IsDotted = true;
             ShapeManager.Self.Add(mLeftConnectorLine, layer);
 
+            // Added last so the X draws in front of the offset lines that meet at its center;
+            // the layer draws equal-Z renderables in the order they were added.
+            ShapeManager.Self.Add(mXLine1, layer);
+            ShapeManager.Self.Add(mXLine2, layer);
         }
 
         public void Destroy()
@@ -146,9 +147,6 @@ namespace Gum.Wireframe
 
         public void UpdateTo(GraphicalUiElement asGue)
         {
-            var parent = asGue.EffectiveParentGue;
-
-
             ApplyVisibility();
 
             float lineWidth = _displayScale.DisplayScale;
@@ -156,6 +154,43 @@ namespace Gum.Wireframe
             mYOriginLine.LinePixelWidth = lineWidth;
             mTopConnectorLine.LinePixelWidth = lineWidth;
             mLeftConnectorLine.LinePixelWidth = lineWidth;
+
+            GetOffsetLineStart(asGue, out float startX, out float startY, out bool parentFlips);
+
+            GetSelectedAbsoluteXAndY(asGue, parentFlips, out float selectedObjectX, out float selectedObjectY);
+
+            // Green vertical line: at child's X, from parent Y down to child's Y
+            mYOriginLine.X = selectedObjectX;
+            mYOriginLine.Y = startY;
+            mYOriginLine.RelativePoint.X = 0;
+            mYOriginLine.RelativePoint.Y = selectedObjectY - startY;
+
+            // Red horizontal line: at child's Y, from parent X across to child's X position
+            mXOriginLine.X = startX;
+            mXOriginLine.Y = selectedObjectY;
+            mXOriginLine.RelativePoint.X = selectedObjectX - startX;
+            mXOriginLine.RelativePoint.Y = 0;
+
+            // Dotted top connector: from parent origin horizontally to top of Y-axis line
+            mTopConnectorLine.X = startX;
+            mTopConnectorLine.Y = startY;
+            mTopConnectorLine.RelativePoint.X = selectedObjectX - startX;
+            mTopConnectorLine.RelativePoint.Y = 0;
+
+            // Dotted left connector: from parent origin vertically down to start of X-axis line
+            mLeftConnectorLine.X = startX;
+            mLeftConnectorLine.Y = startY;
+            mLeftConnectorLine.RelativePoint.X = 0;
+            mLeftConnectorLine.RelativePoint.Y = selectedObjectY - startY;
+        }
+
+        /// <summary>
+        /// The point the offset lines start from: the parent's origin point that the child's
+        /// position is relative to.
+        /// </summary>
+        private static void GetOffsetLineStart(GraphicalUiElement asGue, out float startX, out float startY, out bool parentFlips)
+        {
+            var parent = asGue.EffectiveParentGue;
 
             // The child's position is relative
             // to the parent, but not always the
@@ -183,7 +218,7 @@ namespace Gum.Wireframe
             float parentAbsoluteX = 0;
             float parentAbsoluteY = 0;
 
-            var parentFlips = false;
+            parentFlips = false;
 
             if (parent != null)
             {
@@ -232,7 +267,6 @@ namespace Gum.Wireframe
                 parentAbsoluteRotation = parent.GetAbsoluteRotation();
             }
 
-            float startX, startY;
             if (parentAbsoluteRotation == 0)
             {
                 startX = parentOriginOffsetX + parentAbsoluteX;
@@ -247,32 +281,6 @@ namespace Gum.Wireframe
                 startX = rotatedVector.X + parentAbsoluteX;
                 startY = rotatedVector.Y + parentAbsoluteY;
             }
-
-            GetSelectedAbsoluteXAndY(asGue, parentFlips, out float selectedObjectX, out float selectedObjectY);
-
-            // Green vertical line: at child's X, from parent Y down to child's Y
-            mYOriginLine.X = selectedObjectX;
-            mYOriginLine.Y = startY;
-            mYOriginLine.RelativePoint.X = 0;
-            mYOriginLine.RelativePoint.Y = selectedObjectY - startY;
-
-            // Red horizontal line: at child's Y, from parent X across to child's X position
-            mXOriginLine.X = startX;
-            mXOriginLine.Y = selectedObjectY;
-            mXOriginLine.RelativePoint.X = selectedObjectX - startX;
-            mXOriginLine.RelativePoint.Y = 0;
-
-            // Dotted top connector: from parent origin horizontally to top of Y-axis line
-            mTopConnectorLine.X = startX;
-            mTopConnectorLine.Y = startY;
-            mTopConnectorLine.RelativePoint.X = selectedObjectX - startX;
-            mTopConnectorLine.RelativePoint.Y = 0;
-
-            // Dotted left connector: from parent origin vertically down to start of X-axis line
-            mLeftConnectorLine.X = startX;
-            mLeftConnectorLine.Y = startY;
-            mLeftConnectorLine.RelativePoint.X = 0;
-            mLeftConnectorLine.RelativePoint.Y = selectedObjectY - startY;
         }
 
         public void SetColor(Color color)
@@ -299,34 +307,54 @@ namespace Gum.Wireframe
 
         public void SetOriginXPosition(GraphicalUiElement asGue)
         {
-            var parent = asGue.EffectiveParentGue;
-
-            var parentFlips = false;
-
-            if (parent != null)
-            {
-                parentFlips = parent.GetAbsoluteFlipHorizontal();
-            }
-             
+            GetOffsetLineStart(asGue, out float startX, out float startY, out bool parentFlips);
             GetSelectedAbsoluteXAndY(asGue, parentFlips, out float selectedObjectX, out float selectedObjectY);
 
+            Camera camera = Renderer.Self.Camera;
+            float thicknessInPixels = _displayScale.DisplayScale;
 
-            IPositionedSizedObject asIpso = asGue;
-            float offset = _displayScale.ToWorld(RadiusAtNoZoom * 1.5f, Renderer.Self.Camera.Zoom);
+            // The X crosses on the pixel where the green and red offset lines meet. Each of those
+            // lines draws its thickness to one side: the green one to the left while it runs down
+            // and to the right while it runs up, the red one below while it runs right and above
+            // while it runs left.
+            camera.WorldToScreen(selectedObjectX, selectedObjectY, out float screenX, out float screenY);
+            float crossingX = PixelCenterInBand(screenX, thicknessInPixels, isBandBeforeEdge: selectedObjectY >= startY);
+            float crossingY = PixelCenterInBand(screenY, thicknessInPixels, isBandBeforeEdge: selectedObjectX < startX);
+            camera.ScreenToWorld(crossingX, crossingY, out float centerX, out float centerY);
+            Vector2 center = new Vector2(centerX, centerY);
 
+            // Each arm is shifted half its thickness back across itself, and the arm ends a whole
+            // pixel plus a quarter from the crossing, so no edge of either arm passes through a
+            // pixel center and both rasterize to the same mirrored staircase (#8690).
+            float offsetInPixels = System.MathF.Floor(RadiusAtNoZoom * 1.5f * _displayScale.DisplayScale) + 0.25f;
+            float offset = offsetInPixels / camera.Zoom;
+            float halfThicknessAlongAxis = _displayScale.ToWorld(0.5f, camera.Zoom) / System.MathF.Sqrt(2);
 
+            mXLine1.X = center.X - offset + halfThicknessAlongAxis;
+            mXLine1.Y = center.Y - offset - halfThicknessAlongAxis;
 
-            mXLine1.X = selectedObjectX - offset;
-            mXLine1.Y = selectedObjectY - offset;
-
-            mXLine2.X = selectedObjectX - offset;
-            mXLine2.Y = selectedObjectY + offset;
+            mXLine2.X = center.X - offset - halfThicknessAlongAxis;
+            mXLine2.Y = center.Y + offset - halfThicknessAlongAxis;
 
             mXLine1.LinePixelWidth = _displayScale.DisplayScale;
             mXLine2.LinePixelWidth = _displayScale.DisplayScale;
 
             mXLine1.RelativePoint = new Vector2(offset * 2, offset * 2);
             mXLine2.RelativePoint = new Vector2(offset * 2, -offset * 2);
+        }
+
+        /// <summary>
+        /// The middle pixel center a line of <paramref name="thickness"/> pixels covers when its
+        /// edge is at <paramref name="edge"/> and its thickness is before or after that edge. A
+        /// pixel counts when its center is inside the band, its first edge included and its last
+        /// excluded.
+        /// </summary>
+        private static float PixelCenterInBand(float edge, float thickness, bool isBandBeforeEdge)
+        {
+            float start = isBandBeforeEdge ? edge - thickness : edge;
+            float firstCenter = System.MathF.Ceiling(start - 0.5f) + 0.5f;
+            float centerCount = System.MathF.Ceiling(start + thickness - 0.5f) - System.MathF.Ceiling(start - 0.5f);
+            return firstCenter + System.MathF.Max(0, System.MathF.Floor((centerCount - 1) / 2));
         }
 
     }
