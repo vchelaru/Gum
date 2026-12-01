@@ -682,19 +682,19 @@ public partial class CustomSetPropertyOnRenderable
 #if !FRB
     // The NineSlice's nullable per-side values: border scale (#6983) and source cut (#8354). Null clears a
     // side so it falls back to the shared value. Returns false for any other property.
-    private static bool TrySetNineSliceSide(NineSliceRuntimeType? runtime, string propertyName, object? value)
+    private static bool TrySetNineSliceSide(NineSliceRuntimeType? runtime, NineSlice nineSlice, string propertyName, object? value)
     {
         float? side = value as float?;
         switch (propertyName)
         {
-            case "CustomBorderScaleLeft": if (runtime != null) { runtime.CustomBorderScaleLeft = side; } return true;
-            case "CustomBorderScaleTop": if (runtime != null) { runtime.CustomBorderScaleTop = side; } return true;
-            case "CustomBorderScaleRight": if (runtime != null) { runtime.CustomBorderScaleRight = side; } return true;
-            case "CustomBorderScaleBottom": if (runtime != null) { runtime.CustomBorderScaleBottom = side; } return true;
-            case "CustomFrameTextureCoordinateLeft": if (runtime != null) { runtime.CustomFrameTextureCoordinateLeft = side; } return true;
-            case "CustomFrameTextureCoordinateTop": if (runtime != null) { runtime.CustomFrameTextureCoordinateTop = side; } return true;
-            case "CustomFrameTextureCoordinateRight": if (runtime != null) { runtime.CustomFrameTextureCoordinateRight = side; } return true;
-            case "CustomFrameTextureCoordinateBottom": if (runtime != null) { runtime.CustomFrameTextureCoordinateBottom = side; } return true;
+            case "CustomBorderScaleLeft": if (runtime != null) { runtime.CustomBorderScaleLeft = side; } else { nineSlice.CustomBorderScaleLeft = side; } return true;
+            case "CustomBorderScaleTop": if (runtime != null) { runtime.CustomBorderScaleTop = side; } else { nineSlice.CustomBorderScaleTop = side; } return true;
+            case "CustomBorderScaleRight": if (runtime != null) { runtime.CustomBorderScaleRight = side; } else { nineSlice.CustomBorderScaleRight = side; } return true;
+            case "CustomBorderScaleBottom": if (runtime != null) { runtime.CustomBorderScaleBottom = side; } else { nineSlice.CustomBorderScaleBottom = side; } return true;
+            case "CustomFrameTextureCoordinateLeft": if (runtime != null) { runtime.CustomFrameTextureCoordinateLeft = side; } else { nineSlice.CustomFrameTextureCoordinateLeft = side; } return true;
+            case "CustomFrameTextureCoordinateTop": if (runtime != null) { runtime.CustomFrameTextureCoordinateTop = side; } else { nineSlice.CustomFrameTextureCoordinateTop = side; } return true;
+            case "CustomFrameTextureCoordinateRight": if (runtime != null) { runtime.CustomFrameTextureCoordinateRight = side; } else { nineSlice.CustomFrameTextureCoordinateRight = side; } return true;
+            case "CustomFrameTextureCoordinateBottom": if (runtime != null) { runtime.CustomFrameTextureCoordinateBottom = side; } else { nineSlice.CustomFrameTextureCoordinateBottom = side; } return true;
             default: return false;
         }
     }
@@ -719,6 +719,16 @@ public partial class CustomSetPropertyOnRenderable
             {
                 nineSliceRuntime.Blend = valueAsGumBlend;
             }
+#if !FRB
+            else
+            {
+#if RAYLIB
+                nineSlice.Blend = valueAsGumBlend;
+#else
+                nineSlice.BlendState = valueAsGumBlend.ToBlendState();
+#endif
+            }
+#endif
 
             handled = true;
         }
@@ -726,10 +736,10 @@ public partial class CustomSetPropertyOnRenderable
         {
             var asFloat = value as float?;
 
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.CustomFrameTextureCoordinateWidth = asFloat;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateWidth = asFloat; }
+#if !FRB
+            else { nineSlice.CustomFrameTextureCoordinateWidth = asFloat; }
+#endif
 
             handled = true;
         }
@@ -781,26 +791,26 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if(propertyName == "Red")
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.Red = (int)value;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.Red = (int)value; }
+#if !FRB
+            else { nineSlice.Red = (int)value; }
+#endif
             handled = true;
         }
         else if (propertyName == "Green")
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.Green = (int)value;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.Green = (int)value; }
+#if !FRB
+            else { nineSlice.Green = (int)value; }
+#endif
             handled = true;
         }
         else if (propertyName == "Blue")
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.Blue = (int)value;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.Blue = (int)value; }
+#if !FRB
+            else { nineSlice.Blue = (int)value; }
+#endif
             handled = true;
         }
         else if (propertyName == "Texture")
@@ -811,24 +821,24 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if(propertyName == nameof(NineSlice.BorderScale))
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.BorderScale = (float)value;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.BorderScale = (float)value; }
+#if !FRB
+            else { nineSlice.BorderScale = (float)value; }
+#endif
             handled = true;
         }
 #if !FRB
-        else if(TrySetNineSliceSide(nineSliceRuntime, propertyName, value))
+        else if(TrySetNineSliceSide(nineSliceRuntime, nineSlice, propertyName, value))
         {
             handled = true;
         }
 #endif
         else if(propertyName == nameof(NineSlice.IsTilingMiddleSections))
         {
-            if (nineSliceRuntime != null)
-            {
-                nineSliceRuntime.IsTilingMiddleSections = (bool)value;
-            }
+            if (nineSliceRuntime != null) { nineSliceRuntime.IsTilingMiddleSections = (bool)value; }
+#if !FRB
+            else { nineSlice.IsTilingMiddleSections = (bool)value; }
+#endif
             handled = true;
         }
 
@@ -950,79 +960,34 @@ public partial class CustomSetPropertyOnRenderable
             case nameof(Sprite.Alpha):
                 {
                     int valueAsInt = (int)value;
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.Alpha = valueAsInt;
-                    }
-#if FRB
-                    else
-                    {
-                        sprite.Alpha = valueAsInt;
-                    }
-#endif
+                    if (spriteRuntime != null) { spriteRuntime.Alpha = valueAsInt; } else { sprite.Alpha = valueAsInt; }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.Red):
                 {
                     int valueAsInt = (int)value;
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.Red = valueAsInt;
-                    }
-#if FRB
-                    else
-                    {
-                        sprite.Red = valueAsInt;
-                    }
-#endif
+                    if (spriteRuntime != null) { spriteRuntime.Red = valueAsInt; } else { sprite.Red = valueAsInt; }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.Green):
                 {
                     int valueAsInt = (int)value;
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.Green = valueAsInt;
-                    }
-#if FRB
-                    else
-                    {
-                        sprite.Green = valueAsInt;
-                    }
-#endif
+                    if (spriteRuntime != null) { spriteRuntime.Green = valueAsInt; } else { sprite.Green = valueAsInt; }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.Blue):
                 {
                     int valueAsInt = (int)value;
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.Blue = valueAsInt;
-                    }
-#if FRB
-                    else
-                    {
-                        sprite.Blue = valueAsInt;
-                    }
-#endif
+                    if (spriteRuntime != null) { spriteRuntime.Blue = valueAsInt; } else { sprite.Blue = valueAsInt; }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.Color):
                 {
-#if FRB
-                    if (value is System.Drawing.Color drawingColor)
-                    {
-                        sprite.Color = drawingColor;
-                    }
-                    else if (value is Microsoft.Xna.Framework.Color xnaColor)
-                    {
-                        sprite.Color = xnaColor.ToSystemDrawing();
-                    }
-#else
+#if !FRB
                     if (spriteRuntime != null)
                     {
                         if (value is System.Drawing.Color drawingColor)
@@ -1043,7 +1008,25 @@ public partial class CustomSetPropertyOnRenderable
                         }
 #endif
                     }
+                    else
 #endif
+                    {
+#if RAYLIB && !FRB
+                        if (value is System.Drawing.Color drawingColor)
+                        {
+                            sprite.Color = drawingColor.ToRaylib();
+                        }
+#else
+                        if (value is System.Drawing.Color drawingColor)
+                        {
+                            sprite.Color = drawingColor;
+                        }
+                        else if (value is Microsoft.Xna.Framework.Color xnaColor)
+                        {
+                            sprite.Color = xnaColor.ToSystemDrawing();
+                        }
+#endif
+                    }
                     handled = true;
                     break;
                 }
@@ -1054,38 +1037,32 @@ public partial class CustomSetPropertyOnRenderable
                     {
                         spriteRuntime.Blend = valueAsGumBlend;
                     }
-#if FRB
                     else
                     {
+#if RAYLIB && !FRB
+                        sprite.Blend = valueAsGumBlend;
+#else
                         sprite.BlendState = valueAsGumBlend.ToBlendState();
-                    }
 #endif
+                    }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.Animate):
                 {
-#if FRB
-                    sprite.Animate = (bool)value;
-#else
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.Animate = (bool)value;
-                    }
+#if !FRB
+                    if (spriteRuntime != null) { spriteRuntime.Animate = (bool)value; } else
 #endif
+                    { sprite.Animate = (bool)value; }
                     handled = true;
                     break;
                 }
             case nameof(Sprite.CurrentChainName):
                 {
-#if FRB
-                    sprite.CurrentChainName = (string)value;
-#else
-                    if (spriteRuntime != null)
-                    {
-                        spriteRuntime.CurrentChainName = (string)value;
-                    }
+#if !FRB
+                    if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else
 #endif
+                    { sprite.CurrentChainName = (string)value; }
                     graphicalUiElement.UpdateTextureValuesFrom(sprite);
                     graphicalUiElement.UpdateLayout();
                     handled = true;
@@ -1672,119 +1649,76 @@ public partial class CustomSetPropertyOnRenderable
         {
 #if FRB
             var valueAsGumBlend = (RenderingLibrary.Blend)value;
-
-            var valueAsXnaBlend = valueAsGumBlend.ToBlendState();
-
-            textRenderable.BlendState = valueAsXnaBlend;
-            handled = true;
 #else
-            // Fully-qualified (unlike the FRB branch above) because this now also compiles under
-            // RAYLIB, where the short "RenderingLibrary.Blend" form doesn't resolve (this file's
-            // namespace there is RaylibGum.Renderables, not nested under Gum). TextRuntime.Blend's
-            // own setter does the platform-specific BlendState conversion (see its implementation).
+            // Fully-qualified because this also compiles under RAYLIB, whose namespace here is
+            // RaylibGum.Renderables, not nested under Gum.
             var valueAsGumBlend = (Gum.RenderingLibrary.Blend)value;
-            if (textRuntime != null)
-            {
-                textRuntime.Blend = valueAsGumBlend;
-            }
-            handled = true;
+            if (textRuntime != null) { textRuntime.Blend = valueAsGumBlend; } else
 #endif
+#if RAYLIB && !FRB
+            { textRenderable.Blend = valueAsGumBlend; }
+#else
+            { textRenderable.BlendState = valueAsGumBlend.ToBlendState(); }
+#endif
+            handled = true;
         }
         else if (propertyName == "Alpha")
         {
-#if FRB
-            int valueAsInt = (int)value;
-            textRenderable.Alpha = valueAsInt;
-#else
-            // TextRuntime.Alpha is a plain, un-gated int on every backend (no platform-specific
-            // conversion), so - like MaxLettersToShow below - the old #if XNALIKE restriction was
-            // needless and silently no-op'd this property on RAYLIB via the string path.
-            if (textRuntime != null)
-            {
-                textRuntime.Alpha = (int)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.Alpha = (int)value; } else
 #endif
+            { textRenderable.Alpha = (int)value; }
             handled = true;
         }
         else if (propertyName == "Red")
         {
-#if FRB
-            int valueAsInt = (int)value;
-            textRenderable.Red = valueAsInt;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.Red = (int)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.Red = (int)value; } else
 #endif
+            { textRenderable.Red = (int)value; }
             handled = true;
         }
         else if (propertyName == "Green")
         {
-#if FRB
-            int valueAsInt = (int)value;
-            textRenderable.Green = valueAsInt;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.Green = (int)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.Green = (int)value; } else
 #endif
+            { textRenderable.Green = (int)value; }
             handled = true;
         }
         else if (propertyName == "Blue")
         {
-#if FRB
-            int valueAsInt = (int)value;
-            textRenderable.Blue = valueAsInt;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.Blue = (int)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.Blue = (int)value; } else
 #endif
+            { textRenderable.Blue = (int)value; }
             handled = true;
         }
         else if (propertyName == "Color")
         {
-#if FRB
+#if RAYLIB && !FRB
+            // Only System.Drawing.Color arrives from a loaded project on raylib.
             if (value is System.Drawing.Color drawingColor)
             {
-                textRenderable.Color = drawingColor;
+                if (textRuntime != null) { textRuntime.Color = drawingColor.ToRaylib(); } else { textRenderable.Color = drawingColor.ToRaylib(); }
+                handled = true;
+            }
+#else
+            if (value is System.Drawing.Color drawingColor)
+            {
+#if !FRB
+                // TextRuntime.Color is XNA-typed (unlike the renderable's System.Drawing Color).
+                if (textRuntime != null) { textRuntime.Color = global::RenderingLibrary.Graphics.XNAExtensions.ToXNA(drawingColor); } else
+#endif
+                { textRenderable.Color = drawingColor; }
                 handled = true;
             }
             else if (value is Microsoft.Xna.Framework.Color xnaColor)
             {
-                textRenderable.Color = xnaColor.ToSystemDrawing();
-                handled = true;
-            }
-#elif XNALIKE
-            if (value is System.Drawing.Color drawingColor)
-            {
-                if (textRuntime != null)
-                {
-                    textRuntime.Color = global::RenderingLibrary.Graphics.XNAExtensions.ToXNA(drawingColor);
-                }
-                handled = true;
-            }
-            else if (value is Microsoft.Xna.Framework.Color xnaColor)
-            {
-                if (textRuntime != null)
-                {
-                    textRuntime.Color = xnaColor;
-                }
-                handled = true;
-            }
-#elif RAYLIB
-            // TextRuntime.Color on raylib is an unconverted passthrough to the renderable's
-            // Raylib_cs.Color (see TextRuntime.cs), so - unlike XNALIKE above - there's no
-            // raylib-native color type coming through the string path that also needs handling.
-            if (value is System.Drawing.Color drawingColor)
-            {
-                if (textRuntime != null)
-                {
-                    textRuntime.Color = drawingColor.ToRaylib();
-                }
+#if !FRB
+                if (textRuntime != null) { textRuntime.Color = xnaColor; } else
+#endif
+                { textRenderable.Color = xnaColor.ToSystemDrawing(); }
                 handled = true;
             }
 #endif
