@@ -7,8 +7,13 @@ namespace Gum.Cli.Tests;
 
 // #8697: a Parent written as a dotted path into nested components ("A.B.C.Slot") parents the instance
 // where a by-name build puts it, at any depth.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeParentPathTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeParentPathTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // #8697
     [Theory]
     [InlineData(OutputLibrary.GumForms)]

@@ -6,8 +6,13 @@ using System.Collections.Generic;
 
 namespace Gum.Cli.Tests;
 
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeTextRootTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeTextRootTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // A Text-rooted Button builds a TextRuntime visual in generated code and by name (#8718).
     [Fact]
     public void FullyInCode_TextRootButton_MatchesByName()

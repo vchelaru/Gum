@@ -10,8 +10,13 @@ using System.Reflection;
 namespace Gum.Cli.Tests;
 
 // #8711: a Parent set in a category state reparents the instance where a by-name build puts it.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeStateParentTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeStateParentTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // A Parent set only in a category state moves the instance when the state is applied.
     [Fact]
     public void FullyInCode_ParentSetInACategoryState_MatchesByName()

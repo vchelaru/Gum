@@ -8,8 +8,13 @@ using System.Text.RegularExpressions;
 
 namespace Gum.Cli.Tests;
 
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeColorChannelParityTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeColorChannelParityTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // Every color channel a standard declares (plain, Stroke, Fill, Dropshadow, gradient), set alone and all
     // together, on an instance in the default state and in category states, and on a Gum Forms template's child.
     // A v3 Rectangle or Circle declares no plain Red/Green/Blue/Alpha, so those are not authored here (#8696).

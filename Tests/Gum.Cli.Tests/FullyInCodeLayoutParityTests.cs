@@ -13,48 +13,12 @@ namespace Gum.Cli.Tests;
 
 // A component built by its FullyInCode generated class ends in the same state as a by-name build of
 // the same component: identity, creation state, container links, references and layout.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeLayoutParityTests : GeneratedFormsConstructionHarness
 {
-    private const string ParityCardName = "Elements/ParityCard";
-
-    // A stacking container with a category, two children joined by a reference row, and a root row
-    // that reads the root's own Width.
-    private static void AddParityCard(GumProjectSave project)
+    public FullyInCodeLayoutParityTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
     {
-        ComponentSave card = AddComponent(project, ParityCardName, "Container", ("Source", "Container"));
-        card.Instances.Add(new InstanceSave { Name = "Target", BaseType = "Container", ParentContainer = card });
-        card.Instances.Add(new InstanceSave { Name = "Title", BaseType = "Text", ParentContainer = card });
-        SetValue(card, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
-        SetValue(card, "Width", "float", 100f);
-        SetValue(card, "Height", "float", 100f);
-        SetValue(card, "Source.Width", "float", 40f);
-        SetValue(card, "Target.Width", "float", 40f);
-        SetValue(card, "Title.Text", "string", "Hello");
-
-        VariableListSave<string> targetRows = new VariableListSave<string> { Name = "Target.VariableReferences", Type = "string" };
-        targetRows.Value.Add("Width = Source.Width");
-        card.DefaultState!.VariableLists.Add(targetRows);
-        VariableListSave<string> rootRows = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
-        rootRows.Value.Add("Height = Width");
-        card.DefaultState.VariableLists.Add(rootRows);
-
-        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
-        StateSave big = new StateSave { Name = "Big", ParentContainer = card };
-        big.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 200f, SetsValue = true });
-        look.States.Add(big);
-        card.Categories.Add(look);
     }
-
-    // FullyInCode first, then by name, both with the project loaded.
-    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName) BuildParityCardBothWays(OutputLibrary outputLibrary)
-    {
-        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard);
-        LoadProjectForFindByName();
-        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
-        return (fullyInCode, BuildByNameWithoutGeneratedClasses(generated, ParityCardName));
-    }
-
-    private static GraphicalUiElement Child(GraphicalUiElement visual, string name) => visual.GetGraphicalUiElementByName(name)!;
 
     // #8628
     [Theory]
@@ -200,122 +164,6 @@ public partial class GeneratedFormsConstructionTests
             Child(Child(byName, "Nested"), "Mirror").Width.ShouldBe(40f);
             Child(Child(fullyInCode, "Nested"), "Mirror").Width.ShouldBe(Child(Child(byName, "Nested"), "Mirror").Width);
         });
-    }
-
-    // Only Gum.Expressions resolves a row reading AbsoluteWidth.
-    private static void WithGumExpressions(Action test)
-    {
-        var previousEvaluator = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression;
-        var previousAllBranches = global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches;
-        try
-        {
-            global::Gum.Expressions.GumExpressionService.Initialize();
-            test();
-        }
-        finally
-        {
-            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpression = previousEvaluator;
-            global::GumRuntime.ElementSaveExtensions.CustomEvaluateExpressionAllBranches = previousAllBranches;
-        }
-    }
-
-    // A by-name build through SetGraphicalUiElement, with no generated class standing in for any element.
-    private static GraphicalUiElement BuildByNameWithoutGeneratedClasses(Assembly generated, string elementName)
-    {
-        RemoveRegistrationsOutsideGumRuntime();
-        // A generated type registered before the project loaded kept the Forms runtime types from registering
-        // (they do not overwrite), so register them now, as a game without generated code has them.
-        MonoGameGum.GetType("Gum.Forms.FormsUtilities", throwOnError: true)!
-            .GetMethod("RegisterFromFileFormRuntimeDefaults", BindingFlags.Public | BindingFlags.Static)!
-            .Invoke(null, null);
-        GraphicalUiElement byName = BuildByReference(elementName);
-        foreach (GraphicalUiElement visual in new[] { byName }.Concat(byName.ContainedElements))
-        {
-            GumRuntimeAssemblies.ShouldContain(visual.GetType().Assembly, visual.Name);
-        }
-        return byName;
-    }
-
-    private static Assembly[] GumRuntimeAssemblies => new[] { typeof(GraphicalUiElement).Assembly, MonoGameGum };
-
-    // A type or factory registered by any generated assembly (this test's or an earlier test's; a factory is its
-    // RegisterRuntimeType template, which picks the root runtime itself) or by a test lambda would run generated or test
-    // code in place of the by-name build, so only the runtime's own registrations stay. A factory wins over a type.
-    private static void RemoveRegistrationsOutsideGumRuntime()
-    {
-        Assembly[] kept = GumRuntimeAssemblies;
-        global::GumRuntime.ElementSaveExtensions.UnregisterGueInstantiationTypes(type => !kept.Contains(type.Assembly));
-        Type registryType = typeof(GraphicalUiElement).Assembly.GetType("Gum.ElementTypeRegistry", throwOnError: true)!;
-        object registry = registryType.GetProperty("Base", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        var factories = (System.Collections.Generic.Dictionary<string, Func<GraphicalUiElement>>)registryType
-            .GetField("_funcs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(registry)!;
-        foreach (string name in factories.Where(pair => !kept.Contains(pair.Value.Method.DeclaringType!.Assembly))
-            .Select(pair => pair.Key).ToList())
-        {
-            factories.Remove(name);
-        }
-    }
-
-    // A by-name build in which each legacy generated class builds its element, registered as a factory so it wins
-    // over whatever an earlier test registered for the same name.
-    private GraphicalUiElement BuildByNameWithGeneratedClasses(Assembly generated, string elementName)
-    {
-        System.Text.RegularExpressions.Regex registration = new System.Text.RegularExpressions.Regex(
-            @"RegisterGueInstantiationType\(""([^""]+)"", typeof\((\w+)\)\)");
-        foreach (string file in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories))
-        {
-            foreach (System.Text.RegularExpressions.Match match in registration.Matches(File.ReadAllText(file)))
-            {
-                string className = match.Groups[2].Value;
-                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiation(match.Groups[1].Value,
-                    () => (GraphicalUiElement)ConstructWithDefaults(generated, className));
-            }
-        }
-        return BuildByReference(elementName);
-    }
-
-    private const string ParityHostName = "Elements/ParityHost";
-
-    // A component derived from another generated component, holding a nested component whose instance
-    // reads a sibling through a reference row, and a Forms button.
-    private static void AddParityHost(GumProjectSave project)
-    {
-        ComponentSave inner = AddComponent(project, "Elements/ParityInner", "Container", ("Label", "Text"));
-        SetValue(inner, "Width", "float", 80f);
-
-        ComponentSave hostBase = AddComponent(project, "Elements/ParityHostBase", "Container", ("BaseChild", "Container"));
-        SetValue(hostBase, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
-        SetValue(hostBase, "Width", "float", 120f);
-        SetValue(hostBase, "BaseChild.Width", "float", 30f);
-
-        ComponentSave host = AddComponent(project, ParityHostName, "Elements/ParityHostBase", ("Src", "Container"));
-        host.Instances.Add(new InstanceSave { Name = "Nested", BaseType = "Elements/ParityInner", ParentContainer = host });
-        host.Instances.Add(new InstanceSave { Name = "Btn", BaseType = "Controls/ButtonStandard", ParentContainer = host });
-        // The source starts at a different value than the target, so an unapplied row shows.
-        SetValue(host, "Src.Width", "float", 55f);
-        SetValue(host, "Btn.Width", "float", 90f);
-        VariableListSave<string> rows = new VariableListSave<string> { Name = "Nested.VariableReferences", Type = "string" };
-        rows.Value.Add("Width = Src.Width");
-        host.DefaultState!.VariableLists.Add(rows);
-    }
-
-    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName, int FullyInCodeLayouts, int ByNameLayouts)
-        BuildParityHostBothWays(OutputLibrary outputLibrary, bool byNameUsesGeneratedClasses = false)
-    {
-        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost);
-        LoadProjectForFindByName();
-        string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
-        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
-
-        int before = GraphicalUiElement.UpdateLayoutCallCount;
-        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
-        int fullyInCodeLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
-        before = GraphicalUiElement.UpdateLayoutCallCount;
-        GraphicalUiElement byName = byNameUsesGeneratedClasses
-            ? BuildByNameWithGeneratedClasses(generated, ParityHostName)
-            : BuildByNameWithoutGeneratedClasses(generated, ParityHostName);
-        int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
-        return (fullyInCode, byName, fullyInCodeLayouts, byNameLayouts);
     }
 
     // #8633 (1)
@@ -473,20 +321,110 @@ public partial class GeneratedFormsConstructionTests
         DescribeTree(fullyInCode).ShouldBe(DescribeTree(byName));
     }
 
+    private const string ParityCardName = "Elements/ParityCard";
+
+    // A stacking container with a category, two children joined by a reference row, and a root row
+    // that reads the root's own Width.
+    private static void AddParityCard(GumProjectSave project)
+    {
+        ComponentSave card = AddComponent(project, ParityCardName, "Container", ("Source", "Container"));
+        card.Instances.Add(new InstanceSave { Name = "Target", BaseType = "Container", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Title", BaseType = "Text", ParentContainer = card });
+        SetValue(card, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
+        SetValue(card, "Width", "float", 100f);
+        SetValue(card, "Height", "float", 100f);
+        SetValue(card, "Source.Width", "float", 40f);
+        SetValue(card, "Target.Width", "float", 40f);
+        SetValue(card, "Title.Text", "string", "Hello");
+
+        VariableListSave<string> targetRows = new VariableListSave<string> { Name = "Target.VariableReferences", Type = "string" };
+        targetRows.Value.Add("Width = Source.Width");
+        card.DefaultState!.VariableLists.Add(targetRows);
+        VariableListSave<string> rootRows = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+        rootRows.Value.Add("Height = Width");
+        card.DefaultState.VariableLists.Add(rootRows);
+
+        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+        StateSave big = new StateSave { Name = "Big", ParentContainer = card };
+        big.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 200f, SetsValue = true });
+        look.States.Add(big);
+        card.Categories.Add(look);
+    }
+
+    // FullyInCode first, then by name, both with the project loaded.
+    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName) BuildParityCardBothWays(OutputLibrary outputLibrary)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard);
+        LoadProjectForFindByName();
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
+        return (fullyInCode, BuildByNameWithoutGeneratedClasses(generated, ParityCardName));
+    }
+
+    // A by-name build in which each legacy generated class builds its element, registered as a factory so it wins
+    // over whatever an earlier test registered for the same name.
+    private GraphicalUiElement BuildByNameWithGeneratedClasses(Assembly generated, string elementName)
+    {
+        System.Text.RegularExpressions.Regex registration = new System.Text.RegularExpressions.Regex(
+            @"RegisterGueInstantiationType\(""([^""]+)"", typeof\((\w+)\)\)");
+        foreach (string file in Directory.GetFiles(_generatedDirectory, "*.Generated.cs", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match match in registration.Matches(File.ReadAllText(file)))
+            {
+                string className = match.Groups[2].Value;
+                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiation(match.Groups[1].Value,
+                    () => (GraphicalUiElement)ConstructWithDefaults(generated, className));
+            }
+        }
+        return BuildByReference(elementName);
+    }
+
+    private const string ParityHostName = "Elements/ParityHost";
+
+    // A component derived from another generated component, holding a nested component whose instance
+    // reads a sibling through a reference row, and a Forms button.
+    private static void AddParityHost(GumProjectSave project)
+    {
+        ComponentSave inner = AddComponent(project, "Elements/ParityInner", "Container", ("Label", "Text"));
+        SetValue(inner, "Width", "float", 80f);
+
+        ComponentSave hostBase = AddComponent(project, "Elements/ParityHostBase", "Container", ("BaseChild", "Container"));
+        SetValue(hostBase, "ChildrenLayout", "ChildrenLayout", ChildrenLayout.TopToBottomStack);
+        SetValue(hostBase, "Width", "float", 120f);
+        SetValue(hostBase, "BaseChild.Width", "float", 30f);
+
+        ComponentSave host = AddComponent(project, ParityHostName, "Elements/ParityHostBase", ("Src", "Container"));
+        host.Instances.Add(new InstanceSave { Name = "Nested", BaseType = "Elements/ParityInner", ParentContainer = host });
+        host.Instances.Add(new InstanceSave { Name = "Btn", BaseType = "Controls/ButtonStandard", ParentContainer = host });
+        // The source starts at a different value than the target, so an unapplied row shows.
+        SetValue(host, "Src.Width", "float", 55f);
+        SetValue(host, "Btn.Width", "float", 90f);
+        VariableListSave<string> rows = new VariableListSave<string> { Name = "Nested.VariableReferences", Type = "string" };
+        rows.Value.Add("Width = Src.Width");
+        host.DefaultState!.VariableLists.Add(rows);
+    }
+
+    private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName, int FullyInCodeLayouts, int ByNameLayouts)
+        BuildParityHostBothWays(OutputLibrary outputLibrary, bool byNameUsesGeneratedClasses = false)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost);
+        LoadProjectForFindByName();
+        string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+
+        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, typeName));
+        int fullyInCodeLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        before = GraphicalUiElement.UpdateLayoutCallCount;
+        GraphicalUiElement byName = byNameUsesGeneratedClasses
+            ? BuildByNameWithGeneratedClasses(generated, ParityHostName)
+            : BuildByNameWithoutGeneratedClasses(generated, ParityHostName);
+        int byNameLayouts = GraphicalUiElement.UpdateLayoutCallCount - before;
+        return (fullyInCode, byName, fullyInCodeLayouts, byNameLayouts);
+    }
+
     // Gum Forms classes wrap their visual; legacy runtime classes are the visual.
     private static string ParityCardType(OutputLibrary outputLibrary) =>
         outputLibrary == OutputLibrary.GumForms ? "ParityCard" : "ParityCardRuntime";
-
-    // Legacy runtime classes take only optional arguments (fullInstantiation, tryCreateFormsObject).
-    private static object ConstructWithDefaults(Assembly generated, string typeName)
-    {
-        ConstructorInfo constructor = TypeNamed(generated, typeName).GetConstructors()
-            .First(item => item.GetParameters().All(parameter => parameter.IsOptional));
-        return constructor.Invoke(constructor.GetParameters().Select(parameter => parameter.DefaultValue).ToArray());
-    }
-
-    private static GraphicalUiElement RootVisual(object built) =>
-        built as GraphicalUiElement ?? (GraphicalUiElement)Get(built, "Visual")!;
 
     // Hand-written code that throws partway through the generated constructor.
     private void WriteThrowingParityCard(string cardType)

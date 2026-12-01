@@ -4,8 +4,13 @@ using System.Reflection;
 
 namespace Gum.Cli.Tests;
 
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class NestedColorPickerConstructionTests : GeneratedFormsConstructionHarness
 {
+    public NestedColorPickerConstructionTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // A ColorPicker built as an instance inside a screen attaches while its parent's build has layout suspended, so
     // it places its indicators from a container height of 0. Black (value 0) belongs at the bottom of the 160-tall
     // saturation/value square.
