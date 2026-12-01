@@ -99,6 +99,18 @@ public class FormsComponentRootStandardTests : BaseTestClass
         }
     }
 
+    // The generic runtime creates the control by reflection; the control's own exception must surface, not a
+    // TargetInvocationException wrapping it.
+    [Fact]
+    public void ByName_TextBoxOnTextRootWithoutChildren_ThrowsControlsOwnException()
+    {
+        Exception exception = Should.Throw<Exception>(() =>
+            Build("Text", StandardFormsBehaviorNames.TextBoxBehaviorName, Authored("Text", "string", "x")));
+
+        exception.ShouldNotBeOfType<System.Reflection.TargetInvocationException>();
+        exception.Message.ShouldContain("TextInstance");
+    }
+
     [Fact]
     public void ByName_LabelOnTextRoot_SetsTextAndAppliesStates()
     {
