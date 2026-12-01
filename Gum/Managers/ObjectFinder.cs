@@ -1190,25 +1190,24 @@ public class ObjectFinder : IObjectFinder
 
     #region Get Instance
 
+    /// <summary>
+    /// The instance a dotted path such as "Outer.Middle.Slot" names, one instance per segment, the way
+    /// GraphicalUiElement.GetGraphicalUiElementByName resolves it at runtime. Null when any segment is missing.
+    /// </summary>
     public InstanceSave? GetInstanceRecursively(ElementSave element, string instanceName)
     {
-        var strippedInstanceName = instanceName;
-        if(strippedInstanceName.Contains("."))
+        var indexOfDot = instanceName.IndexOf('.');
+        var firstName = indexOfDot == -1 ? instanceName : instanceName.Substring(0, indexOfDot);
+        InstanceSave? instance = element.Instances.FirstOrDefault(item => item.Name == firstName);
+        if (instance == null || indexOfDot == -1)
         {
-            strippedInstanceName = strippedInstanceName.Substring(0, strippedInstanceName.LastIndexOf('.'));
+            return instance;
         }
-        InstanceSave? instance = element.Instances.FirstOrDefault(item => item.Name == strippedInstanceName);
-        if (instance != null && instanceName.Contains("."))
-        {
-            var instanceElement = GetElementSave(instance);
 
-            if(instanceElement != null)
-            {
-                var instanceNameAfterDot = instanceName.Substring(instanceName.LastIndexOf('.') + 1);
-                instance = GetInstanceRecursively(instanceElement, instanceNameAfterDot);
-            }
-        }
-        return instance;
+        var instanceElement = GetElementSave(instance);
+        return instanceElement == null
+            ? null
+            : GetInstanceRecursively(instanceElement, instanceName.Substring(indexOfDot + 1));
     }
 
     public string? GetDefaultChildName(InstanceSave targetInstance, StateSave? stateSave = null)
