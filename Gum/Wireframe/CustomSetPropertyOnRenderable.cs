@@ -1423,21 +1423,22 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "Font Scale" || propertyName == "FontScale")
         {
-#if FRB
-            textRenderable.FontScale = (float)value;
-            // we want to update if the text's size is based on its "children" (the letters it contains)
-            if (graphicalUiElement.WidthUnits == DimensionUnitType.RelativeToChildren ||
-                // If height is relative to children, it could be in a stack
-                graphicalUiElement.HeightUnits == DimensionUnitType.RelativeToChildren)
-            {
-                graphicalUiElement.UpdateLayout();
-            }
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.FontScale = (float)value;
-            }
+            // The renderable branches below write the renderable directly when the element is not a
+            // TextRuntime: always under FRB, and for a Text root with a non-Label Forms behavior,
+            // which builds as a DefaultFromFile*Runtime (#8713).
+#if !FRB
+            if (textRuntime != null) { textRuntime.FontScale = (float)value; } else
 #endif
+            {
+                textRenderable.FontScale = (float)value;
+                // we want to update if the text's size is based on its "children" (the letters it contains)
+                if (graphicalUiElement.WidthUnits == DimensionUnitType.RelativeToChildren ||
+                    // If height is relative to children, it could be in a stack
+                    graphicalUiElement.HeightUnits == DimensionUnitType.RelativeToChildren)
+                {
+                    graphicalUiElement.UpdateLayout();
+                }
+            }
             handled = true;
 
         }
@@ -1499,20 +1500,14 @@ public partial class CustomSetPropertyOnRenderable
         // code still calling SetProperty("BitmapFont", ...); the property itself is now Typeface.
         else if(propertyName == nameof(Gum.GueDeriving.TextRuntime.Typeface) || propertyName == "BitmapFont")
         {
-            if(textRuntime != null)
-            {
-                textRuntime.Typeface = (BitmapFont)value;
-            }
+            if (textRuntime != null) { textRuntime.Typeface = (BitmapFont)value; } else { textRenderable.BitmapFont = (BitmapFont)value; }
             handled = true;
         }
 #elif RAYLIB
         // "CustomFont" is the pre-rename string kept for back-compat, mirroring the XNALIKE arm above.
         else if (propertyName == nameof(Gum.GueDeriving.TextRuntime.Typeface) || propertyName == "CustomFont")
         {
-            if (textRuntime != null)
-            {
-                textRuntime.Typeface = (Font)value;
-            }
+            if (textRuntime != null) { textRuntime.Typeface = (Font)value; } else { textRenderable.Font = (Font)value; }
             handled = true;
         }
 #endif
@@ -1556,16 +1551,10 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "LineHeightMultiplier")
         {
-#if FRB
-            textRenderable.LineHeightMultiplier = (float)value;
-#else
-            // TextRuntime.LineHeightMultiplier is a single un-gated property shared by every
-            // backend (XNALIKE/RAYLIB/SKIA), so no platform split is needed here anymore.
-            if (textRuntime != null)
-            {
-                textRuntime.LineHeightMultiplier = (float)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.LineHeightMultiplier = (float)value; } else
 #endif
+            { textRenderable.LineHeightMultiplier = (float)value; }
             handled = true;
         }
         else if (propertyName == nameof(textRuntime.UseFontSmoothing))
@@ -1726,79 +1715,43 @@ public partial class CustomSetPropertyOnRenderable
 
         else if (propertyName == "HorizontalAlignment")
         {
-#if FRB
-            textRenderable.HorizontalAlignment = (HorizontalAlignment)value;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.HorizontalAlignment = (HorizontalAlignment)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.HorizontalAlignment = (HorizontalAlignment)value; } else
 #endif
+            { textRenderable.HorizontalAlignment = (HorizontalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "VerticalAlignment")
         {
-#if FRB
-            textRenderable.VerticalAlignment = (VerticalAlignment)value;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.VerticalAlignment = (VerticalAlignment)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.VerticalAlignment = (VerticalAlignment)value; } else
 #endif
+            { textRenderable.VerticalAlignment = (VerticalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "MaxLettersToShow")
         {
-#if FRB
-            textRenderable.MaxLettersToShow = (int?)value;
-#else
-            // Issue #3706/#3710: previously gated #if XNALIKE only, silently no-op'ing this
-            // string-path assignment on RAYLIB even though TextRuntime.MaxLettersToShow has worked
-            // on every backend since #3708/#3710.
-            if (textRuntime != null)
-            {
-                textRuntime.MaxLettersToShow = (int?)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.MaxLettersToShow = (int?)value; } else
 #endif
+            { textRenderable.MaxLettersToShow = (int?)value; }
             handled = true;
         }
         else if (propertyName == "MaxNumberOfLines")
         {
-#if FRB
-            textRenderable.MaxNumberOfLines = (int?)value;
-#else
-            if (textRuntime != null)
-            {
-                textRuntime.MaxNumberOfLines = (int?)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.MaxNumberOfLines = (int?)value; } else
 #endif
+            { textRenderable.MaxNumberOfLines = (int?)value; }
             handled = true;
         }
 
         else if (propertyName == nameof(TextOverflowHorizontalMode))
         {
-#if FRB
-            var textOverflowMode = (TextOverflowHorizontalMode)value;
-
-            if (textOverflowMode == TextOverflowHorizontalMode.EllipsisLetter)
-            {
-                textRenderable.IsTruncatingWithEllipsisOnLastLine = true;
-            }
-            else
-            {
-                textRenderable.IsTruncatingWithEllipsisOnLastLine = false;
-            }
-#else
-            // Issue #3706: this used to hand-roll the exact same EllipsisLetter <->
-            // IsTruncatingWithEllipsisOnLastLine mapping that TextRuntime.TextOverflowHorizontalMode
-            // already implements, and never set handled = true (so the value still applied, but
-            // every assignment redundantly fell through to reflection afterward).
-            if (textRuntime != null)
-            {
-                textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value;
-            }
+#if !FRB
+            if (textRuntime != null) { textRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; } else
 #endif
+            { textRenderable.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))

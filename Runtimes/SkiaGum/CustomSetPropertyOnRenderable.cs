@@ -2164,12 +2164,18 @@ public partial class CustomSetPropertyOnRenderable
         }
         else if (propertyName == "Font Scale" || propertyName == "FontScale")
         {
-            // Redispatched onto TextRuntime (issue #3706/ADR 0010, mirroring the core dispatcher's
-            // FontScale arm). TextRuntime.FontScale's own setter already calls UpdateLayout() on
-            // change, so the manual RelativeToChildren check this used to duplicate is redundant.
-            if (gueAsTextRuntime != null)
+            // TextRuntime.FontScale's own setter lays out; the renderable branch (a Text root that is
+            // not a TextRuntime, #8713) lays out when the size depends on the letters, as the core
+            // dispatcher's renderable branch does.
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.FontScale = (float)value; }
+            else
             {
-                gueAsTextRuntime.FontScale = (float)value;
+                text.FontScale = (float)value;
+                if (gue.WidthUnits == DimensionUnitType.RelativeToChildren ||
+                    gue.HeightUnits == DimensionUnitType.RelativeToChildren)
+                {
+                    gue.UpdateLayout();
+                }
             }
             handled = true;
         }
@@ -2264,10 +2270,7 @@ public partial class CustomSetPropertyOnRenderable
             // dispatch just assigns the nullable Blend property. (issue #3676)
             // Redispatched onto TextRuntime (issue #3706/ADR 0010): TextRuntime.Blend already
             // forwards to ContainedText.Blend, so this is a structural no-op, not a behavior change.
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.Blend = (Gum.RenderingLibrary.Blend)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.Blend = (Gum.RenderingLibrary.Blend)value; } else { text.Blend = (Gum.RenderingLibrary.Blend)value; }
             handled = true;
 #endif
         }
@@ -2282,37 +2285,25 @@ public partial class CustomSetPropertyOnRenderable
             // dead -- this method only compiles under SKIA). Worked by accident via the reflection
             // fallback (SkiaGum.Renderables.Text.Alpha is `int`, an exact type match), so this is a
             // consistency/perf fix, not a behavior change.
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.Alpha = (int)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.Alpha = (int)value; } else { text.Alpha = (int)value; }
             handled = true;
         }
         else if (propertyName == "Red")
         {
             int valueAsInt = (int)value;
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.Red = valueAsInt;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.Red = valueAsInt; } else { text.Red = valueAsInt; }
             handled = true;
         }
         else if (propertyName == "Green")
         {
             int valueAsInt = (int)value;
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.Green = valueAsInt;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.Green = valueAsInt; } else { text.Green = valueAsInt; }
             handled = true;
         }
         else if (propertyName == "Blue")
         {
             int valueAsInt = (int)value;
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.Blue = valueAsInt;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.Blue = valueAsInt; } else { text.Blue = valueAsInt; }
             handled = true;
         }
         else if (propertyName == "Color")
@@ -2326,27 +2317,21 @@ public partial class CustomSetPropertyOnRenderable
             // unlike Alpha, Color was a genuine bug -- SkiaGum.Renderables.Text.Color is SKColor, and
             // SetProperty("Color", ...) passes a boxed System.Drawing.Color, so the reflection
             // fallback's Convert.ChangeType threw internally and silently swallowed the assignment.
-            if (gueAsTextRuntime != null && value is System.Drawing.Color drawingColor)
+            if (value is System.Drawing.Color drawingColor)
             {
-                gueAsTextRuntime.Color = drawingColor.ToSkia();
+                if (gueAsTextRuntime != null) { gueAsTextRuntime.Color = drawingColor.ToSkia(); } else { text.Color = drawingColor.ToSkia(); }
             }
             handled = true;
         }
 
         else if (propertyName == "HorizontalAlignment")
         {
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.HorizontalAlignment = (RenderingLibrary.Graphics.HorizontalAlignment)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.HorizontalAlignment = (RenderingLibrary.Graphics.HorizontalAlignment)value; } else { text.HorizontalAlignment = (RenderingLibrary.Graphics.HorizontalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "VerticalAlignment")
         {
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.VerticalAlignment = (VerticalAlignment)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.VerticalAlignment = (VerticalAlignment)value; } else { text.VerticalAlignment = (VerticalAlignment)value; }
             handled = true;
         }
         else if (propertyName == "MaxLettersToShow")
@@ -2356,10 +2341,7 @@ public partial class CustomSetPropertyOnRenderable
             // Skia honors this as a paint-only typewriter reveal on the renderable (see Text.Render /
             // Text.GetVisibleWrappedText); the assignment is otherwise identical. (issue #3678)
             // Redispatched onto TextRuntime (issue #3706/ADR 0010) for consistency with core.
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.MaxLettersToShow = (int?)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxLettersToShow = (int?)value; } else { text.MaxLettersToShow = (int?)value; }
             handled = true;
 #endif
         }
@@ -2368,10 +2350,7 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: had no dispatch arm at all. Worked by accident via the
             // reflection fallback (SkiaGum.Renderables.Text.LineHeightMultiplier is `float`, an
             // exact type match), so this is a consistency/perf fix, not a behavior change.
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.LineHeightMultiplier = (float)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; } else { text.LineHeightMultiplier = (float)value; }
             handled = true;
         }
         else if (propertyName == nameof(gueAsTextRuntime.MaxNumberOfLines))
@@ -2379,10 +2358,7 @@ public partial class CustomSetPropertyOnRenderable
             // Issue #3706/ADR 0010: same as LineHeightMultiplier above -- worked by accident via
             // the reflection fallback (SkiaGum.Renderables.Text.MaxNumberOfLines is `int?`, an
             // exact type match).
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.MaxNumberOfLines = (int?)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.MaxNumberOfLines = (int?)value; } else { text.MaxNumberOfLines = (int?)value; }
             handled = true;
         }
 
@@ -2392,10 +2368,8 @@ public partial class CustomSetPropertyOnRenderable
             // ADR 0009 fixed in the core dispatcher's copy of this property), so every assignment
             // redundantly fell through to reflection afterward. Redispatched onto TextRuntime, which
             // already implements the identical enum-to-bool mapping this used to duplicate.
-            if (gueAsTextRuntime != null)
-            {
-                gueAsTextRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value;
-            }
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.TextOverflowHorizontalMode = (TextOverflowHorizontalMode)value; }
+            else { text.IsTruncatingWithEllipsisOnLastLine = (TextOverflowHorizontalMode)value == TextOverflowHorizontalMode.EllipsisLetter; }
             handled = true;
         }
         else if (propertyName == nameof(TextOverflowVerticalMode))
