@@ -1700,56 +1700,21 @@ public partial class CustomSetPropertyOnRenderable
                 graphicalUiElement.ChangeRenderableAndUpdateLayout((value: value as string, asNineSlice, graphicalUiElement),
                     static state => AssignSourceFileOnNineSlice(state.value, state.asNineSlice, state.graphicalUiElement));
                 return true;
-            case nameof(NineSlice.Alpha):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.Alpha = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSlice.Red):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.Red = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSlice.Green):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.Green = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSlice.Blue):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.Blue = (int)value;
-                    return true;
-                }
-                break;
+            // Through the runtime when there is one, so its PropertyChanged fires; else (a Forms-behavior root, which
+            // builds as a DefaultFromFile*Runtime, #8720) straight to the renderable.
+            case nameof(NineSlice.Alpha): if (nineSliceRuntime != null) { nineSliceRuntime.Alpha = (int)value; } else { asNineSlice.Alpha = (int)value; } return true;
+            case nameof(NineSlice.Red): if (nineSliceRuntime != null) { nineSliceRuntime.Red = (int)value; } else { asNineSlice.Red = (int)value; } return true;
+            case nameof(NineSlice.Green): if (nineSliceRuntime != null) { nineSliceRuntime.Green = (int)value; } else { asNineSlice.Green = (int)value; } return true;
+            case nameof(NineSlice.Blue): if (nineSliceRuntime != null) { nineSliceRuntime.Blue = (int)value; } else { asNineSlice.Blue = (int)value; } return true;
             case nameof(NineSlice.Color):
-                if (nineSliceRuntime != null)
+                SKColor? nineSliceColor = value switch { System.Drawing.Color drawingColor => drawingColor.ToSkia(), SKColor skColor => skColor, _ => null };
+                if (nineSliceColor == null)
                 {
-                    if (value is System.Drawing.Color drawingColor)
-                    {
-                        nineSliceRuntime.Color = drawingColor.ToSkia();
-                        return true;
-                    }
-                    else if (value is SKColor skColor)
-                    {
-                        nineSliceRuntime.Color = skColor;
-                        return true;
-                    }
+                    break;
                 }
-                break;
-            case "Blend":
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.Blend = (Gum.RenderingLibrary.Blend)value;
-                    return true;
-                }
-                break;
+                if (nineSliceRuntime != null) { nineSliceRuntime.Color = nineSliceColor.Value; } else { asNineSlice.Color = nineSliceColor.Value; }
+                return true;
+            case "Blend": if (nineSliceRuntime != null) { nineSliceRuntime.Blend = (Gum.RenderingLibrary.Blend)value; } else { asNineSlice.Blend = (Gum.RenderingLibrary.Blend)value; } return true;
             // Reflection reached these only through the runtime or the renderable (#8615). Through the runtime
             // when there is one, so its PropertyChanged fires.
             // A value that does not convert falls through and is skipped, as reflection skipped it.
@@ -1781,83 +1746,17 @@ public partial class CustomSetPropertyOnRenderable
                     asNineSlice.ColorOperation = nineSliceColorOperation;
                 }
                 return true;
-            case nameof(NineSliceRuntime.BorderScale):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.BorderScale = (float)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomBorderScaleLeft):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomBorderScaleLeft = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomBorderScaleTop):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomBorderScaleTop = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomBorderScaleRight):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomBorderScaleRight = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomBorderScaleBottom):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomBorderScaleBottom = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.IsTilingMiddleSections):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.IsTilingMiddleSections = (bool)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateWidth):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomFrameTextureCoordinateWidth = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateLeft):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomFrameTextureCoordinateLeft = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateTop):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomFrameTextureCoordinateTop = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateRight):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomFrameTextureCoordinateRight = (float?)value;
-                    return true;
-                }
-                break;
-            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateBottom):
-                if (nineSliceRuntime != null)
-                {
-                    nineSliceRuntime.CustomFrameTextureCoordinateBottom = (float?)value;
-                    return true;
-                }
-                break;
+            case nameof(NineSliceRuntime.BorderScale): if (nineSliceRuntime != null) { nineSliceRuntime.BorderScale = (float)value; } else { asNineSlice.BorderScale = (float)value; } return true;
+            case nameof(NineSliceRuntime.CustomBorderScaleLeft): if (nineSliceRuntime != null) { nineSliceRuntime.CustomBorderScaleLeft = (float?)value; } else { asNineSlice.CustomBorderScaleLeft = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomBorderScaleTop): if (nineSliceRuntime != null) { nineSliceRuntime.CustomBorderScaleTop = (float?)value; } else { asNineSlice.CustomBorderScaleTop = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomBorderScaleRight): if (nineSliceRuntime != null) { nineSliceRuntime.CustomBorderScaleRight = (float?)value; } else { asNineSlice.CustomBorderScaleRight = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomBorderScaleBottom): if (nineSliceRuntime != null) { nineSliceRuntime.CustomBorderScaleBottom = (float?)value; } else { asNineSlice.CustomBorderScaleBottom = (float?)value; } return true;
+            case nameof(NineSliceRuntime.IsTilingMiddleSections): if (nineSliceRuntime != null) { nineSliceRuntime.IsTilingMiddleSections = (bool)value; } else { asNineSlice.IsTilingMiddleSections = (bool)value; } return true;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateWidth): if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateWidth = (float?)value; } else { asNineSlice.CustomFrameTextureCoordinateWidth = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateLeft): if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateLeft = (float?)value; } else { asNineSlice.CustomFrameTextureCoordinateLeft = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateTop): if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateTop = (float?)value; } else { asNineSlice.CustomFrameTextureCoordinateTop = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateRight): if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateRight = (float?)value; } else { asNineSlice.CustomFrameTextureCoordinateRight = (float?)value; } return true;
+            case nameof(NineSliceRuntime.CustomFrameTextureCoordinateBottom): if (nineSliceRuntime != null) { nineSliceRuntime.CustomFrameTextureCoordinateBottom = (float?)value; } else { asNineSlice.CustomFrameTextureCoordinateBottom = (float?)value; } return true;
         }
         return false;
     }
@@ -1941,56 +1840,21 @@ public partial class CustomSetPropertyOnRenderable
                     asSprite.Texture = image;
                 }
                 return true;
-            case nameof(Sprite.Alpha):
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Alpha = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(Sprite.Red):
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Red = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(Sprite.Green):
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Green = (int)value;
-                    return true;
-                }
-                break;
-            case nameof(Sprite.Blue):
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Blue = (int)value;
-                    return true;
-                }
-                break;
+            // Through the runtime when there is one, so its PropertyChanged fires; else (a Forms-behavior root, which
+            // builds as a DefaultFromFile*Runtime, #8720) straight to the renderable.
+            case nameof(Sprite.Alpha): if (spriteRuntime != null) { spriteRuntime.Alpha = (int)value; } else { asSprite.Alpha = (int)value; } return true;
+            case nameof(Sprite.Red): if (spriteRuntime != null) { spriteRuntime.Red = (int)value; } else { asSprite.Red = (int)value; } return true;
+            case nameof(Sprite.Green): if (spriteRuntime != null) { spriteRuntime.Green = (int)value; } else { asSprite.Green = (int)value; } return true;
+            case nameof(Sprite.Blue): if (spriteRuntime != null) { spriteRuntime.Blue = (int)value; } else { asSprite.Blue = (int)value; } return true;
             case nameof(Sprite.Color):
-                if (spriteRuntime != null)
+                SKColor? spriteColor = value switch { System.Drawing.Color drawingColor => drawingColor.ToSkia(), SKColor skColor => skColor, _ => null };
+                if (spriteColor == null)
                 {
-                    if (value is System.Drawing.Color drawingColor)
-                    {
-                        spriteRuntime.Color = drawingColor.ToSkia();
-                        return true;
-                    }
-                    else if (value is SKColor skColor)
-                    {
-                        spriteRuntime.Color = skColor;
-                        return true;
-                    }
+                    break;
                 }
-                break;
-            case "Blend":
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Blend = (Gum.RenderingLibrary.Blend)value;
-                    return true;
-                }
-                break;
+                if (spriteRuntime != null) { spriteRuntime.Color = spriteColor.Value; } else { asSprite.Color = spriteColor.Value; }
+                return true;
+            case "Blend": if (spriteRuntime != null) { spriteRuntime.Blend = (Gum.RenderingLibrary.Blend)value; } else { asSprite.Blend = (Gum.RenderingLibrary.Blend)value; } return true;
             // Reflection used to write these to the renderable (#8615). Through the runtime when there is one,
             // so its PropertyChanged fires.
             // A value that does not convert falls through and is skipped, as reflection skipped it.
@@ -2022,22 +1886,12 @@ public partial class CustomSetPropertyOnRenderable
                     asSprite.ColorOperation = spriteColorOperation;
                 }
                 return true;
-            case "Animate":
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.Animate = (bool)value;
-                    return true;
-                }
-                break;
+            case "Animate": if (spriteRuntime != null) { spriteRuntime.Animate = (bool)value; } else { asSprite.AnimationLogic.Animate = (bool)value; } return true;
             case "CurrentChainName":
-                if (spriteRuntime != null)
-                {
-                    spriteRuntime.CurrentChainName = (string)value;
-                    graphicalUiElement.UpdateTextureValuesFrom(asSprite);
-                    graphicalUiElement.UpdateLayout();
-                    return true;
-                }
-                break;
+                if (spriteRuntime != null) { spriteRuntime.CurrentChainName = (string)value; } else { asSprite.AnimationLogic.CurrentChainName = (string)value; }
+                graphicalUiElement.UpdateTextureValuesFrom(asSprite);
+                graphicalUiElement.UpdateLayout();
+                return true;
             case nameof(SpriteRuntime.RenderTargetTextureSource):
                 if (spriteRuntime != null)
                 {
