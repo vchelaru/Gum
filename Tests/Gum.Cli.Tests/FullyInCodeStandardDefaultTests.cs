@@ -13,62 +13,11 @@ namespace Gum.Cli.Tests;
 // #8615: a FullyInCode constructor sets each standard child's default-state values itself instead of applying the
 // standard's whole default state by name, so the child must end with every value a by-name build gives it, from
 // stock and from edited standards.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeStandardDefaultTests : GeneratedFormsConstructionHarness
 {
-    private const string ShapeCardName = "Elements/ShapeCard";
-
-    private static readonly string[] ShapeCardChildren = { "Box", "Ring", "Panel", "Plate", "Picture", "Label" };
-
-    private static void AddShapeCard(GumProjectSave project)
+    public FullyInCodeStandardDefaultTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
     {
-        ComponentSave card = AddComponent(project, ShapeCardName, "Container", ("Box", "Container"));
-        card.Instances.Add(new InstanceSave { Name = "Ring", BaseType = "Circle", ParentContainer = card });
-        card.Instances.Add(new InstanceSave { Name = "Panel", BaseType = "Rectangle", ParentContainer = card });
-        card.Instances.Add(new InstanceSave { Name = "Plate", BaseType = "NineSlice", ParentContainer = card });
-        card.Instances.Add(new InstanceSave { Name = "Picture", BaseType = "Sprite", ParentContainer = card });
-        card.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = card });
-        SetValue(card, "Ring.X", "float", 12f);
-
-        // Edited standard defaults: names the constructors already set (Width, ClipsChildren, StrokeWidth,
-        // Blend), a gradient value the constructor does not set (Red2), and a value turning gradients on.
-        EditStandard(project, "Circle", "Width", "float", 40f);
-        EditStandard(project, "Circle", "StrokeWidth", "float", 1f);
-        EditStandard(project, "Container", "ClipsChildren", "bool", true);
-        EditStandard(project, "Rectangle", "Red2", "int", 0);
-        EditStandard(project, "Rectangle", "UseGradient", "bool", true);
-        EditStandard(project, "Sprite", "Blend", "Blend", Gum.RenderingLibrary.Blend.Additive);
-    }
-
-    // Text font, size, color, text and dropshadow, and NineSlice and Container values their constructors also set.
-    private static void AddShapeCardWithEditedTextNineSliceAndContainer(GumProjectSave project)
-    {
-        AddShapeCard(project);
-        EditStandard(project, "Text", "Font", "string", "Arial");
-        EditStandard(project, "Text", "FontSize", "int", 24);
-        EditStandard(project, "Text", "Red", "int", 10);
-        EditStandard(project, "Text", "Green", "int", 20);
-        EditStandard(project, "Text", "Text", "string", "Edited");
-        EditStandard(project, "Text", "HasDropshadow", "bool", true);
-        EditStandard(project, "Text", "DropshadowOffsetX", "float", 5f);
-        EditStandard(project, "Text", "DropshadowRed", "int", 200);
-        EditStandard(project, "NineSlice", "Width", "float", 77f);
-        EditStandard(project, "NineSlice", "Alpha", "int", 128);
-        EditStandard(project, "NineSlice", "XUnits", "PositionUnitType", global::Gum.Managers.PositionUnitType.PixelsFromCenterX);
-        EditStandard(project, "Container", "StackSpacing", "float", 4f);
-    }
-
-    private static void EditStandard(GumProjectSave project, string standard, string name, string type, object value)
-    {
-        StateSave state = project.StandardElements.Single(item => item.Name == standard).DefaultState!;
-        VariableSave? existing = state.GetVariableSave(name);
-        if (existing != null)
-        {
-            existing.Value = value;
-        }
-        else
-        {
-            state.Variables.Add(new VariableSave { Name = name, Type = type, Value = value, SetsValue = true });
-        }
     }
 
     [Theory]
@@ -174,6 +123,85 @@ public partial class GeneratedFormsConstructionTests
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
 
+    // The category-state exemption above covers only an unset state property of a category the element has.
+    [Fact]
+    public void FindSnapshotDifferences_ShouldReportGeneratedOnlyKeysOtherThanAnUnsetCategoryState()
+    {
+        var byName = new Dictionary<string, string> { ["X"] = "7" };
+        var generated = new Dictionary<string, string>
+        {
+            ["X"] = "7",
+            ["TextCategoryState"] = "null",
+            ["SizingCategoryState"] = "Small",
+            ["OtherCategoryState"] = "null",
+            ["Extra"] = "null",
+        };
+
+        FindSnapshotDifferences("root", byName, generated, new[] { "TextCategory", "SizingCategory" })
+            .ShouldBe(new[]
+            {
+                "root.SizingCategoryState: by-name= generated=Small",
+                "root.OtherCategoryState: by-name= generated=null",
+                "root.Extra: by-name= generated=null",
+            });
+    }
+
+    private const string ShapeCardName = "Elements/ShapeCard";
+
+    private static readonly string[] ShapeCardChildren = { "Box", "Ring", "Panel", "Plate", "Picture", "Label" };
+
+    private static void AddShapeCard(GumProjectSave project)
+    {
+        ComponentSave card = AddComponent(project, ShapeCardName, "Container", ("Box", "Container"));
+        card.Instances.Add(new InstanceSave { Name = "Ring", BaseType = "Circle", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Panel", BaseType = "Rectangle", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Plate", BaseType = "NineSlice", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Picture", BaseType = "Sprite", ParentContainer = card });
+        card.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = card });
+        SetValue(card, "Ring.X", "float", 12f);
+
+        // Edited standard defaults: names the constructors already set (Width, ClipsChildren, StrokeWidth,
+        // Blend), a gradient value the constructor does not set (Red2), and a value turning gradients on.
+        EditStandard(project, "Circle", "Width", "float", 40f);
+        EditStandard(project, "Circle", "StrokeWidth", "float", 1f);
+        EditStandard(project, "Container", "ClipsChildren", "bool", true);
+        EditStandard(project, "Rectangle", "Red2", "int", 0);
+        EditStandard(project, "Rectangle", "UseGradient", "bool", true);
+        EditStandard(project, "Sprite", "Blend", "Blend", Gum.RenderingLibrary.Blend.Additive);
+    }
+
+    // Text font, size, color, text and dropshadow, and NineSlice and Container values their constructors also set.
+    private static void AddShapeCardWithEditedTextNineSliceAndContainer(GumProjectSave project)
+    {
+        AddShapeCard(project);
+        EditStandard(project, "Text", "Font", "string", "Arial");
+        EditStandard(project, "Text", "FontSize", "int", 24);
+        EditStandard(project, "Text", "Red", "int", 10);
+        EditStandard(project, "Text", "Green", "int", 20);
+        EditStandard(project, "Text", "Text", "string", "Edited");
+        EditStandard(project, "Text", "HasDropshadow", "bool", true);
+        EditStandard(project, "Text", "DropshadowOffsetX", "float", 5f);
+        EditStandard(project, "Text", "DropshadowRed", "int", 200);
+        EditStandard(project, "NineSlice", "Width", "float", 77f);
+        EditStandard(project, "NineSlice", "Alpha", "int", 128);
+        EditStandard(project, "NineSlice", "XUnits", "PositionUnitType", global::Gum.Managers.PositionUnitType.PixelsFromCenterX);
+        EditStandard(project, "Container", "StackSpacing", "float", 4f);
+    }
+
+    private static void EditStandard(GumProjectSave project, string standard, string name, string type, object value)
+    {
+        StateSave state = project.StandardElements.Single(item => item.Name == standard).DefaultState!;
+        VariableSave? existing = state.GetVariableSave(name);
+        if (existing != null)
+        {
+            existing.Value = value;
+        }
+        else
+        {
+            state.Variables.Add(new VariableSave { Name = name, Type = type, Value = value, SetsValue = true });
+        }
+    }
+
     // One generated build per test: a second GenerateAndCompile in the same test reuses its temp directory.
     private (GraphicalUiElement FullyInCode, List<string> Differences) BuildShapeCardBothWays(
         OutputLibrary outputLibrary, Action<GumProjectSave> editProject, bool includeRoot = false)
@@ -227,81 +255,5 @@ public partial class GeneratedFormsConstructionTests
                 actualMember != null && actualMember.DeclaringType!.Assembly != generated;
             return !generatedOnlyRuntimeMember;
         }).ToDictionary(pair => pair.Key, pair => pair.Value);
-    }
-
-    private static IEnumerable<string> FindSnapshotDifferences(string label, Dictionary<string, string> expected,
-        Dictionary<string, string> actual, IEnumerable<string> categoryNames)
-    {
-        // A by-name build exposes no category-state property, so the generated class's unset one (e.g. Label's
-        // TextCategoryState, null until a state is picked) has nothing to compare against.
-        HashSet<string> unsetCategoryStates = categoryNames.Select(name => name + "State")
-            .Where(key => !expected.ContainsKey(key) && actual.GetValueOrDefault(key) == "null")
-            .ToHashSet();
-        return expected.Keys.Union(actual.Keys)
-            .Where(key => !unsetCategoryStates.Contains(key))
-            .Where(key => expected.GetValueOrDefault(key) != actual.GetValueOrDefault(key))
-            .Select(key => $"{label}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}");
-    }
-
-    // The category-state exemption above covers only an unset state property of a category the element has.
-    [Fact]
-    public void FindSnapshotDifferences_ShouldReportGeneratedOnlyKeysOtherThanAnUnsetCategoryState()
-    {
-        var byName = new Dictionary<string, string> { ["X"] = "7" };
-        var generated = new Dictionary<string, string>
-        {
-            ["X"] = "7",
-            ["TextCategoryState"] = "null",
-            ["SizingCategoryState"] = "Small",
-            ["OtherCategoryState"] = "null",
-            ["Extra"] = "null",
-        };
-
-        FindSnapshotDifferences("root", byName, generated, new[] { "TextCategory", "SizingCategory" })
-            .ShouldBe(new[]
-            {
-                "root.SizingCategoryState: by-name= generated=Small",
-                "root.OtherCategoryState: by-name= generated=null",
-                "root.Extra: by-name= generated=null",
-            });
-    }
-
-    // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
-    private static Dictionary<string, string> SnapshotValues(GraphicalUiElement visual)
-    {
-        var values = new Dictionary<string, string>();
-        AddValues(visual, "", values);
-        if (visual.RenderableComponent is global::RenderingLibrary.Graphics.IRenderableIpso renderable)
-        {
-            AddValues(renderable, "R.", values);
-            int index = 0;
-            foreach (global::RenderingLibrary.Graphics.IRenderableIpso child in renderable.Children)
-            {
-                AddValues(child, $"R.C{index++}.", values);
-            }
-        }
-        return values;
-    }
-
-    private static void AddValues(object target, string prefix, Dictionary<string, string> values)
-    {
-        foreach (PropertyInfo property in target.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            Type type = property.PropertyType;
-            if (!property.CanRead || property.GetIndexParameters().Length > 0 || !(type.IsValueType || type == typeof(string)))
-            {
-                continue;
-            }
-            string value;
-            try
-            {
-                value = property.GetValue(target)?.ToString() ?? "null";
-            }
-            catch (TargetInvocationException exception)
-            {
-                value = "throws " + exception.InnerException?.GetType().Name;
-            }
-            values[prefix + property.Name] = value;
-        }
     }
 }

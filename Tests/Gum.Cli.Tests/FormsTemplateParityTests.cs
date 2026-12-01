@@ -14,8 +14,13 @@ namespace Gum.Cli.Tests;
 
 // #8699: a Forms control that reads laid-out sizes (ColorPicker placing its indicators) ends with the same values in
 // a FullyInCode build as in a by-name build, although both attach it while layout is still suspended.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FormsTemplateParityTests : GeneratedFormsConstructionHarness
 {
+    public FormsTemplateParityTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     [Fact]
     public void FullyInCode_ColorPickerTemplate_PlacesSaturationValueIndicatorLikeByName()
     {

@@ -7,8 +7,13 @@ using System.Linq;
 
 namespace Gum.Cli.Tests;
 
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeByNameParityGapTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeByNameParityGapTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // #8692
     [Theory]
     [InlineData(OutputLibrary.GumForms)]
@@ -176,34 +181,6 @@ public partial class GeneratedFormsConstructionTests
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
 
-    private static void AddCategory(ElementSave element, string name, params (string State, (string Name, string Type, object Value)[] Values)[] states)
-    {
-        StateSaveCategory category = new StateSaveCategory { Name = name };
-        foreach ((string stateName, (string Name, string Type, object Value)[] values) in states)
-        {
-            StateSave state = new StateSave { Name = stateName, ParentContainer = element };
-            foreach ((string variableName, string type, object value) in values)
-            {
-                state.Variables.Add(new VariableSave { Name = variableName, Type = type, Value = value, SetsValue = true });
-            }
-            category.States.Add(state);
-        }
-        element.Categories.Add(category);
-    }
-
-    private static ComponentSave AddLookCard(GumProjectSave project, string name)
-    {
-        ComponentSave card = AddComponent(project, name, "Container", ("Label", "Text"));
-        SetValue(card, "Width", "float", 120f);
-        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
-        StateSave big = new StateSave { Name = "Big", ParentContainer = card };
-        big.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 220f, SetsValue = true });
-        big.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", Value = "Big", SetsValue = true });
-        look.States.Add(big);
-        card.Categories.Add(look);
-        return card;
-    }
-
     // A component derived from the Label template has a Text root, whose Text-only members (color channels, font)
     // exist on TextRuntime and not on the InteractiveGue that Visual is typed as.
     [Fact]
@@ -266,5 +243,18 @@ public partial class GeneratedFormsConstructionTests
             !hiddenIndicatorYKeys.Any(key => item.Contains(key))).ToList();
 
         differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
+    }
+
+    private static ComponentSave AddLookCard(GumProjectSave project, string name)
+    {
+        ComponentSave card = AddComponent(project, name, "Container", ("Label", "Text"));
+        SetValue(card, "Width", "float", 120f);
+        StateSaveCategory look = new StateSaveCategory { Name = "Look" };
+        StateSave big = new StateSave { Name = "Big", ParentContainer = card };
+        big.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 220f, SetsValue = true });
+        big.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", Value = "Big", SetsValue = true });
+        look.States.Add(big);
+        card.Categories.Add(look);
+        return card;
     }
 }

@@ -14,8 +14,13 @@ namespace Gum.Cli.Tests;
 
 // #8707: a component whose root standard has no InteractiveGue runtime (Sprite, the shapes) can still carry a Forms
 // behavior (#5939). FullyInCode builds it the way by-name does: an InteractiveGue holding the standard's renderable.
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FormsRootStandardTests : GeneratedFormsConstructionHarness
 {
+    public FormsRootStandardTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // A Sprite component with a Forms behavior is a valid Gum Forms control (#5939); FullyInCode should build it
     // like a by-name build does.
     [Fact]

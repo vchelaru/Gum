@@ -6,8 +6,13 @@ using System.Collections.Generic;
 
 namespace Gum.Cli.Tests;
 
-public partial class GeneratedFormsConstructionTests
+[Collection(GeneratedFormsConstructionHarness.CollectionName)]
+public class FullyInCodeExposedVariableInStateTests : GeneratedFormsConstructionHarness
 {
+    public FullyInCodeExposedVariableInStateTests(SharedBuilds sharedBuilds) : base(sharedBuilds)
+    {
+    }
+
     // A category state can set a variable the element declares itself (an exposed or custom variable) or inherits
     // from a base component, on its root or on an instance. The generated state property applies each of them.
     [Theory]
