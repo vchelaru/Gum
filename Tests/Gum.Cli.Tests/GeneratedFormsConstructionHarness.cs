@@ -151,6 +151,7 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
             _generatedDirectory = shared.Directory;
             InstallHeadlessRuntime();
             RemoveRegistrationsOutside(GumRuntimeAssemblies.Append(shared.Assembly).ToArray());
+            RestoreRegistrations(shared.Assembly);
             return shared.Assembly;
         }
 
@@ -605,20 +606,65 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
     // code in place of the by-name build, so only the runtime's own registrations stay. A factory wins over a type.
     protected static void RemoveRegistrationsOutsideGumRuntime() => RemoveRegistrationsOutside(GumRuntimeAssemblies);
 
+    // Registrations removed from each generated assembly. A shared build's module initializer runs once, so reusing
+    // the build puts its registrations back (RestoreRegistrations).
+    private static readonly Dictionary<Assembly, List<(string Name, Type? Type, Func<GraphicalUiElement>? Factory)>> RemovedRegistrations = new();
+
     // GenerateAndCompile keeps only the runtime's and its own assembly's registrations: an earlier test's generated
     // type registered first would otherwise win (registrations do not overwrite), so a result would depend on test order.
     private static void RemoveRegistrationsOutside(Assembly[] kept)
     {
+        (Dictionary<string, Type> types, Dictionary<string, Func<GraphicalUiElement>> factories) = BaseRegistry();
+        foreach (KeyValuePair<string, Type> pair in types.Where(pair => !kept.Contains(pair.Value.Assembly)))
+        {
+            RecordRemoved(pair.Value.Assembly, (pair.Key, pair.Value, null));
+        }
         global::GumRuntime.ElementSaveExtensions.UnregisterGueInstantiationTypes(type => !kept.Contains(type.Assembly));
+        foreach (KeyValuePair<string, Func<GraphicalUiElement>> pair in factories
+            .Where(pair => !kept.Contains(pair.Value.Method.DeclaringType!.Assembly)).ToList())
+        {
+            RecordRemoved(pair.Value.Method.DeclaringType!.Assembly, (pair.Key, null, pair.Value));
+            factories.Remove(pair.Key);
+        }
+    }
+
+    private static void RecordRemoved(Assembly owner, (string Name, Type? Type, Func<GraphicalUiElement>? Factory) registration)
+    {
+        if (!RemovedRegistrations.TryGetValue(owner, out var removed))
+        {
+            RemovedRegistrations[owner] = removed = new();
+        }
+        removed.Add(registration);
+    }
+
+    private static void RestoreRegistrations(Assembly generated)
+    {
+        if (!RemovedRegistrations.Remove(generated, out var removed))
+        {
+            return;
+        }
         Type registryType = typeof(GraphicalUiElement).Assembly.GetType("Gum.ElementTypeRegistry", throwOnError: true)!;
         object registry = registryType.GetProperty("Base", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        var factories = (System.Collections.Generic.Dictionary<string, Func<GraphicalUiElement>>)registryType
-            .GetField("_funcs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(registry)!;
-        foreach (string name in factories.Where(pair => !kept.Contains(pair.Value.Method.DeclaringType!.Assembly))
-            .Select(pair => pair.Key).ToList())
+        MethodInfo setFunc = registryType.GetMethod("SetFunc", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        foreach ((string name, Type? type, Func<GraphicalUiElement>? factory) in removed)
         {
-            factories.Remove(name);
+            if (type != null)
+            {
+                global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType(name, type);
+            }
+            else
+            {
+                setFunc.Invoke(registry, new object[] { name, factory! });
+            }
         }
+    }
+
+    private static (Dictionary<string, Type> Types, Dictionary<string, Func<GraphicalUiElement>> Factories) BaseRegistry()
+    {
+        Type registryType = typeof(GraphicalUiElement).Assembly.GetType("Gum.ElementTypeRegistry", throwOnError: true)!;
+        object registry = registryType.GetProperty("Base", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        return ((Dictionary<string, Type>)registryType.GetField("_types", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(registry)!,
+            (Dictionary<string, Func<GraphicalUiElement>>)registryType.GetField("_funcs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(registry)!);
     }
 
     // Legacy runtime classes take only optional arguments (fullInstantiation, tryCreateFormsObject).
