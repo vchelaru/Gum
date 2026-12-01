@@ -312,6 +312,8 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
 
         this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
         this.IconInstance.Visual.SetProperty("IconColor", "Primary");
+        this.IconInstance.Visual.ExposeChildrenEvents = false;
+        this.IconInstance.Visual.HasEvents = false;
         this.IconInstance.Visual.Height = 24f;
         this.IconInstance.Visual.Rotation = -90f;
         this.IconInstance.Visual.Width = 24f;

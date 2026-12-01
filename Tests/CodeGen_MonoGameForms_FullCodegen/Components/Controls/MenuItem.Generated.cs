@@ -314,6 +314,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         this.SubmenuIndicatorInstance.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
 
         this.ContainerInstance.ChildrenLayout = global::Gum.Managers.ChildrenLayout.LeftToRightStack;
+        this.ContainerInstance.HasEvents = false;
         this.ContainerInstance.Height = 0f;
         this.ContainerInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
         this.ContainerInstance.Width = 0f;

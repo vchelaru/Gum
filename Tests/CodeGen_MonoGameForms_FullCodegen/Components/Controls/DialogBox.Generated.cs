@@ -77,7 +77,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
             {
                 ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
             }
-             
+            this.Visual.ExposeChildrenEvents = false;
             this.Visual.Height = 128f;
              
             this.Visual.Width = 256f;

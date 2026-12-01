@@ -158,7 +158,7 @@ partial class ButtonStandardIcon : global::Gum.Forms.Controls.Button
             {
                 ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
             }
-             
+            this.Visual.ExposeChildrenEvents = false;
             this.Visual.Height = 32f;
              
             this.Visual.Width = 128f;

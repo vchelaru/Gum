@@ -144,7 +144,7 @@ partial class ButtonIcon : global::Gum.Forms.Controls.Button
             {
                 ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
             }
-             
+            this.Visual.ExposeChildrenEvents = false;
             this.Visual.Height = 32f;
             this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
              

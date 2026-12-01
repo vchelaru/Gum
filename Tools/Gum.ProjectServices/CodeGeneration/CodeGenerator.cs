@@ -6933,17 +6933,25 @@ public class CodeGenerator
         #endregion
         // ignored variables:
         else if (rootName == "IsXamarinFormsControl" ||
-            rootName == "ExposeChildrenEvents" ||
             rootName == "IsOverrideInCodeGen")
         {
             return " ";
         }
-        else if (rootName == "HasEvents" || rootName == "RaiseChildrenEventsOutsideOfBounds")
+        // HasEvents, ExposeChildrenEvents, RaiseChildrenEventsOutsideOfBounds: InteractiveGue properties (#8692, #8693).
+        else if (StandardDefaultsSetByName.ContainsKey(rootName))
         {
-            // if this is a MonoGame/Raylib project, do not return " ";
-            if (!UsesUnifiedGumRuntime(context.CodeOutputProjectSettings.OutputLibrary))
+            OutputLibrary library = context.CodeOutputProjectSettings.OutputLibrary;
+            if (!UsesUnifiedGumRuntime(library) && library != OutputLibrary.GumForms)
             {
                 return " ";
+            }
+            StandardElementSave? standard = instance != null
+                ? ObjectFinder.Self.GetRootStandardElementSave(instance)
+                : ObjectFinder.Self.GetRootStandardElementSave(context.Element);
+            // Sprite (and Circle/Rectangle outside Skia) are not InteractiveGue, so set by name as a by-name build does.
+            if (standard != null && !AlwaysInteractiveStandards.Contains(standard.Name))
+            {
+                return $"{context.CodePrefixNoTabs}.SetProperty(\"{rootName}\", {(true.Equals(variable.Value) ? "true" : "false")});";
             }
         }
         else if (variable.IsState(context.Element))
