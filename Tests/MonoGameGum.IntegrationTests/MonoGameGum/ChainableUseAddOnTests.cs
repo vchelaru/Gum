@@ -9,8 +9,8 @@ using Shouldly;
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
 /// <summary>
-/// Each optional extra is an explicit, chainable <c>Use...</c> call on the service (#7765).
-/// <c>Initialize</c> never enables one by itself.
+/// Each optional extra is an explicit, chainable <c>Use...</c> call on the service (#7765), and the
+/// <c>Enable...</c> setup calls chain the same way (#8680). <c>Initialize</c> never enables one by itself.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class ChainableUseAddOnTests : BaseTestClass
@@ -87,6 +87,30 @@ public class ChainableUseAddOnTests : BaseTestClass
             .UseGamepadDefaults();
 
         result.ShouldBeSameAs(game.GumService);
+    }
+
+    [Fact]
+    public void EnableCalls_ChainOnTheConcreteService()
+    {
+        using UseGame game = new UseGame();
+        game.RunOneFrame();
+        string sourceDirectory = Path.Combine(Path.GetTempPath(), "ChainableEnable_" + Path.GetRandomFileName());
+        Directory.CreateDirectory(sourceDirectory);
+        try
+        {
+            Gum.GumService result = game.GumService
+                .EnableZoomToWindow()
+                .EnableExpandToWindow()
+                .EnableHotReload(Path.Combine(sourceDirectory, "Project.gumx"))
+                .UseKeyboardDefaults();
+
+            result.ShouldBeSameAs(game.GumService);
+        }
+        finally
+        {
+            game.GumService.Uninitialize();
+            Directory.Delete(sourceDirectory, recursive: true);
+        }
     }
 
     private sealed class UseGame : SharedGameLease

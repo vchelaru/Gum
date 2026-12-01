@@ -319,7 +319,7 @@ public abstract class GumServiceSkiaBase : IGumService
     // Composed rather than owned inline so this shares WindowFitController/WindowFitMath with
     // GumService (the MonoGame/Raylib/Silk-partial family) instead of a second copy (issue #4452).
     private WindowFitController? _windowFit;
-    private WindowFitController WindowFit => _windowFit ??= new WindowFitController(
+    internal WindowFitController WindowFit => _windowFit ??= new WindowFitController(
         GetWindowSize,
         (zoom, canvasWidth, canvasHeight) =>
         {
@@ -342,14 +342,6 @@ public abstract class GumServiceSkiaBase : IGumService
     protected virtual (int width, int height) GetWindowSize() =>
         _hostWindowSize ?? ((int)GraphicalUiElement.CanvasWidth, (int)GraphicalUiElement.CanvasHeight);
 
-    /// <inheritdoc cref="WindowFitController.EnableZoomToWindow"/>
-    public void EnableZoomToWindow(WindowZoomMode mode = WindowZoomMode.HeightDominant, float defaultZoom = 1f) =>
-        WindowFit.EnableZoomToWindow(mode, defaultZoom);
-
-    /// <inheritdoc cref="WindowFitController.EnableExpandToWindow"/>
-    public void EnableExpandToWindow(float defaultZoom = 1f) =>
-        WindowFit.EnableExpandToWindow(defaultZoom);
-
     #endregion
 
     #region Hot reload
@@ -357,18 +349,10 @@ public abstract class GumServiceSkiaBase : IGumService
     private IGumHotReloadManager? _hotReloadManager;
 
     /// <summary>
-    /// Starts watching the Gum project source files at the given path.
-    /// When any .gumx, .gucx, .gusx, or .gutx file changes, the project
-    /// is reloaded and active elements in Root have their state reapplied.
+    /// The body of <see cref="GumServiceSkiaExtensions.EnableHotReload{T}(T, string)"/>, which is the public,
+    /// chainable entry point.
     /// </summary>
-    /// <param name="absoluteGumxSourcePath">
-    /// Absolute path to the source .gumx file (not the bin/Content copy).
-    /// </param>
-    /// <remarks>
-    /// Reloads the element tree, re-applies *Animations.ganx/.ganj files, and re-applies the project's
-    /// texture filter.
-    /// </remarks>
-    public void EnableHotReload(string absoluteGumxSourcePath)
+    internal void StartHotReload(string absoluteGumxSourcePath)
     {
         _hotReloadManager = new GumHotReloadManager(
             applyProjectTextureFilter: ApplyProjectTextureFilter,
