@@ -203,4 +203,19 @@ public partial class GeneratedFormsConstructionTests
         card.Categories.Add(look);
         return card;
     }
+
+    // A Sprite component with a Forms behavior is a valid Gum Forms control (#5939); FullyInCode should build it
+    // like a by-name build does.
+    [Fact]
+    public void FullyInCode_SpriteRootWithFormsBehavior_CompilesAndMatchesByName()
+    {
+        List<string> differences = CompareElementsWithByName(OutputLibrary.GumForms, project =>
+        {
+            ComponentSave spriteButton = AddComponent(project, "Gaps/SpriteButton", "Sprite", ("Extra", "Container"));
+            spriteButton.Behaviors.Add(new Gum.DataTypes.Behaviors.ElementBehaviorReference { BehaviorName = Gum.DataTypes.Behaviors.StandardFormsBehaviorNames.ButtonBehaviorName });
+            SetValue(spriteButton, "Width", "float", 50f);
+        }, element => element.Name == "Gaps/SpriteButton");
+
+        differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
+    }
 }
