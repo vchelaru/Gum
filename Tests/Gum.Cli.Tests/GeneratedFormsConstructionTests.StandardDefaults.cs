@@ -201,13 +201,47 @@ public partial class GeneratedFormsConstructionTests
         var differences = new List<string>();
         foreach ((string label, GraphicalUiElement expectedVisual, GraphicalUiElement actualVisual) in pairs)
         {
-            Dictionary<string, string> expected = SnapshotValues(expectedVisual);
-            Dictionary<string, string> actual = SnapshotValues(actualVisual);
-            differences.AddRange(expected.Keys.Union(actual.Keys)
-                .Where(key => expected.GetValueOrDefault(key) != actual.GetValueOrDefault(key))
-                .Select(key => $"{label}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}"));
+            differences.AddRange(FindSnapshotDifferences(label, SnapshotValues(expectedVisual), SnapshotValues(actualVisual),
+                expectedVisual.Categories.Keys));
         }
         return differences;
+    }
+
+    private static IEnumerable<string> FindSnapshotDifferences(string label, Dictionary<string, string> expected,
+        Dictionary<string, string> actual, IEnumerable<string> categoryNames)
+    {
+        // A by-name build exposes no category-state property, so the generated class's unset one (e.g. Label's
+        // TextCategoryState, null until a state is picked) has nothing to compare against.
+        HashSet<string> unsetCategoryStates = categoryNames.Select(name => name + "State")
+            .Where(key => !expected.ContainsKey(key) && actual.GetValueOrDefault(key) == "null")
+            .ToHashSet();
+        return expected.Keys.Union(actual.Keys)
+            .Where(key => !unsetCategoryStates.Contains(key))
+            .Where(key => expected.GetValueOrDefault(key) != actual.GetValueOrDefault(key))
+            .Select(key => $"{label}.{key}: by-name={expected.GetValueOrDefault(key)} generated={actual.GetValueOrDefault(key)}");
+    }
+
+    // The category-state exemption above covers only an unset state property of a category the element has.
+    [Fact]
+    public void FindSnapshotDifferences_ShouldReportGeneratedOnlyKeysOtherThanAnUnsetCategoryState()
+    {
+        var byName = new Dictionary<string, string> { ["X"] = "7" };
+        var generated = new Dictionary<string, string>
+        {
+            ["X"] = "7",
+            ["TextCategoryState"] = "null",
+            ["SizingCategoryState"] = "Small",
+            ["OtherCategoryState"] = "null",
+            ["Extra"] = "null",
+        };
+
+        FindSnapshotDifferences("root", byName, generated, new[] { "TextCategory", "SizingCategory" })
+            .ShouldBe(new[]
+            {
+                "root.SizingCategoryState: by-name= generated=Small",
+                "root.OtherCategoryState: by-name= generated=null",
+                "root.Extra: by-name= generated=null",
+            });
     }
 
     // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
