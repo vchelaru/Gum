@@ -257,8 +257,13 @@ public partial class GeneratedFormsConstructionTests
         }, element => element.Name.StartsWith("Levels/") && element.Name.EndsWith("Level2"));
         // The Button's hidden FocusedIndicator (root renderable child C2) keeps the position of its last layout,
         // since layout of hidden children is deferred (#6307), so its Y values differ only while it is hidden.
+        string[] hiddenIndicatorYKeys =
+        {
+            "/FocusedIndicator.AbsoluteY:", "/FocusedIndicator.AbsoluteTop:", "/FocusedIndicator.AbsoluteBottom:", "/FocusedIndicator.R.Y:",
+            ".R.C2.AbsoluteY:", ".R.C2.AbsoluteTop:", ".R.C2.AbsoluteBottom:",
+        };
         differences = differences.Where(item => !item.StartsWith("Levels/ButtonStandardLevel2") ||
-            !(item.Contains("/FocusedIndicator.") || item.Contains(".R.C2."))).ToList();
+            !hiddenIndicatorYKeys.Any(key => item.Contains(key))).ToList();
 
         differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
     }
