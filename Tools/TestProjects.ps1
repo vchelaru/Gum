@@ -12,3 +12,21 @@ function Test-IsTestProject([string]$csproj) {
 # The frozen WPF head's tests (CLAUDE.md, ADR-0017): CI does not run them, so they run only when
 # named, never because a class name also appears in them.
 $frozenTestProjects = @('GumToolUnitTests')
+
+# The classes a .cs file declares, with the file's namespace. verify.ps1 filters on these rather than
+# the file name, so a partial file (Class.Part.cs) or a file named differently from its class still
+# runs that class.
+function Get-DeclaredClasses([string]$file) {
+    $text = Get-Content -Raw -LiteralPath $file -ErrorAction SilentlyContinue
+    if (-not $text) { return @() }
+    $namespace = if ($text -match '(?m)^\s*namespace\s+([\w.]+)') { $Matches[1] } else { '' }
+    $names = [regex]::Matches($text, '(?m)^[ \t]*(?:\w+[ \t]+)*class[ \t]+(?<name>\w+)') | ForEach-Object { $_.Groups['name'].Value }
+    @($names | Sort-Object -Unique | ForEach-Object { [pscustomobject]@{ Namespace = $namespace; Class = $_ } })
+}
+
+# dotnet test filter terms for every test in a class and its nested classes, and none in a class whose
+# name only contains it (ButtonTests must not run ToggleButtonTests).
+function Get-ClassFilterTerms([string]$namespace, [string]$class) {
+    $qualified = if ($namespace) { "$namespace.$class" } else { $class }
+    @("FullyQualifiedName~$qualified.", "FullyQualifiedName~$qualified+")
+}
