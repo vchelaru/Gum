@@ -20,12 +20,13 @@ public interface IFreezeDiagnosticsInbox
     bool ArePromptsSuppressed { get; }
 
     /// <summary>
-    /// Writes the dirty-shutdown sentinel. Returns true when a sentinel from the previous session
-    /// was still there, meaning that session ended without <see cref="EndSessionCleanly"/>.
+    /// Writes this instance's dirty-shutdown sentinel. Returns true when an instance that is no longer
+    /// running left its sentinel behind, meaning it ended without <see cref="EndSessionCleanly"/>.
+    /// Other instances still running do not count. Each abandoned sentinel is reported once.
     /// </summary>
     bool BeginSession();
 
-    /// <summary>Removes the sentinel so the next launch reads as a clean exit.</summary>
+    /// <summary>Removes this instance's sentinel so the next launch reads as a clean exit.</summary>
     void EndSessionCleanly();
 
     /// <summary>Full paths of the diagnostic files the user has not been shown yet.</summary>

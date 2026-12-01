@@ -18,6 +18,7 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Gum.ProjectServices.Tests" />
+		<InternalsVisibleTo Include="Gum.Avalonia.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>

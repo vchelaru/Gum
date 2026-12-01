@@ -267,7 +267,9 @@ public class DialogWindowScenarioTests
         try
         {
             // A launch that froze: the session never ended cleanly, and the watchdog left a dump.
-            new FreezeDiagnosticsInbox(folder).BeginSession().ShouldBeFalse();
+            FreezeDiagnosticsInbox frozen = new FreezeDiagnosticsInbox(folder);
+            frozen.BeginSession().ShouldBeFalse();
+            frozen.ReleaseSessionLock();
             string dump = Path.Combine(folder, "freeze-1.txt");
             File.WriteAllText(dump, "stack");
             string message = "";
@@ -306,13 +308,14 @@ public class DialogWindowScenarioTests
     }
 
     // What App does at startup: begin the session (reporting whether the last one ended dirty),
-    // then prompt with the head's dialog service; the session is left running, as when the tool is killed.
+    // then prompt with the head's dialog service; the session is then abandoned, as when the tool is killed.
     private static void Launch(string folder, IDialogService dialogs)
     {
         FreezeDiagnosticsInbox inbox = new FreezeDiagnosticsInbox(folder);
         bool previousSessionEndedDirty = inbox.BeginSession();
         new FreezeDiagnosticsPromptService(inbox, dialogs, Services.GetRequiredService<IFileSystemRevealService>())
             .PromptIfNeeded(previousSessionEndedDirty);
+        inbox.ReleaseSessionLock();
     }
 
     private static ComponentSave Card(ProjectTreeHarness tree) =>
