@@ -32,6 +32,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            visual.HasEvents = false;
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(DemoScreenGum)] = template;
@@ -747,6 +748,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Visual.Height = 0f;
         this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        this.Visual.HasEvents = false;
 
         this.DemoSettingsMenu.Height = 16f;
         this.DemoSettingsMenu.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;

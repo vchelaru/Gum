@@ -117,6 +117,7 @@ partial class With_Spaces_ScreenRuntime : global::Gum.Wireframe.GraphicalUiEleme
         this.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Height = 0f;
         this.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;
 
 
 

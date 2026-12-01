@@ -2547,6 +2547,8 @@ public class CodeGenerator
                 builder.AppendLine(context.Tabs + "visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 builder.AppendLine(context.Tabs + "visual.Height = 0;");
                 builder.AppendLine(context.Tabs + "visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
+                // A screen only holds its children, so it must not claim the cursor over its empty area (#8682).
+                builder.AppendLine(context.Tabs + "visual.HasEvents = false;");
             }
 
             builder.AppendLine(context.Tabs + "return visual;");
@@ -6617,6 +6619,8 @@ public class CodeGenerator
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.Height = 0f;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
+                // A screen only holds its children, so it must not claim the cursor over its empty area (#8682).
+                context.StringBuilder.AppendLine(context.Tabs + "this.Visual.HasEvents = false;");
             }
             else if (context.VisualApi == VisualApi.Gum)
             {
@@ -6629,6 +6633,10 @@ public class CodeGenerator
                 context.StringBuilder.AppendLine(context.Tabs + "this.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Height = 0f;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
+                // The base (DefaultScreenBase, a base screen or hand-written custom code) is only known to the
+                // compiler, so the check is in the generated code: only an InteractiveGue can claim the cursor (#8682).
+                context.StringBuilder.AppendLine(context.Tabs +
+                    "if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;");
             }
         }
 
