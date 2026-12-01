@@ -888,6 +888,15 @@ public partial class GeneratedFormsConstructionTests : BaseTestClass, IClassFixt
             defaultProperty.SetValue(null, systemManagers);
         }
 
+        // The default shape renderables, which need no renderer. A GumService.Uninitialize run by an earlier
+        // in-process command cleared them, and GumService.Initialize registers them again the same way.
+        foreach (MethodInfo register in MonoGameGum.GetTypes().Where(type => type.Namespace == "Gum.Renderables")
+            .Select(type => type.GetMethod("RegisterRuntimeTypes", BindingFlags.Public | BindingFlags.Static, Type.EmptyTypes))
+            .OfType<MethodInfo>())
+        {
+            register.Invoke(null, null);
+        }
+
         // The hooks SystemManagers.Initialize installs, minus the graphics device. Other tests in this
         // process may have left another runtime's hooks installed.
         Type customSetProperty = MonoGameGum.GetTypes().Single(item => item.Name == "CustomSetPropertyOnRenderable");
@@ -895,6 +904,9 @@ public partial class GeneratedFormsConstructionTests : BaseTestClass, IClassFixt
         Install(typeof(global::Gum.Wireframe.GraphicalUiElement), "SetPropertyOnRenderable", customSetProperty, "SetPropertyOnRenderable");
         Install(typeof(global::Gum.Wireframe.GraphicalUiElement), "UpdateFontFromProperties", customSetProperty, "UpdateToFontValues");
         Install(typeof(global::GumRuntime.ElementSaveExtensions), "CustomCreateGraphicalComponentFunc", renderableCreator, "HandleCreateGraphicalComponent");
+        // Initialize turns off the debug boundary of a Text renderable the factory creates (TextRuntime turns off its own).
+        MonoGameGum.GetType("RenderingLibrary.Graphics.Text", throwOnError: true)!
+            .GetProperty("RenderBoundaryDefault", BindingFlags.Public | BindingFlags.Static)!.SetValue(null, false);
 
         // The template's sprites point at a texture the headless run cannot load. An in-process gumcli
         // command that ran SystemManagers.Initialize earlier leaves this at ThrowException; BaseTestClass restores it.

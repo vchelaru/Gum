@@ -222,26 +222,33 @@ public partial class GeneratedFormsConstructionTests
     // A by-name build through SetGraphicalUiElement, with no generated class standing in for any element.
     private static GraphicalUiElement BuildByNameWithoutGeneratedClasses(Assembly generated, string elementName)
     {
-        global::GumRuntime.ElementSaveExtensions.UnregisterGueInstantiationTypes(type => type.Assembly == generated);
-        RemoveFactoriesFromOtherAssemblies(generated);
+        RemoveRegistrationsOutsideGumRuntime();
+        // A generated type registered before the project loaded kept the Forms runtime types from registering
+        // (they do not overwrite), so register them now, as a game without generated code has them.
+        MonoGameGum.GetType("Gum.Forms.FormsUtilities", throwOnError: true)!
+            .GetMethod("RegisterFromFileFormRuntimeDefaults", BindingFlags.Public | BindingFlags.Static)!
+            .Invoke(null, null);
         GraphicalUiElement byName = BuildByReference(elementName);
         foreach (GraphicalUiElement visual in new[] { byName }.Concat(byName.ContainedElements))
         {
-            visual.GetType().Assembly.ShouldNotBe(generated, visual.Name);
+            GumRuntimeAssemblies.ShouldContain(visual.GetType().Assembly, visual.Name);
         }
         return byName;
     }
 
-    // A registered factory wins over a registered type. A factory from an earlier test's generated assembly or from a
-    // test lambda would build an element of another project, or run a constructor in place of the by-name build. A
-    // Gum Forms factory of this assembly stays: it builds the visual through SetGraphicalUiElement, as a game does.
-    private static void RemoveFactoriesFromOtherAssemblies(Assembly generated)
+    private static Assembly[] GumRuntimeAssemblies => new[] { typeof(GraphicalUiElement).Assembly, MonoGameGum };
+
+    // A type or factory registered by any generated assembly (this test's or an earlier test's; a factory is its
+    // RegisterRuntimeType template, which picks the root runtime itself) or by a test lambda would run generated or test
+    // code in place of the by-name build, so only the runtime's own registrations stay. A factory wins over a type.
+    private static void RemoveRegistrationsOutsideGumRuntime()
     {
+        Assembly[] kept = GumRuntimeAssemblies;
+        global::GumRuntime.ElementSaveExtensions.UnregisterGueInstantiationTypes(type => !kept.Contains(type.Assembly));
         Type registryType = typeof(GraphicalUiElement).Assembly.GetType("Gum.ElementTypeRegistry", throwOnError: true)!;
         object registry = registryType.GetProperty("Base", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var factories = (System.Collections.Generic.Dictionary<string, Func<GraphicalUiElement>>)registryType
             .GetField("_funcs", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(registry)!;
-        Assembly[] kept = { typeof(GraphicalUiElement).Assembly, MonoGameGum, generated };
         foreach (string name in factories.Where(pair => !kept.Contains(pair.Value.Method.DeclaringType!.Assembly))
             .Select(pair => pair.Key).ToList())
         {

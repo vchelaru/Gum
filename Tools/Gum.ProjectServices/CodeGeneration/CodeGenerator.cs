@@ -150,6 +150,32 @@ public class CodeGenerationContext
             ? runtimeTypeName
             : null;
 
+    /// <summary>
+    /// The standard <see cref="Element"/>'s BaseType chain ends at when its runtime is no <c>InteractiveGue</c>
+    /// (Sprite, the shapes), so a Gum Forms <c>Visual</c> built on it is a plain InteractiveGue holding that
+    /// standard's renderable; otherwise <see langword="null"/>.
+    /// </summary>
+    internal string? RootNonInteractiveStandardName =>
+        CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms ? GetNonInteractiveStandardName(Element) : null;
+
+    /// <summary>
+    /// Whether the <c>Visual</c> <see cref="CodePrefixNoTabs"/> reaches is an InteractiveGue holding a standard's
+    /// renderable (see <see cref="RootNonInteractiveStandardName"/>), whose standard members are set by name.
+    /// </summary>
+    internal bool IsVisualOfNonInteractiveStandard =>
+        Instance == null
+            ? string.IsNullOrEmpty(ThisPrefix) && Element is not StandardElementSave && RootNonInteractiveStandardName != null
+            : _isInstanceFormsObject == true && GetNonInteractiveStandardName(ObjectFinder.Self.GetElementSave(_instance!)) != null;
+
+    private static string? GetNonInteractiveStandardName(ElementSave? element)
+    {
+        string? standardName = CodeGenerator.GetRootStandardName(element);
+        return standardName != null && !CodeGenerator.AlwaysInteractiveStandards.Contains(standardName) &&
+            ObjectFinder.Self.GetStandardElement(standardName) != null
+            ? standardName
+            : null;
+    }
+
     internal string ContainerRuntimeTypeName =>
         "global::" + CodeGenerator.GetGueDerivingNamespace(ResolvedSyntaxVersion, isSkia: false) + ".ContainerRuntime";
 
@@ -2324,7 +2350,11 @@ public class CodeGenerator
         {
             return;
         }
-        List<VariableSave>? defaults = GetStandardDefaultsToSetInCode(standard, null, context);
+        // An InteractiveGue holding a Sprite or shape renderable (#8707) gets none of the values that standard's
+        // runtime constructor sets, so it takes the whole default state by name, as a by-name build does.
+        List<VariableSave>? defaults = context.RootNonInteractiveStandardName != null
+            ? null
+            : GetStandardDefaultsToSetInCode(standard, null, context);
         if (defaults == null)
         {
             string tabs = context.Tabs;
@@ -2569,6 +2599,12 @@ public class CodeGenerator
             if(context.BaseStandardRuntimeTypeName is string rootRuntimeTypeName)
             {
                 builder.AppendLine(context.Tabs + $"var visual = new {rootRuntimeTypeName}();");
+            }
+            else if (context.RootNonInteractiveStandardName != null)
+            {
+                // No renderable yet, so SetGraphicalUiElement creates the Sprite or shape one, as a by-name build
+                // does for its DefaultFromFile runtime (#8707).
+                builder.AppendLine(context.Tabs + "var visual = new global::Gum.Wireframe.InteractiveGue();");
             }
             else
             {
@@ -4221,13 +4257,21 @@ public class CodeGenerator
         string runtimeType = context.BaseStandardRuntimeTypeName is string rootRuntimeType && rootRuntimeType != context.ContainerRuntimeTypeName
             ? rootRuntimeType
             : "ContainerRuntime";
+        // A standard whose runtime is no InteractiveGue (Sprite, the shapes) gets the InteractiveGue a by-name build
+        // creates, holding the renderable the runtime's own factory makes for that standard (#8707).
+        string creation = $"new {runtimeType}()";
+        if (context.RootNonInteractiveStandardName is string standardName)
+        {
+            runtimeType = "global::Gum.Wireframe.InteractiveGue";
+            creation = $"new {runtimeType}(global::GumRuntime.ElementSaveExtensions.CustomCreateGraphicalComponentFunc!(\"{standardName}\", null!))";
+        }
         stringBuilder.AppendLine(context.Tabs + $"private static {runtimeType} {CreateRootVisualMethodName}()");
         stringBuilder.AppendLine(context.Tabs + "{");
         stringBuilder.AppendLine(context.Tabs + "    var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;");
         stringBuilder.AppendLine(context.Tabs + "    global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;");
         stringBuilder.AppendLine(context.Tabs + "    try");
         stringBuilder.AppendLine(context.Tabs + "    {");
-        stringBuilder.AppendLine(context.Tabs + $"        return new {runtimeType}();");
+        stringBuilder.AppendLine(context.Tabs + $"        return {creation};");
         stringBuilder.AppendLine(context.Tabs + "    }");
         stringBuilder.AppendLine(context.Tabs + "    finally");
         stringBuilder.AppendLine(context.Tabs + "    {");
@@ -6004,6 +6048,12 @@ public class CodeGenerator
                 {
                     return $"this.{_codeGenerationNameVerifier.ToCSharpMemberName(context.Instance!.Name)}.{variableName} = {VariableValueToGumCodeValue(variable, context)};";
                 }
+                else if (context.IsVisualOfNonInteractiveStandard && !IsSettableInteractiveGueMember(variableName))
+                {
+                    // An InteractiveGue holding a Sprite or shape renderable has no typed member for the standard's
+                    // values, so they go by name as a by-name build sets them (#8707).
+                    return $"{context.CodePrefixNoTabs}.SetProperty(\"{variable.GetRootName()}\", {VariableValueToGumCodeValue(variable, context)});";
+                }
                 else
                 {
                     if(leftSideCast != null && !context.PrefixCastsVisual)
@@ -6037,6 +6087,9 @@ public class CodeGenerator
 
         }
     }
+
+    private static bool IsSettableInteractiveGueMember(string name) =>
+        typeof(global::Gum.Wireframe.InteractiveGue).GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)?.CanWrite == true;
 
     private static readonly HashSet<string> ContainerRuntimeOnlyMembers = new HashSet<string> { "Alpha", "Blend", "IsRenderTarget" };
 
