@@ -52,26 +52,49 @@ jobs:
   Changes:
     runs-on: ubuntu-latest
     outputs:
-      non-docs: ${{ github.event_name != 'pull_request' || (steps.filter.outputs.non-docs || steps.filter-retry.outputs.non-docs) == 'true' }}
+      non-docs: ${{ github.event_name != 'pull_request' || steps.paths.outputs.non-docs == 'true' }}
       scope: ${{ steps.scope.outputs.scope }}
-      avalonia: ${{ steps.jobpaths.outputs.avalonia }}
-      aot: ${{ steps.jobpaths.outputs.aot }}
-      gencode: ${{ steps.jobpaths.outputs.gencode }}
+      avalonia: ${{ steps.paths.outputs.avalonia }}
+      aot: ${{ steps.paths.outputs.aot }}
+      gencode: ${{ steps.paths.outputs.gencode }}
     steps:
-      # The `fast-ci` label must never skip tests that can observe the change (#7589: a PR that edited
-      # Outline.slang carried the label, the Mesa stream with RaylibGum.Tests was skipped, and 8 Raylib
-      # tests went red on main unnoticed). Rule: anything the skipped Mesa streams (the `mesa-*` lines in
-      # .github/scripts/windows-test-groups.txt) can observe forces full scope, label or not. Derived from
-      # those projects' references: the Mesa test projects themselves and what they share, every runtime
-      # and host (Runtimes, MonoGameGum), the shared rendering/layout core, integrations and themes they
-      # load, shipped shader files wherever they live, and CI plumbing. Tool, Tools, Gum (editor), docs
-      # and the headless test projects stay eligible for fast scope.
-      - name: Paths the skipped Mesa streams can observe
+      - name: Check out the path-filter script
         if: github.event_name == 'pull_request'
-        id: mesa
-        uses: dorny/paths-filter@v3
+        uses: actions/checkout@v5
         with:
-          filters: |
+          sparse-checkout: .github/scripts
+
+      # Every path filter the job uses, evaluated by one script against one read of the PR's file
+      # list. GitHub's PR-files API sometimes answers "diff temporarily unavailable" (code
+      # not_available); the script retries only that answer, and any other failure fails the job
+      # (#8687). Globs and matching follow dorny/paths-filter v3, which these filters used before.
+      - name: Detect which paths a PR touches
+        if: github.event_name == 'pull_request'
+        id: paths
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          # non-docs: true when any file is outside the docs (every pattern must hold for a file).
+          EVERY: non-docs
+          FILTERS: |
+            # Whether the PR touches anything but docs (the `non-docs` job output).
+            non-docs:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!.gitbook/**'
+
+            # The `fast-ci` label must never skip tests that can observe the change (#7589: a PR that
+            # edited Outline.slang carried the label, the Mesa stream with RaylibGum.Tests was skipped,
+            # and 8 Raylib tests went red on main unnoticed). Rule: anything the skipped Mesa streams (the
+            # `mesa-*` lines in .github/scripts/windows-test-groups.txt) can observe forces full scope,
+            # label or not. Derived from those projects' references: the Mesa test projects themselves
+            # and what they share, every runtime and host (Runtimes, MonoGameGum), the shared
+            # rendering/layout core, integrations and themes they load, shipped shader files wherever
+            # they live, and CI plumbing. Tool, Tools, Gum (editor), docs and the headless test projects
+            # stay eligible for fast scope.
             mesa:
               - '**/*.slang'
               - '**/*.sksl'
@@ -109,96 +132,17 @@ jobs:
               - 'NuGet.config'
               - '.github/**'
 
-      - name: Scope (fast-ci label)
-        id: scope
-        shell: bash
-        env:
-          FORCE_FULL: ${{ steps.mesa.outputs.mesa }}
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
-          PAYLOAD_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
-        run: |
-          scope=full
-          if [ "$EVENT" = "pull_request" ]; then
-            if ! labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
-              echo "Could not read the PR labels from the API; using the event payload."
-              labels="$(echo "$PAYLOAD_LABELS" | tr ' ' '\n')"
-            fi
-            if echo "$labels" | grep -qx 'fast-ci'; then
-              if [ "$FORCE_FULL" = "true" ]; then
-                echo "fast-ci label ignored: the diff touches paths the Mesa streams observe (#7589)."
-                echo "fast-ci ignored (diff touches Mesa-observable paths)" >> "$GITHUB_STEP_SUMMARY"
-              else
-                scope=fast
-              fi
-            fi
-          fi
-          echo "scope=$scope" >> "$GITHUB_OUTPUT"
-          echo "Scope: $scope"
-          echo "### Scope: $scope" >> "$GITHUB_STEP_SUMMARY"
-
-      # Retried once, only when GitHub's PR-files API answered "diff temporarily unavailable"
-      # (code not_available, read from this job's error annotations). Any other failure fails the job.
-      - name: Detect docs-only PR
-        if: github.event_name == 'pull_request'
-        id: filter
-        continue-on-error: true
-        uses: dorny/paths-filter@v3
-        with:
-          predicate-quantifier: every
-          filters: |
-            non-docs:
-              - '**'
-              - '!docs/**'
-              - '!**/*.md'
-              - '!.gitbook/**'
-
-      - name: Check the docs-only filter failed with GitHub's not_available error
-        if: github.event_name == 'pull_request' && steps.filter.outcome == 'failure'
-        id: filter-unavailable
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sleep 20
-          job_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --jq '.jobs[] | select(.name == "Changes") | .id')"
-          if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job_id/annotations" --jq '.[].message' | grep -q '"code":"not_available"'; then
-            echo "retry=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Detect docs-only PR failed with something other than GitHub's not_available error; not retrying."
-            exit 1
-          fi
-
-      - name: Detect docs-only PR (retry)
-        if: github.event_name == 'pull_request' && steps.filter-unavailable.outputs.retry == 'true'
-        id: filter-retry
-        uses: dorny/paths-filter@v3
-        with:
-          predicate-quantifier: every
-          filters: |
-            non-docs:
-              - '**'
-              - '!docs/**'
-              - '!**/*.md'
-              - '!.gitbook/**'
-
-      # Which of the optional jobs a PR touches, used only when scope is 'fast' (full scope runs them
-      # all). Positive path lists, so a new top-level directory is NOT covered until it is added here;
-      # the full run at the end of a fast session (and every push to main in full mode) is the net.
-      # - avalonia: the tool, its shared logic and the core libraries it compiles. Not MonoGameGum or
-      #   the host runtimes, which the head also references: a break there that only the head's own
-      #   build would catch waits for the full run (accepted fast-mode trade-off).
-      # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum and the core libs).
-      # - gencode: the generator and CLI, the harness projects, the runtimes they compile against and
-      #   the themes. Broad on purpose; it is off the critical path (about 4 minutes).
-      # Every filter also fires on root build files and anything under .github.
-      - name: Detect which optional jobs a PR touches
-        if: github.event_name == 'pull_request'
-        id: jobpaths
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
+            # Which of the optional jobs a PR touches, used only when scope is 'fast' (full scope runs
+            # them all). Positive path lists, so a new top-level directory is NOT covered until it is
+            # added here; the full run at the end of a fast session (and every push to main in full
+            # mode) is the net.
+            # - avalonia: the tool, its shared logic and the core libraries it compiles. Not MonoGameGum
+            #   or the host runtimes, which the head also references: a break there that only the head's
+            #   own build would catch waits for the full run (accepted fast-mode trade-off).
+            # - aot: exactly the NativeAotSmoke.Harness reference closure (MonoGameGum and the core libs).
+            # - gencode: the generator and CLI, the harness projects, the runtimes they compile against
+            #   and the themes. Broad on purpose; it is off the critical path (about 4 minutes).
+            # Every filter also fires on root build files and anything under .github.
             avalonia:
               - 'Tool/**'
               - 'Tools/**'
@@ -269,6 +213,36 @@ jobs:
               - 'global.json'
               - 'NuGet.config'
               - '.github/**'
+        run: python3 .github/scripts/changed-paths.py
+
+      - name: Scope (fast-ci label)
+        id: scope
+        shell: bash
+        env:
+          FORCE_FULL: ${{ steps.paths.outputs.mesa }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          PAYLOAD_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          scope=full
+          if [ "$EVENT" = "pull_request" ]; then
+            if ! labels="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
+              echo "Could not read the PR labels from the API; using the event payload."
+              labels="$(echo "$PAYLOAD_LABELS" | tr ' ' '\n')"
+            fi
+            if echo "$labels" | grep -qx 'fast-ci'; then
+              if [ "$FORCE_FULL" = "true" ]; then
+                echo "fast-ci label ignored: the diff touches paths the Mesa streams observe (#7589)."
+                echo "fast-ci ignored (diff touches Mesa-observable paths)" >> "$GITHUB_STEP_SUMMARY"
+              else
+                scope=fast
+              fi
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Scope: $scope"
+          echo "### Scope: $scope" >> "$GITHUB_STEP_SUMMARY"
 
   # The Avalonia head (Direction/avalonia-migration/phase-30) must build and its headless tests must
   # pass on all three desktop OSes from the first PR that adds it. Plain net10.0, no submodules, no

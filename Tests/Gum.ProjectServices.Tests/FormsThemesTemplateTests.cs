@@ -5,6 +5,7 @@ using System.Linq;
 using Gum.Bundle;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
 using Gum.Managers;
 using Shouldly;
 
@@ -52,20 +53,20 @@ public class FormsThemesTemplateTests
         systemFontReferences.ShouldBeEmpty();
     }
 
+    // A fresh project made from any template checks clean, warnings included (#8686).
     [Theory]
-    [MemberData(nameof(ThemeNames))]
-    public void Load_ShouldHaveNoErrorCheckErrors(string themeName)
+    [MemberData(nameof(TemplateFolders))]
+    public void Load_ShouldHaveNoErrorCheckErrorsOrWarnings(string templateFolder)
     {
         StandardElementsManager.Self.Initialize();
-        string themeDir = Path.Combine(FindRepoRoot(),
-            "Tools", "Gum.ProjectServices", "Templates", "FormsThemes", themeName);
-        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(themeDir, "GumProject.gumx"));
+        // gumcli wires expressions for every command; GUM0002 compares cross-element references through it.
+        GumExpressionService.Initialize();
+        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(GetTemplateDir(templateFolder), "GumProject.gumx"));
         result.Success.ShouldBeTrue();
 
         IReadOnlyList<ErrorResult> errors = new HeadlessErrorChecker(new DefaultTypeResolver()).GetAllErrors(result.Project!);
 
-        errors.Where(error => error.Severity == ErrorSeverity.Error)
-            .Select(error => $"{error.ElementName}: {error.Message}")
+        errors.Select(error => $"{error.Severity} {error.Code} {error.ElementName}: {error.Message}")
             .ShouldBeEmpty();
     }
 
