@@ -26,6 +26,10 @@ See [Properties Set by Forms Controls](../../code/styling/properties-set-by-form
 
 `SmallChange`, `LargeChange`, `IsMoveToPointEnabled`, `ValueChangeCompleted`, `ValueChangedByUi`, `Track` and the thumb drag methods moved from `RangeBase` to the new `ThumbRangeBase`, which `Slider` and `ScrollBar` derive from. If a variable of type `RangeBase` reads one of them, or you subclass `RangeBase` directly, change the type to `ThumbRangeBase`. Code that uses `Slider` or `ScrollBar` does not change.
 
+### Text-Based Forms Components Build as DefaultFromFileTextRuntime
+
+A Forms component whose base is Text (a Label, or any other control such as a Button) now builds by name as `DefaultFromFileTextRuntime<TControl>`, a `TextRuntime`, in place of `DefaultFromFileLabelTextRuntime` or `DefaultFromFile<Control>Runtime`. A StackPanel or Panel component whose base is Sprite, NineSlice or a shape builds as `DefaultFromFileRuntime<TControl>`. If your code casts such a visual to its old type, cast to the new type or to `TextRuntime`.
+
 ### TextBoxBase Word Helpers Replaced
 
 If you subclass `TextBox` or `PasswordBox`, the protected `GetCtrlBeforeTarget`, `GetSpaceIndexBefore` and `GetSpaceIndexAfter` methods are removed. `GetPreviousWordStart(int index)` replaces `GetCtrlBeforeTarget`; it returns `int` and the start of the previous word rather than the index of a space. `GetSpaceIndexBefore` and `GetSpaceIndexAfter` have no replacement, so move any logic that depended on them into your subclass.

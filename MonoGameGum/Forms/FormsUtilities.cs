@@ -661,6 +661,28 @@ public class FormsUtilities
         public FromFileTooltipTemplate(Func<object?, bool, GraphicalUiElement> creationFunc) : base(creationFunc) { }
     }
 
+    // The by-name visual keeps the component's root standard (#8718, #8725): a Text root builds as a TextRuntime so
+    // its Text values (font, ...) have a place to live, and another non-Container root (Sprite, NineSlice, a shape)
+    // never gets a behavior runtime that forces a container renderable. Every other component uses defaultRuntime.
+    private static void RegisterFromFileRuntime<
+        [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)] TControl>(
+        ComponentSave component,
+        string? rootStandard,
+        [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors)] Type defaultRuntime)
+        where TControl : FrameworkElement
+    {
+        Type runtime = defaultRuntime;
+        if (rootStandard == "Text")
+        {
+            runtime = typeof(DefaultFromFileTextRuntime<TControl>);
+        }
+        else if (rootStandard != null && rootStandard != "Container" && typeof(ContainerRuntime).IsAssignableFrom(defaultRuntime))
+        {
+            runtime = typeof(DefaultFromFileRuntime<TControl>);
+        }
+        ElementSaveExtensions.RegisterGueInstantiationType(component.Name, runtime, overwriteIfAlreadyExists: false);
+    }
+
     public static void RegisterFromFileFormRuntimeDefaults()
     {
         GraphicalUiElement.ReapplyChangedFormsPropertiesAction = (formsObject, visual, oldElement) =>
@@ -715,196 +737,130 @@ public class FormsUtilities
         {
             var categoryNames = component.Categories.Select(item => item.Name).ToList();
             var behaviorNames = component.Behaviors.Select(item => item.BehaviorName).ToList();
+            string? rootStandard = ObjectFinder.Self.GetRootStandardElementSave(component)?.Name;
             if (behaviorNames.Contains(StandardFormsBehaviorNames.ButtonBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileButtonRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Button>(component, rootStandard, typeof(DefaultFromFileButtonRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.CheckBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileCheckBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<CheckBox>(component, rootStandard, typeof(DefaultFromFileCheckBoxRuntime));
             }
             else if (categoryNames.Contains("ComboBoxCategory") || behaviorNames.Contains(StandardFormsBehaviorNames.ComboBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileComboBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ComboBox>(component, rootStandard, typeof(DefaultFromFileComboBoxRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.DialogBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileDialogBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Gum.Forms.Controls.Games.DialogBox>(component, rootStandard, typeof(DefaultFromFileDialogBoxRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ItemsControlBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileItemsControlRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ItemsControl>(component, rootStandard, typeof(DefaultFromFileItemsControlRuntime));
             }
             else if (categoryNames.Contains("LabelCategory") || behaviorNames.Contains(StandardFormsBehaviorNames.LabelBehaviorName))
             {
-                if (component.BaseType == "Text")
-                {
-                    ElementSaveExtensions.RegisterGueInstantiationType(
-                        component.Name,
-                        typeof(DefaultFromFileLabelTextRuntime), overwriteIfAlreadyExists: false);
-                }
-                else
-                {
-                    ElementSaveExtensions.RegisterGueInstantiationType(
-                        component.Name,
-                        typeof(DefaultFromFileLabelRuntime), overwriteIfAlreadyExists: false);
-                }
+                RegisterFromFileRuntime<Label>(component, rootStandard, typeof(DefaultFromFileLabelRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ListBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileListBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ListBox>(component, rootStandard, typeof(DefaultFromFileListBoxRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ListBoxItemBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileListBoxItemRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ListBoxItem>(component, rootStandard, typeof(DefaultFromFileListBoxItemRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.MenuBehaviorName))
             {
 #if !SOKOL
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileMenuRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Menu>(component, rootStandard, typeof(DefaultFromFileMenuRuntime));
 #endif
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.MenuItemBehaviorName))
             {
 #if !SOKOL
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileMenuItemRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<MenuItem>(component, rootStandard, typeof(DefaultFromFileMenuItemRuntime));
 #endif
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.PanelBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFilePanelRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Panel>(component, rootStandard, typeof(DefaultFromFilePanelRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.PasswordBoxBehaviorName))
             {
 #if !SOKOL
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFilePasswordBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<PasswordBox>(component, rootStandard, typeof(DefaultFromFilePasswordBoxRuntime));
 #endif
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.RadioButtonBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileRadioButtonRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<RadioButton>(component, rootStandard, typeof(DefaultFromFileRadioButtonRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ScrollBarBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileScrollBarRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ScrollBar>(component, rootStandard, typeof(DefaultFromFileScrollBarRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ScrollViewerBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileScrollViewerRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ScrollViewer>(component, rootStandard, typeof(DefaultFromFileScrollViewerRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.SliderBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileSliderRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Slider>(component, rootStandard, typeof(DefaultFromFileSliderRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ProgressBarBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileProgressBarRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ProgressBar>(component, rootStandard, typeof(DefaultFromFileProgressBarRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.SplitterBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileSplitterRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Splitter>(component, rootStandard, typeof(DefaultFromFileSplitterRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ColorPickerBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileColorPickerRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ColorPicker>(component, rootStandard, typeof(DefaultFromFileColorPickerRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ExpanderBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileExpanderRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Expander>(component, rootStandard, typeof(DefaultFromFileExpanderRuntime));
             }
 #if !SOKOL
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.TabControlBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileTabControlRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<TabControl>(component, rootStandard, typeof(DefaultFromFileTabControlRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.TabItemBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileTabItemRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<TabItem>(component, rootStandard, typeof(DefaultFromFileTabItemRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.TabPageBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileTabPageRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<TabPage>(component, rootStandard, typeof(DefaultFromFileTabPageRuntime));
             }
 #endif
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.StackPanelBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileStackPanelRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<StackPanel>(component, rootStandard, typeof(DefaultFromFileStackPanelRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.TextBoxBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileTextBoxRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<TextBox>(component, rootStandard, typeof(DefaultFromFileTextBoxRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.ToggleBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileToggleButtonRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<ToggleButton>(component, rootStandard, typeof(DefaultFromFileToggleButtonRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.TooltipBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileTooltipRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Tooltip>(component, rootStandard, typeof(DefaultFromFileTooltipRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.UserControlBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileUserControlRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<UserControl>(component, rootStandard, typeof(DefaultFromFileUserControlRuntime));
             }
             else if (behaviorNames.Contains(StandardFormsBehaviorNames.WindowBehaviorName))
             {
-                ElementSaveExtensions.RegisterGueInstantiationType(
-                    component.Name,
-                    typeof(DefaultFromFileWindowRuntime), overwriteIfAlreadyExists: false);
+                RegisterFromFileRuntime<Window>(component, rootStandard, typeof(DefaultFromFileWindowRuntime));
             }
         }
 
