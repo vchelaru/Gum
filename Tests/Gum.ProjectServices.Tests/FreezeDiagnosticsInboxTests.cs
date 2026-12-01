@@ -88,6 +88,17 @@ public class FreezeDiagnosticsInboxTests : IDisposable
     }
 
     [Fact]
+    public void BeginSession_WhileAnotherInstanceIsDeletingItsSentinel_IsNotDirty()
+    {
+        CreateInbox().BeginSession();
+        string runningSentinel = Directory.GetFiles(_directory, "session-running*")[0];
+
+        File.Delete(runningSentinel);
+
+        CreateInbox().BeginSession().ShouldBeFalse();
+    }
+
+    [Fact]
     public void BeginSession_AfterOneOfTwoInstancesCrashed_IsDirtyOnce()
     {
         FreezeDiagnosticsInbox crashed = CreateInbox();

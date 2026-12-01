@@ -7,7 +7,7 @@ namespace Gum.Diagnostics;
 
 /// <inheritdoc cref="IFreezeDiagnosticsInbox"/>
 /// <remarks>
-/// Each running instance holds its own sentinel file open with no sharing for its whole lifetime.
+/// Each running instance holds its own sentinel file open, sharing only deletion, for its whole lifetime.
 /// The OS releases that handle when the process dies, so a sentinel that can be opened exclusively
 /// belongs to an instance that ended without <see cref="EndSessionCleanly"/>; one that cannot be
 /// opened belongs to an instance that is still running. The plain <c>session-running</c> file older
@@ -57,7 +57,7 @@ public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
         BestEffortFile.TryRun(() =>
         {
             Directory.CreateDirectory(DirectoryPath);
-            _sentinel = new FileStream(ownSentinel, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+            _sentinel = new FileStream(ownSentinel, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Delete);
         });
         return wasDirty;
     }
@@ -70,9 +70,10 @@ public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
             return;
         }
 
+        // Deleted while still held, so no other instance can find it unlocked and read it as abandoned.
         string path = _sentinel.Name;
-        ReleaseSessionLock();
         BestEffortFile.TryRun(() => File.Delete(path));
+        ReleaseSessionLock();
     }
 
     /// <summary>
@@ -92,11 +93,12 @@ public sealed class FreezeDiagnosticsInbox : IFreezeDiagnosticsInbox
     {
         try
         {
-            using (new FileStream(sentinel, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            // Deleted while held so a second instance probing at the same moment cannot also claim it.
+            using (new FileStream(sentinel, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete))
             {
+                File.Delete(sentinel);
             }
 
-            File.Delete(sentinel);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
