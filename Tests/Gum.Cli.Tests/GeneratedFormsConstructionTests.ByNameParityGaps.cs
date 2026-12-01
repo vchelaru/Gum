@@ -203,4 +203,63 @@ public partial class GeneratedFormsConstructionTests
         card.Categories.Add(look);
         return card;
     }
+
+    // A component derived from the Label template has a Text root, whose Text-only members (color channels, font)
+    // exist on TextRuntime and not on the InteractiveGue that Visual is typed as.
+    [Fact]
+    public void FullyInCode_LabelDerivedRootTextMembers_CompileAndMatchByName()
+    {
+        List<string> differences = CompareElementsWithByName(OutputLibrary.GumForms, project =>
+        {
+            ComponentSave label = AddComponent(project, "Gaps/TintedLabel", "Controls/Label", ("Extra", "Container"));
+            SetValue(label, "Red", "int", 40);
+            SetValue(label, "FontSize", "int", 30);
+            StateSaveCategory category = new StateSaveCategory { Name = "Tint" };
+            StateSave reddish = new StateSave { Name = "Reddish", ParentContainer = label };
+            reddish.Variables.Add(new VariableSave { Name = "Red", Type = "int", Value = 10, SetsValue = true });
+            reddish.Variables.Add(new VariableSave { Name = "FontSize", Type = "int", Value = 20, SetsValue = true });
+            category.States.Add(reddish);
+            label.Categories.Add(category);
+        }, element => element.Name == "Gaps/TintedLabel");
+
+        differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // #8705 siblings: a component two levels above each standard a Forms control can sit on (and above the Label
+    // and Button templates) sets a member that only that standard's runtime can set, in its default state and in a
+    // category state.
+    [Fact]
+    public void FullyInCode_TwoLevelDerivedRootStandardMembers_CompileAndMatchByName()
+    {
+        (string Base, string Variable, string Type, object Value, object StateValue)[] roots =
+        {
+            ("Controls/Label", "Red", "int", 40, 10),
+            ("Controls/ButtonStandard", "IsRenderTarget", "bool", true, false),
+            ("Container", "IsRenderTarget", "bool", true, false),
+            ("Text", "FontSize", "int", 30, 20),
+            ("NineSlice", "Red", "int", 40, 10),
+        };
+        List<string> differences = CompareElementsWithByName(OutputLibrary.GumForms, project =>
+        {
+            foreach ((string baseType, string variable, string type, object value, object stateValue) in roots)
+            {
+                string name = baseType.Substring(baseType.LastIndexOf('/') + 1);
+                ComponentSave level1 = AddComponent(project, "Levels/" + name + "Level1", baseType, ("Extra1", "Container"));
+                if (!baseType.Contains('/') && baseType != "Container")
+                {
+                    // A Gum Forms component on a non-Container standard needs a Forms behavior.
+                    level1.Behaviors.Add(new Gum.DataTypes.Behaviors.ElementBehaviorReference { BehaviorName = Gum.DataTypes.Behaviors.StandardFormsBehaviorNames.ButtonBehaviorName });
+                }
+                ComponentSave level2 = AddComponent(project, "Levels/" + name + "Level2", level1.Name, ("Extra2", "Container"));
+                SetValue(level2, variable, type, value);
+                AddCategory(level2, "Look", ("Changed", new (string, string, object)[] { (variable, type, stateValue) }));
+            }
+        }, element => element.Name.StartsWith("Levels/") && element.Name.EndsWith("Level2"));
+        // The Button's hidden FocusedIndicator (root renderable child C2) keeps the position of its last layout,
+        // since layout of hidden children is deferred (#6307), so its Y values differ only while it is hidden.
+        differences = differences.Where(item => !item.StartsWith("Levels/ButtonStandardLevel2") ||
+            !(item.Contains("/FocusedIndicator.") || item.Contains(".R.C2."))).ToList();
+
+        differences.ShouldBeEmpty($"{differences.Count} differences:\n" + string.Join("\n", differences.Take(100)));
+    }
 }
