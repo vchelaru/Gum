@@ -354,7 +354,7 @@ public partial class GeneratedFormsConstructionTests
     // #8633 (4)
     // Gum Forms: the by-name build creates its root with layout live (3 more layouts, #8615). Legacy: the by-name
     // build still runs the generated classes (circular), because a real by-name build lays out fewer times than the
-    // legacy constructor (ISSUE_LAYOUTS); the de-circularized row is on that issue's branch.
+    // legacy constructor (#8698); the de-circularized row is on that issue's branch.
     [Theory]
     [InlineData(OutputLibrary.GumForms, 9, 12)]
     [InlineData(OutputLibrary.MonoGame, null, null)]
