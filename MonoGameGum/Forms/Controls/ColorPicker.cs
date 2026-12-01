@@ -143,12 +143,16 @@ public class ColorPicker : FrameworkElement
         {
             _saturationValueContainer.Push += HandleSaturationValueInput;
             _saturationValueContainer.Dragging += HandleSaturationValueInput;
+            // Indicators are placed in pixels from the containers' laid-out sizes. A picker attached while its
+            // parent's layout is suspended reads a size of 0, so re-place them once layout sizes the containers.
+            _saturationValueContainer.SizeChanged += HandleContainerSizeChanged;
         }
 
         if (_hueContainer != null)
         {
             _hueContainer.Push += HandleHueInput;
             _hueContainer.Dragging += HandleHueInput;
+            _hueContainer.SizeChanged += HandleContainerSizeChanged;
         }
 
         RefreshVisuals();
@@ -163,18 +167,22 @@ public class ColorPicker : FrameworkElement
         {
             _saturationValueContainer.Push -= HandleSaturationValueInput;
             _saturationValueContainer.Dragging -= HandleSaturationValueInput;
+            _saturationValueContainer.SizeChanged -= HandleContainerSizeChanged;
         }
 
         if (_hueContainer != null)
         {
             _hueContainer.Push -= HandleHueInput;
             _hueContainer.Dragging -= HandleHueInput;
+            _hueContainer.SizeChanged -= HandleContainerSizeChanged;
         }
     }
 
     #endregion
 
     #region Event Handlers
+
+    private void HandleContainerSizeChanged(object? sender, EventArgs e) => PlaceIndicators();
 
     private void HandleSaturationValueInput(object? sender, EventArgs e)
     {
@@ -280,24 +288,28 @@ public class ColorPicker : FrameworkElement
         try
         {
             PaintSaturationValue();
-
-            if (_saturationValueContainer != null && _saturationValueIndicator != null)
-            {
-                float width = _saturationValueContainer.AbsoluteWidth;
-                float height = _saturationValueContainer.AbsoluteHeight;
-                _saturationValueIndicator.X = _saturation / 100f * width;
-                _saturationValueIndicator.Y = (1f - _value / 100f) * height;
-            }
-
-            if (_hueContainer != null && _hueIndicator != null)
-            {
-                float height = _hueContainer.AbsoluteHeight;
-                _hueIndicator.Y = _hue / 360f * height;
-            }
+            PlaceIndicators();
         }
         finally
         {
             _isUpdatingColor = false;
+        }
+    }
+
+    private void PlaceIndicators()
+    {
+        if (_saturationValueContainer != null && _saturationValueIndicator != null)
+        {
+            float width = _saturationValueContainer.AbsoluteWidth;
+            float height = _saturationValueContainer.AbsoluteHeight;
+            _saturationValueIndicator.X = _saturation / 100f * width;
+            _saturationValueIndicator.Y = (1f - _value / 100f) * height;
+        }
+
+        if (_hueContainer != null && _hueIndicator != null)
+        {
+            float height = _hueContainer.AbsoluteHeight;
+            _hueIndicator.Y = _hue / 360f * height;
         }
     }
 

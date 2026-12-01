@@ -271,4 +271,31 @@ public class ScrollBarTests : BaseTestClass
         scrollBar.Track!.HasEvents.ShouldBeTrue(
             "Track must have HasEvents = true to receive Push events for click-to-seek behavior");
     }
+
+    [Fact]
+    public void CreatedWhileLayoutSuspended_PlacesThumbAtTrackEndForMaximumValue()
+    {
+        ScrollBar scrollBar;
+        ContainerRuntime parent = new();
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            scrollBar = new ScrollBar();
+            scrollBar.Minimum = 0;
+            scrollBar.Maximum = 100;
+            scrollBar.ViewportSize = 20;
+            scrollBar.Value = 100;
+            parent.AddChild(scrollBar);
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
+        parent.UpdateLayout();
+
+        GraphicalUiElement track = scrollBar.Track!;
+        GraphicalUiElement thumb = ((ScrollBarVisual)scrollBar.Visual).ThumbInstance;
+        track.AbsoluteHeight.ShouldBeGreaterThan(0);
+        (thumb.AbsoluteTop + thumb.AbsoluteHeight).ShouldBe(track.AbsoluteTop + track.AbsoluteHeight, 0.01f);
+    }
 }

@@ -1,6 +1,8 @@
 using System;
 using Gum.DataTypes;
 using Gum.Managers;
+using Gum.Wireframe;
+using Gum.GueDeriving;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultFromFileVisuals;
 using Gum.Forms.DefaultVisuals.V3;
@@ -132,5 +134,39 @@ public class ColorPickerTests : BaseTestClass
         // HueContainer.XOrigin is Right, so AbsoluteX already reports the right edge - it should
         // stay flush against the parent's right edge (400) at any size.
         visual.HueContainer.AbsoluteX.ShouldBe(400);
+    }
+
+    [Fact]
+    public void CreatedWhileLayoutSuspended_PlacesIndicatorsFromLaidOutSize()
+    {
+        ColorPicker picker;
+        ContainerRuntime parent = new();
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            picker = new ColorPicker();
+            picker.SelectedColor = Color.FromArgb(255, 0, 255, 255);
+            parent.AddChild(picker);
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
+        parent.UpdateLayout();
+
+        ColorPickerVisual visual = (ColorPickerVisual)picker.Visual;
+        float squareWidth = visual.SaturationValueContainer.AbsoluteWidth;
+        float squareHeight = visual.SaturationValueContainer.AbsoluteHeight;
+        squareHeight.ShouldBeGreaterThan(0);
+
+        // Cyan: hue 180 (half way down the bar), full saturation (right edge), full value (top).
+        GraphicalUiElement saturationValueIndicator = visual.GetGraphicalUiElementByName("SaturationValueIndicator")!;
+        saturationValueIndicator.X.ShouldBe(squareWidth);
+        saturationValueIndicator.Y.ShouldBe(0);
+        visual.GetGraphicalUiElementByName("HueIndicator")!.Y.ShouldBe(visual.HueContainer.AbsoluteHeight / 2f);
+
+        // After layout, a color change still moves the indicator: black belongs at the bottom.
+        picker.SelectedColor = Color.Black;
+        saturationValueIndicator.Y.ShouldBe(squareHeight);
     }
 }
