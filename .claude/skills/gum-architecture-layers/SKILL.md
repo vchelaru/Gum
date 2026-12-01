@@ -1,6 +1,6 @@
 ---
 name: gum-architecture-layers
-description: "The three layers of Gum: Forms (Button, FrameworkElement), the visual (Runtime: GueDeriving *Runtime, GraphicalUiElement) and Renderable, and which owns what. Triggers: what layer is this, Forms vs Visual vs Renderable, button.Visual, FormsControlAsObject, GueDeriving, confusing a Runtime with a Renderable, why the tool shows visual variables for a Forms control, behavior variables."
+description: "The three layers of Gum: Forms (Button, FrameworkElement), the visual (Runtime: GueDeriving *Runtime, GraphicalUiElement) and Renderable, and which owns what. Triggers: what layer is this, Forms vs Visual vs Renderable, button.Visual, FormsControlAsObject, GueDeriving, confusing a Runtime with a Renderable, why the tool shows visual variables for a Forms control, behavior variables, adding a property to GraphicalUiElement."
 ---
 
 # Gum's Three Layers
@@ -24,6 +24,8 @@ In Gum everything is a visual, so selecting a Button instance in the tool lists 
 ## Why "Runtime" types exist
 
 Originally there were only Renderables and `GraphicalUiElement` — no `SpriteRuntime` class existed; a "sprite" was just a `GraphicalUiElement` whose contained renderable happened to be a `Sprite`, manually assigned. Concrete `*Runtime` classes (`GueDeriving`) were added because that manual-assignment pattern was boilerplate-heavy for code-only usage (users just wanted `new SpriteRuntime()`); they're a convenience layer over the same GUE+renderable pattern, not a structural change to it. Manually building a GUE and assigning it a raw renderable is now rare.
+
+**Never add a member specific to one standard (font, texture, sprite or shape values) to `GraphicalUiElement`, and never propose it as an option.** Too many visual properties already leaked into it; it holds only what every element shares. A value that belongs to one standard lives on that standard's `*Runtime` or its renderable. When an element needs such a value but its visual is not that `*Runtime`, fix how the visual is built, so it is the right `*Runtime`, instead of widening `GraphicalUiElement`.
 
 ## Why `CustomSetPropertyOnRenderable` exists, and its two dispatch styles
 
