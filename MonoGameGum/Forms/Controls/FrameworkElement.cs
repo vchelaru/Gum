@@ -2197,7 +2197,18 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
                                 }
                                 entryChild = entryChild ?? requestingVisual;
 
-                                didFocusNewItem = HandleTabCore(tabDirection, null, entryChild, shouldAskParent: true, loop: false);
+                                // The entry child is itself a tab stop when it is a focusable control. Searching inside
+                                // it would find only its own visuals and then continue past it, skipping it.
+                                if ((entryChild as InteractiveGue)?.FormsControlAsObject is FrameworkElement entryElement &&
+                                    CanElementBeFocused(entryElement))
+                                {
+                                    entryElement.IsFocused = true;
+                                    didFocusNewItem = true;
+                                }
+                                else
+                                {
+                                    didFocusNewItem = HandleTabCore(tabDirection, null, entryChild, shouldAskParent: true, loop: false);
+                                }
                             }
                         }
                     }
