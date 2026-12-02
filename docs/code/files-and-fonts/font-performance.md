@@ -11,8 +11,8 @@ This page is qualitative on purpose. Actual numbers depend on character set, pla
 There are three costs to think about:
 
 1. **Atlas generation cost (CPU)** — the one-time work of rasterizing glyphs into a texture. Applies to KernSmith whenever a new `(font, size, style)` combination is first needed at runtime.
-2. **Atlas memory cost (VRAM and RAM)** — each atlas page is a texture. More pages means more texture memory.
-3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. Gum does not currently sort by texture or batch across textures.
+2. **Atlas memory cost (VRAM and RAM).** Each atlas page is a texture. More pages means more texture memory.
+3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. The default orderer draws in visual tree order without grouping by texture; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) groups draws by texture.
 
 The next sections cover each in turn.
 
@@ -29,7 +29,7 @@ The rule of thumb: if your charset is "everything in this language", treat each 
 
 ## Batching Font Property Changes
 
-Every font-related setter on a `TextRuntime` — `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` — creates the font for the new combination immediately when it runs. Setting four of these in a row rasterizes four fonts, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
+Every font-related setter on a `TextRuntime` (`Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing`) creates the font for the new combination immediately when it runs. Setting four of these in a row rasterizes four fonts, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
 
 On MonoGame, KNI, and FNA the thrown-away fonts also cost atlas space. Their glyphs stay in the shared atlas until the game exits, because the shared atlas never frees space. Setting the same combination again later reuses those glyphs.
 
@@ -56,7 +56,7 @@ This same flag also reduces general layout call counts; see [Measuring Layout Ca
 
 ## Atlas Memory Cost
 
-On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore. On Raylib, and for `.fnt` files, each combination has its own atlas texture.
+On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore.
 
 {% hint style="info" %}
 The shared atlas is available in January 2027, or now if building Gum from source.
@@ -79,12 +79,10 @@ This matters most for **text-interleaved lists**: a long list where each row alt
 
 Workarounds you can apply today:
 
-* **Group text together visually.** A list with all backgrounds drawn first and all text drawn on top batches better than one with alternating Z-order — but Gum's draw order follows the visual tree, so this only helps if you can restructure your hierarchy.
+* **Group draws by texture.** The default orderer follows the visual tree, so rows alternate textures; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) draws all backgrounds together and all text together.
 * **Pack glyphs into your UI sprite sheet.** On MonoGame, KNI, and FNA, KernSmith can write glyphs into a free region of your sprite sheet, so text and art draw from one texture. See [The Shared Glyph Atlas](font-strategies.md#the-shared-glyph-atlas).
-* **Use fewer distinct fonts on the same screen.** On Raylib and with `.fnt` files, each font is its own texture, so a few fonts batch better than many. On MonoGame, KNI, and FNA, KernSmith fonts already share one texture.
+* **Use fewer distinct fonts on the same screen.** A small number of atlases batches better than many.
 * **Accept the cost on text-heavy screens.** Loading screens, dialogue boxes, and menus tend not to be frame-budget-critical.
-
-A sort-by-texture pass is planned ([#2697](https://github.com/vchelaru/Gum/issues/2697)).
 
 ## Cost by Strategy
 
