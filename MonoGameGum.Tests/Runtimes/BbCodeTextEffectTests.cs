@@ -170,11 +170,11 @@ public class BbCodeTextEffectTests : BaseTestClass
     #region Parameters
 
     [Theory]
-    [InlineData("Wave", null, 20f, 5f)]
+    [InlineData("Wave", null, 40f, 5f)]
     [InlineData("Wave", "amp=50 freq=2.5", 50f, 2.5f)]
-    [InlineData("Wave", "amp=abc freq=", 20f, 5f)]
+    [InlineData("Wave", "amp=abc freq=", 40f, 5f)]
     [InlineData("Wave", "AMP=7", 7f, 5f)]
-    public void Create_Wave_UsesGodotDefaultsAndParsedParameters(string name, string? options, float amp, float freq)
+    public void Create_Wave_UsesDefaultsAndParsedParameters(string name, string? options, float amp, float freq)
     {
         BbCodeTextEffect effect = BbCodeTextEffect.Create(name, options).ShouldNotBeNull();
 
@@ -184,16 +184,16 @@ public class BbCodeTextEffectTests : BaseTestClass
     }
 
     [Fact]
-    public void Create_EachEffect_HasGodotSourceDefaults()
+    public void Create_EachEffect_HasItsDefaults()
     {
         BbCodeTextEffect shake = BbCodeTextEffect.Create("Shake", null)!;
         shake.Rate.ShouldBe(20f);
-        shake.Level.ShouldBe(5f);
+        shake.Level.ShouldBe(20f);
         shake.Connected.ShouldBeTrue();
 
         BbCodeTextEffect tornado = BbCodeTextEffect.Create("Tornado", null)!;
-        tornado.Radius.ShouldBe(10f);
-        tornado.Frequency.ShouldBe(1f);
+        tornado.Radius.ShouldBe(4f);
+        tornado.Frequency.ShouldBe(5f);
 
         BbCodeTextEffect fade = BbCodeTextEffect.Create("Fade", null)!;
         fade.Start.ShouldBe(0);
@@ -224,6 +224,95 @@ public class BbCodeTextEffectTests : BaseTestClass
     {
         BbCodeTextEffect.Create("Shake", "connected=0")!.Connected.ShouldBeFalse();
         BbCodeTextEffect.Create("Shake", "connected=maybe")!.Connected.ShouldBeTrue();
+    }
+
+    #endregion
+
+    #region Default visibility
+
+    // Each effect with no parameters must read on ordinary text (about 18 px tall): motion of at least 3 px for
+    // Wave and Tornado and 1.5 px for Shake, a loop of at most 1.5 s, and a clear color or alpha change.
+
+    static float PeakOffset(BbCodeTextEffect effect, double seconds)
+    {
+        float peak = 0;
+        for (int step = 0; step <= 400; step++)
+        {
+            float x = 0, y = 0;
+            effect.AddOffset(seconds * step / 400, 0, 0, ref x, ref y);
+            peak = Math.Max(peak, Math.Max(Math.Abs(x), Math.Abs(y)));
+        }
+        return peak;
+    }
+
+    [Fact]
+    public void Default_Wave_MovesAtLeastThreePixelsWithALoopUnderOnePointFiveSeconds()
+    {
+        BbCodeTextEffect wave = BbCodeTextEffect.Create("Wave", null)!;
+
+        PeakOffset(wave, 2).ShouldBeGreaterThanOrEqualTo(3f);
+        (2 * Math.PI / wave.Frequency).ShouldBeLessThanOrEqualTo(1.5);
+    }
+
+    [Fact]
+    public void Default_Tornado_CirclesAtLeastThreePixelsWithALoopUnderOnePointFiveSeconds()
+    {
+        BbCodeTextEffect tornado = BbCodeTextEffect.Create("Tornado", null)!;
+
+        PeakOffset(tornado, 2).ShouldBeGreaterThanOrEqualTo(3f);
+        (2 * Math.PI / tornado.Frequency).ShouldBeLessThanOrEqualTo(1.5);
+    }
+
+    [Fact]
+    public void Default_Shake_MovesAtLeastOnePointFivePixelsAndRerollsTenTimesASecond()
+    {
+        BbCodeTextEffect shake = BbCodeTextEffect.Create("Shake", null)!;
+
+        PeakOffset(shake, 1).ShouldBeGreaterThanOrEqualTo(1.5f);
+        shake.Rate.ShouldBeGreaterThanOrEqualTo(10f);
+    }
+
+    [Fact]
+    public void Default_Fade_HalvesAlphaWithinFiveLetters()
+    {
+        BbCodeTextEffect fade = BbCodeTextEffect.Create("Fade", null)!;
+        byte r = 255, g = 255, b = 255, first = 255, fifth = 255;
+
+        fade.ApplyColor(0, 0, 0, ref r, ref g, ref b, ref first);
+        fade.ApplyColor(0, 0, 5, ref r, ref g, ref b, ref fifth);
+
+        first.ShouldBe((byte)255);
+        ((int)fifth).ShouldBeLessThanOrEqualTo(128);
+    }
+
+    [Fact]
+    public void Default_Rainbow_ChangesAChannelByAtLeast100WithinHalfASecond()
+    {
+        BbCodeTextEffect rainbow = BbCodeTextEffect.Create("Rainbow", null)!;
+        byte r0 = 255, g0 = 255, b0 = 255, a0 = 255, r1 = 255, g1 = 255, b1 = 255, a1 = 255;
+
+        rainbow.ApplyColor(0, 0, 0, ref r0, ref g0, ref b0, ref a0);
+        rainbow.ApplyColor(0.5, 0, 0, ref r1, ref g1, ref b1, ref a1);
+
+        int largestChange = Math.Max(Math.Abs(r0 - r1), Math.Max(Math.Abs(g0 - g1), Math.Abs(b0 - b1)));
+        largestChange.ShouldBeGreaterThanOrEqualTo(100);
+    }
+
+    [Fact]
+    public void Default_Pulse_DropsAlphaBelowHalfWithACycleUnderTwoPointFiveSeconds()
+    {
+        BbCodeTextEffect pulse = BbCodeTextEffect.Create("Pulse", null)!;
+        int lowest = 255;
+        for (int step = 0; step <= 100; step++)
+        {
+            byte r = 255, g = 255, b = 255, a = 255;
+            pulse.ApplyColor(2.0 * step / 100, 0, 0, ref r, ref g, ref b, ref a);
+            lowest = Math.Min(lowest, a);
+        }
+
+        lowest.ShouldBeLessThanOrEqualTo(128);
+        // Godot's pingpong cycle is 2 / freq seconds.
+        (2.0 / pulse.Frequency).ShouldBeLessThanOrEqualTo(2.5);
     }
 
     #endregion

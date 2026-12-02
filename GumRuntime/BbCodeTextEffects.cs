@@ -18,8 +18,8 @@ internal enum BbCodeTextEffectKind
 
 /// <summary>
 /// A built-in, data-only per-letter effect parsed from a tag such as <c>[Wave amp=50 freq=5]</c>. The parameter
-/// names, defaults and math follow Godot 4's RichTextLabel source (scene/gui/rich_text_label.cpp), so a value
-/// copied from a Godot project looks the same. Every runtime calls this one implementation, so a letter at the
+/// names and math follow Godot 4's RichTextLabel source (scene/gui/rich_text_label.cpp), so a value copied from a
+/// Godot project looks the same. The defaults are Gum's own, sized to read on ordinary text. Every runtime calls this one implementation, so a letter at the
 /// same position and time gets the same offset and color everywhere.
 /// </summary>
 internal sealed class BbCodeTextEffect
@@ -82,40 +82,40 @@ internal sealed class BbCodeTextEffect
     /// <summary>The stripped-text index of the first letter inside the tag. Fade counts letters from here.</summary>
     public int SpanStart { get; set; }
 
-    /// <summary>Wave <c>amp</c>. Godot default 20.</summary>
-    public float Amplitude { get; private set; } = 20f;
+    /// <summary>Wave <c>amp</c>, in tenths of a pixel. Default 40 (4 px).</summary>
+    public float Amplitude { get; private set; } = 40f;
 
-    /// <summary><c>freq</c> of Wave (default 5), Tornado, Rainbow and Pulse (default 1).</summary>
+    /// <summary><c>freq</c> of Wave and Tornado (default 5), Rainbow and Pulse (default 1).</summary>
     public float Frequency { get; private set; } = 5f;
 
-    /// <summary>Tornado <c>radius</c>. Godot default 10.</summary>
-    public float Radius { get; private set; } = 10f;
+    /// <summary>Tornado <c>radius</c>, in pixels. Default 4.</summary>
+    public float Radius { get; private set; } = 4f;
 
-    /// <summary>Shake <c>rate</c>. Godot default 20.</summary>
+    /// <summary>Shake <c>rate</c>, new positions per second. Default 20.</summary>
     public float Rate { get; private set; } = 20f;
 
-    /// <summary>Shake <c>level</c>. Godot default 5.</summary>
-    public float Level { get; private set; } = 5f;
+    /// <summary>Shake <c>level</c>, in tenths of a pixel. Default 20 (2 px).</summary>
+    public float Level { get; private set; } = 20f;
 
-    /// <summary>Fade <c>start</c>, in letters from the tag's first letter. Godot default 0.</summary>
+    /// <summary>Fade <c>start</c>, in letters from the tag's first letter. Default 0.</summary>
     public int Start { get; private set; } = 0;
 
-    /// <summary>Fade <c>length</c>, in letters. Godot default 10.</summary>
+    /// <summary>Fade <c>length</c>, in letters. Default 10.</summary>
     public int Length { get; private set; } = 10;
 
-    /// <summary>Rainbow <c>sat</c>. Godot default 0.8.</summary>
+    /// <summary>Rainbow <c>sat</c>. Default 0.8.</summary>
     public float Saturation { get; private set; } = 0.8f;
 
-    /// <summary>Rainbow <c>val</c>. Godot default 0.8.</summary>
+    /// <summary>Rainbow <c>val</c>. Default 0.8.</summary>
     public float Value { get; private set; } = 0.8f;
 
-    /// <summary>Rainbow <c>speed</c>. Godot default 1.</summary>
+    /// <summary>Rainbow <c>speed</c>. Default 1.</summary>
     public float Speed { get; private set; } = 1f;
 
-    /// <summary>Pulse <c>color</c>. Godot default white at 25% alpha.</summary>
+    /// <summary>Pulse <c>color</c>. Default white at 25% alpha.</summary>
     public System.Drawing.Color PulseColor { get; private set; } = System.Drawing.Color.FromArgb(64, 255, 255, 255);
 
-    /// <summary>Pulse <c>ease</c>. Godot default -2 (ease in and out).</summary>
+    /// <summary>Pulse <c>ease</c>. Default -2 (ease in and out).</summary>
     public float Ease { get; private set; } = -2f;
 
     /// <summary>
@@ -161,8 +161,8 @@ internal sealed class BbCodeTextEffect
                 _ => BbCodeTextEffectKind.Wave,
             },
         };
-        // Godot's frequency defaults: Wave 5, Tornado, Rainbow and Pulse 1.
-        if (effect.Kind != BbCodeTextEffectKind.Wave)
+        // Frequency defaults: Wave and Tornado 5, Rainbow and Pulse 1.
+        if (effect.Kind != BbCodeTextEffectKind.Wave && effect.Kind != BbCodeTextEffectKind.Tornado)
         {
             effect.Frequency = 1f;
         }
