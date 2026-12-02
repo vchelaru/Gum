@@ -178,7 +178,9 @@ A `docs/gum-tool/upgrading/migrating-to-<year>-<month>.md` page needs **What Cha
 
 Each entry lists only what a user must do after upgrading. Leave out descriptions of internal or generated-code changes that need no action, and leave out additions: new members, new APIs and new options are release-notes material, never a migration entry. Before keeping a section, ask what the reader would do differently; if nothing, delete it.
 
-An entry needs the old API to have shipped in the previous month's stable NuGet release. A package that only had previews (check `https://api.nuget.org/v3-flatcontainer/<id>/index.json`) is new this month and gets no entry. Each entry is what changed in a sentence, then what to do with old/new code wherever code changes (deleted code included), then the reason in a sentence.
+An entry needs the old API to have shipped in the previous month's stable NuGet release. A package, runtime or platform that only had previews (check `https://api.nuget.org/v3-flatcontainer/<id>/index.json`) is new to stable readers this month, so it belongs in the release notes, not here.
+
+Each entry reads: what changed in one sentence, what to do, then the reason in one sentence, with no labels on those parts. "What to do" carries old/new code whenever the reader's code changes, including code they only delete (an empty "new" block is fine) and every bullet of a list of cases. The new code on the new release must give the same result as the old code gave on the old release, so the reader can swap one for the other. Pick the case most readers' code actually contains, not a contrived one that the new code only partly reproduces.
 
 ## Prose Style: Clarity Beats Brevity
 
