@@ -93,25 +93,29 @@ public static class BehaviorToolOnlyReferencesApplier
     }
 
     /// <summary>
-    /// Values a Forms control instance's behavior derives that a non-default <paramref name="selectedState"/> of
-    /// <paramref name="element"/> would otherwise override: the selected state sets the derived variable itself
-    /// (<c>Play.ButtonCategoryState</c>) or a Forms property it reads (<c>Play.IsEnabled</c>). An instance's
-    /// authored Forms values win over visual state values, so the canvas applies these after the selected state. They are
-    /// evaluated against the default state with the selected state on top, so the project data is not touched.
-    /// The element's own derived values are not included: viewed on its own, the clicked state wins (#6851).
+    /// What each Forms control instance's behavior derives from the Forms values the author set on it
+    /// (<c>Play.ButtonCategoryState</c> from <c>Play.IsEnabled</c>, a ProgressBar's fill width from its Value).
+    /// An instance's authored Forms values win over visual state values, so the canvas applies these after the
+    /// selected state (#6860). They also cover a derived value the saved data lacks, such as a project saved
+    /// before its behavior declared the line (#8735). They are evaluated against the default state with
+    /// <paramref name="selectedState"/> on top, so the project data is not touched. The element's own derived
+    /// values are not included: viewed on its own, the clicked state wins (#6851).
     /// </summary>
-    public static StateSave GetInstanceValuesToReassert(ElementSave element, StateSave selectedState, ICollection<string> variablesSetBySelected)
+    public static StateSave GetInstanceFormsDerivedValues(ElementSave element, StateSave? selectedState)
     {
         StateSave toReassert = new StateSave { Name = "FormsDerived", ParentContainer = element };
         StateSave? defaultState = element.DefaultState;
-        if (defaultState == null || selectedState == defaultState)
+        if (defaultState == null)
         {
             return toReassert;
         }
 
         StateSave effective = defaultState.Clone();
         effective.ParentContainer = element;
-        effective.MergeIntoThis(selectedState);
+        if (selectedState != null && selectedState != defaultState)
+        {
+            effective.MergeIntoThis(selectedState);
+        }
 
         foreach (InstanceSave instance in element.Instances)
         {
@@ -126,9 +130,8 @@ public static class BehaviorToolOnlyReferencesApplier
                 // Only a Forms value the author set counts: with every Forms property at its default, a state
                 // that sets the category state is the author choosing that look.
                 IReadOnlyList<string> readNames = ReadIdentifiers(right).Select(identifier => $"{instance.Name}.{identifier}").ToList();
-                bool selectedTouchesIt = variablesSetBySelected.Contains($"{instance.Name}.{left}") || readNames.Any(variablesSetBySelected.Contains);
                 bool formsValueAuthored = readNames.Any(name => effective.Variables.Any(item => item.Name == name && item.SetsValue && item.Value != null));
-                if (!selectedTouchesIt || !formsValueAuthored)
+                if (!formsValueAuthored)
                 {
                     continue;
                 }
