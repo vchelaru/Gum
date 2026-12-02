@@ -12,7 +12,7 @@ There are three costs to think about:
 
 1. **Atlas generation cost (CPU)** — the one-time work of rasterizing glyphs into a texture. Applies to KernSmith whenever a new `(font, size, style)` combination is first needed at runtime.
 2. **Atlas memory cost (VRAM and RAM)** — each atlas is a texture. More atlases means more texture memory.
-3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. Gum does not currently sort by texture or batch across textures.
+3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. The default orderer draws in visual tree order without grouping by texture; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) groups draws by texture.
 
 The next sections cover each in turn.
 
@@ -71,11 +71,9 @@ This matters most for **text-interleaved lists**: a long list where each row alt
 
 Workarounds you can apply today:
 
-* **Group text together visually.** A list with all backgrounds drawn first and all text drawn on top batches better than one with alternating Z-order — but Gum's draw order follows the visual tree, so this only helps if you can restructure your hierarchy.
+* **Group draws by texture.** The default orderer follows the visual tree, so rows alternate textures; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) draws all backgrounds together and all text together.
 * **Use fewer distinct fonts on the same screen.** A small number of atlases batches better than many.
 * **Accept the cost on text-heavy screens.** Loading screens, dialogue boxes, and menus tend not to be frame-budget-critical.
-
-A future Gum release (Phase 5 — [#2697](https://github.com/vchelaru/Gum/issues/2697)) targets KernSmith using one shared atlas plus a sort-by-texture pass, which removes most of this cost. bmfont users (pre-baked `.fnt`) do not benefit from that change; the migration path is to switch to KernSmith.
 
 ## Cost by Strategy
 
