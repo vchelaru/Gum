@@ -216,7 +216,38 @@ Remove code that subscribes to the new view model's event by hand, or the method
 
 ### Obsolete Members
 
-`GraphicalUiElement.PropertyUnsubscribeCallCount` and `GetTypeCallCount` always return `0`; delete references to them. `GraphicalUiElement.ConvertValue` is obsolete; use a `Converter` on the `Binding`.
+`GraphicalUiElement.PropertyUnsubscribeCallCount` and `GetTypeCallCount` are obsolete and always `0`. `GraphicalUiElement.ConvertValue` is obsolete, since bindings no longer call it.
+
+Delete references to the counters:
+
+❌ Old:
+
+```csharp
+// Update
+var unsubscribes = GraphicalUiElement.PropertyUnsubscribeCallCount;
+```
+
+✅ New:
+
+```csharp
+// Update
+```
+
+Replace `ConvertValue` with a binding that formats the value, using `StringFormat` or a [`Converter`](../../code/binding-viewmodels/advanced-binding-options.md):
+
+❌ Old:
+
+```csharp
+// Update
+scoreText.Text = (string)GraphicalUiElement.ConvertValue(viewModel.Score, typeof(string), "N0");
+```
+
+✅ New:
+
+```csharp
+// Initialize
+scoreText.SetBinding(nameof(scoreText.Text), new Binding(nameof(viewModel.Score)) { StringFormat = "{0:N0}" });
+```
 
 ## Raylib
 
