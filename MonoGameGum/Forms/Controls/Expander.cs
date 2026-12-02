@@ -61,7 +61,7 @@ public class Expander : FrameworkElement
     /// </summary>
     public string? Header
     {
-        get => coreTextObject?.RawText;
+        get => _codeText.Read(coreTextObject);
         set
         {
             _codeText.Record(value, translate: true);

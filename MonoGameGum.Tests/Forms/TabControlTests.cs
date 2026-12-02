@@ -1,6 +1,7 @@
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
+using Gum.GueDeriving;
 using Gum.Input;
 using Gum.Wireframe;
 using Moq;
@@ -166,6 +167,25 @@ public class TabControlTests : BaseTestClass
         tab.Header.ShouldBe("Settings");
         tabControl.Pages.Count.ShouldBe(1);
         content.Visual.Parent.ShouldBe(tabControl.Pages[0].ContentContainer);
+    }
+
+    [Fact]
+    public void TabItemHeader_ShouldReturnSetValue_WhenTextInstanceIsCustomComponent()
+    {
+        ContainerRuntime visual = new ContainerRuntime();
+        CustomTextComponent customText = new CustomTextComponent();
+        visual.Children.Add(customText);
+        TabItem tab = new TabItem(visual);
+
+        tab.Header = "Video";
+
+        customText.Text.ShouldBe("Video");
+        tab.Header.ShouldBe("Video");
+        tab.ToString().ShouldBe("Video");
+
+        tab.SetHeaderNoTranslate("Audio");
+
+        tab.Header.ShouldBe("Audio");
     }
 
     [Fact]

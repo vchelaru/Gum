@@ -2731,6 +2731,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
             _isSet = false;
         }
 
+        /// <summary>
+        /// The control's text: the text renderable's own text when the text component has one,
+        /// otherwise the recorded text, since a custom text component has no renderable to read back.
+        /// </summary>
+        public string? Read(global::RenderingLibrary.Graphics.IText? coreText) => coreText != null ? coreText.RawText : _value;
+
         public void Restore(GraphicalUiElement? textComponent)
         {
             if (_isSet && textComponent != null)
