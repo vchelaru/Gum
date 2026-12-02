@@ -79,6 +79,8 @@ public class BaseTestClass : IDisposable
         // "no project loaded" state (e.g. LoadAnimations_ThrowsException_WhenNoProjectLoaded).
         ObjectFinderState.Reset();
 
+        global::Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = false;
+
         _fileManagerState.Restore();
         _graphicalUiElementState.Restore();
 

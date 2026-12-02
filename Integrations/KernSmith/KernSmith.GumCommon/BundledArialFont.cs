@@ -1,5 +1,4 @@
 using System.Reflection;
-using KernSmith;
 
 namespace KernSmith.Gum;
 
@@ -21,9 +20,9 @@ internal static class BundledArialFont
     /// <summary>Test seam: the family names the bundled font is registered under.</summary>
     internal static string[] FamilyNames = { "Arial", "Liberation Sans" };
 
-    /// <summary>Test seam: registers font bytes with KernSmith.</summary>
+    /// <summary>Test seam: registers font bytes with KernSmith and Gum's own registry.</summary>
     internal static Action<string, byte[], string?> RegisterFont =
-        (family, bytes, style) => BmFont.RegisterFont(family, bytes, style);
+        (family, bytes, style) => GumFontGenerator.RegisterFont(family, bytes, style);
 
     /// <summary>Test seam: forgets that registration was attempted.</summary>
     internal static void Reset()

@@ -33,8 +33,8 @@ public class GumFontGeneratorBundledArialTests : IDisposable
     {
         BundledArialFont.FamilyNames = new[] { MissingFamily, SecondMissingFamily };
         BundledArialFont.Reset();
-        BmFont.UnregisterFont(MissingFamily);
-        BmFont.UnregisterFont(SecondMissingFamily);
+        GumFontGenerator.UnregisterFont(MissingFamily);
+        GumFontGenerator.UnregisterFont(SecondMissingFamily);
     }
 
     public void Dispose()
@@ -42,8 +42,8 @@ public class GumFontGeneratorBundledArialTests : IDisposable
         BundledArialFont.FamilyNames = _previousFamilies;
         BundledArialFont.RegisterFont = _previousRegister;
         BundledArialFont.Reset();
-        BmFont.UnregisterFont(MissingFamily);
-        BmFont.UnregisterFont(SecondMissingFamily);
+        GumFontGenerator.UnregisterFont(MissingFamily);
+        GumFontGenerator.UnregisterFont(SecondMissingFamily);
     }
 
     private static BmfcSave Make(string name) =>

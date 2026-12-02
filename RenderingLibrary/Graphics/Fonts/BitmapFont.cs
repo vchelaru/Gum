@@ -71,9 +71,9 @@ public class BitmapFont : IDisposable
 
     private ParsedFontFile _ParsedFontFile;
 
-    // True only for fonts built directly from pre-generated textures (e.g. an IInMemoryFontCreator like
-    // KernSmith) -- those textures are exclusive to this BitmapFont, unlike the string-path constructors,
-    // which resolve textures through LoaderManager's shared cache and must not have them disposed here.
+    // True for fonts built from in-memory textures that are exclusive to this BitmapFont. The string-path
+    // constructors resolve textures through LoaderManager's shared cache, and a font packed into a shared
+    // atlas passes ownsTextures: false; neither has its textures disposed here.
     private readonly bool _ownsTextures;
 
     /// <summary>
@@ -390,7 +390,20 @@ public class BitmapFont : IDisposable
     /// and .fnt content. No disk I/O is performed. This is intended for runtime font
     /// generation where a library like KernSmith produces textures and metadata directly.
     /// </summary>
-    public BitmapFont(Texture2D?[] textures, string fntContent)
+    public BitmapFont(Texture2D?[] textures, string fntContent) : this(textures, fntContent, ownsTextures: true)
+    {
+    }
+
+    /// <summary>
+    /// Creates a <see cref="BitmapFont"/> in memory from texture pages and .fnt content.
+    /// </summary>
+    /// <param name="textures">The atlas pages the .fnt content's page indices refer to.</param>
+    /// <param name="fntContent">Text .fnt content.</param>
+    /// <param name="ownsTextures">
+    /// Whether <see cref="Dispose"/> disposes <paramref name="textures"/> and <see cref="ShadowFont"/>.
+    /// Pass false for pages several fonts share, such as a shared glyph atlas.
+    /// </param>
+    public BitmapFont(Texture2D?[] textures, string fntContent, bool ownsTextures)
     {
         mTextures = textures;
 
@@ -404,7 +417,7 @@ public class BitmapFont : IDisposable
 
         SetFontPattern();
 
-        _ownsTextures = true;
+        _ownsTextures = ownsTextures;
     }
 
     /// <summary>
@@ -552,7 +565,7 @@ public class BitmapFont : IDisposable
 
         this.mOutlineThickness = parsedData.Info?.Outline ?? 0;
 
-        var charArraySize = (parsedData.Chars.LastOrDefault()?.Id + 1) ?? 0;
+        var charArraySize = parsedData.Chars.Count == 0 ? 0 : parsedData.Chars.Max(c => c.Id) + 1;
         mCharacterInfo = new BitmapCharacterInfo[charArraySize];
         mKnownCharacterIds.Clear();
         var common = parsedData.Common ??

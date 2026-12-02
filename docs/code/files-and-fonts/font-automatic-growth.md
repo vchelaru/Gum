@@ -10,16 +10,26 @@ Works on MonoGame, KNI, FNA, and Raylib.
 
 ## Enabling Automatic Growth
 
-You need two things, the same shape as [Font Oversampling](font-oversampling.md):
+On MonoGame, KNI, and FNA, `UseKernSmith()` turns growth on:
 
-1. Turn on the flag: `TextRuntime.UseAutomaticFontGrowth = true`. One `static` switch for the whole game, off by default.
-2. Give Gum a way to build and grow fonts while the game runs. KernSmith's `IGrowableFontCreator`/`IGrowableRaylibFontCreator` implementations support this, see [Dynamic KernSmith Generation](font-strategies.md#dynamic-kernsmith-generation).
+{% hint style="info" %}
+`UseKernSmith()` turns growth on starting in January 2027, or now if building Gum from source. Before that, set `TextRuntime.UseAutomaticFontGrowth = true` as shown for Raylib.
+{% endhint %}
+
+```csharp
+// Initialize
+GumUI.UseKernSmith();
+```
+
+On Raylib, also turn on the `static` switch, which is off by default:
 
 ```csharp
 // Initialize
 TextRuntime.UseAutomaticFontGrowth = true;
 GumUI.UseKernSmith();
 ```
+
+Setting `TextRuntime.UseAutomaticFontGrowth = false` after `UseKernSmith()` turns growth off.
 
 {% hint style="info" %}
 Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
@@ -32,7 +42,7 @@ After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks th
 Two failure cases are both surfaced through the same `CustomSetPropertyOnRenderable.PropertyAssignmentError` event other font failures use — never a silent fallback to the space glyph:
 
 * The character has no glyph in the font file at all (e.g. asking a Latin-only font for a CJK character).
-* The atlas has grown as large as `TextRuntime.MaxInMemoryFontAtlasSize` (4096x4096 by default) allows and the new character doesn't fit.
+* The atlas is full and can't grow or add a page: a region atlas (see [The Shared Glyph Atlas](font-strategies.md#the-shared-glyph-atlas)), or on Raylib, a font at `TextRuntime.MaxInMemoryFontAtlasSize`.
 
 Subscribe once at startup if you want to see these:
 
@@ -47,11 +57,11 @@ If [`UseFontOversampling`](font-oversampling.md) is also on, a grown character i
 
 ## Growth Ceiling
 
-`TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. It's separate from `BmfcSave.OutputWidth`/`OutputHeight`'s own 512x256 default, which is sized for a small disk-persisted `.fnt`/`.png` cache file and would otherwise cap growth at a handful of glyphs. Lower it for a tighter VRAM budget.
+On MonoGame, KNI, and FNA, the [shared glyph atlas](font-strategies.md#the-shared-glyph-atlas) sets the ceiling and adds pages when full. On Raylib, `TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. It's separate from `BmfcSave.OutputWidth`/`OutputHeight`'s own 512x256 default, which is sized for a small disk-persisted `.fnt`/`.png` cache file and would otherwise cap growth at a handful of glyphs. Lower it for a tighter VRAM budget.
 
-## Limitation: System Fonts vs. Registered `.ttf`
+## Raylib: System Fonts vs. Registered `.ttf`
 
-Growth needs a real font file to pull new glyphs from. `Font` (or `CustomFontFile`) has to point at a registered `.ttf`, not just a font name like `"Arial"` resolved from the system. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
+On Raylib, growth needs a real font file to pull new glyphs from. `Font` (or `CustomFontFile`) has to point at a registered `.ttf`, not just a font name like `"Arial"` resolved from the system. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
 
 ## Related Pages
 

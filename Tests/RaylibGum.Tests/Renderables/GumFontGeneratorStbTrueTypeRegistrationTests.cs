@@ -47,7 +47,7 @@ public class GumFontGeneratorStbTrueTypeRegistrationTests : IDisposable
         BmfcSave font = NewFont();
         font.FontFile = "missing.ttf";
 
-        Record.Exception(() => GumFontGenerator.BeginIncremental(font, backend: RasterizerBackend.StbTrueType));
+        Record.Exception(() => GumFontGenerator.BeginIncremental(font, new IncrementalAtlas(256, 256), RasterizerBackend.StbTrueType));
 
         _forced.Count.ShouldBe(1);
     }

@@ -12,11 +12,19 @@ description: KernSmith runtime bitmap-font packages. Triggers: Integrations/Kern
 | Package | Role |
 |---|---|
 | `KernSmith.GumCommon` | Shared mapping layer: Gum's `BmfcSave` → KernSmith's `FontGeneratorOptions` |
-| `KernSmith.MonoGameGum` | MonoGame `IRuntimeFontCreator`-style wiring, produces `BitmapFont` |
-| `KernSmith.KniGum` / `KernSmith.FnaGum` | Same shape, KNI/FNA targets |
-| `KernSmith.RaylibGum` | `KernSmithRaylibFontCreator`, produces `Raylib_cs.Font` |
+| `KernSmith.MonoGameGum` | `KernSmithFontCreator`, produces `BitmapFont`s that share one atlas |
+| `KernSmith.KniGum` / `KernSmith.FnaGum` | Link the MonoGame package's `.cs` files (`<Compile Include>`); a new file there must be linked in both |
+| `KernSmith.RaylibGum` | `KernSmithRaylibFontCreator`, produces `Raylib_cs.Font`, one atlas per font |
 
 Each platform package plugs into `CustomSetPropertyOnRenderable.InMemoryFontCreator` (a game project sets this at startup) so Gum rasterizes fonts on the fly instead of loading pre-generated `.fnt`/`.png` files.
+
+## Shared atlas (MonoGame/KNI/FNA)
+
+`KernSmithFontCreator` packs every font into one KernSmith `IncrementalAtlas` (`Atlas`, pages in `AtlasPages`): one session per distinct font (`GetFontKey`, ranges excluded), and every `BitmapFont` is a non-owning view (`ownsTextures: false`) over the shared pages. A page grow or added page repoints every live font, so code must never cache `font.Textures`. `UseKernSmith()` also turns on `TextRuntime.UseAutomaticFontGrowth`.
+
+- Sessions take font bytes only, so a family name goes through `GumFontGenerator.ResolveFamilyFont`. KernSmith's own font registry is private, which is why `GumFontGenerator.RegisterFont` keeps a mirror; register through it, not `BmFont.RegisterFont`, or incremental fonts miss the face.
+- KernSmith formats only variant models as text, so the main model's `.fnt` comes from `GumFontGenerator.FormatFntText`.
+- Raylib keeps per-font atlases because a raylib `Font` holds one texture.
 
 ## Gotcha
 

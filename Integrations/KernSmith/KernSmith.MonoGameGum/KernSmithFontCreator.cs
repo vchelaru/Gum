@@ -1,4 +1,3 @@
-using KernSmith.Atlas;
 using KernSmith.Output;
 using KernSmith.Output.Model;
 using Microsoft.Xna.Framework;
@@ -6,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using ToolsUtilities;
@@ -14,55 +14,102 @@ namespace KernSmith.Gum;
 
 /// <summary>
 /// Creates <see cref="BitmapFont"/> instances in memory using KernSmith for Gum games.
-/// Generates font textures and metadata without any disk I/O.
+/// Every font this creator builds (any family, size, style, outline or drop shadow) packs into one
+/// shared KernSmith <see cref="IncrementalAtlas"/>, and glyphs are added when text needs a character
+/// a font does not have yet. No disk I/O is performed.
 /// </summary>
 public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, IPremultipliableFontCreator
 {
+    /// <summary>The page-size cap of the atlas a creator makes when none is passed in.</summary>
+    public const int DefaultAtlasSize = 4096;
+
+    private const string ShadowVariantName = "shadow";
+
     private readonly GraphicsDevice _graphicsDevice;
     private readonly RasterizerBackend? _backend;
+    private readonly Texture2D? _callerTexture;
+    private readonly List<Texture2D> _pages;
+    private readonly Dictionary<string, FontEntry> _entries;
+    private readonly ConditionalWeakTable<BitmapFont, FontEntry> _entriesByFont;
 
-    // Growth bookkeeping (issue #4535 Phase 2), keyed by the font object itself. Populated by
-    // TryCreateFont so TryAddGlyphs can resume growth against the exact font this creator generated.
-    // Not keyed by BmfcSave.FontCacheFileName: a native font and an oversampled font at the same raster
-    // size share a cache name but are separate atlases (#6811). A font with no FontFile (a system font)
-    // never gets an entry: incremental sessions require font file bytes.
-    private readonly ConditionalWeakTable<BitmapFont, GrowthState> _growthStates = new();
-
-    private sealed class GrowthState
+    // One KernSmith session per distinct font. Every BitmapFont built for that font is a view over the
+    // session's glyphs; all of them draw from the creator's shared pages.
+    private sealed class FontEntry
     {
-        public GrowthState(BmFontModel model) => Model = model;
+        public FontEntry(BmFontIncrementalSession session, bool hasShadow)
+        {
+            Session = session;
+            HasShadow = hasShadow;
+            Fonts = new List<WeakReference<BitmapFont>>();
+        }
 
-        public BmFontModel Model { get; }
+        public BmFontIncrementalSession Session { get; }
 
-        // Created lazily on the first TryAddGlyphs call, not eagerly in TryCreateFont -- matches
-        // KernSmith's documented usage (create on first miss, keep for the rest of the run) and avoids
-        // paying a session's rasterizer/parse cost for fonts that never grow.
-        public BmFontIncrementalSession? Session { get; set; }
+        public bool HasShadow { get; }
+
+        public List<WeakReference<BitmapFont>> Fonts { get; }
     }
 
     /// <summary>
-    /// Initializes a new instance of <see cref="KernSmithFontCreator"/>.
+    /// Initializes a creator whose fonts share a new atlas that starts small, grows up to
+    /// <see cref="DefaultAtlasSize"/> square, then adds pages of that size.
     /// </summary>
-    /// <param name="graphicsDevice">
-    /// The graphics device used to create font textures.
-    /// </param>
+    /// <param name="graphicsDevice">The graphics device used to create font textures.</param>
     /// <param name="backend">
     /// Optional rasterizer backend override. When null, uses the default (FreeType).
     /// Use <see cref="RasterizerBackend.StbTrueType"/> on platforms where native
     /// libraries are unavailable (e.g., Blazor WASM).
     /// </param>
     public KernSmithFontCreator(GraphicsDevice graphicsDevice, RasterizerBackend? backend = null)
+        : this(graphicsDevice, new IncrementalAtlas(DefaultAtlasSize, DefaultAtlasSize, AdditionOverflowPolicy.GrowThenNewPage), atlasTexture: null, backend)
     {
-        _graphicsDevice = graphicsDevice ?? throw new ArgumentNullException(nameof(graphicsDevice));
-        _backend = backend;
     }
 
     /// <summary>
-    /// When true, atlas textures (initial pages and glyphs added by <see cref="TryAddGlyphs(BitmapFont, BmfcSave, string)"/>)
-    /// hold premultiplied-alpha pixels, for a pipeline drawing with <c>BlendState.AlphaBlend</c>.
-    /// Gum sets this from <c>Renderer.UsePremultipliedAlpha</c> when the creator is registered and when
-    /// that switch changes; it can also be set directly. Defaults to false (straight alpha). Fonts
-    /// already created keep the mode they were created with.
+    /// Initializes a creator whose fonts pack into <paramref name="atlas"/>, for control over the page
+    /// size cap and overflow policy, or to pack glyphs into a texture of your own.
+    /// </summary>
+    /// <param name="graphicsDevice">The graphics device used to create font textures.</param>
+    /// <param name="atlas">The atlas every font packs into. Use one atlas per creator.</param>
+    /// <param name="atlasTexture">
+    /// For an atlas made with <see cref="IncrementalAtlas.ForRegion"/>, the texture the region is in;
+    /// it becomes page 0 and glyphs are written into the region. It must be the atlas's full texture size.
+    /// Null for an atlas whose pages this creator allocates.
+    /// </param>
+    /// <param name="backend">Optional rasterizer backend override; see the other constructor.</param>
+    /// <exception cref="ArgumentException"><paramref name="atlasTexture"/> is not the atlas's texture size.</exception>
+    public KernSmithFontCreator(GraphicsDevice graphicsDevice, IncrementalAtlas atlas,
+        Texture2D? atlasTexture = null, RasterizerBackend? backend = null)
+    {
+        _graphicsDevice = graphicsDevice ?? throw new ArgumentNullException(nameof(graphicsDevice));
+        Atlas = atlas ?? throw new ArgumentNullException(nameof(atlas));
+        if (atlasTexture != null && (atlasTexture.Width != atlas.MaxWidth || atlasTexture.Height != atlas.MaxHeight))
+        {
+            throw new ArgumentException(
+                $"The atlas texture is {atlasTexture.Width}x{atlasTexture.Height} but the atlas is {atlas.MaxWidth}x{atlas.MaxHeight}.",
+                nameof(atlasTexture));
+        }
+        _callerTexture = atlasTexture;
+        _backend = backend;
+        _pages = new List<Texture2D>();
+        _entries = new Dictionary<string, FontEntry>();
+        _entriesByFont = new ConditionalWeakTable<BitmapFont, FontEntry>();
+    }
+
+    /// <summary>The atlas every font this creator builds packs into.</summary>
+    public IncrementalAtlas Atlas { get; }
+
+    /// <summary>
+    /// The atlas's current page textures, shared by every font this creator built. A grow replaces
+    /// them, so read this again after creating or growing a font.
+    /// </summary>
+    public IReadOnlyList<Texture2D> AtlasPages => _pages;
+
+    /// <summary>
+    /// When true, glyphs are written into the atlas with premultiplied-alpha pixels, for a pipeline
+    /// drawing with <c>BlendState.AlphaBlend</c>. Gum sets this from <c>Renderer.UsePremultipliedAlpha</c>
+    /// when the creator is registered and when that switch changes; it can also be set directly.
+    /// Defaults to false (straight alpha). Fonts already created keep the mode they were created with.
     /// </summary>
     public bool PremultiplyAlpha { get; set; }
 
@@ -78,7 +125,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     /// </param>
     /// <param name="faceIndex">TTC face index (0 for single-face font files).</param>
     public static void RegisterFont(string familyName, byte[] fontData, string? style = null, int faceIndex = 0)
-        => BmFont.RegisterFont(familyName, fontData, style, faceIndex);
+        => GumFontGenerator.RegisterFont(familyName, fontData, style, faceIndex);
 
     /// <summary>
     /// Registers a font file under a family name, reading it through
@@ -103,7 +150,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         ArgumentNullException.ThrowIfNull(familyName);
         ArgumentNullException.ThrowIfNull(filePath);
 
-        BmFont.RegisterFont(familyName, ReadFontBytes(filePath), style, faceIndex);
+        GumFontGenerator.RegisterFont(familyName, ReadFontBytes(filePath), style, faceIndex);
     }
 
     /// <summary>
@@ -115,7 +162,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     /// relative to <see cref="FileManager.RelativeDirectory"/> too, so both routes accept the same
     /// string for the same file (#4527). The translation only applies when RelativeDirectory sits
     /// under the executable directory (the common desktop case); elsewhere <paramref name="filePath"/>
-    /// is handed to TitleContainer unchanged, matching prior behavior.
+    /// is handed to TitleContainer unchanged.
     /// </summary>
     private static byte[] ReadFontBytes(string filePath)
     {
@@ -153,94 +200,76 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     /// <param name="style">Optional style name, or null for the default variant.</param>
     /// <returns>True if a font was removed.</returns>
     public static bool UnregisterFont(string familyName, string? style = null)
-        => BmFont.UnregisterFont(familyName, style);
+        => GumFontGenerator.UnregisterFont(familyName, style);
 
     /// <summary>
     /// Removes all registered fonts.
     /// </summary>
     public static void ClearRegisteredFonts()
-        => BmFont.ClearRegisteredFonts();
-
-    /// <inheritdoc/>
-    public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
-    {
-        BmFontResult result = GumFontGenerator.Generate(bmfcSave, _backend);
-
-        string baseName = System.IO.Path.GetFileNameWithoutExtension(bmfcSave.FontCacheFileName);
-
-        Texture2D[] textures = new Texture2D[result.Pages.Count];
-        for (int i = 0; i < result.Pages.Count; i++)
-        {
-            AtlasPage page = result.Pages[i];
-            Texture2D texture = new Texture2D(_graphicsDevice, page.Width, page.Height,
-                false, SurfaceFormat.Color);
-            texture.Name = $"{baseName}_{i}";
-            texture.SetData(PremultiplyAlpha ? page.GetPremultipliedRgbaPixelData() : page.PixelData);
-            textures[i] = texture;
-        }
-
-        BitmapFont bitmapFont = new BitmapFont(textures, result.FntText);
-
-        // Issue #4061: attach the shadow AtlasVariant (if requested) as ShadowFont. It shares the
-        // primary's atlas pages (same shared texture array), so no extra texture upload is needed.
-        if (result.VariantModels.ContainsKey("shadow"))
-        {
-            bitmapFont.ShadowFont = new BitmapFont(textures, result.GetVariantFntText("shadow"));
-        }
-
-        // Issue #4535: remember this font's model so a later TryAddGlyphs call can resume an
-        // incremental session against it. Dropshadow fonts (Variants set) are skipped -- KernSmith's
-        // incremental sessions reject Variants outright (ValidateIncrementalOptions), so there is
-        // nothing growable to remember for them.
-        if (!string.IsNullOrEmpty(bmfcSave.FontFile) && !bmfcSave.HasDropshadow)
-        {
-            _growthStates.Add(bitmapFont, new GrowthState(result.Model));
-        }
-
-        return bitmapFont;
-    }
+        => GumFontGenerator.ClearRegisteredFonts();
 
     /// <summary>
-    /// Adds <paramref name="characters"/> to <paramref name="font"/>, a font this creator previously
-    /// built via <see cref="TryCreateFont"/>, growing its live atlas texture(s) in place (KernSmith
-    /// 0.21.0 incremental sessions, issue #4535) instead of a full regenerate.
+    /// Packs <paramref name="bmfcSave"/>'s <see cref="BmfcSave.Ranges"/> into the shared atlas and
+    /// returns a font over them. Creating the same font again reuses the glyphs already packed.
+    /// </summary>
+    /// <param name="bmfcSave">The font to create.</param>
+    /// <returns>The font, drawing from the shared atlas pages.</returns>
+    public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
+    {
+        string key = GetFontKey(bmfcSave);
+        if (!_entries.TryGetValue(key, out FontEntry? entry))
+        {
+            entry = new FontEntry(GumFontGenerator.BeginIncremental(bmfcSave, Atlas, _backend), bmfcSave.HasDropshadow);
+            _entries.Add(key, entry);
+        }
+
+        Apply(entry, entry.Session.AddGlyphs(BmfcSave.ParseCharRanges(bmfcSave.Ranges)));
+
+        Texture2D[] pages = _pages.ToArray();
+        BitmapFont font = new BitmapFont(pages, GumFontGenerator.FormatFntText(entry.Session.CurrentModel), ownsTextures: false);
+        if (entry.HasShadow)
+        {
+            font.ShadowFont = new BitmapFont(pages, entry.Session.GetVariantFntText(ShadowVariantName), ownsTextures: false);
+        }
+        entry.Fonts.Add(new WeakReference<BitmapFont>(font));
+        _entriesByFont.Add(font, entry);
+        return font;
+    }
+
+    // Everything that changes the rasterized glyphs. Ranges are left out because they only decide which
+    // glyphs are added first. PremultiplyAlpha is in because the pixels already written depend on it.
+    private string GetFontKey(BmfcSave bmfcSave) => string.Join("|",
+        bmfcSave.FontFile ?? "", bmfcSave.FontName, bmfcSave.FontSize.ToString(CultureInfo.InvariantCulture),
+        bmfcSave.IsBold, bmfcSave.IsItalic, bmfcSave.UseSmoothing, bmfcSave.OutlineThickness,
+        bmfcSave.SpacingHorizontal, bmfcSave.SpacingVertical,
+        bmfcSave.HasDropshadow, bmfcSave.HasDropshadow ? bmfcSave.DropshadowBlur.ToString(CultureInfo.InvariantCulture) : "",
+        PremultiplyAlpha);
+
+    /// <summary>
+    /// Adds <paramref name="characters"/> to <paramref name="font"/>, a font this creator built with
+    /// <see cref="TryCreateFont"/>, writing the new glyphs into the shared atlas. When that grows the
+    /// atlas or adds a page, every font this creator built is moved to the new pages.
     /// </summary>
     /// <param name="font">The font to grow, as returned by an earlier <see cref="TryCreateFont"/> call.</param>
-    /// <param name="bmfcSave">
-    /// The same descriptor <paramref name="font"/> was created from. Must match -- padding, spacing,
-    /// size and outline are verified against the font's original generation and a mismatch throws.
-    /// </param>
+    /// <param name="bmfcSave">The descriptor <paramref name="font"/> was created from.</param>
     /// <param name="characters">The characters to add. Already-present characters are a no-op; codepoints the font cannot render are reported in the result, not thrown.</param>
-    /// <returns>
-    /// The addition result, or null when <paramref name="font"/> was not created by this creator's
-    /// <see cref="TryCreateFont"/> (or was generated from a system font / with a dropshadow, neither
-    /// of which this creator tracks as growable).
-    /// </returns>
+    /// <returns>The addition result, or null when <paramref name="font"/> was not created by this creator.</returns>
     public GlyphAdditionResult? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
     {
-        if (!_growthStates.TryGetValue(font, out GrowthState? state))
+        if (!_entriesByFont.TryGetValue(font, out FontEntry? entry))
         {
             return null;
         }
 
-        state.Session ??= GumFontGenerator.ResumeIncremental(bmfcSave, state.Model, backend: _backend);
-
-        GlyphAdditionResult result = state.Session.AddGlyphs(characters);
-
-        if (result.Added.Count > 0)
-        {
-            ApplyGrowth(font, result);
-        }
-
+        GlyphAdditionResult result = entry.Session.AddGlyphs(characters);
+        Apply(entry, result);
         return result;
     }
 
     /// <summary>
     /// <see cref="IGrowableFontCreator"/> adapter over <see cref="TryAddGlyphs(BitmapFont, BmfcSave, string)"/>
-    /// (issue #4542) -- converts the richer KernSmith <see cref="GlyphAdditionResult"/> down to the
-    /// interface's plain list of characters this font cannot render, so TextRuntime's automatic
-    /// growth trigger (RenderingLibrary/MonoGameGum) can call it without depending on this optional
-    /// KernSmith package's types.
+    /// (issue #4542): returns the characters the font cannot render, so TextRuntime's automatic growth
+    /// can call it without depending on KernSmith's types.
     /// </summary>
     IReadOnlyList<char>? IGrowableFontCreator.TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
     {
@@ -253,80 +282,146 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         return result.FailedCodepoints.Select(cp => (char)cp).ToArray();
     }
 
-    private void ApplyGrowth(BitmapFont font, GlyphAdditionResult result)
+    private void Apply(FontEntry entry, GlyphAdditionResult result)
     {
-        if (result.PageGrown || result.PageCount > font.Textures.Length)
-        {
-            GrowTexturePages(font, result);
-        }
+        SyncPages(result);
 
         foreach (AddedGlyph glyph in result.Added)
         {
-            Texture2D page = font.Textures[glyph.PageIndex];
-            Rectangle destRect = new Rectangle(glyph.X, glyph.Y, glyph.Width, glyph.Height);
-            // Pixels is tightly-packed RGBA32 (straight alpha, or premultiplied when PremultiplyAlpha is
-            // set) -- reinterpret as Color[] rather than handing SetData the raw byte[] (which would
-            // need elementCount in bytes, not pixels).
-            byte[] glyphBytes = PremultiplyAlpha ? glyph.PremultipliedPixels : glyph.Pixels;
-            Color[] glyphPixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(glyphBytes).ToArray();
-            page.SetData(0, destRect, glyphPixels, 0, glyph.Width * glyph.Height);
-
-            font.AddOrUpdateCharacter(ToFontFileCharLine(glyph.Char), page.Width, page.Height);
+            WriteGlyphPixels(glyph);
+        }
+        result.VariantAdded.TryGetValue(ShadowVariantName, out IReadOnlyList<AddedGlyph>? shadowGlyphs);
+        foreach (AddedGlyph glyph in shadowGlyphs ?? Array.Empty<AddedGlyph>())
+        {
+            WriteGlyphPixels(glyph);
         }
 
-        foreach (KerningEntry kerning in result.NewKerning)
+        if (result.Added.Count == 0)
         {
-            font.AddKerningPair(kerning.First, kerning.Second, kerning.Amount);
+            return;
+        }
+
+        foreach (BitmapFont font in LiveFonts(entry))
+        {
+            AddCharacters(font, result.Added, result.NewKerning);
+            if (font.ShadowFont != null && shadowGlyphs != null)
+            {
+                AddCharacters(font.ShadowFont, shadowGlyphs, result.NewKerning);
+            }
         }
     }
 
-    /// <summary>
-    /// Reallocates <paramref name="font"/>'s texture pages to match <paramref name="result"/>'s
-    /// current page geometry. A width/height change (<see cref="GlyphAdditionResult.PageGrown"/>)
-    /// replaces every page (copying old pixel content to (0,0), per KernSmith's grow contract) and
-    /// rescales every already-placed character's UVs against the new size, since their pixel
-    /// positions do not move but the denominator they were computed against did. A page-count-only
-    /// change (<see cref="AdditionOverflowPolicy.NewPage"/>) reuses existing page instances untouched
-    /// and only appends new, empty pages.
-    /// </summary>
-    private void GrowTexturePages(BitmapFont font, GlyphAdditionResult result)
+    private void AddCharacters(BitmapFont font, IReadOnlyList<AddedGlyph> glyphs, IReadOnlyList<KerningEntry> kerning)
     {
-        Texture2D[] oldTextures = font.Textures;
-        Texture2D[] newTextures = new Texture2D[result.PageCount];
-
-        for (int i = 0; i < result.PageCount; i++)
+        foreach (AddedGlyph glyph in glyphs)
         {
-            if (!result.PageGrown && i < oldTextures.Length)
-            {
-                newTextures[i] = oldTextures[i];
-                continue;
-            }
+            Texture2D page = _pages[glyph.PageIndex];
+            font.AddOrUpdateCharacter(ToFontFileCharLine(glyph.Char), page.Width, page.Height);
+        }
+        foreach (KerningEntry pair in kerning)
+        {
+            font.AddKerningPair(pair.First, pair.Second, pair.Amount);
+        }
+    }
 
-            Texture2D newPage = new Texture2D(_graphicsDevice, result.PageWidth, result.PageHeight,
-                false, SurfaceFormat.Color);
-            newPage.Name = i < oldTextures.Length ? oldTextures[i].Name : $"{oldTextures[0].Name}_{i}";
-
-            if (i < oldTextures.Length)
-            {
-                Texture2D oldPage = oldTextures[i];
-                Color[] oldPixels = new Color[oldPage.Width * oldPage.Height];
-                oldPage.GetData(oldPixels);
-                newPage.SetData(0, new Rectangle(0, 0, oldPage.Width, oldPage.Height), oldPixels, 0, oldPixels.Length);
-            }
-
-            newTextures[i] = newPage;
+    private void WriteGlyphPixels(AddedGlyph glyph)
+    {
+        if (glyph.Width == 0 || glyph.Height == 0)
+        {
+            return;
         }
 
-        if (result.PageGrown)
+        // Pixels is tightly packed RGBA32, the same layout as Color.
+        byte[] glyphBytes = PremultiplyAlpha ? glyph.PremultipliedPixels : glyph.Pixels;
+        Color[] glyphPixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, Color>(glyphBytes).ToArray();
+        Rectangle destination = new Rectangle(glyph.X, glyph.Y, glyph.Width, glyph.Height);
+        _pages[glyph.PageIndex].SetData(0, destination, glyphPixels, 0, glyph.Width * glyph.Height);
+    }
+
+    /// <summary>
+    /// Matches the page textures to the atlas after an addition. A page size change reallocates every
+    /// page and copies its pixels to (0,0), since placed glyphs never move; added pages are appended.
+    /// Either way every font this creator built is pointed at the new pages, and on a size change its
+    /// texture coordinates are recomputed against the new size.
+    /// </summary>
+    private void SyncPages(GlyphAdditionResult result)
+    {
+        int width = result.PageWidth;
+        int height = result.PageHeight;
+        bool resized = _pages.Count > 0 && (_pages[0].Width != width || _pages[0].Height != height);
+        if (!resized && _pages.Count >= result.PageCount)
         {
-            foreach (Texture2D oldPage in oldTextures)
-            {
-                oldPage?.Dispose();
-            }
-            font.RescaleTextureCoordinates(result.PageWidth, result.PageHeight);
+            return;
         }
 
-        font.ReplaceTexturePages(newTextures);
+        if (resized)
+        {
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                Texture2D oldPage = _pages[i];
+                _pages[i] = CreatePage(i, width, height, oldPage);
+                oldPage.Dispose();
+            }
+        }
+
+        while (_pages.Count < result.PageCount)
+        {
+            _pages.Add(_pages.Count == 0 && _callerTexture != null ? _callerTexture : CreatePage(_pages.Count, width, height));
+        }
+
+        Texture2D[] pages = _pages.ToArray();
+        foreach (FontEntry entry in _entries.Values)
+        {
+            foreach (BitmapFont font in LiveFonts(entry))
+            {
+                RepointFont(font, pages, resized);
+                if (font.ShadowFont != null)
+                {
+                    RepointFont(font.ShadowFont, pages, resized);
+                }
+            }
+        }
+    }
+
+    private static void RepointFont(BitmapFont font, Texture2D[] pages, bool resized)
+    {
+        if (resized)
+        {
+            font.RescaleTextureCoordinates(pages[0].Width, pages[0].Height);
+        }
+        font.ReplaceTexturePages(pages);
+    }
+
+    // Every texel is written, because a new GPU texture's contents are undefined and the atlas leaves
+    // gaps between glyphs. oldPage's pixels are kept at (0,0).
+    private Texture2D CreatePage(int index, int width, int height, Texture2D? oldPage = null)
+    {
+        Color[] pixels = new Color[width * height];
+        if (oldPage != null)
+        {
+            Color[] oldPixels = new Color[oldPage.Width * oldPage.Height];
+            oldPage.GetData(oldPixels);
+            for (int row = 0; row < oldPage.Height; row++)
+            {
+                Array.Copy(oldPixels, row * oldPage.Width, pixels, row * width, oldPage.Width);
+            }
+        }
+
+        Texture2D page = new Texture2D(_graphicsDevice, width, height, false, SurfaceFormat.Color) { Name = $"KernSmithAtlas_{index}" };
+        page.SetData(pixels);
+        return page;
+    }
+
+    private static IEnumerable<BitmapFont> LiveFonts(FontEntry entry)
+    {
+        entry.Fonts.RemoveAll(reference => !reference.TryGetTarget(out _));
+        foreach (WeakReference<BitmapFont> reference in entry.Fonts)
+        {
+            if (reference.TryGetTarget(out BitmapFont? font))
+            {
+                yield return font;
+            }
+        }
     }
 
     private static FontFileCharLine ToFontFileCharLine(CharEntry charEntry) => new FontFileCharLine
