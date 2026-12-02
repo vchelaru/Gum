@@ -12,7 +12,7 @@ For the API surface (which properties on `TextRuntime` control the font, includi
 
 ### Path A — Small charset (Latin, Cyrillic, Greek, and similar)
 
-**Use dynamic font generation.** No font files on disk, no cache to manage, no preloading needed. The first time a `(font, size, style)` combination is used, the atlas is generated in memory — fast enough for most games with small character sets to do during gameplay without a noticeable hitch.
+**Use dynamic font generation.** No font files on disk, no cache to manage, no preloading needed. The first time a `(font, size, style)` combination is used, its glyphs are generated in memory (on MonoGame, KNI, and FNA, into one atlas that every font shares). This is fast enough for most games with small character sets to do during gameplay without a noticeable hitch.
 
 How this works depends on the runtime: MonoGame, KNI, FNA, and Raylib use the KernSmith NuGet package. SkiaGum has its own built-in dynamic generation. Sokol doesn't have dynamic generation today — for that, follow Path D.
 
@@ -65,10 +65,8 @@ For effects still outside the property surface — outline color (not just thick
 
 The following items are not yet supported. None of them are dealbreakers for shipping a game, but they're worth knowing about so you can plan around them:
 
-* **No multi-texture batching.** Gum renders one texture per draw call. A text-heavy UI (for example a long list with a background atlas and a text atlas) alternates atlases on every row, costing one draw call per alternation. See [Font Performance](font-performance.md) for what this means in practice.
-* **No packing of font glyphs into UI sprite sheets.** Font atlases are their own textures; they don't share with `NineSlice` or `Sprite` art.
+* **No multi-texture batching.** Gum renders one texture per draw call. A text-heavy UI (for example a long list with a background atlas and a text atlas) alternates atlases on every row, costing one draw call per alternation. On MonoGame, KNI, and FNA, KernSmith can pack glyphs into a free region of your UI sprite sheet so text and art share one texture (see [The Shared Glyph Atlas](font-strategies.md#the-shared-glyph-atlas)). On Raylib, each font is its own texture. See [Font Performance](font-performance.md) for what this means in practice.
 * **No on-disk cache for KernSmith-generated atlases.** Every cold start regenerates them. (Planned — [Phase 4](https://github.com/vchelaru/Gum/issues/2696).)
-* **No project-wide unified atlas.** Text and UI live in separate textures by design.
 * **No opt-out for the tool's FontCache generation.** The tool bakes `.fnt` files for every text instance you edit, even if your shipped game uses KernSmith exclusively. (Planned — [Phase 3](https://github.com/vchelaru/Gum/issues/2695).)
 * **No per-locale character ranges yet.** The tool currently bakes a single FontCache containing the union of every character used anywhere in the project. (Planned — [Phase 3](https://github.com/vchelaru/Gum/issues/2695).)
 

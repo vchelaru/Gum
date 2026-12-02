@@ -11,7 +11,7 @@ This page is qualitative on purpose. Actual numbers depend on character set, pla
 There are three costs to think about:
 
 1. **Atlas generation cost (CPU)** — the one-time work of rasterizing glyphs into a texture. Applies to KernSmith whenever a new `(font, size, style)` combination is first needed at runtime.
-2. **Atlas memory cost (VRAM and RAM)** — each atlas is a texture. More atlases means more texture memory.
+2. **Atlas memory cost (VRAM and RAM)** — each atlas page is a texture. More pages means more texture memory.
 3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. Gum does not currently sort by texture or batch across textures.
 
 The next sections cover each in turn.
@@ -29,9 +29,11 @@ The rule of thumb: if your charset is "everything in this language", treat each 
 
 ## Batching Font Property Changes
 
-Every font-related setter on a `TextRuntime` — `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` — regenerates the font atlas immediately when it runs. Setting four of these in a row produces four full atlas generations, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
+Every font-related setter on a `TextRuntime` — `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` — creates the font for the new combination immediately when it runs. Setting four of these in a row rasterizes four fonts, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
 
-Attachment state does not change this. A freshly-constructed `TextRuntime` that has not been added to any parent still regenerates its atlas on every font-property setter. There is no "construct first, attach later" pattern that avoids the cost.
+On MonoGame, KNI, and FNA the thrown-away fonts also cost atlas space. Their glyphs stay in the shared atlas until the game exits, because the shared atlas never frees space. Setting the same combination again later reuses those glyphs.
+
+Attachment state does not change this. A freshly-constructed `TextRuntime` that has not been added to any parent still creates a font on every font-property setter. There is no "construct first, attach later" pattern that avoids the cost.
 
 The way to avoid this waste is to set `GraphicalUiElement.IsAllLayoutSuspended` to `true` before changing font properties, then clear it and trigger a single layout pass:
 
@@ -46,7 +48,7 @@ GraphicalUiElement.IsAllLayoutSuspended = false;
 textRuntime.UpdateLayout();
 ```
 
-While the flag is set, the font-property setters mark the element as needing a font refresh but skip the actual atlas generation. When layout resumes, the regeneration happens once instead of once per setter.
+While the flag is set, the font-property setters mark the element as needing a font refresh but skip creating the font. When layout resumes, the font is created once instead of once per setter.
 
 Note that this is the only mechanism that defers font atlas generation. Per-instance `SuspendLayout()` / `ResumeLayout()` defers layout calls but does **not** currently defer font atlas generation on the set-by-string path — the path used by `ApplyState`. To batch font property changes, use the global `IsAllLayoutSuspended` flag.
 
@@ -54,7 +56,13 @@ This same flag also reduces general layout call counts; see [Measuring Layout Ca
 
 ## Atlas Memory Cost
 
-Each unique `(font, family, size, style, outline, smoothing)` combination produces its own atlas texture. Memory cost scales with two things:
+On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore. On Raylib, and for `.fnt` files, each combination has its own atlas texture.
+
+{% hint style="info" %}
+The shared atlas is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Memory cost scales with two things:
 
 * **Atlas page dimensions** — usually a power-of-two square.
 * **Number of pages** — a charset that doesn't fit on one page spills onto additional pages.
@@ -72,10 +80,11 @@ This matters most for **text-interleaved lists**: a long list where each row alt
 Workarounds you can apply today:
 
 * **Group text together visually.** A list with all backgrounds drawn first and all text drawn on top batches better than one with alternating Z-order — but Gum's draw order follows the visual tree, so this only helps if you can restructure your hierarchy.
-* **Use fewer distinct fonts on the same screen.** A small number of atlases batches better than many.
+* **Pack glyphs into your UI sprite sheet.** On MonoGame, KNI, and FNA, KernSmith can write glyphs into a free region of your sprite sheet, so text and art draw from one texture. See [The Shared Glyph Atlas](font-strategies.md#the-shared-glyph-atlas).
+* **Use fewer distinct fonts on the same screen.** On Raylib and with `.fnt` files, each font is its own texture, so a few fonts batch better than many. On MonoGame, KNI, and FNA, KernSmith fonts already share one texture.
 * **Accept the cost on text-heavy screens.** Loading screens, dialogue boxes, and menus tend not to be frame-budget-critical.
 
-A future Gum release (Phase 5 — [#2697](https://github.com/vchelaru/Gum/issues/2697)) targets KernSmith using one shared atlas plus a sort-by-texture pass, which removes most of this cost. bmfont users (pre-baked `.fnt`) do not benefit from that change; the migration path is to switch to KernSmith.
+A sort-by-texture pass is planned ([#2697](https://github.com/vchelaru/Gum/issues/2697)).
 
 ## Cost by Strategy
 
