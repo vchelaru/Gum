@@ -48,9 +48,11 @@ jobs:
             os: windows-latest
           - rid: linux-x64
             os: ubuntu-latest
-          - rid: osx-x64
-            os: macos-latest
+          # One Mac job builds both Mac packages: macOS runners are scarce, and a release needs every
+          # package, so two Mac jobs made the release wait on two runners instead of one. osx-x64
+          # already built and ran (under Rosetta) on an arm64 runner.
           - rid: osx-arm64
+            extra_rid: osx-x64
             os: macos-latest
     runs-on: ${{ matrix.os }}
     steps:
@@ -89,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rid="${{ matrix.rid }}"
+          for rid in ${{ matrix.rid }} ${{ matrix.extra_rid }}; do
           version=$(date +%Y.%m.%d)
           out="publish/$rid"
           # bmfont.exe only runs on Windows, so only the win-* packages embed it (#5457); the
@@ -139,7 +141,7 @@ jobs:
               echo "$hash  Gum-$rid.zip" > "dist/Gum-$rid.sha256"
               ;;
             osx-*)
-              app="publish/app/Gum.app"
+              app="publish/app-$rid/Gum.app"
               mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
               cp -R "$out/." "$app/Contents/MacOS/"
               sed "s/__VERSION__/$version/g" Tool/Gum.Avalonia/Packaging/macOS/Info.plist > "$app/Contents/Info.plist"
@@ -150,7 +152,7 @@ jobs:
               # self-contained publish, for ~5s more CI time than gzip (plain default xz level,
               # not -9e - that only shaved another ~2.5% for 10x the time). macOS Archive Utility
               # opens .tar.xz natively; Linux's tar/xz-utils are standard on any desktop distro.
-              tar -cJf "dist/Gum-$rid.tar.xz" -C publish/app Gum.app
+              tar -cJf "dist/Gum-$rid.tar.xz" -C "publish/app-$rid" Gum.app
               (cd dist && shasum -a 256 "Gum-$rid.tar.xz" > "Gum-$rid.sha256")
               ;;
             linux-*)
@@ -159,6 +161,7 @@ jobs:
               (cd dist && shasum -a 256 "Gum-$rid.tar.xz" > "Gum-$rid.sha256")
               ;;
           esac
+          done
 
       # Preview raises its window through its own SDL import (#5557). Checks the shipped Native AOT
       # build and the ReadyToRun build local dev falls back to, before the smoke test installs a
@@ -167,18 +170,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rid="${{ matrix.rid }}"
+          for rid in ${{ matrix.rid }} ${{ matrix.extra_rid }}; do
           if [ "$rid" = "osx-x64" ] && [ "$(uname -m)" = "arm64" ] && ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
             echo "::warning::Rosetta is not installed on this runner; skipping the osx-x64 SDL probe"
-            exit 0
+            continue
           fi
           exe_suffix=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe_suffix=".exe"; fi
-          r2r="$RUNNER_TEMP/preview-r2r"
+          r2r="$RUNNER_TEMP/preview-r2r-$rid"
           dotnet publish Tool/GumPreview/GumPreview.csproj -c Release -r "$rid" --self-contained true -o "$r2r"
           for exe in "publish/$rid/Preview-Aot/GumPreview$exe_suffix" "$r2r/GumPreview$exe_suffix"; do
             echo "== $exe --probe-sdl"
             "$exe" --probe-sdl
+          done
           done
 
       - name: Upload package
@@ -199,6 +203,15 @@ jobs:
           GUM_SHAPES_WARMUP_DEFAULT_ONLY: ${{ startsWith(matrix.rid, 'osx') && '1' || '' }}
         with:
           rid: ${{ matrix.rid }}
+
+      - name: Smoke-test the second package
+        if: matrix.extra_rid != ''
+        timeout-minutes: 20
+        uses: ./.github/actions/smoke-test-package
+        env:
+          GUM_SHAPES_WARMUP_DEFAULT_ONLY: ${{ startsWith(matrix.extra_rid, 'osx') && '1' || '' }}
+        with:
+          rid: ${{ matrix.extra_rid }}
 
   build:
     # The Avalonia packages are the release, so a failed one fails the release.
