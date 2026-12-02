@@ -188,7 +188,7 @@ public class BbCodeTextEffectTests : BaseTestClass
     {
         BbCodeTextEffect shake = BbCodeTextEffect.Create("Shake", null)!;
         shake.Rate.ShouldBe(20f);
-        shake.Level.ShouldBe(20f);
+        shake.Level.ShouldBe(10f);
         shake.Connected.ShouldBeTrue();
 
         BbCodeTextEffect tornado = BbCodeTextEffect.Create("Tornado", null)!;
@@ -231,7 +231,7 @@ public class BbCodeTextEffectTests : BaseTestClass
     #region Default visibility
 
     // Each effect with no parameters must read on ordinary text (about 18 px tall): motion of at least 3 px for
-    // Wave and Tornado and 1.5 px for Shake, a loop of at most 1.5 s, and a clear color or alpha change.
+    // Wave and Tornado and 1 px for Shake, a loop of at most 1.5 s, and a clear color or alpha change.
 
     static float PeakOffset(BbCodeTextEffect effect, double seconds)
     {
@@ -264,11 +264,11 @@ public class BbCodeTextEffectTests : BaseTestClass
     }
 
     [Fact]
-    public void Default_Shake_MovesAtLeastOnePointFivePixelsAndRerollsTenTimesASecond()
+    public void Default_Shake_MovesAtLeastOnePixelAndRerollsTenTimesASecond()
     {
         BbCodeTextEffect shake = BbCodeTextEffect.Create("Shake", null)!;
 
-        PeakOffset(shake, 1).ShouldBeGreaterThanOrEqualTo(1.5f);
+        PeakOffset(shake, 1).ShouldBeGreaterThanOrEqualTo(0.99f);
         shake.Rate.ShouldBeGreaterThanOrEqualTo(10f);
     }
 

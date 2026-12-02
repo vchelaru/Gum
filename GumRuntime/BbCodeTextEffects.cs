@@ -94,8 +94,8 @@ internal sealed class BbCodeTextEffect
     /// <summary>Shake <c>rate</c>, new positions per second. Default 20.</summary>
     public float Rate { get; private set; } = 20f;
 
-    /// <summary>Shake <c>level</c>, in tenths of a pixel. Default 20 (2 px).</summary>
-    public float Level { get; private set; } = 20f;
+    /// <summary>Shake <c>level</c>, in tenths of a pixel. Default 10 (1 px).</summary>
+    public float Level { get; private set; } = 10f;
 
     /// <summary>Fade <c>start</c>, in letters from the tag's first letter. Default 0.</summary>
     public int Start { get; private set; } = 0;

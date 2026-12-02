@@ -191,7 +191,7 @@ Six built-in tags animate or recolor the letters they wrap, with no code. They u
 | Tag | Parameters (default) | What it does |
 | --- | --- | --- |
 | `Wave` | `amp` (40), `freq` (5) | Moves letters up and down in a wave. The offset is `amp / 10` pixels. |
-| `Shake` | `rate` (20), `level` (20) | Moves each letter in a random direction, `rate` times per second, up to `level / 10` pixels. |
+| `Shake` | `rate` (20), `level` (10) | Moves each letter in a random direction, `rate` times per second, up to `level / 10` pixels. |
 | `Tornado` | `radius` (4), `freq` (5) | Moves letters in circles of `radius` pixels. |
 | `Fade` | `start` (0), `length` (10) | Fades letters out over `length` letters, starting `start` letters into the tag. |
 | `Rainbow` | `freq` (1), `sat` (0.8), `val` (0.8), `speed` (1) | Colors letters by a hue that changes along the text and over time. |
