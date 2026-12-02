@@ -88,40 +88,64 @@ What to do depends on what your code relied on:
 
 * **Setting `BindingContext` to null to follow the parent again:** call `ClearBindingContext()`.
 
+  ❌ Old:
+
   ```csharp
   // Initialize
-  // Before
   label.BindingContext = null;
-  // After
+  ```
+
+  ✅ New:
+
+  ```csharp
+  // Initialize
   label.ClearBindingContext();
   ```
 * **A screen clears its context while still visible:** clear it after hiding the screen, or set `FallbackValue`.
 
+  ❌ Old:
+
   ```csharp
   // Initialize
-  // Before
   label.SetBinding(nameof(Label.Text), nameof(ShopViewModel.ItemName));
-  // After
+  ```
+
+  ✅ New:
+
+  ```csharp
+  // Initialize
   label.SetBinding(nameof(Label.Text), new Binding(nameof(ShopViewModel.ItemName)) { FallbackValue = "" });
   ```
 * **A panel bound to a property such as `SelectedItem` showed the parent's values while it was null:** bind its children to the parent's view model directly, or set `FallbackValue`.
 * **A hidden screen must keep up with its view model:** keep it in the root and hide it.
 
+  ❌ Old:
+
   ```csharp
   // Initialize
-  // Before
   screen.RemoveFromRoot();
-  // After
+  ```
+
+  ✅ New:
+
+  ```csharp
+  // Initialize
   screen.Visible = false;
   ```
 * **A control with bound `Items` moves by removing and re-adding:** assign its `Parent` directly, or it loses its selection and scroll position.
 * **Code after `ClearBinding` expected null, `0` or `false`:** assign that value yourself, since `ClearBinding` now restores the value from before binding.
 
+  ❌ Old:
+
   ```csharp
   // Initialize
-  // Before
   label.ClearBinding(nameof(Label.Text));
-  // After
+  ```
+
+  ✅ New:
+
+  ```csharp
+  // Initialize
   label.ClearBinding(nameof(Label.Text));
   label.Text = "";
   ```
@@ -134,11 +158,17 @@ A binding path the view model lacks, or a value that does not convert (such as `
 
 Fix the path, convert the value in the view model, or use a [`Converter`](../../code/binding-viewmodels/advanced-binding-options.md):
 
+❌ Old:
+
 ```csharp
 // Initialize
-// Before
 label.SetBinding(nameof(Label.IsVisible), nameof(ShopViewModel.IsShownText));
-// After (YesNoToBoolConverter is your own IValueConverter)
+```
+
+✅ New:
+
+```csharp
+// Initialize (YesNoToBoolConverter is your own IValueConverter)
 label.SetBinding(nameof(Label.IsVisible), new Binding(nameof(ShopViewModel.IsShownText)) { Converter = new YesNoToBoolConverter() });
 ```
 
@@ -158,11 +188,17 @@ If you relied on that, remove the first binding.
 
 If you relied on the exception or on the indexed item staying unchanged, bind that property one way:
 
+❌ Old:
+
 ```csharp
 // Initialize
-// Before
 visual.SetBinding(nameof(visual.Text), "Names[0]");
-// After
+```
+
+✅ New:
+
+```csharp
+// Initialize
 visual.SetBinding(nameof(visual.Text), new Binding("Names[0]") { Mode = BindingMode.OneWay });
 ```
 

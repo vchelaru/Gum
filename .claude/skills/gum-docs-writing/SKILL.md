@@ -180,7 +180,7 @@ Each entry lists only what a user must do after upgrading. Leave out description
 
 An entry needs the old API to have shipped in the previous month's stable NuGet release. A package, runtime or platform that only had previews (check `https://api.nuget.org/v3-flatcontainer/<id>/index.json`) is new to stable readers this month, so it belongs in the release notes, not here.
 
-Each entry reads: what changed in one sentence, what to do, then the reason in one sentence, with no labels on those parts. "What to do" carries old/new code whenever the reader's code changes, including code they only delete (an empty "new" block is fine) and every bullet of a list of cases. The new code on the new release must give the same result as the old code gave on the old release, so the reader can swap one for the other. Pick the case most readers' code actually contains, not a contrived one that the new code only partly reproduces.
+Each entry reads: what changed in one sentence, what to do, then the reason in one sentence, with no labels on those parts. "What to do" carries old/new code whenever the reader's code changes, including code they only delete (an empty "new" block is fine) and every bullet of a list of cases. The new code on the new release must give the same result as the old code gave on the old release, so the reader can swap one for the other. Old/new code always uses the `❌ Old:` / `✅ New:` pair of fenced blocks, never `// Before` / `// After` comments in one block, so every entry on the page looks the same. Pick the case most readers' code actually contains, not a contrived one that the new code only partly reproduces.
 
 ## Prose Style: Clarity Beats Brevity
 
