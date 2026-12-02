@@ -1,0 +1,156 @@
+using Gum.ProjectServices.Editing;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Expressions;
+using Gum.Managers;
+using Gum.ProjectServices;
+using Gum.Wireframe;
+using GumRuntime;
+using RenderingLibrary;
+using RenderingLibrary.Graphics;
+using Shouldly;
+
+namespace Gum.Presentation.Tests;
+
+/// <summary>
+/// A ProgressBar or Slider authored from a shipped theme previews its Value in the tool the way the runtime
+/// control draws it (#8735): the ProgressBar's IndicatorInstance width and the Slider's ThumbInstance X are a
+/// percentage of the way from Minimum to Maximum.
+/// </summary>
+public class ThemeRangePreviewTests : BaseTestClass
+{
+    private readonly Func<string, ISystemManagers, IRenderable?>? _previousRenderableFunc;
+
+    public ThemeRangePreviewTests()
+    {
+        GumExpressionService.Initialize();
+        _previousRenderableFunc = ElementSaveExtensions.CustomCreateGraphicalComponentFunc;
+        ElementSaveExtensions.CustomCreateGraphicalComponentFunc = (name, _) =>
+            ObjectFinder.Self.GumProjectSave?.StandardElements.Any(standard => standard.Name == name) == true
+                ? new StateSelectionCanvasHarness.RecordingRenderable()
+                : null;
+    }
+
+    public override void Dispose()
+    {
+        ElementSaveExtensions.CustomCreateGraphicalComponentFunc = _previousRenderableFunc;
+        base.Dispose();
+    }
+
+    public static IEnumerable<object[]> Themes => new[]
+    {
+        new object[] { "FormsTemplate", "Controls/" },
+        new object[] { "FormsThemes/Bubblegum", "Bubblegum/" },
+        new object[] { "FormsThemes/DarkPro", "DarkPro/" },
+        new object[] { "FormsThemes/Meadow", "Meadow/" },
+        new object[] { "FormsThemes/Editor", "Editor/" },
+        new object[] { "FormsThemes/Retro95", "Retro95/" },
+        new object[] { "FormsThemes/ForestGlade", "ForestGlade/" },
+        new object[] { "FormsThemes/Hazard", "Hazard/" },
+        new object[] { "FormsThemes/Neon", "Neon/" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Wireframe_ThemeProgressBar_FillsToValue(string template, string prefix)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen(template, prefix + "ProgressBar", minimum: 20, maximum: 70, value: 45);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        GraphicalUiElement indicator = root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("IndicatorInstance")!;
+        indicator.WidthUnits.ShouldBe(DimensionUnitType.PercentageOfParent);
+        indicator.Width.ShouldBe(50);
+    }
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Wireframe_ThemeSlider_PlacesThumbAtValue(string template, string prefix)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen(template, prefix + "Slider", minimum: 20, maximum: 70, value: 45);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        GraphicalUiElement thumb = root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("ThumbInstance")!;
+        thumb.XUnits.ShouldBe(Gum.Converters.GeneralUnitType.Percentage);
+        thumb.X.ShouldBe(50);
+    }
+
+    /// <summary>
+    /// A project saved before the fill line existed holds Value but no materialized fill width: the canvas derives
+    /// it when it shows the screen, in Default and in another selected state, without an edit.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Wireframe_ProgressBarValueNotMaterialized_FillsOnShow(bool selectCategoryState)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsThemes/Neon", "Neon/ProgressBar", minimum: 0, maximum: 100, value: 88);
+        StateSave shown = state;
+        if (selectCategoryState)
+        {
+            StateSaveCategory category = new StateSaveCategory { Name = "Look" };
+            shown = new StateSave { Name = "Other", ParentContainer = screen };
+            shown.Variables.Add(new VariableSave { Type = "float", Name = "Range.X", Value = 5f, SetsValue = true });
+            category.States.Add(shown);
+            screen.Categories.Add(category);
+        }
+
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, shown);
+
+        state.Variables.ShouldNotContain(variable => variable.Name == "Range.IndicatorInstance.Width");
+        root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("IndicatorInstance")!.Width.ShouldBe(88);
+    }
+
+    [Fact]
+    public void Wireframe_ProgressBarWithMaximumNotAboveMinimum_DrawsNoFill()
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", "Controls/ProgressBar", minimum: 50, maximum: 50, value: 50);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("IndicatorInstance")!.Width.ShouldBe(0);
+    }
+
+    private static (ScreenSave, StateSave) CreateScreen(string template, string baseType, double minimum, double maximum, double value)
+    {
+        StandardElementsManager.Self.Initialize();
+        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(FindTemplatesDirectory(), template, "GumProject.gumx"));
+        result.Success.ShouldBeTrue(result.ErrorMessage);
+        GumProjectSave project = result.Project!;
+        ObjectFinder.Self.GumProjectSave = project;
+
+        ScreenSave screen = new ScreenSave { Name = "RangeScreen" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(state);
+        screen.Instances.Add(new InstanceSave { Name = "Range", BaseType = baseType, ParentContainer = screen });
+        state.Variables.Add(new VariableSave { Type = "double", Name = "Range.Minimum", Value = minimum, SetsValue = true });
+        state.Variables.Add(new VariableSave { Type = "double", Name = "Range.Maximum", Value = maximum, SetsValue = true });
+        state.Variables.Add(new VariableSave { Type = "double", Name = "Range.Value", Value = value, SetsValue = true });
+        project.Screens.Add(screen);
+        return (screen, state);
+    }
+
+    private static string FindTemplatesDirectory()
+    {
+        string current = AppContext.BaseDirectory;
+        for (int i = 0; i < 12; i++)
+        {
+            string candidate = Path.Combine(current, "Tools", "Gum.ProjectServices", "Templates");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+            string? parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) || parent == current)
+            {
+                break;
+            }
+            current = parent;
+        }
+        throw new InvalidOperationException("could not locate the templates directory from " + AppContext.BaseDirectory);
+    }
+}

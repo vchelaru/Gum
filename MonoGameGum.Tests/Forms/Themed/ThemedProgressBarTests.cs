@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
 using Shouldly;
@@ -49,5 +50,27 @@ public class ThemedProgressBarTests : FileThemeInputTestBase
         indicator.AbsoluteLeft.ShouldBe(track.AbsoluteLeft, 0.5f, Label(theme));
         indicator.AbsoluteHeight.ShouldBeGreaterThan(0, Label(theme));
         track.ClipsChildren.ShouldBeTrue(Label(theme));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllThemes))]
+    public void ProgressBar_ValueAuthoredOnScreen_SizesIndicatorWhenLoadedByName(string theme)
+    {
+        GumProjectSave project = LoadTheme(theme);
+        // The tool saves the fill width its preview derives from Value next to Value itself.
+        ProgressBar bar = Place<ProgressBar>(project, "ProgressBar", (screen, instance) =>
+        {
+            screen.DefaultState.Variables.Add(new VariableSave { Type = "double", Name = "Box.Value", Value = 88.0, SetsValue = true });
+            screen.DefaultState.Variables.Add(new VariableSave { Type = "float", Name = "Box.IndicatorInstance.Width", Value = 88f, SetsValue = true });
+        });
+
+        bar.Value.ShouldBe(88, Label(theme));
+        GraphicalUiElement track = bar.Visual.FindByName("TrackInstance")!;
+        GraphicalUiElement indicator = bar.Visual.FindByName("IndicatorInstance")!;
+        indicator.AbsoluteWidth.ShouldBe(track.AbsoluteWidth * 0.88f, 0.5f, Label(theme));
+
+        bar.Value = 10;
+        Driver.Step(2);
+        indicator.AbsoluteWidth.ShouldBe(track.AbsoluteWidth * 0.10f, 0.5f, Label(theme));
     }
 }
