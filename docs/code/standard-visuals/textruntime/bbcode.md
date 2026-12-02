@@ -184,15 +184,15 @@ text.AddToRoot();
 
 ## Text Effects
 
-Six built-in tags animate or recolor the letters they wrap, with no code. They use the names, parameters, and defaults of Godot 4's RichTextLabel effects. Parameters are written after the tag name and separated by spaces, such as `[Wave amp=50 freq=5]`. Every parameter is optional, and a parameter that is missing or not a valid number keeps its default. Tag and parameter names ignore case.
+Six built-in tags animate or recolor the letters they wrap, with no code. They use the names and parameters of Godot 4's RichTextLabel effects, with defaults sized to read on ordinary text. Parameters are written after the tag name and separated by spaces, such as `[Wave amp=50 freq=5]`. Every parameter is optional, and a parameter that is missing or not a valid number keeps its default. Tag and parameter names ignore case.
 
 <figure><img src="../../../.gitbook/assets/19_17 40 00.png" alt=""><figcaption><p>The six text effects</p></figcaption></figure>
 
 | Tag | Parameters (default) | What it does |
 | --- | --- | --- |
-| `Wave` | `amp` (20), `freq` (5) | Moves letters up and down in a wave. The offset is `amp / 10` pixels. |
-| `Shake` | `rate` (20), `level` (5) | Moves each letter in a random direction, `rate` times per second, up to `level / 10` pixels. |
-| `Tornado` | `radius` (10), `freq` (1) | Moves letters in circles of `radius` pixels. |
+| `Wave` | `amp` (40), `freq` (5) | Moves letters up and down in a wave. The offset is `amp / 10` pixels. |
+| `Shake` | `rate` (20), `level` (10) | Moves each letter in a random direction, `rate` times per second, up to `level / 10` pixels. |
+| `Tornado` | `radius` (4), `freq` (5) | Moves letters in circles of `radius` pixels. |
 | `Fade` | `start` (0), `length` (10) | Fades letters out over `length` letters, starting `start` letters into the tag. |
 | `Rainbow` | `freq` (1), `sat` (0.8), `val` (0.8), `speed` (1) | Colors letters by a hue that changes along the text and over time. |
 | `Pulse` | `color` (white at 25% alpha), `freq` (1), `ease` (-2) | Blends the letters toward their color multiplied by `color`, `freq` times per second. `color` takes the same values as the `Color` tag. |
