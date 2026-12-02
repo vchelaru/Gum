@@ -2,12 +2,12 @@ name: Re-run unacquired jobs
 
 # A hosted-runner outage can leave a job queued for about 15 minutes until GitHub cancels it with an
 # empty runner name ("The job was not acquired by Runner of type hosted"). That leaves a required check
-# red for no reason in the code (#6282). This workflow re-runs the failed jobs of such a run, up to 3 attempts in total. It
+# or a tool release red for no reason in the code (#6282). This workflow re-runs the failed jobs of such a run, up to 3 attempts in total. It
 # is not a general retry: a job that ran and failed, a run cancelled by hand or by a newer push, and the
 # third attempt are left alone (see the script). workflow_run only fires from the default branch.
 on:
   workflow_run:
-    workflows: ["Test Runtimes"]
+    workflows: ["Test Runtimes", "Release Tool"]
     types: [completed]
 
 permissions:
