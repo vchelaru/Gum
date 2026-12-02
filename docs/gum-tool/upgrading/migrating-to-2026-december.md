@@ -96,10 +96,35 @@ What to do depends on what your code relied on:
   label.ClearBindingContext();
   ```
 * **A screen clears its context while still visible:** clear it after hiding the screen, or set `FallbackValue`.
+
+  ```csharp
+  // Initialize
+  // Before
+  label.SetBinding(nameof(Label.Text), nameof(ShopViewModel.ItemName));
+  // After
+  label.SetBinding(nameof(Label.Text), new Binding(nameof(ShopViewModel.ItemName)) { FallbackValue = "" });
+  ```
 * **A panel bound to a property such as `SelectedItem` showed the parent's values while it was null:** bind its children to the parent's view model directly, or set `FallbackValue`.
-* **A hidden screen must keep up with its view model:** keep it in the root and set `Visible` to `false`.
+* **A hidden screen must keep up with its view model:** keep it in the root and hide it.
+
+  ```csharp
+  // Initialize
+  // Before
+  screen.RemoveFromRoot();
+  // After
+  screen.Visible = false;
+  ```
 * **A control with bound `Items` moves by removing and re-adding:** assign its `Parent` directly, or it loses its selection and scroll position.
-* **Code after `ClearBinding` expected null, `0` or `false`:** assign that value yourself. `ClearBinding` now restores the value from before binding.
+* **Code after `ClearBinding` expected null, `0` or `false`:** assign that value yourself, since `ClearBinding` now restores the value from before binding.
+
+  ```csharp
+  // Initialize
+  // Before
+  label.ClearBinding(nameof(Label.Text));
+  // After
+  label.ClearBinding(nameof(Label.Text));
+  label.Text = "";
+  ```
 
 Previously the property kept the last view model value, so a cleared screen showed stale data.
 
@@ -107,7 +132,17 @@ Previously the property kept the last view model value, so a cleared screen show
 
 A binding path the view model lacks, or a value that does not convert (such as `"yes"` bound to `Visible`), now sets `FallbackValue` or the property's default and logs one `[Gum]` warning.
 
-Fix the path, convert the value in the view model, or use a `Converter`. Clamp values bound to a `byte` property such as alpha, since an out-of-range number now sets `0`. A `decimal` bound to an `int` now rounds instead of truncating.
+Fix the path, convert the value in the view model, or use a [`Converter`](../../code/binding-viewmodels/advanced-binding-options.md):
+
+```csharp
+// Initialize
+// Before
+label.SetBinding(nameof(Label.IsVisible), nameof(ShopViewModel.IsShownText));
+// After (YesNoToBoolConverter is your own IValueConverter)
+label.SetBinding(nameof(Label.IsVisible), new Binding(nameof(ShopViewModel.IsShownText)) { Converter = new YesNoToBoolConverter() });
+```
+
+Clamp values bound to a `byte` property such as alpha, since an out-of-range number now sets `0`. A `decimal` bound to an `int` now rounds instead of truncating.
 
 Previously a missing member kept the old value and a bad conversion threw.
 
@@ -121,7 +156,15 @@ If you relied on that, remove the first binding.
 
 `PushValueToViewModel` in a derived visual now skips read-only properties and fields with a warning instead of throwing, writes the item for an indexed path such as `Names[0]`, and writes nothing for a `OneWay` binding.
 
-If you relied on the exception or on the indexed item staying unchanged, bind that property with `Mode = BindingMode.OneWay`.
+If you relied on the exception or on the indexed item staying unchanged, bind that property one way:
+
+```csharp
+// Initialize
+// Before
+visual.SetBinding(nameof(visual.Text), "Names[0]");
+// After
+visual.SetBinding(nameof(visual.Text), new Binding("Names[0]") { Mode = BindingMode.OneWay });
+```
 
 ### Forms Controls Read ViewModel Fields
 
@@ -145,7 +188,7 @@ Remove code that subscribes to the new view model's event by hand, or the method
 
 Gum now draws each element with `Normal` blending unless its `Blend` says otherwise, and `Draw()` leaves Raylib in `Normal` blending.
 
-Set `Blend` on the Gum elements instead of wrapping Gum drawing in your own blend mode, and call `BeginBlendMode` again after `Draw()` for your own drawing.
+If your own drawing after `Draw()` relies on a blend mode you set earlier, set it again after `Draw()`:
 
 ❌ Old:
 
@@ -153,18 +196,21 @@ Set `Blend` on the Gum elements instead of wrapping Gum drawing in your own blen
 // Draw
 Raylib.BeginBlendMode(BlendMode.Additive);
 GumUI.Draw();
+DrawParticles();
 Raylib.EndBlendMode();
 ```
 
 ✅ New:
 
 ```csharp
-// Initialize
-sprite.Blend = Blend.Additive;
-
 // Draw
 GumUI.Draw();
+Raylib.BeginBlendMode(BlendMode.Additive);
+DrawParticles();
+Raylib.EndBlendMode();
 ```
+
+If you wrapped Gum in a blend mode on purpose, set `Blend` on the Gum elements instead, such as `sprite.Blend = Blend.Additive`.
 
 Gum now looks the same whatever blend mode your game left set.
 
@@ -172,7 +218,25 @@ Gum now looks the same whatever blend mode your game left set.
 
 `AdditiveColorOverlayShader` and `ColorTextureAlphaShader` are now one class, `ColorOperationShader`. `Renderer.AdditiveColorOverlayShader` and `BatchDrawCallCounter.BeginBlendModeAddColorPreserveDestinationAlpha` are removed.
 
-Delete any code that binds these shaders around a draw, since Gum binds them itself. `Renderer.ColorTextureAlphaShader` keeps its name and is now a `ColorOperationShader`.
+Delete any code that binds these shaders around a draw, since Gum binds them itself:
+
+❌ Old:
+
+```csharp
+// Draw
+counter.BeginShaderMode(Renderer.Self.AdditiveColorOverlayShader.Shader);
+counter.BeginBlendModeAddColorPreserveDestinationAlpha();
+// ... draw
+```
+
+✅ New:
+
+```csharp
+// Draw
+// ... draw
+```
+
+`Renderer.ColorTextureAlphaShader` keeps its name and is now a `ColorOperationShader`.
 
 ## Silk.NET
 
@@ -204,70 +268,6 @@ Delete your `GRGlInterface`, `GRContext`, `GRBackendRenderTarget` and `SKSurface
 
 See [Silk.NET setup](../../code/getting-started/setup/adding-initializing-gum/silk.net.md).
 
-## KNI with Skia
-
-### Initialize and Draw Take No Canvas
-
-`GumService.Default.Initialize(this)` and `Draw()` take no canvas. Gum owns the Skia render target, resizes it with the back buffer, and draws it onto the back buffer in `Draw()`.
-
-❌ Old:
-
-```csharp
-// Initialize
-base.Initialize();
-GumService.Default.Initialize(this);
-// ... in Draw: create or resize a SkiaRenderTarget2D, then
-_canvas.Begin();
-GumService.Default.HandleResize(width, height); // only after a resize
-GumService.Default.Draw(_canvas.Canvas);
-_canvas.End();
-```
-
-✅ New:
-
-```csharp
-// Initialize
-GumUI.Initialize(this);
-base.Initialize();
-
-// Draw
-GraphicsDevice.Clear(Color.CornflowerBlue);
-GumUI.Draw();
-```
-
-Delete your `SkiaRenderTarget2D`, `SkiaRenderer.Initialize` call and resize code. If you draw with `GumBatch`, call `Begin` and `End` before or after `GumUI.Draw()`, never around it.
-
-See [KNI with Skia setup](../../code/getting-started/setup/adding-initializing-gum/kni-skia.md).
-
-## BRUTAL
-
-### Package and Initialize
-
-The preview package `Gum.Brutal` is replaced by `Gum.Brutal.OGL` (OpenGL) and `Gum.Brutal.Vulkan`, and Gum now owns the Skia context and render target.
-
-Reference one of the new packages and pass the window to `Initialize`:
-
-❌ Old:
-
-```csharp
-GumService.Default.Initialize(window, 800, 450, "Content/GumProject/GumProject.gumj");
-// ... each frame: your own SkiaRenderTarget2D, then
-GumService.Default.Draw(target.Canvas);
-```
-
-✅ New (OpenGL):
-
-```csharp
-GumUI.Initialize(window, "Content/GumProject/GumProject.gumj");
-// ... each frame:
-GumUI.Draw();
-window.SwapBuffers();
-```
-
-Delete your Skia context and render target, and clear the framebuffer before `Draw()`. The Vulkan `Initialize` arguments are on the setup page.
-
-See [BRUTAL setup](../../code/getting-started/setup/adding-initializing-gum/brutal.md).
-
 ## Stride
 
 ### Direct3D Needs net10.0-windows7.0
@@ -290,7 +290,7 @@ These three calls are now extension methods in the `Gum` namespace. Add `using G
 
 ### Theme Packages Renamed to `.Skia`
 
-The `Gum.Themes.<Name>.SilkNet` and `Gum.Themes.<Name>.KniSkia` packages are now one `Gum.Themes.<Name>.Skia` package per theme. Replace the old reference, for example `Gum.Themes.DarkPro.Skia` in place of `Gum.Themes.DarkPro.SilkNet`.
+The `Gum.Themes.<Name>.SilkNet` packages are now `Gum.Themes.<Name>.Skia`. Replace the old reference, for example `Gum.Themes.DarkPro.Skia` in place of `Gum.Themes.DarkPro.SilkNet`.
 
 See [Themes](../../code/styling/themes/README.md).
 
@@ -324,7 +324,7 @@ Edit a copy and assign the copy to `Texture`. See [Editing a Loaded Texture on S
 
 ### KNI 4.3 Is Required
 
-`Gum.KNI`, `Gum.KniSkia` and `Gum.Shapes.KNI` now need KNI `4.3.9001`.
+`Gum.KNI` and `Gum.Shapes.KNI` now need KNI `4.3.9001`.
 
 Update every `nkast.Xna.Framework*` and `nkast.Kni.Platform.*` reference from `4.2.9001` to `4.3.9001`, then follow [KNI's 4.2 to 4.3 migration guide](https://github.com/kniEngine/kni/blob/main/Documentation/articles/migrate_4_2.md).
 

@@ -178,6 +178,8 @@ A `docs/gum-tool/upgrading/migrating-to-<year>-<month>.md` page needs **What Cha
 
 Each entry lists only what a user must do after upgrading. Leave out descriptions of internal or generated-code changes that need no action, and leave out additions: new members, new APIs and new options are release-notes material, never a migration entry. Before keeping a section, ask what the reader would do differently; if nothing, delete it.
 
+An entry needs the old API to have shipped in the previous month's stable NuGet release. A package that only had previews (check `https://api.nuget.org/v3-flatcontainer/<id>/index.json`) is new this month and gets no entry. Each entry is what changed in a sentence, then what to do with old/new code wherever code changes (deleted code included), then the reason in a sentence.
+
 ## Prose Style: Clarity Beats Brevity
 
 Cut length that adds *reading*, never length that adds *understanding*. Density and clarity are separate axes, and a longer sentence that lands the first time beats a compressed one the reader has to decode. Trimming a page is not the same as making it clearer, and a reader who has to re-read a sentence has not been saved anything.
