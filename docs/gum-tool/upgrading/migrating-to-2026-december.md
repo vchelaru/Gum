@@ -84,9 +84,9 @@ Visuals (`GraphicalUiElement` and every `*Runtime`) now bind through the same en
 
 A bound property (or bound `Items` collection) now shows its `FallbackValue`, or the value it held before binding, whenever its element has no `BindingContext`. This happens when `BindingContext` is set to null, the element leaves the parent it inherited from, a bound `BindingContext` resolves to null, or a screen is removed from the root.
 
-What to do depends on what your code relied on:
+What to do depends on what your code relied on.
 
-* **Setting `BindingContext` to null to follow the parent again:** call `ClearBindingContext()`.
+* **If you set `BindingContext` to null so the element follows its parent again,** call `ClearBindingContext()`.
 
   ❌ Old:
 
@@ -101,7 +101,7 @@ What to do depends on what your code relied on:
   // Initialize
   label.ClearBindingContext();
   ```
-* **A screen clears its context while still visible:** clear it after hiding the screen, or set `FallbackValue`.
+* **If a screen clears its context while still visible,** clear it after hiding the screen, or set `FallbackValue`.
 
   ❌ Old:
 
@@ -116,8 +116,8 @@ What to do depends on what your code relied on:
   // Initialize
   label.SetBinding(nameof(Label.Text), new Binding(nameof(ShopViewModel.ItemName)) { FallbackValue = "" });
   ```
-* **A panel bound to a property such as `SelectedItem` showed the parent's values while it was null:** bind its children to the parent's view model directly, or set `FallbackValue`.
-* **A hidden screen must keep up with its view model:** keep it in the root and hide it.
+* **If a panel bound to a property such as `SelectedItem` showed the parent's values while it was null,** bind its children to the parent's view model directly, or set `FallbackValue`.
+* **If a hidden screen must keep up with its view model,** keep it in the root and hide it.
 
   ❌ Old:
 
@@ -132,8 +132,8 @@ What to do depends on what your code relied on:
   // Initialize
   screen.Visible = false;
   ```
-* **A control with bound `Items` moves by removing and re-adding:** assign its `Parent` directly, or it loses its selection and scroll position.
-* **Code after `ClearBinding` expected null, `0` or `false`:** assign that value yourself, since `ClearBinding` now restores the value from before binding.
+* **If you move a control with bound `Items` by removing and re-adding it,** assign its `Parent` directly, or it loses its selection and scroll position.
+* **If your code after `ClearBinding` expected null, `0` or `false`,** assign that value yourself, since `ClearBinding` now restores the value from before binding.
 
   ❌ Old:
 
