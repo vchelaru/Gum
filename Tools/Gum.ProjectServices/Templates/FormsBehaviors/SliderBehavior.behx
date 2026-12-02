@@ -29,6 +29,7 @@
   <FormsProperty Type="bool" Name="IsSnapToTickEnabled">
     <Value xsi:type="xsd:boolean">false</Value>
   </FormsProperty>
+  <ToolOnlyVariableReference>ThumbInstance.X = Maximum &gt; Minimum ? (Value - Minimum) / (Maximum - Minimum) * 100 : 0</ToolOnlyVariableReference>
   <Category>
     <Name>SliderCategory</Name>
     <State>

@@ -331,6 +331,8 @@
     </ElementBehaviorReference>
   </Behaviors>
   <VariablesHiddenFromInstances>
+    <string>ThumbInstance.X</string>
+    <string>SliderPercent</string>
     <string>SliderCategoryState</string>
     <string>ContainedType</string>
     <string>ChildrenLayout</string>

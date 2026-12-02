@@ -377,6 +377,8 @@ public partial class WireframeObjectManager : IWireframeObjectManager
                 rootGue.ApplyState(categoryState);
             }
             rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));
+            // The saved data may lack what an instance's Forms values derive (a project saved before its behavior had the line, #8735).
+            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected));
             return;
         }
 
@@ -388,8 +390,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         // An instance's Forms values win over visual state values: a state of this element that sets an
         // instance's category state (or the Forms property it derives from) must not beat them (#6860).
         // Viewed on its own, the clicked state wins, which is why only instances are reasserted.
-        HashSet<string> setBySelected = SelectedStateReferenceMerger.GetVariablesSetBy(selected);
-        rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceValuesToReassert(elementSave, selected, setBySelected));
+        rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected));
     }
 
 
