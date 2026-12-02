@@ -999,9 +999,9 @@ public partial class GumService : IGumService
 
     #region Update
 
-    // Scratch list reused by the platform Update(GameTime, GraphicalUiElement) overloads so a single
-    // root can be forwarded to the IEnumerable overload without allocating each frame.
-    List<GraphicalUiElement> roots = new List<GraphicalUiElement>();
+    // The reused list the platform Update(GameTime, GraphicalUiElement) overloads forward through
+    // (SingleRootUpdate).
+    readonly List<GraphicalUiElement> _singleRootScratch = new List<GraphicalUiElement>();
 
     // Reused copy of non-list roots taken by AnimateRoots, so handlers can change the caller's
     // collection mid-frame without allocating a new snapshot each frame (#5836).

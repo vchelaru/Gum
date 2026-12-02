@@ -5,6 +5,8 @@ using Moq;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using Shouldly;
+using System;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace SkiaHostTests;
@@ -114,6 +116,31 @@ public abstract class MultiRootUpdateTestsBase : IDisposable
         {
             Service.Root.Children.Clear();
         }
+    }
+
+    [Fact]
+    public void UpdateWithSingleRoot_DoesNotKeepTheRootAlive()
+    {
+        FormsUtilities.SetCursor(new Mock<ICursor>().Object);
+
+        WeakReference rootReference = UpdateWithSingleRootThenDropIt();
+        // A later frame over other roots replaces FormsUtilities.LastEventRoots, the only other holder.
+        Service.Update(2.0, Array.Empty<GraphicalUiElement>());
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        rootReference.IsAlive.ShouldBeFalse();
+    }
+
+    // Not inlined, so no local in the test method keeps the root reachable.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference UpdateWithSingleRootThenDropIt()
+    {
+        InteractiveGue root = new InteractiveGue(new InvisibleRenderable());
+        Service.Update(1.0, (GraphicalUiElement)root);
+        return new WeakReference(root);
     }
 
     [Fact]
