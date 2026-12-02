@@ -67,7 +67,7 @@ Memory cost scales with two things:
 * **Atlas page dimensions** — usually a power-of-two square.
 * **Number of pages** — a charset that doesn't fit on one page spills onto additional pages.
 
-Small charsets tend to fit on a single page. Large charsets such as CJK can need multiple pages per `(font, size, style)` combination. If your game uses several font sizes for a large charset, the total memory footprint adds up quickly — count `(sizes × styles × pages)` and budget for it.
+Small charsets tend to fit on a single page. Each `(font, size, style)` combination rasterizes its own copy of every glyph it uses, so a large charset such as CJK used at several sizes adds up quickly: budget for `sizes × styles` copies of the charset.
 
 For a game with many text sizes and styles, consider whether you actually need all of them. A handful of distinct sizes (small/medium/large) often looks better than a long ladder of subtly different sizes and uses a fraction of the memory.
 

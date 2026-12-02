@@ -478,7 +478,7 @@ text.Text = "Outlined in red";
 text.AddToRoot();
 ```
 
-The helper that wraps a `BmFontResult` into a `BitmapFont` is the same pattern `KernSmithFontCreator.TryCreateFont` uses internally — one `Texture2D` per atlas page, then the `BitmapFont(Texture2D[], string)` constructor:
+The helper wraps a `BmFontResult` into a `BitmapFont`: one `Texture2D` per atlas page, then the `BitmapFont(Texture2D[], string)` constructor:
 
 ```csharp
 // Class scope
