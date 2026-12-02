@@ -55,7 +55,8 @@ runs:
       env:
         LIBGL_ALWAYS_SOFTWARE: '1'
         GALLIUM_DRIVER: llvmpipe
-      run: bash .github/scripts/smoke-test-package.sh "${{ inputs.rid }}" "${{ inputs.dist }}" "${{ inputs.sample }}" smoke-out
+      # Cleared first so a second package smoke-tested in the same job uploads only its own output.
+      run: rm -rf smoke-out && bash .github/scripts/smoke-test-package.sh "${{ inputs.rid }}" "${{ inputs.dist }}" "${{ inputs.sample }}" smoke-out
 
     - name: Upload screenshot and logs
       if: always()
