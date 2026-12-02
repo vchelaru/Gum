@@ -508,6 +508,57 @@ public class BbCodeTextEffectTests : BaseTestClass
 
     #endregion
 
+    #region IsAnimating
+
+    [Theory]
+    [InlineData("[Wave]ab[/Wave]")]
+    [InlineData("a[shake rate=5]b[/shake]")]
+    [InlineData("[Tornado]a[/Tornado]")]
+    [InlineData("[Fade]a[/Fade]")]
+    [InlineData("[Rainbow]a[/Rainbow]")]
+    [InlineData("[Pulse]a[/Pulse]")]
+    public void IsAnimating_IsTrue_WhileAnEffectTagIsShown(string markup)
+    {
+        IsAnimating(CreateText(markup)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("[Color=Red]a[/Color] [IsBold=true]b[/IsBold]")]
+    [InlineData("[Custom=NotRegistered8730]a[/Custom]")]
+    public void IsAnimating_IsFalse_WithoutATimeDrivenEffect(string markup)
+    {
+        IsAnimating(CreateText(markup)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsAnimating_IsTrue_ForARegisteredCustomFunction()
+    {
+        Text.Customizations["Registered8730"] = (index, block) => new LetterCustomization();
+        try
+        {
+            IsAnimating(CreateText("[Custom=Registered8730]a[/Custom]")).ShouldBeTrue();
+        }
+        finally
+        {
+            Text.Customizations.Remove("Registered8730");
+        }
+
+        Text.ContextCustomizations["Context8730"] = (index, block, context) => context;
+        try
+        {
+            IsAnimating(CreateText("[Custom=Context8730]a[/Custom]")).ShouldBeTrue();
+        }
+        finally
+        {
+            Text.ContextCustomizations.Remove("Context8730");
+        }
+    }
+
+    static bool IsAnimating(Text text) => text is IAnimatingRenderable { IsAnimating: true };
+
+    #endregion
+
     static float[] DrawnLefts(Text text)
     {
         SpriteRenderer spriteRenderer = new() { CurrentZoom = 1 };
