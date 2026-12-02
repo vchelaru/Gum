@@ -515,6 +515,77 @@ public class AvailableParentsTypeConverterTests : BaseTestClass
     }
 
     [Fact]
+    public void GetStandardValues_ShouldListContainerOnce_WhenDefaultChildContainerIsAlsoSlot()
+    {
+        // Mirrors Neon/TabControl: DefaultChildContainer names InnerPanelInstance, which is also a slot.
+        var parentElement = new ScreenSave { Name = "TestScreen" };
+        parentElement.States.Add(new StateSave());
+        parentElement.DefaultState!.ParentContainer = parentElement;
+
+        var tabControl = new ComponentSave { Name = "TabControl" };
+        tabControl.States.Add(new StateSave());
+        tabControl.DefaultState!.ParentContainer = tabControl;
+        tabControl.DefaultState.SetValue("DefaultChildContainer", "InnerPanelInstance");
+        tabControl.Instances.Add(new InstanceSave { Name = "InnerPanelInstance", BaseType = "Container", IsSlot = true });
+        tabControl.Instances.Add(new InstanceSave { Name = "ContentPanelInstance", BaseType = "Container", IsSlot = true });
+
+        parentElement.Instances.Add(new InstanceSave { Name = "TabControlInstance", BaseType = "TabControl" });
+
+        _selectedStateMock.Setup(x => x.SelectedElement).Returns(parentElement);
+        _selectedStateMock.Setup(x => x.SelectedInstance).Returns((InstanceSave?)null);
+
+        var project = new GumProjectSave();
+        project.Components.Add(tabControl);
+        ObjectFinder.Self.GumProjectSave = project;
+
+        CreateConverter();
+
+        var result = _converter.GetStandardValues(null).Cast<string>().ToList();
+
+        result.ShouldBe(new[]
+        {
+            "<NONE>",
+            "TabControlInstance",
+            "TabControlInstance.InnerPanelInstance",
+            "TabControlInstance.ContentPanelInstance"
+        });
+    }
+
+    [Fact]
+    public void GetStandardValues_ShouldListSlotOnce_WhenDerivedRedeclaresBaseSlot()
+    {
+        var parentElement = new ComponentSave();
+        parentElement.States.Add(new StateSave());
+        parentElement.DefaultState!.ParentContainer = parentElement;
+
+        var baseComponent = new ComponentSave { Name = "BaseComponent" };
+        baseComponent.States.Add(new StateSave());
+        baseComponent.DefaultState!.ParentContainer = baseComponent;
+        baseComponent.Instances.Add(new InstanceSave { Name = "SharedSlot", BaseType = "Container", IsSlot = true });
+
+        var derivedComponent = new ComponentSave { Name = "DerivedComponent", BaseType = "BaseComponent" };
+        derivedComponent.States.Add(new StateSave());
+        derivedComponent.DefaultState!.ParentContainer = derivedComponent;
+        derivedComponent.Instances.Add(new InstanceSave { Name = "SharedSlot", BaseType = "Container", IsSlot = true });
+
+        parentElement.Instances.Add(new InstanceSave { Name = "MyChild", BaseType = "DerivedComponent" });
+
+        _selectedStateMock.Setup(x => x.SelectedElement).Returns(parentElement);
+        _selectedStateMock.Setup(x => x.SelectedInstance).Returns((InstanceSave?)null);
+
+        var project = new GumProjectSave();
+        project.Components.Add(baseComponent);
+        project.Components.Add(derivedComponent);
+        ObjectFinder.Self.GumProjectSave = project;
+
+        CreateConverter();
+
+        var result = _converter.GetStandardValues(null).Cast<string>().ToList();
+
+        result.ShouldBe(new[] { "<NONE>", "MyChild", "MyChild.SharedSlot" });
+    }
+
+    [Fact]
     public void GetStandardValues_ShouldHandleMultipleInstances_WithMixedConfigurations()
     {
         var parentElement = new ComponentSave();

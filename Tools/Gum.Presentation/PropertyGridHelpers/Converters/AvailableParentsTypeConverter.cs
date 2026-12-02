@@ -74,7 +74,12 @@ public class AvailableParentsTypeConverter : TypeConverter
                     var defaultChildVariable =
                         instanceComponent.DefaultState.Variables.Find(item => item.Name == "DefaultChildContainer");
 
-                    if(defaultChildVariable?.Value is string asString && asString != string.Empty)
+                    // A name inside the component addresses one instance, so list each once even when
+                    // it is both the DefaultChildContainer and a slot, or is redeclared by a derived component.
+                    var childNames = new HashSet<string>();
+
+                    if(defaultChildVariable?.Value is string asString && asString != string.Empty
+                        && childNames.Add(asString))
                     {
                         values.Add(instance.Name + "." + asString);
                     }
@@ -83,7 +88,10 @@ public class AvailableParentsTypeConverter : TypeConverter
                     var allSlots = GetAllSlotInstancesRecursively(instanceComponent);
                     foreach (var slotInstance in allSlots)
                     {
-                        values.Add(instance.Name + "." + slotInstance.Name);
+                        if (childNames.Add(slotInstance.Name))
+                        {
+                            values.Add(instance.Name + "." + slotInstance.Name);
+                        }
                     }
                 }
             }
