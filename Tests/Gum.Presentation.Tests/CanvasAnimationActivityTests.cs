@@ -59,6 +59,37 @@ public class CanvasAnimationActivityTests
     }
 
     [Fact]
+    public void IsAnimating_IsTrue_OnlyForATextShowingAnEffect()
+    {
+        Text text = new Text(null, "ab");
+        GraphicalUiElement gue = new GraphicalUiElement(text);
+
+        CanvasAnimationActivity.IsAnimating(gue).ShouldBeFalse("plain text never changes on its own");
+
+        text.InlineVariables.Add(new InlineVariable { VariableName = "Color", StartIndex = 0, CharacterCount = 1, Value = System.Drawing.Color.Red });
+        CanvasAnimationActivity.IsAnimating(gue).ShouldBeFalse("a color tag never changes on its own");
+
+        // Built-in effects ([Wave], ...) ride this same per-letter call; their parse path is pinned in
+        // BbCodeTextEffectTests.
+        text.InlineVariables.Add(new InlineVariable
+        {
+            VariableName = "Custom",
+            StartIndex = 1,
+            CharacterCount = 1,
+            Value = new ParameterizedLetterCustomizationCall { FunctionName = "Wobble8730", CharacterIndex = 1, TextBlock = "b" }
+        });
+        Text.Customizations["Wobble8730"] = (index, block) => new LetterCustomization();
+        try
+        {
+            CanvasAnimationActivity.IsAnimating(gue).ShouldBeTrue();
+        }
+        finally
+        {
+            Text.Customizations.Remove("Wobble8730");
+        }
+    }
+
+    [Fact]
     public void IsAnimating_FollowsAnyAnimatingRenderable()
     {
         AnimatingRenderable renderable = new AnimatingRenderable { IsAnimating = true };

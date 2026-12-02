@@ -94,7 +94,8 @@ public class ParameterizedLetterCustomizationCall
 
 #endregion
 
-public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable
+public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
+    IAnimatingRenderable
 {
     #region Fields
 
@@ -951,6 +952,26 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     bool IRenderableIpso.IsRenderTarget => false;
+
+    /// <summary>
+    /// True while a letter shows a built-in effect (<c>[Wave]</c>, ...) or a registered <c>[Custom]</c> function,
+    /// both of which are evaluated against time on every draw.
+    /// </summary>
+    bool IAnimatingRenderable.IsAnimating
+    {
+        get
+        {
+            for (int i = 0; i < InlineVariables.Count; i++)
+            {
+                if (InlineVariables[i].Value is ParameterizedLetterCustomizationCall call
+                    && (call.BuiltInEffect != null || call.Function != null || call.ContextFunction != null))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
 
     /// <summary>
     /// Customization functions, where the key is the name of the custom function in bbcode, and the Func returns
