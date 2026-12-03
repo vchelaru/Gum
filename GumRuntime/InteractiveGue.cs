@@ -34,6 +34,13 @@ using System.Diagnostics;
 namespace Gum.Wireframe;
 
 #region Event types
+/// <summary>
+/// Event args that a handler can mark <see cref="Handled"/> to stop the event from reaching other elements.
+/// </summary>
+/// <remarks>
+/// Gum reuses these args for later events, so they are valid only while the handler runs. Copy any value
+/// you need to keep, rather than storing the args or reading them after an await.
+/// </remarks>
 public class RoutedEventArgs : EventArgs
 {
     public bool Handled { get; set; }
@@ -83,6 +90,13 @@ internal static class InputEventArgsPool
     }
 }
 
+/// <summary>
+/// Event args for a cursor, keyboard or gamepad event, naming the device that raised it.
+/// </summary>
+/// <remarks>
+/// Gum reuses these args for later events, so they are valid only while the handler runs.
+/// <see cref="InputDevice"/> is null once the handler returns. Copy any value you need to keep.
+/// </remarks>
 public class InputEventArgs : RoutedEventArgs
 {
     /// <summary>

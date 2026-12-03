@@ -175,6 +175,7 @@
   * [Upgrading File (GUMJ/GUMX) Version](gum-tool/upgrading/upgrading-file-gumx-version.md)
   * [Syntax Versions](gum-tool/upgrading/syntax-versions.md)
     * [Syntax Version 1](gum-tool/upgrading/syntax-version-1.md)
+  * [Migrating to 2027 January](gum-tool/upgrading/migrating-to-2027-january.md)
   * [Migrating to 2026 December](gum-tool/upgrading/migrating-to-2026-december.md)
   * [Migrating to 2026 November](gum-tool/upgrading/migrating-to-2026-november.md)
   * [Migrating to 2026 October](gum-tool/upgrading/migrating-to-2026-october.md)

@@ -24,4 +24,6 @@ The table lists the bytes `GumUI.Update` allocates while the cursor or keyboard 
 
 A `TextBox` edit makes a new string because `Text` is a string. The event arguments and notifications around the edit allocate nothing.
 
+Gum reuses the event arguments passed to cursor events such as `Click`, so they are valid only while the handler runs. Copy any value you need, such as `InputDevice`, instead of storing the arguments.
+
 Data binding costs nothing when unused. A bound property allocates only when its value changes.

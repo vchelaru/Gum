@@ -343,6 +343,22 @@ public class InputUpdateAllocationTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_ClickHandler_ReceivesArgsNamingTheCursor()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        object? deviceInHandler = null;
+        button.Click += (_, args) => deviceInHandler = ((InputEventArgs)args).InputDevice;
+
+        PlaceCursor(button.Visual, leftDown: true);
+        Frame();
+        PlaceCursor(button.Visual, leftDown: false);
+        Frame();
+
+        deviceInHandler.ShouldBe(_cursor);
+    }
+
+    [Fact]
     public void Update_PressingAndReleasingButton_AllocatesNothing()
     {
         Button button = new Button();
