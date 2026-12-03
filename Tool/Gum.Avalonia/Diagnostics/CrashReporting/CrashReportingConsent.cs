@@ -31,6 +31,7 @@ public class CrashReportingConsent : ICrashReportingConsent
 
     private readonly IWritableOptions<CrashReportingSettings> _settings;
     private readonly IDialogService _dialogService;
+    private MenuItemModel? _menuItem;
 
     /// <summary>Creates the consent over the saved setting.</summary>
     public CrashReportingConsent(IWritableOptions<CrashReportingSettings> settings, IDialogService dialogService)
@@ -65,16 +66,23 @@ public class CrashReportingConsent : ICrashReportingConsent
     }
 
     /// <inheritdoc/>
-    public void SetSendingAllowed(bool isAllowed) =>
+    public void SetSendingAllowed(bool isAllowed)
+    {
         _settings.Update(settings => settings.SendCrashReports = isAllowed);
+        // Every change goes through here, the startup prompt's answer included, so the check never goes stale.
+        if (_menuItem != null)
+        {
+            _menuItem.IsChecked = isAllowed;
+        }
+    }
 
     /// <inheritdoc/>
     public void AddHelpMenuItem(MenuModel menu)
     {
-        MenuItemModel? item = null;
-        item = menu.AddMenuItem(new[] { "Help", MenuHeader }, () => SetSendingAllowed(item!.IsChecked));
+        MenuItemModel item = menu.AddMenuItem(new[] { "Help", MenuHeader }, () => SetSendingAllowed(_menuItem!.IsChecked));
         item.IsCheckable = true;
         item.IsChecked = IsSendingAllowed;
         item.ToolTip = "Send a report to the Gum developers when Gum hits an error";
+        _menuItem = item;
     }
 }

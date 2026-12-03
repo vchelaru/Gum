@@ -99,4 +99,25 @@ public class CrashReportingConsentTests
         item.Invoke();
         _settings.CurrentValue.SendCrashReports.ShouldBe(true);
     }
+
+    [Theory]
+    [InlineData(MessageDialogResult.Affirmative, true)]
+    [InlineData(MessageDialogResult.Negative, false)]
+    public void HelpMenuItem_AddedBeforeTheStartupPrompt_FollowsTheAnswer_AndOneClickFlipsIt(MessageDialogResult answer, bool answered)
+    {
+        // The head adds the item before it asks, so the item starts out with no saved choice.
+        AnswerPromptWith(answer);
+        MenuModel menu = new MenuModel();
+        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        CrashReportingConsent consent = Create();
+        consent.AddHelpMenuItem(menu);
+        MenuItemModel item = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+
+        consent.PromptIfUnset(isUnattended: false);
+
+        item.IsChecked.ShouldBe(answered);
+        item.Invoke();
+        _settings.CurrentValue.SendCrashReports.ShouldBe(!answered);
+        item.IsChecked.ShouldBe(!answered);
+    }
 }
