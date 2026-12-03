@@ -115,6 +115,27 @@ public class ThemeRangePreviewTests : BaseTestClass
         root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName("IndicatorInstance")!.Width.ShouldBe(0);
     }
 
+    /// <summary>
+    /// The runtime clamps Value to Minimum..Maximum (RangeBase.Value), so a Value outside the range previews a
+    /// full or empty bar, never one past the track (#8743).
+    /// </summary>
+    [Theory]
+    [InlineData("Controls/ProgressBar", "IndicatorInstance", 150, 100)]
+    [InlineData("Controls/ProgressBar", "IndicatorInstance", -30, 0)]
+    [InlineData("Controls/Slider", "ThumbInstance", 150, 100)]
+    [InlineData("Controls/Slider", "ThumbInstance", -30, 0)]
+    public void Wireframe_ValueOutsideRange_PreviewsClamped(string baseType, string drivenInstance, double value, float expectedPercent)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", baseType, minimum: 0, maximum: 100, value: value);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        GraphicalUiElement driven = root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName(drivenInstance)!;
+        float actual = drivenInstance == "IndicatorInstance" ? driven.Width : driven.X;
+        actual.ShouldBe(expectedPercent);
+    }
+
     private static (ScreenSave, StateSave) CreateScreen(string template, string baseType, double minimum, double maximum, double value)
     {
         StandardElementsManager.Self.Initialize();
