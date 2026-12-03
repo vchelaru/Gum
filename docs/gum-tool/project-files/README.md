@@ -232,7 +232,7 @@ A variable that selects a state, such as `Switch.ModeState`, must name a state t
 
 ## Variable of an Instance That Does Not Exist (GUM0027)
 
-A variable such as `Ghost.Text` sets a property on the instance `Ghost`, so the element, or one of its base elements, must contain an instance with that name. When the file holds such a variable for an instance that does not exist, the value is ignored. `gumcli check` reports **GUM0027** as a warning and does not block code generation. The Gum tool can leave these variables behind, for example after an instance is deleted, and does not show them, so its Errors tab does not list GUM0027. If you edit the file by hand, delete the variable or add the instance.
+A variable such as `Ghost.Text` sets a property on the instance `Ghost`, so the element, or one of its base elements, must contain an instance with that name. When the file holds such a variable for an instance that does not exist, the value is ignored. `gumcli check` reports **GUM0027** as a warning and does not block code generation. The Gum tool can leave these variables behind, for example after an instance is deleted, and does not show them, so its Errors tab does not list GUM0027. The same applies to a variable on a child of an instance, such as `Bar.FillArea.Visible`, when the type of `Bar` has no instance `FillArea`. If you edit the file by hand, delete the variable or add the instance.
 
 ## Variable With an Unknown Type (GUM0028)
 
@@ -252,7 +252,7 @@ A behavior can require a variable with a given name and type, such as a `bool` n
 
 ## Parent That Does Not Exist (GUM0034)
 
-An instance's `Parent` names another instance in the same element. When no instance has that name, for example after the parent was renamed or deleted, the instance is not attached where the file says. `gumcli check` reports **GUM0034** as an error naming the instance, the missing parent, and the state. To resolve it, set `Parent` to an existing instance or clear it.
+An instance's `Parent` names another instance in the same element. When no instance has that name, for example after the parent was renamed or deleted, the instance is not attached where the file says. A parent such as `Bar.FillArea` names the child `FillArea` inside the instance `Bar`, so it is also missing when the type of `Bar` has no instance `FillArea`. `gumcli check` reports **GUM0034** as an error naming the instance, the missing parent, and the state. To resolve it, set `Parent` to an existing instance or clear it.
 
 ## Stale Parent Variable (GUM0048)
 
