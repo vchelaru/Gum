@@ -108,6 +108,14 @@ public class CodeOutputPluginSettingsPageTests : BaseTestClass
     }
 
     [Fact]
+    public void ThePage_OffersItsOptionLabelsToTheSearch()
+    {
+        SettingsPage page = _registry.Pages.ShouldHaveSingleItem();
+
+        page.SearchTerms.ShouldNotBeNull().Invoke().ShouldContain("Fully in Code");
+    }
+
+    [Fact]
     public void TheCodeTabsEditProjectSettingsLink_OpensTheSettingsWindowOnThePage()
     {
         _host.Raise(x => x.EditProjectSettingsClicked += null, EventArgs.Empty);
