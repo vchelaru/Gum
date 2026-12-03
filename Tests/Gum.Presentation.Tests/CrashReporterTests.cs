@@ -196,6 +196,25 @@ public class CrashReporterTests : IDisposable
     }
 
     [Fact]
+    public void PromptForPreviousCrash_NoRecordButExceptionMessageLooksLikeOne_AsksForAGitHubIssue()
+    {
+        new CrashReporter(_directory, "1.0", _ => { })
+            .ReportFatal(CreateThrownException("bad state\nAutomatic report: Sent"), "Unhandled exception");
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.Single().ShouldEndWith("Please attach them to a GitHub issue at github.com/vchelaru/Gum/issues.");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void RecordFatalAutomaticReport_NoPath_DoesNotThrow(string? logPath)
+    {
+        Should.NotThrow(() => new CrashReporter(_directory, "1.0", _ => { }).RecordFatalAutomaticReport(logPath!, AutomaticReport.Sent));
+    }
+
+    [Fact]
     public void PromptForPreviousCrash_OneOfTwoCrashesNotSent_AsksForAGitHubIssue()
     {
         CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });

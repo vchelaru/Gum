@@ -101,7 +101,7 @@ public sealed class CrashReporter : ICrashReporter
         {
             File.AppendAllText(logPath, Environment.NewLine + AutomaticReportLinePrefix + automaticReport + Environment.NewLine);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Console.Error.WriteLine("Could not record the automatic report: " + exception);
         }
@@ -158,20 +158,28 @@ public sealed class CrashReporter : ICrashReporter
             : DescribeAutomaticReport(combined);
     }
 
-    // The record is the log's last such line, appended after the send; a log from before records
-    // existed, or from a process that died during the send, has none.
+    // The record is the log's last non-empty line, appended after the send. Only that line counts, so
+    // an exception message that happens to contain the prefix is not read as a record. A log from
+    // before records existed, or from a process that died during the send, has none.
     private static AutomaticReport ReadAutomaticReport(string logPath)
     {
         AutomaticReport report = AutomaticReport.NotSent;
         try
         {
+            string? lastLine = null;
             foreach (string line in File.ReadLines(logPath))
             {
-                if (line.StartsWith(AutomaticReportLinePrefix, StringComparison.Ordinal) &&
-                    Enum.TryParse(line.Substring(AutomaticReportLinePrefix.Length), out AutomaticReport recorded))
+                if (line.Length > 0)
                 {
-                    report = recorded;
+                    lastLine = line;
                 }
+            }
+
+            if (lastLine != null &&
+                lastLine.StartsWith(AutomaticReportLinePrefix, StringComparison.Ordinal) &&
+                Enum.TryParse(lastLine.Substring(AutomaticReportLinePrefix.Length), out AutomaticReport recorded))
+            {
+                report = recorded;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
