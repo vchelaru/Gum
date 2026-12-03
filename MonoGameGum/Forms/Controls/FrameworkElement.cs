@@ -113,7 +113,7 @@ public delegate void KeyEventHandler(object? sender, KeyEventArgs e);
 /// all resolve those properties by name through reflection.
 /// </remarks>
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
+public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocalizedTextTarget
 {
     #region Fields/Properties
 
@@ -2774,8 +2774,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 
         /// <summary>
         /// The value a binding restores when it is cleared. The getter returns the translation, which the
-        /// translating setter would translate again, so this is the key that was set, or a
-        /// <see cref="NoTranslateText"/> holding the displayed text when there is no key to restore.
+        /// translating setter would translate again, so this is the key that was set, the key of text the
+        /// Visual authored, or a <see cref="NoTranslateText"/> holding the displayed text when there is no key.
         /// </summary>
         public object? GetUnboundValue(GraphicalUiElement? textComponent)
         {
@@ -2783,7 +2783,14 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
             {
                 return Read(textComponent);
             }
-            return _isSet && _translate ? _value : new NoTranslateText(Read(textComponent));
+            if (_isSet)
+            {
+                return _translate ? _value : new NoTranslateText(_value);
+            }
+            // Text the Visual authored: the text component knows its own key.
+            return textComponent is ILocalizedTextTarget localizedText
+                ? localizedText.GetUnboundValue("Text", Read(textComponent))
+                : new NoTranslateText(Read(textComponent));
         }
 
         public void Restore(GraphicalUiElement? textComponent)
@@ -2793,14 +2800,6 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
                 textComponent.SetProperty(_translate ? "Text" : "TextNoTranslate", _value);
             }
         }
-    }
-
-    /// <summary>A binding's restore value that goes through the property's no-translate method.</summary>
-    internal sealed class NoTranslateText
-    {
-        public NoTranslateText(string? value) => Value = value;
-
-        public string? Value { get; }
     }
 
     /// <summary>
@@ -2824,17 +2823,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     /// <summary>The localized text property named <paramref name="propertyName"/>, or null if it is not one.</summary>
     private protected virtual LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) => null;
 
-    /// <summary>
-    /// The value a binding of <paramref name="propertyName"/> restores when cleared: <paramref name="getterValue"/>,
-    /// except for a localized text property (see <see cref="CodeAssignedText.GetUnboundValue"/>).
-    /// </summary>
-    internal object? GetUnboundValue(string propertyName, object? getterValue) =>
+    object? ILocalizedTextTarget.GetUnboundValue(string propertyName, object? getterValue) =>
         GetLocalizedTextProperty(propertyName) is { } property
             ? property.Text.GetUnboundValue(property.TextComponent)
             : getterValue;
 
-    /// <summary>Applies a <see cref="NoTranslateText"/> restore value; false for any other value.</summary>
-    internal bool TryRestoreUnboundValue(string propertyName, object? value)
+    bool ILocalizedTextTarget.TryRestoreUnboundValue(string propertyName, object? value)
     {
         if (value is NoTranslateText noTranslate && GetLocalizedTextProperty(propertyName) is { } property)
         {

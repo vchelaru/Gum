@@ -157,4 +157,50 @@ public class LocalizedTextGetterTests : BaseTestClass
 
         label.Text.ShouldBe("Greeting");
     }
+
+    [Fact]
+    public void ClearBinding_ShouldRestoreAuthoredKey_SoTextFollowsLanguageChange()
+    {
+        Button button = new Button();
+        button.Visual.AddToRoot();
+        TextRuntime textInstance = (TextRuntime)button.Visual.GetGraphicalUiElementByName("TextInstance")!;
+        // Text the Visual authored, not set through the Forms property.
+        textInstance.Text = "Greeting";
+        button.BindingContext = new ViewModel { Name = "Bound" };
+        button.SetBinding(nameof(Button.Text), nameof(ViewModel.Name));
+
+        button.ClearBinding(nameof(Button.Text));
+        button.Text.ShouldBe("Hola");
+
+        CustomSetPropertyOnRenderable.LocalizationService!.CurrentLanguage = 0;
+        Gum.GumService.Default.RefreshLocalization();
+
+        button.Text.ShouldBe("Greeting");
+    }
+
+    [Fact]
+    public void TextRuntimeClearBinding_ShouldRestoreTranslationOfSetKey()
+    {
+        TextRuntime text = new TextRuntime();
+        text.Text = "Greeting";
+        text.BindingContext = new ViewModel { Name = "Bound" };
+        text.SetBinding(nameof(TextRuntime.Text), nameof(ViewModel.Name));
+
+        text.ClearBinding(nameof(TextRuntime.Text));
+
+        text.Text.ShouldBe("Hola");
+    }
+
+    [Fact]
+    public void TextRuntimeBindingContextNull_ShouldRestoreTranslationOfSetKey()
+    {
+        TextRuntime text = new TextRuntime();
+        text.Text = "Greeting";
+        text.BindingContext = new ViewModel { Name = "Bound" };
+        text.SetBinding(nameof(TextRuntime.Text), nameof(ViewModel.Name));
+
+        text.BindingContext = null;
+
+        text.Text.ShouldBe("Hola");
+    }
 }
