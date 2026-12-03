@@ -20,7 +20,7 @@ public static class ImportScreenCommand
     {
         var projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         var screenArgument = new Argument<string>(
             "screen",

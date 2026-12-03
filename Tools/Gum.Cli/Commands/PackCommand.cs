@@ -26,12 +26,12 @@ public static class PackCommand
     {
         var projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         var outputOption = new Option<string?>(
             aliases: new[] { "--output", "-o" },
             getDefaultValue: () => null,
-            description: "Output path for the .gumpkg bundle. Defaults to <ProjectName>.gumpkg next to the .gumx.");
+            description: "Output path for the .gumpkg bundle. Defaults to <ProjectName>.gumpkg next to the project file.");
 
         var includeOption = new Option<string>(
             aliases: new[] { "--include" },

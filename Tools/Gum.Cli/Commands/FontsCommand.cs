@@ -26,7 +26,7 @@ public static class FontsCommand
     {
         Argument<string> projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumj or .gumx project file.");
+            ProjectArgument.Description);
 
         Option<string?> fontOption = new Option<string?>(
             "--font",

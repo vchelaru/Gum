@@ -99,7 +99,7 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             if (!autoResult.Success)
             {
                 error.WriteLine($"error: CodeProjectRoot is not configured and auto-detection failed: {autoResult.ErrorMessage}");
-                error.WriteLine($"Run 'gumcli codegen-init {projectPath}' after placing your .gumx inside a project with a .csproj.");
+                error.WriteLine($"Run 'gumcli codegen-init {projectPath}' after placing your project file inside a project with a .csproj.");
                 return 2;
             }
 

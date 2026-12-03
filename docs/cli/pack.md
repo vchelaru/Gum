@@ -227,7 +227,6 @@ Add the following to your game's `.csproj`, adjusting the paths to match your pr
         Inputs="@(GumSourceFile)"
         Outputs="$(OutDir)Content\GumProject.gumpkg">
     <Exec Command="dotnet tool restore" />
-    <MakeDir Directories="$(OutDir)Content" />
     <Exec Command="dotnet gumcli pack &quot;Content\GumProject\GumProject.gumj&quot; -o &quot;$(OutDir)Content\GumProject.gumpkg&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
 </Target>
@@ -240,7 +239,6 @@ What each piece does:
 * `AfterTargets="Build"` runs the pack once the normal build finishes, so the bundle lands in the build output alongside the rest of your content. `dotnet publish` does not carry it any further, so see [Packing for publish](pack.md#packing-for-publish) if you publish.
 * `Condition` limits packing to `Release` builds, since Debug builds keep loading loose files, which is what hot reload needs. Your game has to ask for the bundle only in the configuration that produces one, or it looks for a `.gumpkg` that was never written.
 * `Inputs` and `Outputs` make the target incremental. MSBuild skips it when the bundle is newer than every file in the Gum project, so an unchanged project does not pay for a repack on every build.
-* `MakeDir` creates the content folder, because `pack` writes the bundle but does not create the folder holding it.
 * `WorkingDirectory` lets you write the project path relative to the `.csproj` instead of spelling out an absolute path.
 
 `gumcli pack` returns a non-zero exit code when a referenced file is missing or the project fails to load, and `Exec` turns that into a build failure. A project with a broken reference fails the build instead of shipping a bundle with holes in it.
@@ -266,7 +264,6 @@ A bundle written into the build output is not copied to the publish folder, so a
 ```xml
 <Target Name="PackGumProjectForPublish" AfterTargets="Publish">
     <Exec Command="dotnet tool restore" />
-    <MakeDir Directories="$(PublishDir)Content" />
     <Exec Command="dotnet gumcli pack &quot;Content\GumProject\GumProject.gumj&quot; -o &quot;$(PublishDir)Content\GumProject.gumpkg&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
 </Target>

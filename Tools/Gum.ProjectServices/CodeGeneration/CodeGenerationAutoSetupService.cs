@@ -54,7 +54,7 @@ public class CodeGenerationAutoSetupService : ICodeGenerationAutoSetupService
             return new AutoSetupResult
             {
                 Success = false,
-                ErrorMessage = $"No {extensionList} file found in any parent directory of the .gumx file. Cannot automatically configure code generation."
+                ErrorMessage = $"No {extensionList} file found in any parent directory of the project file. Cannot automatically configure code generation."
             };
         }
 

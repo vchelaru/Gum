@@ -23,7 +23,7 @@ public static class SvgCommand
     {
         Argument<string> projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         Argument<string> elementArgument = new Argument<string>(
             "element",
