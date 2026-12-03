@@ -132,6 +132,20 @@ public class ThemeTabVisualTests : IDisposable
         }
     }
 
+    // A disabled TabControl still shows which tab is selected.
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_DisabledSelected_HasDifferentFillThanDisabledUnselected(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+
+        TabItem unselected = new TabItem { Header = "One", IsEnabled = false };
+        TabItem selected = new TabItem { Header = "One", IsSelected = true, IsEnabled = false };
+
+        FillColors(selected.Visual).ShouldNotBe(FillColors(unselected.Visual), themeName);
+    }
+
     [Theory]
     [MemberData(nameof(ThemesWithSelectedFill))]
     public void TabControl_SelectedTabFollowsSelection(string themeName, Action configureStyling, Action registerVisuals, Func<Color> selectedFill)

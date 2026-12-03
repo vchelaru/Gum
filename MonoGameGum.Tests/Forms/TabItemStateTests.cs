@@ -228,4 +228,17 @@ public class TabItemStateTests : BaseTestClass
         visual.Background.Color.ShouldNotBe(visual.UnselectedBackgroundColor);
         visual.Background.Color.ShouldBe(visual.UnselectedBackgroundColor.Adjust(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Colors.PercentLighten));
     }
+
+    [Fact]
+    public void TabItemVisual_ShouldKeepSelectedTabDistinct_WhenDisabled()
+    {
+        TabItemVisual unselected = new TabItemVisual();
+        TabItemVisual selected = new TabItemVisual();
+        selected.FormsControl.IsSelected = true;
+
+        unselected.FormsControl.IsEnabled = false;
+        selected.FormsControl.IsEnabled = false;
+
+        selected.Background.Color.ShouldNotBe(unselected.Background.Color);
+    }
 }

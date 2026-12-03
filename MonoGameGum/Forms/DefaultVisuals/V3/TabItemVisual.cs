@@ -72,8 +72,8 @@ public class TabItemVisual : InteractiveGue
     public Color ForegroundColor { get; set; }
 
     /// <summary>
-    /// The background of a disabled tab, selected or not. When null, the disabled tab shows its
-    /// enabled background in darkened gray.
+    /// The background of a disabled unselected tab. A disabled selected tab blends it toward
+    /// <see cref="SelectedBackgroundColor"/>. When null, the unselected background in darkened gray is used.
     /// </summary>
     public Color? DisabledBackgroundColor { get; set; }
 
@@ -168,12 +168,37 @@ public class TabItemVisual : InteractiveGue
                     background = background.Adjust(Styling.ActiveStyle.Colors.PercentDarken);
                     break;
                 case Interaction.Disabled:
-                    background = DisabledBackgroundColor ?? background.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    Color disabledBackground = DisabledBackgroundColor ?? UnselectedBackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    // A disabled TabControl still shows which tab is selected: that tab's disabled
+                    // background leans toward the selected color.
+                    background = isSelected
+                        ? Blend(disabledBackground, SelectedBackgroundColor, SelectedDisabledBlend)
+                        : disabledBackground;
                     foreground = DisabledForegroundColor ?? foreground.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
                     break;
             }
             ApplyColors(background, foreground);
         };
+    }
+
+    // How far a selected disabled tab's background moves from the disabled background toward the
+    // selected background, from 0 to 1.
+    private const float SelectedDisabledBlend = 0.4f;
+
+    private static Color Blend(Color from, Color to, float amount)
+    {
+#if SKIA
+        float fr = from.Red, fg = from.Green, fb = from.Blue, fa = from.Alpha;
+        float tr = to.Red, tg = to.Green, tb = to.Blue, ta = to.Alpha;
+#else
+        float fr = from.R, fg = from.G, fb = from.B, fa = from.A;
+        float tr = to.R, tg = to.G, tb = to.B, ta = to.A;
+#endif
+        return new Color(
+            (byte)(fr + (tr - fr) * amount),
+            (byte)(fg + (tg - fg) * amount),
+            (byte)(fb + (tb - fb) * amount),
+            (byte)(fa + (ta - fa) * amount));
     }
 
     /// <summary>
