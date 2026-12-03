@@ -427,7 +427,12 @@ public abstract class CodeOutputPluginBase : PluginBase
         }
     }
 
-    private void LoadCodeSettingsFile(ElementSave? element) => _controller?.LoadCodeSettingsFile(element);
+    private void LoadCodeSettingsFile(ElementSave? element)
+    {
+        // Before the settings reach the view, since setting them rebuilds the rows.
+        _settingsMembers.Element = element;
+        _controller?.LoadCodeSettingsFile(element);
+    }
 
 
     private void HandleBehaviorReferencesChanged(ElementSave save)

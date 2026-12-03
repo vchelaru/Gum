@@ -5,6 +5,7 @@ using System.Linq;
 using CodeOutputPlugin;
 using CodeOutputPlugin.ViewModels;
 using Gum.Commands;
+using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
@@ -47,6 +48,7 @@ public class CodeOutputSettingsMembersTests
     public void BuildCategories_ListsTheProjectRowsThenTheElementRows()
     {
         _sut.ProjectSettings = new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms };
+        _sut.Element = new ComponentSave();
         _sut.ElementSettings = new CodeOutputElementSettings();
 
         List<MemberCategory> categories = _sut.BuildCategories();
@@ -189,6 +191,7 @@ public class CodeOutputSettingsMembersTests
     [Fact]
     public void BuildElementCategory_ListsOnlyTheElementRows()
     {
+        _sut.Element = new ComponentSave();
         _sut.ElementSettings = new CodeOutputElementSettings();
 
         MemberCategory category = _sut.BuildElementCategory();
@@ -198,6 +201,21 @@ public class CodeOutputSettingsMembersTests
         {
             "Generation Behavior", "Using Statements", "Namespace", "Generated File Name", "Localize Element", "Debug Only",
         });
+    }
+
+    [Fact]
+    public void LocalizeElement_ShowsOnlyForAComponent()
+    {
+        _sut.ElementSettings = new CodeOutputElementSettings();
+
+        _sut.Element = new ScreenSave();
+        _sut.BuildElementCategory().Members.Select(member => member.Name).ShouldNotContain("Localize Element");
+
+        _sut.Element = new StandardElementSave();
+        _sut.BuildElementCategory().Members.Select(member => member.Name).ShouldNotContain("Localize Element");
+
+        _sut.Element = new ComponentSave();
+        _sut.BuildElementCategory().Members.Select(member => member.Name).ShouldContain("Localize Element");
     }
 
     [Fact]

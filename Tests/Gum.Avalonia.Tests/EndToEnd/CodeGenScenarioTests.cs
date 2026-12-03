@@ -326,6 +326,7 @@ public class CodeGenScenarioTests
         code.Tree.SaveAll();
         code.Select(menu);
         code.SetUpManualGeneration(instantiation: "Fully in Code");
+        code.ShownMemberNames().ShouldNotContain("Localize Element");
         code.ClickGenerate();
         File.ReadAllText(code.CodeFile("Screens/Menu.Generated.cs")).ShouldNotContain("Greeting.ApplyLocalization();");
 
