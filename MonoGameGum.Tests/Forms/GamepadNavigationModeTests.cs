@@ -557,5 +557,29 @@ public class GamepadNavigationModeTests : BaseTestClass
         panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.TabOrder);
     }
 
+    [Fact]
+    public void GamepadNavigationMode_SetOnControl_SurvivesAssigningNewVisual()
+    {
+        Panel panel = new Panel();
+        panel.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+
+        panel.Visual = new Gum.GueDeriving.ContainerRuntime();
+
+        panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.Spatial);
+    }
+
+    [Fact]
+    public void GamepadNavigationMode_NewVisualHasOwnMode_KeepsNewVisualsMode()
+    {
+        Panel panel = new Panel();
+        panel.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+        Gum.GueDeriving.ContainerRuntime newVisual = new();
+        newVisual.GamepadNavigationMode = GamepadNavigationMode.TabOrder;
+
+        panel.Visual = newVisual;
+
+        panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.TabOrder);
+    }
+
     #endregion
 }

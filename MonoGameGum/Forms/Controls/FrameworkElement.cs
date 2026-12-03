@@ -867,6 +867,14 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 
                 visual = value;
 
+#if !FRB
+                // The mode is stored on the visual, so carry it to a replacement that sets none.
+                if (oldVisual?.GamepadNavigationMode != null && visual != null && visual.GamepadNavigationMode == null)
+                {
+                    visual.GamepadNavigationMode = oldVisual.GamepadNavigationMode;
+                }
+#endif
+
                 if (visual != null)
                 {
 
