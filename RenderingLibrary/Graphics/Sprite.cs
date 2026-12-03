@@ -27,7 +27,7 @@ public class Sprite : SpriteBatchRenderableBase,
     IAnimatingRenderable,
     ICloneable,
     IRenderTargetTextureReferencer,
-    IFlipVertical
+    IDrawnFlip
 {
     #region Fields / Properties
 
@@ -349,6 +349,10 @@ public class Sprite : SpriteBatchRenderableBase,
         get;
         set;
     }
+
+    // Render combines the horizontal flip with every parent's; the vertical flip is the sprite's own.
+    bool IDrawnFlip.IsDrawnFlippedHorizontally => this.GetAbsoluteFlipHorizontal();
+    bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
 
     /// <summary>
     /// Whether the texture should be flipped diagonally (reflected across its main diagonal).

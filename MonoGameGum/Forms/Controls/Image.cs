@@ -161,6 +161,8 @@ public class Image : Gum.Forms.Controls.FrameworkElement
             float offsetX = 0;
             float offsetY = 0;
             Rectangle source = fullSource;
+            // The crop follows the flips this runtime's sprite really draws with.
+            IDrawnFlip? drawnFlip = sprite as IDrawnFlip;
             if (isHorizontal)
             {
                 bool startsAtRight = FillMode == ImageFillMode.RightToLeft;
@@ -170,8 +172,7 @@ public class Image : Gum.Forms.Controls.FrameworkElement
                     offsetX = layoutWidth - sprite.Width;
                 }
                 // A flipped sprite draws its source mirrored, so its left side shows the source's right.
-                // Renderers combine a horizontal flip with every parent's, so the crop does too.
-                bool cropsSourceRight = startsAtRight != sprite.GetAbsoluteFlipHorizontal();
+                bool cropsSourceRight = startsAtRight != (drawnFlip?.IsDrawnFlippedHorizontally == true);
                 source.Width = sourceLength;
                 if (cropsSourceRight)
                 {
@@ -186,9 +187,7 @@ public class Image : Gum.Forms.Controls.FrameworkElement
                 {
                     offsetY = layoutHeight - sprite.Height;
                 }
-                // Renderers do not combine vertical flips with parents, so only the sprite's own counts.
-                bool isFlippedVertically = sprite is IFlipVertical flippable && flippable.FlipVertical;
-                bool cropsSourceBottom = startsAtBottom != isFlippedVertically;
+                bool cropsSourceBottom = startsAtBottom != (drawnFlip?.IsDrawnFlippedVertically == true);
                 source.Height = sourceLength;
                 if (cropsSourceBottom)
                 {

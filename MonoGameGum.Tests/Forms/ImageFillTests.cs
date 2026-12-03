@@ -152,31 +152,25 @@ public class ImageFillTests : BaseTestClass
         sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 25, 20));
     }
 
-    [Fact]
-    public void Render_ParentFlippedHorizontally_ShouldCropMirroredSource()
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    public void Sprite_IsDrawnFlippedHorizontally_ShouldCombineWithParentFlip(bool spriteFlip, bool parentFlip, bool expected)
     {
-        Image image = new();
-        RecordingSprite sprite = UseRecordingSprite(image);
-        sprite.Parent = new RecordingSprite { FlipHorizontal = true };
+        Sprite parent = new(null) { FlipHorizontal = parentFlip };
+        Sprite sprite = new(null) { FlipHorizontal = spriteFlip, Parent = parent };
 
-        image.FillAmount = .25f;
-        image.Visual.Render(null!);
-
-        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(75, 0, 25, 20));
+        ((IDrawnFlip)sprite).IsDrawnFlippedHorizontally.ShouldBe(expected);
     }
 
     [Fact]
-    public void Render_SpriteAndParentFlippedHorizontally_ShouldCropUnmirroredSource()
+    public void Sprite_IsDrawnFlippedVertically_ShouldBeItsOwnFlip()
     {
-        Image image = new();
-        RecordingSprite sprite = UseRecordingSprite(image);
-        sprite.FlipHorizontal = true;
-        sprite.Parent = new RecordingSprite { FlipHorizontal = true };
+        Sprite sprite = new(null) { FlipVertical = true };
 
-        image.FillAmount = .25f;
-        image.Visual.Render(null!);
-
-        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 25, 20));
+        ((IDrawnFlip)sprite).IsDrawnFlippedVertically.ShouldBeTrue();
     }
 
     [Fact]
@@ -207,12 +201,42 @@ public class ImageFillTests : BaseTestClass
         sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 100, 10));
     }
 
+    // Skia encodes an animation frame's flip as a source rectangle with swapped edges (negative size).
     [Fact]
-    public void Sprite_ShouldExposeFlipVerticalToTheCrop()
+    public void Render_SourceSwappedHorizontally_ShouldCropMirroredSideAndStaySwapped()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.SourceRectangle = new Rectangle(100, 0, -100, 20);
+
+        image.FillAmount = .25f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedWidth.ShouldBe(50);
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(100, 0, -25, 20));
+    }
+
+    [Fact]
+    public void Render_SourceSwappedVertically_ShouldCropMirroredSideAndStaySwapped()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.SourceRectangle = new Rectangle(0, 20, 100, -20);
+
+        image.FillMode = ImageFillMode.TopToBottom;
+        image.FillAmount = .5f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedHeight.ShouldBe(20);
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 20, 100, -10));
+    }
+
+    [Fact]
+    public void Sprite_ShouldReportItsDrawnFlipToTheCrop()
     {
         Image image = new();
 
-        image.Visual.RenderableComponent.ShouldBeAssignableTo<IFlipVertical>();
+        image.Visual.RenderableComponent.ShouldBeAssignableTo<IDrawnFlip>();
     }
 
     [Fact]
@@ -262,9 +286,12 @@ public class ImageFillTests : BaseTestClass
         return sprite;
     }
 
-    private sealed class RecordingSprite : IRenderableIpso, ITextureCoordinate, IFlipVertical
+    // Reports its own flips as the drawn flips; each runtime's Sprite has its own test for what it reports.
+    private sealed class RecordingSprite : IRenderableIpso, ITextureCoordinate, IDrawnFlip
     {
         public bool FlipVertical { get; set; }
+        bool IDrawnFlip.IsDrawnFlippedHorizontally => FlipHorizontal;
+        bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
         public int RenderCount { get; private set; }
         public float RenderedX { get; private set; }
         public float RenderedY { get; private set; }

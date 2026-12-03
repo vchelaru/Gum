@@ -36,11 +36,12 @@ public interface ITextureCoordinate
 }
 
 /// <summary>
-/// A renderable that can draw its texture flipped vertically. Lets platform-neutral code read the
-/// flip from any runtime's sprite.
+/// Reports the flips a renderable's texture is drawn with, after its own renderer combines them
+/// (or not) with its parents' flips. Lets platform-neutral code match what any runtime's sprite draws.
 /// </summary>
-internal interface IFlipVertical
+internal interface IDrawnFlip
 {
-    bool FlipVertical { get; }
+    bool IsDrawnFlippedHorizontally { get; }
+    bool IsDrawnFlippedVertically { get; }
 }
 

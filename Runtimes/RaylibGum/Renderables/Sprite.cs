@@ -15,7 +15,7 @@ using ToolsUtilitiesStandard.Helpers;
 using static Raylib_cs.Raylib;
 
 namespace Gum.Renderables;
-public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer, IFlipVertical
+public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer, IDrawnFlip
 {
     public Texture2D? Texture { get; set; }
 
@@ -68,6 +68,10 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
     }
 
     public bool FlipVertical { get; set; }
+
+    // ApplyFlip uses only the sprite's own flips; parent flips are not combined on raylib.
+    bool IDrawnFlip.IsDrawnFlippedHorizontally => FlipHorizontal;
+    bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
 
     /// <summary>
     /// Whether the sprite is drawn reflected across its main diagonal (a transpose: the top-left and
