@@ -88,10 +88,6 @@ By default, `pack` bundles every element in the project. A project built from th
 gumcli pack GumProject/GumProject.gumj --shake
 ```
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 Pack starts from every Screen and keeps each element it can reach from there:
 
 * the element's base type
@@ -165,10 +161,6 @@ Elements marked [Debug Only](../gum-tool/code-tab/README.md#debug-only) in the C
 ```
 gumcli pack GumProject/GumProject.gumj --skip-debug-only
 ```
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 Pack does not look at your build configuration, so you decide per pack, for example by passing the option only from your release build script. It can be combined with `--shake`.
 

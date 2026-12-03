@@ -73,6 +73,15 @@ public class NewProjectPackageChannelTests : NewProjectServiceTestBase
         Csproj().ShouldContain("<PackageReference Include=\"Gum.Brutal.OGL\" Version=\"*-*\"");
     }
 
+    [Fact]
+    public async Task Stable_WithBrutal_ReferencesTheStableGumBrutalPackage()
+    {
+        NewProjectResult result = await Run(ChannelRequest("brutal", NewProjectPackageChannel.Stable));
+
+        result.Files.Success.ShouldBeTrue(result.Files.ErrorMessage);
+        Csproj().ShouldContain("<PackageReference Include=\"Gum.Brutal.OGL\" Version=\"*\"");
+    }
+
     [Theory]
     [MemberData(nameof(PlatformNames))]
     public async Task Stable_KeepsTheFloatingGumReference(string platform)
@@ -158,7 +167,6 @@ public class NewProjectPackageChannelTests : NewProjectServiceTestBase
 
     [Theory]
     [InlineData("kniskia")]
-    [InlineData("brutal")]
     public void Stable_WithAPlatformWithNoStablePackage_IsRefusedSayingThereIsNoStablePackage(string platform)
     {
         NewProjectValidation validation = CreateService().Validate(ChannelRequest(platform, NewProjectPackageChannel.Stable));
@@ -171,7 +179,6 @@ public class NewProjectPackageChannelTests : NewProjectServiceTestBase
 
     [Theory]
     [InlineData("kniskia")]
-    [InlineData("brutal")]
     public void Preview_WithAPlatformWithNoStablePackage_IsAccepted(string platform)
     {
         NewProjectValidation validation = CreateService().Validate(ChannelRequest(platform, NewProjectPackageChannel.Preview));

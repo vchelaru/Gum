@@ -171,10 +171,6 @@ The following shows a blue Rectangle in a Container with `Is Render Target` set 
 
 <figure><img src="../../../.gitbook/assets/21_05 23 40.png" alt=""><figcaption><p>Min Alpha on a Circle clears the corners of its bounds</p></figcaption></figure>
 
-{% hint style="info" %}
-Whole-bounds masking for shapes and text, and `Replace Alpha` on Skia elements, are available in November 2026, or now if building Gum from source. Before then, `Replace Alpha` on a Skia element drew like `Normal` `Blend`.
-{% endhint %}
-
 ### Shapes With a Stroke
 
 A shape with both a fill and a stroke masks as one shape. The fill and the stroke keep their opacity, and the rest of the bounds becomes transparent. A default Circle or Rectangle, which has a stroke and no fill, works as a mask without setting `Is Filled`.

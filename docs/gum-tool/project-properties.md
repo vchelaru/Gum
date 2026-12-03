@@ -6,10 +6,6 @@ The **Project** pages of the [Settings window](settings-window.md) hold the sett
 
 To open them, select **Edit** -> **Settings...** and pick a page under **Project**. This page covers **General**, **Canvas**, and **Localization**. The **Fonts** page is covered in [Fonts](fonts.md), and **Code generation** in the [Code tab](code-tab/README.md) section.
 
-{% hint style="info" %}
-The Settings window is available in November 2026, or now if building Gum from source. Before then, these settings were in the Project Properties and Font Settings tabs.
-{% endhint %}
-
 <figure><img src="../.gitbook/assets/25_08 00 05.png" alt=""><figcaption><p>Project > General page</p></figcaption></figure>
 
 The **Engine profile** row in the **Engine** section limits which element types and variables the project uses. See [Engine Profiles](engine-profiles.md).

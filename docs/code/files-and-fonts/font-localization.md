@@ -17,10 +17,6 @@ The goal of font localization is to ship only the glyphs the player needs for th
 * **KernSmith generation is per-`TextRuntime`.** A `TextRuntime` whose `Text` contains both Korean and Japanese glyphs causes KernSmith to generate an atlas covering whatever charset is currently configured for that font. There's no built-in concept of "this atlas is for Korean only."
 * **There is no opt-out for FontCache generation.** Even projects that intend to ship pure KernSmith get `.fnt` files baked by the tool.
 
-{% hint style="info" %}
-Per-font ranges in the tool are available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 The practical effect is that **today's projects pay full charset cost regardless of player locale**. For Latin-only games this is invisible. For CJK games it's significant — both in atlas memory and (on web) in download size.
 
 ## Planned

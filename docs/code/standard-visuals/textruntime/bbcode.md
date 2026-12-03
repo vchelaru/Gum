@@ -95,10 +95,6 @@ text.AddToRoot();
 
 The tag only substitutes the character, so the glyph appears when the font has it. It works the same on every runtime. To draw a picture, embed it in a bitmap font as described in [Custom Glyphs](../../files-and-fonts/advanced-font-effects.md#custom-glyphs).
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Links
 
 The `Link` tag marks a range of text with an id. Gum does not style the range, and the tag is removed from the drawn text. Your code finds the range under a point with `GetTagAtIndex`, which takes a tag name and a character index and returns the tag that contains that character, or `null` if there is none. The index is in the displayed text (BBCode removed), the same index `GetCharacterIndexAtPosition` returns, so the two combine to find the link under the cursor.
@@ -143,10 +139,6 @@ if (cursor.PrimaryClick && linkText.HasCursorOver(cursor))
 ```
 
 For the index math behind `GetCharacterIndexAtPosition`, see [GetCharacterIndexAtPosition](getcharacterindexatposition.md).
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## States
 

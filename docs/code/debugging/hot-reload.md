@@ -96,17 +96,9 @@ When `EnableHotReload` is called, Gum creates a `FileSystemWatcher` on the direc
 2. On the next `GumService.Update` call after the debounce window, Gum reloads the project from disk.
 3. Gum walks the live visual tree and, for each visual that matches a project element by name, reconciles its design-time children with the new `Instances` list (adding, removing, retyping, and reordering as needed) and applies the default-state variables the project changed. Runtime-added children are left in place.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 A variable the reload does not find changed keeps the value your code gave it. Changing a variable in the Gum tool, or the default of the component an instance is built from, applies the new value over a value your code set. A variable the control's current state also sets is applied again with the state, so a value your code set on it is reset. A state your code applied with `ApplyState` is not tracked: a value it set stays after the saved state stops setting that variable, is deleted or is renamed. To see the saved state exactly, create the element again from the reloaded project, which is what a restart does.
 
 A project file that cannot be read during a reload (half written or locked by the editor) leaves the running UI as it was, and the file name and reason are reported through `CustomSetPropertyOnRenderable.PropertyAssignmentError` and the console. Gum retries once after the debounce, and the next complete save reloads normally. An element file that was deleted while the project still lists it is reported and left out, and the rest reloads. A failure while applying a file that loaded is reported the same way and the next complete save reloads.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Preserving Runtime State
 
@@ -189,10 +181,6 @@ Every reload's result lists every issue that reload had, including one an earlie
 An issue that makes `MatchesRestart` `false` because the running tree is stale, such as `ShownElementGone` or `ComponentBaseTypeChanged`, is listed in every result until a restart or until an edit puts the definition back.
 
 `MatchesRestart` is `true` when the running tree equals what restarting the game with the same project would show. On the result it is `true` only if every issue's `MatchesRestart` is `true`, so a clean result matches. An issue with `MatchesRestart` set to `true` can still need attention from your code, for example `InstanceRebuilt`.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Disabling Hot Reload
 

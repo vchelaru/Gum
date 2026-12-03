@@ -72,12 +72,8 @@ The Gum project uses the `forms` template unless you pass `-t empty`. `ProjectCo
 
 `gumcli` runs `dotnet restore` after creating the files. [`codegen`](codegen.md) reads the installed Gum version from the restored package to decide which code to generate, so restore must finish before the first code generation. With `--no-restore`, run `dotnet restore` yourself first. If the restore fails (for example when offline), `gumcli` prints a warning and still exits with code 0.
 
-{% hint style="info" %}
-`--platform` and `--source-linked` are available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 {% hint style="warning" %}
-`kniskia` creates a KNI game that draws Gum through Skia, with the same `Game1` shape as `kni` (see [KNI with Skia](../code/getting-started/setup/adding-initializing-gum/kni-skia.md)). `Gum.KniSkia` has only preview versions for now, so `kniskia` needs `--preview` or `--source-linked` (which needs a Gum checkout); without either the command is refused. `brutal` also needs `--preview` or `--source-linked`.
+`kniskia` creates a KNI game that draws Gum through Skia, with the same `Game1` shape as `kni` (see [KNI with Skia](../code/getting-started/setup/adding-initializing-gum/kni-skia.md)). `Gum.KniSkia` has only preview versions for now, so `kniskia` needs `--preview` or `--source-linked` (which needs a Gum checkout); without either the command is refused.
 {% endhint %}
 
 ## Linking to Gum Source

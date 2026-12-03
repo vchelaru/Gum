@@ -112,10 +112,6 @@ container.SetShaderParameter("Thickness", pulse);
 Overloads take a `float`, `int`, `bool`, two to four float components, or a `System.Numerics` vector. A color is passed as red, green, blue and alpha components from 0 to 1. Setting a name that already has a value does not allocate, so it is safe to call every frame. `ClearShaderParameters` removes every value.
 
 {% hint style="info" %}
-`SetShaderParameter` is available in November 2026, or now if building Gum from source.
-{% endhint %}
-
-{% hint style="info" %}
 To instead display a container's render target as a regular Sprite (so it can be scaled, rotated, or stacked) rather than post-processing it in place, see [RenderTargetTextureSource](spriteruntime/rendertargettexturesource.md).
 {% endhint %}
 
@@ -165,10 +161,6 @@ Gum.Wireframe.GraphicalUiElement.MissingFileBehavior =
     Gum.Wireframe.MissingFileBehavior.ConsumeSilently;
 ```
 
-{% hint style="info" %}
-The ShadowDusk packages for MonoGame, KNI, FNA and raylib are available in November 2026, or now if building Gum from source. Before this, a `SourceShaderFile` with no resolver rendered unshaded and reported nothing.
-{% endhint %}
-
 ### Render Target Shaders on SkiaSharp
 
 On [SkiaSharp-based runtimes](../about/runtimes.md), a render target container applies an `SKRuntimeEffect`, which is compiled from SkSL. Set `SourceShaderFile` to a `.sksl` file and Gum compiles it for you. The other formats are listed in [Shader Files](../files-and-fonts/supported-files.md#shader-files).
@@ -209,6 +201,3 @@ After this call, `SourceShaderFile` also accepts `.fx` and `.slang` files, and `
 
 The shader must sample exactly one texture, named `SpriteTexture`, the same name MonoGame shaders use. Shaders that read the sprite's vertex color or the size of the drawn image also work, because Gum supplies a white tint and the container's size for those. Values you set with `SetShaderParameter` apply to the container. A parameter you do not set reads as the default a `.fx` or `.slang` file declares, or as zero in an `.sksl` file.
 
-{% hint style="info" %}
-Loading `.sksl` files by default, the `SpriteTexture` input name, and the `Gum.SkiaSharp.ShadowDusk` package are available in November 2026, or now if building Gum from source. Before this, the input was named `inputImage` and `SourceShaderFile` loaded nothing unless you registered a resolver.
-{% endhint %}

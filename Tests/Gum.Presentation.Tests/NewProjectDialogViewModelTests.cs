@@ -191,7 +191,7 @@ public class NewProjectDialogViewModelTests
     }
 
     [Fact]
-    public void Brutal_OffersPreviewAndLocalSource_ButNotStable_WithANote()
+    public void Brutal_DefaultsToStable_WithANote()
     {
         NewProjectDialogViewModel viewModel = Create(vm =>
         {
@@ -199,11 +199,12 @@ public class NewProjectDialogViewModelTests
             vm.PlatformName = "brutal";
         });
 
-        viewModel.IsPreview.ShouldBeTrue();
-        viewModel.IsStableChannelEnabled.ShouldBeFalse();
+        viewModel.IsPreview.ShouldBeFalse();
+        viewModel.IsStableChannelEnabled.ShouldBeTrue();
         viewModel.IsPreviewChannelEnabled.ShouldBeTrue();
-        viewModel.PlatformNote.ShouldContain("Gum.Brutal.OGL has no stable release yet, so Stable is unavailable.");
-        viewModel.CommandLine.ShouldContain("--preview");
+        viewModel.PlatformNote.ShouldBe(NewProjectDialogText.BrutalPlatformNote);
+        viewModel.PlatformNote.ShouldNotContain("no stable");
+        viewModel.CommandLine.ShouldNotContain("--preview");
     }
 
     [Fact]

@@ -77,10 +77,6 @@ nineSlice.CustomFrameTextureCoordinateBottom = 3;
 
 `BorderScale` multiplies the thickness of every border. `CustomBorderScaleLeft`, `CustomBorderScaleTop`, `CustomBorderScaleRight`, and `CustomBorderScaleBottom` override it for one side. A side left `null` uses `BorderScale`, and a side set to `0` draws no border.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 // Initialize
 nineSlice.BorderScale = 2;

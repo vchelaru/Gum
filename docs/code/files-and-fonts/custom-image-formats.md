@@ -6,10 +6,6 @@
 
 SkiaGum already loads WebP. The WebP example below is for MonoGame, KNI, FNA and raylib games, and it decodes with SkiaSharp, which those games add as a package.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Writing a Decoder
 
 A decoder implements `IImageDecoder`. Gum calls `TryDecode` with the file name and a stream positioned at the start of the file:

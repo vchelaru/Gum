@@ -13,10 +13,6 @@ The list on the left has two sections:
 
 The **Search** box above the list narrows the list to the pages that match the text you type. On the selected page, the settings whose name or description match are highlighted; nothing is hidden. Highlighting is available on Canvas, Code generation, and the other pages built from rows of settings.
 
-{% hint style="info" %}
-The Settings window is available in November 2026, or now if building Gum from source. Before then, these settings were spread across the Project Properties, Font Settings, Hotkeys, and Code tabs, and the Theming and Manage Plugins dialogs.
-{% endhint %}
-
 ## Application Pages
 
 ### General

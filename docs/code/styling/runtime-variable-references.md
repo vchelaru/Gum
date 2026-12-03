@@ -14,10 +14,6 @@ For information on setting up variable references in the Gum tool, see the [Vari
 
 `ApplyAllVariableReferences` operates at the project level, modifying values on `ElementSave` and `StateSave` objects rather than on live `GraphicalUiElement` visuals. When you change style values in code, call it before creating your UI, and any controls created afterward use the updated values. A project loaded through `Initialize` already applies its references before the first control is created, so style files edited outside the Gum tool show the same values as a [hot reload](../debugging/hot-reload.md) of that edit without any call. To update visuals which are already on screen, see [Live Updates Within a Component](#live-updates-within-a-component) and [Refreshing Live Visuals After Style Changes](#refreshing-live-visuals-after-style-changes).
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 After [loading a Gum project](../getting-started/setup/loading-a-gum-project-.gumx.md), you can modify style variables and call `ApplyAllVariableReferences` to propagate changes across all elements in dependency order. Elements that are referenced by others are applied first, so downstream references always pick up the latest values.
 
 ```csharp
@@ -71,10 +67,6 @@ wave.RefreshReferences("Progress");
 Nullable variables follow your changes too. Setting a nullable variable back to `null` clears a row which is a plain reference to a variable of a matching type. A row whose expression fails, or which combines values with an operator, keeps its old value.
 
 References to another component, such as a shared `Styles` component, do not update on their own. After changing the other component, call `ApplyAllVariableReferences` and `RefreshStyles`, as described below.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## References in Animation Keyframes
 
@@ -167,10 +159,6 @@ Text authored on the Visual is not restored. `RefreshStyles` re-applies it from 
 
 Text set in code does not carry over when you assign a new Visual to a control. The control shows the text the new Visual authors.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source. Before this, `Button`, `Label`, `TextBox`, and `PasswordBox` always restored their text, so a changed authored text was overwritten.
-{% endhint %}
-
 ## Preserving Custom Runtime Properties
 
 If you set properties at runtime that are not automatically preserved by built-in controls (for example, the size of a resizable panel), you can register them for automatic preservation. Registered properties are captured before `RefreshStyles` re-applies default state values and restored afterward.
@@ -250,10 +238,6 @@ Live updates within a component work without the package for plain references su
 
 A reference which reads `global::Localization.CurrentLanguage` re-evaluates on live visuals when `CurrentLanguage` changes, so a row such as `Width = global::Localization.CurrentLanguage == 2 ? 220 : 160` follows a language switch without extra code. See [Localization](../localization.md) for switching languages.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 If you are linking to Gum source instead of NuGet, see the setup page for your platform for instructions on adding GumExpressions as a project reference:
 
 * [MonoGame/KNI/FNA Setup](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md)
@@ -305,6 +289,3 @@ When a reference produces `NaN` or infinity for a `float` or `double` variable, 
 text.FontSize = 12.5f;
 ```
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}

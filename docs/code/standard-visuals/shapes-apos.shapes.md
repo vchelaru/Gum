@@ -236,10 +236,6 @@ Both `StrokeDashLength` and `StrokeGapLength` must be greater than `0` for dashe
 
 On Skia, the shape runtimes that derive from `SkiaShapeRuntime` (such as `ArcRuntime`, `ColoredCircleRuntime`, and `RoundedRectangleRuntime`) also have a public `Blend` property. Setting it applies to the fill and the stroke.
 
-{% hint style="info" %}
-The public `Blend` property on these Skia shape runtimes is available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Edges of shapes
 
 `CircleRuntime` and `RectangleRuntime` are inset so their box is the visible boundary. A `LineRuntime` stroke is centered on the geometric line, so it reaches about half a pixel past its endpoints, and a line drawn along the edge of a box bleeds half a pixel outside the box. This is intentional, because a 1 pixel line inset the same way would vanish.

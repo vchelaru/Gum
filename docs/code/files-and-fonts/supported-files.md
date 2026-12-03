@@ -30,10 +30,6 @@ An animated `.gif` shows its first frame. SkiaGum hands the file to SkiaSharp wi
 
 `ContentLoader.SupportedImageExtensions` lists the image extensions your runtime loads, including the ones a registered image decoder declares.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 MonoGame, KNI, and FNA load an image by name from the content pipeline when an `XnaContentManager` is assigned and the name has no extension.
 
 ## Fonts

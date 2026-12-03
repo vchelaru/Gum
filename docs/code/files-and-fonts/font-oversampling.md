@@ -50,6 +50,10 @@ The automatic path debounces continuous zooming: it only rebuilds a font's atlas
 
 On MonoGame, KNI, and FNA, text keeps the same size while its font is built again at other sizes, whether `Font` is a font name like `"Arial"` or a `.ttf` file. On Raylib, `Font` (or `CustomFontFile`) has to point at a real `.ttf` file for that; with a font name, the width and the line breaks may shift a little each time the font is built. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts) to learn how to register a `.ttf`.
 
+{% hint style="info" %}
+The MonoGame, KNI, and FNA behavior is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Limitation: `[FontSize]`/`[IsBold]`/`[IsItalic]`/`[OutlineThickness]` BBCode Runs on Raylib
 
 On Raylib, oversampling builds the base font of a `TextRuntime` again. Runs that only scale that font, meaning runs with no tag or with a `[FontScale=...]` tag, come out at the right size, the same as on MonoGame, KNI, and FNA. Runs that ask for a different font, meaning `[FontSize=...]`, `[IsBold=...]`, `[IsItalic=...]`, and `[OutlineThickness=...]`, keep their own size and are not oversampled. Changing them would upset the line height and baseline math they already rely on. MonoGame, KNI, and FNA do not have this limit, and oversampling works with every kind of run there.

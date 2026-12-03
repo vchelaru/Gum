@@ -71,10 +71,6 @@ The available shapes are:
 * `Square` fills the diagonal pixels, so the outline forms a square around each glyph pixel. This is the shape most pixel artists draw by hand.
 * `Plus` keeps only the pixels reached by moving up, down, left or right, which gives a diamond shape as the thickness grows.
 
-{% hint style="info" %}
-`OutlineShape` requires KernSmith 0.24.0 or newer. Gum packages reference 0.24.0 starting in November 2026, or now if you build Gum from source. Until then, reference KernSmith 0.24.0 directly in your project.
-{% endhint %}
-
 ## Drop Shadow
 
 Drop shadows are baked into the atlas itself — the glyph and its shadow render in a single draw call. The property path covers the common case; direct `FontGeneratorOptions` remains for extras KernSmith exposes but `TextRuntime` does not.
