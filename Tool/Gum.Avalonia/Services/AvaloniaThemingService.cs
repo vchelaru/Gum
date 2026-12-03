@@ -35,8 +35,7 @@ public class AvaloniaThemingService : IThemingService, IEffectiveThemeSettings
     /// <inheritdoc/>
     public void ApplyInitialTheme()
     {
-        SwitchMode(Mode ?? _defaultsProvider.Mode);
-        SwitchAccent(Accent ?? _defaultsProvider.Accent);
+        ApplySavedTheme();
         if (Application.Current?.PlatformSettings is { } platformSettings)
         {
             platformSettings.ColorValuesChanged += (_, _) =>
@@ -49,6 +48,16 @@ public class AvaloniaThemingService : IThemingService, IEffectiveThemeSettings
             };
         }
         _messenger.Send(new ThemeChangedMessage(this));
+    }
+
+    /// <summary>
+    /// Switches the application to the saved mode and accent without telling anyone, so it can run
+    /// before any window or plugin exists.
+    /// </summary>
+    public void ApplySavedTheme()
+    {
+        SwitchMode(Mode ?? _defaultsProvider.Mode);
+        SwitchAccent(Accent ?? _defaultsProvider.Accent);
     }
 
     /// <inheritdoc/>
