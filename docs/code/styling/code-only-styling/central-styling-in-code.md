@@ -79,10 +79,6 @@ FrameworkElement.DefaultFormsTemplates[typeof(DangerButton)] =
 
 `LabelVisual` has one state for each text style in `Styling.ActiveStyle.Text`, from `Tiny` through `Title`. A `Label` variant applies one of these states in its visual. The following code adds a `Heading` label that uses the `H1` style:
 
-{% hint style="info" %}
-Label text style states are available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 public class Heading : Label { }
 
