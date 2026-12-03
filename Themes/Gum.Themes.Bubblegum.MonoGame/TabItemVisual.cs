@@ -38,6 +38,9 @@ public class TabItemVisual : BaseTabItemVisual
         SelectedForegroundColor = BubblegumStyling.ActiveStyle.Colors.SelectedRowText;
         UnselectedBackgroundColor = BubblegumStyling.ActiveStyle.Colors.HoverRow;
         ForegroundColor = BubblegumStyling.ActiveStyle.Colors.Text;
+        // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
+        DisabledBackgroundColor = BubblegumStyling.ActiveStyle.Colors.DisabledFill;
+        DisabledForegroundColor = BubblegumStyling.ActiveStyle.Colors.Disabled;
         ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 

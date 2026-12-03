@@ -116,7 +116,7 @@ public class ThemeTabVisualTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Themes))]
-    public void TabItem_Disabled_ShowsDifferentFillThanEnabled(string themeName, Action configureStyling, Action registerVisuals)
+    public void TabItem_Disabled_LooksDifferentThanEnabled(string themeName, Action configureStyling, Action registerVisuals)
     {
         configureStyling();
         registerVisuals();
@@ -124,11 +124,11 @@ public class ThemeTabVisualTests : IDisposable
         foreach (bool isSelected in new[] { false, true })
         {
             TabItem tab = new TabItem { Header = "One", IsSelected = isSelected };
-            List<Color> enabledFills = FillColors(tab.Visual);
+            List<Color> enabledColors = FillAndTextColors(tab.Visual);
 
             tab.IsEnabled = false;
 
-            FillColors(tab.Visual).ShouldNotBe(enabledFills, themeName + (isSelected ? " selected" : " unselected"));
+            FillAndTextColors(tab.Visual).ShouldNotBe(enabledColors, themeName + (isSelected ? " selected" : " unselected"));
         }
     }
 
@@ -147,6 +147,19 @@ public class ThemeTabVisualTests : IDisposable
 
         FillColors(first.Visual).ShouldNotContain(selectedFill(), themeName);
         FillColors(second.Visual).ShouldContain(selectedFill(), themeName);
+    }
+
+    private static List<Color> FillAndTextColors(GraphicalUiElement root)
+    {
+        List<Color> colors = FillColors(root);
+        foreach (GraphicalUiElement child in root.Children)
+        {
+            if (child is TextRuntime text)
+            {
+                colors.Add(text.Color);
+            }
+        }
+        return colors;
     }
 
     private static List<Color> FillColors(GraphicalUiElement root)

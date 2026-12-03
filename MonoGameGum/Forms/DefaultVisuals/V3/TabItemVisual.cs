@@ -71,6 +71,18 @@ public class TabItemVisual : InteractiveGue
     /// <summary>The header text color of an unselected tab.</summary>
     public Color ForegroundColor { get; set; }
 
+    /// <summary>
+    /// The background of a disabled tab, selected or not. When null, the disabled tab shows its
+    /// enabled background in darkened gray.
+    /// </summary>
+    public Color? DisabledBackgroundColor { get; set; }
+
+    /// <summary>
+    /// The header text color of a disabled tab, selected or not. When null, the disabled tab shows its
+    /// enabled text color in darkened gray.
+    /// </summary>
+    public Color? DisabledForegroundColor { get; set; }
+
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true) : base(new InvisibleRenderable())
     {
         HasEvents = true;
@@ -156,8 +168,8 @@ public class TabItemVisual : InteractiveGue
                     background = background.Adjust(Styling.ActiveStyle.Colors.PercentDarken);
                     break;
                 case Interaction.Disabled:
-                    background = background.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
-                    foreground = foreground.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    background = DisabledBackgroundColor ?? background.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    foreground = DisabledForegroundColor ?? foreground.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
                     break;
             }
             ApplyColors(background, foreground);

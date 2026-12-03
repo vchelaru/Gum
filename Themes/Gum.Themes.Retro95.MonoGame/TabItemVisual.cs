@@ -32,6 +32,9 @@ public class TabItemVisual : BaseTabItemVisual
         SelectedForegroundColor = Retro95Styling.ActiveStyle.Colors.SelectionText;
         UnselectedBackgroundColor = Retro95Styling.ActiveStyle.Colors.Surface;
         ForegroundColor = Retro95Styling.ActiveStyle.Colors.Text;
+        // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
+        DisabledBackgroundColor = Retro95Styling.ActiveStyle.Colors.Surface;
+        DisabledForegroundColor = Retro95Styling.ActiveStyle.Colors.DisabledText;
         ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
