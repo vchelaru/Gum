@@ -1108,7 +1108,7 @@ public class TabControlTests : BaseTestClass
         tabControl.Visual.UpdateLayout();
 
         TabControlVisual visual = (TabControlVisual)tabControl.Visual;
-        visual.GetAbsoluteHeight().ShouldBe(TabControlVisual.StripHeight);
+        visual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
         visual.InnerPanelInstance.Visible.ShouldBeTrue();
         visual.ContentBackground.Visible.ShouldBeFalse();
         visual.ContentPanelInstance.Visible.ShouldBeFalse();
@@ -1163,7 +1163,7 @@ public class TabControlTests : BaseTestClass
         first.Visual.Parent.ShouldBe(tabControl.Pages[0].ContentContainer);
         added.Visual.Parent.ShouldBe(tabControl.Pages[2].ContentContainer);
         tabControl.Pages.Select(p => p.Visual.Visible).ShouldBe(new[] { false, true, false });
-        visual.GetAbsoluteHeight().ShouldBe(160);
+        visual.AbsoluteHeight.ShouldBe(160);
         visual.ContentBackground.Visible.ShouldBeTrue();
         visual.ContentPanelInstance.Visible.ShouldBeTrue();
 
@@ -1172,7 +1172,7 @@ public class TabControlTests : BaseTestClass
 
         tabControl.Pages.Count.ShouldBe(0);
         tabControl.ContentPanel.Children.Count.ShouldBe(0);
-        visual.GetAbsoluteHeight().ShouldBe(TabControlVisual.StripHeight);
+        visual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
         tabControl.SelectedIndex.ShouldBe(1);
         selectionChanges.ShouldBe(0);
     }
@@ -1191,7 +1191,7 @@ public class TabControlTests : BaseTestClass
         tabControl.Pages.Count.ShouldBe(0);
         newVisual.ContentPanelInstance.Children.Count.ShouldBe(0);
         newVisual.ContentBackground.Visible.ShouldBeFalse();
-        newVisual.GetAbsoluteHeight().ShouldBe(TabControlVisual.StripHeight);
+        newVisual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
     }
 
     #endregion
