@@ -58,6 +58,9 @@ public class Ruler
     // the release lands.
     bool _ownsPress;
 
+    // Whether the latest primary press grabbed a guide; its release only drops that guide.
+    bool _pressGrabbedGuide;
+
     DistanceArrows DistanceArrow1;
     DistanceArrows DistanceArrow2;
 
@@ -430,6 +433,7 @@ public class Ruler
         if (mCursor.PrimaryPush)
         {
             _ownsPress = mCursor.IsInWindow && (guideOver != null || IsOverStrip(mCursor.X, mCursor.Y));
+            _pressGrabbedGuide = mCursor.IsInWindow && guideOver != null;
         }
 
         if (mCursor.IsInWindow && mCursor.PrimaryPush)
@@ -636,8 +640,8 @@ public class Ruler
         float x = mCursor.X;
         float y = mCursor.Y;
 
-        // A guide needs both the press and the release on the strip.
-        if (mCursor.PrimaryClick && _ownsPress)
+        // A guide needs both the press and the release on the strip, and a press that grabbed no guide.
+        if (mCursor.PrimaryClick && _ownsPress && !_pressGrabbedGuide)
         {
             if (IsOverStrip(x, y))
             {

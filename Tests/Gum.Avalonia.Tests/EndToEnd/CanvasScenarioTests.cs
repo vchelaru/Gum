@@ -644,6 +644,32 @@ public class CanvasScenarioTests
     }
 
     [Fact]
+    [Trait("Feature", "CANV-027")]
+    [Trait("Feature", "CANV-028")]
+    public void GuideDraggedAlongTheRuler_MovesThatGuide_AndAddsNoOther()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            List<float> guidesBefore = canvas.TopRuler.GuideValues.ToList();
+            double onStrip = canvas.CanvasTopInWindow + 4;
+
+            // A plain click on the strip adds a guide.
+            canvas.Click(canvas.WindowPointOf(100, 0).WithY(onStrip));
+            canvas.TopRuler.GuideValues.Except(guidesBefore).ShouldBe(new[] { 100f }, canvas.Describe());
+
+            // Grabbing it on the strip and releasing on the strip only moves it.
+            canvas.Drag(canvas.WindowPointOf(100, 0).WithY(onStrip), canvas.WindowPointOf(150, 0).WithY(onStrip));
+            // Counted, not Except: Except would fold a duplicate guide at 150 into one value.
+            canvas.TopRuler.GuideValues.Count().ShouldBe(guidesBefore.Count + 1, canvas.Describe());
+            canvas.TopRuler.GuideValues.Except(guidesBefore).ShouldBe(new[] { 150f });
+
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
     [Trait("Feature", "CANV-003")]
     [Trait("Feature", "CANV-027")]
     public void MarqueeReleasedOverARuler_SelectsWhatItCovers_AndAddsNoGuide()
