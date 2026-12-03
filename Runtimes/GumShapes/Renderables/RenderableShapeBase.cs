@@ -1265,26 +1265,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
                 "For more information see documentation: https://docs.flatredball.com/gum/code/standard-visuals/shapes-apos.shapes#monogame");
         }
 
-        // Match the view matrix that the active SpriteBatch is using so shapes scale with
-        // camera zoom and any matrix passed to GumBatch.Begin. Without this, ShapeBatch
-        // always renders in raw screen pixels while sprites/text track the canvas.
         var managers = systemManagers as SystemManagers;
-        var spriteRenderer = managers?.Renderer?.SpriteRenderer;
-        var view = spriteRenderer?.CurrentTransformMatrix;
-
-        // Match the SpriteBatch's scissor state so shapes honor the same ClipsChildren
-        // region as their sprite/text siblings. Without this, shape bodies of controls
-        // placed inside a clipped container (ScrollViewer's ClipContainer, ListBox, etc.)
-        // bleed past the clip region. Apos.Shapes' ShapeBatch.Begin only honors the
-        // GraphicsDevice's scissor rect when its rasterizerState parameter also has
-        // ScissorTestEnable=true - passing the rect alone is ignored.
-        var scissor = spriteRenderer?.CurrentScissorRectangle;
-        RasterizerState? rasterizerState = null;
-        if (scissor.HasValue && spriteRenderer != null)
-        {
-            sb.GraphicsDevice.ScissorRectangle = scissor.Value.ToXNA();
-            rasterizerState = spriteRenderer.ScissorTestRasterizerState;
-        }
+        GetBatchViewAndRasterizer(managers, sb, out Matrix? view, out RasterizerState? rasterizerState);
 
         // Issue #2937 — open the batch with this shape's blend and remember the begin
         // parameters so EnsureBlend (called from each shape's Render) can re-open the batch
@@ -1298,5 +1280,31 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     public override void EndBatch(ISystemManagers systemManagers)
     {
         ShapeRenderer.EndBatch();
+    }
+
+    /// <summary>
+    /// The view and rasterizer a ShapeBatch opens with so it lines up with the sprites around it.
+    /// </summary>
+    internal static void GetBatchViewAndRasterizer(SystemManagers? managers, ShapeBatch sb, out Matrix? view, out RasterizerState? rasterizerState)
+    {
+        // Match the view matrix that the active SpriteBatch is using so shapes scale with
+        // camera zoom and any matrix passed to GumBatch.Begin. Without this, ShapeBatch
+        // always renders in raw screen pixels while sprites/text track the canvas.
+        var spriteRenderer = managers?.Renderer?.SpriteRenderer;
+        view = spriteRenderer?.CurrentTransformMatrix;
+
+        // Match the SpriteBatch's scissor state so shapes honor the same ClipsChildren
+        // region as their sprite/text siblings. Without this, shape bodies of controls
+        // placed inside a clipped container (ScrollViewer's ClipContainer, ListBox, etc.)
+        // bleed past the clip region. Apos.Shapes' ShapeBatch.Begin only honors the
+        // GraphicsDevice's scissor rect when its rasterizerState parameter also has
+        // ScissorTestEnable=true - passing the rect alone is ignored.
+        var scissor = spriteRenderer?.CurrentScissorRectangle;
+        rasterizerState = null;
+        if (scissor.HasValue && spriteRenderer != null)
+        {
+            sb.GraphicsDevice.ScissorRectangle = scissor.Value.ToXNA();
+            rasterizerState = spriteRenderer.ScissorTestRasterizerState;
+        }
     }
 }

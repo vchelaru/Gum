@@ -83,13 +83,24 @@ public class ShapeRenderer
     /// progress (#5672). Internal use: called by <c>RenderableShapeBase.StartBatch</c>. A separate
     /// overload (not an optional parameter) keeps the old signature binary compatible (#5679).
     /// </summary>
-    public void BeginBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, RenderableShapeBase shape, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget)
+    public void BeginBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, RenderableShapeBase shape, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
+        BeginBatchCore(view, rasterizerState, shape.Blend, shape.GetEffectiveXnaBlendState(isBakingRenderTarget), statistics, isBakingRenderTarget);
+
+    /// <summary>
+    /// Opens the ShapeBatch for textures drawn with Gum's sprite blend (straight or premultiplied, whatever
+    /// <c>Renderer.NormalBlendState</c> is), which differs from the shapes' own. A run opened here has a batch
+    /// key of its own, so no shape draws into it.
+    /// </summary>
+    internal void BeginTextureBatch(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, BlendState blendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget) =>
+        BeginBatchCore(view, rasterizerState, Gum.RenderingLibrary.Blend.Normal, blendState, statistics, isBakingRenderTarget);
+
+    private void BeginBatchCore(Microsoft.Xna.Framework.Matrix? view, RasterizerState? rasterizerState, Gum.RenderingLibrary.Blend blend, BlendState? xnaBlendState, RenderStateChangeStatistics? statistics, bool isBakingRenderTarget)
     {
         _currentView = view;
         _currentRasterizerState = rasterizerState;
-        _currentBlend = shape.Blend;
+        _currentBlend = blend;
         _isBakingRenderTarget = isBakingRenderTarget;
-        _currentXnaBlendState = shape.GetEffectiveXnaBlendState(isBakingRenderTarget);
+        _currentXnaBlendState = xnaBlendState;
         _isBatchBegun = true;
         _isViewPushed = false;
         _currentDepthStencilState = null;

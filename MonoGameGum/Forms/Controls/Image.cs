@@ -29,6 +29,14 @@ public enum ImageFillMode
     TopToBottom,
     /// <summary>The drawn part starts at the bottom edge and grows up.</summary>
     BottomToTop,
+    /// <summary>
+    /// The drawn part is a wedge that sweeps clockwise from the top around the image's center, like a
+    /// clock hand. A fill of 0.125 reaches the top-right corner whatever the image's aspect ratio.
+    /// Needs the Gum.Shapes package on MonoGame and KNI (with <c>UseShapes</c> called); SkiaGum draws
+    /// it on its own. raylib and FNA do not support it yet: there, and without Gum.Shapes, the image
+    /// draws whole at any <see cref="Image.FillAmount"/> above 0 and one warning is written.
+    /// </summary>
+    Radial,
 }
 
 public class Image : Gum.Forms.Controls.FrameworkElement
@@ -112,8 +120,74 @@ public class Image : Gum.Forms.Controls.FrameworkElement
         {
         }
 
+        internal const string RadialFillUnsupportedWarning =
+            "[Gum] Image.FillMode is Radial, but this runtime has no radial fill renderer, so the image draws whole at any FillAmount above 0. " +
+            "On MonoGame and KNI, reference Gum.Shapes.MonoGame or Gum.Shapes.KNI and call GumUI.UseShapes(). " +
+            "raylib and FNA do not support radial fill.";
+
+        private static bool _hasWarnedRadialFillUnsupported;
+
+        /// <summary>
+        /// Where the one-time radial-fill warning goes. Gum has no runtime warning channel, so it is
+        /// written to the console and <see cref="System.Diagnostics.Trace"/>; tests replace it.
+        /// </summary>
+        internal static Action<string> ReportWarning { get; set; } = WriteToConsoleAndTrace;
+
+        private static void WriteToConsoleAndTrace(string message)
+        {
+            Console.WriteLine(message);
+            System.Diagnostics.Trace.WriteLine(message);
+        }
+
+        /// <summary>Forgets that the radial-fill warning was written.</summary>
+        internal static void ResetWarnings() => _hasWarnedRadialFillUnsupported = false;
+
+        // A sprite that can clip itself (Skia) draws its own radial fill; otherwise an add-on (Gum.Shapes)
+        // may have registered a renderer. Null on a runtime with neither.
+        private IRadialImageFillRenderer? GetRadialRenderer() =>
+            RenderableComponent as IRadialImageFillRenderer
+            ?? Gum.GueDeriving.RenderableRegistry.Create<IRadialImageFillRenderer>();
+
+        // The radial renderer draws with its own batch, so it owns the batch members while it draws.
+        private IRadialImageFillRenderer? ActiveRadialRenderer =>
+            FillMode == ImageFillMode.Radial && FillAmount > 0 && FillAmount < 1 ? GetRadialRenderer() : null;
+
+        public override string BatchKey => ActiveRadialRenderer?.BatchKey ?? base.BatchKey;
+
+        public override void StartBatch(ISystemManagers systemManagers)
+        {
+            IRadialImageFillRenderer? radial = ActiveRadialRenderer;
+            if (radial != null)
+            {
+                radial.StartBatch(systemManagers);
+            }
+            else
+            {
+                base.StartBatch(systemManagers);
+            }
+        }
+
+        public override void EndBatch(ISystemManagers systemManagers)
+        {
+            IRadialImageFillRenderer? radial = ActiveRadialRenderer;
+            if (radial != null)
+            {
+                radial.EndBatch(systemManagers);
+            }
+            else
+            {
+                base.EndBatch(systemManagers);
+            }
+        }
+
         public override void Render(ISystemManagers managers)
         {
+            if (FillMode == ImageFillMode.Radial && FillAmount > 0 && FillAmount < 1)
+            {
+                RenderRadial(managers);
+                return;
+            }
+
             if (FillAmount >= 1 ||
                 RenderableComponent is not IRenderableIpso sprite ||
                 sprite is not ITextureCoordinate textureCoordinate)
@@ -218,6 +292,23 @@ public class Image : Gum.Forms.Controls.FrameworkElement
                 sprite.Height = layoutHeight;
                 textureCoordinate.SourceRectangle = layoutSource;
             }
+        }
+
+        private void RenderRadial(ISystemManagers managers)
+        {
+            IRadialImageFillRenderer? radial = GetRadialRenderer();
+            if (radial == null || RenderableComponent is not IRenderableIpso sprite)
+            {
+                if (!_hasWarnedRadialFillUnsupported)
+                {
+                    _hasWarnedRadialFillUnsupported = true;
+                    ReportWarning(RadialFillUnsupportedWarning);
+                }
+                base.Render(managers);
+                return;
+            }
+
+            radial.RenderRadialFill(sprite, FillAmount, managers);
         }
     }
 }
