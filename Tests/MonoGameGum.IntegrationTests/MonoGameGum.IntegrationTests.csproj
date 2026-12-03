@@ -78,6 +78,10 @@
 		<None Include="Content\Fonts\Orbitron-Black.ttf" CopyToOutputDirectory="PreserveNewest" />
 		<!-- The shader the samples ship, so the tests run exactly that file. -->
 		<None Include="..\..\Gum\Content\Shaders\Outline.slang" Link="Outline.slang" CopyToOutputDirectory="PreserveNewest" />
+		<!-- The inputs of Tools/BakeV3FontSheet, so EmbeddedDefaultFontOnSheetTests can compare the baked sheet
+		     and fonts against them (#8793). -->
+		<None Include="..\..\MonoGameGum\Content\Font18Arial*" LinkBase="V3SheetBakeInputs" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="..\..\Tools\Gum.ProjectServices\Templates\FormsTemplate\UISpriteSheet.png" Link="V3SheetBakeInputs\UISpriteSheet.png" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 	<ItemGroup>

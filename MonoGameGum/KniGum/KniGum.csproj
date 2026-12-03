@@ -63,14 +63,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<None Remove="..\Content\Font18Arial.fnt" />
-		<None Remove="..\Content\Font18Arial_0.png" />
-		<None Remove="..\Content\Font18Arial_Bold.fnt" />
-		<None Remove="..\Content\Font18Arial_Bold_0.png" />
-		<None Remove="..\Content\Font18Arial_Italic.fnt" />
-		<None Remove="..\Content\Font18Arial_Italic_0.png" />
-		<None Remove="..\Content\Font18Arial_Italic_Bold.fnt" />
-		<None Remove="..\Content\Font18Arial_Italic_Bold_0.png" />
+		<None Remove="..\Content\Font18Arial*" />
+		<None Remove="..\Content\BakedV3Sheet\**" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -226,18 +220,14 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<EmbeddedResource Include="..\..\Tools\Gum.ProjectServices\Templates\FormsTemplate\UISpriteSheet.png" Link="UISpriteSheet.png" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<EmbeddedResource Include="..\Content\Font18Arial.fnt" />
-		<EmbeddedResource Include="..\Content\Font18Arial_0.png" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Bold.fnt" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Bold_0.png" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Italic.fnt" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Italic_0.png" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Italic_Bold.fnt" />
-		<EmbeddedResource Include="..\Content\Font18Arial_Italic_Bold_0.png" />
+		<!-- The V3 sprite sheet with the default font's pages baked into free cells, and the default font's
+		     .fnt files pointing at it, so V3 frames and default-font text draw from one texture (#8793).
+		     Regenerate with Tools/BakeV3FontSheet/BakeV3FontSheet.cs (see its header). -->
+		<EmbeddedResource Include="..\Content\BakedV3Sheet\UISpriteSheet.png" Link="UISpriteSheet.png" />
+		<EmbeddedResource Include="..\Content\BakedV3Sheet\Font18Arial.fnt" Link="Font18Arial.fnt" />
+		<EmbeddedResource Include="..\Content\BakedV3Sheet\Font18Arial_Bold.fnt" Link="Font18Arial_Bold.fnt" />
+		<EmbeddedResource Include="..\Content\BakedV3Sheet\Font18Arial_Italic.fnt" Link="Font18Arial_Italic.fnt" />
+		<EmbeddedResource Include="..\Content\BakedV3Sheet\Font18Arial_Italic_Bold.fnt" Link="Font18Arial_Italic_Bold.fnt" />
 	</ItemGroup>
 
 	<ItemGroup>

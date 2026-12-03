@@ -72,7 +72,7 @@ When registered on `CustomSetPropertyOnRenderable.InMemoryFontCreator`, font-pro
 When `UseCustomFont = false` and a font property changes, `UpdateToFontValues` tries these sources in order:
 
 1. **LoaderManager cache** — already-loaded BitmapFont by full path
-2. **Embedded resource** — MonoGameGum ships `Font18Arial` (plus Bold/Italic/Bold_Italic variants) as embedded resources; these are the default fonts
+2. **Embedded resource** — MonoGameGum ships `Font18Arial` (plus Bold/Italic/Bold_Italic variants) as embedded resources; these are the default fonts. Their glyphs live in cells of the embedded V3 `UISpriteSheet.png` (`MonoGameGum/Content/BakedV3Sheet/`), so default-font text and V3 frames share one texture. Those files are generated: after changing the template sheet or a `MonoGameGum/Content/Font18Arial*` page, rerun `Tools/BakeV3FontSheet/BakeV3FontSheet.cs`
 3. **IInMemoryFontCreator** — generates BitmapFont in memory, no disk I/O
 4. **IRuntimeFontService** — generates `.fnt`/`.png` files on disk, then falls through to step 5 (typically tool-only, not used in game code)
 5. **Disk load** — `new BitmapFont(fullPath)` if the file exists
