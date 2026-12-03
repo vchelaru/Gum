@@ -130,6 +130,13 @@ try {
     $actual = @($output | Where-Object { $_ -match '^build\s+' } | ForEach-Object { ($_ -replace '^build\s+', '') -replace '\\', '/' })
     if (($actual -join '; ') -ceq 'A/A.csproj') { Write-Host 'pass  files merged into Base after the branch point are not changed' }
     else { Write-Host "FAIL  files merged into Base after the branch point are not changed`n  expected: A/A.csproj`n  actual:   $($actual -join '; ')"; $failures++ }
+
+    # One committed change plus an untracked file: each resolves on its own, not joined into one path.
+    Set-Content (Join-Path $scratch 'B/Untracked.cs') 'class Untracked {}'
+    $output = @(& pwsh -NoProfile -File (Join-Path $scratch 'Tools/verify.ps1') -Base base -ListOnly 6>&1 | ForEach-Object { "$_" })
+    $actual = @($output | Where-Object { $_ -match '^(build|NOT BUILT)\s+' } | ForEach-Object { ($_ -replace '^build\s+', '') -replace '\\', '/' } | Sort-Object)
+    if (($actual -join '; ') -ceq 'A/A.csproj; B/B.csproj') { Write-Host 'pass  an untracked file next to one committed change builds both projects' }
+    else { Write-Host "FAIL  an untracked file next to one committed change builds both projects`n  expected: A/A.csproj; B/B.csproj`n  actual:   $($actual -join '; ')"; $failures++ }
 }
 finally { Remove-Item -Recurse -Force $scratch -ErrorAction SilentlyContinue }
 
