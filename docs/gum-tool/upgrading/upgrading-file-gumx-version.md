@@ -29,6 +29,8 @@ Gum should detect the new version and if any changes are necessary to your proje
 
 If the change modifies how the file is saved, you may need to use the **File** -> **Save All** command to forcefully save all files to disk.
 
+Without the tool, [gumcli edit](../../cli/edit.md#setprojectproperty) raises the version with the `setProjectProperty` operation and makes the same changes.
+
 ## Version 1
 
 The initial file version, which was used until February 2026.

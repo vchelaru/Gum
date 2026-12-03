@@ -15,7 +15,7 @@ Lists the variables a Screen, Component or standard element can set with [edit](
 
 ## Output
 
-Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept.
+Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept. A standard variable that needs a newer project version is left out until the version is raised with `setProjectProperty` `Version`.
 
 ```
 Hud

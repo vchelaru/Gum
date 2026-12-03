@@ -28,6 +28,9 @@ internal static class ProjectPropertySetter
 
     private static readonly Dictionary<string, Property> Properties = new()
     {
+        [nameof(GumProjectSave.Version)] = new("int", None,
+            $"file version, from the current one up to {GumProjectSave.NativeVersion}; adds the standard variables the new version brings",
+            RaiseVersion),
         [nameof(GumProjectSave.DefaultCanvasWidth)] = new("int", None, "positive whole number, pixels",
             (project, value) => project.DefaultCanvasWidth = GetPositiveInt(value)),
         [nameof(GumProjectSave.DefaultCanvasHeight)] = new("int", None, "positive whole number, pixels",
@@ -102,6 +105,26 @@ internal static class ProjectPropertySetter
         {
             throw new EditException($"{name}: {ex.Message}");
         }
+    }
+
+    // The tool upgrades a project when it opens one whose Version was raised by hand: the load's Initialize
+    // back-fills the standard variables the new version allows. Raising it here runs that same Initialize.
+    private static void RaiseVersion(GumProjectSave project, JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int version))
+        {
+            throw new EditException($"{value.GetRawText()} is not a whole number.");
+        }
+        if (version < project.Version)
+        {
+            throw new EditException($"{version} is below the project's version {project.Version}; a version cannot be lowered.");
+        }
+        if (version > GumProjectSave.NativeVersion)
+        {
+            throw new EditException($"{version} is above {GumProjectSave.NativeVersion}, the newest version this Gum writes.");
+        }
+        project.Version = version;
+        project.Initialize(tolerateMissingDefaultStates: true);
     }
 
     private static string ToStoredPath(string path, GumProjectSave project) =>
