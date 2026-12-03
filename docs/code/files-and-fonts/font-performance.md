@@ -77,6 +77,12 @@ Gum renders text in its own atlas and UI art in its own atlas (or atlases). When
 
 This matters most for **text-interleaved lists**: a long list where each row alternates a background image with a text label costs roughly one draw call per row alternation. On desktop this is rarely a problem. On mobile or web it can be.
 
+On MonoGame, KNI, and FNA, the default font (Arial 18 in regular, bold, italic, and bold italic) is part of the sprite sheet the code-only Forms controls use, so text in that font and the default control art draw from one texture.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 Workarounds you can apply today:
 
 * **Group draws by texture.** The default orderer follows the visual tree, so rows alternate textures; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) draws all backgrounds together and all text together.

@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using System.Linq;
+using Gum.Forms.Controls;
+using Gum.Forms.DefaultVisuals.V3;
+using Gum.GueDeriving;
+using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary;
+using RenderingLibrary.Graphics;
+using Shouldly;
+using Xunit;
+
+namespace MonoGameGum.IntegrationTests.MonoGameGum.Performance;
+
+/// <summary>
+/// Issue #8793: code-only V3 visuals draw frames and default-font text from one texture, the V3 sprite
+/// sheet, so a typical screen does not pay a draw call per switch between text and frames.
+/// </summary>
+[Collection(SharedGame.CollectionName)]
+public class V3FormsScreenDrawCallTests : BaseTestClass
+{
+    [Fact]
+    public void TenControlScreen_DrawsFromOneTexture_InFourDrawCalls()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        ContainerRuntime screen = BuildScreen();
+        global::Gum.GumService.Default.Root.UpdateLayout();
+
+        Renderer renderer = SystemManagers.Default.Renderer;
+        int drawCalls = 0;
+        for (int frame = 0; frame < 3; frame++)
+        {
+            global::Gum.GumService.Default.Draw();
+            drawCalls = renderer.RenderStateChangeStatistics.DrawCallCount;
+        }
+
+        List<Texture2D?> textures = renderer.SpriteRenderer.LastFrameDrawStates
+            .Where(state => state.ChangeRecord != null)
+            .SelectMany(state => state.ChangeRecord)
+            .Select(change => change.Texture)
+            .Distinct()
+            .ToList();
+        screen.RemoveFromRoot();
+
+        textures.ShouldBe(new Texture2D?[] { Styling.ActiveStyle.SpriteSheet });
+        // What remains comes from clipping: each clipping container (TextBox, ListBox) ends the batch on
+        // entry and exit. Was 15 when text drew from its own font page.
+        drawCalls.ShouldBe(4);
+    }
+
+    private static ContainerRuntime BuildScreen()
+    {
+        StackPanel panel = new();
+        panel.Spacing = 4;
+        panel.Visual.X = 10;
+        panel.Visual.Y = 10;
+
+        panel.AddChild(new Label { Text = "Settings" });
+        panel.AddChild(new Button { Text = "OK" });
+        panel.AddChild(new Button { Text = "Cancel" });
+        panel.AddChild(new CheckBox { Text = "Fullscreen" });
+        panel.AddChild(new RadioButton { Text = "Easy" });
+        panel.AddChild(new RadioButton { Text = "Hard" });
+        panel.AddChild(new Slider { Minimum = 0, Maximum = 100, Value = 40 });
+        panel.AddChild(new TextBox { Text = "Player" });
+        ComboBox comboBox = new();
+        comboBox.Items.Add("Low");
+        comboBox.Items.Add("High");
+        panel.AddChild(comboBox);
+        ListBox listBox = new();
+        for (int i = 0; i < 8; i++)
+        {
+            listBox.Items.Add("Item " + i);
+        }
+        panel.AddChild(listBox);
+
+        ContainerRuntime screen = new();
+        screen.Width = 0;
+        screen.Height = 0;
+        screen.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        screen.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        screen.AddChild(panel.Visual);
+        screen.AddToRoot();
+        return screen;
+    }
+
+    private sealed class MinimalGame : SharedGameLease
+    {
+        protected override void OnInitialize() => global::Gum.GumService.Default.Initialize(Game, global::Gum.Forms.DefaultVisualsVersion.V3);
+
+        protected override void OnDispose()
+        {
+            if (global::Gum.GumService.Default.IsInitialized)
+            {
+                global::Gum.GumService.Default.Uninitialize();
+            }
+        }
+    }
+}

@@ -37,7 +37,8 @@ public class EmbeddedDefaultFontTests : BaseTestClass
     {
         using MinimalGame game = new();
         game.RunOneFrame();
-        using Stream stream = OpenResource("Font18Arial_0.png");
+        // The page is the source the V3 sheet bake copies from (Tools/BakeV3FontSheet, #8793).
+        using Stream stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "V3SheetBakeInputs", "Font18Arial_0.png"));
         using Texture2D texture = Texture2D.FromStream(game.GraphicsDevice, stream);
         texture.Width.ShouldBe(256);
         texture.Height.ShouldBe(256);

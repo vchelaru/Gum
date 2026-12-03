@@ -120,7 +120,8 @@ public class EmbeddedFontAlphaModeRenderTests : BaseTestClass
     private static XnaColor[] RenderBakedStyleText(bool premultiplied) =>
         Render(premultiplied, (managers, device) =>
         {
-            using Stream atlasStream = OpenResource("Font18Arial_0.png");
+            // The embedded .fnt's page is the V3 sheet (#8793).
+            using Stream atlasStream = OpenResource("UISpriteSheet.png");
             using Texture2D embedded = Texture2D.FromStream(device, atlasStream);
             XnaColor[] atlas = new XnaColor[embedded.Width * embedded.Height];
             embedded.GetData(atlas);

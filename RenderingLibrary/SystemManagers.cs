@@ -283,14 +283,18 @@ public partial class SystemManagers : ISystemManagers
 #if USE_GUMCOMMON
             LoaderManager.Self.ContentLoader = new ContentLoader();
 
+            // The default font's pages are baked into the V3 sprite sheet (#8793), so text and V3 frames draw
+            // from one texture. Loaded fresh here and cached, so Styling's get-or-load gets this instance.
+            Texture2D? uiSpriteSheet = LoadEmbeddedTexture2d("UISpriteSheet.png");
+
             // Load the default font, and then the bold, italic, and italic_bold options for bbcode
-            var loadedFont = LoadEmbeddedDefaultFont(isItalic: false, isBold: false);
+            var loadedFont = LoadEmbeddedDefaultFont(uiSpriteSheet, isItalic: false, isBold: false);
             Text.DefaultBitmapFont = loadedFont;
             Renderer.InternalShapesTexture = loadedFont.Texture!; // the embedded font always has its page
 
-            LoadEmbeddedDefaultFont(isItalic: false, isBold: true);
-            LoadEmbeddedDefaultFont(isItalic: true, isBold: false);
-            LoadEmbeddedDefaultFont(isItalic: true, isBold: true);
+            LoadEmbeddedDefaultFont(uiSpriteSheet, isItalic: false, isBold: true);
+            LoadEmbeddedDefaultFont(uiSpriteSheet, isItalic: true, isBold: false);
+            LoadEmbeddedDefaultFont(uiSpriteSheet, isItalic: true, isBold: true);
 
             //GraphicalUiElement.CanvasWidth = graphicsDevice.Viewport.Width;
             //GraphicalUiElement.CanvasHeight = graphicsDevice.Viewport.Height;
@@ -342,11 +346,11 @@ public partial class SystemManagers : ISystemManagers
 
     // The embedded default font (Font18Arial*) is rendered from Liberation Sans (#5434), so it is also cached under the
     // name a Text asking for "Liberation Sans" at 18 looks up: that text resolves with no font creator, and "Arial" still does.
-    private BitmapFont LoadEmbeddedDefaultFont(bool isItalic, bool isBold)
+    private BitmapFont LoadEmbeddedDefaultFont(Texture2D? uiSpriteSheet, bool isItalic, bool isBold)
     {
         string arialName = System.IO.Path.GetFileNameWithoutExtension(
             global::RenderingLibrary.Graphics.Fonts.BmfcSave.GetFontCacheFileNameFor(18, "Arial", 0, useFontSmoothing: true, isItalic: isItalic, isBold: isBold));
-        BitmapFont font = LoadEmbeddedFont(arialName);
+        BitmapFont font = LoadEmbeddedFont(arialName, uiSpriteSheet);
 
         string liberationSansFileName = System.IO.Path.GetFileName(
             global::RenderingLibrary.Graphics.Fonts.BmfcSave.GetFontCacheFileNameFor(18, "Liberation Sans", 0, useFontSmoothing: true, isItalic: isItalic, isBold: isBold));
@@ -357,23 +361,24 @@ public partial class SystemManagers : ISystemManagers
     }
 
     /// <summary>
-    /// Loads a font and associated PNG file.  Files are embedded and stored with names like:
+    /// Loads an embedded .fnt whose single page is <paramref name="page"/>. Files are embedded and stored
+    /// with names like:
     ///     {AssemblyPrefix}.{filename}.{extension}
-    ///     KniGum.Font18Arial_0.png
-    ///     FnaGum.Font18Arial_0.png
-    ///     MonoGameGum.Content.Font18Arial_0.png
+    ///     KniGum.Font18Arial.fnt
+    ///     FnaGum.Font18Arial.fnt
+    ///     MonoGameGum.Content.Font18Arial.fnt
     /// </summary>
     /// <param name="fontName">The filename without the extension</param>
-    /// <returns></returns>
-    private BitmapFont LoadEmbeddedFont(string fontName)
+    /// <param name="page">The texture the .fnt's glyph coordinates refer to. The font does not own it.</param>
+    private BitmapFont LoadEmbeddedFont(string fontName, Texture2D? page)
     {
         var assembly = typeof(SystemManagers).Assembly;
 
         var resourceName = $"{AssemblyPrefix}.{fontName}.fnt";
 
         var bitmapPattern = ToolsUtilities.FileManager.GetStringFromEmbeddedResource(assembly, resourceName);
-        var defaultFontTexture = LoadEmbeddedTexture2d($"{fontName}_0.png");
-        var bitmapFont = new BitmapFont(defaultFontTexture, bitmapPattern);
+        // Several fonts and the V3 visuals share the page, so disposing a font must never free it.
+        var bitmapFont = new BitmapFont(new[] { page }, bitmapPattern, ownsTextures: false);
 
         // qualify for Android:
         Content.LoaderManager.Self.AddDisposable($"EmbeddedResource.{resourceName}", bitmapFont, 
