@@ -10,4 +10,10 @@ public interface ICrashReportSender
     /// is sent at the next launch if the process ends first. May throw.
     /// </summary>
     void Send(Exception exception, string source, bool isFatal);
+
+    /// <summary>
+    /// Sends the text of a crash log from an earlier session that the user agreed to send at this
+    /// launch; the exception itself ended with that process. May throw.
+    /// </summary>
+    void SendCrashLog(string log);
 }

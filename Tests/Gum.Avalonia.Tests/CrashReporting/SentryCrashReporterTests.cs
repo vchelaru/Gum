@@ -11,8 +11,10 @@ public class SentryCrashReporterTests
     private readonly Mock<ICrashReportSender> _sender = new();
     private readonly InvalidOperationException _exception = new InvalidOperationException("boom");
     private bool _isSendingAllowed;
+    private bool _askEachTime;
 
-    private SentryCrashReporter Create() => new SentryCrashReporter(_inner.Object, _sender.Object, () => _isSendingAllowed);
+    private SentryCrashReporter Create() => new SentryCrashReporter(_inner.Object, _sender.Object,
+        () => _askEachTime ? CrashReportingChoice.AskEachTime : _isSendingAllowed ? CrashReportingChoice.Send : CrashReportingChoice.DontSend);
 
     [Fact]
     public void EveryCall_IsForwardedToTheInnerReporter()
@@ -85,6 +87,50 @@ public class SentryCrashReporterTests
     }
 
     [Fact]
+    public void ReportRecoverable_AskEachTime_SendsOnlyWhenTheUserAgrees()
+    {
+        _askEachTime = true;
+        Action? send = null;
+        _inner.Setup(x => x.ReportRecoverableAskingToSend(_exception, "ui", It.IsAny<Action>()))
+            .Callback<Exception, string, Action>((_, _, action) => send = action)
+            .Returns("r.txt");
+
+        Create().ReportRecoverable(_exception, "ui").ShouldBe("r.txt");
+
+        _sender.VerifyNoOtherCalls();
+        send.ShouldNotBeNull();
+        send();
+        _sender.Verify(x => x.Send(_exception, "ui", false), Times.Once);
+    }
+
+    [Fact]
+    public void ReportRecoverable_AskEachTime_AnAgreedSendThatThrows_IsSwallowed()
+    {
+        _askEachTime = true;
+        Action? send = null;
+        _inner.Setup(x => x.ReportRecoverableAskingToSend(_exception, "ui", It.IsAny<Action>()))
+            .Callback<Exception, string, Action>((_, _, action) => send = action);
+        _sender.Setup(x => x.Send(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<bool>())).Throws<HttpRequestException>();
+
+        Create().ReportRecoverable(_exception, "ui");
+
+        send.ShouldNotBeNull();
+        Should.NotThrow(send);
+    }
+
+    [Fact]
+    public void ReportFatal_AskEachTime_SendsNothing_AndRecordsThatTheUserIsAskedNextLaunch()
+    {
+        _askEachTime = true;
+        _inner.Setup(x => x.ReportFatal(_exception, "domain")).Returns("f.txt");
+
+        Create().ReportFatal(_exception, "domain");
+
+        _sender.VerifyNoOtherCalls();
+        _inner.Verify(x => x.RecordFatalAutomaticReport("f.txt", AutomaticReport.AskUser), Times.Once);
+    }
+
+    [Fact]
     public void ReportFatal_NoLogWritten_RecordsNothing()
     {
         _isSendingAllowed = true;
@@ -135,7 +181,7 @@ public class SentryCrashReporterTests
         {
             started = true;
             return _sender.Object;
-        }, () => true);
+        }, () => CrashReportingChoice.Send);
 
         result.ShouldBeSameAs(_inner.Object);
         started.ShouldBeFalse();
@@ -145,7 +191,7 @@ public class SentryCrashReporterTests
     public void Wrap_StartFails_ReturnsTheInnerReporter()
     {
         ICrashReporter result = SentryCrashReporter.Wrap(_inner.Object, "https://key@example.invalid/1",
-            () => throw new ArgumentException("bad dsn"), () => true);
+            () => throw new ArgumentException("bad dsn"), () => CrashReportingChoice.Send);
 
         result.ShouldBeSameAs(_inner.Object);
     }
@@ -153,7 +199,7 @@ public class SentryCrashReporterTests
     [Fact]
     public void Wrap_Dsn_WrapsTheInnerReporter()
     {
-        ICrashReporter result = SentryCrashReporter.Wrap(_inner.Object, "https://key@example.invalid/1", () => _sender.Object, () => true);
+        ICrashReporter result = SentryCrashReporter.Wrap(_inner.Object, "https://key@example.invalid/1", () => _sender.Object, () => CrashReportingChoice.Send);
 
         result.ShouldBeOfType<SentryCrashReporter>();
     }

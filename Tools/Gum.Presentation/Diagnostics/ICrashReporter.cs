@@ -25,6 +25,13 @@ public interface ICrashReporter
     string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport);
 
     /// <summary>
+    /// <see cref="ReportRecoverable(Exception, string)"/> for a user who chose to be asked at each
+    /// error: the message asks whether to send a report, and <paramref name="send"/> runs only on yes.
+    /// Errors after the first in a session are logged without asking, so they are not sent.
+    /// </summary>
+    string? ReportRecoverableAskingToSend(Exception exception, string source, Action send);
+
+    /// <summary>
     /// Logs an exception Gum survived without telling the user, for faults outside Gum's control
     /// that don't affect it. Returns the log's path, or null when none was written. Never throws.
     /// </summary>
@@ -46,7 +53,8 @@ public interface ICrashReporter
 
     /// <summary>
     /// Tells the user about logs from a crash that ended an earlier session, once: the logs then
-    /// move to the Reported subfolder.
+    /// move to the Reported subfolder. A crash recorded as <see cref="AutomaticReport.AskUser"/> is
+    /// offered for sending; a prompt that can't show sends nothing.
     /// </summary>
     void PromptForPreviousCrash();
 }

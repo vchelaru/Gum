@@ -11,4 +11,7 @@ public enum AutomaticReport
 
     /// <summary>Sending the report threw.</summary>
     Failed,
+
+    /// <summary>Nothing was sent yet: the user chose to be asked, which happens at the next launch.</summary>
+    AskUser,
 }

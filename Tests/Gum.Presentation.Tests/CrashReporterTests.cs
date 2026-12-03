@@ -238,6 +238,71 @@ public class CrashReporterTests : IDisposable
         _notifications.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void ReportRecoverableAskingToSend_FirstError_AsksOnce_AndSendsOnlyOnYes()
+    {
+        List<(string Message, Action Send)> asks = new List<(string, Action)>();
+        int sends = 0;
+        CrashReporter reporter = new CrashReporter(_directory, "1.0", _notifications.Add, (message, send) => asks.Add((message, send)));
+
+        string? logPath = reporter.ReportRecoverableAskingToSend(new InvalidOperationException("first"), "UI thread", () => sends++);
+        reporter.ReportRecoverableAskingToSend(new InvalidOperationException("second"), "UI thread", () => sends++);
+
+        File.Exists(logPath).ShouldBeTrue();
+        _notifications.ShouldBeEmpty();
+        (string message, Action yes) = asks.ShouldHaveSingleItem();
+        message.ShouldContain(logPath!);
+        message.ShouldContain("Send a report of this error to the Gum developers?");
+        sends.ShouldBe(0);
+        yes();
+        sends.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ReportRecoverableAskingToSend_NoWayToAsk_SaysNothingWasSent()
+    {
+        int sends = 0;
+
+        new CrashReporter(_directory, "1.0", _notifications.Add)
+            .ReportRecoverableAskingToSend(new InvalidOperationException("x"), "UI thread", () => sends++);
+
+        _notifications.ShouldHaveSingleItem().ShouldContain("No report was sent");
+        sends.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PromptForPreviousCrash_UserToBeAsked_AsksAndSendsTheLogOnlyOnYes()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string logPath = crashedSession.ReportFatal(new InvalidOperationException("boom"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(logPath, AutomaticReport.AskUser);
+        List<(string Message, Action Send)> asks = new List<(string, Action)>();
+        List<string> sentLogs = new List<string>();
+
+        new CrashReporter(_directory, "1.0", _notifications.Add, (message, send) => asks.Add((message, send)), sentLogs.Add)
+            .PromptForPreviousCrash();
+
+        _notifications.ShouldBeEmpty();
+        (string message, Action yes) = asks.ShouldHaveSingleItem();
+        message.ShouldContain("Gum closed unexpectedly last time.");
+        message.ShouldContain("Send a report of this crash to the Gum developers?");
+        sentLogs.ShouldBeEmpty();
+        yes();
+        sentLogs.ShouldHaveSingleItem().ShouldContain("boom");
+    }
+
+    [Fact]
+    public void PromptForPreviousCrash_UserToBeAsked_NoWayToAsk_AsksForAGitHubIssue()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string logPath = crashedSession.ReportFatal(new InvalidOperationException("boom"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(logPath, AutomaticReport.AskUser);
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.ShouldHaveSingleItem().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
     private static Exception CreateThrownException(string message)
     {
         try

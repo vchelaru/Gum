@@ -137,6 +137,9 @@ internal sealed class ToolExceptionWatch : IDisposable
         public string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport) =>
             ReportRecoverable(exception, source);
 
+        public string? ReportRecoverableAskingToSend(Exception exception, string source, Action send) =>
+            ReportRecoverable(exception, source);
+
         public string? LogRecoverable(Exception exception, string source)
         {
             Reports.Add((exception, source));

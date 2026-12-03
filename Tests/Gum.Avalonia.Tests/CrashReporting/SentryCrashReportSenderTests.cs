@@ -105,6 +105,18 @@ public class SentryCrashReportSenderTests
         hub.Verify(x => x.FlushAsync(It.IsAny<TimeSpan>()), Times.Exactly(expectedFlushes));
     }
 
+    [Fact]
+    public void SendCrashLog_SendsTheLogTextAsAFatalMessage()
+    {
+        Mock<IHub> hub = new Mock<IHub>();
+
+        new SentryCrashReportSender(hub.Object).SendCrashLog("Source: domain\nSystem.InvalidOperationException: boom");
+
+        hub.Verify(x => x.CaptureEvent(
+            It.Is<SentryEvent>(e => e.Message!.Message == "Source: domain\nSystem.InvalidOperationException: boom" && e.Level == SentryLevel.Fatal),
+            It.IsAny<Action<Scope>>()), Times.Once);
+    }
+
     private static string ThisFilePath([CallerFilePath] string path = "") => path;
 
     private static Exception Throw(string message)
