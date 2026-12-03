@@ -9,7 +9,7 @@ using System;
 
 namespace SkiaGum.Renderables;
 
-public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer
+public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IDrawnFlip
 {
     /// <summary>
     /// The bitmap this sprite draws. Setting it builds a new <see cref="Image"/> that the sprite owns
@@ -222,6 +222,10 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
         }
         return clone;
     }
+
+    // Render combines the horizontal flip with every parent's; the vertical flip is the sprite's own.
+    bool IDrawnFlip.IsDrawnFlippedHorizontally => global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this);
+    bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
 
     public Sprite()
     {

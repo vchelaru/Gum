@@ -35,3 +35,13 @@ public interface ITextureCoordinate
     bool FlipHorizontal { get; set; }
 }
 
+/// <summary>
+/// Reports the flips a renderable's texture is drawn with, after its own renderer combines them
+/// (or not) with its parents' flips. Lets platform-neutral code match what any runtime's sprite draws.
+/// </summary>
+internal interface IDrawnFlip
+{
+    bool IsDrawnFlippedHorizontally { get; }
+    bool IsDrawnFlippedVertically { get; }
+}
+
