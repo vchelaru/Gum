@@ -164,7 +164,7 @@ public class ToggleButtonVisual : InteractiveGue
         TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
         TextInstance.HorizontalAlignment = HorizontalAlignment.Center;
         TextInstance.VerticalAlignment = VerticalAlignment.Center;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+        TextInstance.ApplyState(Styling.ActiveStyle.Text.Strong);
         this.AddChild(TextInstance);
 
         FocusedIndicator = new NineSliceRuntime();

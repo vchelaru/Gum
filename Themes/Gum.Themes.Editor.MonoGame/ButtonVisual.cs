@@ -25,6 +25,8 @@ public class ButtonVisual : BaseButtonVisual
 
         this.TextInstance.Width = 0;
         this.TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        // Regular text, unlike the stock V3 button's bold Strong (#8471).
+        this.TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
 
         var rectangle = new RectangleRuntime();
         this.Children.Add(rectangle);

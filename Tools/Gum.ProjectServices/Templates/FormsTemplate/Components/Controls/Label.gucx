@@ -17,7 +17,7 @@
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="int" Name="Green" SetsValue="true">
       <Value xsi:type="xsd:int">255</Value>
@@ -29,7 +29,7 @@
       <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="bool" Name="IsBold" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
+      <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="bool" Name="IsItalic" SetsValue="true">
       <Value xsi:type="xsd:boolean">false</Value>
@@ -59,14 +59,14 @@
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
         <string>Color = Components/Styles.White.FillColor</string>
-        <string>Font = Components/Styles.Strong.Font</string>
-        <string>FontSize = Components/Styles.Strong.FontSize</string>
-        <string>IsBold = Components/Styles.Strong.IsBold</string>
-        <string>IsItalic = Components/Styles.Strong.IsItalic</string>
-        <string>UseCustomFont = Components/Styles.Strong.UseCustomFont</string>
-        <string>CustomFontFile = Components/Styles.Strong.CustomFontFile</string>
-        <string>FontScale = Components/Styles.Strong.FontScale</string>
-        <string>LineHeightMultiplier = Components/Styles.Strong.LineHeightMultiplier</string>
+        <string>Font = Components/Styles.Normal.Font</string>
+        <string>FontSize = Components/Styles.Normal.FontSize</string>
+        <string>IsBold = Components/Styles.Normal.IsBold</string>
+        <string>IsItalic = Components/Styles.Normal.IsItalic</string>
+        <string>UseCustomFont = Components/Styles.Normal.UseCustomFont</string>
+        <string>CustomFontFile = Components/Styles.Normal.CustomFontFile</string>
+        <string>FontScale = Components/Styles.Normal.FontScale</string>
+        <string>LineHeightMultiplier = Components/Styles.Normal.LineHeightMultiplier</string>
       </Value>
     </VariableList>
   </State>
@@ -84,7 +84,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">10</Value>
+        <Value xsi:type="xsd:int">13</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -128,7 +128,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">12</Value>
+        <Value xsi:type="xsd:int">15</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -172,7 +172,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -216,7 +216,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -260,7 +260,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -304,7 +304,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">21</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -348,7 +348,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">23</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -392,7 +392,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">22</Value>
+        <Value xsi:type="xsd:int">28</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -436,7 +436,7 @@
         <Value xsi:type="xsd:float">1</Value>
       </Variable>
       <Variable Type="int" Name="FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
+        <Value xsi:type="xsd:int">36</Value>
       </Variable>
       <Variable Type="bool" Name="IsBold" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>

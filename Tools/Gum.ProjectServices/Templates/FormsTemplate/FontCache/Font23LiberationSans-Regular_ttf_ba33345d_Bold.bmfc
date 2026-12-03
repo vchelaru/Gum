@@ -4,8 +4,8 @@ fileVersion=1
 # font settings
 fontName=
 fontFile=..\Fonts\LiberationSans-Regular.ttf
-fontSize=-12
-isBold=0
+fontSize=-23
+isBold=1
 isItalic=0
 useSmoothing=1
 aa=1
@@ -45,7 +45,7 @@ outlineThickness=0
 chars=32-126,160-255
 
 # output path
-outputPath=Font12LiberationSans-Regular_ttf_ba33345d
+outputPath=Font23LiberationSans-Regular_ttf_ba33345d_Bold
 
 # kernsmith extensions
 autofit=1

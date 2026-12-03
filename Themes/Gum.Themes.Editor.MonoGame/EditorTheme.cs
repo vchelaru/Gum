@@ -109,7 +109,13 @@ public static class EditorTheme
         // These are the same visuals a single-theme Editor run already falls back to, so this is a
         // no-op for consumers who apply Editor once.
         TryAdd(typeof(RadioButton), (_, c) => new Gum.Forms.DefaultVisuals.V3.RadioButtonVisual(tryCreateFormsObject: c));
-        TryAdd(typeof(ToggleButton), (_, c) => new Gum.Forms.DefaultVisuals.V3.ToggleButtonVisual(tryCreateFormsObject: c));
+        TryAdd(typeof(ToggleButton), (_, c) =>
+        {
+            Gum.Forms.DefaultVisuals.V3.ToggleButtonVisual visual = new(tryCreateFormsObject: c);
+            // Regular text like this theme's Button, unlike the stock V3 one's bold Strong (#8471).
+            visual.TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            return visual;
+        });
         TryAdd(typeof(PasswordBox), (_, c) => new PasswordBoxVisual(tryCreateFormsObject: c));
         TryAdd(typeof(Menu), (_, c) => new Gum.Forms.DefaultVisuals.V3.MenuVisual(tryCreateFormsObject: c));
         TryAdd(typeof(MenuItem), (_, c) => new Gum.Forms.DefaultVisuals.V3.MenuItemVisual(tryCreateFormsObject: c));
