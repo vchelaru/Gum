@@ -44,7 +44,11 @@ public sealed class CrashReporter : ICrashReporter
     public string DirectoryPath { get; }
 
     /// <inheritdoc/>
-    public string? ReportRecoverable(Exception exception, string source)
+    public string? ReportRecoverable(Exception exception, string source) =>
+        ReportRecoverable(exception, source, AutomaticReport.NotSent);
+
+    /// <inheritdoc/>
+    public string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport)
     {
         string? logPath;
         bool shouldNotify;
@@ -63,7 +67,7 @@ public sealed class CrashReporter : ICrashReporter
             TryNotify(
                 "Gum hit an unexpected error and kept running. If something looks wrong, restart Gum.\n\n" +
                 where + "\n\n" +
-                "Please attach it to a GitHub issue at " + IssuesUrl + ". " +
+                DescribeAutomaticReport(automaticReport) + " " +
                 "Further errors this session are saved to the same folder without this message.");
         }
 
@@ -126,6 +130,16 @@ public sealed class CrashReporter : ICrashReporter
             string.Join("\n", reportedPaths) + "\n\n" +
             "Please attach them to a GitHub issue at " + IssuesUrl + ".");
     }
+
+    // A sent report needs nothing from the user; otherwise the log is the only way the error reaches the developers.
+    private static string DescribeAutomaticReport(AutomaticReport automaticReport) => automaticReport switch
+    {
+        AutomaticReport.Sent => "A report was sent to the Gum developers automatically.",
+        AutomaticReport.Failed => "The automatic report to the Gum developers could not be sent. " +
+            "Please attach the details to a GitHub issue at " + IssuesUrl + ".",
+        _ => "No report was sent to the Gum developers automatically. " +
+            "Please attach the details to a GitHub issue at " + IssuesUrl + ".",
+    };
 
     private string? TryWriteLog(string prefix, Exception exception, string source, bool ignoreCap)
     {

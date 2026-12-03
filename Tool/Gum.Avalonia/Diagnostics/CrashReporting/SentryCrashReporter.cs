@@ -59,9 +59,13 @@ public class SentryCrashReporter : ICrashReporter
     public string? ReportRecoverable(Exception exception, string source)
     {
         // Sent first: the inner reporter may show a modal, and a report should not wait on the user.
-        TrySend(exception, source, isFatal: false);
-        return TryInner(() => _inner.ReportRecoverable(exception, source));
+        AutomaticReport automaticReport = TrySend(exception, source, isFatal: false);
+        return TryInner(() => _inner.ReportRecoverable(exception, source, automaticReport));
     }
+
+    /// <summary>Forwards to the local reporter without sending: the caller already tried.</summary>
+    public string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport) =>
+        TryInner(() => _inner.ReportRecoverable(exception, source, automaticReport));
 
     /// <inheritdoc/>
     public string? LogRecoverable(Exception exception, string source) =>
@@ -82,18 +86,22 @@ public class SentryCrashReporter : ICrashReporter
         return null;
     });
 
-    private void TrySend(Exception exception, string source, bool isFatal)
+    private AutomaticReport TrySend(Exception exception, string source, bool isFatal)
     {
         try
         {
-            if (_isSendingAllowed())
+            if (!_isSendingAllowed())
             {
-                _sender.Send(exception, source, isFatal);
+                return AutomaticReport.NotSent;
             }
+
+            _sender.Send(exception, source, isFatal);
+            return AutomaticReport.Sent;
         }
         catch
         {
             // A failed report must not take down the handler reporting the original error.
+            return AutomaticReport.Failed;
         }
     }
 
