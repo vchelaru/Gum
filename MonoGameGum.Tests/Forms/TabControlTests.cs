@@ -300,6 +300,20 @@ public class TabControlTests : BaseTestClass
     }
 
     [Fact]
+    public void TabPush_ShouldSelectTab_BeforeRelease()
+    {
+        // Selecting on press is intended (#8758), as in WPF and browser tabs.
+        TabControl tabControl = CreateWithTitles("A", "B");
+        tabControl.SelectedIndex = 0;
+        List<int> selectedIndexes = new List<int>();
+        tabControl.SelectionChanged += (_, _) => selectedIndexes.Add(tabControl.SelectedIndex);
+
+        tabControl.TabItems[1].Visual.TryCallPush();
+
+        selectedIndexes.ShouldBe(new[] { 1 });
+    }
+
+    [Fact]
     public void SelectionChanged_ShouldReportClick_WhenTabSelectedDirectly()
     {
         TabControl tabControl = CreateWithTitles("A", "B");
