@@ -55,7 +55,8 @@ public class GeneralRowsTests
         terms.ShouldContain("Auto save");
         terms.ShouldContain("Settings folder");
         terms.ShouldContain("Save the project whenever something changes.");
-        terms.Length.ShouldBe(6);
+        terms.ShouldContain("Save automatically");
+        terms.Length.ShouldBe(8);
     }
 
     [Fact]

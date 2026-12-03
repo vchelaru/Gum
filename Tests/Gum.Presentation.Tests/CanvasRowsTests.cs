@@ -46,7 +46,8 @@ public class CanvasRowsTests
 
         terms.ShouldContain("Canvas width");
         terms.ShouldContain("Show checker background");
-        terms.Length.ShouldBe(10);
+        terms.ShouldContain("Show checkerboard");
+        terms.Length.ShouldBe(13);
     }
 
     [Fact]
