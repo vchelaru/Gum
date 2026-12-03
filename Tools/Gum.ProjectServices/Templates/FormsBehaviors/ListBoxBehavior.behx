@@ -19,6 +19,8 @@
     <Description>Vertical stacks items top-to-bottom; Horizontal stacks left-to-right. Empty leaves the inner panel's authored ChildrenLayout untouched.</Description>
   </FormsProperty>
   <ToolOnlyVariableReference>ListBoxCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>VerticalScrollBarInstance.Visible = VerticalScrollBarVisibility == "Visible"</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>InnerPanelInstance.ChildrenLayout = Orientation == "Horizontal" ? "LeftToRightStack" : "TopToBottomStack"</ToolOnlyVariableReference>
   <Category>
     <Name>ListBoxCategory</Name>
     <State>

@@ -354,5 +354,7 @@
     <string>ExposeChildrenEvents</string>
     <string>ClipsChildren</string>
     <string>IsRenderTarget</string>
+    <string>VerticalScrollBarInstance.Visible</string>
+    <string>InnerPanelInstance.ChildrenLayout</string>
   </VariablesHiddenFromInstances>
 </ComponentSave>
