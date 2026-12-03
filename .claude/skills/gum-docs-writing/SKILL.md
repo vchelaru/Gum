@@ -138,6 +138,8 @@ Anything that is only true relative to a release date — "as of <month> <year>"
 
 Why: dated notes eventually become noise once enough time has passed (everyone reading the docs is on the new behavior). Keeping them in hint blocks gives a single, visually obvious anchor to delete later instead of forcing the author to re-read every paragraph hunting for embedded dates.
 
+A version-availability hint stays for one year after the release it names (a December 2026 hint stays until December 2027), because users on older versions still read the docs. After that year it may be removed, since users that far behind should upgrade. A release shipping is not a reason to remove its hint.
+
 Pattern:
 
 ```
@@ -170,7 +172,7 @@ Then flag accordingly in a `{% hint style="info" %}` block (same pattern as date
 
 - **Not yet shipped** — `Available in <next calendar month> <year>, or now if building Gum from source.` Next month is always the target; don't ask the user which release.
 - **Shipped in preview** — note that it's a preview feature.
-- **Fully shipped** — no flag; write it as current behavior.
+- **Fully shipped** — `Available in Gum <Month> <Year> and later.` until a year after that release, then no flag.
 
 ## Monthly Migration Pages
 
