@@ -1,7 +1,7 @@
 # Is Filled
 
 {% hint style="info" %}
-Is Filled is a shape property supported by Circle, Rectangle, ColoredCircle, and RoundedRectangle.
+Is Filled is a shape property supported by Circle, Rectangle, Polygon, ColoredCircle, and RoundedRectangle.
 {% endhint %}
 
 ### Introduction

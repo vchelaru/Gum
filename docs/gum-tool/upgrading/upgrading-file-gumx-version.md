@@ -185,3 +185,19 @@ Version 9 uses the **same XML format** as Version 8. There is **no format conver
 {% hint style="info" %}
 Available in December 2026, or now if building Gum from source. New projects created with the 2026 December tool (or later) are stamped Version 9 automatically.
 {% endhint %}
+
+## Version 10
+
+**Required Gum Tool Version**: 2027 January (or later)
+
+This version unlocks the `Is Filled` and fill color variables on [Polygon](../gum-elements/polygon/README.md). The tool only back-fills them into the Polygon standard element of projects at version 10 or later.
+
+✅No manual changes are needed to your project beyond changing the version number.
+
+Version 10 uses the **same XML format** as Version 9. There is **no format conversion or Save All step**. You only change the `<Version>` number.
+
+❗Be sure that your entire team is using the new version of Gum (2027 January or later) before making this upgrade.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. New projects created with the 2027 January tool (or later) are stamped Version 10 automatically.
+{% endhint %}
