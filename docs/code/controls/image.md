@@ -39,3 +39,28 @@ The fill draws only when the image has a parent, such as after `AddToRoot` or `A
 {% hint style="info" %}
 `FillAmount` and `FillMode` are available in January 2027, or now if building Gum from source.
 {% endhint %}
+
+### Radial Fill
+
+`ImageFillMode.Radial` draws a wedge that sweeps clockwise from the top around the image's center, like a clock hand. A `FillAmount` of `0.125` reaches the top-right corner whatever the image's shape.
+
+<figure><img src="../../.gitbook/assets/03_06 10 00.png" alt=""><figcaption><p><code>Radial</code> at <code>FillAmount</code> 0.25, 0.5, 0.75 and 1</p></figcaption></figure>
+
+The following code makes a cooldown icon:
+
+```csharp
+// Initialize
+var cooldown = new Image();
+cooldown.Source = "AbilityIcon.png";
+cooldown.FillMode = ImageFillMode.Radial;
+cooldown.AddToRoot();
+
+// Update
+cooldown.FillAmount = 1 - (secondsLeft / cooldownSeconds);
+```
+
+On MonoGame and KNI, radial fill needs the `Gum.Shapes.MonoGame` or `Gum.Shapes.KNI` package with `GumUI.UseShapes()` called (see [Shapes](../standard-visuals/shapes-apos.shapes.md)). SkiaGum needs no extra package. raylib and FNA do not support radial fill. Where radial fill is not available, the image draws unfilled and Gum writes one warning to the console.
+
+{% hint style="info" %}
+`ImageFillMode.Radial` is available in January 2027, or now if building Gum from source.
+{% endhint %}

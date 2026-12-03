@@ -114,6 +114,12 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
             if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
             return new FilledPolygon { IsFilled = true };
         });
+        // Issue #7060 - a Forms Image's radial fill. Stateless, so one instance serves every image.
+        RenderableRegistry.RegisterFactory<Gum.Forms.IRadialImageFillRenderer>(() =>
+        {
+            if (!ShapeRenderer.Self.IsInitialized) return null!; // #3112 gate (see above)
+            return RadialImageFillRenderer.Instance;
+        });
 
         if (_registered) return;
         _registered = true;
