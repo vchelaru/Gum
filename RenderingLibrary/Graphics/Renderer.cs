@@ -24,7 +24,9 @@ namespace RenderingLibrary.Graphics;
 public class RenderStateVariables
 {
     public BlendState? BlendState;
-    public ColorOperation ColorOperation;
+    // Modulate, what renderables report by default, so the first draw of the first frame does not
+    // restart the batch to change an unset value to the one it already draws with.
+    public ColorOperation ColorOperation = ColorOperation.Modulate;
     public bool Filtering;
     public bool Wrap;
 

@@ -135,7 +135,7 @@ The transition logic lives in `BatchOrchestrator.OnRenderable` (`RenderingLibrar
 Three behaviors worth internalizing:
 
 - **Empty BatchKey is treated as "no transition required."** A renderable with `BatchKey=""` (containers, GUE wrappers) does NOT flush the current batch. This is intentional for plain wrappers but becomes a bug when something with a non-empty BatchKey claims a batch it doesn't actually start.
-- **`SpriteBatchRenderableBase.StartBatch`** calls `spriteRenderer.Begin(false)` followed by `spriteRenderer.ForceSetRenderStatesToCurrent()`. **`EndBatch`** calls `spriteRenderer.End()` — flushes SpriteBatch directly (does NOT pop the SpriteBatchStack). The pairing of `Begin(false)` + `ForceSetRenderStatesToCurrent` is what re-applies the active `BeginParameters` (scissor/raster/blend/sampler/transform) to the underlying SpriteBatch — see "SpriteBatchStack: Begin(false) must re-apply currentParameters" below for why both calls are required.
+- **`SpriteBatchRenderableBase.StartBatch`** calls `SpriteRenderer.BeginWithCurrentParametersIfEnded`: an open SpriteBatch is left alone, an ended one is begun once with the active `BeginParameters` (scissor/raster/blend/sampler/transform). **`EndBatch`** calls `spriteRenderer.End()`, which flushes SpriteBatch directly and does NOT pop the SpriteBatchStack.
 - **`RenderableShapeBase.StartBatch/EndBatch`** call `ShapeBatch.Begin/End` — separate GPU state stream, but the runtime now plumbs the active scissor rect through so shapes honor `ClipsChildren`. See "Shape Clipping: ShapeBatch Honors Scissor via rasterizerState" below.
 
 ## Draw Order Is a Separate, Pluggable Layer: `IRenderableOrderer`
@@ -155,12 +155,14 @@ Three behaviors worth internalizing:
 - `PushRenderStates(...)` ≈ `BeginType.Push`: pushes current params onto stack, then `ReplaceRenderStates`.
 - `ReplaceRenderStates(...)` ≈ `BeginType.Begin`: ends the SpriteBatch if Began, sets new currentParameters, calls `SpriteBatch.Begin`. **Does not change stack depth.**
 - `PopRenderStates()`: pops top of stack. If popped value has params, `ReplaceRenderStates` to it; if null, sets `currentParameters=null` and ends SpriteBatch.
-- `Begin(createNewParameters=false)`: ends SpriteBatch if Began, then begins it again, **re-applying the active `currentParameters` to both the GraphicsDevice (ScissorRectangle, RasterizerState) and the underlying `SpriteBatch.Begin` call** (full 7-arg overload). Used by `SpriteBatchRenderableBase.StartBatch` to re-flush sprites mid-walk while keeping the same params. See "SpriteBatchStack: Begin(false) must re-apply currentParameters" below — this contract was silently violated before the fix in #2706 (the parameterless `SpriteBatch.Begin()` was used, which resets to MonoGame defaults including `RasterizerState.CullCounterClockwise` with `ScissorTestEnable=false`, silently dropping clip state).
+- `Begin(createNewParameters=false)`: ends SpriteBatch if Began, then begins it again, **re-applying the active `currentParameters` to both the GraphicsDevice (ScissorRectangle, RasterizerState) and the underlying `SpriteBatch.Begin` call** (full 7-arg overload). `BeginWithCurrentParametersIfEnded` falls back to it when no parameters are active. See "SpriteBatchStack: Begin(false) must re-apply currentParameters" below — this contract was silently violated before the fix in #2706 (the parameterless `SpriteBatch.Begin()` was used, which resets to MonoGame defaults including `RasterizerState.CullCounterClockwise` with `ScissorTestEnable=false`, silently dropping clip state).
 - `End()`: just ends SpriteBatch (flushes pending sprites). Does not touch stack.
 
 Invariant: every `BeginType.Push` must be balanced by exactly one `EndSpriteBatch` (which calls Pop). `BeginType.Begin` does not enter the stack and doesn't need a balancing pop.
 
-Mid-walk `End()` from `SpriteBatchRenderableBase.EndBatch` does NOT pop the stack — it just flushes. Subsequent `spriteRenderer.Begin(false)` resumes with the same currentParameters. This is how sprite/text renderables can interleave with shape batches without imbalancing the stack.
+Mid-walk `End()` from `SpriteBatchRenderableBase.EndBatch` does NOT pop the stack; it just flushes. The next sprite's `StartBatch` begins again with the same currentParameters. This is how sprite/text renderables can interleave with shape batches without imbalancing the stack.
+
+**What begins the SpriteBatch.** A Begin happens at layer start (`BeginType.Push`), at every clip entry and exit, at a blend / color operation / wrap change (`AdjustNonClipRenderStates`, `AdjustRenderStates`), around effect-override blits, and when a sprite follows a custom batch that ended the SpriteBatch. An already-begun SpriteBatch always holds `currentParameters`, so `StartBatch` never re-begins it. A shape that draws while it is open (the first draw after a layer start or clip change) is safe because the SpriteBatch is `Deferred`: it applies its device state when it ends, after the shapes. `SpriteBatchBeginCountTests` pins the counts (1 for a layer, plus 2 per clip container) and the shape-then-sprite pixels; `DrawStateSummary` sorts each Begin by cause.
 
 ## Cross-Cycle State (Critical)
 
@@ -175,16 +177,7 @@ This cross-cycle leakage is the single biggest source of "draw order looks weird
 
 ## SpriteBatchStack: Begin(false) must re-apply currentParameters
 
-`Begin(createNewParameters=false)` runs whenever the BatchOrchestrator transitions back to SpriteBatch from a custom batch (Apos.Shapes, future custom batches). It's reached via `SpriteBatchRenderableBase.StartBatch`, which sequences:
-
-```csharp
-spriteRenderer.Begin(createNewParameters: false);
-spriteRenderer.ForceSetRenderStatesToCurrent();   // calls ReplaceRenderStates with currentParameters' values
-```
-
-The reason **both** calls are needed: `SpriteRenderer.Begin(false)` is a guarded passthrough that only invokes `mSpriteBatch.Begin(false)` if SpriteBatch is currently `Ended`. After ShapeBatch took over, SpriteBatch was indeed ended (by the previous `SpriteBatchRenderableBase.EndBatch`). So `Begin(false)` actually executes — and **must** re-apply currentParameters to both the GraphicsDevice and the underlying `SpriteBatch.Begin(...)` call. `ForceSetRenderStatesToCurrent` then immediately runs `ReplaceRenderStates`, which performs an End+Begin cycle with the same parameters.
-
-The historical bug (latent pre-#2582, surfaced when the BatchOrchestrator made the path run on every batch transition): `Begin(false)` was calling parameterless `SpriteBatch.Begin()` instead of the 7-arg overload with currentParameters. That set MonoGame's default rasterizer (`CullCounterClockwise`, `ScissorTestEnable=false`), silently dropping scissor and clipping any subsequent sprites/text drawn under a `ClipsChildren` ancestor. The follow-up `ReplaceRenderStates` did re-apply the right state in *theory*, but the back-to-back Begin/End/Begin sequence ended up with the GPU in the wrong rasterizer state — visually, text labels bled outside their clip region.
+Returning to SpriteBatch from a custom batch (Apos.Shapes, future custom batches) re-begins through `ReplaceRenderStates` with the active parameters, or through `Begin(false)` when none are active. A re-begin that uses the parameterless `SpriteBatch.Begin()` sets MonoGame's default rasterizer (`CullCounterClockwise`, `ScissorTestEnable=false`), which drops scissor, so text under a `ClipsChildren` ancestor bleeds outside its clip region.
 
 **Rule:** any future change to `SpriteBatchStack.Begin(bool)` must keep `Begin(false)`'s behavior equivalent to "call `SpriteBatch.Begin(p.SortMode, p.BlendState, p.SamplerState, p.DepthStencilState, p.RasterizerState, p.Effect, p.TransformMatrix)` with `p = currentParameters.Value`" and explicitly assign `GraphicsDevice.ScissorRectangle` / `GraphicsDevice.RasterizerState` before the call. The empirical canary is "text labels inside a ScrollViewer or ListBox should clip to the container."
 
