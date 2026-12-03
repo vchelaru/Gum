@@ -39,3 +39,37 @@ button.Click += async (_, args) =>
 ```
 
 Reusing the arguments keeps clicks and hover changes from allocating memory every frame.
+
+### TabItemVisual Subclasses Set Colors Instead of Selected and Unselected
+
+`TabItem` now sets interaction states such as `EnabledOn` and `HighlightedOff`, so a `TabItemVisual` subclass that reassigns `States.Selected.Apply` or `States.Unselected.Apply` no longer controls how its tab looks. Set the visual's color properties instead, or override `ApplyColors` to color shapes the subclass added.
+
+❌ Old:
+
+```csharp
+// Class scope
+public class MyTabItemVisual : Gum.Forms.DefaultVisuals.V3.TabItemVisual
+{
+    public MyTabItemVisual()
+    {
+        States.Selected.Apply = () => Background.Color = new Microsoft.Xna.Framework.Color(0, 120, 215);
+        States.Unselected.Apply = () => Background.Color = new Microsoft.Xna.Framework.Color(60, 60, 60);
+    }
+}
+```
+
+✅ New:
+
+```csharp
+// Class scope
+public class MyTabItemVisual : Gum.Forms.DefaultVisuals.V3.TabItemVisual
+{
+    public MyTabItemVisual()
+    {
+        SelectedBackgroundColor = new Microsoft.Xna.Framework.Color(0, 120, 215);
+        UnselectedBackgroundColor = new Microsoft.Xna.Framework.Color(60, 60, 60);
+    }
+}
+```
+
+Every tab state, including hover, pressed and disabled, derives its colors from these properties.
