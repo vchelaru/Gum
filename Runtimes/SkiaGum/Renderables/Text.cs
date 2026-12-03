@@ -550,6 +550,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         TextHitTesting.UnrotatePoint(this, ref screenX, ref screenY);
 
+        // No LetterSpacing alignment offset here: RichTextKit's letter cells start where the moved-back glyphs are
+        // drawn and end one spacing past their advance, so a cell's middle is where MonoGame splits a click.
         var absoluteX = this.GetAbsoluteX();
         var absoluteY = this.GetAbsoluteY() + GetVerticalAlignmentOffset(textBlock);
 
@@ -1058,6 +1060,27 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             }
         }
     }
+
+    float _letterSpacing;
+    /// <summary>
+    /// Pixels added between each pair of adjacent letters on a line, before <see cref="FontScale"/>. Negative
+    /// values tighten the text. Nothing is added after a line's last letter, so the measured width is the drawn
+    /// width, as on MonoGame and raylib (#8587).
+    /// </summary>
+    public float LetterSpacing
+    {
+        get => _letterSpacing;
+        set
+        {
+            global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, nameof(LetterSpacing));
+            if (_letterSpacing != value)
+            {
+                _letterSpacing = value;
+                _cachedTextBlock = null;
+            }
+        }
+    }
+
     public float WrappedTextHeight
     {
         get
@@ -1093,9 +1116,33 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         get
         {
             var textBlock = GetCachedTextBlock();
-            return textBlock.MeasuredWidth;
+            return WithoutTrailingLetterSpacing(textBlock.MeasuredWidth, textBlock.Length > 0, ScaledLetterSpacing);
         }
     }
+
+    /// <summary>
+    /// <see cref="LetterSpacing"/> in the pixels RichTextKit lays this Text out in: stretched by
+    /// <see cref="FontScale"/> and <see cref="GlobalTextScale"/> like the glyphs.
+    /// </summary>
+    private float ScaledLetterSpacing => _letterSpacing * FontScale * (float)GlobalTextScale;
+
+    // RichTextKit measures a line with spacing after its last letter; Gum's width ends at the last letter.
+    private static float WithoutTrailingLetterSpacing(float measuredWidth, bool hasText, float spacing) =>
+        hasText && spacing != 0 ? System.Math.Max(0, measuredWidth - spacing) : measuredWidth;
+
+    /// <summary>
+    /// How far RichTextKit's alignment puts the letters right of where MonoGame puts them. It aligns a line's
+    /// width including the trailing spacing, then moves centered letters right by half a spacing and right-aligned
+    /// letters by a whole one; with <see cref="LetterSpacing"/> added to the wrap width as well, centered letters
+    /// end up half a spacing right and right-aligned ones a whole spacing right of Gum's position. The drawn and
+    /// hit-tested origin is moved back by this.
+    /// </summary>
+    private float GetLetterSpacingAlignmentOffset() => HorizontalAlignment switch
+    {
+        HorizontalAlignment.Center => ScaledLetterSpacing / 2,
+        HorizontalAlignment.Right => ScaledLetterSpacing,
+        _ => 0,
+    };
 
     // do nothing, this doesn't render to a local render target
     public void SetNeedsRefreshToTrue() { }
@@ -1173,7 +1220,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             SKMatrix result = default;
             if (isSimple)
             {
-                absoluteX = this.GetAbsoluteX();
+                absoluteX = this.GetAbsoluteX() - GetLetterSpacingAlignmentOffset();
                 absoluteY = this.GetAbsoluteY() + GetVerticalAlignmentOffset(textBlock);
                 if (EffectiveTextRenderingPositionMode == TextRenderingPositionMode.SnapToPixel)
                 {
@@ -1188,7 +1235,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 SKMatrix rotationMatrix = SKMatrix.CreateRotationDegrees(-absoluteRotation);
                 // The text turns about its top-left, so the vertical alignment offset turns with it, as on
                 // MonoGame and Raylib. Horizontal alignment is already inside the block's own layout.
-                SKPoint verticalOffset = rotationMatrix.MapVector(0, GetVerticalAlignmentOffset(textBlock));
+                SKPoint verticalOffset = rotationMatrix.MapVector(-GetLetterSpacingAlignmentOffset(), GetVerticalAlignmentOffset(textBlock));
                 absoluteX = this.GetAbsoluteX() + verticalOffset.X;
                 absoluteY = this.GetAbsoluteY() + verticalOffset.Y;
                 (absoluteX, absoluteY) = GetSnappedOrigin(absoluteX, absoluteY, canvasMatrix);
@@ -1553,7 +1600,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             return true;
         }
 
-        float measuredWidth = _cachedTextBlock.MeasuredWidth;
+        float measuredWidth = WithoutTrailingLetterSpacing(_cachedTextBlock.MeasuredWidth, _cachedTextBlock.Length > 0, ScaledLetterSpacing);
         if (HorizontalAlignment == HorizontalAlignment.Left)
         {
             return width.Value >= measuredWidth;
@@ -1706,7 +1753,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         Dictionary<int, StyledTextRun>? customLettersByStart = null;
         try
         {
-            textBlock.MaxWidth = forcedWidth ?? this.Width;
+            // RichTextKit adds the spacing after a line's last letter too, and wraps a line that does not fit with
+            // it, so the limit grows by one spacing to wrap on the letters' own width, as MonoGame does (#8587).
+            float? maxWidth = forcedWidth ?? this.Width;
+            textBlock.MaxWidth = maxWidth + ScaledLetterSpacing;
             int codePointIndex = 0;
             foreach (var run in runs)
             {
@@ -3400,13 +3450,13 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         RunStyle runStyle = (RunStyle)style;
         return GetCachedStyle(new StyleKey(
             style.FontFamily, style.FontSize, style.FontItalic, style.FontWeight, lineHeight,
-            UseFontSmoothing: style is not UnsmoothedStyle, runStyle.Colors));
+            UseFontSmoothing: style is not UnsmoothedStyle, style.LetterSpacing, runStyle.Colors));
     }
 
     /// <summary>The values of a <see cref="Style"/> this Text builds. Colors and outline are kept as where they come
     /// from, not as values, so a change of the Text's color or outline recolors the style instead of building another.</summary>
     private readonly record struct StyleKey(string? FontFamily, float FontSize, bool FontItalic,
-        int FontWeight, float LineHeight, bool UseFontSmoothing, RunColors Colors);
+        int FontWeight, float LineHeight, bool UseFontSmoothing, float LetterSpacing, RunColors Colors);
 
     /// <summary>
     /// Where a run's text color and outline come from: each color channel and the outline thickness are the run's
@@ -3488,6 +3538,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         style.FontItalic = key.FontItalic;
         style.FontWeight = key.FontWeight;
         style.LineHeight = key.LineHeight;
+        style.LetterSpacing = key.LetterSpacing;
         style.Colors = key.Colors;
         style.ApplyColors(_color, _outlineThickness, _outlineColor);
         _styleCache[key] = style;
@@ -3666,6 +3717,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             weight,
             lineHeight,
             useFontSmoothing,
+            // Stretched by the scale the glyphs get, as MonoGame spaces a [FontScale] run at its scale.
+            _letterSpacing * (float)GlobalTextScale * fontScale,
             new RunColors(red, green, blue, alpha, outlineThickness, (float)GlobalTextScale, fontScale)));
 
         return (style, text, letter, isSizeRun || isFontRun);
@@ -4068,6 +4121,11 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         }
 
         FontLineMetricsKey font = GetRawMeasurementFontKey();
+        if (_letterSpacing != 0)
+        {
+            // The memo is keyed by font and text only, so spaced text is laid out each time.
+            return WithoutTrailingLetterSpacing(LayOutAndMeasure(text, font), true, _letterSpacing * (float)GlobalTextScale);
+        }
         if (text.Length > MaxMemoizedMeasureLength)
         {
             return LayOutAndMeasure(text, font);
@@ -4114,6 +4172,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         style.TextColor = this.Color;
         style.FontItalic = font.Italic;
         style.FontWeight = font.Weight;
+        style.LetterSpacing = _letterSpacing * (float)GlobalTextScale;
 
         TextBlock textBlock;
         if (useScratch)
@@ -4159,6 +4218,14 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// also works on runtimes (such as the MonoGame runtime) where the style is honored.
     /// </summary>
     public float MeasureString(string text, HorizontalMeasurementStyle style) => MeasureString(text);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// RichTextKit's kerning is already inside <see cref="MeasureString(string)"/>, which also leaves out the
+    /// spacing after the last letter, so the pair a caret or click adds between two letters is <see cref="LetterSpacing"/>.
+    /// </remarks>
+    public float GetDrawnKerning(char first, char second) =>
+        _letterSpacing * (float)GlobalTextScale * ((IWrappedText)this).WordWrapFontScale;
 
     void IRenderableIpso.SetParentDirect(IRenderableIpso? parent)
     {

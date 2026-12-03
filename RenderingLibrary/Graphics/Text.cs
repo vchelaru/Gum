@@ -951,6 +951,36 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         }
     }
 
+    float _letterSpacing;
+    /// <summary>
+    /// Pixels added between each pair of adjacent letters on a line, before <see cref="FontScale"/>. Negative
+    /// values tighten the text. Nothing is added after a line's last letter, so the measured width is the drawn
+    /// width (#8587). Measuring, wrapping and drawing all treat it like an extra kerning amount on every pair.
+    /// </summary>
+    public float LetterSpacing
+    {
+        get => _letterSpacing;
+        set
+        {
+            global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, nameof(LetterSpacing));
+            if (value != _letterSpacing)
+            {
+                _letterSpacing = value;
+                UpdateWrappedText();
+                UpdatePreRenderDimensions();
+            }
+        }
+    }
+
+    // The width LetterSpacing adds to text, in the base units MeasureString returns.
+    private float GetLetterSpacingWidth(ReadOnlySpan<char> text) =>
+        _letterSpacing == 0 ? 0 : _letterSpacing * IWrappedTextExtensions.GetLetterSpacingGapCount(text);
+
+    // LetterSpacing in the units of the drawn font, which DrawTextLines multiplies by its scale like a kerning
+    // amount. It differs from the measurement units only while oversampling swaps in a bigger drawn font.
+    private float DrawnLetterSpacing =>
+        _letterSpacing == 0 || EffectiveFontScale <= 0 ? 0 : _letterSpacing * MeasurementFontScale / EffectiveFontScale;
+
     bool IRenderableIpso.IsRenderTarget => false;
 
     /// <summary>
@@ -1103,7 +1133,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     /// <param name="whatToMeasure"></param>
     /// <returns></returns>
-    public float MeasureString(string whatToMeasure)
+    public float MeasureString(string whatToMeasure) =>
+        MeasureStringWithoutLetterSpacing(whatToMeasure) + GetLetterSpacingWidth(whatToMeasure.AsSpan());
+
+    private float MeasureStringWithoutLetterSpacing(string whatToMeasure)
     {
         if (EffectiveMeasurementFont != null)
         {
@@ -1134,7 +1167,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         BitmapFont? bitmapFontToUse = EffectiveMeasurementFont ?? DefaultBitmapFont;
         if (bitmapFontToUse != null)
         {
-            return bitmapFontToUse.MeasureString(whatToMeasure);
+            return bitmapFontToUse.MeasureString(whatToMeasure) + GetLetterSpacingWidth(whatToMeasure);
         }
 
         return MeasureString(whatToMeasure.ToString());
@@ -1146,7 +1179,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// the style is ignored (there is no way to honor it without glyph metrics) and the method
     /// falls back to the same behavior as the parameterless <see cref="MeasureString(string)"/>.
     /// </summary>
-    public float MeasureString(string whatToMeasure, HorizontalMeasurementStyle style)
+    public float MeasureString(string whatToMeasure, HorizontalMeasurementStyle style) =>
+        MeasureStringWithoutLetterSpacing(whatToMeasure, style) + GetLetterSpacingWidth(whatToMeasure.AsSpan());
+
+    private float MeasureStringWithoutLetterSpacing(string whatToMeasure, HorizontalMeasurementStyle style)
     {
         if (EffectiveMeasurementFont != null)
         {
@@ -1195,7 +1231,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         {
             return MeasureString(whatToMeasure, style) * EffectiveFontScale;
         }
-        return drawnFont.MeasureString(whatToMeasure, style) * EffectiveFontScale;
+        return (drawnFont.MeasureString(whatToMeasure, style)
+            + DrawnLetterSpacing * IWrappedTextExtensions.GetLetterSpacingGapCount(whatToMeasure.AsSpan())) * EffectiveFontScale;
     }
 
     /// <inheritdoc/>
@@ -1211,7 +1248,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
     /// <inheritdoc/>
     public float GetDrawnKerning(char first, char second) =>
-        (DrawnFont?.GetKerning(first, second) ?? 0) * EffectiveFontScale;
+        ((DrawnFont?.GetKerning(first, second) ?? 0) + DrawnLetterSpacing) * EffectiveFontScale;
 
     // made public so that objects that need to position based off of the texture can force call this
     public void TryUpdateTextureToRender()
@@ -1491,6 +1528,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             widths.Clear();
             int requiredWidth;
             fontToUse.GetRequiredWidthAndHeight(WrappedText, out requiredWidth, out int _, widths);
+            AddLetterSpacing(WrappedText, widths, DrawnLetterSpacing, ref requiredWidth);
             UpdateIpsoForRendering();
 
 
@@ -1536,7 +1574,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             this.GetAbsoluteRotation(),
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                             OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
-                            shiftForOutline: true, OverlapDirection);
+                            shiftForOutline: true, OverlapDirection, DrawnLetterSpacing);
                     }
 
                     GetVisibleLineRange(fontToUse, absoluteTop, visibleSpan, out int firstLine, out int endLine);
@@ -1549,7 +1587,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         this.GetAbsoluteRotation(),
                         EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                         OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
-                        shiftForOutline: true, OverlapDirection);
+                        shiftForOutline: true, OverlapDirection, DrawnLetterSpacing);
                 }
             }
 
@@ -1680,7 +1718,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             startOfLine.Y + DropshadowOffsetY * EffectiveFontScale,
                             rotation, EffectiveFontScale,
                             EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
-                            overlapDirection: OverlapDirection);
+                            overlapDirection: OverlapDirection, letterSpacing: DrawnLetterSpacing);
                     }
 
                     fontToUse.DrawTextLines(lineByLineList, HorizontalAlignment,
@@ -1690,7 +1728,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         startOfLine.Y,
                         rotation, EffectiveFontScale,
                         EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
-                        overlapDirection: OverlapDirection);
+                        overlapDirection: OverlapDirection, letterSpacing: DrawnLetterSpacing);
                 }
 
                 startOfLine += fontToUse.EffectiveLineHeight(EffectiveFontScale, DrawLineHeightMultiplier) * yAxis;
@@ -1715,6 +1753,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 StyledSubstring? previousSubstring = null;
                 BitmapFont? previousFont = null;
                 float previousScale = 0;
+                bool lineHasEarlierLetter = false;
 
                 for(int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
                 {
@@ -1731,6 +1770,14 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     ResolveRunFont(substring.Variables, fontToUse, out BitmapFont? runFont, out float fontScale);
                     BitmapFont effectiveFont = runFont ?? fontToUse;
                     startOfRun += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, effectiveFont, fontScale) * xAxis;
+                    // The first letter of a run after an earlier letter on the line is spaced at this run's scale,
+                    // matching SumStyledRunWidths.
+                    bool runHasLetter = ContainsLetter(substring.Substring);
+                    if (runHasLetter && lineHasEarlierLetter)
+                    {
+                        startOfRun += DrawnLetterSpacing * fontScale * xAxis;
+                    }
+                    lineHasEarlierLetter |= runHasLetter;
                     previousSubstring = substring;
                     previousFont = effectiveFont;
                     previousScale = fontScale;
@@ -1882,7 +1929,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             OverrideTextRenderingPositionMode,
                             lineHeightMultiplier: LineHeightMultiplier,
                             shiftForOutline: substringIndex == 0,
-                            overlapDirection: OverlapDirection);
+                            overlapDirection: OverlapDirection,
+                            letterSpacing: DrawnLetterSpacing);
                     }
 
                     var rect = effectiveFont.DrawTextLines(lineByLineList, HorizontalAlignment,
@@ -1900,7 +1948,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         OverrideTextRenderingPositionMode, 
                         lineHeightMultiplier: LineHeightMultiplier,
                         shiftForOutline:substringIndex == 0,
-                        overlapDirection: OverlapDirection);
+                        overlapDirection: OverlapDirection,
+                        letterSpacing: DrawnLetterSpacing);
 
                     if (lettersLeft != null)
                     {
@@ -2268,6 +2317,33 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         mNeedsBitmapFontRefresh = true;
     }
 
+    static List<int> sPreRenderLineWidths = new List<int>();
+
+    /// <summary>
+    /// Grows each of <paramref name="widths"/> (one per line, from <see cref="BitmapFont.GetRequiredWidthAndHeight(List{string}, out int, out int, List{int}?)"/>)
+    /// by the <paramref name="spacing"/> its line's letters get, and <paramref name="requiredWidth"/> to the widest
+    /// spaced line plus whatever the font added past its widest line (its outline). Rounds up, so a Text sized to
+    /// its own text never wraps it (#3645).
+    /// </summary>
+    private static void AddLetterSpacing(IReadOnlyList<string> lines, List<int>? widths, float spacing, ref int requiredWidth)
+    {
+        if (spacing == 0 || widths == null || widths.Count == 0)
+        {
+            return;
+        }
+
+        int unspacedMax = 0;
+        int spacedMax = 0;
+        for (int i = 0; i < widths.Count; i++)
+        {
+            unspacedMax = System.Math.Max(unspacedMax, widths[i]);
+            float spaced = widths[i] + spacing * IWrappedTextExtensions.GetLetterSpacingGapCount(lines[i].AsSpan());
+            widths[i] = System.Math.Max(0, (int)System.Math.Ceiling(spaced));
+            spacedMax = System.Math.Max(spacedMax, widths[i]);
+        }
+        requiredWidth = requiredWidth == 0 ? spacedMax : requiredWidth - unspacedMax + spacedMax;
+    }
+
     public void UpdatePreRenderDimensions()
     {
 
@@ -2292,7 +2368,10 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 else
                 {
                     // mBitmapFont is non-null here, so EffectiveMeasurementFont is too.
-                    EffectiveMeasurementFont!.GetRequiredWidthAndHeight(WrappedText, out requiredWidth, out requiredHeight);
+                    List<int>? lineWidths = _letterSpacing == 0 ? null : sPreRenderLineWidths;
+                    lineWidths?.Clear();
+                    EffectiveMeasurementFont!.GetRequiredWidthAndHeight(WrappedText, out requiredWidth, out requiredHeight, lineWidths);
+                    AddLetterSpacing(WrappedText, lineWidths, _letterSpacing, ref requiredWidth);
                 }
             }
 
@@ -2413,6 +2492,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     {
         maxRunHeightScale = 0;
         float lineWidthAtScale = 0;
+        float letterSpacing = forMeasurement ? _letterSpacing : DrawnLetterSpacing;
+        bool hasEarlierLetter = false;
         StyledSubstring? previousSubstring = null;
         BitmapFont? previousFont = null;
         float previousScale = 0;
@@ -2435,12 +2516,37 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 : HorizontalMeasurementStyle.Full;
             lineWidthAtScale += GetKerningAcrossRunBoundary(previousSubstring, previousFont, previousScale, substring, runFont, runScale);
             lineWidthAtScale += (runFont?.MeasureString(substring.Substring, measurementStyle) ?? 0) * runScale;
+            if (letterSpacing != 0)
+            {
+                // Each letter after the line's first is spaced at the scale of the run it is in, as drawn.
+                int gaps = IWrappedTextExtensions.GetLetterSpacingGapCount(substring.Substring.AsSpan());
+                bool hasLetter = gaps > 0 || ContainsLetter(substring.Substring);
+                if (hasLetter && hasEarlierLetter)
+                {
+                    gaps++;
+                }
+                hasEarlierLetter |= hasLetter;
+                lineWidthAtScale += letterSpacing * runScale * gaps;
+            }
             previousSubstring = substring;
             previousFont = runFont;
             previousScale = runScale;
             maxRunHeightScale = System.Math.Max(maxRunHeightScale, runHeightScale);
         }
         return lineWidthAtScale;
+    }
+
+    // Whether text has a letter LetterSpacing counts; a newline is not one.
+    private static bool ContainsLetter(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '\n')
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -2523,12 +2629,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             return -1;
         }
 
-        return bitmapFontToUse.MeasureString(whatToMeasure, HorizontalMeasurementStyle.Full);
+        return bitmapFontToUse.MeasureString(whatToMeasure, HorizontalMeasurementStyle.Full) + GetLetterSpacingWidth(whatToMeasure);
     }
 
     /// <inheritdoc/>
+    /// <remarks>Includes <see cref="LetterSpacing"/>, which every pair of adjacent letters gets.</remarks>
     public float GetKerning(char first, char second) =>
-        (EffectiveMeasurementFont ?? DefaultBitmapFont)?.GetKerning(first, second) ?? 0;
+        ((EffectiveMeasurementFont ?? DefaultBitmapFont)?.GetKerning(first, second) ?? 0) + _letterSpacing;
     #endregion
 
     void IRenderableIpso.SetParentDirect(IRenderableIpso? parent)

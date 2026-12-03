@@ -1557,6 +1557,14 @@ public partial class CustomSetPropertyOnRenderable
             { textRenderable.LineHeightMultiplier = (float)value; }
             handled = true;
         }
+        else if (propertyName == "LetterSpacing")
+        {
+#if !FRB
+            if (textRuntime != null) { textRuntime.LetterSpacing = (float)value; } else
+#endif
+            { textRenderable.LetterSpacing = (float)value; }
+            handled = true;
+        }
         else if (propertyName == nameof(textRuntime.UseFontSmoothing))
         {
             if (textRuntime != null)

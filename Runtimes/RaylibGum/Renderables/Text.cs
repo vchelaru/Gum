@@ -282,6 +282,10 @@ public class Text : IVisible, IRenderableIpso,
         public float LineHeight;
         public float BaselineFromTop;
         public float Width;
+        /// <summary>LetterSpacing at the run's scale: raylib's spacing argument, between the run's letters.</summary>
+        public float Spacing;
+        /// <summary>The LetterSpacing before the run's first letter, when an earlier run on the line has a letter.</summary>
+        public float GapBefore;
         public string Text;
         public float XOffset;
         public float YOffset;
@@ -1052,6 +1056,30 @@ public class Text : IVisible, IRenderableIpso,
 
     public float LineHeightMultiplier { get; set; } = 1;
 
+    float _letterSpacing;
+    /// <summary>
+    /// Pixels added between each pair of adjacent letters on a line, before <see cref="FontScale"/>. Negative
+    /// values tighten the text. Nothing is added after a line's last letter (raylib's own text spacing), so the
+    /// measured width is the drawn width (#8587).
+    /// </summary>
+    public float LetterSpacing
+    {
+        get => _letterSpacing;
+        set
+        {
+            global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, nameof(LetterSpacing));
+            if (value != _letterSpacing)
+            {
+                _letterSpacing = value;
+                UpdateWrappedText();
+            }
+        }
+    }
+
+    // LetterSpacing in drawn pixels: the font scale without the oversample compensation, which only shrinks a
+    // bigger drawn font back to its nominal size.
+    private float DrawnLetterSpacing => _letterSpacing * ComposeFontScale(FontScale);
+
 
     float IPositionedSizedObject.Width
     {
@@ -1122,7 +1150,7 @@ public class Text : IVisible, IRenderableIpso,
     public float MeasureString(string whatToMeasure)
     {
         var measurementFont = EffectiveMeasurementFont;
-        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, 0).X;
+        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, LetterSpacing).X;
     }
 
     /// <summary>
@@ -1135,7 +1163,7 @@ public class Text : IVisible, IRenderableIpso,
     public float MeasureString(string whatToMeasure, HorizontalMeasurementStyle style)
     {
         var measurementFont = EffectiveMeasurementFont;
-        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, 0).X;
+        return MeasureBlankedText(measurementFont, whatToMeasure, measurementFont.BaseSize, LetterSpacing).X;
     }
 
     // Plain lines are drawn from the display font at EffectiveFontScale (DrawPlainLine), so a position
@@ -1146,8 +1174,12 @@ public class Text : IVisible, IRenderableIpso,
     public float MeasureDrawnString(string value, HorizontalMeasurementStyle style)
     {
         Font drawnFont = Font;
-        return MeasureBlankedText(drawnFont, value, drawnFont.BaseSize * EffectiveFontScale, 0).X;
+        return MeasureBlankedText(drawnFont, value, drawnFont.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X;
     }
+
+    /// <inheritdoc/>
+    /// <remarks>raylib applies no kerning pairs (#8210), so this is only <see cref="LetterSpacing"/>.</remarks>
+    public float GetDrawnKerning(char first, char second) => DrawnLetterSpacing;
 
     /// <inheritdoc/>
     public float GetDrawnCharacterAdvance(char character) =>
@@ -1504,12 +1536,12 @@ public class Text : IVisible, IRenderableIpso,
         if (HorizontalAlignment == HorizontalAlignment.Center)
         {
             linePosition.X += (this.Width ?? 32) / 2;
-            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, 0).X / 2;
+            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X / 2;
         }
         else if (HorizontalAlignment == HorizontalAlignment.Right)
         {
             linePosition.X += this.Width ?? 32;
-            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, 0).X;
+            origin.X = MeasureBlankedText(fontValue, line, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing).X;
         }
 
         linePosition = SnapToPixelIfNeeded(linePosition);
@@ -1519,15 +1551,15 @@ public class Text : IVisible, IRenderableIpso,
         {
             var shadowPosition = SnapToPixelIfNeeded(
                 linePosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * EffectiveFontScale);
-            DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, 0, DropshadowColor);
+            DrawBlankedText(shadowFont, line, shadowPosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, DropshadowColor);
         }
 
-        DrawOutline(fontValue, line, linePosition, origin, fontValue.BaseSize * EffectiveFontScale, EffectiveFontScale, Color);
+        DrawOutline(fontValue, line, linePosition, origin, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, EffectiveFontScale, Color);
 
         // Texture filtering is applied once when the font's atlas texture is loaded/built (see
         // ContentLoader.DefaultTextureFilter, #3496), not per-draw — a per-line GPU state reset here
         // was both redundant and ignored the project's texture filter setting.
-        DrawBlankedText(fontValue, line, linePosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, 0, Color);
+        DrawBlankedText(fontValue, line, linePosition, origin, 0, fontValue.BaseSize * EffectiveFontScale, DrawnLetterSpacing, Color);
     }
 
     /// <summary>
@@ -1546,13 +1578,19 @@ public class Text : IVisible, IRenderableIpso,
         /// font), which an outline's thickness is stretched by. A FontSize is not part of it (#6669).
         /// </summary>
         public readonly float OutlineScale;
+        /// <summary>
+        /// The run's font scale without the oversample compensation, which <see cref="LetterSpacing"/> is
+        /// multiplied by, as MonoGame spaces a [FontScale] run's letters at that run's scale.
+        /// </summary>
+        public readonly float SpacingScale;
 
-        public ResolvedRunFont(Font font, float drawSize, float layoutScale, float outlineScale)
+        public ResolvedRunFont(Font font, float drawSize, float layoutScale, float outlineScale, float spacingScale)
         {
             Font = font;
             DrawSize = drawSize;
             LayoutScale = layoutScale;
             OutlineScale = outlineScale;
+            SpacingScale = spacingScale;
         }
     }
 
@@ -1636,7 +1674,7 @@ public class Text : IVisible, IRenderableIpso,
         }
 
         float layoutScale = baseSize > 0 ? drawSize / baseSize : scale;
-        return new ResolvedRunFont(drawFont, drawSize, layoutScale, outlineScale);
+        return new ResolvedRunFont(drawFont, drawSize, layoutScale, outlineScale, sizeFontScale);
     }
 
     /// <summary>
@@ -1682,6 +1720,7 @@ public class Text : IVisible, IRenderableIpso,
         // reveal), the last of them cut short.
         int runCount = 0;
         int lettersLeft = lettersToDraw;
+        bool lineHasLetter = false;
 
         for (int s = 0; s < substrings.Count && lettersLeft > 0; s++)
         {
@@ -1691,6 +1730,13 @@ public class Text : IVisible, IRenderableIpso,
             var runText = GetFirstLetters(run.Substring, lettersLeft);
             lettersLeft -= run.Substring.Length;
             runCount++;
+            // LetterSpacing at the run's own scale, inside the run (raylib's spacing argument) and before its
+            // first letter when an earlier run on the line has one, as SumStyledRunWidths measures it.
+            float runSpacing = LetterSpacing * resolvedFont.SpacingScale;
+            bool runHasLetter = runText.Length > 0;
+            float gapBefore = runHasLetter && lineHasLetter ? runSpacing : 0;
+            lineHasLetter |= runHasLetter;
+            totalWidth += gapBefore;
             float xOffset = 0;
             float yOffset = 0;
             float rotationDegrees = 0;
@@ -1815,7 +1861,9 @@ public class Text : IVisible, IRenderableIpso,
             drawRun.ScaleY = scaleY;
             drawRun.ScaleXOrigin = scaleXOrigin;
             drawRun.ScaleYOrigin = scaleYOrigin;
-            drawRun.Width = MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, 0).X;
+            drawRun.Spacing = runSpacing;
+            drawRun.GapBefore = gapBefore;
+            drawRun.Width = MeasureBlankedText(resolvedFont.Font, runText, drawRun.DrawSize, runSpacing).X;
             totalWidth += drawRun.Width;
             maxBaseline = System.Math.Max(maxBaseline, drawRun.BaselineFromTop);
         }
@@ -1838,6 +1886,7 @@ public class Text : IVisible, IRenderableIpso,
             ref StyledRunDraw drawRun = ref runs[s];
             // Push shorter runs down so every run shares the tallest run's baseline.
             float baselineDelta = maxBaseline - drawRun.BaselineFromTop;
+            advance += drawRun.GapBefore;
 
             var runPosition = new Vector2(lineStartX + advance + drawRun.XOffset, linePosition.Y + baselineDelta + drawRun.YOffset);
             var runOrigin = new Vector2(0, originY);
@@ -1859,11 +1908,11 @@ public class Text : IVisible, IRenderableIpso,
             {
                 var shadowRunPosition = SnapToPixelIfNeeded(
                     runPosition + new Vector2(DropshadowOffsetX, DropshadowOffsetY) * drawRun.Scale);
-                DrawBlankedText(runShadowFont, drawRun.Text, shadowRunPosition, runOrigin, 0, drawRun.DrawSize, 0, DropshadowColor);
+                DrawBlankedText(runShadowFont, drawRun.Text, shadowRunPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, DropshadowColor);
             }
 
-            DrawOutline(drawRun.Font, drawRun.Text, runPosition, runOrigin, drawRun.DrawSize, drawRun.OutlineScale, drawRun.Color);
-            DrawBlankedText(drawRun.Font, drawRun.Text, runPosition, runOrigin, 0, drawRun.DrawSize, 0, drawRun.Color);
+            DrawOutline(drawRun.Font, drawRun.Text, runPosition, runOrigin, drawRun.DrawSize, drawRun.Spacing, drawRun.OutlineScale, drawRun.Color);
+            DrawBlankedText(drawRun.Font, drawRun.Text, runPosition, runOrigin, 0, drawRun.DrawSize, drawRun.Spacing, drawRun.Color);
 
             advance += drawRun.Width;
         }
@@ -1927,7 +1976,7 @@ public class Text : IVisible, IRenderableIpso,
     /// stretched by (#6669), so the fill
     /// drawn after it sits on top. A font with an outline baked into its atlas (from a creator) has none registered.
     /// </summary>
-    private static void DrawOutline(Font font, string text, Vector2 position, Vector2 origin, float drawSize, float outlineScale, Color color)
+    private static void DrawOutline(Font font, string text, Vector2 position, Vector2 origin, float drawSize, float spacing, float outlineScale, Color color)
     {
         if (!RaylibFontOutlineRegistry.TryGetOffsets(font.Texture.Id, outlineScale, out Vector2[] offsets))
         {
@@ -1937,7 +1986,7 @@ public class Text : IVisible, IRenderableIpso,
         Color outlineColor = new Color((byte)0, (byte)0, (byte)0, color.A);
         foreach (Vector2 offset in offsets)
         {
-            DrawBlankedText(font, text, position + offset, origin, 0, drawSize, 0, outlineColor);
+            DrawBlankedText(font, text, position + offset, origin, 0, drawSize, spacing, outlineColor);
         }
     }
 
@@ -1948,7 +1997,7 @@ public class Text : IVisible, IRenderableIpso,
         // Gum rotation is counterclockwise; rlgl's is clockwise on a y-down screen.
         Raylib_cs.Rlgl.Rotatef(-drawRun.Rotation, 0, 0, 1);
         Raylib_cs.Rlgl.Scalef(drawRun.ScaleX, drawRun.ScaleY, 1);
-        DrawBlankedText(font, drawRun.Text, Vector2.Zero, Vector2.Zero, 0, drawRun.DrawSize, 0, color);
+        DrawBlankedText(font, drawRun.Text, Vector2.Zero, Vector2.Zero, 0, drawRun.DrawSize, drawRun.Spacing, color);
         Raylib_cs.Rlgl.PopMatrix();
     }
 
@@ -2085,11 +2134,19 @@ public class Text : IVisible, IRenderableIpso,
     {
         maxRunScale = 0;
         float lineWidthAtScale = 0;
+        bool lineHasLetter = false;
         for (int substringIndex = 0; substringIndex < substrings.Count; substringIndex++)
         {
             var substring = substrings[substringIndex];
             var resolvedFont = ResolveRunFont(substring.Variables, baseFont, oversampleCompensationScale);
-            lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, substring.Substring, resolvedFont.DrawSize, 0).X;
+            float runSpacing = LetterSpacing * resolvedFont.SpacingScale;
+            bool runHasLetter = substring.Substring.Length > 0;
+            if (runHasLetter && lineHasLetter)
+            {
+                lineWidthAtScale += runSpacing;
+            }
+            lineHasLetter |= runHasLetter;
+            lineWidthAtScale += MeasureBlankedText(resolvedFont.Font, substring.Substring, resolvedFont.DrawSize, runSpacing).X;
             if (IsSizeRun(substring.Variables))
             {
                 maxRunScale = System.Math.Max(maxRunScale, resolvedFont.LayoutScale);

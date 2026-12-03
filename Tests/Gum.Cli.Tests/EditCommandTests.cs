@@ -111,6 +111,26 @@ public class EditCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void Edit_SetVariable_TextLetterSpacing_IsSavedAsAFloat()
+    {
+        // #8587: a new project is at the version that defines Text.LetterSpacing.
+        string projectPath = CreateEmptyProject();
+        string operations = WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Hud" },
+              { "op": "addInstance", "element": "Hud", "name": "Label", "type": "Text" },
+              { "op": "setVariable", "element": "Hud", "name": "Label.LetterSpacing", "value": -1.5 }
+            ] }
+            """);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, operations);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.Components.Single(item => item.Name == "Hud").DefaultState!.GetValue("Label.LetterSpacing").ShouldBe(-1.5f);
+    }
+
+    [Fact]
     public void Edit_UnexposeVariable_ClearsTheExposedNameAndTheValuesSetThroughIt()
     {
         string projectPath = CreateEmptyProject();

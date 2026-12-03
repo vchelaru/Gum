@@ -61,7 +61,7 @@ internal static class StandardConstructorBaseline
         }),
         ["Text"] = Names(Layout, new[]
         {
-            "Alpha", "Blue", "Green", "HasEvents", "HorizontalAlignment", "LocalizeText", "RaiseChildrenEventsOutsideOfBounds",
+            "Alpha", "Blue", "Green", "HasEvents", "HorizontalAlignment", "LetterSpacing", "LocalizeText", "RaiseChildrenEventsOutsideOfBounds",
             "Red", "TextOverflowHorizontalMode", "TextOverflowVerticalMode", "VerticalAlignment",
         }),
     };

@@ -114,6 +114,23 @@ public static class IWrappedTextExtensions
 {
     const string ellipsis = "...";
 
+    /// <summary>
+    /// The number of letter-spacing gaps in <paramref name="text"/>: one between each pair of adjacent letters,
+    /// none after the last one (#8587). Newlines are not letters.
+    /// </summary>
+    public static int GetLetterSpacingGapCount(ReadOnlySpan<char> text)
+    {
+        int letters = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '\n')
+            {
+                letters++;
+            }
+        }
+        return letters > 1 ? letters - 1 : 0;
+    }
+
     // A word of the raw text as a range into it, so tokenizing makes no strings.
     private struct WordRange
     {

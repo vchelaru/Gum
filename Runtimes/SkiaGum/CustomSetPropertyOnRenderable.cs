@@ -2217,6 +2217,11 @@ public partial class CustomSetPropertyOnRenderable
             if (gueAsTextRuntime != null) { gueAsTextRuntime.LineHeightMultiplier = (float)value; } else { text.LineHeightMultiplier = (float)value; }
             handled = true;
         }
+        else if (propertyName == nameof(gueAsTextRuntime.LetterSpacing))
+        {
+            if (gueAsTextRuntime != null) { gueAsTextRuntime.LetterSpacing = (float)value; } else { text.LetterSpacing = (float)value; }
+            handled = true;
+        }
         else if (propertyName == nameof(gueAsTextRuntime.MaxNumberOfLines))
         {
             // Issue #3706/ADR 0010: same as LineHeightMultiplier above -- worked by accident via
