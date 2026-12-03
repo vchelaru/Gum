@@ -1,6 +1,8 @@
+using System.Runtime.CompilerServices;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Gum.Avalonia.Diagnostics;
+using Gum.Avalonia.Shell;
 using Gum.Diagnostics;
 using Moq;
 using Shouldly;
@@ -101,6 +103,98 @@ public class UnhandledExceptionHooksTests
         reporter.Verify(x => x.ReportRecoverable(fault, It.IsAny<string>()), Times.Once);
         reporter.Verify(x => x.LogRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
     }
+
+    // Avalonia faults a Task for every posted job that throws, and nothing observes it, so the
+    // finalizer raises the same exception again as an unobserved task.
+    [AvaloniaFact]
+    public void PostedJobException_IsReportedOnce_WhenItsTaskIsFinalized()
+    {
+        // Holding the exception does not keep its Task alive; the Task references the exception.
+        PostedJobTestException thrown = new PostedJobTestException();
+        List<string> reports = new List<string>();
+        Mock<ICrashReporter> reporter = new Mock<ICrashReporter>();
+        reporter.Setup(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>()))
+            .Callback<Exception, string>((exception, source) =>
+            {
+                // Other tests' posted jobs fault Tasks too, and the finalizer may run them here.
+                if (exception == thrown
+                    || (exception is AggregateException aggregate && aggregate.Flatten().InnerExceptions.Contains(thrown)))
+                {
+                    lock (reports)
+                    {
+                        reports.Add(source + ": " + exception.GetType().Name);
+                    }
+                }
+            });
+        using IDisposable processHooks = UnhandledExceptionHooks.InstallProcessHooks(reporter.Object);
+        using IDisposable dispatcherHook = UnhandledExceptionHooks.InstallDispatcherHook(reporter.Object);
+
+        PostThrowingMenuAction(thrown);
+        Dispatcher.UIThread.RunJobs();
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        reports.Count.ShouldBe(1, "Reports: " + string.Join(" | ", reports));
+    }
+
+    [AvaloniaFact]
+    public void UnobservedTask_WrappingOnlyExceptionsTheDispatcherReported_IsNotReportedAgain()
+    {
+        Mock<ICrashReporter> reporter = new Mock<ICrashReporter>();
+        PostedJobTestException thrown = new PostedJobTestException();
+        using IDisposable hooks = UnhandledExceptionHooks.InstallDispatcherHook(reporter.Object);
+        Dispatcher.UIThread.Post(() => throw thrown);
+        Dispatcher.UIThread.RunJobs();
+
+        UnhandledExceptionHooks.ReportUnobservedTask(reporter.Object, new AggregateException(thrown));
+
+        reporter.Verify(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+        reporter.Verify(x => x.LogRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
+    }
+
+    // A job that calls task.Wait() throws an AggregateException; its Task's fault flattens to the
+    // aggregate's inner exceptions.
+    [AvaloniaFact]
+    public void UnobservedTask_WrappingAnAggregateTheDispatcherReported_IsNotReportedAgain()
+    {
+        Mock<ICrashReporter> reporter = new Mock<ICrashReporter>();
+        AggregateException thrown = new AggregateException(new PostedJobTestException());
+        using IDisposable hooks = UnhandledExceptionHooks.InstallDispatcherHook(reporter.Object);
+        Dispatcher.UIThread.Post(() => throw thrown);
+        Dispatcher.UIThread.RunJobs();
+
+        UnhandledExceptionHooks.ReportUnobservedTask(reporter.Object, new AggregateException(thrown));
+
+        reporter.Verify(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [AvaloniaFact]
+    public void UnobservedTask_WrappingAReportedAndANewException_IsReported()
+    {
+        Mock<ICrashReporter> reporter = new Mock<ICrashReporter>();
+        PostedJobTestException thrown = new PostedJobTestException();
+        using IDisposable hooks = UnhandledExceptionHooks.InstallDispatcherHook(reporter.Object);
+        Dispatcher.UIThread.Post(() => throw thrown);
+        Dispatcher.UIThread.RunJobs();
+        AggregateException fault = new AggregateException(thrown, new InvalidOperationException("not reported yet"));
+
+        UnhandledExceptionHooks.ReportUnobservedTask(reporter.Object, fault);
+
+        reporter.Verify(x => x.ReportRecoverable(fault, It.IsAny<string>()), Times.Once);
+    }
+
+    private sealed class PostedJobTestException : Exception
+    {
+        public PostedJobTestException() : base("thrown from a posted job") { }
+    }
+
+    // Not inlined, so no local in the test method keeps the posted job's Task alive through the GC.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void PostThrowingMenuAction(Exception thrown) =>
+        MenuItemActions.InvokeAfterClose(() => throw thrown);
 
     private static async void ThrowAfterAwait(Exception exception)
     {

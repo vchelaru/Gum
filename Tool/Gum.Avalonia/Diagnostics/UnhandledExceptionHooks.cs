@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using Gum.Diagnostics;
@@ -19,6 +21,14 @@ namespace Gum.Avalonia.Diagnostics;
 /// </remarks>
 public static class UnhandledExceptionHooks
 {
+    // Avalonia completes a posted job's Task with the exception it throws before handing that
+    // exception to the dispatcher hook, and Dispatcher.Post returns no Task to observe. Every
+    // throwing job (posted actions, async void continuations, Avalonia's own posts) so reaches the
+    // unobserved-task hook again once the finalizer collects that Task. Weak keys: an entry lives
+    // only as long as the exception, which the faulted Task keeps alive until it is finalized.
+    private static readonly ConditionalWeakTable<Exception, object> _reportedOnUiThread = new();
+    private static readonly object _reportedMarker = new();
+
     /// <summary>
     /// Subscribes the process-wide hooks. Call first thing in <c>Main</c>. It must not touch
     /// <see cref="Dispatcher.UIThread"/>: reading it before Avalonia's platform is set up creates a
@@ -60,9 +70,17 @@ public static class UnhandledExceptionHooks
     // no AppMenu registrar. Gum doesn't depend on them, so they are logged without a dialog.
     // Likewise a background file operation that hit a file another process had open: transient,
     // and nothing the user can act on.
+    // A task that only carries exceptions the UI thread's hook already reported is dropped: see
+    // _reportedOnUiThread.
     internal static void ReportUnobservedTask(ICrashReporter reporter, AggregateException exception)
     {
-        bool isOnlyIgnorable = exception.Flatten().InnerExceptions.All(inner => inner.GetType().Namespace == "Tmds.DBus.Protocol" || inner is IOException);
+        IReadOnlyCollection<Exception> inners = exception.Flatten().InnerExceptions;
+        if (inners.All(inner => _reportedOnUiThread.TryGetValue(inner, out _)))
+        {
+            return;
+        }
+
+        bool isOnlyIgnorable = inners.All(inner => inner.GetType().Namespace == "Tmds.DBus.Protocol" || inner is IOException);
         if (isOnlyIgnorable)
         {
             reporter.LogRecoverable(exception, "Unobserved task");
@@ -81,6 +99,15 @@ public static class UnhandledExceptionHooks
     {
         DispatcherUnhandledExceptionEventHandler onDispatcher = (_, e) =>
         {
+            // Recorded flattened, the same form ReportUnobservedTask compares: a job that threw an
+            // AggregateException (a task.Wait()) faults its Task with that aggregate's leaves.
+            IEnumerable<Exception> leaves = e.Exception is AggregateException aggregate
+                ? aggregate.Flatten().InnerExceptions
+                : new[] { e.Exception };
+            foreach (Exception leaf in leaves)
+            {
+                _reportedOnUiThread.AddOrUpdate(leaf, _reportedMarker);
+            }
             reporter.ReportRecoverable(e.Exception, "UI thread");
             e.Handled = true;
         };
