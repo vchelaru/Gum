@@ -32,7 +32,8 @@ public static class AvaloniaServiceCollectionExtensions
         services.AddSingleton<IClipboardService, AvaloniaClipboardService>();
         services.AddSingleton<IAppScaleProvider, AvaloniaAppScaleProvider>();
         services.AddSingleton<Gum.Diagnostics.IDiagnosticsEnvironment, AvaloniaDiagnosticsEnvironment>();
-        services.AddSingleton<IThemingService, AvaloniaThemingService>();
+        services.AddSingleton<AvaloniaThemingService>();
+        services.AddSingleton<IThemingService>(provider => provider.GetRequiredService<AvaloniaThemingService>());
         services.AddSingleton(_ => new AvaloniaModifierKeyState());
         services.AddSingleton<IModifierKeyState>(provider => provider.GetRequiredService<AvaloniaModifierKeyState>());
         services.AddSingleton<IRecycleBinService, AvaloniaRecycleBinService>();

@@ -10,7 +10,7 @@ namespace Gum.Avalonia.Tests.CrashReporting;
 
 public class CrashReportingConsentTests
 {
-    private readonly MemorySettings _settings = new();
+    private readonly MemoryWritableOptions<CrashReportingSettings> _settings = new();
     private readonly Mock<IDialogService> _dialogService = new();
 
     private CrashReportingConsent Create() => new CrashReportingConsent(_settings, _dialogService.Object);
@@ -98,13 +98,5 @@ public class CrashReportingConsentTests
         _settings.CurrentValue.SendCrashReports.ShouldBe(false);
         item.Invoke();
         _settings.CurrentValue.SendCrashReports.ShouldBe(true);
-    }
-
-    private sealed class MemorySettings : IWritableOptions<CrashReportingSettings>
-    {
-        public CrashReportingSettings CurrentValue { get; } = new CrashReportingSettings();
-        public CrashReportingSettings Get(string? name) => CurrentValue;
-        public IDisposable? OnChange(Action<CrashReportingSettings, string?> listener) => null;
-        public void Update(Action<CrashReportingSettings> applyChanges) => applyChanges(CurrentValue);
     }
 }
