@@ -7,7 +7,7 @@ namespace MonoGameGum.Tests.Forms;
 
 /// <summary>
 /// Forms controls whose TextInstance is a custom component (no IText renderable) return the text
-/// that was set (#8754). TabItem is covered in TabControlTests.
+/// that was set (#8754). TabItem is covered in TabControlTests; translation is covered in LocalizedTextGetterTests.
 /// </summary>
 public class CustomTextComponentTextTests : BaseTestClass
 {

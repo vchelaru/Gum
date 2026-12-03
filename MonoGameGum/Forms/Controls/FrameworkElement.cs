@@ -2759,10 +2759,32 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
         }
 
         /// <summary>
-        /// The control's text: the text renderable's own text when the text component has one,
-        /// otherwise the recorded text, since a custom text component has no renderable to read back.
+        /// The control's displayed text: the text renderable's own text when the text component has one.
+        /// A custom text component has no renderable to read back, so the recorded text is translated
+        /// as its assignment was.
         /// </summary>
-        public string? Read(global::RenderingLibrary.Graphics.IText? coreText) => coreText != null ? coreText.RawText : _value;
+        public string? Read(GraphicalUiElement? textComponent)
+        {
+            if (textComponent?.RenderableComponent is global::RenderingLibrary.Graphics.IText coreText)
+            {
+                return coreText.RawText;
+            }
+            return _isSet && _translate ? TranslateAsTextAssignment(textComponent, _value) : _value;
+        }
+
+        /// <summary>
+        /// The value a binding restores when it is cleared. The getter returns the translation, which the
+        /// translating setter would translate again, so this is the key that was set, or a
+        /// <see cref="NoTranslateText"/> holding the displayed text when there is no key to restore.
+        /// </summary>
+        public object? GetUnboundValue(GraphicalUiElement? textComponent)
+        {
+            if (global::Gum.Localization.LocalizationRuntimeState.Current == null)
+            {
+                return Read(textComponent);
+            }
+            return _isSet && _translate ? _value : new NoTranslateText(Read(textComponent));
+        }
 
         public void Restore(GraphicalUiElement? textComponent)
         {
@@ -2771,6 +2793,79 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
                 textComponent.SetProperty(_translate ? "Text" : "TextNoTranslate", _value);
             }
         }
+    }
+
+    /// <summary>A binding's restore value that goes through the property's no-translate method.</summary>
+    internal sealed class NoTranslateText
+    {
+        public NoTranslateText(string? value) => Value = value;
+
+        public string? Value { get; }
+    }
+
+    /// <summary>
+    /// A property whose setter translates: its recorded text, the text component it sets, and its
+    /// no-translate method, so bindings capture and restore what was set rather than the translation.
+    /// </summary>
+    private protected readonly struct LocalizedTextProperty
+    {
+        public LocalizedTextProperty(CodeAssignedText text, GraphicalUiElement? textComponent, Action<string?> setNoTranslate)
+        {
+            Text = text;
+            TextComponent = textComponent;
+            SetNoTranslate = setNoTranslate;
+        }
+
+        public CodeAssignedText Text { get; }
+        public GraphicalUiElement? TextComponent { get; }
+        public Action<string?> SetNoTranslate { get; }
+    }
+
+    /// <summary>The localized text property named <paramref name="propertyName"/>, or null if it is not one.</summary>
+    private protected virtual LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) => null;
+
+    /// <summary>
+    /// The value a binding of <paramref name="propertyName"/> restores when cleared: <paramref name="getterValue"/>,
+    /// except for a localized text property (see <see cref="CodeAssignedText.GetUnboundValue"/>).
+    /// </summary>
+    internal object? GetUnboundValue(string propertyName, object? getterValue) =>
+        GetLocalizedTextProperty(propertyName) is { } property
+            ? property.Text.GetUnboundValue(property.TextComponent)
+            : getterValue;
+
+    /// <summary>Applies a <see cref="NoTranslateText"/> restore value; false for any other value.</summary>
+    internal bool TryRestoreUnboundValue(string propertyName, object? value)
+    {
+        if (value is NoTranslateText noTranslate && GetLocalizedTextProperty(propertyName) is { } property)
+        {
+            property.SetNoTranslate(noTranslate.Value);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The text a "Text" assignment to <paramref name="textComponent"/> shows: a value containing markup is used
+    /// as-is, a text component with LocalizeText false never translates, and anything else is translated.
+    /// </summary>
+    internal static string? TranslateAsTextAssignment(GraphicalUiElement? textComponent, string? text)
+    {
+        var localizationService = global::Gum.Localization.LocalizationRuntimeState.Current;
+        if (localizationService == null || text == null || text.Contains("["))
+        {
+            return text;
+        }
+
+#if !FRB
+        // LocalizeText lives on TextRuntime, which this project cannot see, so read it by name.
+        // A component without the property is translated, as the Text assignment does. FRB has
+        // no TextRuntime, and its Text assignment always translates.
+        if (textComponent != null && textComponent.TryGetProperty("LocalizeText", out object? localizeText) && localizeText is false)
+        {
+            return text;
+        }
+#endif
+        return localizationService.Translate(text);
     }
 
     #region Runtime Property Registration

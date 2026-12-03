@@ -91,7 +91,10 @@ internal class NpcBindingExpression : UntypedBindingExpression
         else
         {
             LastTargetValue = TargetProperty.GetValue(target);
-            UnboundTargetValue = LastTargetValue;
+            // A localized text getter returns the translation, which its setter would translate again.
+            UnboundTargetValue = target is FrameworkElement control
+                ? control.GetUnboundValue(TargetProperty.Name, LastTargetValue)
+                : LastTargetValue;
         }
 
         if (Mode is BindingMode.TwoWay or BindingMode.OneWayToSource)
@@ -340,14 +343,26 @@ internal class NpcBindingExpression : UntypedBindingExpression
         SuppressAttach = true;
         try
         {
-            TargetProperty.SetValue(TargetElement, value);
+            SetTargetProperty(TargetElement, TargetProperty, value);
         }
         finally
         {
             SuppressAttach = false;
             _isUpdatingTarget = false;
         }
-        LastTargetValue = value;
+        LastTargetValue = value is FrameworkElement.NoTranslateText ? TargetProperty.GetValue(TargetElement) : value;
+    }
+
+    /// <summary>
+    /// Sets the target property, or for a <see cref="FrameworkElement.NoTranslateText"/> restore value (see
+    /// <see cref="UnboundTargetValue"/>) calls the property's no-translate method.
+    /// </summary>
+    internal static void SetTargetProperty(IBindingTarget target, PropertyInfo targetProperty, object? value)
+    {
+        if (target is not FrameworkElement control || !control.TryRestoreUnboundValue(targetProperty.Name, value))
+        {
+            targetProperty.SetValue(target, value);
+        }
     }
 
     /// <summary>

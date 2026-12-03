@@ -18,7 +18,6 @@ public class Expander : FrameworkElement
     private GraphicalUiElement? headerContainer;
     private GraphicalUiElement? contentContainer;
     private GraphicalUiElement? textComponent;
-    private global::RenderingLibrary.Graphics.IText? coreTextObject;
 
     private bool isExpanded;
 
@@ -61,12 +60,19 @@ public class Expander : FrameworkElement
     /// </summary>
     public string? Header
     {
-        get => _codeText.Read(coreTextObject);
+        get => _codeText.Read(textComponent);
         set
         {
             _codeText.Record(value, translate: true);
             textComponent?.SetProperty("Text", value);
         }
+    }
+
+    // Restores a binding's no-translate value (see GetLocalizedTextProperty).
+    private void SetHeaderNoTranslate(string? value)
+    {
+        _codeText.Record(value, translate: false);
+        textComponent?.SetProperty("TextNoTranslate", value);
     }
 
     #endregion
@@ -124,7 +130,6 @@ public class Expander : FrameworkElement
         headerContainer = Visual.GetGraphicalUiElementByName("HeaderContainer");
         contentContainer = Visual.GetGraphicalUiElementByName("ContentContainer");
         textComponent = Visual.GetGraphicalUiElementByName("TextInstance");
-        coreTextObject = textComponent?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
     }
 
     #endregion
@@ -146,6 +151,9 @@ public class Expander : FrameworkElement
     // the property is restored; text the Visual authored is re-applied from the
     // Visual's state instead.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Header) ? new LocalizedTextProperty(_codeText, textComponent, SetHeaderNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()

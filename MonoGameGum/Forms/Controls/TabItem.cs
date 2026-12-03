@@ -48,7 +48,7 @@ public class TabItem : FrameworkElement, ISelectableRow
     /// </summary>
     public string? Header
     {
-        get => _codeText.Read(_text?.RenderableComponent as global::RenderingLibrary.Graphics.IText);
+        get => _codeText.Read(_text);
         set
         {
             _codeText.Record(value, translate: true);
@@ -84,6 +84,9 @@ public class TabItem : FrameworkElement, ISelectableRow
     // multiple times (visual reassignment). Only text assigned through the property or the
     // no-translate method is restored; text the Visual authored is re-applied from the Visual's state.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Header) ? new LocalizedTextProperty(_codeText, _text, SetHeaderNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()

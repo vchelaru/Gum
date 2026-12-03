@@ -37,8 +37,6 @@ public class ToggleButton : ButtonBase
 
     private GraphicalUiElement? textComponent;
 
-    private global::RenderingLibrary.Graphics.IText? coreTextObject;
-
     /// <summary>
     /// Gets or sets the toggle button label text. Setting this property applies localization
     /// if a <see cref="Gum.Localization.LocalizationService"/> is registered.
@@ -56,7 +54,7 @@ public class ToggleButton : ButtonBase
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return _codeText.Read(coreTextObject);
+            return _codeText.Read(textComponent);
         }
         set
         {
@@ -177,7 +175,6 @@ public class ToggleButton : ButtonBase
         // text component is optional — visuals without a "TextInstance" child are
         // still valid (icon-only toggles, for example).
         textComponent = base.Visual?.GetGraphicalUiElementByName("TextInstance");
-        coreTextObject = textComponent?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
     }
 
 #if FULL_DIAGNOSTICS
@@ -201,6 +198,9 @@ public class ToggleButton : ButtonBase
     // the property is restored; text the Visual authored is re-applied from the
     // Visual's state instead.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Text) ? new LocalizedTextProperty(_codeText, textComponent, SetTextNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()

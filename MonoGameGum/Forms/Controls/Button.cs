@@ -32,8 +32,6 @@ public class Button : ButtonBase
 
     internal override bool KeepsPushedStateWhenCursorLeaves => IsDragHandle;
 
-    global::RenderingLibrary.Graphics.IText? coreTextObject;
-
     /// <summary>
     /// Text displayed by the button. This property requires that the TextInstance instance be present in the Gum component.
     /// If the TextInstance instance is not present, an exception will be thrown in DEBUG mode.
@@ -47,7 +45,7 @@ public class Button : ButtonBase
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return _codeText.Read(coreTextObject);
+            return _codeText.Read(textComponent);
         }
         set
         {
@@ -96,7 +94,6 @@ public class Button : ButtonBase
 
         // text component is optional:
         textComponent = base.Visual.GetGraphicalUiElementByName("TextInstance");
-        coreTextObject = textComponent?.RenderableComponent as global::RenderingLibrary.Graphics.IText;
     }
 
 
@@ -117,6 +114,9 @@ public class Button : ButtonBase
     // the property is restored; text the Visual authored is re-applied from the
     // Visual's state instead.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Text) ? new LocalizedTextProperty(_codeText, textComponent, SetTextNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()
