@@ -6,6 +6,7 @@ using Gum.Forms.Input;
 using Gum.Input;
 using Gum.Wireframe;
 using Moq;
+using MonoGameGum.TestsCommon;
 using Shouldly;
 using Xunit;
 
@@ -297,17 +298,13 @@ public class TabControlGamepadTests : BaseTestClass
         consumer.IsFocused = true;
         Press(GamepadButton.LeftShoulder, GamepadButton.RightShoulder);
         tabControl.PreviousTabGamepadButton = null;
-        RoutedInput.Route(FrameworkElement.GamePadsForUiControl); // warm up
+        AllocationResult result = AllocationMeasurer.Measure(
+            () => RoutedInput.Route(FrameworkElement.GamePadsForUiControl),
+            warmupIterations: 1,
+            measuredIterations: 1000);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
-        {
-            RoutedInput.Route(FrameworkElement.GamePadsForUiControl);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
+        result.TotalBytes.ShouldBe(0);
         consumer.Count.ShouldBe(1001);
-        allocated.ShouldBe(0);
     }
 
     #endregion
