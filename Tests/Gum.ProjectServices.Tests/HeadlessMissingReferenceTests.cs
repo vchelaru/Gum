@@ -40,6 +40,54 @@ public class HeadlessMissingReferenceTests : BaseTestClass
         error.Severity.ShouldBe(ErrorSeverity.Warning);
     }
 
+    // #8765: "Bar.FillArea.Visible" where Bar exists but its type has no FillArea.
+    private ScreenSave AddScreenWithNestedVariable(string nestedVariableName)
+    {
+        ComponentSave barType = new ComponentSave { Name = "MyBar", BaseType = "Container" };
+        barType.States.Add(new StateSave { Name = "Default", ParentContainer = barType });
+        barType.Instances.Add(new InstanceSave { Name = "Extra", BaseType = "Text" });
+        Project.Components.Add(barType);
+
+        ScreenSave screen = new ScreenSave { Name = "MyScreen" };
+        screen.Instances.Add(new InstanceSave { Name = "Bar", BaseType = "MyBar" });
+        StateSave state = new StateSave { Name = "Default", ParentContainer = screen };
+        state.Variables.Add(new VariableSave { Name = nestedVariableName, Type = "bool", Value = false, SetsValue = true });
+        screen.States.Add(state);
+        Project.Screens.Add(screen);
+        return screen;
+    }
+
+    [Fact]
+    public void GetErrorsFor_VariableOfMissingNestedInstance_ShouldReportGum0027WarningWhenRequested()
+    {
+        ScreenSave screen = AddScreenWithNestedVariable("Bar.FillArea.Visible");
+        HeadlessErrorChecker sut = new HeadlessErrorChecker(new DefaultTypeResolver()) { ReportsLeftoverInstanceVariables = true };
+
+        ErrorResult error = sut.GetErrorsFor(screen, Project).Single(e => e.Code == "GUM0027");
+
+        error.Severity.ShouldBe(ErrorSeverity.Warning);
+        error.Message.ShouldBe("MyScreen sets Bar.FillArea.Visible in state Default, but Bar's type (MyBar) has no instance named FillArea. The value is ignored.");
+        error.Details.ShouldBeOfType<StateVariableDetails>().VariableName.ShouldBe("Bar.FillArea.Visible");
+    }
+
+    [Fact]
+    public void GetErrorsFor_VariableOfExistingNestedInstance_ShouldNotReportGum0027()
+    {
+        ScreenSave screen = AddScreenWithNestedVariable("Bar.Extra.Visible");
+        HeadlessErrorChecker sut = new HeadlessErrorChecker(new DefaultTypeResolver()) { ReportsLeftoverInstanceVariables = true };
+
+        sut.GetErrorsFor(screen, Project).ShouldNotContain(e => e.Code == "GUM0027");
+    }
+
+    [Fact]
+    public void GetErrorsFor_VariableOfMissingNestedInstance_ShouldNotReportGum0027ByDefault()
+    {
+        ScreenSave screen = AddScreenWithNestedVariable("Bar.FillArea.Visible");
+        HeadlessErrorChecker sut = new HeadlessErrorChecker(new DefaultTypeResolver());
+
+        sut.GetErrorsFor(screen, Project).ShouldNotContain(e => e.Code == "GUM0027");
+    }
+
     // The type of an exposed variable is the type of what it exposes. After the category it exposes is renamed, the
     // tool leaves the old name on the instance's variable.
     [Fact]
