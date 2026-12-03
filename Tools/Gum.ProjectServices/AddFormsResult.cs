@@ -13,4 +13,5 @@ public class AddFormsResult
     public List<string> AddedComponents { get; } = new();
     public List<string> AddedStandards { get; } = new();
     public List<string> AddedBehaviors { get; } = new();
+    public List<string> ReplacedBehaviors { get; } = new();
 }

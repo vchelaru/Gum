@@ -14,8 +14,9 @@ public class AddFormsToProjectService : IAddFormsToProjectService
     private static readonly string[] AdditionalFoldersToCopy = { "Fonts", NewProjectLayout.FontCacheFolderName };
 
     /// <inheritdoc/>
-    public AddFormsResult AddFormsTo(string projectFilePath)
+    public AddFormsResult AddFormsTo(string projectFilePath, AddFormsOptions? options = null)
     {
+        options ??= new AddFormsOptions();
         var result = new AddFormsResult();
 
         if (!File.Exists(projectFilePath))
@@ -65,21 +66,32 @@ public class AddFormsToProjectService : IAddFormsToProjectService
                 return result;
             }
 
-            List<ComponentSave> addedComponents = AddMissing(
-                template.Components, c => c.Name,
-                target.Components, target.ComponentReferences,
-                template.ComponentReferences);
+            List<ComponentSave> addedComponents = options.BehaviorsOnly
+                ? new List<ComponentSave>()
+                : AddMissing(
+                    template.Components, c => c.Name,
+                    target.Components, target.ComponentReferences,
+                    template.ComponentReferences);
 
-            List<StandardElementSave> addedStandards = AddMissing(
-                template.StandardElements, s => s.Name,
-                target.StandardElements, target.StandardElementReferences,
-                template.StandardElementReferences);
+            List<StandardElementSave> addedStandards = options.BehaviorsOnly
+                ? new List<StandardElementSave>()
+                : AddMissing(
+                    template.StandardElements, s => s.Name,
+                    target.StandardElements, target.StandardElementReferences,
+                    template.StandardElementReferences);
+
+            // Computed before the missing behaviors are added, so a behavior added in this run is
+            // never also counted as replaced.
+            List<string> replacedBehaviors = options.OverwriteBehaviors
+                ? ReplaceDifferingBehaviors(template, target, targetDirectory, tempDirectory, isJsonFormat, useCompact)
+                : new List<string>();
 
             List<BehaviorSave> addedBehaviors = AddMissingBehaviors(template, target);
 
             result.AddedComponents.AddRange(addedComponents.Select(c => c.Name));
             result.AddedStandards.AddRange(addedStandards.Select(s => s.Name));
             result.AddedBehaviors.AddRange(addedBehaviors.Select(b => b.Name));
+            result.ReplacedBehaviors.AddRange(replacedBehaviors);
 
             // Save the project shell (updated reference lists) without touching any already-existing
             // element file - only the newly-added elements are written below.
@@ -109,7 +121,10 @@ public class AddFormsToProjectService : IAddFormsToProjectService
                     useCompact);
             }
 
-            CopyAdditionalFilesIfMissing(tempDirectory, targetDirectory);
+            if (!options.BehaviorsOnly)
+            {
+                CopyAdditionalFilesIfMissing(tempDirectory, targetDirectory);
+            }
 
             result.Success = true;
         }
@@ -177,6 +192,44 @@ public class AddFormsToProjectService : IAddFormsToProjectService
         target.Behaviors.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
 
         return added;
+    }
+
+    // Both behaviors are serialized the same way before comparing, so a file that differs only in
+    // formatting (the template's embedded copy versus a re-saved one) is not replaced. The project's
+    // own file is overwritten in place, keeping its reference (and any DefaultImplementationOverride).
+    private static List<string> ReplaceDifferingBehaviors(
+        GumProjectSave template, GumProjectSave target, string targetDirectory, string tempDirectory,
+        bool isJsonFormat, bool useCompact)
+    {
+        var replaced = new List<string>();
+        string extension = isJsonFormat ? BehaviorReference.JsonExtension : BehaviorReference.Extension;
+        string compareDirectory = Path.Combine(tempDirectory, "BehaviorCompare");
+        Directory.CreateDirectory(compareDirectory);
+
+        foreach (BehaviorSave templateBehavior in template.Behaviors)
+        {
+            BehaviorReference? reference = target.BehaviorReferences.FirstOrDefault(r => r.Name == templateBehavior.Name);
+            if (reference == null)
+            {
+                continue;
+            }
+
+            BehaviorSave? existing = target.Behaviors.FirstOrDefault(b => b.Name == templateBehavior.Name);
+            byte[] templateBytes = templateBehavior.SaveAndGetBytes(
+                Path.Combine(compareDirectory, "template." + extension), useCompact);
+            bool isSame = existing != null && !existing.IsSourceFileMissing &&
+                existing.SaveAndGetBytes(Path.Combine(compareDirectory, "existing." + extension), useCompact)
+                    .AsSpan().SequenceEqual(templateBytes);
+            if (isSame)
+            {
+                continue;
+            }
+
+            templateBehavior.Save(Path.Combine(targetDirectory, reference.GetRelativeFilePath(isJsonFormat)), useCompact);
+            replaced.Add(templateBehavior.Name);
+        }
+
+        return replaced;
     }
 
     // Fonts, the baked FontCache and UISpriteSheet.png aren't tracked by any reference list -

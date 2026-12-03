@@ -11,5 +11,6 @@ public interface IAddFormsToProjectService
     /// component/standard/behavior it doesn't already reference, saving the result.
     /// </summary>
     /// <param name="projectFilePath">Absolute path to an existing .gumx or .gumj project.</param>
-    AddFormsResult AddFormsTo(string projectFilePath);
+    /// <param name="options">What to merge; null merges everything and replaces nothing.</param>
+    AddFormsResult AddFormsTo(string projectFilePath, AddFormsOptions? options = null);
 }

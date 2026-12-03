@@ -76,6 +76,36 @@ public class AddFormsCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void AddForms_WithBehaviorsOnly_ShouldAddNoComponents()
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumx");
+        CliTestHelper.Run("new", filePath, "--template", "empty");
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only");
+
+        result.ExitCode.ShouldBe(0);
+        File.Exists(Path.Combine(TempDirectory, "Behaviors", "ButtonBehavior.behx")).ShouldBeTrue();
+        File.Exists(Path.Combine(TempDirectory, "Components", "Controls", "ButtonStandard.gucx")).ShouldBeFalse();
+        File.Exists(Path.Combine(TempDirectory, "UISpriteSheet.png")).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void AddForms_WithOverwriteBehaviors_ShouldReplaceAnOlderBehaviorAndReportIt()
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumx");
+        CliTestHelper.Run("new", filePath, "--template", "forms");
+        string togglePath = Path.Combine(TempDirectory, "Behaviors", "ToggleBehavior.behx");
+        File.WriteAllText(togglePath,
+            File.ReadAllText(togglePath).Replace("Controls/ToggleButton", "Controls/TreeViewToggle"));
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.ShouldContain("Replaced 1 behavior(s)");
+        File.ReadAllText(togglePath).ShouldContain("Controls/ToggleButton");
+    }
+
+    [Fact]
     public void AddForms_WhenProjectDoesNotExist_ShouldReturnExitCode2()
     {
         string filePath = Path.Combine(TempDirectory, "DoesNotExist.gumx");
