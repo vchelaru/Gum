@@ -17,6 +17,7 @@ using Gum.Graphics;
 using Gum.RenderingLibrary;
 using CustomSetPropertyOnRenderableType = Gum.Wireframe.CustomSetPropertyOnRenderable;
 #endif
+using Gum.Forms.Data;
 using Gum.Wireframe;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -44,7 +45,7 @@ namespace Gum.GueDeriving;
 /// <summary>
 /// A visual text element which can display a string.
 /// </summary>
-public class TextRuntime : InteractiveGue
+public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 {
     Text? _containedText;
     Text ContainedText
@@ -1748,6 +1749,28 @@ public class TextRuntime : InteractiveGue
         CustomSetPropertyOnRenderableType.SetText(ContainedText, this, "TextNoTranslate", value);
         NotifyPropertyChanged(nameof(Text));
 #endif
+    }
+
+    // A binding restores the key rather than the translation Text returns, which the setter would translate again.
+    object? ILocalizedTextTarget.GetUnboundValue(string propertyName, object? getterValue)
+    {
+        if (propertyName != nameof(Text) || CustomSetPropertyOnRenderableType.LocalizationService == null)
+        {
+            return getterValue;
+        }
+        return CustomSetPropertyOnRenderableType.TryGetLocalizationKey(this) is { } key
+            ? key
+            : new NoTranslateText(Text);
+    }
+
+    bool ILocalizedTextTarget.TryRestoreUnboundValue(string propertyName, object? value)
+    {
+        if (propertyName == nameof(Text) && value is NoTranslateText noTranslate)
+        {
+            SetTextNoTranslate(noTranslate.Value);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>

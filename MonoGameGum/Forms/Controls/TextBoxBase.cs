@@ -1366,6 +1366,11 @@ public abstract class TextBoxBase :
     internal CodeAssignedText _textSetInCode;
     private CodeAssignedText _placeholderSetInCode;
 
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Placeholder)
+            ? new LocalizedTextProperty(_placeholderSetInCode, placeholderComponent, SetPlaceholderNoTranslate)
+            : null;
+
     private bool _hasSavedCaret;
     private int _savedCaretIndex;
     private int _savedSelectionLength;

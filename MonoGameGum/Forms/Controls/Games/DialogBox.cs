@@ -389,7 +389,7 @@ public class DialogBox : FrameworkElement, IInputReceiver
     // translated text, since a key is short and its translation is what has to fit.
     private void AddPages(string page)
     {
-        string translated = TranslateForPagination(page);
+        string translated = TranslateAsTextAssignment(TextComponent, page) ?? page;
         string[] pieces = ConvertToPages(translated);
 
         if (pieces.Length == 1)
@@ -406,25 +406,6 @@ public class DialogBox : FrameworkElement, IInputReceiver
                 Pages.Add(new DialogPageTask { Page = piece, IsTranslated = true });
             }
         }
-    }
-
-    // Mirrors the Text assignment: a value containing markup is used as-is, a text component with
-    // LocalizeText false never translates, and anything else is translated.
-    private string TranslateForPagination(string text)
-    {
-        var localizationService = global::Gum.Localization.LocalizationRuntimeState.Current;
-        if (localizationService == null || text.Contains("["))
-        {
-            return text;
-        }
-
-        // LocalizeText lives on TextRuntime, which this project cannot see, so read it by name.
-        // A component without the property is translated, as the Text assignment does.
-        if (TextComponent.TryGetProperty("LocalizeText", out object? localizeText) && localizeText is false)
-        {
-            return text;
-        }
-        return localizationService.Translate(text);
     }
 
     // Stops the typewriter so a later Activity tick cannot finish a page that is no longer showing.

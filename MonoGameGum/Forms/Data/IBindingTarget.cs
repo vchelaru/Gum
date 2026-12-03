@@ -61,3 +61,27 @@ internal interface IBindingTarget : INotifyPropertyChanged
     /// </summary>
     BindingMode DefaultBindingMode { get; }
 }
+
+/// <summary>
+/// A binding target with a localized text property: its setter translates, so the getter's value (the translation)
+/// would be translated again if a binding restored it through the setter.
+/// </summary>
+internal interface ILocalizedTextTarget
+{
+    /// <summary>
+    /// The value a binding restores when cleared: the key that was set, a <see cref="NoTranslateText"/> for text
+    /// with no key, or <paramref name="getterValue"/> when <paramref name="propertyName"/> is not localized.
+    /// </summary>
+    object? GetUnboundValue(string propertyName, object? getterValue);
+
+    /// <summary>Applies a <see cref="NoTranslateText"/> restore value; false for any other value.</summary>
+    bool TryRestoreUnboundValue(string propertyName, object? value);
+}
+
+/// <summary>A binding's restore value that goes through the property's no-translate method.</summary>
+internal sealed class NoTranslateText
+{
+    public NoTranslateText(string? value) => Value = value;
+
+    public string? Value { get; }
+}

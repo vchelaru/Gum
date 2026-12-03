@@ -86,7 +86,7 @@ public class MenuItem : ItemsControl
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return _codeText.Read(coreText);
+            return _codeText.Read(text);
         }
         set
         {
@@ -1757,6 +1757,9 @@ public class MenuItem : ItemsControl
     // the property is restored; text the Visual authored is re-applied from the
     // Visual's state instead.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Header) ? new LocalizedTextProperty(_codeText, text, SetHeaderNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()

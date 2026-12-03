@@ -97,6 +97,11 @@ public class TextBox : TextBoxBase
         }
     }
 
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Text)
+            ? new LocalizedTextProperty(_textSetInCode, textComponent, SetTextNoTranslate)
+            : base.GetLocalizedTextProperty(propertyName);
+
     // True only while a user-initiated edit (typing, paste, backspace, delete, cut, or
     // native-keyboard entry) is being applied. OnTextChanged reads it to decide whether to
     // raise TextChangedByUi, so programmatic Text/SetTextNoTranslate assignments stay UI-silent.

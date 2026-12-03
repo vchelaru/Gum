@@ -198,7 +198,7 @@ internal class PropertyRegistry
             }
             else
             {
-                npcExpression.GetTargetProperty().SetValue(Owner, npcExpression.UnboundTargetValue);
+                NpcBindingExpression.SetTargetProperty(Owner, npcExpression.GetTargetProperty(), npcExpression.UnboundTargetValue);
             }
         }
     }

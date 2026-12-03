@@ -39,7 +39,7 @@ public class Label :
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return _codeText.Read(coreTextObject);
+            return _codeText.Read(textComponent);
         }
         set
         {
@@ -120,6 +120,9 @@ public class Label :
     // the property is restored; text the Visual authored is re-applied from the
     // Visual's state instead.
     private CodeAssignedText _codeText;
+
+    private protected override LocalizedTextProperty? GetLocalizedTextProperty(string propertyName) =>
+        propertyName == nameof(Text) ? new LocalizedTextProperty(_codeText, textComponent, SetTextNoTranslate) : null;
 
     /// <inheritdoc/>
     public override void ApplyRuntimeProperties()

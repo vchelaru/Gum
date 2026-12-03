@@ -148,6 +148,8 @@ PasswordBox uses `TextNoTranslate` for mask characters (e.g., "●●●●") si
 
 8. **ShouldExcludeFromTranslation** — Strings with no letters (pure numbers, punctuation, whitespace, or empty) are silently excluded from translation and returned as-is, with no "(loc)" suffix. This prevents false positives on numeric display values.
 
+9. **Forms text getters return the translation, so they cannot be fed back to the setter.** `Text`/`Header`/`Placeholder` read the displayed text (a custom-component TextInstance translates the recorded key on read, `FrameworkElement.CodeAssignedText.Read`). A binding captures the key instead through `ILocalizedTextTarget` (`IBindingTarget.cs`; implemented by `FrameworkElement`, from each control's `GetLocalizedTextProperty` override, and by `TextRuntime`), so `ClearBinding` and a null-context reset do not translate twice. A new localized property on a control needs that override.
+
 ## Key Files
 
 - `GumCommon/Localization/ILocalizationService.cs` — interface (`CurrentLanguage`, `Languages`, `AddDatabase`, `Clear`, `Translate`)
