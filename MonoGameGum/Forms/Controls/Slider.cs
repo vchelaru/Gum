@@ -676,9 +676,7 @@ public class Slider : ThumbRangeBase, IInputReceiver
     public void HandleKeyDown(Keys key, bool isShiftDown, bool isAltDown, bool isCtrlDown)
     {
 #if !FRB
-        var args = new KeyEventArgs();
-        args.Key = (Gum.Forms.Input.Keys)(int)key;
-        base.RaiseKeyDown(args);
+        base.RaiseKeyDown((Gum.Forms.Input.Keys)(int)key);
 #endif
     }
 

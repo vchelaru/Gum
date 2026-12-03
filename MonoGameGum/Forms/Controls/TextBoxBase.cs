@@ -37,7 +37,7 @@ public class TextCompositionEventArgs : RoutedEventArgs
     /// <summary>
     /// The new text value.
     /// </summary>
-    public string Text { get; }
+    public string Text { get; internal set; }
     public TextCompositionEventArgs(string text) { Text = text; }
 }
 #endregion
@@ -510,10 +510,21 @@ public abstract class TextBoxBase :
     /// </summary>
     protected virtual bool EnterEndsEdit => !AcceptsReturn;
 
+    // With no PreviewTextInput subscriber nothing can keep the args, so one instance is reused (#8675).
+    private TextCompositionEventArgs? unobservedTextCompositionArgs;
+
     protected virtual TextCompositionEventArgs RaisePreviewTextInput(string newText)
     {
+        if (PreviewTextInput == null)
+        {
+            unobservedTextCompositionArgs ??= new TextCompositionEventArgs(newText);
+            unobservedTextCompositionArgs.Text = newText;
+            unobservedTextCompositionArgs.Handled = false;
+            return unobservedTextCompositionArgs;
+        }
+
         var args = new TextCompositionEventArgs(newText);
-        PreviewTextInput?.Invoke(this, args);
+        PreviewTextInput.Invoke(this, args);
 
         return args;
     }
@@ -1082,9 +1093,7 @@ public abstract class TextBoxBase :
         }
 
 #if !FRB
-        var keyEventArg = new KeyEventArgs();
-        keyEventArg.Key = (Gum.Forms.Input.Keys)(int)key;
-        RaiseKeyDown(keyEventArg);
+        RaiseKeyDown((Gum.Forms.Input.Keys)(int)key);
 #endif
     }
 

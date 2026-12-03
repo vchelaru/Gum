@@ -1444,6 +1444,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
         KeyDown?.Invoke(this, e);
     }
 
+#if !FRB
+    // Creates the args only when KeyDown has a subscriber, so an unobserved key press allocates nothing (#8675).
+    private protected void RaiseKeyDown(Keys key) =>
+        KeyDown?.Invoke(this, new KeyEventArgs { Key = key });
+#endif
+
 #if FRB
     /// <summary>
     /// Every-frame logic. This will automatically be called if this element is added to the FrameworkElementManager

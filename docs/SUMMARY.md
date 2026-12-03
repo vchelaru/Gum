@@ -398,6 +398,7 @@
 * [Performance and Optimization](code/performance-and-optimization/README.md)
   * [Measuring Draw Calls](code/performance-and-optimization/lastframedrawstates.md)
   * [Measuring Layout Calls](code/performance-and-optimization/measuring-layout-calls.md)
+  * [Per-Frame Allocations](code/performance-and-optimization/per-frame-allocations.md)
   * [SinglePixelTexture](code/performance-and-optimization/singlepixeltexture.md)
   * [Batch Key Grouped Orderer](code/performance-and-optimization/batchkeygroupedorderer.md)
   * [Culling Off-Screen Renderables](code/performance-and-optimization/culling-offscreen-renderables.md)
