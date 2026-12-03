@@ -161,19 +161,19 @@ public class TabControl : ItemsControl
     /// Adds a tab showing <paramref name="header"/> with <paramref name="content"/> (a FrameworkElement,
     /// a GraphicalUiElement or a TabPage) in its page. The header is built from
     /// <see cref="ItemsControl.FrameworkElementTemplate"/> or <see cref="ItemsControl.VisualTemplate"/> when
-    /// one is set.
+    /// one is set; a VisualTemplate receives <paramref name="header"/> as its item.
     /// </summary>
     /// <returns>The added tab.</returns>
     public TabItem AddTab(string? header, object? content = null)
     {
-        TabItem tab = CreateTemplatedTab();
+        TabItem tab = CreateTemplatedTab(header);
         tab.Header = header;
         tab.Content = content;
         Items.Add(tab);
         return tab;
     }
 
-    private TabItem CreateTemplatedTab()
+    private TabItem CreateTemplatedTab(string? header)
     {
         if (FrameworkElementTemplate != null)
         {
@@ -181,7 +181,7 @@ public class TabControl : ItemsControl
         }
         if (VisualTemplate != null)
         {
-            InteractiveGue visual = VisualTemplate.CreateContent(null, createFormsInternally: false) as InteractiveGue
+            InteractiveGue visual = VisualTemplate.CreateContent(header, createFormsInternally: false) as InteractiveGue
                 ?? throw new InvalidOperationException("A TabControl's VisualTemplate must create an InteractiveGue.");
             return visual.FormsControlAsObject as TabItem ?? new TabItem(visual);
         }
@@ -337,8 +337,7 @@ public class TabControl : ItemsControl
 
         tab.DataObject = o;
         tab.BindingContext = o;
-        // A data item's text is not a localization key.
-        tab.SetHeaderNoTranslate(o.ToString());
+        tab.ShowDataItemHeader(o);
         return tab;
     }
 

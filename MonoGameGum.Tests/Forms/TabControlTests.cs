@@ -236,6 +236,62 @@ public class TabControlTests : BaseTestClass
         ((TabItemVisual)tabControl.TabItems.Single().Visual).TextInstance.Text.ShouldBe("Bound");
     }
 
+    [Fact]
+    public void FrameworkElementTemplate_ShouldKeepBoundHeader()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.FrameworkElementTemplate = new FrameworkElementTemplate(() =>
+        {
+            TabItem templateTab = new TabItem();
+            templateTab.SetBinding(nameof(TabItem.Header), nameof(NamedViewModel.Name));
+            return templateTab;
+        });
+
+        tabControl.Items!.Add(new NamedViewModel { Name = "Bound" });
+
+        tabControl.TabItems.Single().Header.ShouldBe("Bound");
+    }
+
+    [Fact]
+    public void DefaultTabItemTemplate_ShouldKeepBoundHeaderText()
+    {
+        VisualTemplate previous = FrameworkElement.DefaultFormsTemplates[typeof(TabItem)];
+        FrameworkElement.DefaultFormsTemplates[typeof(TabItem)] = new VisualTemplate((_, createForms) =>
+        {
+            TabItemVisual visual = new TabItemVisual(tryCreateFormsObject: createForms);
+            visual.TextInstance.SetBinding(nameof(TextRuntime.Text), nameof(NamedViewModel.Name));
+            return visual;
+        });
+        try
+        {
+            TabControl tabControl = new TabControl();
+
+            tabControl.Items!.Add(new NamedViewModel { Name = "Bound" });
+
+            ((TabItemVisual)tabControl.TabItems.Single().Visual).TextInstance.Text.ShouldBe("Bound");
+        }
+        finally
+        {
+            FrameworkElement.DefaultFormsTemplates[typeof(TabItem)] = previous;
+        }
+    }
+
+    [Fact]
+    public void AddTab_ShouldPassHeaderToVisualTemplate_AsItsItem()
+    {
+        TabControl tabControl = new TabControl();
+        List<object?> items = new List<object?>();
+        tabControl.VisualTemplate = new VisualTemplate(item =>
+        {
+            items.Add(item);
+            return new TabItemVisual(tryCreateFormsObject: false);
+        });
+
+        tabControl.AddTab("One");
+
+        items.ShouldBe(new object?[] { "One" });
+    }
+
     private class NamedViewModel
     {
         public string Name { get; set; } = "";
