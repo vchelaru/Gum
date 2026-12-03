@@ -91,4 +91,15 @@ public class SentryCrashReportSender : ICrashReportSender
             _hub.FlushAsync(FatalFlushTimeout).GetAwaiter().GetResult();
         }
     }
+
+    /// <inheritdoc/>
+    public void SendCrashLog(string log)
+    {
+        // The log holds the exception's text and stack; the message is scrubbed like any other.
+        _hub.CaptureEvent(new SentryEvent { Message = new SentryMessage { Message = log }, Level = SentryLevel.Fatal }, scope =>
+        {
+            scope.SetTag("source", "previous session crash log");
+            scope.SetTag("fatal", "true");
+        });
+    }
 }

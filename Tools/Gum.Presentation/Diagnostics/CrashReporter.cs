@@ -26,6 +26,7 @@ public sealed class CrashReporter : ICrashReporter
 
     private readonly string _toolVersion;
     private readonly Action<string> _notifyUser;
+    private readonly Action<string, Action>? _askUser;
     private readonly object _lock;
     private int _logFilesWritten;
     private bool _hasNotifiedThisSession;
@@ -33,11 +34,17 @@ public sealed class CrashReporter : ICrashReporter
     /// <param name="directory">The folder the logs go to, normally <c>CrashLogs</c> under the user's Gum data folder.</param>
     /// <param name="toolVersion">The version written at the top of every log.</param>
     /// <param name="notifyUser">Shows a message to the user. May be called from any thread.</param>
-    public CrashReporter(string directory, string toolVersion, Action<string> notifyUser)
+    /// <param name="askUser">
+    /// Shows a message asking whether to send a report, and calls its action on yes. May be called
+    /// from any thread. Null when there is no way to ask, which counts as no.
+    /// </param>
+    public CrashReporter(string directory, string toolVersion, Action<string> notifyUser,
+        Action<string, Action>? askUser = null)
     {
         DirectoryPath = directory;
         _toolVersion = toolVersion;
         _notifyUser = notifyUser;
+        _askUser = askUser;
         _lock = new object();
     }
 
@@ -49,7 +56,14 @@ public sealed class CrashReporter : ICrashReporter
         ReportRecoverable(exception, source, AutomaticReport.NotSent);
 
     /// <inheritdoc/>
-    public string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport)
+    public string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport) =>
+        ReportRecoverable(exception, source, automaticReport, send: null);
+
+    /// <inheritdoc/>
+    public string? ReportRecoverableAskingToSend(Exception exception, string source, Action send) =>
+        ReportRecoverable(exception, source, AutomaticReport.NotSent, send);
+
+    private string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport, Action? send)
     {
         string? logPath;
         bool shouldNotify;
@@ -65,11 +79,16 @@ public sealed class CrashReporter : ICrashReporter
             string where = logPath != null
                 ? "Details were saved to:\n" + logPath
                 : "The details could not be saved: " + exception.Message;
-            TryNotify(
-                "Gum hit an unexpected error and kept running. If something looks wrong, restart Gum.\n\n" +
-                where + "\n\n" +
-                DescribeAutomaticReport(automaticReport) + " " +
-                "Further errors this session are saved to the same folder without this message.");
+            string intro = "Gum hit an unexpected error and kept running. If something looks wrong, restart Gum.\n\n" + where + "\n\n";
+            const string furtherErrors = "Further errors this session are saved to the same folder without this message.";
+            if (send != null && _askUser != null)
+            {
+                TryAsk(_askUser, intro + furtherErrors + "\n\n" + AskToSendQuestion("error"), send);
+            }
+            else
+            {
+                TryNotify(intro + DescribeAutomaticReport(automaticReport) + " " + furtherErrors);
+            }
         }
 
         return logPath;
@@ -108,7 +127,12 @@ public sealed class CrashReporter : ICrashReporter
     }
 
     /// <inheritdoc/>
-    public void PromptForPreviousCrash()
+    public void PromptForPreviousCrash() => PromptForPreviousCrash(sendCrashLog: null);
+
+    /// <inheritdoc/>
+    public void PromptForPreviousCrashAskingToSend(Action<string> sendCrashLog) => PromptForPreviousCrash(sendCrashLog);
+
+    private void PromptForPreviousCrash(Action<string>? sendCrashLog)
     {
         List<string> reportedPaths = new List<string>();
         try
@@ -139,16 +163,59 @@ public sealed class CrashReporter : ICrashReporter
             return;
         }
 
-        TryNotify(
-            "Gum closed unexpectedly last time. Details were saved to:\n" +
-            string.Join("\n", reportedPaths) + "\n\n" +
-            DescribePreviousCrashReport(reportedPaths));
+        string intro = "Gum closed unexpectedly last time. Details were saved to:\n" + string.Join("\n", reportedPaths) + "\n\n";
+        List<AutomaticReport> reports = reportedPaths.ConvertAll(ReadAutomaticReport);
+        List<string> pathsToAskAbout = new List<string>();
+        for (int i = 0; i < reportedPaths.Count; i++)
+        {
+            if (reports[i] == AutomaticReport.AskUser)
+            {
+                pathsToAskAbout.Add(reportedPaths[i]);
+            }
+        }
+
+        if (pathsToAskAbout.Count > 0 && _askUser != null && sendCrashLog != null)
+        {
+            TryAsk(_askUser, intro + AskToSendQuestion("crash"), () => pathsToAskAbout.ForEach(path => TrySendCrashLog(sendCrashLog, path)));
+        }
+        else
+        {
+            TryNotify(intro + DescribePreviousCrashReport(reports));
+        }
+    }
+
+    private static string AskToSendQuestion(string what) =>
+        "Send a report of this " + what + " to the Gum developers? Your project files are never sent.";
+
+    // Runs after the user agreed, outside any handler, but a failed send must still not take Gum down.
+    private static void TrySendCrashLog(Action<string> sendCrashLog, string logPath)
+    {
+        try
+        {
+            sendCrashLog(File.ReadAllText(logPath));
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine("Could not send the crash log: " + exception);
+        }
+    }
+
+    // A prompt that can't show counts as no: nothing is sent.
+    private static void TryAsk(Action<string, Action> askUser, string message, Action send)
+    {
+        try
+        {
+            askUser(message, send);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine("Could not ask about the error report: " + exception);
+        }
     }
 
     // Every crash must have been sent for the user to be let off; one failure is worth saying.
-    private static string DescribePreviousCrashReport(List<string> logPaths)
+    private static string DescribePreviousCrashReport(List<AutomaticReport> reports)
     {
-        List<AutomaticReport> reports = logPaths.ConvertAll(ReadAutomaticReport);
         AutomaticReport combined =
             reports.TrueForAll(report => report == AutomaticReport.Sent) ? AutomaticReport.Sent
             : reports.Contains(AutomaticReport.Failed) ? AutomaticReport.Failed

@@ -41,6 +41,57 @@ public class CrashReportingConsentTests
         _dialogService.Verify(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
     }
 
+    [Fact]
+    public void PromptIfUnset_Unset_OffersAskEachTime_AndSavesIt()
+    {
+        _dialogService.Setup(x => x.ShowMessage(CrashReportingConsent.PromptMessage, CrashReportingConsent.PromptTitle,
+                It.Is<MessageDialogStyle>(style => style.AlternativeText == CrashReportingConsent.AskEachTimeText)))
+            .Returns(MessageDialogResult.Alternative);
+        CrashReportingConsent consent = Create();
+
+        consent.PromptIfUnset(isUnattended: false);
+
+        consent.Choice.ShouldBe(CrashReportingChoice.AskEachTime);
+        consent.IsSendingAllowed.ShouldBeFalse();
+        // An older Gum that does not know the third answer reads it as don't send.
+        _settings.CurrentValue.SendCrashReports.ShouldBe(false);
+        _settings.CurrentValue.AskEachTime.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true, CrashReportingChoice.Send)]
+    [InlineData(false, CrashReportingChoice.DontSend)]
+    public void Choice_SavedBeforeAskEachTimeExisted_StillCounts(bool saved, CrashReportingChoice expected)
+    {
+        _settings.CurrentValue.SendCrashReports = saved;
+
+        Create().Choice.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void PromptIfUnset_AskEachTimeSaved_DoesNotAsk()
+    {
+        _settings.CurrentValue.SendCrashReports = false;
+        _settings.CurrentValue.AskEachTime = true;
+
+        Create().PromptIfUnset(isUnattended: false);
+
+        _dialogService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void SetChoice_FromAskEachTimeToSend_ClearsAskEachTime()
+    {
+        CrashReportingConsent consent = Create();
+        consent.SetChoice(CrashReportingChoice.AskEachTime);
+
+        consent.SetChoice(CrashReportingChoice.Send);
+
+        _settings.CurrentValue.AskEachTime.ShouldBeFalse();
+        _settings.CurrentValue.SendCrashReports.ShouldBe(true);
+        consent.IsSendingAllowed.ShouldBeTrue();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -86,53 +137,77 @@ public class CrashReportingConsentTests
     }
 
     [Fact]
-    public void HelpMenuItem_ShowsAndTogglesTheSavedChoice()
+    public void HelpMenu_ShowsTheSavedChoice_AndPickingAnItemSavesIt()
     {
         _settings.CurrentValue.SendCrashReports = true;
-        MenuModel menu = new MenuModel();
-        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        MenuModel menu = CreateMenuWithHelp();
 
         Create().AddHelpMenuItem(menu);
-        MenuItemModel item = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+        MenuItemModel submenu = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
 
-        item.IsCheckable.ShouldBeTrue();
-        item.IsChecked.ShouldBeTrue();
-        item.Invoke();
+        submenu.Items.Select(x => x.Header).ShouldBe(new[]
+        {
+            CrashReportingConsent.SendAutomaticallyText, CrashReportingConsent.AskEachTimeText, CrashReportingConsent.DontSendText,
+        });
+        submenu.Items.ShouldAllBe(x => x.IsCheckable);
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.SendAutomaticallyText });
+
+        ItemNamed(submenu, CrashReportingConsent.DontSendText).Invoke();
         _settings.CurrentValue.SendCrashReports.ShouldBe(false);
-        item.Invoke();
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.DontSendText });
+
+        ItemNamed(submenu, CrashReportingConsent.AskEachTimeText).Invoke();
+        _settings.CurrentValue.AskEachTime.ShouldBeTrue();
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.AskEachTimeText });
+
+        ItemNamed(submenu, CrashReportingConsent.SendAutomaticallyText).Invoke();
+        _settings.CurrentValue.SendCrashReports.ShouldBe(true);
+        _settings.CurrentValue.AskEachTime.ShouldBeFalse();
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.SendAutomaticallyText });
+    }
+
+    [Fact]
+    public void HelpMenu_PickingTheCheckedItem_KeepsItChecked()
+    {
+        _settings.CurrentValue.SendCrashReports = true;
+        MenuModel menu = CreateMenuWithHelp();
+        Create().AddHelpMenuItem(menu);
+        MenuItemModel submenu = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+
+        ItemNamed(submenu, CrashReportingConsent.SendAutomaticallyText).Invoke();
+
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.SendAutomaticallyText });
         _settings.CurrentValue.SendCrashReports.ShouldBe(true);
     }
 
     [Theory]
-    [InlineData(MessageDialogResult.Affirmative, true)]
-    [InlineData(MessageDialogResult.Negative, false)]
-    public void HelpMenuItem_AddedBeforeTheStartupPrompt_FollowsTheAnswer_AndOneClickFlipsIt(MessageDialogResult answer, bool answered)
+    [InlineData(MessageDialogResult.Affirmative, CrashReportingConsent.SendAutomaticallyText)]
+    [InlineData(MessageDialogResult.Alternative, CrashReportingConsent.AskEachTimeText)]
+    [InlineData(MessageDialogResult.Negative, CrashReportingConsent.DontSendText)]
+    public void HelpMenu_AddedBeforeTheStartupPrompt_FollowsTheAnswer(MessageDialogResult answer, string checkedHeader)
     {
         // The head adds the item before it asks, so the item starts out with no saved choice.
-        AnswerPromptWith(answer);
-        MenuModel menu = new MenuModel();
-        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        _dialogService.Setup(x => x.ShowMessage(CrashReportingConsent.PromptMessage, CrashReportingConsent.PromptTitle, It.IsAny<MessageDialogStyle>()))
+            .Returns(answer);
+        MenuModel menu = CreateMenuWithHelp();
         CrashReportingConsent consent = Create();
         consent.AddHelpMenuItem(menu);
-        MenuItemModel item = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+        MenuItemModel submenu = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+        CheckedHeaders(submenu).ShouldBeEmpty();
 
         consent.PromptIfUnset(isUnattended: false);
 
-        item.IsChecked.ShouldBe(answered);
-        item.Invoke();
-        _settings.CurrentValue.SendCrashReports.ShouldBe(!answered);
-        item.IsChecked.ShouldBe(!answered);
+        CheckedHeaders(submenu).ShouldBe(new[] { checkedHeader });
     }
 
     [Fact]
-    public void SettingsPage_ShowsAndChangesTheSavedChoice_AndTheHelpItemFollows()
+    public void SettingsPage_ShowsAndChangesTheSavedChoice_AndTheHelpMenuFollows()
     {
         _settings.CurrentValue.SendCrashReports = true;
-        MenuModel menu = new MenuModel();
-        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        MenuModel menu = CreateMenuWithHelp();
         CrashReportingConsent consent = Create();
         consent.AddHelpMenuItem(menu);
-        MenuItemModel item = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+        MenuItemModel submenu = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
         SettingsPageRegistry registry = new SettingsPageRegistry();
 
         consent.AddSettingsPage(registry);
@@ -141,12 +216,29 @@ public class CrashReportingConsentTests
         page.Section.ShouldBe(SettingsSection.Application);
         new SettingsPageViewRegistry().HasView(page.Content.GetType()).ShouldBeTrue();
         InstanceMember row = ((IRowsSettingsPage)page.Content).BuildCategories().SelectMany(x => x.Members).Single();
-        row.Value.ShouldBe(true);
-        row.Value = false;
+        row.CustomOptions.ShouldBe(new object[]
+        {
+            CrashReportingConsent.SendAutomaticallyText, CrashReportingConsent.AskEachTimeText, CrashReportingConsent.DontSendText,
+        });
+        row.Value.ShouldBe(CrashReportingConsent.SendAutomaticallyText);
+        row.Value = CrashReportingConsent.AskEachTimeText;
+        consent.Choice.ShouldBe(CrashReportingChoice.AskEachTime);
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.AskEachTimeText });
+        row.Value = CrashReportingConsent.DontSendText;
         _settings.CurrentValue.SendCrashReports.ShouldBe(false);
-        item.IsChecked.ShouldBeFalse();
-        row.Value = true;
-        _settings.CurrentValue.SendCrashReports.ShouldBe(true);
-        item.IsChecked.ShouldBeTrue();
+        _settings.CurrentValue.AskEachTime.ShouldBeFalse();
+        CheckedHeaders(submenu).ShouldBe(new[] { CrashReportingConsent.DontSendText });
     }
+
+    private static MenuModel CreateMenuWithHelp()
+    {
+        MenuModel menu = new MenuModel();
+        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        return menu;
+    }
+
+    private static MenuItemModel ItemNamed(MenuItemModel submenu, string header) => submenu.Items.Single(x => x.Header == header);
+
+    private static string[] CheckedHeaders(MenuItemModel submenu) =>
+        submenu.Items.Where(x => x.IsChecked).Select(x => x.Header).ToArray();
 }

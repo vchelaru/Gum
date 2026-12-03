@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Gum.SettingsWindow;
 using WpfDataUi.DataTypes;
 
@@ -7,7 +8,7 @@ namespace Gum.Avalonia.Diagnostics.CrashReporting;
 
 /// <summary>
 /// The rows of the Application > Crash reporting page of the Settings window. Each change goes through
-/// <see cref="ICrashReportingConsent"/>, so the Help > Crash reporting check follows it.
+/// <see cref="ICrashReportingConsent"/>, so the Help > Crash reporting checks follow it.
 /// </summary>
 public sealed class CrashReportingRows : IRowsSettingsPage
 {
@@ -36,13 +37,18 @@ public sealed class CrashReportingRows : IRowsSettingsPage
         {
             SettingsRows.Section("Crash reports", new[]
             {
-                SettingsRows.Toggle("SendCrashReports", "Send crash reports",
-                    "When Gum hits an error, send a report to the Gum developers. Reports include the error, " +
-                    "the Gum version, OS and .NET version; never your project files.",
-                    () => _consent.IsSendingAllowed, _consent.SetSendingAllowed, toggleText: "Send automatically"),
+                SettingsRows.Choice("SendCrashReports", "Send crash reports",
+                    "When Gum hits an error, send a report to the Gum developers, or ask each time. Reports include " +
+                    "the error, the Gum version, OS and .NET version; never your project files.",
+                    typeof(string), CrashReportingConsent.Labels.Select(x => (object)x.Label),
+                    // Not asked yet sends nothing, so the row shows don't send.
+                    () => LabelOf(_consent.Choice ?? CrashReportingChoice.DontSend),
+                    value => _consent.SetChoice(CrashReportingConsent.Labels.Single(x => x.Label == (string?)value).Choice)),
             }),
         };
         SettingsRows.Finish(sections);
         return sections;
     }
+
+    private static string LabelOf(CrashReportingChoice choice) => CrashReportingConsent.Labels.Single(x => x.Choice == choice).Label;
 }

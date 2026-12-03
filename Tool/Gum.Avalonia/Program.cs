@@ -66,7 +66,8 @@ public static class Program
         CrashReporter crashReporter = new CrashReporter(
             Path.Combine(GetAppDataDirectory(), CrashLogsFolderName),
             ToolVersion.Describe(typeof(Program).Assembly),
-            message => ShowErrorMessage(services, options, message));
+            message => ShowErrorMessage(services, options, message),
+            (message, send) => AskToSendReport(services, options, message, send));
         // Both set once the host is built; until then nothing is sent. The project folder is looked up
         // only when a report is scrubbed, so a launch without crash reporting resolves nothing extra.
         ICrashReportingConsent? consent = null;
@@ -79,7 +80,7 @@ public static class Program
                 new CrashReportScrubber(
                     new PathScrubber(Environment.UserName, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
                     () => hostServices?.GetService<IProjectState>()?.ProjectDirectory))),
-            () => consent?.IsSendingAllowed == true);
+            () => consent?.Choice);
         UnhandledExceptionHooks.InstallProcessHooks(reporter);
 
         using IHost host = CreateHostBuilder(args)
@@ -204,7 +205,18 @@ public static class Program
             return;
         }
 
-        Dispatcher.UIThread.Post(() => services.GetRequiredService<IDialogService>().ShowMessage(message, "Gum Error"));
+        Dispatcher.UIThread.Post(() => services.GetRequiredService<IDialogService>().ShowMessage(message, CrashReportPrompt.Title));
+    }
+
+    // Posted like ShowErrorMessage. Without a prompt (too early, or unattended) nothing is sent.
+    private static void AskToSendReport(IServiceProvider? services, HeadOptions options, string message, Action send)
+    {
+        if (services == null || options.ExitAfterSeconds != null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => CrashReportPrompt.AskToSend(services.GetRequiredService<IDialogService>(), message, send));
     }
 
     /// <summary>The Avalonia app builder; also used by the headless tests.</summary>
