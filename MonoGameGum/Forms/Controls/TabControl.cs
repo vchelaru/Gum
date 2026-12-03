@@ -143,6 +143,12 @@ public class TabControl : ItemsControl
     }
 
     /// <summary>
+    /// Allows deselecting the selected tab by clicking it again (or pressing confirm on it). Setting
+    /// <see cref="SelectedIndex"/> to -1 in code works either way.
+    /// </summary>
+    public bool SelectedTabTogglesOff { get; set; }
+
+    /// <summary>
     /// Raised whenever the selected tab changes. AddedItems and RemovedItems hold the data objects.
     /// </summary>
     public event Action<object, SelectionChangedEventArgs>? SelectionChanged;
@@ -440,6 +446,7 @@ public class TabControl : ItemsControl
     {
         _tabItems.Insert(tabIndex, tab);
         tab.IsSelectedChangedInternal += HandleTabIsSelectedChanged;
+        tab.Owner = this;
 
         if (createPage)
         {
@@ -527,6 +534,7 @@ public class TabControl : ItemsControl
     {
         _tabItems.Remove(tab);
         tab.IsSelectedChangedInternal -= HandleTabIsSelectedChanged;
+        tab.Owner = null;
         TabPage? page = tab.Page;
         if (page != null && (detachVisualOwnedPage || !_visualOwnedPages.Contains(page)) &&
             page.Visual.Parent == _contentPanel && _contentPanel != null)
@@ -928,10 +936,27 @@ public class TabControl : ItemsControl
                 {
                     StepSelection(forward: true);
                 }
+                else if (gamepad.ButtonPushed(GamepadButton.A))
+                {
+                    HandleConfirm();
+                }
             }
         }
 
         bool isKeyboardOverridePressed = IsSpatialNavigationOverridePressedByKeyboard();
+#if !FRB
+        if (IsEnabled && !isKeyboardOverridePressed)
+        {
+            foreach (var combo in FrameworkElement.ClickCombos)
+            {
+                if (combo.IsComboPushed())
+                {
+                    HandleConfirm();
+                    break;
+                }
+            }
+        }
+#endif
         foreach (var keyboard in KeyboardsForUiControl)
         {
             if (!IsEnabled || isKeyboardOverridePressed)
@@ -950,6 +975,14 @@ public class TabControl : ItemsControl
 
         base.HandleKeyboardFocusUpdate();
         RaiseFocusUpdate();
+    }
+
+    private void HandleConfirm()
+    {
+        if (SelectedTabTogglesOff)
+        {
+            SelectTab(null);
+        }
     }
 
     /// <summary>Selects the next or previous enabled tab, staying at either end.</summary>

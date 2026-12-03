@@ -76,6 +76,19 @@ tabControl.SelectionChanged += (_, args) =>
 };
 ```
 
+### Deselecting the Selected Tab
+
+`SelectedTabTogglesOff` allows deselecting the selected tab by clicking it again (or pressing confirm on it). It is `false` by default. Deselecting leaves `SelectedIndex` at `-1` and raises `SelectionChanged`. Setting `SelectedIndex` to `-1` in code works either way.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```csharp
+// Initialize, using the tabControl from above
+tabControl.SelectedTabTogglesOff = true;
+```
+
 ## Keyboard and Gamepad
 
 A focused TabControl selects the previous or next enabled tab with the left and right arrow keys, the gamepad DPad, or the left stick. Selection stops at the first and last tab. For setup and the keys and buttons each device uses, see [Keyboard Support](../events-and-interactivity/keyboard-support.md) and [Gamepad Support](../events-and-interactivity/gamepad-support.md).
