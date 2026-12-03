@@ -441,8 +441,10 @@ public sealed class WireframeCanvasCore
 
                 InputLibrary.Cursor.Self.Activity(TimeManager.Self.CurrentTime);
 
-                bool isOver = TopRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow) ||
-                    LeftRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow);
+                // Both rulers update every frame (no short-circuit), so each sees every press and
+                // knows whether it owns the current one.
+                TopRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow);
+                LeftRuler!.HandleXnaUpdate(InputLibrary.Cursor.Self.IsInWindow);
 
                 // But we want the selection to update the handles to the selected object
                 // after editing is done.  SelectionManager.LateActivity lets us do that.  LateActivity must
