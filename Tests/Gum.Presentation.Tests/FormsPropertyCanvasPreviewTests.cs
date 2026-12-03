@@ -59,6 +59,7 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
         new("ComboBoxBehavior", "ComboBox", "IsEnabled", "bool", false, "ComboBoxCategoryState", "Disabled", "ComboBox.cs:1419"),
         new("ExpanderBehavior", "ExpanderStandard", "IsEnabled", "bool", false, "ExpanderCategoryState", "DisabledCollapsed", "Expander.cs:157"),
         new("ExpanderBehavior", "ExpanderStandard", "IsExpanded", "bool", true, "ContentContainer.Visible", true, "Expander.cs:39"),
+        new("ItemsControlBehavior", "ItemsControl", "IsEnabled", "bool", false, "ItemsControlCategoryState", "Disabled", "ItemsControl.cs:1260 (UpdateState)"),
         new("ItemsControlBehavior", "ItemsControl", "Orientation", "Orientation", "Horizontal", "InnerPanelInstance.ChildrenLayout", ChildrenLayout.LeftToRightStack, "ItemsControl.cs:221"),
         new("ItemsControlBehavior", "ItemsControl", "VerticalScrollBarVisibility", "ScrollBarVisibility", "Visible", "VerticalScrollBarInstance.Visible", true, "ScrollViewer.cs:1466"),
         new("ListBoxBehavior", "ListBox", "IsEnabled", "bool", false, "ListBoxCategoryState", "Disabled", "ListBox.cs:1833"),
@@ -105,7 +106,6 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
     {
         ["*.ToolTip"] = "a tooltip shows only on hover",
         ["*.IsEnabled"] = "allowed only when the Standard component has no Disabled state (checked below)",
-        ["ItemsControlBehavior.IsEnabled"] = "the runtime writes ScrollViewerCategoryState (ScrollViewer.cs:1621), which ItemsControl components lack, so their Disabled state never shows",
         ["ItemsControlBehavior.HorizontalScrollBarVisibility"] = "no shipped ItemsControl has a horizontal scroll bar",
         ["ListBoxBehavior.HorizontalScrollBarVisibility"] = "no shipped ListBox has a horizontal scroll bar",
         ["PasswordBoxBehavior.AcceptsReturn"] = "the PasswordBox component has no line mode category",
