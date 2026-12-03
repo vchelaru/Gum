@@ -28,13 +28,13 @@ tabControl.AddTab("Audio", volumeLabel);
 tabControl.SelectedIndex = 0;
 ```
 
-`AddTab` returns the new `TabItem`. Content can be a Forms control, a `GraphicalUiElement`, or a `TabPage`.
+`AddTab` returns the new `TabItem`. Content can be a Forms control, a `GraphicalUiElement`, or a `TabPage`. When the TabControl has a `VisualTemplate` or `FrameworkElementTemplate`, `AddTab` builds the header from it.
 
 ## Items
 
 `Items` is the only collection to edit. `TabItems` and `Pages` are read-only views of the tabs and pages that `Items` created.
 
-An object added to `Items` makes a tab whose header shows the object's `ToString()`. `VisualTemplate` changes the header and `ContentTemplate` creates the page content. Both receive the item, which also becomes the `BindingContext` of the page.
+An object added to `Items` makes a tab whose header shows the object's `ToString()`, unless the header's text is bound. `VisualTemplate` changes the header and `ContentTemplate` creates the page content. Both receive the item, which also becomes the `BindingContext` of the page.
 
 ```csharp
 using Gum.Forms;

@@ -170,6 +170,79 @@ public class TabControlTests : BaseTestClass
     }
 
     [Fact]
+    public void AddTab_ShouldBuildHeaderFromVisualTemplate_WhenSet()
+    {
+        TabControl tabControl = new TabControl();
+        List<TabItemVisual> created = new List<TabItemVisual>();
+        tabControl.VisualTemplate = new VisualTemplate(() =>
+        {
+            TabItemVisual visual = new TabItemVisual(tryCreateFormsObject: false);
+            created.Add(visual);
+            return visual;
+        });
+
+        TabItem tab = tabControl.AddTab("One", new Label());
+
+        created.Count.ShouldBe(1);
+        tab.Visual.ShouldBe(created[0]);
+        tab.Header.ShouldBe("One");
+        created[0].TextInstance.Text.ShouldBe("One");
+        tabControl.TabItems.Single().ShouldBe(tab);
+    }
+
+    [Fact]
+    public void AddTab_ShouldBuildHeaderFromFrameworkElementTemplate_WhenSet()
+    {
+        TabControl tabControl = new TabControl();
+        List<TabItem> created = new List<TabItem>();
+        tabControl.FrameworkElementTemplate = new FrameworkElementTemplate(() =>
+        {
+            TabItem templateTab = new TabItem();
+            created.Add(templateTab);
+            return templateTab;
+        });
+
+        TabItem tab = tabControl.AddTab("One");
+
+        created.Count.ShouldBe(1);
+        tab.ShouldBe(created[0]);
+        tab.Header.ShouldBe("One");
+    }
+
+    [Fact]
+    public void VisualTemplate_ShouldShowItemToString_InHeader()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.VisualTemplate = new VisualTemplate(() => new TabItemVisual(tryCreateFormsObject: false));
+
+        tabControl.Items!.Add(new TabViewModel { Title = "Three" });
+
+        tabControl.TabItems.Single().Header.ShouldBe("Three");
+    }
+
+    [Fact]
+    public void VisualTemplate_ShouldKeepBoundHeaderText()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.VisualTemplate = new VisualTemplate(() =>
+        {
+            TabItemVisual visual = new TabItemVisual(tryCreateFormsObject: false);
+            visual.TextInstance.SetBinding(nameof(TextRuntime.Text), nameof(NamedViewModel.Name));
+            return visual;
+        });
+
+        tabControl.Items!.Add(new NamedViewModel { Name = "Bound" });
+
+        ((TabItemVisual)tabControl.TabItems.Single().Visual).TextInstance.Text.ShouldBe("Bound");
+    }
+
+    private class NamedViewModel
+    {
+        public string Name { get; set; } = "";
+        public override string ToString() => "FromToString";
+    }
+
+    [Fact]
     public void TabItemHeader_ShouldReturnSetValue_WhenTextInstanceIsCustomComponent()
     {
         ContainerRuntime visual = new ContainerRuntime();

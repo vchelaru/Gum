@@ -70,6 +70,16 @@ public class TabItem : FrameworkElement, ISelectableRow
         _text?.SetProperty("TextNoTranslate", value);
     }
 
+    /// <summary>Shows a data item's text as the header unless the header text is data bound.</summary>
+    internal void ShowDataItemHeader(object item)
+    {
+        if (!IsDataBound(nameof(Header)) && !IsTextDataBound(_text))
+        {
+            // A data item's text is not a localization key.
+            SetHeaderNoTranslate(item.ToString());
+        }
+    }
+
     // Manual restore rather than RegisterRuntimeProperty because ReactToVisualChanged can fire
     // multiple times (visual reassignment). Only text assigned through the property or the
     // no-translate method is restored; text the Visual authored is re-applied from the Visual's state.
