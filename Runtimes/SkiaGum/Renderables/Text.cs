@@ -243,7 +243,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             if (_color != value)
             {
                 _color = value;
-                _cachedTextBlock = null;
+                OnColorsChanged();
             }
         }
     }
@@ -625,7 +625,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             if (_outlineThickness != value)
             {
                 _outlineThickness = value;
-                _cachedTextBlock = null;
+                OnColorsChanged();
             }
         }
     }
@@ -644,7 +644,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             if (_outlineColor != value)
             {
                 _outlineColor = value;
-                _cachedTextBlock = null;
+                OnColorsChanged();
             }
         }
     }
@@ -3324,32 +3324,85 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     }
 
     /// <summary>A copy of a style built by <see cref="BuildRunStyle"/> with another <see cref="Style.LineHeight"/>.</summary>
-    private Style WithLineHeight(Style style, float lineHeight) => GetCachedStyle(new StyleKey(
-        style.FontFamily, style.FontSize, style.TextColor, style.FontItalic, style.FontWeight, style.HaloWidth, style.HaloColor, lineHeight,
-        UseFontSmoothing: style is not UnsmoothedStyle));
+    private Style WithLineHeight(Style style, float lineHeight)
+    {
+        RunStyle runStyle = (RunStyle)style;
+        return GetCachedStyle(new StyleKey(
+            style.FontFamily, style.FontSize, style.FontItalic, style.FontWeight, lineHeight,
+            UseFontSmoothing: style is not UnsmoothedStyle, runStyle.Colors));
+    }
 
-    /// <summary>The values of a <see cref="Style"/> this Text builds.</summary>
-    private readonly record struct StyleKey(string? FontFamily, float FontSize, SKColor TextColor, bool FontItalic,
-        int FontWeight, float HaloWidth, SKColor HaloColor, float LineHeight, bool UseFontSmoothing);
+    /// <summary>The values of a <see cref="Style"/> this Text builds. Colors and outline are kept as where they come
+    /// from, not as values, so a change of the Text's color or outline recolors the style instead of building another.</summary>
+    private readonly record struct StyleKey(string? FontFamily, float FontSize, bool FontItalic,
+        int FontWeight, float LineHeight, bool UseFontSmoothing, RunColors Colors);
+
+    /// <summary>
+    /// Where a run's text color and outline come from: each color channel and the outline thickness are the run's
+    /// own (a BBCode tag or a [Custom] callback) or -1 to follow the Text's <see cref="Color"/> and
+    /// <see cref="OutlineThickness"/>. The outline width is scaled by the run's GlobalTextScale and FontScale.
+    /// </summary>
+    private readonly record struct RunColors(short Red, short Green, short Blue, short Alpha, int OutlineThickness,
+        float GlobalTextScale, float FontScale);
+
+    /// <summary>
+    /// A style this Text builds. RichTextKit reads a style's text color and halo only when it paints, and keeps runs
+    /// apart by style object, so the Text's color and outline setters recolor these in place and keep the laid-out
+    /// block and its cached blobs (#8738).
+    /// </summary>
+    private class RunStyle : Style
+    {
+        public RunColors Colors;
+
+        public void ApplyColors(SKColor baseColor, int baseOutlineThickness, SKColor outlineColor)
+        {
+            RunColors c = Colors;
+            TextColor = new SKColor(
+                c.Red < 0 ? baseColor.Red : (byte)c.Red,
+                c.Green < 0 ? baseColor.Green : (byte)c.Green,
+                c.Blue < 0 ? baseColor.Blue : (byte)c.Blue,
+                c.Alpha < 0 ? baseColor.Alpha : (byte)c.Alpha);
+            int outlineThickness = c.OutlineThickness < 0 ? baseOutlineThickness : c.OutlineThickness;
+            // HaloWidth is a stroke centered on the glyph edge, so at width N the fill covers the
+            // inner half and only ~N/2 shows -- doubled here so the requested thickness shows in
+            // full outward. That doubling used to hit RichTextKit's hardcoded miter join and spike
+            // at acute vertices, which is why this used to be a separate whole-image recolor+dilate
+            // pass instead; the join is now a vendored round-join fix (issue #4068), so the native
+            // per-run halo is used directly, which is also what makes per-run [OutlineThickness]
+            // possible (issue #4037) -- RichTextKit paints per-run halo natively in one pass.
+            // The thickness is stretched by the scale the glyphs get (GlobalTextScale and the run's FontScale)
+            // and not by FontSize, as on MonoGame and Raylib where the outline is baked into the font (#6669).
+            HaloWidth = outlineThickness > 0 ? outlineThickness * 2f * c.GlobalTextScale * c.FontScale : 0f;
+            // RichTextKit's halo gate (`Style.HaloColor != SKColor.Empty`) ignores HaloWidth, and a
+            // Stroke-style SKPaint with StrokeWidth 0 draws as a 1px hairline instead of nothing -- so
+            // passing OutlineColor through unconditionally drew a thin outline on every glyph whenever
+            // OutlineColor was non-transparent, even with no outline requested (issue #4077 follow-up).
+            // Suppress to Empty whenever there's no actual outline thickness.
+            HaloColor = outlineThickness > 0 ? outlineColor : SKColor.Empty;
+        }
+    }
 
     /// <summary>
     /// The style of a run drawn with hard (aliased) glyph edges (#8344). RichTextKit's Style has no edging, and its
     /// <see cref="TextPaintOptions.Edging"/> covers a whole block, so the type marks the run and the cached blobs
     /// give it <see cref="SKFontEdging.Alias"/>.
     /// </summary>
-    private sealed class UnsmoothedStyle : Style
+    private sealed class UnsmoothedStyle : RunStyle
     {
     }
 
     // Text that changes every frame builds the same few styles again on each change, so they are kept by value and
-    // shared by the blocks built from them (#7818). Nothing changes a Style once it is built, so sharing one is safe.
-    private Dictionary<StyleKey, Style> _styleCache = new();
+    // shared by the blocks built from them (#7818). Only the color and outline of a kept style change, and every
+    // block holding it is recolored together.
+    private Dictionary<StyleKey, RunStyle> _styleCache = new();
     private const int MaxCachedStyles = 64;
 
     private Style GetCachedStyle(StyleKey key)
     {
-        if (_styleCache.TryGetValue(key, out Style? cached))
+        if (_styleCache.TryGetValue(key, out RunStyle? cached))
         {
+            // A kept style no live block holds missed the recolor of the last color or outline change.
+            cached.ApplyColors(_color, _outlineThickness, _outlineColor);
             return cached;
         }
 
@@ -3358,17 +3411,38 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             _styleCache.Clear();
         }
 
-        Style style = key.UseFontSmoothing ? new Style() : new UnsmoothedStyle();
+        RunStyle style = key.UseFontSmoothing ? new RunStyle() : new UnsmoothedStyle();
         style.FontFamily = key.FontFamily;
         style.FontSize = key.FontSize;
-        style.TextColor = key.TextColor;
         style.FontItalic = key.FontItalic;
         style.FontWeight = key.FontWeight;
-        style.HaloWidth = key.HaloWidth;
-        style.HaloColor = key.HaloColor;
         style.LineHeight = key.LineHeight;
+        style.Colors = key.Colors;
+        style.ApplyColors(_color, _outlineThickness, _outlineColor);
         _styleCache[key] = style;
         return style;
+    }
+
+    /// <summary>
+    /// Applies a changed <see cref="Color"/>, <see cref="OutlineThickness"/> or <see cref="OutlineColor"/> to the
+    /// styles of the cached block, keeping its layout and cached blobs (#8738). The reveal block is built from the same
+    /// kept styles. A [Custom] callback, which is handed the color, runs again on the next draw, fetching its styles
+    /// through <see cref="GetCachedStyle"/>, and lays the text out again if its answer changed.
+    /// </summary>
+    private void OnColorsChanged()
+    {
+        if (_cachedTextBlock == null)
+        {
+            return;
+        }
+        IReadOnlyList<FontRun> runs = _cachedTextBlock.FontRuns;
+        for (int i = 0; i < runs.Count; i++)
+        {
+            if (runs[i].Style is RunStyle style)
+            {
+                style.ApplyColors(_color, _outlineThickness, _outlineColor);
+            }
+        }
     }
 
     /// <summary>
@@ -3389,7 +3463,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         float fontScale = FontScale;
         bool italic = this.IsItalic;
         int weight = (int)(400 * BoldWeight);
-        int outlineThickness = this.OutlineThickness;
+        // The run's own color channels and outline thickness, or -1 where the Text's apply (RunColors).
+        short red = -1, green = -1, blue = -1, alpha = -1;
+        int outlineThickness = -1;
         bool useFontSmoothing = UseFontSmoothing;
         LetterDrawTransform letter = LetterDrawTransform.Identity;
         string text = runText;
@@ -3410,19 +3486,27 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                         if (variable.Value is System.Drawing.Color drawingColor)
                         {
                             color = new SKColor(drawingColor.R, drawingColor.G, drawingColor.B, drawingColor.A);
+                            red = color.Red;
+                            green = color.Green;
+                            blue = color.Blue;
+                            alpha = color.Alpha;
                         }
                         break;
                     case "Red":
                         color = new SKColor((byte)variable.Value, color.Green, color.Blue, color.Alpha);
+                        red = color.Red;
                         break;
                     case "Green":
                         color = new SKColor(color.Red, (byte)variable.Value, color.Blue, color.Alpha);
+                        green = color.Green;
                         break;
                     case "Blue":
                         color = new SKColor(color.Red, color.Green, (byte)variable.Value, color.Alpha);
+                        blue = color.Blue;
                         break;
                     case "Alpha":
                         color = color.WithAlpha((byte)variable.Value);
+                        alpha = color.Alpha;
                         break;
                     case "FontSize":
                         fontSizePixels = (float)variable.Value;
@@ -3479,6 +3563,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                                 {
                                     var c = response.Color.Value;
                                     color = new SKColor(c.R, c.G, c.B, c.A);
+                                    red = c.R;
+                                    green = c.G;
+                                    blue = c.B;
+                                    alpha = c.A;
                                 }
                                 if (response.ReplacementCharacter != null)
                                 {
@@ -3503,27 +3591,11 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         Style style = GetCachedStyle(new StyleKey(
             fontFamily,
             scaledFontSize,
-            color,
             italic,
             weight,
-            // HaloWidth is a stroke centered on the glyph edge, so at width N the fill covers the
-            // inner half and only ~N/2 shows -- doubled here so the requested thickness shows in
-            // full outward. That doubling used to hit RichTextKit's hardcoded miter join and spike
-            // at acute vertices, which is why this used to be a separate whole-image recolor+dilate
-            // pass instead; the join is now a vendored round-join fix (issue #4068), so the native
-            // per-run halo is used directly, which is also what makes per-run [OutlineThickness]
-            // possible (issue #4037) -- RichTextKit paints per-run halo natively in one pass.
-            // The thickness is stretched by the scale the glyphs get (GlobalTextScale and the run's FontScale)
-            // and not by FontSize, as on MonoGame and Raylib where the outline is baked into the font (#6669).
-            outlineThickness > 0 ? outlineThickness * 2f * (float)GlobalTextScale * fontScale : 0f,
-            // RichTextKit's halo gate (`Style.HaloColor != SKColor.Empty`) ignores HaloWidth, and a
-            // Stroke-style SKPaint with StrokeWidth 0 draws as a 1px hairline instead of nothing -- so
-            // passing OutlineColor through unconditionally drew a thin outline on every glyph whenever
-            // OutlineColor was non-transparent, even with no outline requested (issue #4077 follow-up).
-            // Suppress to Empty whenever there's no actual outline thickness.
-            outlineThickness > 0 ? OutlineColor : SKColor.Empty,
             lineHeight,
-            useFontSmoothing));
+            useFontSmoothing,
+            new RunColors(red, green, blue, alpha, outlineThickness, (float)GlobalTextScale, fontScale)));
 
         return (style, text, letter, isSizeRun || isFontRun);
     }
@@ -4096,7 +4168,8 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             newInstance.ParsedBbCodeTags = new List<FoundTag>(ParsedBbCodeTags);
         }
         // A Dictionary is not safe to share between Texts that may be built on different threads.
-        newInstance._styleCache = new Dictionary<StyleKey, Style>();
+        // Its styles are recolored by the Text that built them, so a clone builds its own.
+        newInstance._styleCache = new Dictionary<StyleKey, RunStyle>();
 
         return newInstance;
     }

@@ -122,7 +122,6 @@ public class TextRenderCacheTests
     [InlineData("FontName")]
     [InlineData("FontSize")]
     [InlineData("BoldWeight")]
-    [InlineData("Color")]
     public void ChangingAFontValue_BuildsANewTextBlock(string property)
     {
         Text text = CreateText("Hello");
@@ -139,9 +138,6 @@ public class TextRenderCacheTests
                 break;
             case "BoldWeight":
                 text.BoldWeight = 1.5f;
-                break;
-            case "Color":
-                text.Color = SKColors.Blue;
                 break;
         }
 
