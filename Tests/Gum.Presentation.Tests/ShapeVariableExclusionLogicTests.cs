@@ -104,6 +104,19 @@ public class ShapeVariableExclusionLogicTests
         shouldExclude.ShouldBeTrue();
     }
 
+    // #8605: Polygon's fill channels follow IsFilled like Circle/Rectangle's.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void Polygon_FillChannels_FollowIsFilled(bool isFilled, bool expectedExcluded)
+    {
+        var finder = MakeFinder(("IsFilled", isFilled));
+
+        _logic.GetIfShapeVariableIsExcluded("FillRed", finder, "Polygon", "", out bool shouldExclude)
+            .ShouldBeTrue();
+        shouldExclude.ShouldBe(expectedExcluded);
+    }
+
     // Issue #3009 — Arc's gradient start is its primary Color, so the Color channels must stay
     // visible when a gradient is on (the user sets the start by editing Color). Under the old
     // model the solid Color was unused while a gradient drew, so it was hidden.

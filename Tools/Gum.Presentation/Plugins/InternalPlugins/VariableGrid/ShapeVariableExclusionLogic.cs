@@ -99,9 +99,10 @@ internal class ShapeVariableExclusionLogic
         // StrokeWidth = 0.
         //
         // Symmetric on the fill side: the channel-decomp FillRed/Green/Blue/Alpha exist
-        // only on plain Circle / Rectangle (#2931) and are meaningless when IsFilled is
-        // false.
-        var hasSeparateFillAndStroke = rootStandardTypeName == "Circle" || rootStandardTypeName == "Rectangle";
+        // only on plain Circle / Rectangle (#2931) and Polygon (#8605, whose outline is its
+        // Color) and are meaningless when IsFilled is false.
+        var hasSeparateFillAndStroke = rootStandardTypeName == "Circle" || rootStandardTypeName == "Rectangle" ||
+            rootStandardTypeName == "Polygon";
 
         if (rootName == "StrokeWidth" || rootName == "StrokeDashLength" || rootName == "StrokeGapLength")
         {

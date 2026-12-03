@@ -3403,8 +3403,30 @@ public partial class CustomSetPropertyOnRenderable
 #endif
             handled = true;
         }
+#if !FRB
+        else if (polygonRuntime != null)
+        {
+            handled = TrySetFillPropertyOnPolygonRuntime(polygonRuntime, propertyName, value);
+        }
+#endif
 
         return handled;
+    }
+#endif
+
+#if !FRB
+    // #8605: the Polygon standard's fill variables, on every backend that compiles PolygonRuntime here.
+    private static bool TrySetFillPropertyOnPolygonRuntime(PolygonRuntimeType polygonRuntime, string propertyName, object value)
+    {
+        switch (propertyName)
+        {
+            case "IsFilled": polygonRuntime.IsFilled = (bool)value; return true;
+            case "FillRed": polygonRuntime.FillRed = (int)value; return true;
+            case "FillGreen": polygonRuntime.FillGreen = (int)value; return true;
+            case "FillBlue": polygonRuntime.FillBlue = (int)value; return true;
+            case "FillAlpha": polygonRuntime.FillAlpha = (int)value; return true;
+        }
+        return false;
     }
 #endif
 
@@ -3989,6 +4011,11 @@ public partial class CustomSetPropertyOnRenderable
                                 linePolygon.SetPoints(points);
                             }
                             return true;
+                    }
+                    if (graphicalUiElement is PolygonRuntimeType filledPolygonRuntime
+                        && TrySetFillPropertyOnPolygonRuntime(filledPolygonRuntime, propertyName, value))
+                    {
+                        return true;
                     }
                     break;
 #endif

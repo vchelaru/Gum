@@ -197,6 +197,16 @@ public class GumProjectSave
         /// <c>IgnoredByParentLayout</c> variable on every standard element (#8410) share this slot.
         /// </summary>
         BbCodeTextEffects = 9,
+
+        /// <summary>
+        /// Reserves a version slot for the Polygon standard element's fill variables (<c>IsFilled</c>,
+        /// <c>FillRed/Green/Blue/Alpha</c>, #8605). Version 9 had already shipped in the December 2026 release
+        /// without them. Files saved at this version use the same XML format as <see cref="BbCodeTextEffects"/>;
+        /// the bump exists purely so the back-fill gate
+        /// (<see cref="Gum.DataTypes.Variables.VariableSave.MinimumGumxVersion"/>) can skip injecting the
+        /// variables into an older project, whose pinned runtime lacks the properties.
+        /// </summary>
+        PolygonFillExpansion = 10,
     }
 
     /// <summary>
@@ -213,7 +223,7 @@ public class GumProjectSave
     /// explicitly stamp this version. Marking them at the native version is honest — the project
     /// genuinely uses those features — and lets the gate show those variables immediately.
     /// </remarks>
-    public const int NativeVersion = (int)GumxVersions.BbCodeTextEffects;
+    public const int NativeVersion = (int)GumxVersions.PolygonFillExpansion;
 
     #region Fields
 
