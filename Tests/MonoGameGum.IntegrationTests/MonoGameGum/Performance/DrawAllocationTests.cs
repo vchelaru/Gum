@@ -30,7 +30,7 @@ public class DrawAllocationTests : BaseTestClass
     }
 
     [Fact]
-    public void IdleUpdate_RepresentativeFormsScene_AllocationBaseline()
+    public void IdleUpdate_RepresentativeFormsScene_ShouldNotAllocate()
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -56,22 +56,19 @@ public class DrawAllocationTests : BaseTestClass
         // roots on every FormsUtilities.Update call.
         global::Gum.Forms.FormsUtilities.LastEventRoots.Count.ShouldBeGreaterThan(0);
 
-        // Ratchet (#1934): the idle-frame input/cursor pass (GumService.Update over an unchanging Forms
-        // scene). The ~64 B/f residual is MonoGame's per-frame GamePad.GetState (4 pads) inside
-        // FormsUtilities.UpdateGamepads — framework-internal, not removable here. This guard owns the
-        // idle-Update residual (separate from the text/full-relayout ratchets); set just above the
-        // residual so re-introducing a removed allocation source fails the build.
+        // Zero (#1934, #8675): the idle-frame input/cursor pass over an unchanging Forms scene allocates nothing,
+        // so any allocation here is a regression.
         //
         // The measured value is also folded into the assertion message, not left solely in the
         // _output.WriteLine above: xUnit only surfaces a test's stdout on failure, and CI loggers
         // don't reliably capture ITestOutputHelper output either, so the Shouldly failure message is
         // the one place a future regression's actual bytes/frame is guaranteed visible.
-        result.BytesPerIteration.ShouldBeLessThanOrEqualTo(80,
+        result.BytesPerIteration.ShouldBe(0d,
             $"measured {result.BytesPerIteration:N0} bytes/frame");
     }
 
     [Fact]
-    public void IdleUpdateAndDraw_RepresentativeFormsScene_AllocationBaseline()
+    public void IdleUpdateAndDraw_RepresentativeFormsScene_ShouldNotAllocate()
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -102,20 +99,14 @@ public class DrawAllocationTests : BaseTestClass
         // no-op would make a low/zero allocation result meaningless.
         drawStateCount.ShouldBeGreaterThan(0);
 
-        // Ratchet (#1934, tightened in #4199): the idle Update/Draw walk over an unchanging Forms
-        // scene. The Draw walk itself is zero-alloc; the residual is the per-frame input/cursor pass
-        // in GumService.Update (FormsUtilities.Update, dominated by MonoGame's GamePad.GetState),
-        // which the IdleUpdate ratchet above bounds on its own — the CI Windows runner measures the
-        // same 64 B/f residual as a dev machine, so this bound matches IdleUpdate's. Headroom over
-        // that residual absorbs runner/JIT variance while still tripping on a real Draw-walk
-        // regression, which lands in the hundreds of bytes (#4190 reintroduced 160 B/frame and would
-        // fail here).
+        // Zero (#1934, #4199, #8675): the idle Update/Draw walk over an unchanging Forms scene allocates
+        // nothing, so any allocation here is a regression (#4190 reintroduced 160 B/frame).
         //
         // The measured value is also folded into the assertion message, not left solely in the
         // _output.WriteLine above: xUnit only surfaces a test's stdout on failure, and CI loggers
         // don't reliably capture ITestOutputHelper output either, so the Shouldly failure message is
         // the one place a future regression's actual bytes/frame is guaranteed visible.
-        result.BytesPerIteration.ShouldBeLessThanOrEqualTo(80,
+        result.BytesPerIteration.ShouldBe(0d,
             $"measured {result.BytesPerIteration:N0} bytes/frame");
     }
 

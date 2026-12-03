@@ -34,28 +34,35 @@ using System.Diagnostics;
 namespace Gum.Wireframe;
 
 #region Event types
+/// <summary>
+/// Event args that a handler can mark <see cref="Handled"/> to stop the event from reaching other elements.
+/// </summary>
+/// <remarks>
+/// Gum reuses these args for later events, so they are valid only while the handler runs. Copy any value
+/// you need to keep, rather than storing the args or reading them after an await.
+/// </remarks>
 public class RoutedEventArgs : EventArgs
 {
     public bool Handled { get; set; }
 }
 
 /// <summary>
-/// One <see cref="RoutedEventArgs"/> per nesting depth, so per-frame raises allocate nothing (#8472) while a
+/// One args object per nesting depth, so per-frame raises allocate nothing (#8472, #8675) while a
 /// raise made from inside a handler still gets its own args. Every <see cref="Rent"/> is paired with a
 /// <see cref="Return"/> in a finally.
 /// </summary>
-internal static class RoutedEventArgsPool
+internal static class RoutedEventArgsPool<T> where T : RoutedEventArgs, new()
 {
-    static readonly List<RoutedEventArgs> byDepth = new();
+    static readonly List<T> byDepth = new();
     static int depth;
 
-    public static RoutedEventArgs Rent()
+    public static T Rent()
     {
         if (depth == byDepth.Count)
         {
-            byDepth.Add(new RoutedEventArgs());
+            byDepth.Add(new T());
         }
-        RoutedEventArgs args = byDepth[depth];
+        T args = byDepth[depth];
         depth++;
         args.Handled = false;
         return args;
@@ -64,6 +71,32 @@ internal static class RoutedEventArgsPool
     public static void Return() => depth--;
 }
 
+/// <summary>
+/// Rents pooled <see cref="InputEventArgs"/> for cursor events raised every click or hover change (#8675).
+/// </summary>
+internal static class InputEventArgsPool
+{
+    public static InputEventArgs Rent(object? inputDevice)
+    {
+        InputEventArgs args = RoutedEventArgsPool<InputEventArgs>.Rent();
+        args.InputDevice = inputDevice;
+        return args;
+    }
+
+    public static void Return(InputEventArgs args)
+    {
+        args.InputDevice = null;
+        RoutedEventArgsPool<InputEventArgs>.Return();
+    }
+}
+
+/// <summary>
+/// Event args for a cursor, keyboard or gamepad event, naming the device that raised it.
+/// </summary>
+/// <remarks>
+/// Gum reuses these args for later events, so they are valid only while the handler runs.
+/// <see cref="InputDevice"/> is null once the handler returns. Copy any value you need to keep.
+/// </remarks>
 public class InputEventArgs : RoutedEventArgs
 {
     /// <summary>
@@ -467,8 +500,19 @@ public partial class InteractiveGue : GraphicalUiElement
     // RollOff is determined outside of the individual InteractiveGue so we need to have this callable externally..
     public void TryCallRollOff(ICursor? cursor = null)
     {
-        InputEventArgs args = new InputEventArgs { InputDevice = cursor };
-        RollOff?.Invoke(this, args);
+        if (RollOff == null)
+        {
+            return;
+        }
+        InputEventArgs args = InputEventArgsPool.Rent(cursor);
+        try
+        {
+            RollOff.Invoke(this, args);
+        }
+        finally
+        {
+            InputEventArgsPool.Return(args);
+        }
     }
 
     public void TryCallDragging()
@@ -549,28 +593,42 @@ public partial class InteractiveGue : GraphicalUiElement
                 if (asInteractive.ClickPreview != null &&
                     !handledActions.HandledClickPreview && cursor.PrimaryClick)
                 {
-                    var args = new InputEventArgs() { InputDevice = cursor };
-                    asInteractive.ClickPreview(asInteractive, args);
-                    InvalidateCursorWorldCache();
-
-                    if (args.Handled)
+                    var args = InputEventArgsPool.Rent(cursor);
+                    try
                     {
-                        cursor.WindowPushed = asInteractive;
-                        LastVisualPushed = asInteractive;
+                        asInteractive.ClickPreview(asInteractive, args);
+                        InvalidateCursorWorldCache();
 
-                        handledActions.HandledClickPreview = true;
+                        if (args.Handled)
+                        {
+                            cursor.WindowPushed = asInteractive;
+                            LastVisualPushed = asInteractive;
+
+                            handledActions.HandledClickPreview = true;
+                        }
+                    }
+                    finally
+                    {
+                        InputEventArgsPool.Return(args);
                     }
                 }
                 if (asInteractive.PushPreview != null &&
                     !handledActions.handledPushPreview && cursor.PrimaryPush)
                 {
-                    var args = new InputEventArgs() { InputDevice = cursor };
-                    asInteractive.PushPreview(asInteractive, args);
-                    InvalidateCursorWorldCache();
-
-                    if (args.Handled)
+                    var args = InputEventArgsPool.Rent(cursor);
+                    try
                     {
-                        handledActions.handledPushPreview = true;
+                        asInteractive.PushPreview(asInteractive, args);
+                        InvalidateCursorWorldCache();
+
+                        if (args.Handled)
+                        {
+                            handledActions.handledPushPreview = true;
+                        }
+                    }
+                    finally
+                    {
+                        InputEventArgsPool.Return(args);
                     }
                 }
             }
@@ -733,15 +791,29 @@ public partial class InteractiveGue : GraphicalUiElement
                                 {
                                     // Should InputDevice be the cursor? Or the underlying hardware?
                                     // I don't know if we have access to the underlying hardware here...
-                                    var args = new InputEventArgs() { InputDevice = cursor };
-                                    asInteractive.Click(asInteractive, args);
+                                    var args = InputEventArgsPool.Rent(cursor);
+                                    try
+                                    {
+                                        asInteractive.Click(asInteractive, args);
+                                    }
+                                    finally
+                                    {
+                                        InputEventArgsPool.Return(args);
+                                    }
 
 
                                 }
                                 if(asInteractive.DoubleClick != null && cursor.PrimaryDoubleClick && handledActions.HandledClickPreview == false)
                                 {
-                                    var args = new InputEventArgs() { InputDevice = cursor };
-                                    asInteractive.DoubleClick(asInteractive, args);
+                                    var args = InputEventArgsPool.Rent(cursor);
+                                    try
+                                    {
+                                        asInteractive.DoubleClick(asInteractive, args);
+                                    }
+                                    finally
+                                    {
+                                        InputEventArgsPool.Return(args);
+                                    }
                                 }
                                 //if (cursor.PrimaryClickNoSlide && ClickNoSlide != null)
                                 //{
@@ -765,8 +837,15 @@ public partial class InteractiveGue : GraphicalUiElement
                             {
                                 if (asInteractive.RightClick != null)
                                 {
-                                    var args = new InputEventArgs() { InputDevice = cursor };
-                                    asInteractive.RightClick(asInteractive, args);
+                                    var args = InputEventArgsPool.Rent(cursor);
+                                    try
+                                    {
+                                        asInteractive.RightClick(asInteractive, args);
+                                    }
+                                    finally
+                                    {
+                                        InputEventArgsPool.Return(args);
+                                    }
                                 }
                             }
                         }
@@ -807,7 +886,7 @@ public partial class InteractiveGue : GraphicalUiElement
         {
             return false;
         }
-        RoutedEventArgs args = RoutedEventArgsPool.Rent();
+        RoutedEventArgs args = RoutedEventArgsPool<RoutedEventArgs>.Rent();
         try
         {
             handler(sender, args);
@@ -815,7 +894,7 @@ public partial class InteractiveGue : GraphicalUiElement
         }
         finally
         {
-            RoutedEventArgsPool.Return();
+            RoutedEventArgsPool<RoutedEventArgs>.Return();
         }
     }
 
@@ -1936,7 +2015,7 @@ public static class GueInteractiveExtensionMethods
             bool wasCancelled = false;
             foreach(var toPreview in previewList)
             {
-                var args = RoutedEventArgsPool.Rent();
+                var args = RoutedEventArgsPool<RoutedEventArgs>.Rent();
                 try
                 {
                     toPreview.OnFocusUpdatePreview(args);
@@ -1944,7 +2023,7 @@ public static class GueInteractiveExtensionMethods
                 }
                 finally
                 {
-                    RoutedEventArgsPool.Return();
+                    RoutedEventArgsPool<RoutedEventArgs>.Return();
                 }
 
                 if(wasCancelled)

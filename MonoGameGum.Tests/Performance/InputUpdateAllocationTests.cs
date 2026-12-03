@@ -26,12 +26,14 @@ public class InputUpdateAllocationTests : BaseTestClass
     private readonly ICursor? _originalCursor = FormsUtilities.Cursor;
     private readonly IInputReceiverKeyboard? _originalKeyboard = FormsUtilities.Keyboard;
     private readonly FixedCursor _cursor = new FixedCursor();
-    private readonly FixedKeyboard _keyboard = new FixedKeyboard { KeyboardStateProcessor = new FixedKeyboardState() };
+    private readonly FixedKeyboardState _keyboardState = new FixedKeyboardState();
+    private readonly FixedKeyboard _keyboard;
     private readonly GameTime _gameTime = new GameTime();
 
     public InputUpdateAllocationTests(ITestOutputHelper output)
     {
         _output = output;
+        _keyboard = new FixedKeyboard { KeyboardStateProcessor = _keyboardState };
         FormsUtilities.SetCursor(_cursor);
         FormsUtilities.SetKeyboard(_keyboard);
         FrameworkElement.MainCursor = _cursor;
@@ -63,12 +65,16 @@ public class InputUpdateAllocationTests : BaseTestClass
 
     private sealed class FixedKeyboardState : KeyboardStateProcessor
     {
-        protected override KeyboardState GetKeyboardState() => default;
+        public KeyboardState Next { get; set; }
+
+        protected override KeyboardState GetKeyboardState() => Next;
     }
 
     private sealed class FixedKeyboard : Gum.Input.Keyboard
     {
-        protected override string GetTypedText() => "";
+        public string NextTypedText { get; set; } = "";
+
+        protected override string GetTypedText() => NextTypedText;
     }
 
     private void Frame()
@@ -292,5 +298,138 @@ public class InputUpdateAllocationTests : BaseTestClass
 
         MeasureIdleFrames("gamepad navigation idle").ShouldBe(0);
         InteractiveGue.CurrentInputReceiver.ShouldBe(first);
+    }
+
+    // #8675: interaction events (a hover change, a click, typing, a drop-down toggle) allocate nothing either.
+    // Each case repeats a two-frame cycle so the measured frames are steady state.
+    private long MeasureAlternatingFrames(string state, Action<bool> setInput)
+    {
+        bool even = false;
+        AllocationResult result = AllocationMeasurer.Measure(() =>
+        {
+            even = !even;
+            setInput(even);
+            Frame();
+        }, warmupIterations: 60, measuredIterations: 300);
+        _output.WriteLine($"{state}: {result.TotalBytes} bytes over {result.Iterations} frames");
+        return result.TotalBytes;
+    }
+
+    [Fact]
+    public void Update_CursorEnteringAndExitingButton_AllocatesNothing()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int rollOn = 0;
+        int rollOff = 0;
+        button.Visual.RollOn += (_, _) => rollOn++;
+        button.Visual.RollOff += (_, _) => rollOff++;
+
+        long bytes = MeasureAlternatingFrames("hover enter/exit Button", over =>
+        {
+            if (over)
+            {
+                PlaceCursor(button.Visual);
+            }
+            else
+            {
+                PlaceCursorAway();
+            }
+        });
+
+        bytes.ShouldBe(0);
+        rollOn.ShouldBeGreaterThanOrEqualTo(150);
+        rollOff.ShouldBeGreaterThanOrEqualTo(150);
+    }
+
+    [Fact]
+    public void Update_ClickHandler_ReceivesArgsNamingTheCursor()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        object? deviceInHandler = null;
+        button.Click += (_, args) => deviceInHandler = ((InputEventArgs)args).InputDevice;
+
+        PlaceCursor(button.Visual, leftDown: true);
+        Frame();
+        PlaceCursor(button.Visual, leftDown: false);
+        Frame();
+
+        deviceInHandler.ShouldBe(_cursor);
+    }
+
+    [Fact]
+    public void Update_PressingAndReleasingButton_AllocatesNothing()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int click = 0;
+        button.Click += (_, _) => click++;
+
+        long bytes = MeasureAlternatingFrames("press/release Button", down => PlaceCursor(button.Visual, leftDown: down));
+
+        bytes.ShouldBe(0);
+        click.ShouldBeGreaterThanOrEqualTo(150);
+    }
+
+    // A string the size of one Text value or wrapped line: header and length (22 bytes), 2 bytes a char, rounded up to 8.
+    private static long StringBytes(string value) => (22 + 2L * value.Length + 7) / 8 * 8;
+
+    // Text is a string, so each edit makes its new value and the wrapped line holding it (see TextWrapAllocationTests).
+    // Those strings are the floor; the event args and notifications around an edit allocate nothing.
+    [Fact]
+    public void Update_TypingAndDeletingInTextBox_AllocatesOnlyTheNewTextStrings()
+    {
+        FrameworkElement.KeyboardsForUiControl.Add(_keyboard);
+        TextBox textBox = new TextBox();
+        textBox.AddToRoot();
+        textBox.Text = "Player One";
+        PlaceCursorAway();
+        textBox.IsFocused = true;
+        KeyboardState backHeld = new KeyboardState(XnaKeys.Back);
+        KeyboardState noKeys = default;
+        int textChanged = 0;
+        textBox.TextChanged += (_, _) => textChanged++;
+
+        long bytes = MeasureAlternatingFrames("type/delete TextBox", type =>
+        {
+            _keyboard.NextTypedText = type ? "a" : "";
+            _keyboardState.Next = type ? noKeys : backHeld;
+        });
+
+        // 150 type/delete pairs, each making "Player Onea" and "Player One" as a value and as a wrapped line.
+        long stringFloor = 150 * 2 * (StringBytes("Player Onea") + StringBytes("Player One"));
+        bytes.ShouldBeLessThanOrEqualTo(stringFloor);
+        textChanged.ShouldBeGreaterThanOrEqualTo(300);
+        textBox.Text.ShouldBe("Player One");
+    }
+
+    // Ratchet, not zero yet: opening the drop-down re-parents its ListBox into the popup root, and that re-parenting
+    // (child enumerators, parent and binding-context change notifications) allocates about 680 B a frame.
+    [Fact]
+    public void Update_OpeningAndClosingComboBox_AllocationBaseline()
+    {
+        ComboBox comboBox = new ComboBox();
+        comboBox.AddToRoot();
+        for (int i = 0; i < 4; i++)
+        {
+            comboBox.Items.Add("Item " + i);
+        }
+        int opened = 0;
+        bool wasOpen = false;
+
+        // A click is a press frame then a release frame, so the drop-down toggles every second frame.
+        long bytes = MeasureAlternatingFrames("open/close ComboBox", down =>
+        {
+            if (comboBox.IsDropDownOpen && !wasOpen)
+            {
+                opened++;
+            }
+            wasOpen = comboBox.IsDropDownOpen;
+            PlaceCursor(comboBox.Visual, leftDown: down);
+        });
+
+        (bytes / 300).ShouldBeLessThanOrEqualTo(700);
+        opened.ShouldBeGreaterThanOrEqualTo(50);
     }
 }

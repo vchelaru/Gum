@@ -164,8 +164,6 @@ public class ButtonBase :
 
         OnClick();
 
-        var innerArgs = args as InputEventArgs ?? new InputEventArgs();
-
         Click?.Invoke(this, args);
 #if FRB
         MouseButtonPushed?.Invoke(FlatRedBall.Input.Mouse.MouseButtons.LeftButton);
@@ -418,9 +416,7 @@ public class ButtonBase :
     public void HandleKeyDown(Keys key, bool isShiftDown, bool isAltDown, bool isCtrlDown)
     {
 #if !FRB
-        var args = new KeyEventArgs();
-        args.Key = (Gum.Forms.Input.Keys)(int)key;
-        base.RaiseKeyDown(args);
+        base.RaiseKeyDown((Gum.Forms.Input.Keys)(int)key);
 #endif
     }
 

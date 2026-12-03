@@ -386,10 +386,18 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
 
         if (PropertyChanged != null)
         {
-            var args = new PropertyChangedEventArgs(propertyName);
-            PropertyChanged(this, args);
+            PropertyChanged(this, GetPropertyChangedEventArgs(propertyName));
         }
     }
+
+    // PropertyChangedEventArgs is immutable, so one instance per property name serves every raise (#8675).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PropertyChangedEventArgs>
+        propertyChangedEventArgsByName = new();
+
+    private static PropertyChangedEventArgs GetPropertyChangedEventArgs(string? propertyName) =>
+        propertyName == null
+            ? new PropertyChangedEventArgs(null)
+            : propertyChangedEventArgsByName.GetOrAdd(propertyName, static name => new PropertyChangedEventArgs(name));
 
     /// <summary>
     /// Raises <see cref="PropertyChanged"/> without reporting to variable references. For a color channel
@@ -397,7 +405,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     /// </summary>
     private protected void RaisePropertyChangedEvent([System.Runtime.CompilerServices.CallerMemberName] string propertyName = null!)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        PropertyChanged?.Invoke(this, GetPropertyChangedEventArgs(propertyName));
     }
 
     // A color is its channels: assigning Color changes Red, Green, Blue and Alpha, which are variables, so the
