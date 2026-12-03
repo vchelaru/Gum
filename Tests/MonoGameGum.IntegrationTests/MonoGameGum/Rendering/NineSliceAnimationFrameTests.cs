@@ -362,6 +362,62 @@ public class NineSliceAnimationFrameTests : BaseTestClass
         ShouldBe(flipped[3], Stripe(3));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Render_UnderHorizontallyFlippedParent_CombinesParentFlipWithOwn(bool ownFlip)
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        using Texture2D texture = CreateGridTexture(game.GraphicsDevice);
+        SystemManagers managers = SystemManagers.Default;
+
+        // The 50 wide parent mirrors the child at X 10, width 30, back onto X 10.
+        ContainerRuntime flippedParent = new()
+        {
+            WidthUnits = DimensionUnitType.Absolute,
+            HeightUnits = DimensionUnitType.Absolute,
+            Width = 50,
+            Height = 50,
+            FlipHorizontal = true,
+        };
+        NineSliceRuntime nineSlice = new()
+        {
+            X = 10,
+            Y = 10,
+            WidthUnits = DimensionUnitType.Absolute,
+            HeightUnits = DimensionUnitType.Absolute,
+            Width = 30,
+            Height = 30,
+            BorderScale = 10,
+        };
+        nineSlice.AnimationChains = ChainOf(FlippedFrame(texture, flipHorizontal: ownFlip));
+        nineSlice.CurrentChainName = "c";
+        flippedParent.AddChild(nineSlice);
+
+        ContainerRuntime root = new();
+        root.AddChild(flippedParent);
+        root.AddToManagers(managers, null);
+        root.UpdateLayout();
+
+        Color[] pixels;
+        try
+        {
+            pixels = RenderAndSample(game.GraphicsDevice, managers.Renderer, managers,
+                [Cell(0, 0), Cell(2, 0), Cell(1, 1), (45, 25)]);
+        }
+        finally
+        {
+            root.RemoveFromManagers();
+        }
+
+        // The parent's flip mirrors the nine-slice; its own flip mirrors it back.
+        ShouldBe(pixels[0], ownFlip ? TexelColor(0, 0) : TexelColor(2, 0));
+        ShouldBe(pixels[1], ownFlip ? TexelColor(2, 0) : TexelColor(0, 0));
+        ShouldBe(pixels[2], TexelColor(1, 1));
+        ShouldBe(pixels[3], Color.Black);
+    }
+
     private static NineSlice CreateAnimated(Texture2D texture, params AnimationFrame[] frames)
     {
         foreach (AnimationFrame frame in frames)

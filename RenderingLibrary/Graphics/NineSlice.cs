@@ -194,7 +194,8 @@ public class NineSlice : SpriteBatchRenderableBase,
 
     /// <summary>
     /// Whether the whole nine-slice is mirrored left to right inside its own bounds: the left and
-    /// right pieces swap places and each piece is drawn mirrored.
+    /// right pieces swap places and each piece is drawn mirrored. A parent's horizontal flip
+    /// mirrors it again.
     /// </summary>
     public bool FlipHorizontal { get; set; }
 
@@ -652,6 +653,8 @@ public class NineSlice : SpriteBatchRenderableBase,
             float x = this.GetAbsoluteX();
             float y = this.GetAbsoluteY();
             var rotationInDegrees = this.GetAbsoluteRotation();
+            // A parent's horizontal flip mirrors the drawn nine-slice too, as it does a Sprite.
+            bool flipHorizontal = this.GetAbsoluteFlipHorizontal();
 
             // Evaluated every render so an offset glide moves the nine-slice between frame changes.
             var renderOffset = AnimationLogic.GetRenderOffset(rotationInDegrees);
@@ -666,7 +669,7 @@ public class NineSlice : SpriteBatchRenderableBase,
                 {
                     var centerLayout = new SliceLayout(
                         x, y, Vector3Extensions.Right, Vector3Extensions.Up, rotationInDegrees,
-                        Width, Height, FlipHorizontal, FlipVertical, FlipDiagonal);
+                        Width, Height, flipHorizontal, FlipVertical, FlipDiagonal);
                     RenderSection(centerSprite, centerLayout, systemManagers, spriteRenderer, 0, 0);
                 }
             }
@@ -737,7 +740,7 @@ public class NineSlice : SpriteBatchRenderableBase,
 
                 var layout = new SliceLayout(
                     x, y, right, up, rotationInDegrees,
-                    Width, Height, FlipHorizontal, FlipVertical, FlipDiagonal);
+                    Width, Height, flipHorizontal, FlipVertical, FlipDiagonal);
 
                 // Each piece's top-left corner in the nine-slice's own (unflipped) space. The
                 // layout turns that into the piece's final place once any flips are applied.

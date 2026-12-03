@@ -356,7 +356,9 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
         (float X, float Y) offset = AnimationLogic.GetRenderOffset(0);
         bool hasOffset = offset.X != 0 || offset.Y != 0;
         bool canFlipDiagonal = FlipDiagonal && boundingRect.Width > 0 && boundingRect.Height > 0;
-        if (!hasOffset && !canFlipDiagonal && !FlipHorizontal && !FlipVertical)
+        // A parent's horizontal flip mirrors the drawn nine-slice too, as it does a Sprite.
+        bool flipHorizontal = global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this);
+        if (!hasOffset && !canFlipDiagonal && !flipHorizontal && !FlipVertical)
         {
             DrawBoundAtOrigin(boundingRect, canvas, absoluteRotation);
             return;
@@ -375,12 +377,12 @@ public class NineSlice : RenderableShapeBase, IAnimatable, IAnimationChainRender
                 canvas.Concat(Sprite.GetDiagonalFlipMatrix(boundingRect));
             }
 
-            if (FlipHorizontal || FlipVertical)
+            if (flipHorizontal || FlipVertical)
             {
                 // Mirror about the center of the rectangle being drawn into, so the flipped
                 // nine-slice stays inside its own bounds.
                 canvas.Scale(
-                    FlipHorizontal ? -1 : 1,
+                    flipHorizontal ? -1 : 1,
                     FlipVertical ? -1 : 1,
                     boundingRect.MidX,
                     boundingRect.MidY);
