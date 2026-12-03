@@ -52,8 +52,8 @@ public class ContainerRuntime : InteractiveGue
 
     /// <summary>
     /// How this container hides children that cross its edges when <see cref="GraphicalUiElement.ClipsChildren"/>
-    /// is true. <see cref="RenderingLibrary.ClipMode.Scissor"/> (the default) cuts them at the edges.
-    /// <see cref="RenderingLibrary.ClipMode.Bounds"/> skips every child not fully inside, so nothing is cut and
+    /// is true. <see cref="global::RenderingLibrary.ClipMode.Scissor"/> (the default) cuts them at the edges.
+    /// <see cref="global::RenderingLibrary.ClipMode.Bounds"/> skips every child not fully inside, so nothing is cut and
     /// the batch is not restarted.
     /// </summary>
     public global::RenderingLibrary.ClipMode ClipMode

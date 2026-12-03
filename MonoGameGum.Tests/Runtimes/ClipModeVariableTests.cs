@@ -110,14 +110,14 @@ public class ClipModeVariableTests : BaseTestClass
         static System.Drawing.Rectangle Bounds(IRenderableIpso renderable)
         {
             GraphicalUiElement gue = (GraphicalUiElement)renderable;
-            return new System.Drawing.Rectangle((int)gue.AbsoluteLeft, (int)gue.AbsoluteTop, (int)gue.GetAbsoluteWidth(), (int)gue.GetAbsoluteHeight());
+            return new System.Drawing.Rectangle((int)gue.AbsoluteLeft, (int)gue.AbsoluteTop, (int)gue.AbsoluteWidth, (int)gue.AbsoluteHeight);
         }
         List<DrawCommand> commands = new List<DrawCommand>();
         HierarchicalOrderer.Instance.BuildDrawList(new List<IRenderableIpso> { root }, commands, new ClipBoundsSource(Bounds));
         List<string> names = new List<string>();
         foreach (DrawCommand command in commands)
         {
-            names.Add(((IRenderableIpso)command.Target).Name);
+            names.Add(((IRenderableIpso)command.Target).Name ?? "");
         }
         return names;
     }
