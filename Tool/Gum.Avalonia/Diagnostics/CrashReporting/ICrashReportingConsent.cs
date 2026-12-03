@@ -1,4 +1,5 @@
 using Gum.Menus;
+using Gum.SettingsWindow;
 
 namespace Gum.Avalonia.Diagnostics.CrashReporting;
 
@@ -19,4 +20,7 @@ public interface ICrashReportingConsent
 
     /// <summary>Adds the checkable Help > Crash reporting item.</summary>
     void AddHelpMenuItem(MenuModel menu);
+
+    /// <summary>Adds the Application > Crash reporting page to the Settings window.</summary>
+    void AddSettingsPage(ISettingsPageRegistry registry);
 }

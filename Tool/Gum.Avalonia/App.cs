@@ -13,6 +13,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Messaging;
+using Gum.SettingsWindow;
 using Gum.Avalonia.Accessibility;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Diagnostics;
@@ -107,7 +108,11 @@ public sealed class App : Application
             IDisposable inputHooks = AppInputHooks.Install(_services.GetRequiredService<ICanvasRedrawScheduler>(),
                 _services.GetRequiredService<IOperatingSystemInfo>());
             MainWindow window = _services.GetRequiredService<MainWindow>();
-            _services.GetService<ICrashReportingConsent>()?.AddHelpMenuItem(_services.GetRequiredService<MenuModel>());
+            if (_services.GetService<ICrashReportingConsent>() is { } crashReportingConsent)
+            {
+                crashReportingConsent.AddHelpMenuItem(_services.GetRequiredService<MenuModel>());
+                crashReportingConsent.AddSettingsPage(_services.GetRequiredService<ISettingsPageRegistry>());
+            }
             // Agents and CI run this hundreds of times; don't take the user's focus.
             if (_options.ExitAfterSeconds != null)
             {
