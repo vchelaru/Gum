@@ -60,10 +60,6 @@ passwordBox.EditCancelled += (_, _) => passwordBox.IsFocused = false;
 
 For how these events interact with Escape handling in your own code, see [EditCommitted and EditCancelled](textbox.md#editcommitted-and-editcancelled) on the TextBox page.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Emoji and MaxLength
 
 An emoji counts as one character for the caret, Backspace, Delete, and clicking. `MaxLength` counts UTF-16 `char` values, so an emoji counts as two, and an emoji that would straddle the limit is dropped whole. Pasting text that exceeds `MaxLength` inserts the paste, then cuts the result to `MaxLength` from the end, so text after the caret is what gets cut.

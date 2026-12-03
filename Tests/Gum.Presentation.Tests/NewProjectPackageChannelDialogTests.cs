@@ -127,7 +127,6 @@ public class NewProjectPackageChannelDialogTests
 
     [Theory]
     [InlineData("kniskia")]
-    [InlineData("brutal")]
     public void APlatformWithNoStablePackage_DisablesStableAndPreviewApplies_ThenTheChoiceComesBack(string platform)
     {
         NewProjectDialogViewModel viewModel = Create();

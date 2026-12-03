@@ -150,7 +150,6 @@ public class NewProjectServiceTests : BaseTestClass
     [InlineData("forms", null, "amiga", false, NewProjectErrorKind.UnknownPlatform)]
     [InlineData("forms", null, null, true, NewProjectErrorKind.SourceLinkedNeedsPlatform)]
     [InlineData("forms", null, "kniskia", false, NewProjectErrorKind.NoStablePackage)]
-    [InlineData("forms", null, "brutal", false, NewProjectErrorKind.NoStablePackage)]
     [InlineData("bogus", null, null, false, NewProjectErrorKind.UnknownTemplate)]
     [InlineData("empty", "Meadow", null, false, NewProjectErrorKind.ThemeNeedsFormsTemplate)]
     [InlineData("forms", "NoSuchTheme", null, false, NewProjectErrorKind.UnknownTheme)]

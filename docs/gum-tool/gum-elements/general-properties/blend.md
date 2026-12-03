@@ -91,10 +91,6 @@ As `Alpha` is reduced, less color is subtracted. A Sprite with an `Alpha` of `64
 
 <figure><img src="../../../.gitbook/assets/subtract-blend-alpha-64.png" alt=""><figcaption><p>Subtract Blend Sprite with an Alpha of 64</p></figcaption></figure>
 
-{% hint style="info" %}
-`Subtract` `Blend` is available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Alpha-Only Blends
 
 Gum supports **Blend** modes which modify the alpha (opacity) of whatever is under the instance using the alpha-only `Blend` . Alpha-only `Blend` modes ignore the color of the instance using the `Blend` - only the alpha matters (see note below about premultiplied alpha). Therefore, the following three circles would behave the same despite having different colors:
@@ -174,10 +170,6 @@ This applies to Circle, Rectangle, RoundedRectangle, Arc, Sprite, NineSlice, and
 The following shows a blue Rectangle in a Container with `Is Render Target` set to true. A filled Circle drawn after it uses `Min Alpha`. The Circle keeps the Rectangle's pixels inside the Circle and clears the corners of the Circle's bounds, while the Rectangle outside those bounds is unchanged.
 
 <figure><img src="../../../.gitbook/assets/21_05 23 40.png" alt=""><figcaption><p>Min Alpha on a Circle clears the corners of its bounds</p></figcaption></figure>
-
-{% hint style="info" %}
-Whole-bounds masking for shapes and text, and `Replace Alpha` on Skia elements, are available in November 2026, or now if building Gum from source. Before then, `Replace Alpha` on a Skia element drew like `Normal` `Blend`.
-{% endhint %}
 
 ### Shapes With a Stroke
 

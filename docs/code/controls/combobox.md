@@ -28,10 +28,6 @@ ComboBox's internal ListBox is hidden until the dropdown opens, so Gum automatic
 
 Pressing Escape closes an open drop-down and keeps the current selection. This works however the drop-down was opened. Escape pressed while the drop-down is closed is left for other controls to use.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## DropDownOpened and DropDownClosed
 
 `DropDownOpened` is raised once each time the drop-down opens. `DropDownClosed` is raised once each time an open drop-down closes. Both are raised however the change happened, so a handler does not need to cover each route separately:
@@ -53,10 +49,6 @@ label.Y = 40;
 comboBox.DropDownOpened += (_, _) => label.Text = "Open";
 comboBox.DropDownClosed += (_, _) => label.Text = "Closed";
 ```
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Adjusting the Drop-Down ListBox
 

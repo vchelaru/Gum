@@ -130,10 +130,6 @@ dotnet add package Gum.Expressions
 
 Then call `UseExpressions` after `GumUI.Initialize`. Expression support is typically used with a Gum project that has variable references defined in the tool:
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 // Initialize
 GumUI.Initialize(canvas, width, height, "Content/GumProject/GumProject.gumj");

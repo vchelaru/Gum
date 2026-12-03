@@ -2,10 +2,6 @@
 
 Select **File** > **New Project** to open the New Project dialog. Gum also shows it the first time you run Gum. Hover the info icons in the dialog for an explanation of each option.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 <figure><img src="../../.gitbook/assets/01_12 20 01.png" alt=""><figcaption><p>The New Project dialog</p></figcaption></figure>
 
 To create a Gum project:

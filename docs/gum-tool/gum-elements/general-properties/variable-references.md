@@ -377,10 +377,6 @@ Text = @Child.Text
 
 On a component or screen row, `@` refers to the element itself, so `Width = @Height` is the same as `Width = Height`.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Position Among Siblings with Index
 
 `Index` is the position of an instance among the instances that share its parent, counting from zero. The first instance is `0`, the next is `1`, and so on. Combined with `@`, a single row gives every copy of an instance a value based on where it sits:
@@ -395,10 +391,6 @@ Instances placed directly in a component or screen are siblings of each other. I
 
 {% hint style="info" %}
 If a component defines its own custom variable named `Index`, that variable is used instead of the position.
-{% endhint %}
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
 {% endhint %}
 
 ### Computed Size and Position with Absolute Values
@@ -484,10 +476,6 @@ Rows that read each other in a loop, such as `A.Width = B.Width + 1` with `B.Wid
 
 Rows in a loop are not evaluated, in the tool or in a game: they keep their stored values, so nothing freezes and applying references again changes nothing. To resolve it, remove one of the rows. A loop through a categorized state of another element is not reported.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Variable References in the Property Grid
 
 As shown above, Variable References can be used to assign one variable to another. If a variable is referenced, then the variable cannot be manually assigned. The Variable Reference takes priority. For example, if an object references the Red, Green, and Blue variables, then those values cannot be manually set on the object. The values appear disabled and text indicates why they are read-only.
@@ -508,19 +496,11 @@ An **Unlink** button (the delete icon) appears next to the text when the selecte
 Add a screenshot of the Variables tab showing the **Set by** link and the **Unlink** button under a read-only variable.
 {% endhint %}
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Not Following Its Reference
 
 A reference can be valid but have no value right now. For example, `Width = 100 / Leader.Width` has no value while `Leader.Width` is `0`. The variable keeps its last value, and a second line appears under **Set by**, such as `Not updating: Leader.Width is 0, so the reference can't divide by it.`.
 
 The line is a note, not an error: it does not appear in the Errors tab and does not stop you from editing anything. It goes away as soon as the right side has a value again, including when the variable it reads belongs to a different component and changed while this element was closed.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Obtaining a Qualified Variable Name
 

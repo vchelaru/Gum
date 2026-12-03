@@ -10,10 +10,6 @@ A profile is a `.gumengine` file that a project points to. Several projects can 
 Engine profiles are highly experimental. The file format and the behavior described here may change without notice.
 {% endhint %}
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Trying the Sample
 
 The `Samples/SpriteLevelEditor` folder in the Gum repository is a project restricted to Sprites. Open `SpriteLevelEditor.gumx` and notice that:

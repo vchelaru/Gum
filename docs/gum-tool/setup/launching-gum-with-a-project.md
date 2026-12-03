@@ -1,9 +1,5 @@
 # Launching Gum with a Project
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 Pass a project file to the Gum executable (`Gum.exe` on Windows, `Gum` on macOS and Linux) to open that project on startup:
 
 ```sh

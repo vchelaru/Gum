@@ -30,10 +30,6 @@ An animated `.gif` shows its first frame. SkiaGum hands the file to SkiaSharp wi
 
 `ContentLoader.SupportedImageExtensions` lists the image extensions your runtime loads, including the ones a registered image decoder declares.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 MonoGame, KNI, and FNA load an image by name from the content pipeline when an `XnaContentManager` is assigned and the name has no extension.
 
 ## Fonts
@@ -81,10 +77,6 @@ A render target container loads a shader file through `SourceShaderFile`. See [C
 | `.sksl` | `Gum.MonoGame.ShadowDusk` | `Gum.FNA.ShadowDusk` | `Gum.KNI.ShadowDusk` |  | ✓ |
 
 SkiaGum is the only runtime that loads a shader file without a package, and only `.sksl`. On raylib, you can register your own shader resolver to load another format.
-
-{% hint style="info" %}
-Loading `.sksl` files through the MonoGame, FNA and KNI ShadowDusk packages is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## SVG
 

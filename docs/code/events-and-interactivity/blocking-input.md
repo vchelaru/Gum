@@ -4,10 +4,6 @@
 
 `IsInputBlocked` stops all input to a visual and everything under it while something plays out, such as an animated screen transition. Blocked controls ignore the cursor, keyboard and gamepad, but animations, the deferred queue and the rest of `GumUI.Update` keep running.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Blocking and Unblocking
 
 `IsInputBlocked` is a property on every visual. Setting it to true on a screen's visual blocks the whole screen, and setting it back to false restores input:

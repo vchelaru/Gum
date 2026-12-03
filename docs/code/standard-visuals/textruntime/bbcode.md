@@ -71,10 +71,6 @@ text.Text = "This is solid, [Alpha=128]this is half faded[/Alpha], and [Color=Re
 text.AddToRoot();
 ```
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Font Smoothing
 
 The `UseFontSmoothing` tag draws the wrapped text with or without antialiasing, independently of the TextRuntime's own `UseFontSmoothing` value. `[UseFontSmoothing=false]` draws the text with hard, pixelated edges.
@@ -85,10 +81,6 @@ var text = new TextRuntime();
 text.Text = "Smooth text and [UseFontSmoothing=false]pixel text[/UseFontSmoothing]";
 text.AddToRoot();
 ```
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Inline Glyphs
 
@@ -102,10 +94,6 @@ text.AddToRoot();
 ```
 
 The tag only substitutes the character, so the glyph appears when the font has it. It works the same on every runtime. To draw a picture, embed it in a bitmap font as described in [Custom Glyphs](../../files-and-fonts/advanced-font-effects.md#custom-glyphs).
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Links
 
@@ -151,10 +139,6 @@ if (cursor.PrimaryClick && linkText.HasCursorOver(cursor))
 ```
 
 For the index math behind `GetCharacterIndexAtPosition`, see [GetCharacterIndexAtPosition](getcharacterindexatposition.md).
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## States
 
@@ -210,10 +194,6 @@ Effects combine with other tags. `[Color]` and `[Alpha]` set the color that `Rai
 Effects animate with the game time passed to `GumUI.Update`, so pausing the game time pauses the effects.
 
 Effect tags need a project at version 9 or later. In a project below version 9, these tags are drawn as plain text. To upgrade, see [Upgrading File (GUMX) Version](../../../gum-tool/upgrading/upgrading-file-gumx-version.md#version-9). Text set from code with no project loaded always uses the effects.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Custom Functions
 

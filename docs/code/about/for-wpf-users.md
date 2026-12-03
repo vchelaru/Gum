@@ -460,10 +460,6 @@ myButton.SetBinding(nameof(Button.Text), nameof(MyViewModel.ButtonText));
 myButton.SetBinding("Txt", "ButtonText");
 ```
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### No DependencyProperty Required
 
 Since Gum does not use the `DependencyProperty` type (or `BindableProperty` if you are familiar with .NET MAUI), the creation of bindable properties requires much less code as shown in the following blocks:

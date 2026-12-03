@@ -4,11 +4,11 @@
 gumcli check <project.gumj> [--json]
 ```
 
-Loads a Gum project and reports all errors, including malformed XML in element files, missing referenced files, and semantic errors such as invalid base types and missing behavior instances. Code files left behind by deleted elements are reported as `GUM0005` warnings (see [Orphaned Code Files](../gum-tool/code-tab/orphaned-code-files.md)). Available in December 2026, or now if building Gum from source.
+Loads a Gum project and reports all errors, including malformed XML in element files, missing referenced files, and semantic errors such as invalid base types and missing behavior instances. Code files left behind by deleted elements are reported as `GUM0005` warnings (see [Orphaned Code Files](../gum-tool/code-tab/orphaned-code-files.md)).
 
 ## Options
 
-- `<project.gumj>` — Path to the `.gumj` or `.gumx` project file. An element file (such as `.gucj` or `.gusx`) is rejected with exit code 2 and a message naming the project file. Available in December 2026, or now if building Gum from source.
+- `<project.gumj>` — Path to the `.gumj` or `.gumx` project file. An element file (such as `.gucj` or `.gusx`) is rejected with exit code 2 and a message naming the project file.
 - `--json` — Output errors as a JSON array instead of human-readable text
 
 ## Examples

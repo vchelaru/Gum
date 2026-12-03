@@ -31,10 +31,6 @@ The glyphs keep the alpha of the rectangle, and the rest of the text bounds beco
 
 Setting the static `Text.TextRenderingMode` to `TextRenderingMode.RenderTarget` changes only the glyph pixels and leaves the rest of the text bounds alone. The default, `CharacterByCharacter`, masks the whole bounds.
 
-{% hint style="info" %}
-Masking the whole text bounds is available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 {% hint style="warning" %}
 On MonoGame, KNI, and FNA, glyph boxes that overlap (tight kerning, italics, large outlines) can overwrite each other's alpha under these blends.
 {% endhint %}

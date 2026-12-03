@@ -2,10 +2,6 @@
 
 ## Create Diagnostics File
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 **Help > Create diagnostics file...** saves a zip of the information a maintainer usually asks for when you report a problem. Nothing is uploaded. Attach the zip to a GitHub issue or post it in Discord yourself.
 
 Optionally describe what went wrong, then choose what to add:

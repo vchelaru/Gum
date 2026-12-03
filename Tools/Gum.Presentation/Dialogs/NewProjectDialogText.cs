@@ -70,7 +70,7 @@ public static class NewProjectDialogText
     public const string StridePlatformNote = "Runs on Windows only; renders with Skia on the GPU.";
     public const string KniSkiaPlatformNote = "Gum.KniSkia has no stable release yet, so Stable is unavailable.";
     public const string SilkNetPlatformNote = "Needs a graphics driver with OpenGL 3.3.";
-    public const string BrutalPlatformNote = "Windows, Linux and macOS; needs an OpenGL 3.3 driver. Gum draws with Skia and shows the frame in your GLFW window. Gum.Brutal.OGL has no stable release yet, so Stable is unavailable.";
+    public const string BrutalPlatformNote = "Windows, Linux and macOS; needs an OpenGL 3.3 driver. Gum draws with Skia and shows the frame in your GLFW window.";
 
     public const string ExtensionPicksFormatNote = "The extension in the path picks the file format.";
     public const string NoXmlWithCodeProjectNote = "gumcli new has no option for the .gumx format with a code project yet.";

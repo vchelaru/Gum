@@ -110,10 +110,6 @@ Standard Forms components (Button, TextBox, Slider, and so on) are **copied into
 
 A ScrollBar instance has an `Orientation` setting in the **Behavior** category. It defaults to `Vertical`. Set it to `Horizontal` to place the buttons left and right of the track, both in the tool and in your game. The instance does not list the scroll bar's orientation state, so set `Orientation` instead.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Custom Behaviors
 
 You can add your own Behavior Properties and behavior-driven references to a custom behavior you create, but this is an advanced, rarely-needed scenario. See [Behavior Properties on Custom Behaviors](creating-new-behaviors-advanced.md#behavior-properties-on-custom-behaviors) for a brief overview.

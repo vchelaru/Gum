@@ -83,9 +83,6 @@ GumUI.UseShapes();
 
 Shapes also needs the HiDef graphics profile, set in the `Game1` constructor as shown in [Optional Extras](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md#optional-extras).
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
 {% endtab %}
 
 {% tab title="SkiaSharp-based runtimes" %}
@@ -238,10 +235,6 @@ Both `StrokeDashLength` and `StrokeGapLength` must be greater than `0` for dashe
 `ReplaceAlpha` and `MinAlpha` use the shape's whole bounds as a mask, and a shape with both a fill and a stroke masks as one shape. See [Whole-Bounds Masking](../../gum-tool/gum-elements/general-properties/blend.md#whole-bounds-masking).
 
 On Skia, the shape runtimes that derive from `SkiaShapeRuntime` (such as `ArcRuntime`, `ColoredCircleRuntime`, and `RoundedRectangleRuntime`) also have a public `Blend` property. Setting it applies to the fill and the stroke.
-
-{% hint style="info" %}
-The public `Blend` property on these Skia shape runtimes is available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ### Edges of shapes
 

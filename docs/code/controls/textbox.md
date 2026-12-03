@@ -369,10 +369,6 @@ if (InteractiveGue.CurrentInputReceiver == null &&
 
 A `ScrollViewer` that contains a focused `TextBox` does not take focus on Escape. The `TextBox` raises `EditCancelled` instead.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Binding to Numeric Properties
 
 `TextBox.Text` can be bound to any standard numeric ViewModel property: `byte`, `int`, `float`, `double`, or `decimal`. The binding automatically converts between strings and numbers, so no `Converter` is required for these types.

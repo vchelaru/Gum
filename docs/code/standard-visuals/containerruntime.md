@@ -112,10 +112,6 @@ container.SetShaderParameter("Thickness", pulse);
 Overloads take a `float`, `int`, `bool`, two to four float components, or a `System.Numerics` vector. A color is passed as red, green, blue and alpha components from 0 to 1. Setting a name that already has a value does not allocate, so it is safe to call every frame. `ClearShaderParameters` removes every value.
 
 {% hint style="info" %}
-`SetShaderParameter` is available in November 2026, or now if building Gum from source.
-{% endhint %}
-
-{% hint style="info" %}
 To instead display a container's render target as a regular Sprite (so it can be scaled, rotated, or stacked) rather than post-processing it in place, see [RenderTargetTextureSource](spriteruntime/rendertargettexturesource.md).
 {% endhint %}
 
@@ -155,10 +151,6 @@ Gum fills in the pixel coordinate and the size of the texture, so `SpriteTexture
 
 A file that uses something ShadowDusk cannot convert, such as `sk_FragCoord`, `layout(color)` or a color filter, throws an exception with the ShadowDusk error code, the line and the supported form of an SkSL shader.
 
-{% hint style="info" %}
-Loading `.sksl` files on MonoGame, KNI and FNA is available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 On raylib, call `UseShadowDusk` after the window exists. ShadowDusk converts the shader to GLSL, and any default values the shader declares (such as `float Thickness = 1.0;`) apply to containers that do not set that parameter with `SetShaderParameter`.
 
 If no resolver handles the file, assigning `SourceShaderFile` fails like a missing file, and the message names the package to add. It follows `GraphicalUiElement.MissingFileBehavior`: by default the exception stops the screen or project from loading, and a call to `UseShadowDusk` made afterward does not retry the file. To render the container without the shader instead, set `MissingFileBehavior` to `ConsumeSilently` after Gum initializes. Gum then reports the error through `PropertyAssignmentError`:
@@ -168,10 +160,6 @@ If no resolver handles the file, assigning `SourceShaderFile` fails like a missi
 Gum.Wireframe.GraphicalUiElement.MissingFileBehavior =
     Gum.Wireframe.MissingFileBehavior.ConsumeSilently;
 ```
-
-{% hint style="info" %}
-The ShadowDusk packages for MonoGame, KNI, FNA and raylib are available in November 2026, or now if building Gum from source. Before this, a `SourceShaderFile` with no resolver rendered unshaded and reported nothing.
-{% endhint %}
 
 ### Render Target Shaders on SkiaSharp
 
@@ -213,6 +201,3 @@ After this call, `SourceShaderFile` also accepts `.fx` and `.slang` files, and `
 
 The shader must sample exactly one texture, named `SpriteTexture`, the same name MonoGame shaders use. Shaders that read the sprite's vertex color or the size of the drawn image also work, because Gum supplies a white tint and the container's size for those. Values you set with `SetShaderParameter` apply to the container. A parameter you do not set reads as the default a `.fx` or `.slang` file declares, or as zero in an `.sksl` file.
 
-{% hint style="info" %}
-Loading `.sksl` files by default, the `SpriteTexture` input name, and the `Gum.SkiaSharp.ShadowDusk` package are available in November 2026, or now if building Gum from source. Before this, the input was named `inputImage` and `SourceShaderFile` loaded nothing unless you registered a resolver.
-{% endhint %}

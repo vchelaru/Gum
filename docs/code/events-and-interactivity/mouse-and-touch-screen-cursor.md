@@ -266,6 +266,3 @@ FormsUtilities.SetCursor(new DisabledCursor());
 
 While a custom cursor is installed, `GumUI.Cursor` returns `null` because it only returns Gum's built-in `Cursor`. Use `FormsUtilities.Cursor` or `IGumService.Default.Cursor` to get whichever cursor is active.
 
-{% hint style="info" %}
-`IGumService.Default.Cursor` and `IGumService.Default.Keyboard` return the installed cursor and keyboard in November 2026, or now if building Gum from source. Before that, `IGumService.Default.Cursor` was also `null` while a custom cursor was installed.
-{% endhint %}

@@ -67,7 +67,6 @@ public class NewProjectUiPackageChannelTests
 
     [AvaloniaTheory]
     [InlineData("kniskia")]
-    [InlineData("brutal")]
     public void APlatformWithNoStablePackage_ChecksPreview_AndDisablesStable(string platform)
     {
         using NewProjectUiFixture fixture = new NewProjectUiFixture();

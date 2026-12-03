@@ -40,10 +40,6 @@ By default the pixels use straight alpha. Pack with `--premultiplied-alpha` when
 
 If the bundle's alpha mode does not match the game, Gum converts each texture when it loads and writes a warning once per bundle. The warning says whether to repack with or without `--premultiplied-alpha`. The game draws correctly either way, but repacking skips the conversion.
 
-{% hint style="info" %}
-**Shipping December 2026:** Raw textures and `--premultiplied-alpha` ship in the December release, or now if building Gum from source. Before this, `gumcli pack` stored PNG files as they are on disk.
-{% endhint %}
-
 ## Examples
 
 Pack with default categories (everything):
@@ -91,10 +87,6 @@ By default, `pack` bundles every element in the project. A project built from th
 ```
 gumcli pack GumProject/GumProject.gumj --shake
 ```
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 Pack starts from every Screen and keeps each element it can reach from there:
 
@@ -169,10 +161,6 @@ Elements marked [Debug Only](../gum-tool/code-tab/README.md#debug-only) in the C
 ```
 gumcli pack GumProject/GumProject.gumj --skip-debug-only
 ```
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 Pack does not look at your build configuration, so you decide per pack, for example by passing the option only from your release build script. It can be combined with `--shake`.
 

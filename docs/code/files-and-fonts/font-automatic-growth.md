@@ -25,10 +25,6 @@ GumUI.UseKernSmith();
 On MonoGame, KNI, and FNA, `UseKernSmith()` turns the flag on by itself starting in January 2027, or now if building Gum from source.
 {% endhint %}
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks the new string against the font's known characters; anything missing is added to the live texture before the text wraps and measures, so there is no stale frame where the character is still missing.
 
 ## What Happens When a Character Can't Be Added
@@ -53,9 +49,17 @@ If [`UseFontOversampling`](font-oversampling.md) is also on, a grown character i
 
 On MonoGame, KNI, and FNA, the [shared glyph atlas](font-strategies.md#the-shared-glyph-atlas) sets the ceiling and adds pages when full. On Raylib, `TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. Lower it for a tighter VRAM budget.
 
+{% hint style="info" %}
+The MonoGame, KNI, and FNA behavior is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## System Fonts vs. Registered `.ttf`
 
 On MonoGame, KNI, and FNA, a system font name like `"Arial"` grows like a font file. On Raylib, growth needs a real font file: `Font` (or `CustomFontFile`) has to point at a registered `.ttf`. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
+
+{% hint style="info" %}
+The MonoGame, KNI, and FNA behavior is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Related Pages
 

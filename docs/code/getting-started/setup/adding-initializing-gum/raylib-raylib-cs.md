@@ -65,10 +65,6 @@ To link an extra from [Optional Extras](#optional-extras), add its project inste
 
 The following is a complete `Program.cs` that opens a window, initializes Gum, shows a button and runs the game loop. It needs only the base package and builds its UI in code, so it runs without a Gum project.
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 using Gum;
 using Gum.Forms.Controls;

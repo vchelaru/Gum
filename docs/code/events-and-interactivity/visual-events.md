@@ -40,10 +40,6 @@ When the cursor moves directly from one element to another, Gum raises `RollOff`
 
 A handler can also assign `cursor.VisualOver`. Because `RollOff` runs first, a `RollOn` handler in the same frame sees the value a `RollOff` handler assigned.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Event Examples
 
 The following table provides examples on which events are raised when the user performs various actions. This can help provide context for how visual events are raised.

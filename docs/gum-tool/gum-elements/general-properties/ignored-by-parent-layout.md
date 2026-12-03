@@ -6,10 +6,6 @@
 
 This value has no effect when the parent's `Children Layout` is `Regular`.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Example: Outline Around a Stacked Component
 
 A component named `Unit` uses `Top To Bottom Stack` and contains an image and a health bar. To draw an outline around the whole unit, add a Rectangle to `Unit` and set:

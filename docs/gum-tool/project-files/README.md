@@ -174,10 +174,6 @@ When this happens the Gum tool reports a **GUM0008** entry in the [Errors tab](.
 
 When the project itself stores the reference (a Sprite's `SourceFile`, the single pixel texture, or a localization file), the entry has a **Fix** button that changes every such reference to the name on disk. Element changes can be undone with Ctrl+Z; changes to the project settings (single pixel texture, localization files) cannot be undone. If two files differ only by letter case, Fix explains this and changes nothing; delete or rename one of them first. A reference inside another file, such as an `.achx` frame, has no Fix button and must be edited in that file.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 `gumcli check` reports GUM0008 for every file the project loads at runtime. Besides element files and the files elements reference, this covers behavior files, localization files, element animation files, and the textures that a `.fnt` or `.achx` file names. These belong to the whole project rather than one element, so the Errors tab lists them whichever element is selected. A mismatched animation file is always an error, because the game never connects its animations to the element, on any file system.
 
 ## Font Range Entry That Matches No Font (GUM0010)
@@ -194,35 +190,19 @@ An entry applies only when a Text uses the font it names. A font file matches by
 
 When no Text uses the font an entry names, the Gum tool reports a **GUM0010** warning in the [Errors tab](../editor-tab.md), naming the entry. The entry has no effect until it matches a font, so a typo looks the same as the setting doing nothing. To resolve it, correct the `FontFamily` to match the name or path the Text uses, or remove the entry. The [Fonts](../fonts.md#ranges-for-one-font) page edits these entries and shows the same warning on the row. `gumcli check` reports GUM0010 too.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Invalid Font Range (GUM0011)
 
 A font range is a comma separated list of characters and ranges, such as `32-126,160-255`. Each item is either a single character code or a `start-end` pair, written as numbers with no spaces. A value like `50-40`, where the end comes before the start, `abc`, or `32-126, 160-255` with a space is not valid.
 
 When a range is not valid, the font is still created but without the characters you asked for. The BMFont font generator uses the default range instead, and the KernSmith font generator skips each part it cannot read, which can leave the font with no characters from that entry. The Gum tool reports a **GUM0011** warning in the [Errors tab](../editor-tab.md), naming the font and the range it found. The project-wide range is checked as well as each font's own entry. To resolve it, correct the range on the [Fonts](../fonts.md#character-ranges) page or in the project file. `gumcli check` reports GUM0011 too.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Text Outside Its Font Range (GUM0012)
 
 A font only has the characters in its ranges. When a Text's value, in any state, has a character its font's ranges leave out, the Gum tool reports a **GUM0012** warning in the [Errors tab](../editor-tab.md), naming the Text and the character codes. At runtime the character draws as `?`. To resolve it, add the codes to the font's range on the [Fonts](../fonts.md#character-ranges) page. Line breaks and tabs are not checked, and neither is a Text that uses a pre-built `.fnt` file. `gumcli check` reports GUM0012 too.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Value That Does Not Fit Its Type (GUM0019)
 
 A variable saved as `float` or `int` must hold a number, and a `bool` variable must hold `true` or `false`. A hand-written file can save `Width` as a `float` holding `wide`. Nothing loads that as a number, so the variable does not do what the file says. `gumcli check` reports **GUM0019** as an error, naming the variable, the state, and the value it found. To resolve it, set the variable to a number (or `true`/`false`).
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Duplicate Names (GUM0020, GUM0021, GUM0022)
 
@@ -234,185 +214,93 @@ Names inside one element must be unique, because Gum finds an item by name and t
 
 To resolve it, rename or delete all but one of them.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Element Referenced Twice (GUM0023)
 
 The project file lists each Screen, Component, Standard Element, and Behavior once. When the same name is listed twice, the file loads as two items with one name. `gumcli check` reports **GUM0023** as an error, and `gumcli codegen` skips that element until the extra reference is deleted from the `.gumx` file.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Parents That Form a Loop (GUM0024)
 
 Following the `Parent` of one instance to the next must end at an instance with no parent. When instance A has B as its parent and B has A (or an instance is its own parent), none of them can be placed. `gumcli check` reports **GUM0024** as an error naming the loop, for example `A -> B -> A`. To resolve it, clear or change the `Parent` of one instance in the loop.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Screen Used as a Type (GUM0025)
 
 A Screen is a whole page and cannot be used inside another element. `gumcli check` reports **GUM0025** as an error when an instance's type is a Screen, or when a component's `Base Type` is a Screen. The Gum tool does not allow either; a hand-written file can. To resolve it, use a Component instead.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## State the Category Does Not Have (GUM0026)
 
 A variable that selects a state, such as `Switch.ModeState`, must name a state that exists in that category (or in the instance type's uncategorized states for `State`). When it names a state that is not there, such as `Nope` in a `Mode` category that has only `On` and `Off`, the selection does nothing and generated code does not compile. `gumcli check` reports **GUM0026** as an error listing the states that do exist. To resolve it, correct the name or add the state to the category.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Variable of an Instance That Does Not Exist (GUM0027)
 
 A variable such as `Ghost.Text` sets a property on the instance `Ghost`, so the element, or one of its base elements, must contain an instance with that name. When the file holds such a variable for an instance that does not exist, the value is ignored. `gumcli check` reports **GUM0027** as a warning and does not block code generation. The Gum tool can leave these variables behind, for example after an instance is deleted, and does not show them, so its Errors tab does not list GUM0027. If you edit the file by hand, delete the variable or add the instance.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Variable With an Unknown Type (GUM0028)
 
 Each variable stores the name of its type, such as `float`, `HorizontalAlignment`, or the name of a state category. When that name is none of those, for example `Blorp`, the value cannot be converted and generated code that uses it does not compile. `gumcli check` reports **GUM0028** as a warning. To resolve it, correct the type name in the element file.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Behavior File Missing (GUM0031)
 
 The project file can list a behavior whose file is not on disk, for example after the file was renamed or deleted. The behavior then loads empty, so the requirements it places on components that use it are never checked. `gumcli check` reports **GUM0031** as a warning naming the behavior and the path it expected, and it does not block code generation. To resolve it, restore the file or delete the behavior from the project file.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Missing Behavior (GUM0032)
 
 A component lists the behaviors it uses by name. When a name matches no behavior in the project, for example after the behavior was renamed or deleted, the requirements of that behavior are never checked. `gumcli check` reports **GUM0032** as an error naming the behavior. To resolve it, add the behavior to the project or remove it from the component.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Behavior Variable Requirements (GUM0033)
 
 A behavior can require a variable with a given name and type, such as a `bool` named `IsOn`. When a component that uses the behavior has no such variable, or has it with a different type, code that relies on the behavior does not work. `gumcli check` reports **GUM0033** as an error naming the behavior, the variable, and the required type. To resolve it, add or expose a variable with the required name and type.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Parent That Does Not Exist (GUM0034)
 
 An instance's `Parent` names another instance in the same element. When no instance has that name, for example after the parent was renamed or deleted, the instance is not attached where the file says. `gumcli check` reports **GUM0034** as an error naming the instance, the missing parent, and the state. To resolve it, set `Parent` to an existing instance or clear it.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Stale Parent Variable (GUM0048)
 
 A state can hold a `Parent` variable for an instance the element no longer has, for example after the instance was deleted or the element was copied or merged. When that variable also names a parent that does not exist, `gumcli check` reports **GUM0048** as an error naming the element, the variable, and the state. To resolve it, remove the variable from the element's file.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Instance of a Missing Type (GUM0035)
 
 Each instance has a type, which is a component or standard element in the project. When the project has no element with that name, the instance cannot be created. `gumcli check` reports **GUM0035** as an error naming the instance and its type. To resolve it, add the missing element or change the instance's type.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## State Variable Without the State Suffix (GUM0036)
 
 A variable that selects a state of a category is named after the category with a `State` suffix, such as `ButtonModeState`. Older versions of Gum saved some of these variables without the suffix, and generated code that uses them may not compile. `gumcli check` reports **GUM0036** as a warning naming the variable and the name it should have. To resolve it, rename the variable as the message says.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Animation Chain Offsets With a Non-Center Origin (GUM0037)
 
 The FlatRedBall AnimationEditor positions each frame of an `.achx` relative to the center of the Sprite. When a Sprite plays an `.achx` whose frames have offsets but its `XOrigin` or `YOrigin` is not `Center`, the animation drifts as frames change size. `gumcli check` reports **GUM0037** as a warning naming the Sprite and the `.achx`. To resolve it, set both origins to `Center`.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Malformed Element File (GUM0038)
 
 An element file that is not valid XML or JSON, for example after a hand edit left a tag unclosed, does not load, while the rest of the project still does. `gumcli check` reports **GUM0038** as an error naming the element and the parser's message, which usually gives the line and column. To resolve it, fix the file in a text editor.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Element File Load Problem (GUM0039)
 
 Loading the project can report a problem with an element file that has no more specific code, such as a file whose element name differs from the name the project file lists. `gumcli check` reports **GUM0039** as a warning, and the message names the problem. To resolve it, change the file or the project file so the two agree.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Ignored File Content (GUM0040)
 
 Loading skips XML elements and JSON properties it does not know, such as `<States>` wrapped around states or a JSON property spelled `states` instead of `States`. The content inside them is lost. `gumcli check` reports **GUM0040** as an error naming the ignored element or property. To resolve it, rename it as the message says.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Git Conflict Markers (GUM0041)
 
 A merge or rebase can leave git conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) in an element file. The file is then not valid XML or JSON, so the element does not load. `gumcli check` reports **GUM0041** as an error naming the file. To resolve it, resolve the conflict in your editor and reload the project.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Unreadable Animation File (GUM0042)
 
 An element's animations are saved in a file next to the element file. When that file cannot be read, for example because it is damaged, the element's animations are not checked. `gumcli check` reports **GUM0042** as an error naming the reason. To resolve it, fix or delete the animation file.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Animation Keyframe That Uses a Missing State or Animation (GUM0043, GUM0044)
 
 An animation keyframe either applies a state of the element or plays another animation. When the state does not exist (**GUM0043**) or the animation does not exist (**GUM0044**), for example after it was renamed, the keyframe does nothing. `gumcli check` reports both as errors naming the animation, the keyframe time, and the missing name. To resolve it, change or delete the keyframe.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Category Name Collision in Generated Code (GUM0045)
 
 Code generation creates an enum and a state property for each category, named after it, plus a class for the element. When a category name produces a name that another category or the class already uses, such as categories named `Mode` and `ModeState`, the generated code does not compile. `gumcli codegen` reports **GUM0045** as an error naming the clash. To resolve it, rename a category.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Forms Component With an Unsupported Base Type (GUM0046)
 
 With Forms code generation, a component must inherit from `Container` or have a Forms behavior. `gumcli codegen` reports **GUM0046** as an error for a component that does neither. To resolve it, change its base type to `Container` or add a Forms behavior.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Version Control (.gitignore)
 

@@ -71,10 +71,6 @@ A visual shows a tooltip when the cursor can hover it, which needs `HasEvents` t
 
 When hosts are nested, the tooltip of the innermost host under the cursor shows. If a Forms control and its own `Visual` both have tooltips, the control's tooltip is used.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Content From a Callback
 
 To compute the text each time the tooltip opens, pass a `Func<string?>` to `SetToolTip`. Gum calls it just before the tooltip opens and again on each later open. If it returns `null`, no tooltip shows for that hover.
@@ -98,10 +94,6 @@ ToolTipService.RefreshInterval = System.TimeSpan.FromSeconds(1);
 ```
 
 If the text is unchanged nothing happens. A longer or shorter text resizes the tooltip, which stays where it opened. If the callback returns `null`, the tooltip closes and the callback is not called again until the cursor leaves the host and returns. A `string` tooltip is never refreshed. The default `TimeSpan.Zero` (or any negative value) turns refreshing off.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Tuning Delays with ToolTipService
 

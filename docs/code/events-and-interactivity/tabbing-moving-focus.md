@@ -92,8 +92,6 @@ FrameworkElement.TabReverseKeyCombos.Add(new KeyCombo { PushedKey = Gum.Forms.In
 
 {% hint style="info" %}
 A `KeyCombo` without a `HeldKey` only matches while no modifier (Shift, Control or Alt) is held. The modifier is checked when the combo starts, so a key already held keeps working if a modifier is pressed later. This is why Tab does not also move focus forward on Shift+Tab, and why Ctrl+Enter does not start a click. Set `HeldKey` to match a chord, such as Shift+Tab.
-
-Available in December 2026, or now if building Gum from source.
 {% endhint %}
 
 {% hint style="warning" %}
@@ -181,10 +179,6 @@ Keyboard Tab navigation always uses tab order, regardless of `GamepadNavigationM
 
 Spatial navigation prefers controls within 45 degrees of the pressed direction. If none is, it moves to the nearest control that still lies on that side, so a button centered under a row of cards is reachable by pressing down from any card. It never moves to a control behind or directly beside the focused one.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Explicit Direction Overrides
 
 Spatial navigation scores candidates by distance and angle, which can occasionally pick a control other than the one you expect for an unusual layout. To force a specific direction to a specific control, set `SpatialNavigationUp`, `SpatialNavigationDown`, `SpatialNavigationLeft`, or `SpatialNavigationRight` on the control:
@@ -251,10 +245,6 @@ if (slider.IsFocused)
 ```
 
 Run this code before the Forms update in the same frame, so a Left or Right pressed together with A is handled once, by the new mode.
-
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Modal Tab Trapping
 

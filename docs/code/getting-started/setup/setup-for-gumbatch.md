@@ -41,10 +41,6 @@ Add the `KernSmith.KniGum` NuGet package to your project.
 
 The rest of the setup is identical on both runtimes — they share the same `MonoGameGum` API. The following shows a simple Game1.cs file which renders Gum Text using KernSmith:
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;

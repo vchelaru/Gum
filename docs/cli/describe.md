@@ -6,10 +6,6 @@ gumcli describe <project.gumj> [<element>] [--instance <name>] [--json]
 
 Lists the variables a Screen, Component or standard element can set with [edit](edit.md)'s `setVariable`, with each variable's type, followed by the element's states and categories. `setVariable` accepts exactly the names `describe` lists. After the categories, it also reads the element back: its base type, behaviors, instances, exposed variables and variable references, so you can confirm what an `edit` did without opening the element's file. Without an `<element>`, it lists the project's elements instead.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Options
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file

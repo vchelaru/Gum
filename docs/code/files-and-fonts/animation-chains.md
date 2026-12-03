@@ -72,10 +72,6 @@ A frame texture that cannot be loaded, whether the file is missing or the image 
 * With `ConsumeSilently`, the frame has a null `Texture` and draws nothing, the rest of the `.achx` loads, and `CustomSetPropertyOnRenderable.PropertyAssignmentError` is raised with the texture name. Frames that share a texture that fails raise it once per load, not once per frame.
 * With `ThrowException`, loading throws on the first texture that failed. The outer exception does not name the texture; its `InnerException` is a `FileNotFoundException` that does.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ### File Caching
 
 Both loading paths go through `LoaderManager`, so an `.achx` loaded from the same path more than once is only read from disk once when `LoaderManager.Self.CacheTextures` is `true` (the default). See [File Loading](file-loading.md#file-caching) for the general caching rules, which apply here the same way they do to textures and fonts.

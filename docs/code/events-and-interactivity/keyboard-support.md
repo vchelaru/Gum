@@ -27,10 +27,6 @@ To have a `ListBox` start with an item already focused, so the arrow keys work w
 
 A `ComboBox` opens its drop-down with Enter. While the drop-down is open, the arrow keys move the highlighted item, Enter selects it, and Escape closes the drop-down without changing the selection. See [Closing the Drop-Down](../controls/combobox.md#closing-the-drop-down) on the ComboBox page.
 
-{% hint style="info" %}
-Available in November 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Key Repeat
 
 When a key is held, `KeyTyped` is true when the key is first pressed, again after `RepeatDelay`, then every `RepeatRate`. Arrow keys in a `ListBox` and Backspace in a `TextBox` repeat this way. Both are `TimeSpan` properties on `IInputReceiverKeyboard`, so they are available on any host. They default to 500 ms and 70 ms. On Windows and macOS, `Initialize` reads the repeat delay and repeat speed from the system keyboard settings once and uses those instead. On macOS the settings are only present after the user has changed them in System Settings; otherwise the defaults apply. On Linux and other platforms the defaults apply. Changes to the system setting while the game runs are not picked up. Reading the settings only at startup is intentional, and a future version may follow changes made while the game runs. A value you set after `Initialize` always wins.
@@ -69,6 +65,3 @@ Available in October 2026, or now if building Gum from source.
 
 Code written against `IGumService` can read the active keyboard with `IGumService.Default.Keyboard`.
 
-{% hint style="info" %}
-`IGumService.Default.Keyboard` is available in November 2026, or now if building Gum from source.
-{% endhint %}
