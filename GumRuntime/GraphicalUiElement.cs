@@ -153,9 +153,8 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     //   1. WireframeObjectManager calls RootGue.UpdateFontRecursive() after IsAllLayoutSuspended = false.
     //   2. ResumeLayoutUpdateIfDirtyRecursive() calls UpdateFontRecursive() when instance-level
     //      suspension is lifted via ResumeLayout(recursive: true).
-    // NOTE: the set-by-string path (SetProperty -> CustomSetPropertyOnRenderable.UpdateToFontValues)
-    // only defers for IsAllLayoutSuspended, not for IsLayoutSuspended. See the comments in
-    // CustomSetPropertyOnRenderable.UpdateToFontValues for why.
+    // Both the direct setters and the set-by-string path defer for IsAllLayoutSuspended and
+    // IsLayoutSuspended (#4567). UpdateLayout and a non-recursive ResumeLayout load the font too.
     bool isFontDirty = false;
 
     // Hidden descendants hold the layout they skipped, and the walk that gives it to them did not reach this
