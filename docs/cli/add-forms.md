@@ -1,7 +1,7 @@
 # add-forms
 
 ```
-gumcli add-forms <project.gumj>
+gumcli add-forms <project.gumj> [--behaviors-only] [--overwrite-behaviors]
 ```
 
 Adds the Forms controls to a Gum project that already exists. Use it to add Button, CheckBox, ListBox, TextBox, and the rest of the Forms set to a project you created with the `empty` template or that predates Forms.
@@ -11,6 +11,12 @@ The command merges in the Forms components, standard elements, behaviors, fonts,
 ## Options
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
+- `--behaviors-only`: Add only the Forms behaviors the project is missing. Components, standard elements, fonts, and `UISpriteSheet.png` are left alone.
+- `--overwrite-behaviors`: Replace each Forms behavior the project already has with this release's version, when the two differ. Use it to update behaviors that an older Gum added. Any edits you made to those behavior files are lost. Behaviors that are not part of Forms are never touched, and a behavior linked to a shared file through its `SourcePath` is skipped and listed in the output.
+
+{% hint style="info" %}
+`--behaviors-only` and `--overwrite-behaviors` are available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Examples
 
@@ -22,6 +28,21 @@ Output on success:
 
 ```
 Added 45 component(s), 0 standard(s), and 33 behavior(s) to: /full/path/to/MyProject/MyProject.gumj
+```
+
+To update the behaviors of a project made with an older Gum, without adding any controls:
+
+```
+gumcli add-forms MyProject/MyProject.gumj --behaviors-only --overwrite-behaviors
+```
+
+The output lists each behavior that was replaced:
+
+```
+Added 0 component(s), 0 standard(s), and 0 behavior(s) to: /full/path/to/MyProject/MyProject.gumj
+Replaced 2 behavior(s) that differed from this release's.
+  SliderBehavior
+  ToggleBehavior
 ```
 
 To start a new project with Forms already in it, use the default `forms` template with [new](new.md) instead.

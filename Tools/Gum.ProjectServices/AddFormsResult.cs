@@ -13,4 +13,11 @@ public class AddFormsResult
     public List<string> AddedComponents { get; } = new();
     public List<string> AddedStandards { get; } = new();
     public List<string> AddedBehaviors { get; } = new();
+    public List<string> ReplacedBehaviors { get; } = new();
+
+    /// <summary>
+    /// Behaviors that <see cref="AddFormsOptions.OverwriteBehaviors"/> left alone because their reference
+    /// links a file through SourcePath.
+    /// </summary>
+    public List<string> SkippedLinkedBehaviors { get; } = new();
 }
