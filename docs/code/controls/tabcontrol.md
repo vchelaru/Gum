@@ -4,6 +4,8 @@
 
 TabControl shows a strip of tab headers and the page of the selected tab. It inherits from [ItemsControl](itemscontrol.md). Each entry in `Items` creates one `TabItem` header in the strip and one `TabPage` in the content area, paired by position.
 
+TabControl is a `ScrollViewer` through `ItemsControl`, but it never scrolls and its scroll members do nothing, so exclude it from `is ScrollViewer` checks.
+
 ## Code Example: Adding Tabs
 
 `AddTab` adds a tab with a header and the content shown when the tab is selected. Adding tabs does not select one, so the example sets `SelectedIndex`.
@@ -62,7 +64,7 @@ Setting `TabItem.Header` in code, or passing a header to `AddTab`, translates th
 
 ## Selection
 
-`SelectedIndex` and `SelectedObject` read and set the selected tab. A TabControl authored in the Gum tool with no `SelectedIndex` set selects the first tab. Tabs added from code start unselected, so `SelectedIndex` is `-1` until you set it. `SelectedIndex` is also `-1` when no tab is selected, and an out-of-range value is ignored. Removing the selected tab leaves nothing selected. `SelectionChanged` is raised whenever the selection changes, including when the user clicks a tab.
+`SelectedIndex` and `SelectedObject` read and set the selected tab. A TabControl authored in the Gum tool with no `SelectedIndex` set selects the first tab. Tabs added from code start unselected, so `SelectedIndex` is `-1` until you set it. `SelectedIndex` is also `-1` when no tab is selected, and an out-of-range value is ignored. Removing the selected tab leaves nothing selected. `SelectionChanged` is raised whenever the selection changes, including when the user clicks a tab. A tab is selected when pressed, so moving off it before releasing does not cancel the selection.
 
 ```csharp
 // Initialize, using the tabControl from above
