@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CodeOutputPlugin.ViewModels;
+using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.ToolStates;
 using ToolsUtilities;
@@ -86,6 +87,9 @@ public class CodeOutputSettingsMembers
 
     /// <summary>The selected element's code generation settings the element rows edit.</summary>
     public CodeOutputElementSettings? ElementSettings { get; set; }
+
+    /// <summary>The selected element, which decides the rows that apply to its kind.</summary>
+    public ElementSave? Element { get; set; }
 
     /// <summary>Whether the user chose manual setup, which hides the setup prompt.</summary>
     public bool HasClickedManualSetup { get; private set; }
@@ -202,7 +206,12 @@ public class CodeOutputSettingsMembers
         elementCategory.Members.Add(CreateUsingStatementsMember());
         elementCategory.Members.Add(CreateNamespaceMember());
         elementCategory.Members.Add(CreateGeneratedFileNameMember());
-        elementCategory.Members.Add(CreateLocalizeElementMember());
+        // Codegen reads the flag only from the component an instance is made from, so it does
+        // nothing on a screen or a standard element.
+        if (Element is ComponentSave)
+        {
+            elementCategory.Members.Add(CreateLocalizeElementMember());
+        }
         elementCategory.Members.Add(CreateDebugOnlyMember());
 
         _viewModel.CanGenerateCode =
