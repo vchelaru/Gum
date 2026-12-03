@@ -1,10 +1,9 @@
 ﻿using Gum.GueDeriving;
+using Gum.Wireframe;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Drawing;
 
 #if FRB
 using InteractiveGue = global::Gum.Wireframe.GraphicalUiElement;
@@ -16,6 +15,22 @@ namespace FlatRedBall.Forms.Controls;
 
 namespace Gum.Forms.Controls;
 #endif
+
+/// <summary>
+/// The edge an <see cref="Image"/> fills from as its <see cref="Image.FillAmount"/> grows.
+/// </summary>
+public enum ImageFillMode
+{
+    /// <summary>The drawn part starts at the left edge and grows to the right.</summary>
+    LeftToRight,
+    /// <summary>The drawn part starts at the right edge and grows to the left.</summary>
+    RightToLeft,
+    /// <summary>The drawn part starts at the top edge and grows down.</summary>
+    TopToBottom,
+    /// <summary>The drawn part starts at the bottom edge and grows up.</summary>
+    BottomToTop,
+}
+
 public class Image : Gum.Forms.Controls.FrameworkElement
 {
     public string Source
@@ -26,10 +41,44 @@ public class Image : Gum.Forms.Controls.FrameworkElement
         }
     }
 
+    /// <summary>
+    /// How much of the image is drawn, from 0 (nothing) to 1 (the whole image, the default). Values
+    /// outside that range are clamped. The image keeps its full size for layout and hit testing; only
+    /// the drawn part shrinks, starting from the edge that <see cref="FillMode"/> names.
+    /// </summary>
+    public float FillAmount
+    {
+        get => FillVisual?.FillAmount ?? 1;
+        set
+        {
+            if (FillVisual != null)
+            {
+                FillVisual.FillAmount = Math.Clamp(value, 0, 1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The edge the drawn part of the image starts from when <see cref="FillAmount"/> is below 1.
+    /// </summary>
+    public ImageFillMode FillMode
+    {
+        get => FillVisual?.FillMode ?? ImageFillMode.LeftToRight;
+        set
+        {
+            if (FillVisual != null)
+            {
+                FillVisual.FillMode = value;
+            }
+        }
+    }
+
+    private ImageFillGue? FillVisual => Visual as ImageFillGue;
+
     public Image() :
         // SpriteRuntime is not an InteractiveGue, so don't use that:
         //base(new SpriteRuntime(fullInstantiation:true, tryCreateFormsObject:false))
-        base(new Gum.Wireframe.InteractiveGue(CreateSpriteRenderable()))
+        base(new ImageFillGue(CreateSpriteRenderable()))
     {
         Visual.Width = 100;
         Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.PercentageOfSourceFile;
@@ -48,4 +97,121 @@ public class Image : Gum.Forms.Controls.FrameworkElement
         ?? throw new InvalidOperationException(
             "GumService must be initialized before constructing an Image. " +
             "Call GumService.Default.Initialize(...) first.");
+
+    /// <summary>
+    /// The visual an <see cref="Image"/> builds for itself. It draws the fill by cropping its sprite
+    /// only for the length of its own draw call, so layout, hit testing and the sprite's own values
+    /// always see the full image.
+    /// </summary>
+    internal class ImageFillGue : InteractiveGue
+    {
+        public float FillAmount { get; set; } = 1;
+        public ImageFillMode FillMode { get; set; }
+
+        public ImageFillGue(IRenderable renderable) : base(renderable)
+        {
+        }
+
+        public override void Render(ISystemManagers managers)
+        {
+            if (FillAmount >= 1 ||
+                RenderableComponent is not IRenderableIpso sprite ||
+                sprite is not ITextureCoordinate textureCoordinate)
+            {
+                base.Render(managers);
+                return;
+            }
+
+            if (FillAmount <= 0)
+            {
+                return;
+            }
+
+            Rectangle? layoutSource = textureCoordinate.SourceRectangle;
+            Rectangle fullSource;
+            if (layoutSource != null)
+            {
+                fullSource = layoutSource.Value;
+            }
+            else if (textureCoordinate.TextureWidth != null && textureCoordinate.TextureHeight != null)
+            {
+                fullSource = new Rectangle(0, 0, (int)textureCoordinate.TextureWidth.Value, (int)textureCoordinate.TextureHeight.Value);
+            }
+            else
+            {
+                // No texture, so nothing to crop.
+                base.Render(managers);
+                return;
+            }
+
+            float layoutX = sprite.X;
+            float layoutY = sprite.Y;
+            float layoutWidth = sprite.Width;
+            float layoutHeight = sprite.Height;
+
+            bool isHorizontal = FillMode == ImageFillMode.LeftToRight || FillMode == ImageFillMode.RightToLeft;
+            // The source is cropped in whole texture pixels, so the drawn size follows the rounded
+            // source rather than FillAmount itself, keeping the texture from stretching.
+            int fullSourceLength = isHorizontal ? fullSource.Width : fullSource.Height;
+            int sourceLength = (int)Math.Round(fullSourceLength * FillAmount);
+            float drawnRatio = fullSourceLength == 0 ? FillAmount : sourceLength / (float)fullSourceLength;
+
+            // Fills that start at the right or bottom keep that edge in place, so the drawn part
+            // moves by the part that is not drawn.
+            float offsetX = 0;
+            float offsetY = 0;
+            Rectangle source = fullSource;
+            if (isHorizontal)
+            {
+                bool startsAtRight = FillMode == ImageFillMode.RightToLeft;
+                sprite.Width = layoutWidth * drawnRatio;
+                if (startsAtRight)
+                {
+                    offsetX = layoutWidth - sprite.Width;
+                }
+                // A flipped sprite draws its source mirrored, so its left side shows the source's right.
+                bool cropsSourceRight = startsAtRight != sprite.FlipHorizontal;
+                source.Width = sourceLength;
+                if (cropsSourceRight)
+                {
+                    source.X = fullSource.Right - sourceLength;
+                }
+            }
+            else
+            {
+                bool startsAtBottom = FillMode == ImageFillMode.BottomToTop;
+                sprite.Height = layoutHeight * drawnRatio;
+                if (startsAtBottom)
+                {
+                    offsetY = layoutHeight - sprite.Height;
+                    source.Y = fullSource.Bottom - sourceLength;
+                }
+                source.Height = sourceLength;
+            }
+
+            if (offsetX != 0 || offsetY != 0)
+            {
+                // The offset is along the sprite's own axes, which rotation turns counterclockwise.
+                double radians = sprite.Rotation * Math.PI / 180;
+                float cos = (float)Math.Cos(radians);
+                float sin = (float)Math.Sin(radians);
+                sprite.X = layoutX + offsetX * cos + offsetY * sin;
+                sprite.Y = layoutY - offsetX * sin + offsetY * cos;
+            }
+            textureCoordinate.SourceRectangle = source;
+
+            try
+            {
+                base.Render(managers);
+            }
+            finally
+            {
+                sprite.X = layoutX;
+                sprite.Y = layoutY;
+                sprite.Width = layoutWidth;
+                sprite.Height = layoutHeight;
+                textureCoordinate.SourceRectangle = layoutSource;
+            }
+        }
+    }
 }

@@ -267,6 +267,7 @@
     * [IsFocused](code/controls/frameworkelement/isfocused.md)
     * [SetBinding](code/controls/frameworkelement/setbinding.md)
   * [Grid](code/controls/grid.md)
+  * [Image](code/controls/image.md)
   * [ItemsControl](code/controls/itemscontrol.md)
   * [Label](code/controls/label.md)
   * [ListBox](code/controls/listbox.md)
