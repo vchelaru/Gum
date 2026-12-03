@@ -22,6 +22,10 @@ GumUI.UseKernSmith();
 ```
 
 {% hint style="info" %}
+On MonoGame, KNI, and FNA, `UseKernSmith()` turns the flag on by itself starting in January 2027, or now if building Gum from source.
+{% endhint %}
+
+{% hint style="info" %}
 Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
 {% endhint %}
 
@@ -32,7 +36,7 @@ After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks th
 Two failure cases are both surfaced through the same `CustomSetPropertyOnRenderable.PropertyAssignmentError` event other font failures use — never a silent fallback to the space glyph:
 
 * The character has no glyph in the font file at all (e.g. asking a Latin-only font for a CJK character).
-* The atlas has grown as large as `TextRuntime.MaxInMemoryFontAtlasSize` (4096x4096 by default) allows and the new character doesn't fit.
+* The atlas is full and can't grow or add a page.
 
 Subscribe once at startup if you want to see these:
 
@@ -47,11 +51,11 @@ If [`UseFontOversampling`](font-oversampling.md) is also on, a grown character i
 
 ## Growth Ceiling
 
-`TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. It's separate from `BmfcSave.OutputWidth`/`OutputHeight`'s own 512x256 default, which is sized for a small disk-persisted `.fnt`/`.png` cache file and would otherwise cap growth at a handful of glyphs. Lower it for a tighter VRAM budget.
+On MonoGame, KNI, and FNA, the [shared glyph atlas](font-strategies.md#the-shared-glyph-atlas) sets the ceiling and adds pages when full. On Raylib, `TextRuntime.MaxInMemoryFontAtlasSize` (default 4096) is the max page width/height, in pixels, for a font grown or oversampled in memory. Lower it for a tighter VRAM budget.
 
-## Limitation: System Fonts vs. Registered `.ttf`
+## System Fonts vs. Registered `.ttf`
 
-Growth needs a real font file to pull new glyphs from. `Font` (or `CustomFontFile`) has to point at a registered `.ttf`, not just a font name like `"Arial"` resolved from the system. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
+On MonoGame, KNI, and FNA, a system font name like `"Arial"` grows like a font file. On Raylib, growth needs a real font file: `Font` (or `CustomFontFile`) has to point at a registered `.ttf`. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts).
 
 ## Related Pages
 

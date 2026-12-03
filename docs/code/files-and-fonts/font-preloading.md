@@ -20,7 +20,7 @@ That set includes:
 
 * **Every font family** you reference — UI labels, dialogue, headings.
 * **Every size** that actually appears on screen. Don't preload sizes that are defined but never used.
-* **Every style** (bold/italic) — these produce distinct atlases.
+* **Every style** (bold/italic), since each style is rasterized separately.
 * **Outline thickness and font-smoothing variants** if your game uses them.
 
 If you're shipping a single locale, this set is finite and usually small enough to preload behind a loading screen even for a large charset. If you ship multiple locales in one build, preload only the active locale at startup and reload on locale change — see [Font Localization](font-localization.md) for the planned support and current limitations.

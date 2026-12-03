@@ -1922,7 +1922,8 @@ public class TextRuntime : InteractiveGue
     /// .fnt/.png cache file; reused as a growth ceiling it fills after only a handful of glyphs at any
     /// reasonable FontSize, throwing <c>KernSmith.AtlasPackingException</c>. 4096 matches
     /// KernSmithRaylibFontCreator's own merged-atlas cap, kept in sync so raylib's growth parity
-    /// (issue #4546) can share the same ceiling. Lower this for a tighter VRAM budget.
+    /// (issue #4546) can share the same ceiling. Lower this for a tighter VRAM budget. KernSmith's
+    /// MonoGame/KNI/FNA font creator ignores it: its shared atlas holds the page-size cap.
     /// </summary>
     public static int MaxInMemoryFontAtlasSize = 4096;
 

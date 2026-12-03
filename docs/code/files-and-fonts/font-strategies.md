@@ -127,6 +127,34 @@ Dynamic font generation is not yet available on Sokol. Use the [Build-Time Font 
 {% endtab %}
 {% endtabs %}
 
+### The Shared Glyph Atlas
+
+On MonoGame, KNI, and FNA, every font KernSmith builds (any family, size, style, outline, or drop shadow) packs into one shared texture, and a character is added the first time text needs it. The texture starts small, grows up to 4096x4096, then adds more 4096x4096 pages.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+To use a different size limit, pass your own `IncrementalAtlas`:
+
+```csharp
+// Initialize
+GumUI.UseKernSmith(new KernSmith.IncrementalAtlas(
+    2048, 2048, KernSmith.AdditionOverflowPolicy.GrowThenNewPage));
+```
+
+To pack glyphs into free space in a texture you already have, such as a sprite sheet, pass an atlas made with `IncrementalAtlas.ForRegion` along with that texture. KernSmith writes glyphs only inside the rectangle:
+
+```csharp
+// Initialize
+// spriteSheet is a 2048x2048 Texture2D whose bottom half is empty
+GumUI.UseKernSmith(
+    KernSmith.IncrementalAtlas.ForRegion(2048, 2048, x: 0, y: 1024, width: 2048, height: 1024),
+    spriteSheet);
+```
+
+A region atlas can't grow. When the rectangle is full, adding a character throws, unless you pass `KernSmith.AdditionOverflowPolicy.NewPage` to `ForRegion`, which adds 2048x2048 pages instead.
+
 ### System Fonts vs Registered Fonts
 
 By default, KernSmith resolves the `Font` property by looking up fonts installed on the operating system. Setting `Font = "Times New Roman"` works because that font is typically installed on Windows.
@@ -450,7 +478,7 @@ text.Text = "Outlined in red";
 text.AddToRoot();
 ```
 
-The helper that wraps a `BmFontResult` into a `BitmapFont` is the same pattern `KernSmithFontCreator.TryCreateFont` uses internally — one `Texture2D` per atlas page, then the `BitmapFont(Texture2D[], string)` constructor:
+The helper wraps a `BmFontResult` into a `BitmapFont`: one `Texture2D` per atlas page, then the `BitmapFont(Texture2D[], string)` constructor:
 
 ```csharp
 // Class scope

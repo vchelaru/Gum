@@ -314,15 +314,15 @@ public class TextRuntimeFontOversamplingRealFontTests : BaseTestClass
             TextRuntime second = CreateTestFontText(game);
             first.RegenerateOversampledFont(2.5f).ShouldBeTrue();
             second.RegenerateOversampledFont(2.5f).ShouldBeTrue();
-            Texture2D sharedTexture = ((Text)second.RenderableComponent).BitmapFont!.Texture!;
+            BitmapFont sharedFont = ((Text)second.RenderableComponent).BitmapFont!;
 
             first.RegenerateOversampledFont(3.5f).ShouldBeTrue();
 
-            sharedTexture.IsDisposed.ShouldBeFalse("because the second text still draws the shared font");
+            sharedFont.IsDisposed.ShouldBeFalse("because the second text still draws the shared font");
 
             second.RegenerateOversampledFont(3.5f).ShouldBeTrue();
 
-            sharedTexture.IsDisposed.ShouldBeTrue("because no text uses the font any more");
+            sharedFont.IsDisposed.ShouldBeTrue("because no text uses the font any more");
         }
         finally
         {

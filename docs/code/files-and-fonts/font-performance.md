@@ -11,7 +11,7 @@ This page is qualitative on purpose. Actual numbers depend on character set, pla
 There are three costs to think about:
 
 1. **Atlas generation cost (CPU)** — the one-time work of rasterizing glyphs into a texture. Applies to KernSmith whenever a new `(font, size, style)` combination is first needed at runtime.
-2. **Atlas memory cost (VRAM and RAM)** — each atlas is a texture. More atlases means more texture memory.
+2. **Atlas memory cost (VRAM and RAM).** Each atlas page is a texture. More pages means more texture memory.
 3. **Draw call cost (GPU)** — text and non-text alternation on the same screen costs one draw call per alternation. The default orderer draws in visual tree order without grouping by texture; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) groups draws by texture.
 
 The next sections cover each in turn.
@@ -29,9 +29,11 @@ The rule of thumb: if your charset is "everything in this language", treat each 
 
 ## Batching Font Property Changes
 
-Every font-related setter on a `TextRuntime` — `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` — regenerates the font atlas immediately when it runs. Setting four of these in a row produces four full atlas generations, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
+Every font-related setter on a `TextRuntime` (`Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing`) creates the font for the new combination immediately when it runs. Setting four of these in a row rasterizes four fonts, and three of them are immediately thrown away. With a small Latin charset this is hard to notice. With a CJK charset on KernSmith it can be a multi-second hit per setter.
 
-Attachment state does not change this. A freshly-constructed `TextRuntime` that has not been added to any parent still regenerates its atlas on every font-property setter. There is no "construct first, attach later" pattern that avoids the cost.
+On MonoGame, KNI, and FNA the thrown-away fonts also cost atlas space. Their glyphs stay in the shared atlas until the game exits, because the shared atlas never frees space. Setting the same combination again later reuses those glyphs.
+
+Attachment state does not change this. A freshly-constructed `TextRuntime` that has not been added to any parent still creates a font on every font-property setter. There is no "construct first, attach later" pattern that avoids the cost.
 
 The way to avoid this waste is to set `GraphicalUiElement.IsAllLayoutSuspended` to `true` before changing font properties, then clear it and trigger a single layout pass:
 
@@ -46,7 +48,7 @@ GraphicalUiElement.IsAllLayoutSuspended = false;
 textRuntime.UpdateLayout();
 ```
 
-While the flag is set, the font-property setters mark the element as needing a font refresh but skip the actual atlas generation. When layout resumes, the regeneration happens once instead of once per setter.
+While the flag is set, the font-property setters mark the element as needing a font refresh but skip creating the font. When layout resumes, the font is created once instead of once per setter.
 
 Note that this is the only mechanism that defers font atlas generation. Per-instance `SuspendLayout()` / `ResumeLayout()` defers layout calls but does **not** currently defer font atlas generation on the set-by-string path — the path used by `ApplyState`. To batch font property changes, use the global `IsAllLayoutSuspended` flag.
 
@@ -54,12 +56,18 @@ This same flag also reduces general layout call counts; see [Measuring Layout Ca
 
 ## Atlas Memory Cost
 
-Each unique `(font, family, size, style, outline, smoothing)` combination produces its own atlas texture. Memory cost scales with two things:
+On MonoGame, KNI, and FNA, KernSmith packs every `(font, size, style, outline, smoothing)` combination into one shared atlas. Its first page grows up to 4096x4096, then more 4096x4096 pages are added. Glyphs stay in the atlas until the game exits, including glyphs of fonts no text uses anymore.
+
+{% hint style="info" %}
+The shared atlas is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Memory cost scales with two things:
 
 * **Atlas page dimensions** — usually a power-of-two square.
 * **Number of pages** — a charset that doesn't fit on one page spills onto additional pages.
 
-Small charsets tend to fit on a single page. Large charsets such as CJK can need multiple pages per `(font, size, style)` combination. If your game uses several font sizes for a large charset, the total memory footprint adds up quickly — count `(sizes × styles × pages)` and budget for it.
+Small charsets tend to fit on a single page. Each `(font, size, style)` combination rasterizes its own copy of every glyph it uses, so a large charset such as CJK used at several sizes adds up quickly: budget for `sizes × styles` copies of the charset.
 
 For a game with many text sizes and styles, consider whether you actually need all of them. A handful of distinct sizes (small/medium/large) often looks better than a long ladder of subtly different sizes and uses a fraction of the memory.
 
@@ -72,6 +80,7 @@ This matters most for **text-interleaved lists**: a long list where each row alt
 Workarounds you can apply today:
 
 * **Group draws by texture.** The default orderer follows the visual tree, so rows alternate textures; the opt-in [Batch Key Grouped Orderer](../performance-and-optimization/batchkeygroupedorderer.md) draws all backgrounds together and all text together.
+* **Pack glyphs into your UI sprite sheet.** On MonoGame, KNI, and FNA, KernSmith can write glyphs into a free region of your sprite sheet, so text and art draw from one texture. See [The Shared Glyph Atlas](font-strategies.md#the-shared-glyph-atlas).
 * **Use fewer distinct fonts on the same screen.** A small number of atlases batches better than many.
 * **Accept the cost on text-heavy screens.** Loading screens, dialogue boxes, and menus tend not to be frame-budget-critical.
 

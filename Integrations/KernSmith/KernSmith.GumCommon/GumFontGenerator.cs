@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using KernSmith;
+using KernSmith.Font;
 using KernSmith.Output;
 using KernSmith.Output.Model;
 using KernSmith.Rasterizer;
@@ -113,27 +115,111 @@ public static class GumFontGenerator
     }
 
     /// <summary>
-    /// Starts an empty incremental glyph-addition session (KernSmith 0.21.0) for
-    /// <paramref name="bmfcSave"/>'s font: the atlas builds up as callers call
-    /// <see cref="BmFontIncrementalSession.AddGlyphs(string)"/>, instead of generating the whole
-    /// <see cref="BmfcSave.Ranges"/> character set up front. See KernSmith's
-    /// incremental-glyph-addition docs for the full session contract (stable packing, overflow
-    /// policies, the v1 unsupported-options list -- notably <see cref="BmfcSave.HasDropshadow"/>,
-    /// which throws <see cref="NotSupportedException"/> here via KernSmith's own validation).
+    /// Starts an empty incremental session for <paramref name="bmfcSave"/>'s font that packs into
+    /// <paramref name="atlas"/>, which other fonts may share. Glyphs are added with
+    /// <see cref="BmFontIncrementalSession.AddGlyphs(string)"/>. A font with no
+    /// <see cref="BmfcSave.FontFile"/> is resolved by family name and style (see
+    /// <see cref="ResolveFamilyFont"/>), since KernSmith's sessions take font bytes only.
     /// </summary>
     /// <param name="bmfcSave">The Gum font descriptor to start the session from.</param>
-    /// <param name="overflowPolicy">What to do when a glyph doesn't fit the current atlas.</param>
+    /// <param name="atlas">The atlas the font packs into; it holds the page-size cap and overflow policy.</param>
     /// <param name="backend">Optional rasterizer backend override; see <see cref="Generate"/>.</param>
-    /// <exception cref="NotSupportedException">
-    /// <paramref name="bmfcSave"/> has no <see cref="BmfcSave.FontFile"/> -- incremental sessions
-    /// require font file bytes; KernSmith has no system-font overload for them.
-    /// </exception>
-    public static BmFontIncrementalSession BeginIncremental(BmfcSave bmfcSave,
-        AdditionOverflowPolicy overflowPolicy = AdditionOverflowPolicy.Grow, RasterizerBackend? backend = null)
+    /// <exception cref="FontParsingException">The family is neither registered nor installed.</exception>
+    public static BmFontIncrementalSession BeginIncremental(BmfcSave bmfcSave, IncrementalAtlas atlas,
+        RasterizerBackend? backend = null)
     {
         GuardBrowserBackend(backend);
         FontGeneratorOptions options = BuildOptionsWithBackend(bmfcSave, backend);
-        return BmFont.BeginIncremental(ReadRequiredFontFileBytes(bmfcSave), options, overflowPolicy);
+        FontLoadResult font = string.IsNullOrEmpty(bmfcSave.FontFile)
+            ? ResolveFamilyFont(bmfcSave.FontName, bmfcSave.IsBold, bmfcSave.IsItalic)
+            : new FontLoadResult(ReadFontFileBytes(bmfcSave.FontFile!), 0);
+        options.FaceIndex = font.FaceIndex;
+        return BmFont.BeginIncremental(font.Data, options, atlas);
+    }
+
+    // Mirror of KernSmith's font registry, which it does not expose (kaltinril/Kernsmith#374).
+    private static readonly ConcurrentDictionary<string, FontLoadResult> _registeredFonts = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Lazy<DefaultSystemFontProvider> _systemFontProvider = new(() => new DefaultSystemFontProvider());
+
+    /// <summary>Test seam: loads an installed font by family and style (null for regular).</summary>
+    internal static Func<string, string?, FontLoadResult?> LoadSystemFont =
+        (family, style) => _systemFontProvider.Value.LoadFont(family, style);
+
+    /// <summary>
+    /// Registers font bytes under a family name, both with KernSmith (for <see cref="Generate"/>) and
+    /// with Gum (for <see cref="BeginIncremental"/>, because KernSmith's registry cannot be read back).
+    /// Called by the platform packages' <c>RegisterFont</c>.
+    /// </summary>
+    /// <param name="familyName">Font family name (e.g., "Arial").</param>
+    /// <param name="fontData">Raw font file bytes.</param>
+    /// <param name="style">"Bold", "Italic" or "Bold Italic", or null for the regular face.</param>
+    /// <param name="faceIndex">TTC face index (0 for single-face font files).</param>
+    public static void RegisterFont(string familyName, byte[] fontData, string? style = null, int faceIndex = 0)
+    {
+        BmFont.RegisterFont(familyName, fontData, style, faceIndex);
+        _registeredFonts[RegistryKey(familyName, style)] = new FontLoadResult(fontData, faceIndex);
+    }
+
+    /// <summary>Removes a font registered with <see cref="RegisterFont"/>. Returns true if one was removed.</summary>
+    public static bool UnregisterFont(string familyName, string? style = null)
+    {
+        _registeredFonts.TryRemove(RegistryKey(familyName, style), out _);
+        return BmFont.UnregisterFont(familyName, style);
+    }
+
+    /// <summary>Removes every font registered with <see cref="RegisterFont"/>.</summary>
+    public static void ClearRegisteredFonts()
+    {
+        _registeredFonts.Clear();
+        BmFont.ClearRegisteredFonts();
+    }
+
+    private static string RegistryKey(string familyName, string? style) =>
+        style == null ? familyName : $"{familyName}|{style}";
+
+    /// <summary>
+    /// Finds the bytes for a family name in the order KernSmith's system-font build uses: a registered
+    /// styled face, the registered regular face, an installed styled face, the installed regular face.
+    /// A regular face stands in for a missing styled one, and the rasterizer synthesizes the bold or
+    /// italic. Falls back to the bundled Liberation Sans for "Arial" (#8044).
+    /// </summary>
+    /// <param name="familyName">Font family name (e.g., "Arial").</param>
+    /// <param name="isBold">Whether a bold face is wanted.</param>
+    /// <param name="isItalic">Whether an italic face is wanted.</param>
+    /// <exception cref="FontParsingException">The family is neither registered nor installed.</exception>
+    public static FontLoadResult ResolveFamilyFont(string familyName, bool isBold, bool isItalic)
+    {
+        string[] styles = (isBold, isItalic) switch
+        {
+            (true, true) => new[] { "Bold Italic", "Bold", "Italic" },
+            (true, false) => new[] { "Bold" },
+            (false, true) => new[] { "Italic" },
+            _ => Array.Empty<string>(),
+        };
+
+        FontLoadResult? Find(Func<string, string?, FontLoadResult?> load)
+        {
+            foreach (string style in styles)
+            {
+                FontLoadResult? styled = load(familyName, style);
+                if (styled != null)
+                {
+                    return styled;
+                }
+            }
+            return load(familyName, null);
+        }
+
+        FontLoadResult? FromRegistry(string family, string? style) =>
+            _registeredFonts.TryGetValue(RegistryKey(family, style), out FontLoadResult? registered) ? registered : null;
+
+        FontLoadResult? result = Find(FromRegistry) ?? Find(LoadSystemFont);
+        if (result == null && BundledArialFont.TryRegisterFor(familyName))
+        {
+            result = Find(FromRegistry);
+        }
+        return result ?? throw new FontParsingException($"Font family '{familyName}' is not registered or installed.");
     }
 
     /// <summary>
@@ -298,6 +384,41 @@ public static class GumFontGenerator
     }
 
     /// <summary>
+    /// Writes <paramref name="model"/> as text <c>.fnt</c> content that <c>BitmapFont</c> reads, for a
+    /// session's main model (KernSmith formats only a session's variant models as text).
+    /// </summary>
+    /// <param name="model">The model to write, such as <see cref="BmFontIncrementalSession.CurrentModel"/>.</param>
+    // KernSmith has no public text formatter for a session's main model (kaltinril/Kernsmith#375).
+    public static string FormatFntText(BmFontModel model)
+    {
+        System.Globalization.CultureInfo invariant = System.Globalization.CultureInfo.InvariantCulture;
+        System.Text.StringBuilder text = new System.Text.StringBuilder();
+        text.Append(invariant, $"info face=\"{model.Info.Face}\" size={(int)Math.Round(model.Info.Size)} outline={model.Info.Outline}").Append('\n');
+        CommonBlock common = model.Common;
+        text.Append(invariant, $"common lineHeight={common.LineHeight} base={common.Base} scaleW={common.ScaleW} scaleH={common.ScaleH} pages={common.Pages}").Append('\n');
+        foreach (PageEntry page in model.Pages)
+        {
+            text.Append(invariant, $"page id={page.Id} file=\"{page.File}\"").Append('\n');
+        }
+        text.Append(invariant, $"chars count={model.Characters.Count}").Append('\n');
+        foreach (CharEntry character in model.Characters)
+        {
+            text.Append(invariant,
+                $"char id={character.Id} x={character.X} y={character.Y} width={character.Width} height={character.Height} xoffset={character.XOffset} yoffset={character.YOffset} xadvance={character.XAdvance} page={character.Page} chnl={character.Channel}")
+                .Append('\n');
+        }
+        if (model.KerningPairs.Count > 0)
+        {
+            text.Append(invariant, $"kernings count={model.KerningPairs.Count}").Append('\n');
+            foreach (KerningEntry kerning in model.KerningPairs)
+            {
+                text.Append(invariant, $"kerning first={kerning.First} second={kerning.Second} amount={kerning.Amount}").Append('\n');
+            }
+        }
+        return text.ToString();
+    }
+
+    /// <summary>
     /// Maps a Gum <see cref="BmfcSave"/> to KernSmith <see cref="FontGeneratorOptions"/>.
     /// Exposed publicly so callers can inspect or customize options before generating.
     /// </summary>
@@ -319,7 +440,7 @@ public static class GumFontGenerator
 
         ApplyChannelLayout(bmfcSave, options);
 
-        List<int> codepoints = ParseCharRanges(bmfcSave.Ranges);
+        List<int> codepoints = BmfcSave.ParseCharRanges(bmfcSave.Ranges);
         options.Characters = CharacterSet.FromChars(codepoints);
 
         ApplyShadowOptions(bmfcSave, options);
@@ -379,35 +500,5 @@ public static class GumFontGenerator
             new AtlasVariant("shadow", AtlasVariantKind.ShadowSilhouette,
                 BlurRadius: (int)MathF.Round(bmfcSave.DropshadowBlur)),
         };
-    }
-
-    /// <summary>
-    /// Parses a BMFont-style character range string (e.g. "32-126,160-255") into a list of
-    /// individual codepoints. Duplicated from BmfcSave to avoid depending on a version that
-    /// may not yet include this method.
-    /// </summary>
-    private static List<int> ParseCharRanges(string charsStr)
-    {
-        List<int> allChars = new List<int>();
-        string[] ranges = charsStr.Split(',', StringSplitOptions.RemoveEmptyEntries);
-        foreach (string part in ranges)
-        {
-            if (part.Contains('-'))
-            {
-                string[] split = part.Split('-');
-                if (int.TryParse(split[0], out int start) && int.TryParse(split[1], out int end))
-                {
-                    for (int i = start; i <= end; i++)
-                    {
-                        allChars.Add(i);
-                    }
-                }
-            }
-            else if (int.TryParse(part, out int value))
-            {
-                allChars.Add(value);
-            }
-        }
-        return allChars;
     }
 }

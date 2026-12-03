@@ -64,6 +64,31 @@ public class ChainableUseAddOnTests : BaseTestClass
     }
 
     [Fact]
+    public void UseKernSmith_TurnsOnAutomaticFontGrowth()
+    {
+        using UseGame game = new UseGame();
+        game.RunOneFrame();
+        Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth = false;
+
+        game.GumService.UseKernSmith();
+
+        Gum.GueDeriving.TextRuntime.UseAutomaticFontGrowth.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void UseKernSmith_WithAnAtlas_PacksFontsIntoThatAtlas()
+    {
+        using UseGame game = new UseGame();
+        game.RunOneFrame();
+        CustomSetPropertyOnRenderable.InMemoryFontCreator = null;
+        KernSmith.IncrementalAtlas atlas = new KernSmith.IncrementalAtlas(512, 512);
+
+        game.GumService.UseKernSmith(atlas);
+
+        CustomSetPropertyOnRenderable.InMemoryFontCreator.ShouldBeOfType<KernSmithFontCreator>().Atlas.ShouldBeSameAs(atlas);
+    }
+
+    [Fact]
     public void UseKernSmith_BeforeInitialize_Throws()
     {
         Gum.GumService service = new Gum.GumService();
