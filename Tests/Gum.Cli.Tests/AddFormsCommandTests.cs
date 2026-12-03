@@ -96,28 +96,54 @@ public class AddFormsCommandTests : BaseTestClass
         CliTestHelper.Run("new", filePath, "--template", "forms");
         string togglePath = Path.Combine(TempDirectory, "Behaviors", "ToggleBehavior.behx");
         File.WriteAllText(togglePath,
-            File.ReadAllText(togglePath).Replace("Controls/ToggleButton", "Controls/TreeViewToggle"));
+            string.Join("\n", File.ReadAllText(togglePath).Split('\n')
+                .Where(line => !line.Contains("<ToolOnlyVariableReference>"))));
 
         CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
 
         result.ExitCode.ShouldBe(0);
         result.StandardOutput.ShouldContain("Replaced 1 behavior(s)");
-        File.ReadAllText(togglePath).ShouldContain("Controls/ToggleButton");
+        File.ReadAllText(togglePath).ShouldContain("<ToolOnlyVariableReference>");
     }
 
     [Fact]
-    public void AddForms_WithOverwriteBehaviorsOnThemeProject_ShouldReplaceNothingOnRepeatRun()
+    public void AddForms_WithOverwriteBehaviorsOnFreshThemeProject_ShouldReplaceNothing()
     {
         string filePath = Path.Combine(TempDirectory, "MyProject.gumx");
         CliTestHelper.Run("new", filePath, "--theme", "Meadow");
-        CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors").ExitCode.ShouldBe(0);
-        string projectBefore = File.ReadAllText(filePath);
+        string[] behaviorFiles = Directory.GetFiles(Path.Combine(TempDirectory, "Behaviors"));
+        behaviorFiles.ShouldNotBeEmpty();
+        string[] behaviorsBefore = behaviorFiles.Select(File.ReadAllText).ToArray();
 
         CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
 
         result.ExitCode.ShouldBe(0);
         result.StandardOutput.ShouldContain("Replaced 0 behavior(s)");
-        File.ReadAllText(filePath).ShouldBe(projectBefore);
+        behaviorFiles.Select(File.ReadAllText).ToArray().ShouldBe(behaviorsBefore);
+    }
+
+    [Fact]
+    public void AddForms_WithOverwriteBehaviorsOnThemeProject_ShouldReplaceAnEditedBehaviorAndKeepItsDefaultImplementation()
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumx");
+        CliTestHelper.Run("new", filePath, "--theme", "Meadow");
+        string togglePath = Path.Combine(TempDirectory, "Behaviors", "ToggleBehavior.behx");
+        int version = new ProjectLoader().Load(filePath).Project!.Version;
+        string defaultImplementation = Gum.DataTypes.Behaviors.BehaviorReference
+            .DeserializeBehavior(togglePath, version).DefaultImplementation;
+        defaultImplementation.ShouldStartWith("Meadow/");
+        string content = File.ReadAllText(togglePath);
+        content.ShouldContain("<ToolOnlyVariableReference>");
+        File.WriteAllText(togglePath, string.Join("\n",
+            content.Split('\n').Where(line => !line.Contains("<ToolOnlyVariableReference>"))));
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.ShouldContain("Replaced 1 behavior(s)");
+        File.ReadAllText(togglePath).ShouldContain("<ToolOnlyVariableReference>");
+        Gum.DataTypes.Behaviors.BehaviorReference.DeserializeBehavior(togglePath, version).DefaultImplementation
+            .ShouldBe(defaultImplementation);
     }
 
     [Fact]

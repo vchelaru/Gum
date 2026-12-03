@@ -156,7 +156,7 @@ public class AddFormsToProjectServiceTests : IDisposable
         result.Success.ShouldBeTrue();
         result.AddedBehaviors.ShouldBeEmpty();
         result.ReplacedBehaviors.ShouldBeEmpty();
-        File.ReadAllText(togglePath).ShouldContain("Controls/TreeViewToggle");
+        File.ReadAllText(togglePath).ShouldNotContain("<ToolOnlyVariableReference>");
     }
 
     [Fact]
@@ -188,6 +188,7 @@ public class AddFormsToProjectServiceTests : IDisposable
         after.Success.ShouldBeTrue();
         after.Project!.Behaviors.First(b => b.Name == "ToggleBehavior").DefaultImplementation
             .ShouldBe("Controls/ToggleButton");
+        File.ReadAllText(togglePath).ShouldContain("<ToolOnlyVariableReference>");
         after.Project.BehaviorReferences.Count(r => r.Name == "ToggleBehavior").ShouldBe(1);
         after.Project.BehaviorReferences.ShouldContain(r => r.Name == "MyBehavior");
     }
@@ -195,8 +196,9 @@ public class AddFormsToProjectServiceTests : IDisposable
     private static void MakeToggleBehaviorOld(string togglePath)
     {
         string content = File.ReadAllText(togglePath);
-        content.ShouldContain("Controls/ToggleButton");
-        File.WriteAllText(togglePath, content.Replace("Controls/ToggleButton", "Controls/TreeViewToggle"));
+        content.ShouldContain("<ToolOnlyVariableReference>");
+        File.WriteAllText(togglePath, string.Join("\n",
+            content.Split('\n').Where(line => !line.Contains("<ToolOnlyVariableReference>"))));
     }
 
     public void Dispose()

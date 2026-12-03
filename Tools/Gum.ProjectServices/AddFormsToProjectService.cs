@@ -199,8 +199,10 @@ public class AddFormsToProjectService : IAddFormsToProjectService
     // formatting (the template's embedded copy versus a re-saved one) is not replaced. The existing
     // file is read raw: the loaded BehaviorSave already carries the reference's
     // DefaultImplementationOverride, which would make every overridden behavior look different.
+    // DefaultImplementation belongs to the project (a theme points it at its own controls), so the
+    // existing file's value is kept and never counts as a difference.
     // The project's own file is overwritten in place, keeping its reference (and any override).
-    // A reference with a SourcePath points at a file shared outside the project, so it is skipped.
+    // A reference with a SourcePath links a shared file, so it is skipped.
     private static List<string> ReplaceDifferingBehaviors(
         GumProjectSave template, GumProjectSave target, string targetDirectory, string tempDirectory,
         bool isJsonFormat, bool useCompact, List<string> skippedLinked)
@@ -225,11 +227,18 @@ public class AddFormsToProjectService : IAddFormsToProjectService
             }
 
             string existingPath = Path.Combine(targetDirectory, reference.GetRelativeFilePath(isJsonFormat));
+            BehaviorSave? existing = File.Exists(existingPath)
+                ? BehaviorReference.DeserializeBehavior(existingPath, target.Version)
+                : null;
+            if (existing != null)
+            {
+                templateBehavior.DefaultImplementation = existing.DefaultImplementation;
+            }
+
             byte[] templateBytes = templateBehavior.SaveAndGetBytes(
                 Path.Combine(compareDirectory, "template." + extension), useCompact);
-            bool isSame = File.Exists(existingPath) &&
-                BehaviorReference.DeserializeBehavior(existingPath, target.Version)
-                    .SaveAndGetBytes(Path.Combine(compareDirectory, "existing." + extension), useCompact)
+            bool isSame = existing != null &&
+                existing.SaveAndGetBytes(Path.Combine(compareDirectory, "existing." + extension), useCompact)
                     .AsSpan().SequenceEqual(templateBytes);
             if (isSame)
             {
