@@ -1761,6 +1761,9 @@ public static class GueInteractiveExtensionMethods
 
     static List<IInputReceiver> previewList = new();
 
+    // SPIKE (#8757): set by the Forms layer, which owns the gamepad list; runs after the preview pass.
+    internal static Action<IInputReceiver>? FocusedButtonRouting;
+
     // Tests the roots from the topmost down until one takes the cursor.
     static void DoUiActivityOnRoots(IList<GraphicalUiElement> gues, ICursor cursor, ref HandledActions actions)
     {
@@ -1954,6 +1957,14 @@ public static class GueInteractiveExtensionMethods
             }
             // Shared by every service; left filled it would keep the focused control alive after its service uninitializes (#8473).
             previewList.Clear();
+
+            if(!wasCancelled && FocusedButtonRouting != null)
+            {
+                // SPIKE (#8757): child-first button routing. A handler may move focus (a tab switch), and the
+                // control that lost focus must not also act on this frame's input.
+                FocusedButtonRouting(receiver);
+                wasCancelled = InteractiveGue.CurrentInputReceiver != receiver;
+            }
 
             if(!wasCancelled)
             {

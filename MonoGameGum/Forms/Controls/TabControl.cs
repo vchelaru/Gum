@@ -21,7 +21,7 @@ namespace Gum.Forms.Controls;
 /// visual showing the item's ToString), and its page from <see cref="ContentTemplate"/> with the item as
 /// BindingContext. A TabItem added to Items directly uses its <see cref="TabItem.Content"/> for the page.
 /// </remarks>
-public class TabControl : ItemsControl
+public class TabControl : ItemsControl, IGamepadButtonReceiver
 {
     /// <summary>The name of the visual's child that holds the pages.</summary>
     public const string ContentPanelInstanceName = "ContentPanelInstance";
@@ -950,6 +950,47 @@ public class TabControl : ItemsControl
 
         base.HandleKeyboardFocusUpdate();
         RaiseFocusUpdate();
+    }
+
+    /// <summary>SPIKE (#8757): the button that selects the next tab from anywhere inside this control. Null turns it off.</summary>
+    public GamepadButton? NextTabGamepadButton { get; set; } = GamepadButton.RightShoulder;
+
+    /// <summary>SPIKE (#8757): the button that selects the previous tab from anywhere inside this control. Null turns it off.</summary>
+    public GamepadButton? PreviousTabGamepadButton { get; set; } = GamepadButton.LeftShoulder;
+
+    void IGamepadButtonReceiver.OnGamepadButtonPushed(GamepadButtonRoutedEventArgs args)
+    {
+        bool forward;
+        if (args.Button == NextTabGamepadButton) { forward = true; }
+        else if (args.Button == PreviousTabGamepadButton) { forward = false; }
+        else { return; }
+
+        if (!IsEnabled)
+        {
+            return;
+        }
+        args.Handled = true;
+
+        bool wasFocusInPage = InteractiveGue.CurrentInputReceiver != this;
+        int before = SelectedIndex;
+        StepSelection(forward);
+        if (wasFocusInPage && SelectedIndex != before)
+        {
+            FocusFirstInSelectedPage();
+        }
+    }
+
+    // Focus follows the switch into the new page so it never sits on a hidden control; a page with nothing
+    // focusable hands focus to the strip.
+    private void FocusFirstInSelectedPage()
+    {
+        TabPage? page = SelectedIndex > -1 ? _tabItems[SelectedIndex].Page : null;
+        bool didFocus = page != null &&
+            HandleTab(TabDirection.Down, null, page.Visual, shouldAskParent: false, loop: false);
+        if (!didFocus)
+        {
+            IsFocused = true;
+        }
     }
 
     /// <summary>Selects the next or previous enabled tab, staying at either end.</summary>

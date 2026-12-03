@@ -115,6 +115,13 @@ public delegate void KeyEventHandler(object? sender, KeyEventArgs e);
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
 public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 {
+#if !FRB
+    static FrameworkElement()
+    {
+        GueInteractiveExtensionMethods.FocusedButtonRouting = GamepadButtonRouter.RouteButtonPushes;
+    }
+#endif
+
     #region Fields/Properties
 
 
@@ -3215,3 +3222,89 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
         return true;
     }
 }
+
+#if !FRB
+// SPIKE (#8757): child-first (bubbling) routing of gamepad button pushes. Not FRB-ready: FRB's
+// gamepads are Xbox360GamePad and its dispatch loop is GuiManager, not InteractiveGue.DispatchInput.
+
+/// <summary>Args for a gamepad button push bubbling from the focused control up its ParentInputReceiver chain.</summary>
+public class GamepadButtonRoutedEventArgs : RoutedEventArgs
+{
+    public GamepadButton Button { get; internal set; }
+    public IGamePad? GamePad { get; internal set; }
+}
+
+/// <summary>
+/// Implemented by an input receiver that wants gamepad button pushes child-first: the focused control
+/// sees the push first, and only a push it leaves unhandled reaches its parents.
+/// </summary>
+public interface IGamepadButtonReceiver
+{
+    void OnGamepadButtonPushed(GamepadButtonRoutedEventArgs args);
+}
+
+public static class GamepadButtonRouter
+{
+    // Every face, shoulder, stick and D-pad button; listed rather than Enum.GetValues, which is not AOT-safe.
+    static readonly GamepadButton[] AllButtons =
+    {
+        GamepadButton.DPadUp, GamepadButton.DPadDown, GamepadButton.DPadLeft, GamepadButton.DPadRight,
+        GamepadButton.Start, GamepadButton.Back, GamepadButton.LeftStick, GamepadButton.RightStick,
+        GamepadButton.LeftShoulder, GamepadButton.RightShoulder, GamepadButton.A, GamepadButton.B,
+        GamepadButton.X, GamepadButton.Y,
+    };
+
+    // One args object per nesting depth would match RoutedEventArgsPool; a single one is enough for the spike
+    // because a handler that re-enters routing is not supported here.
+    static readonly GamepadButtonRoutedEventArgs pooledArgs = new GamepadButtonRoutedEventArgs();
+
+    /// <summary>
+    /// For every button pushed this frame on every UI gamepad, walks from <paramref name="focused"/> up the
+    /// ParentInputReceiver chain until a receiver sets Handled. Allocates nothing.
+    /// </summary>
+    public static void RouteButtonPushes(IInputReceiver focused)
+    {
+        var gamepads = FrameworkElement.GamePadsForUiControl;
+        for (int g = 0; g < gamepads.Count; g++)
+        {
+            IGamePad gamepad = gamepads[g];
+            for (int b = 0; b < AllButtons.Length; b++)
+            {
+                GamepadButton button = AllButtons[b];
+                if (gamepad.ButtonPushed(button))
+                {
+                    Route(focused, gamepad, button);
+                }
+            }
+        }
+    }
+
+    public static bool Route(IInputReceiver focused, IGamePad? gamepad, GamepadButton button)
+    {
+        pooledArgs.Handled = false;
+        pooledArgs.Button = button;
+        pooledArgs.GamePad = gamepad;
+        try
+        {
+            IInputReceiver? current = focused;
+            while (current != null)
+            {
+                if (current is IGamepadButtonReceiver handler)
+                {
+                    handler.OnGamepadButtonPushed(pooledArgs);
+                    if (pooledArgs.Handled)
+                    {
+                        return true;
+                    }
+                }
+                current = current.ParentInputReceiver;
+            }
+            return false;
+        }
+        finally
+        {
+            pooledArgs.GamePad = null;
+        }
+    }
+}
+#endif
