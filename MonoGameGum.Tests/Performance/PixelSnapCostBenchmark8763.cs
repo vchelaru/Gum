@@ -19,7 +19,7 @@ namespace MonoGameGum.Tests.Performance;
 public class PixelSnapCostBenchmark8763 : BaseTestClass
 {
     const int Warmup = 50;
-    const int Measured = 400;
+    const int Measured = 1000;
 
     readonly ITestOutputHelper _output;
     readonly List<string> _lines = new();
@@ -94,10 +94,13 @@ public class PixelSnapCostBenchmark8763 : BaseTestClass
             Array.Sort(copy);
             return copy[len / 2] * 1e9 / Stopwatch.Frequency;
         }
+        var sorted = (long[])ticks.Clone();
+        Array.Sort(sorted);
+        double p10 = sorted[Measured / 10] * 1e9 / Stopwatch.Frequency;
         double all = Median(ticks, 0, Measured);
         double h1 = Median(ticks, 0, Measured / 2);
         double h2 = Median(ticks, Measured / 2, Measured / 2);
-        Log($"{name}\tmedian_ns={all:F0}\thalf1={h1:F0}\thalf2={h2:F0}\thalfDiff={(Math.Abs(h1 - h2) / Math.Min(h1, h2) * 100):F1}%\tbytes/op={(double)bytes / Measured:F1}");
+        Log($"{name}\tp10_ns={p10:F0}\tmedian_ns={all:F0}\thalf1={h1:F0}\thalf2={h2:F0}\thalfDiff={(Math.Abs(h1 - h2) / Math.Min(h1, h2) * 100):F1}%\tbytes/op={(double)bytes / Measured:F1}");
     }
 
     void Log(string line)
