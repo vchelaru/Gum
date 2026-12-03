@@ -86,6 +86,7 @@
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\ComboBoxTests.cs" Link="Forms\Linked\ComboBoxTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\TabControlTests.cs" Link="Forms\Linked\TabControlTests.cs" />
 		<Compile Include="..\..\MonoGameGum.Tests\Forms\CustomTextComponent.cs" Link="Forms\Linked\CustomTextComponent.cs" />
+		<Compile Include="..\..\MonoGameGum.Tests\Forms\LocalizedTextGetterTests.cs" Link="Forms\Linked\LocalizedTextGetterTests.cs" />
 	</ItemGroup>
 
 	<!-- Golden-image baselines for GoldenImages/*Tests.cs (pixel-diff regression tests). -->
