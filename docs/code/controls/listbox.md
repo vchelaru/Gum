@@ -494,3 +494,19 @@ visual.MakeHeightSizedToChildren();
 </strong>
 button.Click += (_,_) => listBox.Items.Add("Item " + listBox.Items.Count);
 </code></pre>
+
+## Clipping Items
+
+`ClipMode` controls how the ListBox hides items scrolled past its edges. The default, `ClipMode.Scissor`, cuts an item at the edge, so a half-scrolled item shows its visible half. `ClipMode.Bounds` draws only items fully inside the ListBox and leaves an empty band where a cut item would be. Bounds mode does not end the current draw call when the ListBox draws, so a screen with many ListBoxes can draw in fewer draw calls.
+
+```csharp
+// Initialize
+ListBox listBox = new();
+listBox.ClipMode = RenderingLibrary.ClipMode.Bounds;
+```
+
+{% hint style="info" %}
+`ClipMode` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+For how clipping affects draw calls, see [Culling Off-Screen Renderables](../performance-and-optimization/culling-offscreen-renderables.md#bounds-clip-mode).

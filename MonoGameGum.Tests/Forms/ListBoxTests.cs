@@ -20,6 +20,31 @@ using Xunit;
 namespace MonoGameGum.Tests.Forms;
 public class ListBoxTests : BaseTestClass
 {
+    #region ClipMode
+
+    [Fact]
+    public void ClipMode_ShouldDefaultToScissor_OnListAndClipContainer()
+    {
+        ListBox listBox = new();
+
+        listBox.ClipMode.ShouldBe(ClipMode.Scissor);
+        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Scissor);
+    }
+
+    [Fact]
+    public void ClipMode_ShouldApplyToClipContainer_WhenSetAndWhenVisualChanges()
+    {
+        ListBox listBox = new();
+
+        listBox.ClipMode = ClipMode.Bounds;
+        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Bounds);
+
+        listBox.Visual = new global::Gum.Forms.DefaultVisuals.V3.ListBoxVisual(tryCreateFormsObject: false);
+        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Bounds);
+    }
+
+    #endregion
+
     #region Children
 
     [Fact]

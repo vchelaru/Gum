@@ -14,6 +14,22 @@ To avoid that wasted work, Gum skips drawing any renderable that falls entirely 
 
 Layout and visual state still run for off-screen content, so an item that scrolls back into view is already correct — only the drawing is skipped.
 
+
+## Bounds Clip Mode
+
+A clipping container restarts the batch when Gum enters and leaves it, which costs a draw call each time. Setting a container's `ClipMode` to `ClipMode.Bounds` removes that cost. Gum then uses no scissor: it skips every child that crosses the container's edges, so each child draws whole or not at all. A child larger than the container (such as a scrolling inner panel) is not drawn itself, but its own children are tested one by one. Layout does not change.
+
+```csharp
+// Initialize
+listBox.ClipMode = RenderingLibrary.ClipMode.Bounds; // a ListBox applies it to its clip container
+container.ClipMode = RenderingLibrary.ClipMode.Bounds; // any GraphicalUiElement with ClipsChildren
+```
+
+Bounds mode suits lists of equal items. It does not suit content that must show partially at the edge, such as text in a `TextBox`.
+
+{% hint style="info" %}
+`ClipMode` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 ## Disabling the Cull
 
 The cull is on by default. You can turn it off globally:

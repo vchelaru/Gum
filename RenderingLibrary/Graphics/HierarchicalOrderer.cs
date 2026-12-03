@@ -19,6 +19,42 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     public static readonly HierarchicalOrderer Instance = new HierarchicalOrderer();
 
     /// <summary>
+    /// The <see cref="ClipMode.Bounds"/> test (#8797) shared by both orderers. Returns false when
+    /// <paramref name="renderable"/> crosses the edge of the active Bounds clip and could fit inside it,
+    /// so it is skipped with its subtree. Otherwise <paramref name="drawsSelf"/> says whether it draws
+    /// itself: false when it is larger than the clip, whose children are then tested one by one.
+    /// Outside a Bounds clip, or without a scissor mapping, everything draws.
+    /// </summary>
+    internal static bool TestBoundsClip(
+        IRenderableIpso renderable,
+        ClipBoundsSource clipBounds,
+        System.Drawing.Rectangle? activeClip,
+        bool insideBoundsClip,
+        out bool drawsSelf)
+    {
+        drawsSelf = true;
+        if (!insideBoundsClip || !activeClip.HasValue || !clipBounds.CanResolveScissorRectangle)
+        {
+            return true;
+        }
+
+        BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(
+            clipBounds.GetScissorRectangle(renderable), activeClip.Value);
+        drawsSelf = result == BoundsClipResult.Draw;
+        return result != BoundsClipResult.Skip;
+    }
+
+    /// <summary>
+    /// Whether the children of <paramref name="renderable"/> are tested against a Bounds clip: it is a
+    /// Bounds clipper itself, or it sits inside one and is not a scissor clipper (a scissor inside a
+    /// Bounds clip cuts its own children instead).
+    /// </summary>
+    internal static bool ChildrenInsideBoundsClip(IRenderableIpso renderable, bool insideBoundsClip) =>
+        renderable.ClipsChildren
+            ? CameraScissorExtensions.ClipsByBounds(renderable)
+            : insideBoundsClip;
+
+    /// <summary>
     /// True for a plain container: a bare <see cref="InvisibleRenderable"/> (or a
     /// <c>GraphicalUiElement</c> wrapping one) that is not a render target, does not clip, and has
     /// default alpha, blend and color operation. It draws nothing, so the orderers leave it out of
@@ -90,7 +126,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             ? new ClipBoundsSource(camera, layer)
             : default;
 
-        AppendRenderables(layer.Renderables, clipBounds, null, destination);
+        AppendRenderables(layer.Renderables, clipBounds, null, false, destination);
     }
 
     /// <inheritdoc/>
@@ -100,13 +136,14 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         ClipBoundsSource clipBounds = default)
     {
         destination.Clear();
-        AppendRenderables(roots, clipBounds, null, destination);
+        AppendRenderables(roots, clipBounds, null, false, destination);
     }
 
     private static void AppendRenderables(
         IList<IRenderableIpso> renderables,
         ClipBoundsSource clipBounds,
         System.Drawing.Rectangle? activeClip,
+        bool insideBoundsClip,
         List<DrawCommand> destination)
     {
         int count = renderables.Count;
@@ -132,13 +169,19 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                 continue;
             }
 
-            bool clips = renderable.ClipsChildren;
+            if (!TestBoundsClip(renderable, clipBounds, activeClip, insideBoundsClip, out bool drawsSelf))
+            {
+                continue;
+            }
+
+            bool clipsByBounds = CameraScissorExtensions.ClipsByBounds(renderable);
+            bool clips = renderable.ClipsChildren && !clipsByBounds;
             if (clips)
             {
                 destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable));
             }
 
-            if (!DrawsNothing(renderable))
+            if (drawsSelf && !DrawsNothing(renderable))
             {
                 destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable));
             }
@@ -151,14 +194,14 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                     // Entering a clipper narrows the active clip for descendants (intersect, mirroring
                     // Renderer.AdjustRenderStates). Without a mapping we can't compute it, so leave it null.
                     System.Drawing.Rectangle? childClip = activeClip;
-                    if (clips && clipBounds.CanResolveScissorRectangle)
+                    if (renderable.ClipsChildren && clipBounds.CanResolveScissorRectangle)
                     {
                         System.Drawing.Rectangle thisClip = clipBounds.GetScissorRectangle(renderable);
                         childClip = activeClip.HasValue
                             ? System.Drawing.Rectangle.Intersect(activeClip.Value, thisClip)
                             : thisClip;
                     }
-                    AppendRenderables(children, clipBounds, childClip, destination);
+                    AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip), destination);
                 }
             }
 

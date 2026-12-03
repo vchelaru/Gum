@@ -16,13 +16,13 @@ namespace RenderingLibrary.Graphics
         }
 
         /// <summary>
-        /// The renderable whose rectangle clips this one: itself if it clips its children,
-        /// otherwise the nearest ancestor that does.
+        /// The renderable whose rectangle clips this one: itself if it clips its children with a scissor,
+        /// otherwise the nearest ancestor that does. A ClipMode.Bounds clipper cuts nothing, so it is passed over.
         /// </summary>
         public static IRenderableIpso? GetEffectiveClipper(this IRenderableIpso renderableIpso)
         {
             IRenderableIpso? current = renderableIpso;
-            while (current != null && !current.ClipsChildren)
+            while (current != null && (!current.ClipsChildren || CameraScissorExtensions.ClipsByBounds(current)))
             {
                 current = current.Parent;
             }

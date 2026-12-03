@@ -573,6 +573,20 @@ namespace RenderingLibrary.Graphics
         // Draws one visible renderable and (with RenderUsingHierarchy) its children.
         private void DrawRenderable(IRenderableIpso renderable, SystemManagers managers)
         {
+            // Inside a ClipMode.Bounds clip (#8797) the same rule as the shared orderers decides: skip a
+            // renderable that crosses the edge with its subtree, and walk one larger than the clip without
+            // drawing it.
+            bool drawsSelf = true;
+            if (_boundsClip is System.Drawing.Rectangle boundsClip)
+            {
+                BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(GetPixelBounds(renderable), boundsClip);
+                if (result == BoundsClipResult.Skip)
+                {
+                    return;
+                }
+                drawsSelf = result == BoundsClipResult.Draw;
+            }
+
             // A render-target container composites its baked offscreen texture in place of
             // walking its live children (its subtree was baked in the pre-pass, #3988). A
             // hidden one is skipped by the caller's Visible check, so no stale texture ghosts.
@@ -605,21 +619,52 @@ namespace RenderingLibrary.Graphics
                     bounds.Right > canvas.LocalClipBounds.Left &&
                     bounds.Left < canvas.LocalClipBounds.Right;
 
-                if (isOnScreen)
+                System.Drawing.Rectangle? outerBoundsClip = _boundsClip;
+                if (isOnScreen && CameraScissorExtensions.ClipsByBounds(renderable))
+                {
+                    // No canvas clip and no batch flush: children are tested against this rectangle,
+                    // narrowed by the clips already applied, as the orderers intersect the active clip.
+                    System.Drawing.Rectangle thisClip = GetPixelBounds(renderable);
+                    if (ClipAppliedByWalk != null)
+                    {
+                        SKRect walkClip = canvas.LocalClipBounds;
+                        thisClip = System.Drawing.Rectangle.Intersect(thisClip, ToPixelRectangle(walkClip.Left, walkClip.Top, walkClip.Right, walkClip.Bottom));
+                    }
+                    _boundsClip = outerBoundsClip.HasValue ? System.Drawing.Rectangle.Intersect(outerBoundsClip.Value, thisClip) : thisClip;
+                    try
+                    {
+                        if (drawsSelf)
+                        {
+                            RenderOne(renderable, managers);
+                        }
+                        DrawChildren(renderable, managers);
+                    }
+                    finally
+                    {
+                        _boundsClip = outerBoundsClip;
+                    }
+                }
+                else if (isOnScreen)
                 {
                     FlushBatches();
                     canvas.Save();
                     canvas.ClipTo(renderable);
                     IRenderableIpso? outerClipper = ClipAppliedByWalk;
                     ClipAppliedByWalk = renderable;
+                    // A scissor inside a Bounds clip cuts its own children instead.
+                    _boundsClip = null;
                     try
                     {
-                        RenderOne(renderable, managers);
+                        if (drawsSelf)
+                        {
+                            RenderOne(renderable, managers);
+                        }
                         DrawChildren(renderable, managers);
                     }
                     finally
                     {
                         ClipAppliedByWalk = outerClipper;
+                        _boundsClip = outerBoundsClip;
                     }
                     FlushBatches();
                     canvas.Restore();
@@ -627,9 +672,26 @@ namespace RenderingLibrary.Graphics
             }
             else
             {
-                RenderOne(renderable, managers);
+                if (drawsSelf)
+                {
+                    RenderOne(renderable, managers);
+                }
                 DrawChildren(renderable, managers);
             }
+        }
+
+        // The active ClipMode.Bounds rectangle in world pixels while the walk is inside one, else null (#8797).
+        private System.Drawing.Rectangle? _boundsClip;
+
+        private static System.Drawing.Rectangle GetPixelBounds(IRenderableIpso renderable) =>
+            ToPixelRectangle(renderable.GetAbsoluteLeft(), renderable.GetAbsoluteTop(),
+                renderable.GetAbsoluteRight(), renderable.GetAbsoluteBottom());
+
+        private static System.Drawing.Rectangle ToPixelRectangle(float left, float top, float right, float bottom)
+        {
+            int x = (int)System.MathF.Round(left);
+            int y = (int)System.MathF.Round(top);
+            return new System.Drawing.Rectangle(x, y, (int)System.MathF.Round(right) - x, (int)System.MathF.Round(bottom) - y);
         }
 
         private void DrawChildren(IRenderableIpso renderable, SystemManagers managers)

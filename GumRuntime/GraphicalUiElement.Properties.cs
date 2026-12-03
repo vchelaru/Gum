@@ -1060,6 +1060,27 @@ public partial class GraphicalUiElement
         }
     }
 
+    private global::RenderingLibrary.ClipMode mClipMode;
+
+    /// <summary>
+    /// How this element clips its children when <see cref="ClipsChildren"/> is true. The default,
+    /// <see cref="global::RenderingLibrary.ClipMode.Scissor"/>, cuts children at this element's edges.
+    /// <see cref="global::RenderingLibrary.ClipMode.Bounds"/> skips every child that crosses the edges,
+    /// so nothing is cut and the batch is not restarted. Has no effect while ClipsChildren is false.
+    /// </summary>
+    public global::RenderingLibrary.ClipMode ClipMode
+    {
+        get => mClipMode;
+        set
+        {
+            if (mClipMode != value)
+            {
+                mClipMode = value;
+                ReportTypedPropertyChanged(nameof(ClipMode));
+            }
+        }
+    }
+
 #if !FRB
     /// <summary>
     /// The list of <see cref="AnimationRuntime"/> objects available on this element.
