@@ -1,5 +1,6 @@
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
+using Gum.Renderables;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 using Shouldly;
@@ -89,6 +90,120 @@ public class ImageRadialFillPixelTests : BaseTestClass
         half[(70 * CaptureSize) + 110].ShouldBe(Red);
         half[(70 * CaptureSize) + 95].ShouldBe(whole[(70 * CaptureSize) + 95]);
         IsDrawn(half, 45, 70).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Radial_BetweenShapesAndSprites_KeepsDrawOrder()
+    {
+        using ShapeGameLease game = new ShapeGameLease();
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+
+        using Texture2D texture = new Texture2D(gd, 1, 1);
+        texture.SetData(new[] { Blue });
+
+        // Sprite, shape, radial image, shape, sprite, each overlapping the one before by half.
+        ContainerRuntime root = new() { Width = CaptureSize, Height = CaptureSize };
+#pragma warning disable CS0618 // ColoredRectangleRuntime is obsolete; simplest SpriteBatch fill.
+        ColoredRectangleRuntime first = new() { X = 0, Y = 0, Width = 60, Height = 60, Color = Red };
+        ColoredRectangleRuntime last = new() { X = 120, Y = 0, Width = 60, Height = 60, Color = new XnaColor((byte)0, (byte)255, (byte)255, (byte)255) };
+#pragma warning restore CS0618
+        RectangleRuntime second = new() { X = 30, Y = 0, Width = 60, Height = 60, IsFilled = true, FillColor = new XnaColor((byte)0, (byte)255, (byte)0, (byte)255) };
+        RectangleRuntime fourth = new() { X = 90, Y = 0, Width = 60, Height = 60, IsFilled = true, FillColor = new XnaColor((byte)255, (byte)0, (byte)255, (byte)255) };
+        Image image = new();
+        ((GumSprite)image.Visual.RenderableComponent!).Texture = texture;
+        image.Visual.X = 60;
+        image.Visual.Width = 60;
+        image.Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.Visual.Height = 60;
+        image.Visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.FillMode = ImageFillMode.Radial;
+        image.FillAmount = .75f;
+        root.AddChild(first);
+        root.AddChild(second);
+        root.AddChild(image.Visual);
+        root.AddChild(fourth);
+        root.AddChild(last);
+        root.AddToManagers(managers, null);
+        root.UpdateLayout();
+
+        image.Visual.BatchKey.ShouldBe("Apos.Shapes.Texture");
+        XnaColor[] pixels = DrawToCapture(gd, managers);
+        root.RemoveFromManagers();
+
+        pixels[(45 * CaptureSize) + 45].ShouldBe(new XnaColor((byte)0, (byte)255, (byte)0, (byte)255));
+        // The image's swept bottom-left covers the shape; its unswept top-left lets the shape show.
+        pixels[(45 * CaptureSize) + 75].ShouldBe(Blue);
+        pixels[(15 * CaptureSize) + 75].ShouldBe(new XnaColor((byte)0, (byte)255, (byte)0, (byte)255));
+        pixels[(45 * CaptureSize) + 105].ShouldBe(new XnaColor((byte)255, (byte)0, (byte)255, (byte)255));
+        pixels[(45 * CaptureSize) + 135].ShouldBe(new XnaColor((byte)0, (byte)255, (byte)255, (byte)255));
+    }
+
+    [Fact]
+    public void Radial_ShapesReferencedButShapeRendererNotInitialized_DrawsTheWholeImageInTheSpriteBatch()
+    {
+        using PlainGameLease game = new PlainGameLease();
+        AposShapeRuntime.RegisterRuntimeTypes();
+        if (ShapeRenderer.Self.IsInitialized)
+        {
+            ShapeRenderer.Self.Uninitialize();
+        }
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+
+        using Texture2D texture = new Texture2D(gd, 1, 1);
+        texture.SetData(new[] { Blue });
+        ContainerRuntime root = new() { Width = CaptureSize, Height = CaptureSize };
+        Image image = new();
+        ((GumSprite)image.Visual.RenderableComponent!).Texture = texture;
+        image.Visual.Width = 60;
+        image.Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.Visual.Height = 60;
+        image.Visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        image.FillMode = ImageFillMode.Radial;
+        image.FillAmount = .25f;
+        root.AddChild(image.Visual);
+        root.AddToManagers(managers, null);
+        root.UpdateLayout();
+
+        image.Visual.BatchKey.ShouldBe("SpriteBatch");
+        XnaColor[] pixels = DrawToCapture(gd, managers);
+        root.RemoveFromManagers();
+
+        pixels[(15 * CaptureSize) + 45].ShouldBe(Blue);
+        pixels[(45 * CaptureSize) + 45].ShouldBe(Blue);
+        pixels[(45 * CaptureSize) + 15].ShouldBe(Blue);
+        pixels[(15 * CaptureSize) + 15].ShouldBe(Blue);
+    }
+
+    // Gum initialized without UseShapes.
+    private sealed class PlainGameLease : SharedGameLease
+    {
+        public PlainGameLease()
+        {
+            Gum.GumService.Default.Initialize(Game, Gum.Forms.DefaultVisualsVersion.V3);
+        }
+
+        protected override void OnDispose()
+        {
+            if (Gum.GumService.Default.IsInitialized)
+            {
+                Gum.GumService.Default.Uninitialize();
+            }
+        }
+    }
+
+    private static XnaColor[] DrawToCapture(GraphicsDevice gd, SystemManagers managers)
+    {
+        using RenderTarget2D capture = new(gd, CaptureSize, CaptureSize, false, SurfaceFormat.Color,
+            DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        gd.SetRenderTarget(capture);
+        gd.Clear(XnaColor.Black);
+        managers.Renderer.Draw(managers);
+        gd.SetRenderTarget(null);
+        XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
+        capture.GetData(pixels);
+        return pixels;
     }
 
     private static bool IsDrawn(XnaColor[] pixels, int x, int y)

@@ -273,7 +273,7 @@ public class ImageFillTests : BaseTestClass
     }
 
     [Fact]
-    public void Render_RadialWithoutRenderer_ShouldDrawUnfilledAndWarnOnce()
+    public void Render_RadialWithoutRenderer_ShouldDrawWholeAndWarnOnce()
     {
         List<string> warnings = new();
         Action<string> originalReport = Image.ImageFillGue.ReportWarning;

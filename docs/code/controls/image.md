@@ -59,7 +59,7 @@ cooldown.AddToRoot();
 cooldown.FillAmount = 1 - (secondsLeft / cooldownSeconds);
 ```
 
-On MonoGame and KNI, radial fill needs the `Gum.Shapes.MonoGame` or `Gum.Shapes.KNI` package with `GumUI.UseShapes()` called (see [Shapes](../standard-visuals/shapes-apos.shapes.md)). SkiaGum needs no extra package. raylib and FNA do not support radial fill. Where radial fill is not available, the image draws unfilled and Gum writes one warning to the console.
+On MonoGame and KNI, radial fill needs the `Gum.Shapes.MonoGame` or `Gum.Shapes.KNI` package with `GumUI.UseShapes()` called (see [Shapes](../standard-visuals/shapes-apos.shapes.md)). SkiaGum needs no extra package. raylib and FNA do not support radial fill. Where radial fill is not available, the image draws whole at any `FillAmount` above 0, nothing at 0, and Gum writes one warning to the console.
 
 {% hint style="info" %}
 `ImageFillMode.Radial` is available in January 2027, or now if building Gum from source.
