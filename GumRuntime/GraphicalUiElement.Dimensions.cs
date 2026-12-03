@@ -98,17 +98,54 @@ public partial class GraphicalUiElement
     }
 
     // SPIKE #8763: opt-in whole-pixel layout. Null inherits from the parent; root default false.
-    public bool? SnapLayoutToWholePixels { get; set; }
+    // MEASURE #8763: the resolved value is cached per element; setting it or reparenting walks down.
+    bool? _snapLayoutToWholePixels;
+    bool _effectiveSnapLayoutToWholePixels;
 
-    public bool EffectiveSnapLayoutToWholePixels
+    public bool? SnapLayoutToWholePixels
     {
-        get
+        get => _snapLayoutToWholePixels;
+        set
         {
-            for (var gue = this; gue != null; gue = gue.EffectiveParentGue)
+            _snapLayoutToWholePixels = value;
+            RefreshEffectiveSnap();
+        }
+    }
+
+    public bool EffectiveSnapLayoutToWholePixels => _effectiveSnapLayoutToWholePixels;
+
+    // Recomputes the resolved value from this element's own setting or its effective parent, and
+    // pushes a change down to every descendant that inherits.
+    internal void RefreshEffectiveSnap()
+    {
+        bool resolved = _snapLayoutToWholePixels ?? EffectiveParentGue?._effectiveSnapLayoutToWholePixels ?? false;
+        if (resolved != _effectiveSnapLayoutToWholePixels)
+        {
+            SetEffectiveSnapRecursive(resolved);
+        }
+    }
+
+    void SetEffectiveSnapRecursive(bool resolved)
+    {
+        _effectiveSnapLayoutToWholePixels = resolved;
+        var children = _childrenWrapper;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if (child._snapLayoutToWholePixels == null && child._effectiveSnapLayoutToWholePixels != resolved)
             {
-                if (gue.SnapLayoutToWholePixels.HasValue) return gue.SnapLayoutToWholePixels.Value;
+                child.SetEffectiveSnapRecursive(resolved);
             }
-            return false;
+        }
+        // Contained instances with no Parent have this element as their effective parent.
+        for (int i = 0; i < mWhatThisContains.Count; i++)
+        {
+            var contained = mWhatThisContains[i];
+            if (contained._parent == null && contained._snapLayoutToWholePixels == null &&
+                contained._effectiveSnapLayoutToWholePixels != resolved)
+            {
+                contained.SetEffectiveSnapRecursive(resolved);
+            }
         }
     }
 

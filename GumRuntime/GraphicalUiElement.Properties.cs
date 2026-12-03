@@ -521,6 +521,9 @@ public partial class GraphicalUiElement
                     _isSettingParent = false;
                 }
 
+                // Before layout, so this subtree lays out with the inherited snap of its new parent.
+                RefreshEffectiveSnap();
+
                 // If layout is suppressed, the parent may not get set
                 // and it's possible to have a floating visible=true object
                 // that gets rendered without a parent:
@@ -608,6 +611,7 @@ public partial class GraphicalUiElement
                 {
                     mWhatContainsThis.mWhatThisContains.Add(this);
                 }
+                RefreshEffectiveSnap();
             }
         }
     }
