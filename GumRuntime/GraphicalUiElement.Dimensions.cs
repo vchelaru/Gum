@@ -97,6 +97,33 @@ public partial class GraphicalUiElement
         }
     }
 
+    // SPIKE #8763: opt-in whole-pixel layout. Null inherits from the parent; root default false.
+    public bool? SnapLayoutToWholePixels { get; set; }
+
+    public bool EffectiveSnapLayoutToWholePixels
+    {
+        get
+        {
+            for (var gue = this; gue != null; gue = gue.EffectiveParentGue)
+            {
+                if (gue.SnapLayoutToWholePixels.HasValue) return gue.SnapLayoutToWholePixels.Value;
+            }
+            return false;
+        }
+    }
+
+    float SnapSize(float value, DimensionUnitType unit)
+    {
+        if (!EffectiveSnapLayoutToWholePixels) return value;
+        // Content-measured sizes round up so text never wraps from losing a fraction of a pixel.
+        return IsMeasuredFromChildren(unit)
+            ? (float)System.Math.Ceiling(value - 0.001f)
+            : (float)System.Math.Round(value, System.MidpointRounding.AwayFromZero);
+    }
+
+    float SnapPosition(float value) => EffectiveSnapLayoutToWholePixels
+        ? (float)System.Math.Round(value, System.MidpointRounding.AwayFromZero) : value;
+
     static bool IsSizedFromOtherDimension(DimensionUnitType unit) =>
         unit == DimensionUnitType.PercentageOfOtherDimension || unit == DimensionUnitType.MaintainFileAspectRatio;
 
@@ -376,6 +403,7 @@ public partial class GraphicalUiElement
 
         pixelHeightToSet = ClampToMinMax(ToFiniteSize(pixelHeightToSet), _minHeight, _maxHeight);
 
+        pixelHeightToSet = SnapSize(pixelHeightToSet, mHeightUnit);
         RequiredContainedObject.Height = pixelHeightToSet;
     }
 
@@ -928,6 +956,7 @@ public partial class GraphicalUiElement
 
 
         pixelWidthToSet = ClampToMinMax(ToFiniteSize(pixelWidthToSet), _minWidth, _maxWidth);
+        pixelWidthToSet = SnapSize(pixelWidthToSet, mWidthUnit);
 
         RequiredContainedObject.Width = pixelWidthToSet;
 

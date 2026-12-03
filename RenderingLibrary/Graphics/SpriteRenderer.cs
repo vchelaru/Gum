@@ -127,6 +127,9 @@ public class SpriteRenderer
         set;
     }
 
+    // SPIKE #8763
+    internal float CurrentSnapZoom { get; set; }
+
     /// <summary>
     /// Whether a FONT GLYPH's destination origin gets snapped to the nearest device pixel even when
     /// the effective scale (zoom * sprite scale) isn't a whole number -- e.g. font oversampling or a
@@ -483,6 +486,7 @@ public class SpriteRenderer
                 zoom = layerCameraSettings.Zoom ?? camera.Zoom;
             }
             CurrentZoom = zoom;
+            CurrentSnapZoom = layerCameraSettings.IsInScreenSpace ? zoom : (camera.PositionSnapScale ?? zoom);
 
             float x;
             float y;
@@ -540,6 +544,7 @@ public class SpriteRenderer
         {
             matrix = camera.GetTransformationMatrix(forRendering:true).ToXNA();
             CurrentZoom = camera.Zoom;
+            CurrentSnapZoom = camera.PositionSnapScale ?? camera.Zoom;
         }
         return matrix;
     }
@@ -825,8 +830,8 @@ public class SpriteRenderer
             // Therefore, the solution is that we need to continue to use the same side-snapping
             // logic when dealing with everything EXCEPT fonts. When dealing with fonts, do size snapping
             // instead.
-            float x = MathFunctions.RoundToInt(position.X * CurrentZoom) / CurrentZoom + effectivePixelOffsetX / CurrentZoom;
-            float y = MathFunctions.RoundToInt(position.Y * CurrentZoom) / CurrentZoom + effectivePixelOffsetY / CurrentZoom;
+            float x = MathFunctions.RoundToInt(position.X * CurrentSnapZoom) / CurrentSnapZoom + effectivePixelOffsetX / CurrentZoom;
+            float y = MathFunctions.RoundToInt(position.Y * CurrentSnapZoom) / CurrentSnapZoom + effectivePixelOffsetY / CurrentZoom;
 
             if (!isIntegerScale && dimensionSnapping == DimensionSnapping.DimensionSnapping)
             {
@@ -871,8 +876,8 @@ public class SpriteRenderer
 
                 if (dimensionSnapping == DimensionSnapping.SideSnapping)
                 {
-                    worldRightRounded = MathFunctions.RoundToInt(worldRightAfterRotation * CurrentZoom) / CurrentZoom + effectivePixelOffsetX / CurrentZoom;
-                    worldBottomRounded = MathFunctions.RoundToInt(worldBottomAfterRotation * CurrentZoom) / CurrentZoom + effectivePixelOffsetY / CurrentZoom;
+                    worldRightRounded = MathFunctions.RoundToInt(worldRightAfterRotation * CurrentSnapZoom) / CurrentSnapZoom + effectivePixelOffsetX / CurrentZoom;
+                    worldBottomRounded = MathFunctions.RoundToInt(worldBottomAfterRotation * CurrentSnapZoom) / CurrentSnapZoom + effectivePixelOffsetY / CurrentZoom;
                     
                     roundedWidth = worldRightRounded - x;
                     roundedHeight = worldBottomRounded - y;
