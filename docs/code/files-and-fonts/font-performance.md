@@ -50,9 +50,9 @@ textRuntime.UpdateLayout();
 
 While the flag is set, the font-property setters mark the element as needing a font refresh but skip creating the font. When layout resumes, the font is created once instead of once per setter.
 
-Note that this is the only mechanism that defers font atlas generation. Per-instance `SuspendLayout()` / `ResumeLayout()` defers layout calls but does **not** currently defer font atlas generation on the set-by-string path — the path used by `ApplyState`. To batch font property changes, use the global `IsAllLayoutSuspended` flag.
+Calling `SuspendLayout()` on the text (or an element above it with `recursive: true`) defers font creation the same way, and `ResumeLayout()` creates the font once.
 
-This same flag also reduces general layout call counts; see [Measuring Layout Calls](../performance-and-optimization/measuring-layout-calls.md) for that side of the story.
+This same flag also reduces general layout call counts. See [Measuring Layout Calls](../performance-and-optimization/measuring-layout-calls.md) for that side of the story.
 
 ## Atlas Memory Cost
 

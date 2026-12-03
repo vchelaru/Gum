@@ -152,7 +152,9 @@ for(int i = 0; i &#x3C; 20; i++)
 
 <figure><img src="../../.gitbook/assets/02_08 34 32.png" alt=""><figcaption><p>Significantly reduced layout calls</p></figcaption></figure>
 
-This same flag also defers font atlas generation, which is the recommended way to batch font property changes on a `TextRuntime` — see [Font Performance](../files-and-fonts/font-performance.md) for the font-specific story.
+The final `UpdateLayout` lays out the `StackPanel` and every element in it, whether or not it changed. That cost is right when building new UI. To change a few elements in a large tree that is already laid out, call `SuspendLayout(recursive: true)` and `ResumeLayout(recursive: true)` on a common parent instead, which lays out only the elements that changed. See [IsAllLayoutSuspended](../gum-code-reference/graphicaluielement/isalllayoutsuspended.md#what-the-final-updatelayout-costs) for an example.
+
+This same flag also defers font atlas generation when font properties change on a `TextRuntime`. See [Font Performance](../files-and-fonts/font-performance.md) for the font-specific story.
 
 ## States and Layout Calls
 
