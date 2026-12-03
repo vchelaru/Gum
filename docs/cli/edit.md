@@ -204,7 +204,7 @@ Un-exposes the variable `Hud` exposes as `Counter1Text`, like the tool's **Un-ex
 
 Removes a set value so the variable falls back to its inherited value, like **Make Default** in the **Variables** tab. `name`, `state` and `category` work as in `setVariable`. An exposed variable stays exposed. A variable added with `addVariable` goes back to its type's zero value, such as `0` or `false`. In a category state the variable takes the default state's value instead, since every state in a category sets it. References that read the variable are updated like they are after `setVariable`.
 
-With `category` and no `state`, the variable is removed from every state in the category, like the X next to a variable when the category is selected in the tool. Other categories and the default state keep their values. The op fails if no state in the category sets the variable.
+With `category` and no `state`, the variable is removed from every state in the category, like the X next to a variable when the category is selected in the tool. Other categories and the default state keep their values. The op fails if no state in the category sets the variable. References that read the variable are not updated, the same as in the tool.
 
 ## Renaming
 
