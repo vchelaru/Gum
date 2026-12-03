@@ -256,5 +256,18 @@ public class GeneratedFormsConstructorTests : GeneratedFormsConstructionHarness
                 || (variable.Name == "DefaultChildContainer" && variable.Value as string == "ListBoxInstance"));
             state.VariableLists.RemoveAll(variable => variable.Name.StartsWith("ListBoxInstance."));
         }
+
+        // The template's DemoScreenGum parents items into ComboBoxInstance.ListBoxInstance, which no longer exists.
+        foreach (ElementSave element in project.Screens.Cast<ElementSave>().Concat(project.Components))
+        {
+            foreach (InstanceSave combo in element.Instances.Where(item => item.BaseType == "Controls/ComboBox"))
+            {
+                foreach (StateSave state in element.AllStates)
+                {
+                    state.Variables.RemoveAll(variable => variable.Name.EndsWith(".Parent")
+                        && variable.Value is string parent && parent.StartsWith(combo.Name + ".ListBoxInstance."));
+                }
+            }
+        }
     }
 }
