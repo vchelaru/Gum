@@ -149,6 +149,10 @@ internal sealed class ToolExceptionWatch : IDisposable
             return null;
         }
 
+        public void RecordFatalAutomaticReport(string logPath, AutomaticReport automaticReport)
+        {
+        }
+
         public void PromptForPreviousCrash()
         {
         }

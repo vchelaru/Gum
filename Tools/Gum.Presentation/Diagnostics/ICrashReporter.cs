@@ -38,6 +38,13 @@ public interface ICrashReporter
     string? ReportFatal(Exception exception, string source);
 
     /// <summary>
+    /// Saves what happened to the automatic report of the crash logged at <paramref name="logPath"/>,
+    /// so <see cref="PromptForPreviousCrash"/> can tell the user. A log with no record counts as
+    /// <see cref="AutomaticReport.NotSent"/>. Never throws.
+    /// </summary>
+    void RecordFatalAutomaticReport(string logPath, AutomaticReport automaticReport);
+
+    /// <summary>
     /// Tells the user about logs from a crash that ended an earlier session, once: the logs then
     /// move to the Reported subfolder.
     /// </summary>

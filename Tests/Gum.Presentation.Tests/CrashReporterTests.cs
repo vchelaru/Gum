@@ -153,6 +153,62 @@ public class CrashReporterTests : IDisposable
     }
 
     [Fact]
+    public void PromptForPreviousCrash_AutomaticReportSent_SaysSo_WithoutAskingForAGitHubIssue()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string fatalLog = crashedSession.ReportFatal(new InvalidOperationException("fatal"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(fatalLog, AutomaticReport.Sent);
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.Single().ShouldContain("A report was sent to the Gum developers automatically.");
+        _notifications.Single().ShouldNotContain("github.com");
+    }
+
+    [Fact]
+    public void PromptForPreviousCrash_AutomaticReportFailed_SaysSo_AndAsksForAGitHubIssue()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string fatalLog = crashedSession.ReportFatal(new InvalidOperationException("fatal"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(fatalLog, AutomaticReport.Failed);
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.Single().ShouldContain("The automatic report to the Gum developers could not be sent.");
+        _notifications.Single().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PromptForPreviousCrash_NotSentOrNoRecord_AsksForAGitHubIssue(bool recordNotSent)
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string fatalLog = crashedSession.ReportFatal(new InvalidOperationException("fatal"), "Unhandled exception")!;
+        if (recordNotSent)
+        {
+            crashedSession.RecordFatalAutomaticReport(fatalLog, AutomaticReport.NotSent);
+        }
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.Single().ShouldEndWith("Please attach them to a GitHub issue at github.com/vchelaru/Gum/issues.");
+    }
+
+    [Fact]
+    public void PromptForPreviousCrash_OneOfTwoCrashesNotSent_AsksForAGitHubIssue()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string sentLog = crashedSession.ReportFatal(new InvalidOperationException("first"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(sentLog, AutomaticReport.Sent);
+        crashedSession.ReportFatal(new InvalidOperationException("second"), "Unhandled exception");
+
+        new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
+
+        _notifications.Single().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
+    [Fact]
     public void PromptForPreviousCrash_OnlyRecoverableErrorsLogged_SaysNothing()
     {
         CrashReporter previousSession = new CrashReporter(_directory, "1.0", _ => { });

@@ -66,6 +66,34 @@ public class SentryCrashReporterTests
         _inner.Verify(x => x.ReportRecoverable(_exception, "ui", expected), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false, false, AutomaticReport.NotSent)]
+    [InlineData(true, false, AutomaticReport.Sent)]
+    [InlineData(true, true, AutomaticReport.Failed)]
+    public void ReportFatal_RecordsWhatHappenedToTheReportNextToTheLog(bool isSendingAllowed, bool sendThrows, AutomaticReport expected)
+    {
+        _isSendingAllowed = isSendingAllowed;
+        _inner.Setup(x => x.ReportFatal(_exception, "domain")).Returns("f.txt");
+        if (sendThrows)
+        {
+            _sender.Setup(x => x.Send(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<bool>())).Throws<HttpRequestException>();
+        }
+
+        Create().ReportFatal(_exception, "domain");
+
+        _inner.Verify(x => x.RecordFatalAutomaticReport("f.txt", expected), Times.Once);
+    }
+
+    [Fact]
+    public void ReportFatal_NoLogWritten_RecordsNothing()
+    {
+        _isSendingAllowed = true;
+
+        Create().ReportFatal(_exception, "domain");
+
+        _inner.Verify(x => x.RecordFatalAutomaticReport(It.IsAny<string>(), It.IsAny<AutomaticReport>()), Times.Never);
+    }
+
     [Fact]
     public void LogRecoverable_IsNeverSent()
     {

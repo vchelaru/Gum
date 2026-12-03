@@ -74,10 +74,22 @@ public class SentryCrashReporter : ICrashReporter
     /// <inheritdoc/>
     public string? ReportFatal(Exception exception, string source)
     {
+        // Logged first, so the crash is on disk even if the send hangs or the process dies during it.
         string? path = TryInner(() => _inner.ReportFatal(exception, source));
-        TrySend(exception, source, isFatal: true);
+        AutomaticReport automaticReport = TrySend(exception, source, isFatal: true);
+        if (path != null)
+        {
+            RecordFatalAutomaticReport(path, automaticReport);
+        }
         return path;
     }
+
+    /// <inheritdoc/>
+    public void RecordFatalAutomaticReport(string logPath, AutomaticReport automaticReport) => TryInner<object?>(() =>
+    {
+        _inner.RecordFatalAutomaticReport(logPath, automaticReport);
+        return null;
+    });
 
     /// <inheritdoc/>
     public void PromptForPreviousCrash() => TryInner<object?>(() =>
