@@ -44,7 +44,7 @@ The fill draws only when the image has a parent, such as after `AddToRoot` or `A
 
 `ImageFillMode.Radial` draws a wedge that sweeps clockwise from the top around the image's center, like a clock hand. A `FillAmount` of `0.125` reaches the top-right corner whatever the image's shape.
 
-<figure><img src="../../.gitbook/assets/03_06 10 00.png" alt=""><figcaption><p><code>Radial</code> at <code>FillAmount</code> 0.25, 0.5, 0.75 and 1</p></figcaption></figure>
+<figure><img src="../../.gitbook/assets/03_06 10 00.png" alt=""><figcaption><p><code>Radial</code> at <code>FillAmount</code> 0.1, 0.4, 0.625 and 0.875</p></figcaption></figure>
 
 The following code makes a cooldown icon:
 
