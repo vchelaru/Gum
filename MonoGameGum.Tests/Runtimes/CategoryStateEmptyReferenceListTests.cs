@@ -1,0 +1,124 @@
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.GueDeriving;
+using Gum.Managers;
+using Gum.Wireframe;
+using GumRuntime;
+using RenderingLibrary;
+using Shouldly;
+using System.Collections.Generic;
+using Xunit;
+
+namespace MonoGameGum.Tests.Runtimes;
+
+/// <summary>
+/// #7662: what an empty <c>Background.VariableReferences</c> list in one category state does to a value
+/// another state of the category set through a reference. A state's reference rows only fill that
+/// state's own scalars; switching states restores a value only through the scalar the state sets.
+/// </summary>
+public class CategoryStateEmptyReferenceListTests : BaseTestClass
+{
+    private const int RestingRed = 10;
+    private const int SwatchRed = 200;
+
+    public CategoryStateEmptyReferenceListTests()
+    {
+        StandardElementsManager.Self.Initialize();
+        StandardRuntimeRegistrations.Register();
+    }
+
+    public override void Dispose()
+    {
+        ObjectFinder.Self.GumProjectSave = null;
+        base.Dispose();
+    }
+
+    [Fact]
+    public void ApplyState_EmptyListWithoutScalar_KeepsTheValueTheOtherStatesReferenceWrote()
+    {
+        GraphicalUiElement item = Build(enabledSetsRed: false);
+
+        item.ApplyState("ItemCategory", "Highlighted");
+        Red(item).ShouldBe(SwatchRed);
+        item.ApplyState("ItemCategory", "Enabled");
+
+        Red(item).ShouldBe(SwatchRed);
+    }
+
+    [Fact]
+    public void ApplyState_EmptyListWithScalar_RestoresTheStatesOwnValue()
+    {
+        GraphicalUiElement item = Build(enabledSetsRed: true);
+
+        item.ApplyState("ItemCategory", "Highlighted");
+        Red(item).ShouldBe(SwatchRed);
+        item.ApplyState("ItemCategory", "Enabled");
+
+        Red(item).ShouldBe(RestingRed);
+    }
+
+    private static int Red(GraphicalUiElement item) =>
+        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Background")!).Red;
+
+    private static GraphicalUiElement Build(bool enabledSetsRed)
+    {
+        GumProjectSave project = new GumProjectSave();
+        foreach (string standard in new[] { "Container", "ColoredRectangle" })
+        {
+            StandardElementSave standardElement = new StandardElementSave { Name = standard };
+            standardElement.States.Add(StandardElementsManager.Self.GetDefaultStateFor(standard)!);
+            standardElement.DefaultState!.ParentContainer = standardElement;
+            project.StandardElements.Add(standardElement);
+        }
+
+        ComponentSave styles = new ComponentSave { Name = "Styles", BaseType = "Container" };
+        StateSave stylesDefault = new StateSave { Name = "Default", ParentContainer = styles };
+        styles.States.Add(stylesDefault);
+        styles.Instances.Add(new InstanceSave { Name = "Swatch", BaseType = "ColoredRectangle", ParentContainer = styles });
+        stylesDefault.Variables.Add(new VariableSave { Name = "Swatch.Red", Type = "int", Value = SwatchRed, SetsValue = true });
+        project.Components.Add(styles);
+
+        ComponentSave item = new ComponentSave { Name = "Item", BaseType = "Container" };
+        StateSave itemDefault = new StateSave { Name = "Default", ParentContainer = item };
+        item.States.Add(itemDefault);
+        item.Instances.Add(new InstanceSave { Name = "Background", BaseType = "ColoredRectangle", ParentContainer = item });
+        itemDefault.Variables.Add(new VariableSave { Name = "Background.Red", Type = "int", Value = RestingRed, SetsValue = true });
+
+        StateSaveCategory category = new StateSaveCategory { Name = "ItemCategory" };
+        StateSave enabled = new StateSave { Name = "Enabled", ParentContainer = item };
+        enabled.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Background.VariableReferences",
+            Type = "string",
+            Value = new List<string>()
+        });
+        if (enabledSetsRed)
+        {
+            enabled.Variables.Add(new VariableSave { Name = "Background.Red", Type = "int", Value = RestingRed, SetsValue = true });
+        }
+        StateSave highlighted = new StateSave { Name = "Highlighted", ParentContainer = item };
+        highlighted.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Background.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Red = Components/Styles.Swatch.Red" }
+        });
+        category.States.Add(enabled);
+        category.States.Add(highlighted);
+        item.Categories.Add(category);
+        project.Components.Add(item);
+
+        ScreenSave screen = new ScreenSave { Name = "TestScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Item1", BaseType = "Item", ParentContainer = screen });
+        project.Screens.Add(screen);
+
+        project.Initialize();
+        ObjectFinder.Self.GumProjectSave = project;
+        // What GumService does before the first build: fills Highlighted's scalar from its reference row.
+        project.ApplyAllVariableReferences();
+
+        GraphicalUiElement screenVisual = screen.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
+        return screenVisual.GetGraphicalUiElementByName("Item1")!;
+    }
+}
