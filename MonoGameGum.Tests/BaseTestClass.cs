@@ -70,6 +70,7 @@ public class BaseTestClass : IDisposable
         gumService.Root.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
         gumService.Root.Height = 0;
         gumService.Root.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+        gumService.Root.GamepadNavigationMode = null;
         gumService.Root.UpdateLayout();
 
         // Popup and modal roots are left-origin and sized to the canvas by Update.
@@ -77,6 +78,7 @@ public class BaseTestClass : IDisposable
         {
             if (popupOrModalRoot != null)
             {
+                popupOrModalRoot.GamepadNavigationMode = null;
                 FormsUtilities.SetDimensionsToCanvas(popupOrModalRoot);
                 popupOrModalRoot.UpdateLayout();
             }

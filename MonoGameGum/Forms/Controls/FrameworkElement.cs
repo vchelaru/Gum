@@ -1687,13 +1687,19 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
     /// this element's focusable descendants — <see cref="Controls.GamepadNavigationMode.TabOrder"/>
     /// (index-based, the default) or <see cref="Controls.GamepadNavigationMode.Spatial"/>
     /// (nearest-in-direction by on-screen position, see <see cref="Gum.Forms.SpatialNavigationService"/>).
-    /// An unset element inherits the nearest ancestor's value (an explicit
-    /// <see cref="Controls.GamepadNavigationMode.TabOrder"/> on a nested element opts back out of an
-    /// outer <see cref="Controls.GamepadNavigationMode.Spatial"/> zone); the root default is TabOrder.
+    /// An unset element inherits the nearest ancestor's value, including a value set on a root such
+    /// as GumService's Root (an explicit <see cref="Controls.GamepadNavigationMode.TabOrder"/> on a
+    /// nested element opts back out of an outer <see cref="Controls.GamepadNavigationMode.Spatial"/>
+    /// zone); with nothing set above it, the default is TabOrder.
     /// Also resolved for keyboard arrow-key navigation (<see cref="UpKeyCombos"/> etc.) — but never
     /// for keyboard Tab/Shift+Tab, which is always index-based regardless of this setting.
+    /// Stored on <see cref="Visual"/> (<see cref="InteractiveGue.GamepadNavigationMode"/>).
     /// </summary>
-    public GamepadNavigationMode? GamepadNavigationMode { get; set; }
+    public GamepadNavigationMode? GamepadNavigationMode
+    {
+        get => Visual.GamepadNavigationMode;
+        set => Visual.GamepadNavigationMode = value;
+    }
 
     /// <summary>
     /// Explicit per-direction focus overrides (Unity/UWP-style escape hatch): if set, a D-pad press
@@ -1720,11 +1726,13 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget
 
     private (GamepadNavigationMode Mode, GraphicalUiElement? SpatialRoot) ResolveGamepadNavigationMode()
     {
-        for (FrameworkElement? current = this; current != null; current = current.ParentFrameworkElement)
+        // Walks the same InteractiveGue chain as ParentFrameworkElement, but also reads visuals that
+        // are not Forms controls, such as GumService's Root, PopupRoot and ModalRoot.
+        for (InteractiveGue? current = Visual; current != null; current = current.Parent as InteractiveGue)
         {
             if (current.GamepadNavigationMode == Controls.GamepadNavigationMode.Spatial)
             {
-                return (Controls.GamepadNavigationMode.Spatial, current.Visual);
+                return (Controls.GamepadNavigationMode.Spatial, current);
             }
             if (current.GamepadNavigationMode == Controls.GamepadNavigationMode.TabOrder)
             {
