@@ -119,6 +119,46 @@ public class NineSliceAnimationFrameTests
         pixels.GetPixel(45, 25).Alpha.ShouldBe((byte)0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Render_UnderHorizontallyFlippedParent_CombinesParentFlipWithOwn(bool ownFlip)
+    {
+        using SKBitmap texture = CreateGridTexture();
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(80, 80));
+        GumService.Default.Initialize(surface.Canvas, 80, 80);
+
+        // The 50 wide parent mirrors the child at X 10, width 30, back onto X 10.
+        ContainerRuntime flippedParent = new()
+        {
+            WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            Width = 50,
+            Height = 50,
+            FlipHorizontal = true,
+        };
+        flippedParent.Children.Add(CreateNineSlice(new AnimationFrame
+        {
+            FrameLength = 1f,
+            Texture = texture,
+            RightCoordinate = 1f,
+            BottomCoordinate = 1f,
+            FlipHorizontal = ownFlip,
+        }));
+        GumService.Default.Root.Children.Add(flippedParent);
+
+        GumService.Default.Draw();
+
+        using SKImage image = surface.Snapshot();
+        using SKBitmap pixels = SKBitmap.FromImage(image);
+
+        // The parent's flip mirrors the nine-slice; its own flip mirrors it back.
+        CellColor(pixels, 0, 0).ShouldBe(ownFlip ? TexelColor(0, 0) : TexelColor(2, 0));
+        CellColor(pixels, 2, 0).ShouldBe(ownFlip ? TexelColor(2, 0) : TexelColor(0, 0));
+        CellColor(pixels, 1, 1).ShouldBe(TexelColor(1, 1));
+        pixels.GetPixel(45, 25).Alpha.ShouldBe((byte)0);
+    }
+
     [Fact]
     public void Render_FlipVertical_MirrorsTheNineSliceInsideItsOwnBounds()
     {

@@ -163,6 +163,70 @@ public class NineSliceAnimationFrameTests : BaseTestClass
         UnloadTexture(texture);
     }
 
+    // BorderScale 1 covers raylib's built-in nine-patch draw, which cannot mirror.
+    [Theory]
+    [InlineData(false, 10f)]
+    [InlineData(true, 10f)]
+    [InlineData(false, 1f)]
+    [InlineData(true, 1f)]
+    public void Render_UnderHorizontallyFlippedParent_CombinesParentFlipWithOwn(bool ownFlip, float borderScale)
+    {
+        Texture2D texture = CreateGridTexture();
+        AnimationChain chain = new() { Name = "c" };
+        chain.Add(new AnimationFrame
+        {
+            FrameLength = 1f,
+            Texture = texture,
+            RightCoordinate = 1f,
+            BottomCoordinate = 1f,
+            FlipHorizontal = ownFlip,
+        });
+
+        ContainerRuntime container = new() { Width = 80, Height = 80, IsRenderTarget = true };
+
+        // The 50 wide parent mirrors the child at X 10, width 30, back onto X 10.
+        ContainerRuntime flippedParent = new()
+        {
+            WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            Width = 50,
+            Height = 50,
+            FlipHorizontal = true,
+        };
+        container.Children.Add(flippedParent);
+
+        NineSliceRuntime nineSlice = new()
+        {
+            X = 10,
+            Y = 10,
+            WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+            Width = 30,
+            Height = 30,
+            BorderScale = borderScale,
+        };
+        nineSlice.AnimationChains = new AnimationChainList { chain };
+        nineSlice.CurrentChainName = "c";
+        flippedParent.Children.Add(nineSlice);
+
+        Gum.GumService.Default.Root.Children.Add(container);
+        Gum.GumService.Default.Root.UpdateLayout();
+
+        BeginDrawing();
+        Gum.GumService.Default.Draw();
+        EndDrawing();
+
+        RenderTexture2D target = Renderer.Self.TryGetBakedRenderTargetFor(container)!.Value;
+
+        // The parent's flip mirrors the nine-slice; its own flip mirrors it back.
+        ShouldBe(RaylibPixelHarness.ReadPixel(target, 10, 10), ownFlip ? TexelColor(0, 0) : TexelColor(2, 0));
+        ShouldBe(RaylibPixelHarness.ReadPixel(target, 39, 10), ownFlip ? TexelColor(2, 0) : TexelColor(0, 0));
+        RaylibPixelHarness.ReadPixel(target, 45, 25).A.ShouldBe((byte)0);
+
+        ClearRoot();
+        UnloadTexture(texture);
+    }
+
     [Fact]
     public void Render_FlipDiagonal_TransposesTheNineSlice()
     {

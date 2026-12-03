@@ -44,6 +44,9 @@ public class NineSlice : RenderableBase, IAnimatable, IAnimationChainRenderable,
         AnimationLogic.ApplyKeyframeColor = ApplyKeyframeColor;
     }
 
+    // A parent's horizontal flip mirrors the drawn nine-slice too, as on MonoGame, KNI, FNA and Skia.
+    private bool IsDrawnFlippedHorizontally => this.GetAbsoluteFlipHorizontal();
+
     /// <summary>
     /// Whether the nine-slice is drawn mirrored top to bottom inside its own bounds. Set from the
     /// current animation frame.
@@ -350,7 +353,7 @@ public class NineSlice : RenderableBase, IAnimatable, IAnimationChainRenderable,
         // raylib's built-in nine-patch draw — a single call that stretches the middle
         // bands. Tiling, BorderScale, CustomFrameTextureCoordinateWidth and flips all require
         // drawing the nine sections individually, which raylib's NPatch cannot express.
-        bool isFlipped = FlipHorizontal || FlipVertical || FlipDiagonal;
+        bool isFlipped = IsDrawnFlippedHorizontally || FlipVertical || FlipDiagonal;
         void DrawOnce()
         {
             if (CanUseNinePatch(isFlipped))
@@ -519,12 +522,13 @@ public class NineSlice : RenderableBase, IAnimatable, IAnimationChainRenderable,
         float rotationRadians = -absoluteRotation * (float)(Math.PI / 180.0);
         float cos = (float)Math.Cos(rotationRadians);
         float sin = (float)Math.Sin(rotationRadians);
+        bool flipHorizontal = IsDrawnFlippedHorizontally;
 
         foreach (var section in sections)
         {
             var (localDest, source) = GetFlippedSection(
                 section.Destination, section.Source, this.Width, this.Height,
-                FlipHorizontal, FlipVertical, FlipDiagonal);
+                flipHorizontal, FlipVertical, FlipDiagonal);
 
             float worldX = x + localDest.X * cos - localDest.Y * sin;
             float worldY = y + localDest.X * sin + localDest.Y * cos;
