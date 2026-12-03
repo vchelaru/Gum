@@ -48,8 +48,8 @@ public partial class GraphicalUiElement
         // This really doesn't make much sense but...the alternative would be an object that may grow or shrink infinitely, which may cause lots of other problems:
         if (IsSizedFromOtherDimension(mWidthUnit) && IsSizedFromOtherDimension(mHeightUnit))
         {
-            RequiredContainedObject.Width = mWidth;
-            RequiredContainedObject.Height = mHeight;
+            RequiredContainedObject.Width = _effectiveSnapLayoutToWholePixels ? SnapSize(mWidth, XOrY.X) : mWidth;
+            RequiredContainedObject.Height = _effectiveSnapLayoutToWholePixels ? SnapSize(mHeight, XOrY.Y) : mHeight;
         }
         else
         {

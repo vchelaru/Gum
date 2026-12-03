@@ -127,6 +127,33 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
     }
 
     [Fact]
+    public void BothSizesFromTheOtherDimension_InAStack_AreWholeAndTheNextSiblingFollows()
+    {
+        ContainerRuntime parent = new()
+        {
+            Width = 100, Height = 20, SnapLayoutToWholePixels = true, ChildrenLayout = ChildrenLayout.LeftToRightStack
+        };
+        // Each size reads the other, so layout uses the values as pixels.
+        ContainerRuntime first = new()
+        {
+            Width = 10.4f, WidthUnits = DimensionUnitType.PercentageOfOtherDimension,
+            Height = 5.3f, HeightUnits = DimensionUnitType.PercentageOfOtherDimension
+        };
+        ContainerRuntime second = new() { Width = 10, Height = 10 };
+        parent.AddChild(first);
+        parent.AddChild(second);
+
+        first.AbsoluteWidth.ShouldBe(10);
+        first.AbsoluteHeight.ShouldBe(5);
+        second.AbsoluteLeft.ShouldBe(10);
+
+        first.Width = 10.6f;
+
+        first.AbsoluteWidth.ShouldBe(11);
+        second.AbsoluteLeft.ShouldBe(11);
+    }
+
+    [Fact]
     public void Centered_InAnOddParent_LandsOnWholePixels()
     {
         ContainerRuntime parent = new() { Width = 101, Height = 101, SnapLayoutToWholePixels = true };
@@ -226,13 +253,17 @@ public class SnapLayoutToWholePixelsTests : BaseTestClass
     [Fact]
     public void TextSizedToItsContent_RoundsUpAndDoesNotWrap()
     {
-        ContainerRuntime parent = new() { Width = 300, Height = 100, SnapLayoutToWholePixels = true };
-        TextRuntime text = new() { Text = "Hello world ijl", Width = 0, WidthUnits = DimensionUnitType.RelativeToChildren };
+        ContainerRuntime parent = new() { Width = 300, Height = 100 };
+        // 0.3 pixels added to the measured text, so rounding to nearest would cut into the text.
+        TextRuntime text = new() { Text = "Hello world ijl", Width = 0.3f, WidthUnits = DimensionUnitType.RelativeToChildren };
         parent.AddChild(text);
-
         parent.UpdateLayout();
+        float unsnappedWidth = text.AbsoluteWidth;
+        (unsnappedWidth - MathF.Floor(unsnappedWidth)).ShouldBeInRange(0.01f, 0.49f);
 
-        ShouldBeWhole(text.AbsoluteWidth);
+        parent.SnapLayoutToWholePixels = true;
+
+        text.AbsoluteWidth.ShouldBe(MathF.Ceiling(unsnappedWidth));
         text.WrappedText.Count.ShouldBe(1);
     }
 

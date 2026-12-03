@@ -12,11 +12,13 @@ Available in January 2027, or now if building Gum from source.
 
 ## Turning It On
 
-`SnapLayoutToWholePixels` is off by default. Children use their parent's value unless they set their own, so setting it on the root covers the whole game:
+`SnapLayoutToWholePixels` is off by default. Children use their parent's value unless they set their own. Popups and modal dialogs have their own roots, so setting it on all three roots covers the whole game:
 
 ```csharp
 // Initialize
 GumUI.Root.SnapLayoutToWholePixels = true;
+GumUI.PopupRoot.SnapLayoutToWholePixels = true;
+GumUI.ModalRoot.SnapLayoutToWholePixels = true;
 ```
 
 A child can set `SnapLayoutToWholePixels = false` to keep fractional layout for itself and its children.
@@ -45,6 +47,6 @@ slider.Value = 33;
 
 Positions and sizes round to the nearest whole pixel, so moving an element never changes its size. Sizes measured from children or text round up, so text never wraps because it lost a fraction of a pixel.
 
-Children of a stack round their edges instead of their sizes, so children that fill a stack still fill it exactly. Three children with a `Ratio` width of 1 in a 100 pixel stack are 33, 34 and 33 pixels wide.
+Children of a stack that does not wrap round their edges along the stack instead of their sizes, so children that fill the stack still fill it exactly. Three children with a `Ratio` width of 1 in a 100 pixel stack are 33, 34 and 33 pixels wide. This applies to children positioned in pixels from the stack's start with a left (or top) origin. A top-to-bottom stack with `UseFixedStackChildrenSize` and a horizontally flipped stack round sizes instead.
 
 Positions are relative to the parent, so set the value on an element that itself sits on a whole pixel, such as the root. A rotated element and everything inside a rotated element keeps fractional layout.

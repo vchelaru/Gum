@@ -73,6 +73,27 @@ public partial class LayoutRandomTreeSweepTests
     }
 
     [Fact]
+    public void Seed722_SnappedRatioChildShrinkingWithinTheSameWholePixel_ShouldMoveTheSiblingsAfterItWhetherOrNotRepeatedLayoutsAreSkipped()
+    {
+        // Resizing r.2.0.0.1 shrinks its Ratio sibling r.2.0.0.0 from 0.33 to 0 pixels, which rounds to 0 both times.
+        // The stack continues from the unrounded size, so the siblings after it move; a skipped relayout must see that.
+        GraphicalUiElement.SkipRepeatedChildLayouts = false;
+        CaseResult everyTime;
+        try
+        {
+            everyTime = RunSnappedCases(722, 723)[0];
+        }
+        finally
+        {
+            GraphicalUiElement.SkipRepeatedChildLayouts = true;
+        }
+        CaseResult skipping = RunSnappedCases(722, 723)[0];
+
+        string.Join("|", skipping.Events).ShouldBe(string.Join("|", everyTime.Events));
+        Fingerprint(skipping).ShouldBe(Fingerprint(everyTime));
+    }
+
+    [Fact]
     public void Sweep_SnappedToWholePixels_SkippingRepeatedChildLayouts_ShouldMatchLayingEveryChildOutEveryTime()
     {
         const int firstSeed = SeedCount;
