@@ -190,6 +190,10 @@ slider.IsFocused = true;
 
 Each left or right press changes `Value` by the amount set in `SmallChange`. You can also set `LargeChange` for larger increments when clicking the track area with a mouse or cursor.
 
+## TabControl Navigation
+
+When a `TabControl` has focus, left and right on the D-pad switch tabs, and down or A moves focus into the selected page. Up from the top control of the page moves focus back to the tabs. LB and RB switch tabs while focus is anywhere inside the TabControl. See [Keyboard and Gamepad](../controls/tabcontrol.md#keyboard-and-gamepad) on the TabControl page for the settings that change this.
+
 ## Custom Input Sources (Steam Input)
 
 Steam Input shows controllers to your game as Xbox controllers by default, so the code above works with Steam Input without changes.

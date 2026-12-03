@@ -2015,6 +2015,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         }
         /////////////////End Early Out/////////////////
 
+        if (tabDirection == TabDirection.Down && requestingElement.IsTabStopBeforeItsContent &&
+            requestingElement.TryFocusFirstFocusableDescendant())
+        {
+            return;
+        }
+
         var parentGue = requestingElement.Visual.Parent;
         var requestingElementVisual = requestingElement.Visual;
 
@@ -2122,6 +2128,16 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
 
                 if (CanElementBeFocused(elementAtI))
                 {
+                    // Going Up, a stop that comes before its content is reached after that content, so the
+                    // last control inside it is entered first.
+                    if (tabDirection == TabDirection.Up && elementAtI!.IsTabStopBeforeItsContent &&
+                        HandleTabCore(tabDirection, null, childAtI, shouldAskParent: false, loop: false))
+                    {
+                        UnFocusRequestingVisual();
+                        didChildHandle = true;
+                        break;
+                    }
+
                     elementAtI!.IsFocused = true;
 
                     UnFocusRequestingVisual();
@@ -2166,6 +2182,15 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             if (didReachEndOfChildren)
             {
                 bool didFocusNewItem = false;
+                // Going Up past the first control inside a stop that comes before its content lands on the stop.
+                if (shouldAskParent && tabDirection == TabDirection.Up &&
+                    (parentVisual as InteractiveGue)?.FormsControlAsObject is FrameworkElement { IsTabStopBeforeItsContent: true } container &&
+                    CanElementBeFocused(container))
+                {
+                    container.IsFocused = true;
+                    UnFocusRequestingVisual();
+                    return true;
+                }
                 if (shouldAskParent)
                 {
 #if FRB
@@ -2272,9 +2297,24 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         }
     }
 
+    /// <summary>
+    /// Whether this control is a navigation stop that also holds focusable controls, entered before them:
+    /// Down (or Tab) from it moves into its first focusable control, and Up from that control comes back to
+    /// it. A TabControl's strip is such a stop. False for every other control, which is an opaque stop.
+    /// </summary>
+    internal virtual bool IsTabStopBeforeItsContent => false;
+
+    /// <summary>Whether navigation (tab order and spatial) may stop on this control.</summary>
+    internal virtual bool IsNavigationStop => true;
+
+    /// <summary>Focuses the first focusable control inside this one, in tab order. Returns false when there is none.</summary>
+    internal bool TryFocusFirstFocusableDescendant() =>
+        HandleTabCore(TabDirection.Down, null, Visual, shouldAskParent: false, loop: false);
+
     internal static bool CanElementBeFocused(FrameworkElement? element)
     {
         return element is IInputReceiver &&
+                    element.IsNavigationStop &&
                     ((IVisible)element.Visual).AbsoluteVisible == true &&
                     (element.IsEnabled || (element.AllowFocusWhenDisabled && AreAncestorsEnabled(element.Visual))) &&
                     element.Visual.HasEvents &&
@@ -2325,10 +2365,59 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
             return;
         }
 
-        var candidates = Gum.Forms.FrameworkElementTreeExtensions.ProjectToFrameworkElements(navigationRoot.Descendants())
-            .Where(CanElementBeFocused);
+        NavigateSpatially(angle.Value, navigationRoot);
+    }
 
-        FrameworkElement? best = Gum.Forms.SpatialNavigationService.FindBestCandidate(this, angle.Value, candidates);
+    /// <summary>
+    /// The element that stands in for this control as a spatial navigation candidate, or null for the
+    /// control itself. A TabControl's selected tab stands in for it, so the strip is the target and the
+    /// controls in its page are candidates of their own.
+    /// </summary>
+    internal virtual FrameworkElement? SpatialNavigationStandIn => null;
+
+    // Moves focus to the best candidate under navigationRoot in the angle's direction.
+    private void NavigateSpatially(float angle, GraphicalUiElement navigationRoot)
+    {
+        // Down from a stop that comes before its content enters that content first.
+        if (IsTabStopBeforeItsContent && MathF.Abs(angle - MathF.PI / 2f) <= MathF.PI / 4f &&
+            TryFocusFirstFocusableDescendant())
+        {
+            return;
+        }
+
+        List<FrameworkElement> candidates = new List<FrameworkElement>();
+        List<FrameworkElement>? standInOwners = null;
+        foreach (FrameworkElement element in Gum.Forms.FrameworkElementTreeExtensions.ProjectToFrameworkElements(navigationRoot.Descendants()))
+        {
+            if (!CanElementBeFocused(element))
+            {
+                continue;
+            }
+            FrameworkElement? standIn = element.SpatialNavigationStandIn;
+            if (standIn != null)
+            {
+                standInOwners ??= new List<FrameworkElement>();
+                standInOwners.Add(element);
+                candidates.Add(standIn);
+            }
+            else
+            {
+                candidates.Add(element);
+            }
+        }
+
+        FrameworkElement? best = Gum.Forms.SpatialNavigationService.FindBestCandidate(this, angle, candidates);
+        if (best != null && standInOwners != null)
+        {
+            foreach (FrameworkElement owner in standInOwners)
+            {
+                if (owner.SpatialNavigationStandIn == best)
+                {
+                    best = owner;
+                    break;
+                }
+            }
+        }
         if (best != null)
         {
             MoveFocusTo(best);
@@ -2652,14 +2741,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                 return;
             }
 
-            var candidates = Gum.Forms.FrameworkElementTreeExtensions.ProjectToFrameworkElements(spatialRoot.Descendants())
-                .Where(CanElementBeFocused);
-
-            FrameworkElement? best = Gum.Forms.SpatialNavigationService.FindBestCandidate(this, angle.Value, candidates);
-            if (best != null)
-            {
-                MoveFocusTo(best);
-            }
+            NavigateSpatially(angle.Value, spatialRoot);
             return;
         }
 

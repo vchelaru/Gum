@@ -21,7 +21,7 @@ namespace Gum.Forms.Controls;
 /// visual showing the item's ToString), and its page from <see cref="ContentTemplate"/> with the item as
 /// BindingContext. A TabItem added to Items directly uses its <see cref="TabItem.Content"/> for the page.
 /// </remarks>
-public class TabControl : ItemsControl
+public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcutReceiver
 {
     /// <summary>The name of the visual's child that holds the pages.</summary>
     public const string ContentPanelInstanceName = "ContentPanelInstance";
@@ -153,14 +153,55 @@ public class TabControl : ItemsControl
     /// </summary>
     public event Action<object, SelectionChangedEventArgs>? SelectionChanged;
 
+    // Initialized here rather than in the constructor, which runs after ReactToVisualChanged and would
+    // overwrite a value generated code set there.
+    private bool _isTabStripFocusable = true;
+
+    /// <summary>
+    /// The gamepad button that selects the next tab while this control or any control in its pages has
+    /// focus. RightShoulder (RB) by default; null turns it off.
+    /// </summary>
+    public GamepadButton? NextTabGamepadButton { get; set; } = GamepadButton.RightShoulder;
+
+    /// <summary>
+    /// The gamepad button that selects the previous tab while this control or any control in its pages has
+    /// focus. LeftShoulder (LB) by default; null turns it off.
+    /// </summary>
+    public GamepadButton? PreviousTabGamepadButton { get; set; } = GamepadButton.LeftShoulder;
+
+    /// <summary>
+    /// Whether the tab strip takes focus during gamepad and keyboard navigation. True by default: the strip
+    /// is a stop where Left/Right switch tabs and Down or A moves into the selected page; Up from the top of
+    /// the page comes back to it. When false, navigation never stops on the strip, and the tab buttons
+    /// (<see cref="NextTabGamepadButton"/>, Ctrl+Tab) switch tabs and move focus into the new page.
+    /// </summary>
+    public bool IsTabStripFocusable
+    {
+        get => _isTabStripFocusable;
+        set
+        {
+            _isTabStripFocusable = value;
+            UpdateTabFocusStates();
+        }
+    }
+
+    /// <summary>
+    /// Whether stepping past the last tab selects the first and stepping before the first selects the
+    /// last. False by default, so selection stops at either end.
+    /// </summary>
+    public bool WrapsSelection { get; set; }
+
     public TabControl() : base()
     {
         TabItems = new ReadOnlyCollection<TabItem>(_tabItems);
+        // Left/Right switch tabs, so they do not also move focus.
+        IsUsingLeftAndRightGamepadDirectionsForNavigation = false;
     }
 
     public TabControl(InteractiveGue visual) : base(visual)
     {
         TabItems = new ReadOnlyCollection<TabItem>(_tabItems);
+        IsUsingLeftAndRightGamepadDirectionsForNavigation = false;
     }
 
     /// <summary>
@@ -553,6 +594,7 @@ public class TabControl : ItemsControl
         _tabItems.Remove(tab);
         tab.IsSelectedChangedInternal -= HandleTabIsSelectedChanged;
         tab.Owner = null;
+        tab.ShowsStripFocus = false;
         TabPage? page = tab.Page;
         if (page != null && (detachVisualOwnedPage || !_visualOwnedPages.Contains(page)) &&
             page.Visual.Parent == _contentPanel && _contentPanel != null)
@@ -879,6 +921,7 @@ public class TabControl : ItemsControl
                 tab.Page.IsSelected = tab.IsSelected;
             }
         }
+        UpdateTabFocusStates();
     }
 
     private void RaiseSelectionChanged(SelectionChangedEventArgs args)
@@ -935,11 +978,48 @@ public class TabControl : ItemsControl
 
     #region Input
 
+    /// <inheritdoc/>
+    internal override bool IsTabStopBeforeItsContent => _isTabStripFocusable;
+
+    /// <inheritdoc/>
+    internal override bool IsNavigationStop => _isTabStripFocusable;
+
+    /// <inheritdoc/>
+    internal override FrameworkElement? SpatialNavigationStandIn =>
+        _isTabStripFocusable && _selection.Count > 0 ? _selection.SelectedRows[0] : null;
+
+    /// <inheritdoc/>
+    public override void UpdateState()
+    {
+        base.UpdateState();
+        UpdateTabFocusStates();
+    }
+
+    // While the strip has focus, the selected tab shows it.
+    private void UpdateTabFocusStates()
+    {
+        bool showsFocus = IsFocused && _isTabStripFocusable;
+        foreach (TabItem tab in _tabItems)
+        {
+            tab.ShowsStripFocus = showsFocus && tab.IsSelected;
+        }
+    }
+
     public override void OnFocusUpdate()
     {
         foreach (var gamepad in FrameworkElement.GamePadsForUiControl)
         {
             bool isOverridePressed = IsSpatialNavigationOverridePressed(gamepad);
+            // A moves into the selected page, like Down; with nothing focusable there it confirms.
+            if (IsEnabled && !isOverridePressed && gamepad.ButtonPushed(GamepadButton.A))
+            {
+                if (!TryFocusSelectedPage())
+                {
+                    HandleConfirm();
+                }
+                continue;
+            }
+
             HandleGamepadNavigation(gamepad);
 
             if (IsEnabled && !isOverridePressed)
@@ -947,16 +1027,12 @@ public class TabControl : ItemsControl
                 if (gamepad.ButtonRepeatRate(GamepadButton.DPadLeft) ||
                     gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Left))
                 {
-                    StepSelection(forward: false);
+                    SwitchTab(forward: false);
                 }
                 else if (gamepad.ButtonRepeatRate(GamepadButton.DPadRight) ||
                     gamepad.LeftStick.AsDPadPushedRepeatRate(DPadDirection.Right))
                 {
-                    StepSelection(forward: true);
-                }
-                else if (gamepad.ButtonPushed(GamepadButton.A))
-                {
-                    HandleConfirm();
+                    SwitchTab(forward: true);
                 }
             }
         }
@@ -983,16 +1059,58 @@ public class TabControl : ItemsControl
             }
             if (keyboard.KeyTyped(Gum.Forms.Input.Keys.Right) == true)
             {
-                StepSelection(forward: true);
+                SwitchTab(forward: true);
             }
             if (keyboard.KeyTyped(Gum.Forms.Input.Keys.Left) == true)
             {
-                StepSelection(forward: false);
+                SwitchTab(forward: false);
             }
         }
 
         base.HandleKeyboardFocusUpdate();
         RaiseFocusUpdate();
+    }
+
+    void IGamepadButtonReceiver.OnGamepadButtonPushed(GamepadButtonRoutedEventArgs args)
+    {
+        bool forward;
+        if (NextTabGamepadButton != null && args.Button == NextTabGamepadButton.Value)
+        {
+            forward = true;
+        }
+        else if (PreviousTabGamepadButton != null && args.Button == PreviousTabGamepadButton.Value)
+        {
+            forward = false;
+        }
+        else
+        {
+            return;
+        }
+
+        if (!IsEnabled)
+        {
+            return;
+        }
+        args.Handled = true;
+        SwitchTab(forward);
+    }
+
+    void IKeyboardShortcutReceiver.OnKeyboardShortcut(RoutedEventArgs args)
+    {
+        if (!IsEnabled)
+        {
+            return;
+        }
+        foreach (var keyboard in KeyboardsForUiControl)
+        {
+            // Ctrl+Tab selects the next tab and Ctrl+Shift+Tab the previous one.
+            if (keyboard.IsCtrlDown && keyboard.KeyTyped(Gum.Forms.Input.Keys.Tab))
+            {
+                args.Handled = true;
+                SwitchTab(forward: !keyboard.IsShiftDown);
+                return;
+            }
+        }
     }
 
     private void HandleConfirm()
@@ -1003,10 +1121,45 @@ public class TabControl : ItemsControl
         }
     }
 
-    /// <summary>Selects the next or previous enabled tab, staying at either end.</summary>
+    /// <summary>
+    /// Steps the selection. Focus in a page follows into the new page, since the old one is hidden; focus on
+    /// the strip stays there unless the strip is not focusable.
+    /// </summary>
+    private void SwitchTab(bool forward)
+    {
+        bool wasFocusInPage = InteractiveGue.CurrentInputReceiver != this;
+        int before = SelectedIndex;
+        StepSelection(forward);
+        if (SelectedIndex != before && (wasFocusInPage || !_isTabStripFocusable))
+        {
+            if (!TryFocusSelectedPage())
+            {
+                // Nothing to focus in the new page: the control keeps focus so the tab buttons still work.
+                IsFocused = true;
+            }
+        }
+    }
+
+    // Focuses the first focusable control in the selected page.
+    private bool TryFocusSelectedPage()
+    {
+        TabPage? page = _selection.Count > 0 ? _selection.SelectedRows[0].Page : null;
+        return page != null && page.TryFocusFirstFocusableDescendant();
+    }
+
+    /// <summary>Selects the next or previous enabled tab, stopping at either end unless <see cref="WrapsSelection"/> is set.</summary>
     private void StepSelection(bool forward)
     {
+        int current = _selection.GetNavigationRow(_tabItems);
         int target = _selection.GetStepTarget(_tabItems, forward);
+        if (WrapsSelection && current > -1 && (target == current || target < 0))
+        {
+            int wrapped = ItemSelection<TabItem>.FindEnabledRow(_tabItems, forward ? 0 : _tabItems.Count - 1, forward ? 1 : -1);
+            if (wrapped > -1)
+            {
+                target = wrapped;
+            }
+        }
         if (target > -1)
         {
             SelectTab(_tabItems[target]);

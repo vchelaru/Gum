@@ -2036,6 +2036,13 @@ public static class GueInteractiveExtensionMethods
 
             if(!wasCancelled)
             {
+                // Child-first gamepad button and keyboard shortcut routing. A handled push (a TabControl switching
+                // tabs on RB, for example) is the frame's input, so the focused control does not also act on it.
+                wasCancelled = Gum.Forms.RoutedInput.Route(Gum.Forms.Controls.FrameworkElement.GamePadsForUiControl);
+            }
+
+            if(!wasCancelled)
+            {
                 receiver.DoKeyboardAction(keyboard);
                 receiver.OnFocusUpdate();
             }
