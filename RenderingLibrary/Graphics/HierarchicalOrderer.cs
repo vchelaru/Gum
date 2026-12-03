@@ -178,7 +178,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             bool clips = renderable.ClipsChildren && !clipsByBounds;
             if (clips)
             {
-                destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable));
+                destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable, insideBoundsClip ? activeClip : null));
             }
 
             if (drawsSelf && !DrawsNothing(renderable))

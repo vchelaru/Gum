@@ -649,6 +649,11 @@ namespace RenderingLibrary.Graphics
                     FlushBatches();
                     canvas.Save();
                     canvas.ClipTo(renderable);
+                    // A Bounds clip sets no canvas clip, so a scissor nested in one is kept inside it here.
+                    if (outerBoundsClip is System.Drawing.Rectangle enclosingBoundsClip)
+                    {
+                        canvas.ClipRect(new SKRect(enclosingBoundsClip.Left, enclosingBoundsClip.Top, enclosingBoundsClip.Right, enclosingBoundsClip.Bottom));
+                    }
                     IRenderableIpso? outerClipper = ClipAppliedByWalk;
                     ClipAppliedByWalk = renderable;
                     // A scissor inside a Bounds clip cuts its own children instead.

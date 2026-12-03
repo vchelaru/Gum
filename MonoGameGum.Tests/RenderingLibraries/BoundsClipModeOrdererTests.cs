@@ -145,6 +145,29 @@ public class BoundsClipModeOrdererTests : BaseTestClass
 
     [Theory]
     [MemberData(nameof(Orderers))]
+    public void BuildDrawList_BoundsMode_ScissorClipperLargerThanBoundsClip_BeginClipCarriesBoundsRect(string orderer)
+    {
+        // A scissor clipper larger than the Bounds clip is walked for its children; its scissor must
+        // still stay inside the Bounds container, which sets no scissor of its own.
+        FakeRenderable list = new FakeRenderable("list", new Rectangle(0, 0, 100, 100));
+        list.ClipsChildren = true;
+        list.ClipMode = ClipMode.Bounds;
+        FakeRenderable scroller = list.Add("scroller", new Rectangle(0, -30, 100, 300));
+        scroller.ClipsChildren = true;
+        scroller.Add("row", new Rectangle(0, 90, 100, 20));
+
+        List<DrawCommand> commands = new List<DrawCommand>();
+        IRenderableOrderer instance = orderer == "grouped" ? BatchKeyGroupedOrderer.Instance : HierarchicalOrderer.Instance;
+        instance.BuildDrawList(new List<IRenderableIpso> { list }, commands,
+            new ClipBoundsSource(r => ((FakeRenderable)r).Bounds));
+
+        DrawCommand beginClip = commands.Find(c => c.Kind == DrawCommandKind.BeginClip);
+        ((FakeRenderable)beginClip.Target).Name.ShouldBe("scroller");
+        beginClip.EnclosingBoundsClip.ShouldBe(new Rectangle(0, 0, 100, 100));
+    }
+
+    [Theory]
+    [MemberData(nameof(Orderers))]
     public void BuildDrawList_RenderableWithoutClipModeSource_ClipsWithScissor(string orderer)
     {
         // ClipMode defaults to Scissor, so the default tree matches the scissor expectation.

@@ -24,9 +24,16 @@ public readonly struct DrawCommand
 {
     /// <summary>Initializes a new draw command.</summary>
     public DrawCommand(DrawCommandKind kind, IRenderableIpso target)
+        : this(kind, target, null)
+    {
+    }
+
+    /// <summary>Initializes a new draw command whose clip is bounded by an enclosing ClipMode.Bounds clip.</summary>
+    public DrawCommand(DrawCommandKind kind, IRenderableIpso target, System.Drawing.Rectangle? enclosingBoundsClip)
     {
         Kind = kind;
         Target = target;
+        EnclosingBoundsClip = enclosingBoundsClip;
     }
 
     /// <summary>The kind of operation to perform.</summary>
@@ -34,4 +41,11 @@ public readonly struct DrawCommand
 
     /// <summary>The renderable this command targets.</summary>
     public IRenderableIpso Target { get; }
+
+    /// <summary>
+    /// For a <see cref="DrawCommandKind.BeginClip"/> inside a ClipMode.Bounds clip, that clip's rectangle in
+    /// scissor space. A Bounds clip sets no scissor, so the renderer intersects the new scissor with it to
+    /// keep the nested clip inside the Bounds container. Null otherwise.
+    /// </summary>
+    public System.Drawing.Rectangle? EnclosingBoundsClip { get; }
 }

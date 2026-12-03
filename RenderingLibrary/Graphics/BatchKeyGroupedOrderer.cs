@@ -668,7 +668,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
             _forceNextTransition = false;
             RecordHardBoundaryTransition(renderable.BatchKey, renderable.BatchSortKey, renderable.GetType());
 
-            destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable));
+            destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable, insideBoundsClip ? activeClip : null));
 
             List<Entry> innerWindow = RentWindow();
             if (drawsSelf)

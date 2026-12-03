@@ -43,6 +43,47 @@ public class ListBoxTests : BaseTestClass
         listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Bounds);
     }
 
+    [Theory]
+    [InlineData(ClipMode.Scissor, 1)]
+    [InlineData(ClipMode.Bounds, -1)]
+    public void ClipMode_ClickOnVisibleHalfOfCutItem_SelectsOnlyWhenScissor(ClipMode mode, int expectedSelectedIndex)
+    {
+        // Bounds does not draw an item the list's edge cuts, so the empty band it leaves must not
+        // select that item either.
+        ListBox listBox = new();
+        listBox.AddToRoot();
+        for (int i = 0; i < 10; i++)
+        {
+            listBox.Items!.Add("Item " + i);
+        }
+        listBox.ClipMode = mode;
+        listBox.Visual.Height = 100;
+        listBox.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        listBox.Visual.UpdateLayout();
+        float itemHeight = listBox.ListBoxItems[0].Visual.AbsoluteHeight;
+        listBox.VerticalScrollBarValue = itemHeight * 1.5;
+        listBox.Visual.UpdateLayout();
+
+        float clipTop = listBox.ClipContainer.AbsoluteTop;
+        GraphicalUiElement cutItem = listBox.ListBoxItems[1].Visual;
+        cutItem.AbsoluteTop.ShouldBeLessThan(clipTop);
+        cutItem.AbsoluteBottom.ShouldBeGreaterThan(clipTop + 2);
+
+        Mock<ICursor> cursor = SetupForPush();
+        float cursorX = cutItem.AbsoluteLeft + cutItem.AbsoluteWidth / 2;
+        float cursorY = clipTop + 2;
+        cursor.Setup(c => c.XRespectingGumZoomAndBounds()).Returns(cursorX);
+        cursor.Setup(c => c.YRespectingGumZoomAndBounds()).Returns(cursorY);
+        cursor.Setup(c => c.X).Returns((int)cursorX);
+        cursor.Setup(c => c.Y).Returns((int)cursorY);
+        cursor.SetupProperty(x => x.VisualOver);
+        cursor.SetupProperty(x => x.WindowPushed);
+
+        GueInteractiveExtensionMethods.DoUiActivityRecursively(listBox.Visual, cursor.Object, null!, 0);
+
+        listBox.SelectedIndex.ShouldBe(expectedSelectedIndex);
+    }
+
     #endregion
 
     #region Children

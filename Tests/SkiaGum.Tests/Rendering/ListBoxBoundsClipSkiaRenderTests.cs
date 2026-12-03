@@ -76,6 +76,49 @@ public class ListBoxBoundsClipSkiaRenderTests : BaseTestClass
         differingCutRows.ShouldBeGreaterThan(0);
     }
 
+    [Fact]
+    public void BoundsClip_ScissorClipperLargerThanIt_DrawsNothingOutsideBoundsContainer()
+    {
+        using SkiaSceneHost host = new SkiaSceneHost(Width, Height);
+        global::Gum.GueDeriving.ContainerRuntime boundsContainer = new();
+        boundsContainer.Width = 100;
+        boundsContainer.Height = 100;
+        boundsContainer.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        boundsContainer.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        boundsContainer.ClipsChildren = true;
+        boundsContainer.ClipMode = ClipMode.Bounds;
+        global::Gum.GueDeriving.ContainerRuntime scroller = new();
+        scroller.Y = -30;
+        scroller.Width = 100;
+        scroller.Height = 150;
+        scroller.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        scroller.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        scroller.ClipsChildren = true;
+        boundsContainer.AddChild(scroller);
+        global::Gum.GueDeriving.ColoredRectangleRuntime fill = new();
+        fill.Width = 100;
+        fill.Height = 150;
+        fill.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        fill.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        scroller.AddChild(fill);
+        boundsContainer.AddToRoot();
+        GumService.Default.Root.UpdateLayout();
+
+        host.Clear();
+        host.Draw();
+        byte[] pixels = host.CaptureBytes();
+
+        int rowBytes = pixels.Length / Height;
+        int pixelBytes = rowBytes / Width;
+        // y = 110 is inside the scroller's scissor but below the Bounds container; x = 150 is empty.
+        bool belowBoundsIsEmpty = pixels.AsSpan(110 * rowBytes + 50 * pixelBytes, pixelBytes)
+            .SequenceEqual(pixels.AsSpan(110 * rowBytes + 150 * pixelBytes, pixelBytes));
+        bool insideIsEmpty = pixels.AsSpan(50 * rowBytes + 50 * pixelBytes, pixelBytes)
+            .SequenceEqual(pixels.AsSpan(110 * rowBytes + 150 * pixelBytes, pixelBytes));
+        insideIsEmpty.ShouldBeFalse("the fill draws inside the Bounds container");
+        belowBoundsIsEmpty.ShouldBeTrue("the fill must not draw below the Bounds container");
+    }
+
     private static byte[] Render(SkiaSceneHost host, ListBox listBox, ClipMode mode, string fileName)
     {
         listBox.ClipMode = mode;

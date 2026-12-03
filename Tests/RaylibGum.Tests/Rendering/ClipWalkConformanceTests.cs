@@ -319,6 +319,54 @@ public class ClipWalkConformanceTests : BaseTestClass
         GumService.Default.Root.Children.Clear();
     }
 
+    // #8797: a Bounds clip sets no scissor, so a scissor clip larger than it (walked for its children)
+    // must still be kept inside the Bounds container.
+    [Fact]
+    public void Draw_ScissorClipInsideLargerThanBoundsClip_StaysInsideBoundsContainer()
+    {
+        ContainerRuntime readableOuter = new();
+        readableOuter.Width = 100;
+        readableOuter.Height = 100;
+        readableOuter.IsRenderTarget = true;
+
+        // Bounds clip over the top half: [0,100] x [0,50].
+        ContainerRuntime boundsClip = new();
+        boundsClip.Width = 100;
+        boundsClip.Height = 50;
+        boundsClip.ClipsChildren = true;
+        boundsClip.ClipMode = ClipMode.Bounds;
+
+        // Scissor clip taller than the Bounds clip: [0,50] x [0,100].
+        ContainerRuntime innerClip = new();
+        innerClip.Width = 50;
+        innerClip.Height = 100;
+        innerClip.ClipsChildren = true;
+
+        ColoredRectangleRuntime fill = new();
+        fill.Width = 100;
+        fill.Height = 100;
+        fill.Color = new Color((byte)0, (byte)255, (byte)0, (byte)255);
+        innerClip.Children.Add(fill);
+        boundsClip.Children.Add(innerClip);
+        readableOuter.Children.Add(boundsClip);
+
+        GumService.Default.Root.Children.Add(readableOuter);
+        GumService.Default.Root.UpdateLayout();
+
+        BeginDrawing();
+        GumService.Default.Draw();
+        EndDrawing();
+
+        RenderTexture2D renderTexture = Renderer.Self.TryGetBakedRenderTargetFor(readableOuter)!.Value;
+        Color insideBoth = RaylibPixelHarness.ReadPixel(renderTexture, 25, 25);
+        Color belowBoundsClip = RaylibPixelHarness.ReadPixel(renderTexture, 25, 75);
+
+        insideBoth.G.ShouldBeGreaterThan((byte)200);
+        belowBoundsClip.A.ShouldBeLessThan((byte)50);
+
+        GumService.Default.Root.Children.Clear();
+    }
+
     // #4154: a container that is both IsRenderTarget and ClipsChildren -- e.g. a scrolling panel
     // rendered to a texture for group opacity. The walk checks IsRenderTarget and
     // composites-then-returns BEFORE ever reaching the ClipsChildren scissor push, so the node's
