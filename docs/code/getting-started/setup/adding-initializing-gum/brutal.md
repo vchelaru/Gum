@@ -4,17 +4,9 @@
 
 This page assumes you have an existing [BRUTAL](https://github.com/ahwootech/BRUTAL) project that opens a GLFW window. See [BRUTAL](../empty-project-before-adding-gum/brutal.md) if you need to create one.
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 ## Starting From a New Project
 
 If you plan to use a Gum project with OpenGL, the easiest start is a new game that Gum creates for you. In the Gum tool, select **File** > **New Project**, check **Create C# project**, and choose BRUTAL in **Platform**. Or run [`gumcli new MyGame --platform brutal --preview`](../../../../cli/new.md). The game already references Gum, loads the Gum project and copies it to the output folder, so you can skip the rest of this page. See [Creating a Project](../../../../gum-tool/setup/creating-a-project.md).
-
-{% hint style="info" %}
-BRUTAL appears in **Platform** only in the Gum tool pre-release from November 9, 2026 or newer. Download it from the [Releases page](https://github.com/vchelaru/Gum/releases). For `gumcli`, install the preview with `dotnet tool install -g GumCli --prerelease`.
-{% endhint %}
 
 The rest of this page adds Gum to a game you already have.
 
@@ -32,13 +24,13 @@ Gum has one package per graphics API. Add only one of them:
 Add the Gum.Brutal.OGL NuGet package ([https://www.nuget.org/packages/Gum.Brutal.OGL](https://www.nuget.org/packages/Gum.Brutal.OGL)). Modify csproj:
 
 ```xml
-<PackageReference Include="Gum.Brutal.OGL" Version="*-*" />
+<PackageReference Include="Gum.Brutal.OGL" Version="*" />
 ```
 
 Or add through command line:
 
 ```bash
-dotnet add package Gum.Brutal.OGL --prerelease
+dotnet add package Gum.Brutal.OGL
 ```
 {% endtab %}
 
@@ -46,13 +38,13 @@ dotnet add package Gum.Brutal.OGL --prerelease
 Add the Gum.Brutal.Vulkan NuGet package ([https://www.nuget.org/packages/Gum.Brutal.Vulkan](https://www.nuget.org/packages/Gum.Brutal.Vulkan)). Modify csproj:
 
 ```xml
-<PackageReference Include="Gum.Brutal.Vulkan" Version="*-*" />
+<PackageReference Include="Gum.Brutal.Vulkan" Version="*" />
 ```
 
 Or add through command line:
 
 ```bash
-dotnet add package Gum.Brutal.Vulkan --prerelease
+dotnet add package Gum.Brutal.Vulkan
 ```
 
 The Vulkan program in [Full Program](brutal.md#full-program) uses `unsafe` blocks, so also allow them in your csproj:
@@ -74,10 +66,6 @@ Do not name your project `BrutalGum` (or `BrutalGum.Vulkan`), that is the assemb
 {% endhint %}
 
 ## macOS
-
-{% hint style="info" %}
-macOS support is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 OpenGL needs one more window hint. macOS creates a core profile context only when GLFW's forward compatibility hint is set, and then provides OpenGL 4.1:
 
@@ -238,10 +226,6 @@ Things to know:
 ### Drawing Into Your Own Framebuffer (OpenGL)
 
 Bind your own framebuffer before `Draw` and Gum draws into its color attachment instead of the window. Give the framebuffer the window's size and set the viewport to cover it, since Gum takes its drawing area from the viewport. With no framebuffer bound, `Draw` writes the window's default framebuffer.
-
-{% hint style="info" %}
-Drawing into your own OpenGL framebuffer is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ### Sharing the Queue With Other Threads (Vulkan)
 
@@ -441,11 +425,7 @@ Each extra is a separate package. Add the package, then add its line right after
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------ |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk`                                                         | `GumUI.UseShadowDusk();`                   |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references                               | `Gum.Expressions`                                                                  | `GumUI.UseExpressions();`                  |
-| [Themes](../../../styling/themes/): restyles Forms controls created in code                                                     | One package per theme, such as `Gum.Themes.DarkPro.Skia` (add with `--prerelease`) | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
-
-{% hint style="info" %}
-The `.Skia` theme packages are available in December 2026, or now if building Gum from source.
-{% endhint %}
+| [Themes](../../../styling/themes/): restyles Forms controls created in code                                                     | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 
 ## Loading Your Gum Project
 
@@ -528,6 +508,3 @@ GumUI.Initialize(new MyHostInput(), instance, physicalDevice, device, queue, que
 {% endtab %}
 {% endtabs %}
 
-{% hint style="info" %}
-`IBrutalInput` is available in December 2026, or now if building Gum from source.
-{% endhint %}

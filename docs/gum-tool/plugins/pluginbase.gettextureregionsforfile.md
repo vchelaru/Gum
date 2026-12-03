@@ -8,8 +8,6 @@ The event receives the Source File as a FilePath and returns a list of TextureRe
 
 The TextureRegionChosen event, described at the end of this page, tells a plugin which region the user clicked.
 
-Available in December 2026, or now if building Gum from source.
-
 ## Code Example
 
 The following reports two regions for a file called Sheet.png. Add the following to your plugin's **StartUp** function.

@@ -4,10 +4,6 @@
 
 TabControl shows a strip of tab headers and the page of the selected tab. It inherits from [ItemsControl](itemscontrol.md). Each entry in `Items` creates one `TabItem` header in the strip and one `TabPage` in the content area, paired by position.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Code Example: Adding Tabs
 
 `AddTab` adds a tab with a header and the content shown when the tab is selected. Adding tabs does not select one, so the example sets `SelectedIndex`.

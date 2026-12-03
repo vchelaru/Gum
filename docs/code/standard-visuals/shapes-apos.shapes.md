@@ -83,9 +83,6 @@ GumUI.UseShapes();
 
 Shapes also needs the HiDef graphics profile, set in the `Game1` constructor as shown in [Optional Extras](../getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md#optional-extras).
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
 {% endtab %}
 
 {% tab title="SkiaSharp-based runtimes" %}

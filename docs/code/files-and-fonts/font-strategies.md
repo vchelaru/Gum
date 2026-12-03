@@ -26,10 +26,6 @@ The strategies are:
 
 KernSmith is an in-memory font generator for MonoGame, KNI, FNA, and Raylib. Install the NuGet package for your runtime and KernSmith generates font atlases at runtime so you can freely change font properties without managing files on disk.
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 {% tabs %}
 {% tab title="MonoGame" %}
 1. Add the `KernSmith.MonoGameGum` NuGet package to your project.

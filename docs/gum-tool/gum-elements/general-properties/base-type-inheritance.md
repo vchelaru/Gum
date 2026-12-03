@@ -91,10 +91,6 @@ Components that inherit from the changed component keep their own values for the
 
 Changing the `Base Type` back does not bring the removed values back, but undo does. Undo restores everything the change removed in one step.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Base Type vs States
 
 `Base Types` allow for the customization of a component, including the creation of many variants. Similarly, States also allow for the customization of a component in similar ways. When deciding between whether to use states or inheritance, keep the following in mind:
@@ -133,19 +129,11 @@ A screen or component that derives from another must list each of the base's ins
 
 To resolve it, add an `<Instance>` with that name and `<DefinedByBase>true</DefinedByBase>` to the file, or run `gumcli resave` to write it.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### Unknown Base Type (GUM0030)
 
 A screen or component whose `<BaseType>` names an element the project does not have, such as a misspelled component or a component whose file was deleted, cannot inherit anything. Gum reports **GUM0030** as an error in the [Errors tab](../../editor-tab.md), and `gumcli check` reports it too.
 
 To resolve it, pick an existing `Base Type` in the `Base Type` dropdown, or correct `<BaseType>` in the element's file.
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ### Component Containing Itself (GUM0018)
 

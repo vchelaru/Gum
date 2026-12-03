@@ -51,20 +51,12 @@ buttonVisual.SetBinding(
 
 Visuals and Forms controls share one binding engine, with one difference: a binding on a visual that does not set `Mode` only copies the ViewModel value to the visual. States, `SetProperty` and localization change visual properties, and those changes stay out of the ViewModel. Set `Mode = BindingMode.TwoWay` to write the visual's changes back.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 `ClearBinding` removes a visual's binding and restores the value the property had before it was bound. Later ViewModel changes no longer reach the visual.
 
 ```csharp
 // Initialize
 buttonVisual.ClearBinding(nameof(buttonVisual.Width));
 ```
-
-{% hint style="info" %}
-`ClearBinding` on a visual is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 If the property requires a specific type, then the Visual can be casted to access type-specific properties, as shown in the following code block:
 

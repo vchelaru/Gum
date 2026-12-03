@@ -7,10 +7,6 @@ gumcli edit --schema [--json]
 
 Applies a list of changes from a JSON file to a project and saves it in the same format the **Gum** tool writes. Each change goes through the same code the tool runs when you make that change by hand, so a misspelled variable name fails instead of writing a file Gum cannot use.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Options
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
@@ -36,10 +32,6 @@ Available in December 2026, or now if building Gum from source.
 
 ## Standard Elements
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 `addState`, `addCategory`, `setVariable`, `clearVariable`, `setVariableReferences`, `removeState` and `removeCategory` also edit a standard element such as `Text` or `Sprite`, like editing it in the tool. A new project's `Text` has no categories, so the example first adds a `ColorCategory`, then a `Gold` state in it.
 
 ```json
@@ -62,10 +54,6 @@ A standard element has no instances or custom variables, so `setVariableReferenc
 When `baseType` is a component, the new component gets a copy of each of its instances marked as defined by the base, as the tool does when you pick a base type. You can then `setVariable` and `clearVariable` on those instances.
 
 ### duplicateComponent
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ```json
 { "op": "duplicateComponent", "name": "Controls/Counter", "newName": "Controls/CounterCopy" }
@@ -129,10 +117,6 @@ Exposes `Counter1.Text` on `Hud` as `Counter1Text`, so instances of `Hud` can se
 
 ### addBehavior
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ```json
 { "op": "addBehavior", "element": "MyButton", "behavior": "ButtonBehavior" }
 ```
@@ -140,10 +124,6 @@ Available in December 2026, or now if building Gum from source.
 Makes a Component implement a behavior, like checking it in the **Behaviors** tab: it adds the reference and copies the behavior's categories and their states into the component, creating the ones it lacks. The behavior must already be in the project (for example after `add-forms`). The op fails if the project has no behavior of that name (the message lists the project's behaviors), if `element` is a Screen, or if the component already has the behavior. Required instances are not added, the same as in the tool, so a behavior that requires instances needs its own `addInstance` ops; `check` reports any that are missing.
 
 ## Reordering
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 Instance order is draw order: the last instance draws in front. State order is the order the tool lists the states in.
 
@@ -159,10 +139,6 @@ Give exactly one position: `before` or `after` naming a sibling, or `toFront` / 
 `moveState` takes `category` for the category the state is in (leave it out for an uncategorized state). With `toCategory` the state moves to that category's end, or to the `before` / `after` position, and the category's variables are added to it as in the tool. Uncategorized states can be reordered but not moved into a category, the default state stays first, and a state a behavior needs cannot change category.
 
 ## Removing
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 The remove operations take out what the tool's delete commands take out, including the values other elements set for what is removed. A remove the tool refuses fails the edit with the tool's message.
 
@@ -229,10 +205,6 @@ Removes a set value so the variable falls back to its inherited value, like **Ma
 
 ## Renaming
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 The rename operations run the tool's rename, so everything that names the old name follows: base types, instance types, `Parent` values, variables set on the renamed thing, state selectors on other elements, [variable references](#variable-references) lines, exposed variables, favorite components, and the element's animation (`.ganx`) and code settings (`.codsj`) files. Generated code is not moved; run [codegen](codegen.md) with `--prune` afterward. A rename the tool refuses, or that leaves a reference dangling, fails the edit.
 
 ```json
@@ -253,10 +225,6 @@ The rename operations run the tool's rename, so everything that names the old na
 
 ## Creating a Component From an Instance
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### extractToComponent
 
 ```json
@@ -269,10 +237,6 @@ Makes a new component from `Panel`, like **Create Component** in the tool's righ
 
 ## Variable References
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ### setVariableReferences
 
 ```json
@@ -283,10 +247,6 @@ Available in December 2026, or now if building Gum from source.
 Replaces the variable references of `Total`, or of `SegmentBar` itself when `instance` is left out, like typing them in the **Variable References** box. Gum checks each line the way the tool does and writes the values the lines set, so `Total.Width` becomes `40` when `TotalHealth` is `10`. Gum also updates other states and elements whose references read a changed value. On a Forms control instance, the control's own values win over a line that sets its visual state, as in the tool: on a button whose `IsEnabled` is at its default, a line that sets `ButtonCategoryState` stores no value. A line that does not parse, names a variable that does not exist, or has a right side of the wrong type fails the edit with the line and the reason. `state` and `category` work as in `setVariable`. An empty `lines` list removes the references and leaves the values they set.
 
 ## Base Types and Instance Flags
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ### setBaseType
 
@@ -309,10 +269,6 @@ The op fails, naming what to change, when `baseType` is not a Screen, Component 
 Sets the **Locked** or **Is Slot** flag of an instance, like the same rows in the **Variables** tab. `Locked` keeps the instance from being selected by clicking in the editor. `IsSlot` marks a place that holds children when the component is used, and only an instance in a Component can have it. An instance the component inherits from its base cannot change here, like its type; change it in the base. Any other `property` fails the edit.
 
 ## Project Properties
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ### setProjectProperty
 
@@ -347,10 +303,6 @@ Paths are stored relative to the project file with forward slashes, so an absolu
 `UseFontCharacterFile` (it reads a `.gumfcs` file in the tool) and `FontRangeEntries` (per-font ranges, edited on the tool's **Fonts** page) are refused with a message naming `FontRanges` instead. Editor-only view settings such as outlines and the checkerboard are not set.
 
 ## Animations
-
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 Animations are saved beside the element in its animations file (`HudAnimations.ganx`, or `.ganj` in a `.gumj` project), the same file the **Animations** tab writes. These operations change that file and leave the element file alone. A file left with no animations is deleted, as in the tool.
 

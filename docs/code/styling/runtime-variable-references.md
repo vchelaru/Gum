@@ -241,10 +241,6 @@ GumUI.UseExpressions();
 ```
 
 {% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
-{% hint style="info" %}
 The `Gum.Expressions` package uses Microsoft Roslyn for expression parsing, which adds approximately 10 MB to your build output. If your variable references only use simple assignments between variables of the same type (no arithmetic), you do not need this package. See [Casting and Type Considerations](#casting-and-type-considerations).
 {% endhint %}
 

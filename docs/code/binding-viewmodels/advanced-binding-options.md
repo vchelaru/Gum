@@ -52,10 +52,6 @@ This string-path overload resolves `LabelText` by reflection when the binding is
 
 A string path that names a property the `BindingContext` does not have, such as a misspelled name, does not throw. Gum writes one `[Gum]` warning for that binding naming the missing property, the `BindingContext` type and the bound property. The bound property shows the binding's `FallbackValue`, or the default of the property's type (such as `null` for `Text`) when none is set, on a Forms control and on a visual alike.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 The SetBinding call shown above is a shortcut for creating a `Binding` object. The following code is functionally identical:
 
 ```csharp
@@ -146,10 +142,6 @@ for (int i = 0; i < labels.Count; i++)
 }
 ```
 
-{% hint style="info" %}
-Variable indexes in lambdas are available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 If the collection implements `INotifyCollectionChanged` (such as `ObservableCollection`), the binding automatically re-evaluates when items are added, removed, replaced, or cleared. If the bound index is out of range, the binding uses the `FallbackValue` if one is set.
 
 The following fiddle demonstrates index-based binding with a team of players. The TextBox is two-way bound to `Players[0].Name`, and three Labels display each player by index. Typing in the TextBox updates the first player's label, and the Replace button demonstrates collection change notification.
@@ -237,12 +229,6 @@ A specifier the value's type rejects, such as `"{0:Q}"` on an `int`, also throws
 
 A two-way binding with a `StringFormat` writes the UI value back without removing the format. A TextBox bound with `"Name: {0}"` that holds `"Name: Bob"` sets a `string` source to `"Name: Bob"`. A number keeps working because the text converts back to the source type: a TextBox bound to an `int` of `1234` with `"{0:N0}"` shows `"1,234"`, and editing it to `"1,235"` sets the source to `1235`.
 
-{% hint style="info" %}
-`SetBinding` refusing a format `string.Format` rejects is available in December 2026, or now if building Gum from source. Before that, the format threw later, when the `BindingContext` was assigned.
-
-Checking the specifier against the source property's type, and the warning in place of an exception, are available in December 2026, or now if building Gum from source. Before that, a specifier the value rejected threw when the `BindingContext` was assigned or the property changed, unless the binding had a `FallbackValue`.
-{% endhint %}
-
 ### FallbackValue Example
 
 The `FallbackValue` is used when the binding path cannot be resolved, such as when an intermediate property is null or a collection index is out of range:
@@ -285,10 +271,6 @@ textBox.SetBinding(nameof(TextBox.Text), nameof(MyViewModel.Score));
 
 In the example above, setting `vm.Score = 12` updates `textBox.Text` to `"12"`, and typing `"42"` into the textbox updates `vm.Score` to `42`. The standard numeric types are supported: `byte`, `int`, `float`, `double`, and `decimal`, and their nullable forms such as `int?`.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 A `string` or integer source also converts to an enum target property, such as `ListBox.SelectionMode`. A string matches a member name in any case, and a number matches a member value. A value that matches no member makes the binding throw, naming the enum and the value. A `[Flags]` enum accepts any number, including bits no member defines.
 
 ### Conversion Failures
@@ -296,10 +278,6 @@ A `string` or integer source also converts to an enum target property, such as `
 If a value cannot convert, no exception is thrown. A value typed into the UI that does not convert, such as `"hello"` or `"$1,235"` in a TextBox bound to `int`, leaves the source unchanged. If the text still does not convert when editing ends (the TextBox loses focus or Enter is pressed), Gum writes one `[Gum]` warning for that binding naming the value and the source property, so partly typed text such as `"-"` raises no warning. This includes empty strings: clearing the text in a TextBox bound to `int` does **not** reset the source to `0`. Group separators in the current culture, such as the `,` in `"1,235"`, are accepted.
 
 A source value that does not convert to the UI property's type shows the binding's `FallbackValue`. With no `FallbackValue`, the UI property gets its type's default, such as `0` for a Slider's `Value` bound to a `string` holding `"hello"`.
-
-{% hint style="info" %}
-`FallbackValue` on a failed conversion is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 {% hint style="info" %}
 The same rule applies to `Nullable<T>` source properties. An empty string does not convert to `null`, so the source is left unchanged. To let clearing a numeric field write `null`, set the binding's `TargetNullValue` to `""`.

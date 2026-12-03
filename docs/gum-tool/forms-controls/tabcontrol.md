@@ -4,10 +4,6 @@
 
 A TabControl has a tab strip and a content area. You build it by placing `TabItem` instances in the strip and `TabPage` instances in the content area. Tab 1 shows page 1, tab 2 shows page 2, and so on, so the tabs and pages must be in the same order.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 For using a TabControl in code, see [TabControl](../../code/controls/tabcontrol.md).
 
 ## Adding Tabs and Pages

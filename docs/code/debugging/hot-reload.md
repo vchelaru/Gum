@@ -46,10 +46,6 @@ Animation chain files (`.achx`, `.achj`) are reloaded when a Sprite or NineSlice
 
 Images are reloaded when you replace an image file that a Sprite or NineSlice shows, or one that an animation chain file names for its frames, with an image of the same size. Everything that draws the image shows the new art, including visuals your code created and other `GumService`s in the same process.
 
-{% hint style="info" %}
-Image reloading is available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 When a reload is triggered, Gum automatically copies each changed `.fnt` and the texture pages it names from the source project to the same place in the bin-side folder (`FontCache/` for generated fonts, any folder for a `CustomFontFile`), and evicts cached fonts so they are reloaded from disk. Every `Text` then resolves its font again, so a font regenerated under the same name, or one that is written after the project was saved, shows on `Text` that is already on screen.
 
 ### Renamed or Deleted Screens and Components
@@ -64,7 +60,7 @@ An instance whose component was renamed, moved to another folder, or changed to 
 
 Hot reload is focused on Gum element definitions. The following are **not** automatically reloaded:
 
-* **Shader files**: when a file that a container's `SourceShaderFile` points at changes (any extension), the shader is compiled again and assigned to every container using it. The element tree is not rebuilt. A file the shader `#include`s reloads it too, when the shader loads through `UseShadowDusk()` on MonoGame, KNI, FNA or Skia (raylib and Slang `import` are not tracked). Available in December 2026, or now if building Gum from source.
+* **Shader files**: when a file that a container's `SourceShaderFile` points at changes (any extension), the shader is compiled again and assigned to every container using it. The element tree is not rebuilt. A file the shader `#include`s reloads it too, when the shader loads through `UseShadowDusk()` on MonoGame, KNI, FNA or Skia (raylib and Slang `import` are not tracked).
 * **Images that changed size**: an image replaced with one of another size keeps showing the old art until the game restarts. So does a compressed image such as `.dds`, and any image when `LoaderManager.Self.CacheTextures` is `false`. Gum reports the file as a `ReloadFailed` issue, so `MatchesRestart` is `false`, and lists it in every later result until the game restarts.
 * **SVG and Lottie files (Skia)**: a changed `.svg` that an SvgRuntime shows, or a Lottie `.json` that a LottieAnimationRuntime plays, keeps showing the old document until the game restarts. Gum reports it as a `ReloadFailed` issue.
 * **Animation files**: `.ganx` animation definitions are not reloaded.

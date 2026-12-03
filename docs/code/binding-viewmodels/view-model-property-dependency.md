@@ -137,6 +137,3 @@ The first segment can be a private or protected property of the view model, such
 
 If a segment names a property that does not exist, or a segment in between is not public, Gum writes a `[Gum]` message to the error output, once per path.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}

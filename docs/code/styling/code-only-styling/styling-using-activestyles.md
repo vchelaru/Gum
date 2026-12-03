@@ -126,15 +126,7 @@ Just as `Styling.ActiveStyle.Colors` controls the colors of every control create
 * `Emphasis` — an italic variant (not applied by the built-in controls; available when you apply it to your own text).
 * `Tiny`, `Small`, `H3`, `H2`, `H1`, and `Title` — smaller and larger sizes for your own text, smallest to largest. The headings are bold. Sizes other than 18 need a font creator such as KernSmith; without one, the text uses the default 18 font.
 
-{% hint style="info" %}
-`Tiny`, `Small`, `H3`, `H2`, `H1`, and `Title` are available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 Set the `Font`, `FontSize`, `IsBold`, or `IsItalic` values on a state to change it. The following code relies on KernSmith for dynamic font creation. For more information on dynamic fonts and information on using KernSmith, see the [Font Strategies](../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation) page.
-
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
 
 ```csharp
 // Initialize

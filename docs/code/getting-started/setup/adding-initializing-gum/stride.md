@@ -99,10 +99,6 @@ For more detail, see the documentation on `GumService.Initialize` in your IDE.
 
 Stride draws through a `GraphicsCompositor`, and Gum draws as part of that pipeline, so create the compositor before calling `Initialize`. Stride also renders the scene through a camera, so add one or the window stays empty. The following is a complete `Program.cs` that also shows a button. It needs only `Gum.Stride` and the Stride host package, and builds its UI in code, so it runs without a Gum project.
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 ```csharp
 using Gum;
 using Gum.Forms.Controls;
@@ -152,11 +148,7 @@ Each extra is a separate package. Add the package, then add its line right after
 | --- | --- | --- |
 | [ShadowDusk](../../../standard-visuals/containerruntime.md#render-target-shaders-on-skiasharp): `.fx` and `.slang` shader files | `Gum.SkiaSharp.ShadowDusk` | `GumUI.UseShadowDusk();` |
 | [Expressions](../../../styling/runtime-variable-references.md): arithmetic in variable references | `Gum.Expressions` | `GumUI.UseExpressions();` |
-| [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` (add with `--prerelease`) | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
-
-{% hint style="info" %}
-The `.Skia` theme packages are available in December 2026, or now if building Gum from source.
-{% endhint %}
+| [Themes](../../../styling/themes/README.md): restyles Forms controls created in code | One package per theme, such as `Gum.Themes.DarkPro.Skia` | `Gum.Themes.DarkPro.DarkProTheme.Apply();` |
 
 ## Colors
 
@@ -165,10 +157,6 @@ Gum visuals take a Skia color, which Stride's `Color` is not. Add this line to a
 ```csharp
 using Color = Gum.XnaCompat.Color;
 ```
-
-{% hint style="info" %}
-`Gum.Color` is available in December 2026, or now if building Gum from source.
-{% endhint %}
 
 ## Loading Your Gum Project
 

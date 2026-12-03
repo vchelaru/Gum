@@ -189,10 +189,6 @@ public class Game1 : Core
 The following is a complete `Game1` class. It needs only the base package and builds its UI in code, so it runs without a Gum project.
 
 {% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
-{% hint style="info" %}
 This example uses retained mode rendering. For immediate mode rendering, see the [Setup for GumBatch](../../setup-for-gumbatch.md) page.
 {% endhint %}
 

@@ -146,10 +146,6 @@ Each screen removes everything under the root with `GumUI.Root.Children.Clear()`
 A removed screen keeps its `BindingContext`, but its controls stop updating from the view model. Calling `AddToRoot` again shows the view model's current values.
 {% endhint %}
 
-{% hint style="info" %}
-Pausing bindings on removal is available in December 2026, or now if building Gum from source. Before, a removed screen kept updating from its view model.
-{% endhint %}
-
 <figure><img src="../../../../.gitbook/assets/24_18 29 52.gif" alt=""><figcaption><p>The Go to Screen button destroys the current Screen and shows the next Screen</p></figcaption></figure>
 
 ### Showing No Screen

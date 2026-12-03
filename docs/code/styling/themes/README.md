@@ -20,10 +20,6 @@ A **theme** is a per-backend NuGet package that restyles every default Gum Forms
 
 Themes ship one NuGet per rendering backend (for example `Gum.Themes.DarkPro.MonoGame`, `Gum.Themes.DarkPro.Kni`, `Gum.Themes.DarkPro.Raylib`, and `Gum.Themes.DarkPro.Skia`) so each package only carries the assets and references it needs. The `.Skia` package serves every SkiaSharp host: Silk.NET, KNI with Skia, BRUTAL, and Stride.
 
-{% hint style="info" %}
-The `.Skia` theme packages are available in December 2026, or now if building Gum from source. Earlier releases ship `.SilkNet` theme packages for Silk.NET only.
-{% endhint %}
-
 {% hint style="warning" %}
 On MonoGame, KNI, and Raylib, all themes install and initialize KernSmith for dynamic font generation, and all themes except `Editor` install and initialize Apos.Shapes for vector art rendering on MonoGame/KNI. The `.Skia` themes need neither package, since SkiaSharp rasterizes fonts and vector art directly. For more information see the [KernSmith](../../files-and-fonts/font-strategies.md#dynamic-kernsmith-generation), [Dynamic Generation on SkiaGum](../../files-and-fonts/font-strategies.md#dynamic-generation-on-skiagum), and [Apos.Shapes](../../standard-visuals/shapes-apos.shapes.md) pages.
 {% endhint %}
@@ -117,7 +113,7 @@ BubblegumTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.Bubblegum.Skia --prerelease
+dotnet add package Gum.Themes.Bubblegum.Skia
 ```
 
 ```csharp
@@ -200,7 +196,7 @@ DarkProTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.DarkPro.Skia --prerelease
+dotnet add package Gum.Themes.DarkPro.Skia
 ```
 
 ```csharp
@@ -279,7 +275,7 @@ EditorTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.Editor.Skia --prerelease
+dotnet add package Gum.Themes.Editor.Skia
 ```
 
 ```csharp
@@ -361,7 +357,7 @@ ForestGladeTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.ForestGlade.Skia --prerelease
+dotnet add package Gum.Themes.ForestGlade.Skia
 ```
 
 ```csharp
@@ -450,7 +446,7 @@ HazardTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.Hazard.Skia --prerelease
+dotnet add package Gum.Themes.Hazard.Skia
 ```
 
 ```csharp
@@ -542,7 +538,7 @@ MeadowTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.Meadow.Skia --prerelease
+dotnet add package Gum.Themes.Meadow.Skia
 ```
 
 ```csharp
@@ -633,7 +629,7 @@ NeonTheme.Apply();
 
 {% tab title="Skia" %}
 ```bash
-dotnet add package Gum.Themes.Neon.Skia --prerelease
+dotnet add package Gum.Themes.Neon.Skia
 ```
 
 ```csharp

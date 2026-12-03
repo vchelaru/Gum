@@ -25,10 +25,6 @@ GumUI.UseKernSmith();
 On MonoGame, KNI, and FNA, `UseKernSmith()` turns the flag on by itself starting in January 2027, or now if building Gum from source.
 {% endhint %}
 
-{% hint style="info" %}
-Available in preview NuGet packages (use a `-preview` version), or now if building Gum from source.
-{% endhint %}
-
 After that it runs on its own. Assigning `Text` (or `TextNoTranslate`) checks the new string against the font's known characters; anything missing is added to the live texture before the text wraps and measures, so there is no stale frame where the character is still missing.
 
 ## What Happens When a Character Can't Be Added

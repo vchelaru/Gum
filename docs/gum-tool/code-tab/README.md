@@ -42,10 +42,6 @@ Next to **Object** and **State** above the preview, the **Game** tab shows the c
 
 The Game tab shows MonoGame, KNI and FNA code, which is also what you see before code generation is set up. For other output libraries it explains that the Preview runs on MonoGame, and for the legacy libraries the tab is hidden. See [Adding and Initializing Gum](../../code/getting-started/setup/adding-initializing-gum/monogame-kni-fna/README.md) for what each line does.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Setting Up Code Generation
 
 Code generation writes files into your game project, so back up the project or commit it to source control first.
@@ -253,6 +249,3 @@ Checking **Debug Only** for the selected screen or component wraps its generated
 
 Your own custom `.cs` file for the element is not wrapped. Gum regenerates the element and every element that refers to it when you change this setting, following each element's **Generation Behavior**.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}

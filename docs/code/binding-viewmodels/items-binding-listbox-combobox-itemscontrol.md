@@ -14,10 +14,6 @@ Binding can be performed to any type which implements `INotifyCollectionChanged`
 
 A bound `SelectedIndex` or `SelectedObject` can arrive before the items it refers to. The control holds that value and selects the item once it appears in `Items`.
 
-{% hint style="info" %}
-Available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## ItemsControl Binding
 
 `ItemsControl` is similar to `ListBox`, but it does not have any restrictions on visual types since `ItemsControl` does not support the concept of selection. This makes `ItemsControl` suitable for general usage.

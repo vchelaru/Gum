@@ -91,10 +91,6 @@ As `Alpha` is reduced, less color is subtracted. A Sprite with an `Alpha` of `64
 
 <figure><img src="../../../.gitbook/assets/subtract-blend-alpha-64.png" alt=""><figcaption><p>Subtract Blend Sprite with an Alpha of 64</p></figcaption></figure>
 
-{% hint style="info" %}
-`Subtract` `Blend` is available in December 2026, or now if building Gum from source.
-{% endhint %}
-
 ## Alpha-Only Blends
 
 Gum supports **Blend** modes which modify the alpha (opacity) of whatever is under the instance using the alpha-only `Blend` . Alpha-only `Blend` modes ignore the color of the instance using the `Blend` - only the alpha matters (see note below about premultiplied alpha). Therefore, the following three circles would behave the same despite having different colors:
