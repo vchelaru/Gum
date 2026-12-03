@@ -1488,7 +1488,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         if(_cachedTextBlock == null)
         {
-            _cachedTextBlock = _hasMarkup ? GetTextBlock(effectiveWidth) : BuildReusedPlainTextBlock(effectiveWidth);
+            _cachedTextBlock = _hasMarkup
+                ? GetTextBlock(_layoutText, effectiveWidth, allowMarkup: true, reuseBlock: true)
+                : BuildReusedPlainTextBlock(effectiveWidth);
             _isCachedTextBlockUnbounded = effectiveWidth == null;
             _hasUnboundedLineEndingInWhitespace = _isCachedTextBlockUnbounded
                 && HorizontalAlignment != HorizontalAlignment.Left
@@ -1583,7 +1585,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <param name="allowMarkup">When true, BBCode inline styling (issue #3679) is honored by adding
     /// one styled run per <see cref="StyledSubstring"/>. When false (the <see cref="MaxLettersToShow"/>
     /// reveal path), the text is added as a single unstyled run.</param>
-    private TextBlock GetTextBlock(string? textToRender, float? forcedWidth, bool allowMarkup)
+    /// <param name="reuseBlock">True for the cached block, which lays markup out into the blocks it alternates between
+    /// (<see cref="BuildReusedTextBlock"/>) instead of a new one.</param>
+    private TextBlock GetTextBlock(string? textToRender, float? forcedWidth, bool allowMarkup, bool reuseBlock = false)
     {
         if (!allowMarkup || !_hasMarkup)
         {
@@ -1607,18 +1611,15 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             _customRunsAtLayout.Clear();
             _customRunsAtLayout.AddRange(runs);
         }
-        TextBlock block;
-        if (!FitsRunsPerLine)
-        {
-            block = BuildTextBlockFromRuns(runs, forcedWidth);
-        }
-        else
+        List<StyledTextRun> blockRuns = runs;
+        if (FitsRunsPerLine)
         {
             // The first layout only supplies the line breaks, so it is laid out into a block this Text keeps and
             // clears for the next change instead of a new one (#7818).
             _lineBreakLayout = BuildTextBlockFromRuns(runs, forcedWidth, _lineBreakLayout, truncateToHeight: false);
-            block = BuildTextBlockFromRuns(FitRunsToLines(runs, _lineBreakLayout, buffers.FittedRuns, buffers.LineRuns), forcedWidth);
+            blockRuns = FitRunsToLines(runs, _lineBreakLayout, buffers.FittedRuns, buffers.LineRuns);
         }
+        TextBlock block = reuseBlock ? BuildReusedTextBlock(blockRuns, forcedWidth) : BuildTextBlockFromRuns(blockRuns, forcedWidth);
 
         buffers.ReleaseBlockRuns();
         return block;
@@ -1627,20 +1628,27 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     // The block GetTextBlock lays the runs out into to find the line breaks FitRunsToLines fits to. Never painted.
     private TextBlock? _lineBreakLayout;
 
-    // The two plain-text blocks GetCachedTextBlock alternates between, each cleared and laid out again (#7846).
-    private TextBlock?[] _plainBlocks = new TextBlock?[2];
-    private int _nextPlainBlock;
+    // The two blocks GetCachedTextBlock alternates between, each cleared and laid out again (#7846, #8739).
+    private TextBlock?[] _reusedBlocks = new TextBlock?[2];
+    private int _nextReusedBlock;
     private List<StyledTextRun> _plainRuns = new(1);
 
+    private TextBlock BuildReusedPlainTextBlock(float? width)
+    {
+        _plainRuns.Clear();
+        _plainRuns.Add(new StyledTextRun(_layoutText ?? string.Empty, GetStyle()));
+        return BuildReusedTextBlock(_plainRuns, width);
+    }
+
     /// <summary>
-    /// Lays plain text out into a block built for an earlier text instead of a new one, the way the reveal block
+    /// Lays the runs out into a block built for an earlier text instead of a new one, the way the reveal block
     /// is reused (#7846). Two blocks alternate, so a rebuild still returns a different object than the block it
     /// replaces and a caller holding that block can read it until the next rebuild. A reused block keeps its
     /// identity, so every cache keyed on it is dropped first.
     /// </summary>
-    private TextBlock BuildReusedPlainTextBlock(float? width)
+    private TextBlock BuildReusedTextBlock(List<StyledTextRun> runs, float? width)
     {
-        TextBlock? reuse = _plainBlocks[_nextPlainBlock];
+        TextBlock? reuse = _reusedBlocks[_nextReusedBlock];
         if (reuse != null)
         {
             if (ReferenceEquals(_wrappedTextSourceBlock, reuse))
@@ -1657,11 +1665,9 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             }
         }
 
-        _plainRuns.Clear();
-        _plainRuns.Add(new StyledTextRun(_layoutText ?? string.Empty, GetStyle()));
-        TextBlock built = BuildTextBlockFromRuns(_plainRuns, width, reuse);
-        _plainBlocks[_nextPlainBlock] = built;
-        _nextPlainBlock = 1 - _nextPlainBlock;
+        TextBlock built = BuildTextBlockFromRuns(runs, width, reuse);
+        _reusedBlocks[_nextReusedBlock] = built;
+        _nextReusedBlock = 1 - _nextReusedBlock;
         return built;
     }
 
@@ -4066,7 +4072,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         newInstance._revealBlock = null;
         newInstance._revealBlockSource = null;
         newInstance._lineBreakLayout = null;
-        newInstance._plainBlocks = new TextBlock?[2];
+        newInstance._reusedBlocks = new TextBlock?[2];
         newInstance._plainRuns = new(1);
         // WrappedText refills its list in place, so a shared list would let one instance overwrite the other's lines.
         newInstance._cachedWrappedTextList = new();

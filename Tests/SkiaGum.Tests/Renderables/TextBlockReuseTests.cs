@@ -170,6 +170,63 @@ public class TextBlockReuseTests : BaseTestClass
         Render(changed).ShouldBe(Render(fresh), "third text drawn again");
     }
 
+    public static IEnumerable<object[]> MarkupTextSequences()
+    {
+        yield return new object[] { new[] { "[Color=Red]001[/Color] damage", "[Color=Red]22[/Color] damage that wraps over lines", "[Color=Blue]3[/Color]", "plain", "[Color=Red]4444[/Color] damage" } };
+        yield return new object[] { new[] { FontSizeRunText, "A [FontSize=30]b[/FontSize] c", "[IsBold=true]bold[/IsBold] and [OutlineThickness=2]outlined[/OutlineThickness] wrapped over lines", FontSizeRunText } };
+        yield return new object[] { new[] { "Hel[Custom=Bump]lo w[/Custom]orld, wrapped over lines", "Hel[Custom=Spin]lo[/Custom] again", "[Color=Red]x[/Color]", "Hel[Custom=Spin]lo w[/Custom]orld, wrapped over lines" } };
+    }
+
+    [Theory]
+    [MemberData(nameof(MarkupTextSequences))]
+    public void Render_MarkupTextChangedEveryFrame_MatchesFresh(string[] texts)
+    {
+        Text.Customizations["Bump"] = (index, block) => new LetterCustomization { YOffset = 6, XOffset = 2 };
+        Text.Customizations["Spin"] = (index, block) => new LetterCustomization { RotationDegrees = 30, ScaleX = 1.5f };
+        foreach (int? maxLettersToShow in new int?[] { null, 6 })
+        {
+            Text changed = CreateText(texts[0]);
+            changed.MaxLettersToShow = maxLettersToShow;
+            Render(changed);
+            Render(changed);
+            foreach (string rawText in texts)
+            {
+                changed.RawText = rawText;
+                Text fresh = CreateText(rawText);
+                fresh.MaxLettersToShow = maxLettersToShow;
+                string because = $"{rawText}, reveal {maxLettersToShow}";
+                ShouldMatchFresh(changed, fresh, because);
+                Render(changed).ShouldBe(Render(fresh), because + " drawn again");
+                changed.WrappedText.ShouldBe(fresh.WrappedText, because);
+            }
+
+            // Changed twice without drawing: the third text reuses the block the first one was drawn from.
+            changed.RawText = texts[1];
+            changed.GetCachedTextBlock();
+            changed.RawText = texts[2];
+            Text third = CreateText(texts[2]);
+            third.MaxLettersToShow = maxLettersToShow;
+            changed.WrappedText.ShouldBe(third.WrappedText);
+            ShouldMatchFresh(changed, third, $"changed twice without drawing, reveal {maxLettersToShow}");
+        }
+    }
+
+    // BBCode text lays out into the two blocks plain text alternates between, as plain text does (#8739).
+    [Fact]
+    public void GetCachedTextBlock_MarkupChangedTwice_ReusesFirstBlock()
+    {
+        Text text = CreateText("[Color=Red]001[/Color] damage");
+        TextBlock first = text.GetCachedTextBlock();
+        text.RawText = "[Color=Red]002[/Color] damage";
+        TextBlock second = text.GetCachedTextBlock();
+        text.RawText = "[Color=Red]003[/Color] damage";
+
+        TextBlock third = text.GetCachedTextBlock();
+
+        second.ShouldNotBeSameAs(first);
+        third.ShouldBeSameAs(first);
+    }
+
     [Fact]
     public void Render_PlainTextAlternatingDrawnEachTime_MatchesFresh()
     {
