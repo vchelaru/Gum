@@ -48,7 +48,7 @@ public class TabItem : FrameworkElement, ISelectableRow
     /// </summary>
     public string? Header
     {
-        get => (_text?.RenderableComponent as global::RenderingLibrary.Graphics.IText)?.RawText;
+        get => _codeText.Read(_text?.RenderableComponent as global::RenderingLibrary.Graphics.IText);
         set
         {
             _codeText.Record(value, translate: true);

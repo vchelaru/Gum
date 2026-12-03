@@ -56,7 +56,7 @@ public class ToggleButton : ButtonBase
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return coreTextObject?.RawText;
+            return _codeText.Read(coreTextObject);
         }
         set
         {

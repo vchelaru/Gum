@@ -86,7 +86,7 @@ public class MenuItem : ItemsControl
 #if FULL_DIAGNOSTICS
             ReportMissingTextInstance();
 #endif
-            return coreText?.RawText;
+            return _codeText.Read(coreText);
         }
         set
         {
@@ -1822,7 +1822,7 @@ public class MenuItem : ItemsControl
 #if FULL_DIAGNOSTICS
     private void ReportMissingTextInstance()
     {
-        if (coreText == null)
+        if (text == null)
         {
             throw new Exception(
                 $"This MenuItem was created with a Gum component ({Visual?.ElementSave}) " +
