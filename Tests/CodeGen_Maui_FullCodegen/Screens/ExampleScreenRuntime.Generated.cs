@@ -36,6 +36,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
                 this.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this, elementSave);
             }
+            if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;
 
             InitializeInstances();
 
@@ -225,7 +226,6 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         this.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Height = 0f;
         this.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;
         this.ContainerInstance.ChildrenLayout = global::Gum.Managers.ChildrenLayout.TopToBottomStack;
         this.ContainerInstance.Height = 358f;
         this.ContainerInstance.Width = 256f;

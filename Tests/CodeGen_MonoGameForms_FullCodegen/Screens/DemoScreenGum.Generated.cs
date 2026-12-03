@@ -25,6 +25,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            visual.HasEvents = false;
             var element = ObjectFinder.Self.GetRequiredElementSave("DemoScreenGum");
             element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new DemoScreenGum(visual);
@@ -32,7 +33,6 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
             visual.Height = 0;
             visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-            visual.HasEvents = false;
             return visual;
         });
         global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(DemoScreenGum)] = template;
@@ -137,6 +137,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
                 this.Visual.ElementSave = elementSave;
                 global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
             }
+            this.Visual.HasEvents = false;
              
 
             InitializeInstances();
@@ -748,7 +749,6 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.Visual.Height = 0f;
         this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        this.Visual.HasEvents = false;
 
         this.DemoSettingsMenu.Height = 16f;
         this.DemoSettingsMenu.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
