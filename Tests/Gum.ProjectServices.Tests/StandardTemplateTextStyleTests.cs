@@ -29,10 +29,10 @@ public class StandardTemplateTextStyleTests
             "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx");
         ProjectLoadResult result = new ProjectLoader().Load(projectPath);
         result.Success.ShouldBeTrue();
-        StateSave state = result.Project!.Components.Single(c => c.Name == componentName).DefaultState;
+        StateSave state = result.Project!.Components.Single(c => c.Name == componentName).DefaultState!;
 
         VariableListSave references = state.VariableLists.Single(v => v.Name == prefix + "VariableReferences");
-        references.ValueAsIList.Cast<string>().ShouldContain($"FontSize = Components/Styles.{expectedStyle}.FontSize", componentName);
+        references.ValueAsIList!.Cast<string>().ShouldContain($"FontSize = Components/Styles.{expectedStyle}.FontSize", componentName);
         Convert.ToInt32(state.GetValue(prefix + "FontSize")).ShouldBe(18, componentName);
         ((bool?)state.GetValue(prefix + "IsBold") ?? false).ShouldBe(expectedBold, componentName);
     }
