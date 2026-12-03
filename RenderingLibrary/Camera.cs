@@ -133,6 +133,9 @@ namespace RenderingLibrary
         }
 
 
+        // SPIKE #8763: snap density for render-time position snapping. Null snaps to screen pixels (Zoom).
+        public float? PositionSnapScale { get; set; }
+
         public CameraCenterOnScreen CameraCenterOnScreen
         {
             get;
