@@ -72,15 +72,6 @@ public partial class LayoutRandomTreeSweepTests
         failures.Count.ShouldBe(0, string.Join("\n", failures.Take(10)));
     }
 
-    /// <summary>
-    /// Seeds whose snapped geometry matches in both modes but whose PositionChanged counts do not. Seed 722:
-    /// resizing r.2.0.0.1 (a center-origin wrapping stack sized from its children, inside a Ratio-height
-    /// stack) raises one more PositionChanged on it when every child is laid out every time, and one more on
-    /// its sibling r.2.0.0.3 when repeated layouts are skipped. The final positions are the same; the cause is
-    /// not found yet.
-    /// </summary>
-    private static readonly HashSet<int> SnappedSeedsWithDifferentPositionEventCounts = new() { 722 };
-
     [Fact]
     public void Sweep_SnappedToWholePixels_SkippingRepeatedChildLayouts_ShouldMatchLayingEveryChildOutEveryTime()
     {
@@ -100,13 +91,6 @@ public partial class LayoutRandomTreeSweepTests
                 GraphicalUiElement.SkipRepeatedChildLayouts = true;
             }
             CaseResult skipping = RunSnappedCases(seed, seed + 1)[0];
-
-            if (SnappedSeedsWithDifferentPositionEventCounts.Contains(seed))
-            {
-                // Geometry must still match; only the event counts are left out.
-                everyTime = everyTime with { Events = new List<string>() };
-                skipping = skipping with { Events = new List<string>() };
-            }
 
             if (Fingerprint(everyTime) != Fingerprint(skipping))
             {

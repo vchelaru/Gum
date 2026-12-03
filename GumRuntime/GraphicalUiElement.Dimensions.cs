@@ -209,9 +209,6 @@ public partial class GraphicalUiElement
         return GetSnappedSize(size, axis);
     }
 
-    private float SnapIfEnabled(float size, XOrY axis) =>
-        _effectiveSnapLayoutToWholePixels ? GetSnappedSize(size, axis) : size;
-
     /// <summary>
     /// The whole-pixel size for an unrounded <paramref name="size"/>: the distance between the rounded edges when
     /// a stack places this element on <paramref name="axis"/>, otherwise the rounded size.

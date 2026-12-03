@@ -575,11 +575,15 @@ public partial class GraphicalUiElement
         }
 
         // A Ratio size comes from the siblings, which are not tracked here, so it is worked out again from them
-        // as they are now. It is the same as last time if it comes to the size this was laid out at.
+        // as they are now. It is the same as last time if it comes to the size this was laid out at. With whole-pixel
+        // layout that is the size before rounding: a stack continues from it, so a change that rounds the same still
+        // moves the siblings after this one.
         if ((widthDependency == HierarchyDependencyType.DependsOnSiblings &&
-                SnapIfEnabled(ClampToMinMax(GetRatioWidth(parentWidth), _minWidth, _maxWidth), XOrY.X) != mContainedObjectAsIpso.Width) ||
+                ClampToMinMax(GetRatioWidth(parentWidth), _minWidth, _maxWidth) !=
+                    (_effectiveSnapLayoutToWholePixels ? _unsnappedWidth : mContainedObjectAsIpso.Width)) ||
             (heightDependency == HierarchyDependencyType.DependsOnSiblings &&
-                SnapIfEnabled(ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight), XOrY.Y) != mContainedObjectAsIpso.Height))
+                ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight) !=
+                    (_effectiveSnapLayoutToWholePixels ? _unsnappedHeight : mContainedObjectAsIpso.Height)))
         {
             return false;
         }
