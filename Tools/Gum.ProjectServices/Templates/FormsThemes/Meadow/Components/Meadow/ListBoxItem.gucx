@@ -168,6 +168,14 @@
           <string>Color = Components/Meadow/Styles.TealDark.FillColor</string>
         </Value>
       </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value />
+      </VariableList>
     </State>
     <State>
       <Name>Highlighted</Name>
@@ -333,6 +341,14 @@
         <Value>
           <string>Color = Components/Meadow/Styles.Disabled.FillColor</string>
         </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value />
       </VariableList>
     </State>
   </Category>

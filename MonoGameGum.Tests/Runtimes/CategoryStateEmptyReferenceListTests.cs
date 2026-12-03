@@ -57,8 +57,114 @@ public class CategoryStateEmptyReferenceListTests : BaseTestClass
         Red(item).ShouldBe(RestingRed);
     }
 
+    // Only the default state's rows are live (VariableReferenceGraph.GetFor), so a category state's row
+    // never follows its source at runtime, whether the next state has an empty list or none.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SourceChange_AfterHighlightedThenEnabled_DoesNotReachBackground(bool enabledHasEmptyList)
+    {
+        GraphicalUiElement item = BuildWithLiveSource(enabledHasEmptyList);
+
+        item.ApplyState("ItemCategory", "Highlighted");
+        item.ApplyState("ItemCategory", "Enabled");
+        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+
+        Red(item).ShouldBe(RestingRed);
+    }
+
+    [Fact]
+    public void SourceChange_WhileHighlightedApplied_DoesNotReachBackground()
+    {
+        GraphicalUiElement item = BuildWithLiveSource(enabledHasEmptyList: true);
+
+        item.ApplyState("ItemCategory", "Highlighted");
+        Red(item).ShouldBe(SwatchRed);
+        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+
+        Red(item).ShouldBe(SwatchRed);
+    }
+
+    // Control: the same row on the default state does follow the source.
+    [Fact]
+    public void SourceChange_RowOnDefaultState_ReachesBackground()
+    {
+        GraphicalUiElement item = BuildWithLiveSource(enabledHasEmptyList: true, rowOnDefault: true);
+
+        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+
+        Red(item).ShouldBe(77);
+    }
+
     private static int Red(GraphicalUiElement item) =>
         ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Background")!).Red;
+
+    // Item holds Source (Red = SwatchRed) and Background; Highlighted reads Source.Red into Background.Red.
+    private static GraphicalUiElement BuildWithLiveSource(bool enabledHasEmptyList, bool rowOnDefault = false)
+    {
+        GumProjectSave project = new GumProjectSave();
+        foreach (string standard in new[] { "Container", "ColoredRectangle" })
+        {
+            StandardElementSave standardElement = new StandardElementSave { Name = standard };
+            standardElement.States.Add(StandardElementsManager.Self.GetDefaultStateFor(standard)!);
+            standardElement.DefaultState!.ParentContainer = standardElement;
+            project.StandardElements.Add(standardElement);
+        }
+
+        ComponentSave item = new ComponentSave { Name = "Item", BaseType = "Container" };
+        StateSave itemDefault = new StateSave { Name = "Default", ParentContainer = item };
+        item.States.Add(itemDefault);
+        item.Instances.Add(new InstanceSave { Name = "Source", BaseType = "ColoredRectangle", ParentContainer = item });
+        item.Instances.Add(new InstanceSave { Name = "Background", BaseType = "ColoredRectangle", ParentContainer = item });
+        itemDefault.Variables.Add(new VariableSave { Name = "Source.Red", Type = "int", Value = SwatchRed, SetsValue = true });
+        itemDefault.Variables.Add(new VariableSave { Name = "Background.Red", Type = "int", Value = RestingRed, SetsValue = true });
+        if (rowOnDefault)
+        {
+            itemDefault.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Background.VariableReferences",
+                Type = "string",
+                Value = new List<string> { "Red = Source.Red" }
+            });
+        }
+
+        StateSaveCategory category = new StateSaveCategory { Name = "ItemCategory" };
+        StateSave enabled = new StateSave { Name = "Enabled", ParentContainer = item };
+        if (enabledHasEmptyList)
+        {
+            enabled.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Background.VariableReferences",
+                Type = "string",
+                Value = new List<string>()
+            });
+        }
+        enabled.Variables.Add(new VariableSave { Name = "Background.Red", Type = "int", Value = RestingRed, SetsValue = true });
+        StateSave highlighted = new StateSave { Name = "Highlighted", ParentContainer = item };
+        highlighted.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Background.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Red = Source.Red" }
+        });
+        category.States.Add(enabled);
+        category.States.Add(highlighted);
+        item.Categories.Add(category);
+        project.Components.Add(item);
+
+        ScreenSave screen = new ScreenSave { Name = "TestScreen" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Item1", BaseType = "Item", ParentContainer = screen });
+        project.Screens.Add(screen);
+
+        project.Initialize();
+        ObjectFinder.Self.GumProjectSave = project;
+        project.ApplyAllVariableReferences();
+        highlighted.GetValue("Background.Red").ShouldBe(SwatchRed);
+
+        GraphicalUiElement screenVisual = screen.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
+        return screenVisual.GetGraphicalUiElementByName("Item1")!;
+    }
 
     private static GraphicalUiElement Build(bool enabledSetsRed)
     {
