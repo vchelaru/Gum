@@ -615,6 +615,28 @@ public class SpriteRenderer
         }
     }
 
+    /// <summary>
+    /// Begins the SpriteBatch with the active parameters when another batch ended it. An already-begun
+    /// batch was begun with those same parameters, so it is left open: the SpriteBatch is Deferred and
+    /// applies its device state when it ends, after any batch that drew while it was open.
+    /// </summary>
+    internal void BeginWithCurrentParametersIfEnded()
+    {
+        if (mSpriteBatch.BeginEndState == SpriteBatchStack.SpriteBatchBeginEndState.Began)
+        {
+            return;
+        }
+
+        if (mSpriteBatch.CurrentParameters.HasValue)
+        {
+            mSpriteBatch.ForceSetRenderStatesToCurrent();
+        }
+        else
+        {
+            mSpriteBatch.Begin(createNewParameters: false);
+        }
+    }
+
     public void ForceSetRenderStatesToCurrent()
     {
         mSpriteBatch.ForceSetRenderStatesToCurrent();

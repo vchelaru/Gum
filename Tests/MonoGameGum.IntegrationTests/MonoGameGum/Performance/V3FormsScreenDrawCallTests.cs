@@ -48,6 +48,32 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         drawCalls.ShouldBe(4);
     }
 
+    // Issue #8844: one begin for the layer and one per clip entry and exit (TextBox and ListBox clip),
+    // with no repeat begin of an already-begun batch after each of them. Was 10 on the first frame (an
+    // extra begin at the first text, whose color operation differed from the unset initial one) and 9 after.
+    [Fact]
+    public void TenControlScreen_BeginsOncePerRealStateChange()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        ContainerRuntime screen = BuildScreen();
+        global::Gum.GumService.Default.Root.UpdateLayout();
+
+        Renderer renderer = SystemManagers.Default.Renderer;
+        List<int> beginsPerFrame = new();
+        for (int frame = 0; frame < 2; frame++)
+        {
+            global::Gum.GumService.Default.Draw();
+            DrawStateSummary summary = renderer.GetDrawStateSummary();
+            summary.InitialBeginCount.ShouldBe(1);
+            summary.ClipChangeBeginCount.ShouldBe(4);
+            beginsPerFrame.Add(summary.BeginCount);
+        }
+        screen.RemoveFromRoot();
+
+        beginsPerFrame.ShouldBe(new[] { 5, 5 });
+    }
+
     private static ContainerRuntime BuildScreen()
     {
         StackPanel panel = new();

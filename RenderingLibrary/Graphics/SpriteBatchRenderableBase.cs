@@ -43,9 +43,7 @@ public abstract class SpriteBatchRenderableBase : IRenderable, IDrawnBoundsRende
     public void StartBatch(ISystemManagers systemManagers)
     {
         var asSystemManagers = (SystemManagers)systemManagers;
-        var spriteRenderer = asSystemManagers.Renderer.SpriteRenderer;
-        spriteRenderer.Begin(createNewParameters:false);
-        spriteRenderer.ForceSetRenderStatesToCurrent();
+        asSystemManagers.Renderer.SpriteRenderer.BeginWithCurrentParametersIfEnded();
     }
     public void EndBatch(ISystemManagers systemManagers)
     {
