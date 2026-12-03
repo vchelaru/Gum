@@ -59,6 +59,8 @@ Common state names are defined as constants on `FrameworkElement` (`EnabledState
 
 To customize appearance, either replace the Visual with a custom one that has different state variable values, or get and modify states directly via `control.GetState(...)`. For a deep dive into how variable values flow from save data through runtime application and how `RefreshStyles` pushes style changes to live Forms controls, see the **gum-variable-deep-dive** skill.
 
+**Adding states is not a breaking change.** `Visual.SetProperty("XCategoryState", name)` silently ignores a category or state the visual doesn't have, so a control can set a new state set and older visuals simply don't change. When a new state should replace an old one, check that it exists and fall back: `TextBoxBase.UpdateStateForSingleOrMultiLine` sets `MultiNoWrap` only when `LineModeCategory` contains it, otherwise `Multi`. A Forms control that grows new states keeps working with every visual made before them.
+
 ## Class Hierarchy
 
 ```

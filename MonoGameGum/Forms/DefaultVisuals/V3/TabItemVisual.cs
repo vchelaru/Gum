@@ -23,7 +23,7 @@ namespace Gum.Forms.DefaultVisuals.V3;
 /// </summary>
 public class TabItemVisual : InteractiveGue
 {
-    /// <summary>The tab's background, colored by the Selected/Unselected states.</summary>
+    /// <summary>The tab's background, colored by the TabItemCategory states.</summary>
     public NineSliceRuntime Background { get; private set; }
 
     /// <summary>The header text.</summary>
