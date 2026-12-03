@@ -357,6 +357,12 @@ public partial class GraphicalUiElement
         GetParentLayoutInputs(out float parentWidth, out float parentHeight, out float absoluteParentRotation,
             out bool isParentFlippedHorizontally);
 
+        if (_effectiveSnapLayoutToWholePixels)
+        {
+            // Before the size is set, which is not snapped either when this or a parent is rotated.
+            _isSnapSkippedForRotation = absoluteParentRotation != 0 || mRotation != 0;
+        }
+
         _settledSession = -1;
         // Kept for every layout, not only tracked ones: an append to a stack treats the siblings as settled from
         // their last layout, whatever session it was in (#6702).

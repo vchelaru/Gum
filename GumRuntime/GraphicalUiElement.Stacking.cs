@@ -428,17 +428,12 @@ public partial class GraphicalUiElement
 
     }
 
-    private GraphicalUiElement? GetWhatToStackAfter(bool canWrap, bool shouldWrap, out float whatToStackAfterX, out float whatToStackAfterY)
+    /// <summary>
+    /// The sibling before this one that its stack places, which this element stacks after, or null when this is
+    /// the first one placed.
+    /// </summary>
+    private GraphicalUiElement? GetPreviousPlacedSibling(GraphicalUiElement parentGue)
     {
-        IPositionedSizedObject? whatToStackAfter = null;
-        whatToStackAfterX = 0;
-        whatToStackAfterY = 0;
-
-        // Only called for a child of a stacking parent, so there is always an effective parent.
-        GraphicalUiElement parentGue = this.EffectiveParentGue!;
-
-        int thisIndex = 0;
-
         // We used to have a static list we were populating, but that allocates memory so we
         // now use the actual list.
         System.Collections.IList siblings;
@@ -453,6 +448,7 @@ public partial class GraphicalUiElement
             siblings = this.Parent.Children;
         }
 
+        int thisIndex;
         if (_cachedSiblingIndex >= 0 && _cachedSiblingIndex < siblings.Count && siblings[_cachedSiblingIndex] == this)
         {
             thisIndex = _cachedSiblingIndex;
@@ -462,6 +458,24 @@ public partial class GraphicalUiElement
             thisIndex = siblings.IndexOf(this);
         }
 
+        for (int index = thisIndex - 1; index > -1; index--)
+        {
+            var sibling = (GraphicalUiElement)siblings[index]!;
+            if (sibling.IsPlacedByParentLayout)
+            {
+                return sibling;
+            }
+        }
+        return null;
+    }
+
+    private GraphicalUiElement? GetWhatToStackAfter(bool canWrap, bool shouldWrap, out float whatToStackAfterX, out float whatToStackAfterY)
+    {
+        whatToStackAfterX = 0;
+        whatToStackAfterY = 0;
+
+        // Only called for a child of a stacking parent, so there is always an effective parent.
+        GraphicalUiElement parentGue = this.EffectiveParentGue!;
 
         if (parentGue.StackedRowOrColumnDimensions == null)
         {
@@ -470,21 +484,7 @@ public partial class GraphicalUiElement
 
         int thisRowOrColumnIndex = 0;
 
-
-
-        if (thisIndex > 0)
-        {
-            var index = thisIndex - 1;
-            while (index > -1)
-            {
-                if (((GraphicalUiElement)siblings[index]!).IsPlacedByParentLayout)
-                {
-                    whatToStackAfter = siblings[index] as GraphicalUiElement;
-                    break;
-                }
-                index--;
-            }
-        }
+        IPositionedSizedObject? whatToStackAfter = GetPreviousPlacedSibling(parentGue);
 
         if (whatToStackAfter != null)
         {
@@ -533,7 +533,7 @@ public partial class GraphicalUiElement
                         // mirrored left edge, so its unflipped right edge is the parent width minus that X.
                         var previousRight = parentGue.GetAbsoluteFlipHorizontal()
                             ? parentGue.AbsoluteWidth - whatToStackAfter.X
-                            : whatToStackAfter.X + whatToStackAfter.Width;
+                            : GetStackedEnd((GraphicalUiElement)whatToStackAfter, XOrY.X);
                         whatToStackAfterX = previousRight + parentGue.StackSpacing;
 
                         whatToStackAfterY = 0;
@@ -544,7 +544,7 @@ public partial class GraphicalUiElement
                     }
                     else
                     {
-                        whatToStackAfterY = whatToStackAfter.Y + whatToStackAfter.Height + parentGue.StackSpacing;
+                        whatToStackAfterY = GetStackedEnd((GraphicalUiElement)whatToStackAfter, XOrY.Y) + parentGue.StackSpacing;
                         whatToStackAfterX = 0;
                         for (int i = 0; i < thisRowOrColumnIndex; i++)
                         {

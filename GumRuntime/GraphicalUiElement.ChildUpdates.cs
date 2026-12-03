@@ -577,9 +577,17 @@ public partial class GraphicalUiElement
         // A Ratio size comes from the siblings, which are not tracked here, so it is worked out again from them
         // as they are now. It is the same as last time if it comes to the size this was laid out at.
         if ((widthDependency == HierarchyDependencyType.DependsOnSiblings &&
-                ClampToMinMax(GetRatioWidth(parentWidth), _minWidth, _maxWidth) != mContainedObjectAsIpso.Width) ||
+                SnapIfEnabled(ClampToMinMax(GetRatioWidth(parentWidth), _minWidth, _maxWidth), XOrY.X) != mContainedObjectAsIpso.Width) ||
             (heightDependency == HierarchyDependencyType.DependsOnSiblings &&
-                ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight) != mContainedObjectAsIpso.Height))
+                SnapIfEnabled(ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight), XOrY.Y) != mContainedObjectAsIpso.Height))
+        {
+            return false;
+        }
+
+        // In a stack, a whole-pixel size runs between rounded edges, so it moves with the siblings before it.
+        if (_effectiveSnapLayoutToWholePixels &&
+            (GetSnappedSize(_unsnappedWidth, XOrY.X) != mContainedObjectAsIpso.Width ||
+            GetSnappedSize(_unsnappedHeight, XOrY.Y) != mContainedObjectAsIpso.Height))
         {
             return false;
         }

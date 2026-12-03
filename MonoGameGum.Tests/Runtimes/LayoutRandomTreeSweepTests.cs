@@ -98,6 +98,7 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         public bool UseFixedSize;
         public bool Visible = true;
         public bool Ignored;
+        public bool SnapsToWholePixels;
         public List<Node> Children = new();
         public GraphicalUiElement Runtime = null!;
         public int SizeEvents;
@@ -255,6 +256,7 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         root.Y = 0;
         root.XOrigin = HorizontalAlignment.Left;
         root.YOrigin = VerticalAlignment.Top;
+        root.SnapsToWholePixels = s_snapToWholePixels;
         if (root.IsText)
         {
             root.IsText = false;
@@ -269,6 +271,10 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
     private static void Apply(Node node)
     {
         GraphicalUiElement runtime = node.Runtime;
+        if (node.SnapsToWholePixels)
+        {
+            runtime.SnapLayoutToWholePixels = true;
+        }
         runtime.WidthUnits = node.WidthUnits;
         runtime.HeightUnits = node.HeightUnits;
         runtime.Width = node.Width;
@@ -617,7 +623,8 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
             GridCells = source.GridCells,
             UseFixedSize = source.UseFixedSize,
             Visible = source.Visible,
-            Ignored = source.Ignored
+            Ignored = source.Ignored,
+            SnapsToWholePixels = source.SnapsToWholePixels
         };
         foreach (Node child in source.Children)
         {

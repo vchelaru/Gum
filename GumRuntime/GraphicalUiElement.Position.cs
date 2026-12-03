@@ -391,17 +391,25 @@ public partial class GraphicalUiElement
 
         }
 
+        if (_effectiveSnapLayoutToWholePixels)
+        {
+            _isSnapSkippedForRotation = parentRotation != 0 || mRotation != 0;
+        }
 
         // See if we're explicitly updating only Y. If so, skip setting X.
         if (xOrY != XOrY.Y)
         {
-            this.mContainedObjectAsIpso!.X = unitOffsetX;
+            this.mContainedObjectAsIpso!.X = _effectiveSnapLayoutToWholePixels
+                ? SnapPosition(unitOffsetX, XOrY.X)
+                : unitOffsetX;
         }
 
         // See if we're explicitly updating only X. If so, skip setting Y.
         if (xOrY != XOrY.X)
         {
-            this.mContainedObjectAsIpso!.Y = unitOffsetY;
+            this.mContainedObjectAsIpso!.Y = _effectiveSnapLayoutToWholePixels
+                ? SnapPosition(unitOffsetY, XOrY.Y)
+                : unitOffsetY;
         }
     }
 
