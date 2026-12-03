@@ -162,6 +162,8 @@ Invariant: every `BeginType.Push` must be balanced by exactly one `EndSpriteBatc
 
 Mid-walk `End()` from `SpriteBatchRenderableBase.EndBatch` does NOT pop the stack — it just flushes. Subsequent `spriteRenderer.Begin(false)` resumes with the same currentParameters. This is how sprite/text renderables can interleave with shape batches without imbalancing the stack.
 
+**Every `BeginSpriteBatch` followed by a sprite or text records a second, empty Begin.** `BatchOrchestrator.FlushAndReset` (run at layer start and on every clip change) clears the batch key, so the next sprite's `SpriteBatchRenderableBase.StartBatch` calls `ForceSetRenderStatesToCurrent`, which ends and re-begins the already-begun batch with identical parameters, including `ObjectChangingState`. `LastFrameDrawStates` and `DrawStateSummary` therefore count roughly two Begins per real state change (one layer with no clipping shows two "initial" Begins), and the echo lands in the same bucket as the Begin it repeats. The empty batch issues no GPU draw call (`SpriteSortMode.Deferred`), so `RenderStateChangeStatistics.DrawCallCount` is the honest number. Skipping the re-begin when the batch is already begun would remove the echo; before doing that, check whether a ShapeBatch that ran while the SpriteBatch stayed begun relies on it to restore device state.
+
 ## Cross-Cycle State (Critical)
 
 `Renderer._batchOrchestrator`'s `CurrentBatchKey` and `LastBatchOwner` **persist across Begin/End cycles**. So when FRB2 draws Card N then Card N+1 in two separate `GumBatch.Begin/End` cycles:
