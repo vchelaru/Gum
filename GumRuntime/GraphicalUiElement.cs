@@ -534,6 +534,11 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
             {
                 this.Parent = mWhatContainsThis;
             }
+            else
+            {
+                // Setting Parent refreshes the inherited snap; a container with no renderable is the effective parent.
+                RefreshEffectiveSnap();
+            }
         }
 
         mIsLayoutSuspended = false;
@@ -657,6 +662,8 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._parent = null;
         newClone.mWhatContainsThis = null;
         newClone.mWhatThisContains = new List<GraphicalUiElement>();
+        // Detached, the clone has no parent to inherit the snap from. Cloned children inherit when added.
+        newClone._effectiveSnapLayoutToWholePixels = _snapLayoutToWholePixels ?? false;
         // The source's managers and layer describe where the source was added. Keeping them makes
         // AddToManagers treat the clone as already added, so it never reaches a layer.
         newClone.mManagers = null;

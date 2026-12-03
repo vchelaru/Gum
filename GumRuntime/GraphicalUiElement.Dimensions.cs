@@ -48,8 +48,8 @@ public partial class GraphicalUiElement
         // This really doesn't make much sense but...the alternative would be an object that may grow or shrink infinitely, which may cause lots of other problems:
         if (IsSizedFromOtherDimension(mWidthUnit) && IsSizedFromOtherDimension(mHeightUnit))
         {
-            RequiredContainedObject.Width = mWidth;
-            RequiredContainedObject.Height = mHeight;
+            RequiredContainedObject.Width = _effectiveSnapLayoutToWholePixels ? SnapSize(mWidth, XOrY.X) : mWidth;
+            RequiredContainedObject.Height = _effectiveSnapLayoutToWholePixels ? SnapSize(mHeight, XOrY.Y) : mHeight;
         }
         else
         {
@@ -96,6 +96,206 @@ public partial class GraphicalUiElement
             }
         }
     }
+
+    #region Whole-pixel layout
+
+    bool? _snapLayoutToWholePixels;
+    // Resolved from this element's own setting or its effective parent, kept current by the setter and every
+    // parent change so layout reads one field instead of walking up the tree.
+    bool _effectiveSnapLayoutToWholePixels;
+    // Set before each layout: a rotated element, or one under a rotated parent, is not snapped.
+    bool _isSnapSkippedForRotation;
+    // Position and size before rounding, in the parent's space. A stack continues from where the previous
+    // sibling ends before rounding, so the rounding of one sibling does not carry into the next.
+    float _unsnappedX;
+    float _unsnappedY;
+    float _unsnappedWidth;
+    float _unsnappedHeight;
+
+    /// <summary>
+    /// Whether layout rounds this element's position and size to whole pixels, so percentage, ratio and centered
+    /// layouts land on whole pixels. Null (the default) uses the value of the parent, and false at the root.
+    /// </summary>
+    /// <remarks>
+    /// Position and size round on their own, so moving an element never changes its size. Children of a stack
+    /// round their edges instead, so siblings that fill a stack still fill it: three Ratio children of 100 pixels
+    /// are 33, 34 and 33 wide. Positions are relative to the parent, so set it on a root that sits on a whole
+    /// pixel. A rotated element and everything under a rotated element is not snapped.
+    /// </remarks>
+    public bool? SnapLayoutToWholePixels
+    {
+        get => _snapLayoutToWholePixels;
+        set
+        {
+            if (_snapLayoutToWholePixels != value)
+            {
+                _snapLayoutToWholePixels = value;
+                if (RefreshEffectiveSnap())
+                {
+                    UpdateLayout();
+                }
+                ReportTypedPropertyChanged(nameof(SnapLayoutToWholePixels));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether layout rounds this element to whole pixels: <see cref="SnapLayoutToWholePixels"/>, or the value
+    /// inherited from the parent when it is null.
+    /// </summary>
+    public bool EffectiveSnapLayoutToWholePixels => _effectiveSnapLayoutToWholePixels;
+
+    /// <summary>
+    /// Resolves the snap from this element's own setting or its effective parent, and pushes a change down to
+    /// every descendant that inherits it. Returns whether the resolved value changed.
+    /// </summary>
+    private bool RefreshEffectiveSnap()
+    {
+        bool resolved = _snapLayoutToWholePixels ?? EffectiveParentGue?._effectiveSnapLayoutToWholePixels ?? false;
+        if (resolved == _effectiveSnapLayoutToWholePixels)
+        {
+            return false;
+        }
+        SetEffectiveSnapRecursive(resolved);
+        return true;
+    }
+
+    private void SetEffectiveSnapRecursive(bool resolved)
+    {
+        _effectiveSnapLayoutToWholePixels = resolved;
+        var children = _childrenWrapper;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if (child._snapLayoutToWholePixels == null && child._effectiveSnapLayoutToWholePixels != resolved)
+            {
+                child.SetEffectiveSnapRecursive(resolved);
+            }
+        }
+        // Contained instances with no Parent have this element as their effective parent.
+        for (int i = 0; i < mWhatThisContains.Count; i++)
+        {
+            var contained = mWhatThisContains[i];
+            if (contained._parent == null && contained._snapLayoutToWholePixels == null &&
+                contained._effectiveSnapLayoutToWholePixels != resolved)
+            {
+                contained.SetEffectiveSnapRecursive(resolved);
+            }
+        }
+    }
+
+    private static float RoundToWholePixel(float value) =>
+        (float)System.Math.Round(value, System.MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Records the unrounded <paramref name="size"/> on one axis and returns the size to give the renderable.
+    /// </summary>
+    private float SnapSize(float size, XOrY axis)
+    {
+        if (!_isSnapSkippedForRotation && IsMeasuredFromChildren(axis == XOrY.X ? mWidthUnit : mHeightUnit))
+        {
+            // A size measured from content rounds up, so text never wraps from losing a fraction of a pixel.
+            size = (float)System.Math.Ceiling(size - 0.001f);
+        }
+
+        if (axis == XOrY.X)
+        {
+            _unsnappedWidth = size;
+        }
+        else
+        {
+            _unsnappedHeight = size;
+        }
+        return GetSnappedSize(size, axis);
+    }
+
+    /// <summary>
+    /// The whole-pixel size for an unrounded <paramref name="size"/>: the distance between the rounded edges when
+    /// a stack places this element on <paramref name="axis"/>, otherwise the rounded size.
+    /// </summary>
+    private float GetSnappedSize(float size, XOrY axis)
+    {
+        if (_isSnapSkippedForRotation)
+        {
+            return size;
+        }
+        float start = GetUnsnappedStackStart(axis);
+        return float.IsNaN(start)
+            ? RoundToWholePixel(size)
+            : RoundToWholePixel(start + size) - RoundToWholePixel(start);
+    }
+
+    /// <summary>
+    /// Where a stack places this element on <paramref name="axis"/> before rounding, or NaN when that position is
+    /// not known before the size is (wrapping, a fixed-size stack, a flipped parent, or a position that reads
+    /// this element's own size or its parent's).
+    /// </summary>
+    private float GetUnsnappedStackStart(XOrY axis)
+    {
+        var parent = EffectiveParentGue;
+        if (parent == null || parent.WrapsChildren)
+        {
+            return float.NaN;
+        }
+
+        var layout = GetParentChildrenLayoutForThis(parent);
+        float offset;
+        if (axis == XOrY.X)
+        {
+            if (layout != ChildrenLayout.LeftToRightStack || mXUnits != GeneralUnitType.PixelsFromSmall ||
+                mXOrigin != HorizontalAlignment.Left || parent.GetAbsoluteFlipHorizontal())
+            {
+                return float.NaN;
+            }
+            offset = mX;
+        }
+        else
+        {
+            if (layout != ChildrenLayout.TopToBottomStack || parent.UseFixedStackChildrenSize ||
+                mYUnits != GeneralUnitType.PixelsFromSmall || mYOrigin != VerticalAlignment.Top)
+            {
+                return float.NaN;
+            }
+            offset = mY;
+        }
+
+        var previous = GetPreviousPlacedSibling(parent);
+        return previous == null ? offset : GetStackedEnd(previous, axis) + parent.StackSpacing + offset;
+    }
+
+    /// <summary>
+    /// Records the unrounded position on one axis and returns the position to give the renderable.
+    /// </summary>
+    private float SnapPosition(float position, XOrY axis)
+    {
+        if (axis == XOrY.X)
+        {
+            _unsnappedX = position;
+        }
+        else
+        {
+            _unsnappedY = position;
+        }
+        return _isSnapSkippedForRotation ? position : RoundToWholePixel(position);
+    }
+
+    /// <summary>
+    /// Where the previous sibling in a stack ends on the stacking axis, unrounded when it is snapped so the
+    /// rounding of one sibling does not carry into the next.
+    /// </summary>
+    private static float GetStackedEnd(GraphicalUiElement previous, XOrY axis)
+    {
+        var ipso = (IPositionedSizedObject)previous;
+        if (previous._effectiveSnapLayoutToWholePixels && !previous._isSnapSkippedForRotation)
+        {
+            return axis == XOrY.X
+                ? previous._unsnappedX + previous._unsnappedWidth
+                : previous._unsnappedY + previous._unsnappedHeight;
+        }
+        return axis == XOrY.X ? ipso.X + ipso.Width : ipso.Y + ipso.Height;
+    }
+
+    #endregion
 
     static bool IsSizedFromOtherDimension(DimensionUnitType unit) =>
         unit == DimensionUnitType.PercentageOfOtherDimension || unit == DimensionUnitType.MaintainFileAspectRatio;
@@ -376,6 +576,10 @@ public partial class GraphicalUiElement
 
         pixelHeightToSet = ClampToMinMax(ToFiniteSize(pixelHeightToSet), _minHeight, _maxHeight);
 
+        if (_effectiveSnapLayoutToWholePixels)
+        {
+            pixelHeightToSet = SnapSize(pixelHeightToSet, XOrY.Y);
+        }
         RequiredContainedObject.Height = pixelHeightToSet;
     }
 
@@ -928,6 +1132,10 @@ public partial class GraphicalUiElement
 
 
         pixelWidthToSet = ClampToMinMax(ToFiniteSize(pixelWidthToSet), _minWidth, _maxWidth);
+        if (_effectiveSnapLayoutToWholePixels)
+        {
+            pixelWidthToSet = SnapSize(pixelWidthToSet, XOrY.X);
+        }
 
         RequiredContainedObject.Width = pixelWidthToSet;
 

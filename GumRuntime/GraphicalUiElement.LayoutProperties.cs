@@ -379,7 +379,9 @@ public partial class GraphicalUiElement
                     float originOffsetY = 0;
                     AdjustOffsetsByOrigin(isParentFlippedHorizontally: false, ref originOffsetX, ref originOffsetY);
                     var oldX = this.mContainedObjectAsIpso.X;
-                    this.mContainedObjectAsIpso.X = mX + originOffsetX;
+                    this.mContainedObjectAsIpso.X = _effectiveSnapLayoutToWholePixels
+                        ? SnapPosition(mX + originOffsetX, XOrY.X)
+                        : mX + originOffsetX;
                     if (oldX != this.mContainedObjectAsIpso.X)
                     {
                         PositionChanged?.Invoke(this, EventArgs.Empty);
@@ -428,7 +430,9 @@ public partial class GraphicalUiElement
                     float originOffsetY = 0;
                     AdjustOffsetsByOrigin(isParentFlippedHorizontally: false, ref originOffsetX, ref originOffsetY);
                     var oldY = this.mContainedObjectAsIpso.Y;
-                    this.mContainedObjectAsIpso.Y = mY + originOffsetY;
+                    this.mContainedObjectAsIpso.Y = _effectiveSnapLayoutToWholePixels
+                        ? SnapPosition(mY + originOffsetY, XOrY.Y)
+                        : mY + originOffsetY;
                     if (oldY != this.mContainedObjectAsIpso.Y)
                     {
                         PositionChanged?.Invoke(this, EventArgs.Empty);
