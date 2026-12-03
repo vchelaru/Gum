@@ -93,7 +93,30 @@ tabControl.SelectedTabTogglesOff = true;
 
 ## Keyboard and Gamepad
 
-A focused TabControl selects the previous or next enabled tab with the left and right arrow keys, the gamepad DPad, or the left stick. Selection stops at the first and last tab. For setup and the keys and buttons each device uses, see [Keyboard Support](../events-and-interactivity/keyboard-support.md) and [Gamepad Support](../events-and-interactivity/gamepad-support.md).
+A focused TabControl selects the previous or next enabled tab with the left and right arrow keys, the gamepad DPad, or the left stick. Selection stops at the first and last tab unless `WrapsSelection` is `true`. For setup and the keys and buttons each device uses, see [Keyboard Support](../events-and-interactivity/keyboard-support.md) and [Gamepad Support](../events-and-interactivity/gamepad-support.md).
+
+While the TabControl has focus, its selected tab shows its focused state. Down or the A button moves focus to the first control in the selected page, and Up from the top control of the page moves focus back to the tabs. Inside a page, the DPad belongs to the page's controls, so a focused `Slider` still uses left and right for its value.
+
+The LB and RB buttons, Ctrl+Tab, and Ctrl+Shift+Tab switch tabs while the TabControl or any control in its pages has focus. When focus was in the page, it moves to the first control of the new page, or to the tabs if that page has nothing to focus.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```csharp
+// Initialize, using the tabControl from above
+// Use the triggers instead of LB and RB. Setting either to null turns it off.
+tabControl.PreviousTabGamepadButton = Gum.Input.GamepadButton.LeftTrigger;
+tabControl.NextTabGamepadButton = Gum.Input.GamepadButton.RightTrigger;
+
+// Pressing right on the last tab selects the first tab.
+tabControl.WrapsSelection = true;
+
+// Never stop on the tabs: focus stays in the pages, and LB and RB switch tabs.
+tabControl.IsTabStripFocusable = false;
+```
+
+A control in a page that uses LB or RB itself keeps them by implementing `IGamepadButtonReceiver` and setting `Handled`. See [Buttons Shared With a Parent Control](../events-and-interactivity/gamepad-support.md#buttons-shared-with-a-parent-control).
 
 ## Styling
 

@@ -118,6 +118,25 @@ public class TabItem : FrameworkElement, ISelectableRow
     /// <summary>The TabControl this tab is in, or null.</summary>
     internal TabControl? Owner { get; set; }
 
+    bool _showsStripFocus;
+
+    /// <summary>
+    /// Whether this tab shows the focused states for its TabControl's strip. The TabControl sets it on its
+    /// selected tab while the strip has focus; the tab itself never takes focus.
+    /// </summary>
+    internal bool ShowsStripFocus
+    {
+        get => _showsStripFocus;
+        set
+        {
+            if (value != _showsStripFocus)
+            {
+                _showsStripFocus = value;
+                UpdateState();
+            }
+        }
+    }
+
     bool ISelectableRow.IsSelected
     {
         get => IsSelected;
@@ -192,7 +211,18 @@ public class TabItem : FrameworkElement, ISelectableRow
         }
         // Visuals made before the interaction states only have Selected and Unselected, so a state
         // the category lacks falls back to those.
-        string stateName = GetDesiredStateWithChecked(IsSelected);
+        string interaction = GetDesiredState();
+        if (_showsStripFocus)
+        {
+            interaction = interaction switch
+            {
+                EnabledStateName => FocusedStateName,
+                HighlightedStateName => HighlightedFocusedStateName,
+                DisabledStateName => DisabledFocusedStateName,
+                _ => interaction,
+            };
+        }
+        string stateName = interaction + (IsSelected ? "On" : "Off");
         if (Visual.Categories.TryGetValue(TabItemCategoryName, out var category) == false ||
             category.States.Any(item => item.Name == stateName) == false)
         {
