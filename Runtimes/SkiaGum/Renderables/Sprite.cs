@@ -9,7 +9,7 @@ using System;
 
 namespace SkiaGum.Renderables;
 
-public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer
+public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IFlipVertical
 {
     /// <summary>
     /// The bitmap this sprite draws. Setting it builds a new <see cref="Image"/> that the sprite owns

@@ -35,3 +35,12 @@ public interface ITextureCoordinate
     bool FlipHorizontal { get; set; }
 }
 
+/// <summary>
+/// A renderable that can draw its texture flipped vertically. Lets platform-neutral code read the
+/// flip from any runtime's sprite.
+/// </summary>
+internal interface IFlipVertical
+{
+    bool FlipVertical { get; }
+}
+

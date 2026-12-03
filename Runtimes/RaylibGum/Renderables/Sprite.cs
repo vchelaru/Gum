@@ -15,7 +15,7 @@ using ToolsUtilitiesStandard.Helpers;
 using static Raylib_cs.Raylib;
 
 namespace Gum.Renderables;
-public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer
+public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer, IFlipVertical
 {
     public Texture2D? Texture { get; set; }
 

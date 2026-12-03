@@ -34,6 +34,8 @@ healthBar.FillAmount = currentHealth / (float)maxHealth;
 
 The drawn part ends on a whole pixel of the source texture, so a small texture stretched across a large image fills in visible steps.
 
+The fill draws only when the image has a parent, such as after `AddToRoot` or `AddChild`. An image added directly to a layer with `AddToManagers` draws unfilled.
+
 {% hint style="info" %}
 `FillAmount` and `FillMode` are available in January 2027, or now if building Gum from source.
 {% endhint %}

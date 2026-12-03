@@ -139,6 +139,83 @@ public class ImageFillTests : BaseTestClass
     }
 
     [Fact]
+    public void Render_RightToLeftFlippedHorizontally_ShouldCropMirroredSource()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.FlipHorizontal = true;
+
+        image.FillMode = ImageFillMode.RightToLeft;
+        image.FillAmount = .25f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 25, 20));
+    }
+
+    [Fact]
+    public void Render_ParentFlippedHorizontally_ShouldCropMirroredSource()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.Parent = new RecordingSprite { FlipHorizontal = true };
+
+        image.FillAmount = .25f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(75, 0, 25, 20));
+    }
+
+    [Fact]
+    public void Render_SpriteAndParentFlippedHorizontally_ShouldCropUnmirroredSource()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.FlipHorizontal = true;
+        sprite.Parent = new RecordingSprite { FlipHorizontal = true };
+
+        image.FillAmount = .25f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 25, 20));
+    }
+
+    [Fact]
+    public void Render_TopToBottomFlippedVertically_ShouldCropMirroredSource()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.FlipVertical = true;
+
+        image.FillMode = ImageFillMode.TopToBottom;
+        image.FillAmount = .5f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 10, 100, 10));
+    }
+
+    [Fact]
+    public void Render_BottomToTopFlippedVertically_ShouldCropMirroredSource()
+    {
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+        sprite.FlipVertical = true;
+
+        image.FillMode = ImageFillMode.BottomToTop;
+        image.FillAmount = .5f;
+        image.Visual.Render(null!);
+
+        sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 100, 10));
+    }
+
+    [Fact]
+    public void Sprite_ShouldExposeFlipVerticalToTheCrop()
+    {
+        Image image = new();
+
+        image.Visual.RenderableComponent.ShouldBeAssignableTo<IFlipVertical>();
+    }
+
+    [Fact]
     public void Render_NoSourceRectangle_ShouldCropFromTextureSize()
     {
         Image image = new();
@@ -185,8 +262,9 @@ public class ImageFillTests : BaseTestClass
         return sprite;
     }
 
-    private sealed class RecordingSprite : IRenderableIpso, ITextureCoordinate
+    private sealed class RecordingSprite : IRenderableIpso, ITextureCoordinate, IFlipVertical
     {
+        public bool FlipVertical { get; set; }
         public int RenderCount { get; private set; }
         public float RenderedX { get; private set; }
         public float RenderedY { get; private set; }

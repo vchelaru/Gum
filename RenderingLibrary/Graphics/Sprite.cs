@@ -26,7 +26,8 @@ public class Sprite : SpriteBatchRenderableBase,
     IAnimationChainRenderable,
     IAnimatingRenderable,
     ICloneable,
-    IRenderTargetTextureReferencer
+    IRenderTargetTextureReferencer,
+    IFlipVertical
 {
     #region Fields / Properties
 
