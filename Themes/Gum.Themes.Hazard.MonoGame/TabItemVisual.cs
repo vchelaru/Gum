@@ -33,8 +33,12 @@ public class TabItemVisual : BaseTabItemVisual
         AddChild(CreateBorder("HazardTabBorder"));
         AddChild(TextInstance);
 
-        WireStates();
-        ApplyPalette(HazardStyling.ActiveStyle.Colors.Surface2, HazardStyling.ActiveStyle.Colors.Text);
+        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
+        SelectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Accent;
+        SelectedForegroundColor = HazardStyling.ActiveStyle.Colors.Ink;
+        UnselectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Surface2;
+        ForegroundColor = HazardStyling.ActiveStyle.Colors.Text;
+        ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
     // Shared with TabControlVisual so the strip and the content panel use one set of shapes.
@@ -44,15 +48,15 @@ public class TabItemVisual : BaseTabItemVisual
     internal static RectangleRuntime CreateBorder(string name) =>
         HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, name);
 
-    private void WireStates()
+    /// <inheritdoc/>
+    protected override void ApplyColors(Color background, Color foreground)
     {
-        States.Selected.Apply = () => ApplyPalette(HazardStyling.ActiveStyle.Colors.Accent, HazardStyling.ActiveStyle.Colors.Ink);
-        States.Unselected.Apply = () => ApplyPalette(HazardStyling.ActiveStyle.Colors.Surface2, HazardStyling.ActiveStyle.Colors.Text);
-    }
-
-    private void ApplyPalette(Color fill, Color text)
-    {
-        _fill.FillColor = fill;
-        TextInstance.Color = text;
+        // The base constructor applies a state before this constructor has made the fill.
+        if (_fill == null)
+        {
+            return;
+        }
+        _fill.FillColor = background;
+        TextInstance.Color = foreground;
     }
 }

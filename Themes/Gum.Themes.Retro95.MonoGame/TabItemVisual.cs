@@ -27,14 +27,23 @@ public class TabItemVisual : BaseTabItemVisual
         _bevel = Retro95Bevel.AddTo(this, BevelMode.Raised);
         AddChild(TextInstance);
 
-        States.Selected.Apply = () => ApplyPalette(Retro95Styling.ActiveStyle.Colors.Selection, Retro95Styling.ActiveStyle.Colors.SelectionText);
-        States.Unselected.Apply = () => ApplyPalette(Retro95Styling.ActiveStyle.Colors.Surface, Retro95Styling.ActiveStyle.Colors.Text);
-        ApplyPalette(Retro95Styling.ActiveStyle.Colors.Surface, Retro95Styling.ActiveStyle.Colors.Text);
+        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
+        SelectedBackgroundColor = Retro95Styling.ActiveStyle.Colors.Selection;
+        SelectedForegroundColor = Retro95Styling.ActiveStyle.Colors.SelectionText;
+        UnselectedBackgroundColor = Retro95Styling.ActiveStyle.Colors.Surface;
+        ForegroundColor = Retro95Styling.ActiveStyle.Colors.Text;
+        ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
-    private void ApplyPalette(Color fill, Color text)
+    /// <inheritdoc/>
+    protected override void ApplyColors(Color background, Color foreground)
     {
-        _bevel.SetFill(fill);
-        TextInstance.Color = text;
+        // The base constructor applies a state before this constructor has made the bevel.
+        if (_bevel == null)
+        {
+            return;
+        }
+        _bevel.SetFill(background);
+        TextInstance.Color = foreground;
     }
 }

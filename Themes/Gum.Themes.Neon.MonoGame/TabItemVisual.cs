@@ -33,8 +33,12 @@ public class TabItemVisual : BaseTabItemVisual
         AddChild(CreateBorder("NeonTabBorder"));
         AddChild(TextInstance);
 
-        WireStates();
-        ApplyPalette(NeonStyling.ActiveStyle.Colors.Surface2, NeonStyling.ActiveStyle.Colors.Text);
+        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
+        SelectedBackgroundColor = NeonStyling.ActiveStyle.Colors.SelectedTab;
+        SelectedForegroundColor = NeonStyling.ActiveStyle.Colors.Accent;
+        UnselectedBackgroundColor = NeonStyling.ActiveStyle.Colors.Surface2;
+        ForegroundColor = NeonStyling.ActiveStyle.Colors.Text;
+        ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
     // Shared with TabControlVisual so the strip and the content panel use one set of shapes.
@@ -69,15 +73,15 @@ public class TabItemVisual : BaseTabItemVisual
         return shape;
     }
 
-    private void WireStates()
+    /// <inheritdoc/>
+    protected override void ApplyColors(Color background, Color foreground)
     {
-        States.Selected.Apply = () => ApplyPalette(NeonStyling.ActiveStyle.Colors.SelectedTab, NeonStyling.ActiveStyle.Colors.Accent);
-        States.Unselected.Apply = () => ApplyPalette(NeonStyling.ActiveStyle.Colors.Surface2, NeonStyling.ActiveStyle.Colors.Text);
-    }
-
-    private void ApplyPalette(Color fill, Color text)
-    {
-        _fill.FillColor = fill;
-        TextInstance.Color = text;
+        // The base constructor applies a state before this constructor has made the fill.
+        if (_fill == null)
+        {
+            return;
+        }
+        _fill.FillColor = background;
+        TextInstance.Color = foreground;
     }
 }

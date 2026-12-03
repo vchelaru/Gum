@@ -3,6 +3,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
+using Gum.Forms.DefaultVisuals.V3;
 using Gum.Input;
 using Gum.Wireframe;
 using Moq;
@@ -207,5 +208,24 @@ public class TabItemStateTests : BaseTestClass
 
         applied.ShouldAllBe(name => name == "Selected" || name == "Unselected");
         applied[^1].ShouldBe(expected);
+    }
+
+    [Fact]
+    public void TabItemVisual_ShouldLightenBackground_WhenHovered()
+    {
+        InstallCursor();
+        Gum.Forms.DefaultVisuals.V3.TabItemVisual visual = new Gum.Forms.DefaultVisuals.V3.TabItemVisual();
+        visual.WidthUnits = DimensionUnitType.Absolute;
+        visual.HeightUnits = DimensionUnitType.Absolute;
+        visual.Width = 100;
+        visual.Height = 30;
+        visual.FormsControl.AddToRoot();
+        visual.UpdateLayout();
+        visual.Background.Color.ShouldBe(visual.UnselectedBackgroundColor);
+
+        MoveCursorOver(visual);
+
+        visual.Background.Color.ShouldNotBe(visual.UnselectedBackgroundColor);
+        visual.Background.Color.ShouldBe(visual.UnselectedBackgroundColor.Adjust(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Colors.PercentLighten));
     }
 }

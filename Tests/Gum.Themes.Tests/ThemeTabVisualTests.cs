@@ -115,6 +115,24 @@ public class ThemeTabVisualTests : IDisposable
     }
 
     [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_Disabled_ShowsDifferentFillThanEnabled(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+
+        foreach (bool isSelected in new[] { false, true })
+        {
+            TabItem tab = new TabItem { Header = "One", IsSelected = isSelected };
+            List<Color> enabledFills = FillColors(tab.Visual);
+
+            tab.IsEnabled = false;
+
+            FillColors(tab.Visual).ShouldNotBe(enabledFills, themeName + (isSelected ? " selected" : " unselected"));
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(ThemesWithSelectedFill))]
     public void TabControl_SelectedTabFollowsSelection(string themeName, Action configureStyling, Action registerVisuals, Func<Color> selectedFill)
     {
