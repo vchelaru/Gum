@@ -68,7 +68,7 @@ public class CategoryStateEmptyReferenceListTests : BaseTestClass
 
         item.ApplyState("ItemCategory", "Highlighted");
         item.ApplyState("ItemCategory", "Enabled");
-        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+        Rectangle(item, "Source").Red = 77;
 
         Red(item).ShouldBe(RestingRed);
     }
@@ -80,7 +80,7 @@ public class CategoryStateEmptyReferenceListTests : BaseTestClass
 
         item.ApplyState("ItemCategory", "Highlighted");
         Red(item).ShouldBe(SwatchRed);
-        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+        Rectangle(item, "Source").Red = 77;
 
         Red(item).ShouldBe(SwatchRed);
     }
@@ -91,13 +91,18 @@ public class CategoryStateEmptyReferenceListTests : BaseTestClass
     {
         GraphicalUiElement item = BuildWithLiveSource(enabledHasEmptyList: true, rowOnDefault: true);
 
-        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Source")!).Red = 77;
+        Rectangle(item, "Source").Red = 77;
 
         Red(item).ShouldBe(77);
     }
 
     private static int Red(GraphicalUiElement item) =>
-        ((ColoredRectangleRuntime)item.GetGraphicalUiElementByName("Background")!).Red;
+        Rectangle(item, "Background").Red;
+
+#pragma warning disable CS0618 // ColoredRectangle is what StandardRuntimeRegistrations registers for a headless build
+    private static ColoredRectangleRuntime Rectangle(GraphicalUiElement item, string name) =>
+        (ColoredRectangleRuntime)item.GetGraphicalUiElementByName(name)!;
+#pragma warning restore CS0618
 
     // Item holds Source (Red = SwatchRed) and Background; Highlighted reads Source.Red into Background.Red.
     private static GraphicalUiElement BuildWithLiveSource(bool enabledHasEmptyList, bool rowOnDefault = false)
