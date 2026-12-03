@@ -53,7 +53,8 @@ public class AppearanceRowsTests
 
         terms.ShouldContain("Accent color");
         terms.ShouldContain("Guide text color");
-        terms.Length.ShouldBe(14);
+        terms.ShouldContain("Dark");
+        terms.Length.ShouldBe(17);
     }
 
     [Fact]

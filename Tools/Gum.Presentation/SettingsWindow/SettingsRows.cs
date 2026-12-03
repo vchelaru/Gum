@@ -147,16 +147,14 @@ public static class SettingsRows
         }
     }
 
-    /// <summary>The label and hint of every row, which the Settings window's search matches.</summary>
+    /// <summary>The text every row shows (see <see cref="RowTexts"/>), which the Settings window's search matches.</summary>
     public static IEnumerable<string> SearchTerms(IEnumerable<MemberCategory> sections) =>
-        sections.SelectMany(section => section.Members)
-            .SelectMany(member => new[] { member.DisplayName, member.DetailText ?? string.Empty, member.ChipText ?? string.Empty })
-            .Where(term => term.Length > 0);
+        sections.SelectMany(section => section.Members).SelectMany(RowTexts);
 
     /// <summary>
-    /// Marks every row whose label, hint or chip contains <paramref name="search"/> (ignoring case) and clears the
-    /// mark on the rest; a blank search clears all. A section holding a match is expanded, so a match is
-    /// never hidden in a collapsed section. Nothing is removed. Returns the number of rows marked.
+    /// Marks every row whose text (see <see cref="RowTexts"/>) contains <paramref name="search"/> (ignoring case)
+    /// and clears the mark on the rest; a blank search clears all. A section holding a match is expanded, so a
+    /// match is never hidden in a collapsed section. Nothing is removed. Returns the number of rows marked.
     /// </summary>
     public static int MarkMatches(IEnumerable<MemberCategory> sections, string search)
     {
@@ -168,9 +166,7 @@ public static class SettingsRows
             foreach (InstanceMember member in section.Members)
             {
                 bool isMatch = text.Length > 0
-                    && (member.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)
-                        || (member.DetailText ?? string.Empty).Contains(text, StringComparison.OrdinalIgnoreCase)
-                        || (member.ChipText ?? string.Empty).Contains(text, StringComparison.OrdinalIgnoreCase));
+                    && RowTexts(member).Any(term => term.Contains(text, StringComparison.OrdinalIgnoreCase));
                 member.IsSearchMatch = isMatch;
                 sectionHasMatch |= isMatch;
                 if (isMatch)
@@ -184,6 +180,17 @@ public static class SettingsRows
             }
         }
         return count;
+    }
+
+    /// <summary>
+    /// The fixed text a row shows: its label, hint, chip, checkbox text and drop-down option labels. Blank
+    /// entries are left out.
+    /// </summary>
+    private static IEnumerable<string> RowTexts(InstanceMember member)
+    {
+        IEnumerable<string?> texts = new[] { member.DisplayName, member.DetailText, member.ChipText, member.ToggleText }
+            .Concat(member.CustomOptions?.Select(option => option?.ToString()) ?? Enumerable.Empty<string?>());
+        return texts.Where(term => !string.IsNullOrEmpty(term))!;
     }
 
     private static InstanceMember Create(string name, string label, string? hint, Type type, Func<object?> get, Action<object?> set)

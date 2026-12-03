@@ -112,7 +112,8 @@ public class LocalizationRowsTests
 
         terms.ShouldContain("Localization Files");
         terms.ShouldContain("Show Localization");
-        terms.Length.ShouldBe(4);
+        terms.ShouldContain("Show translations in Gum");
+        terms.Length.ShouldBe(5);
     }
 
     [Fact]

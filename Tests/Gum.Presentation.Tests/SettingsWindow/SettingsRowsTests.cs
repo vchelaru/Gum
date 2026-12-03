@@ -123,6 +123,36 @@ public class SettingsRowsTests
     }
 
     [Fact]
+    public void SearchTerms_IncludeCheckboxTextAndOptionLabels()
+    {
+        MemberCategory section = SettingsRows.Section("S", new[]
+        {
+            SettingsRows.Toggle("A", "Crash reports", "hint", () => false, _ => { }, toggleText: "Send automatically"),
+            SettingsRows.Choice("B", "Mode", "other hint", typeof(string), new object[] { "Light", "Dark" }, () => "Light", _ => { }),
+        });
+
+        string[] terms = SettingsRows.SearchTerms(new[] { section }).ToArray();
+
+        terms.ShouldContain("Send automatically");
+        terms.ShouldContain("Light");
+        terms.ShouldContain("Dark");
+    }
+
+    [Fact]
+    public void MarkMatches_MarksRowsWhoseCheckboxTextOrOptionLabelContainsTheSearch()
+    {
+        InstanceMember byToggleText = SettingsRows.Toggle("A", "Crash reports", "hint", () => false, _ => { }, toggleText: "Send automatically");
+        InstanceMember byOption = SettingsRows.Choice("B", "Mode", "hint", typeof(string), new object[] { "Light", "Dark" }, () => "Light", _ => { });
+        MemberCategory section = SettingsRows.Section("S", new[] { byToggleText, byOption });
+
+        SettingsRows.MarkMatches(new[] { section }, "send auto").ShouldBe(1);
+        byToggleText.IsSearchMatch.ShouldBeTrue();
+
+        SettingsRows.MarkMatches(new[] { section }, "dark").ShouldBe(1);
+        byOption.IsSearchMatch.ShouldBeTrue();
+    }
+
+    [Fact]
     public void MarkMatches_MarksRowsWhoseLabelOrHintContainsTheSearch_IgnoringCase()
     {
         InstanceMember byLabel = SettingsRows.Toggle("A", "Auto save", "Writes files.", () => false, _ => { });
