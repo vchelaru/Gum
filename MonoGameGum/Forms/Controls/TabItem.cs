@@ -1,4 +1,4 @@
-﻿using Gum.Forms.Controls.Primitives;
+using Gum.Forms.Controls.Primitives;
 using Gum.Wireframe;
 using System;
 
