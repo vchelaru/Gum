@@ -66,6 +66,9 @@ public sealed class DialogWindow : Window
     /// <summary>Name of the negative (Cancel, No) button.</summary>
     public const string NegativeButtonName = "PART_Negative";
 
+    /// <summary>Name of a message's third button, between the affirmative and negative ones.</summary>
+    public const string AlternativeButtonName = "PART_Alternative";
+
     private readonly DialogViewModel _viewModel;
     private readonly Control _viewContent;
 
@@ -167,6 +170,11 @@ public sealed class DialogWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         buttons.Children.Add(affirmative);
+        if (viewModel is MessageDialogViewModel { AlternativeText: not null })
+        {
+            buttons.Children.Add(CreateFooterButton(AlternativeButtonName,
+                nameof(MessageDialogViewModel.AlternativeText), nameof(MessageDialogViewModel.AlternativeCommand)));
+        }
         buttons.Children.Add(negative);
 
         DockPanel footer = new DockPanel { Margin = new Thickness(0, 16, 0, 0) };

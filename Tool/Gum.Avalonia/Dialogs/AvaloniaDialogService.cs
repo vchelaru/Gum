@@ -50,22 +50,26 @@ public class AvaloniaDialogService : IDialogService
     /// <inheritdoc/>
     public MessageDialogResult ShowMessage(string message, string? title = null, MessageDialogStyle? style = null)
     {
-        style ??= MessageDialogStyle.Ok;
-        MessageDialogViewModel viewModel = new MessageDialogViewModel
-        {
-            AffirmativeText = style.AffirmativeText,
-            NegativeText = style.NegativeText,
-            Title = title,
-            Message = message,
-        };
+        MessageDialogViewModel viewModel = CreateMessageViewModel(message, title, style ?? MessageDialogStyle.Ok);
 
         return ShowModal(viewModel) switch
         {
             true => MessageDialogResult.Affirmative,
+            false when viewModel.IsAlternativeChosen => MessageDialogResult.Alternative,
             false => MessageDialogResult.Negative,
             _ => MessageDialogResult.Canceled,
         };
     }
+
+    /// <summary>The view model <see cref="ShowMessage"/> shows.</summary>
+    internal static MessageDialogViewModel CreateMessageViewModel(string message, string? title, MessageDialogStyle style) => new()
+    {
+        AffirmativeText = style.AffirmativeText,
+        AlternativeText = style.AlternativeText,
+        NegativeText = style.NegativeText,
+        Title = title,
+        Message = message,
+    };
 
     /// <inheritdoc/>
     public bool Show<T>(T dialogViewModel) where T : DialogViewModel => ShowModal(dialogViewModel) is true;

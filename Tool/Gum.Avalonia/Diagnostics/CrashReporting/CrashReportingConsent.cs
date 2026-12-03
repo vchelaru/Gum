@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Gum.Menus;
 using Gum.Services.Dialogs;
 using Gum.Settings;
@@ -27,6 +29,12 @@ public class CrashReportingConsent : ICrashReportingConsent
     /// <summary>The button that opts out.</summary>
     public const string DontSendText = "Don't send";
 
+    /// <summary>The answer that asks at each error.</summary>
+    public const string AskEachTimeText = "Ask each time";
+
+    /// <summary>The Help > Crash reporting item that sends every report.</summary>
+    public const string SendAutomaticallyText = "Send automatically";
+
     /// <summary>The Help menu item's header.</summary>
     public const string MenuHeader = "Crash reporting";
 
@@ -38,7 +46,7 @@ public class CrashReportingConsent : ICrashReportingConsent
 
     private readonly IWritableOptions<CrashReportingSettings> _settings;
     private readonly IDialogService _dialogService;
-    private MenuItemModel? _menuItem;
+    private readonly List<(CrashReportingChoice Choice, MenuItemModel Item)> _menuItems = new();
 
     /// <summary>Creates the consent over the saved setting.</summary>
     public CrashReportingConsent(IWritableOptions<CrashReportingSettings> settings, IDialogService dialogService)
@@ -56,41 +64,88 @@ public class CrashReportingConsent : ICrashReportingConsent
         }
     }
 
+    /// <summary>The menu and Settings label of each answer, in display order.</summary>
+    public static IReadOnlyList<(CrashReportingChoice Choice, string Label)> Labels { get; } = new[]
+    {
+        (CrashReportingChoice.Send, SendAutomaticallyText),
+        (CrashReportingChoice.AskEachTime, AskEachTimeText),
+        (CrashReportingChoice.DontSend, DontSendText),
+    };
+
     /// <inheritdoc/>
-    public bool IsSendingAllowed => _settings.CurrentValue.SendCrashReports == true;
+    public bool IsSendingAllowed => Choice == CrashReportingChoice.Send;
+
+    /// <inheritdoc/>
+    public CrashReportingChoice? Choice
+    {
+        get
+        {
+            CrashReportingSettings settings = _settings.CurrentValue;
+            if (settings.AskEachTime)
+            {
+                return CrashReportingChoice.AskEachTime;
+            }
+            return settings.SendCrashReports switch
+            {
+                true => CrashReportingChoice.Send,
+                false => CrashReportingChoice.DontSend,
+                null => null,
+            };
+        }
+    }
 
     /// <inheritdoc/>
     public void PromptIfUnset(bool isUnattended)
     {
-        if (isUnattended || _settings.CurrentValue.SendCrashReports != null)
+        if (isUnattended || Choice != null)
         {
             return;
         }
 
         MessageDialogResult result = _dialogService.ShowMessage(PromptMessage, PromptTitle,
-            new MessageDialogStyle { AffirmativeText = SendText, NegativeText = DontSendText });
-        SetSendingAllowed(result == MessageDialogResult.Affirmative);
+            new MessageDialogStyle { AffirmativeText = SendText, AlternativeText = AskEachTimeText, NegativeText = DontSendText });
+        SetChoice(result switch
+        {
+            MessageDialogResult.Affirmative => CrashReportingChoice.Send,
+            MessageDialogResult.Alternative => CrashReportingChoice.AskEachTime,
+            _ => CrashReportingChoice.DontSend,
+        });
     }
 
     /// <inheritdoc/>
-    public void SetSendingAllowed(bool isAllowed)
+    public void SetChoice(CrashReportingChoice choice)
     {
-        _settings.Update(settings => settings.SendCrashReports = isAllowed);
-        // Every change goes through here, the startup prompt's answer included, so the check never goes stale.
-        if (_menuItem != null)
+        _settings.Update(settings =>
         {
-            _menuItem.IsChecked = isAllowed;
-        }
+            settings.SendCrashReports = choice == CrashReportingChoice.Send;
+            settings.AskEachTime = choice == CrashReportingChoice.AskEachTime;
+        });
+        // Every change goes through here, the startup prompt's answer included, so the checks never go stale.
+        UpdateMenuChecks();
     }
 
     /// <inheritdoc/>
     public void AddHelpMenuItem(MenuModel menu)
     {
-        MenuItemModel item = menu.AddMenuItem(new[] { "Help", MenuHeader }, () => SetSendingAllowed(_menuItem!.IsChecked));
-        item.IsCheckable = true;
-        item.IsChecked = IsSendingAllowed;
-        item.ToolTip = "Send a report to the Gum developers when Gum hits an error";
-        _menuItem = item;
+        _menuItems.Clear();
+        foreach ((CrashReportingChoice choice, string label) in Labels)
+        {
+            MenuItemModel item = menu.AddMenuItem(new[] { "Help", MenuHeader, label }, () => SetChoice(choice));
+            item.IsCheckable = true;
+            _menuItems.Add((choice, item));
+        }
+        menu.GetItem("Help")!.Items.Single(x => x.Header == MenuHeader).ToolTip =
+            "Whether to send a report to the Gum developers when Gum hits an error";
+        UpdateMenuChecks();
+    }
+
+    private void UpdateMenuChecks()
+    {
+        CrashReportingChoice? current = Choice;
+        foreach ((CrashReportingChoice choice, MenuItemModel item) in _menuItems)
+        {
+            item.IsChecked = choice == current;
+        }
     }
 
     /// <inheritdoc/>
