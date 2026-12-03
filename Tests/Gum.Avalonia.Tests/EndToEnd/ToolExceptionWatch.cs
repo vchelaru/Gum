@@ -159,5 +159,9 @@ internal sealed class ToolExceptionWatch : IDisposable
         public void PromptForPreviousCrash()
         {
         }
+
+        public void PromptForPreviousCrashAskingToSend(Action<string> sendCrashLog)
+        {
+        }
     }
 }

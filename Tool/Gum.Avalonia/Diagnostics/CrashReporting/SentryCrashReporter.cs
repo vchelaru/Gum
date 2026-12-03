@@ -102,10 +102,24 @@ public class SentryCrashReporter : ICrashReporter
         return null;
     });
 
-    /// <inheritdoc/>
+    /// <summary>A crash saved to ask about is offered only while the choice is still Ask each time.</summary>
     public void PromptForPreviousCrash() => TryInner<object?>(() =>
     {
-        _inner.PromptForPreviousCrash();
+        if (IsAskingEachTime())
+        {
+            _inner.PromptForPreviousCrashAskingToSend(_sender.SendCrashLog);
+        }
+        else
+        {
+            _inner.PromptForPreviousCrash();
+        }
+        return null;
+    });
+
+    /// <summary>Forwards to the local reporter: the caller already decided to ask.</summary>
+    public void PromptForPreviousCrashAskingToSend(Action<string> sendCrashLog) => TryInner<object?>(() =>
+    {
+        _inner.PromptForPreviousCrashAskingToSend(sendCrashLog);
         return null;
     });
 

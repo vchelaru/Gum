@@ -53,8 +53,14 @@ public interface ICrashReporter
 
     /// <summary>
     /// Tells the user about logs from a crash that ended an earlier session, once: the logs then
-    /// move to the Reported subfolder. A crash recorded as <see cref="AutomaticReport.AskUser"/> is
-    /// offered for sending; a prompt that can't show sends nothing.
+    /// move to the Reported subfolder. Nothing is offered for sending.
     /// </summary>
     void PromptForPreviousCrash();
+
+    /// <summary>
+    /// <see cref="PromptForPreviousCrash"/> for a user who still chooses to be asked: a crash recorded
+    /// as <see cref="AutomaticReport.AskUser"/> is offered for sending, and on yes
+    /// <paramref name="sendCrashLog"/> gets each such log's text. A prompt that can't show sends nothing.
+    /// </summary>
+    void PromptForPreviousCrashAskingToSend(Action<string> sendCrashLog);
 }

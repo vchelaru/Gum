@@ -63,20 +63,17 @@ public static class Program
 
         // Set once Avalonia is set up; until then an error is logged but not shown.
         IServiceProvider? services = null;
-        // Set when Sentry starts; a crash log the user agrees to send at launch goes through it.
-        ICrashReportSender? crashReportSender = null;
         CrashReporter crashReporter = new CrashReporter(
             Path.Combine(GetAppDataDirectory(), CrashLogsFolderName),
             ToolVersion.Describe(typeof(Program).Assembly),
             message => ShowErrorMessage(services, options, message),
-            (message, send) => AskToSendReport(services, options, message, send),
-            log => crashReportSender?.SendCrashLog(log));
+            (message, send) => AskToSendReport(services, options, message, send));
         // Both set once the host is built; until then nothing is sent. The project folder is looked up
         // only when a report is scrubbed, so a launch without crash reporting resolves nothing extra.
         ICrashReportingConsent? consent = null;
         IServiceProvider? hostServices = null;
         ICrashReporter reporter = SentryCrashReporter.Wrap(crashReporter, SentryCrashReporter.Dsn,
-            () => crashReportSender = SentryCrashReportSender.Start(SentryCrashReportSender.CreateOptions(
+            () => SentryCrashReportSender.Start(SentryCrashReportSender.CreateOptions(
                 SentryCrashReporter.Dsn,
                 ToolVersion.Describe(typeof(Program).Assembly),
                 Path.Combine(GetAppDataDirectory(), SentryCacheFolderName),

@@ -172,6 +172,46 @@ public class SentryCrashReporterTests
         _sender.Verify(x => x.Send(_exception, "domain", true), Times.Once);
     }
 
+    [Theory]
+    [InlineData(CrashReportingChoice.AskEachTime, true)]
+    [InlineData(CrashReportingChoice.DontSend, false)]
+    [InlineData(CrashReportingChoice.Send, false)]
+    public void PromptForPreviousCrash_CrashSavedToAsk_AsksOnlyWhileTheChoiceIsStillAskEachTime(CrashReportingChoice choice, bool shouldAsk)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "SentryCrashReporterTests_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            CrashReporter crashedSession = new CrashReporter(directory, "1.0", _ => { });
+            string logPath = crashedSession.ReportFatal(_exception, "Unhandled exception")!;
+            crashedSession.RecordFatalAutomaticReport(logPath, AutomaticReport.AskUser);
+            List<Action> asks = new List<Action>();
+            List<string> notifications = new List<string>();
+            CrashReporter inner = new CrashReporter(directory, "1.0", notifications.Add, (_, send) => asks.Add(send));
+
+            new SentryCrashReporter(inner, _sender.Object, () => choice).PromptForPreviousCrash();
+
+            if (shouldAsk)
+            {
+                notifications.ShouldBeEmpty();
+                asks.ShouldHaveSingleItem()();
+                _sender.Verify(x => x.SendCrashLog(It.Is<string>(log => log.Contains("boom"))), Times.Once);
+            }
+            else
+            {
+                asks.ShouldBeEmpty();
+                notifications.ShouldHaveSingleItem().ShouldContain("github.com/vchelaru/Gum/issues");
+                _sender.VerifyNoOtherCalls();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
     [Fact]
     public void Wrap_EmptyDsn_ReturnsTheInnerReporterWithoutStartingSentry()
     {

@@ -279,8 +279,8 @@ public class CrashReporterTests : IDisposable
         List<(string Message, Action Send)> asks = new List<(string, Action)>();
         List<string> sentLogs = new List<string>();
 
-        new CrashReporter(_directory, "1.0", _notifications.Add, (message, send) => asks.Add((message, send)), sentLogs.Add)
-            .PromptForPreviousCrash();
+        new CrashReporter(_directory, "1.0", _notifications.Add, (message, send) => asks.Add((message, send)))
+            .PromptForPreviousCrashAskingToSend(sentLogs.Add);
 
         _notifications.ShouldBeEmpty();
         (string message, Action yes) = asks.ShouldHaveSingleItem();
@@ -300,6 +300,20 @@ public class CrashReporterTests : IDisposable
 
         new CrashReporter(_directory, "1.0", _notifications.Add).PromptForPreviousCrash();
 
+        _notifications.ShouldHaveSingleItem().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
+    [Fact]
+    public void PromptForPreviousCrash_UserToBeAsked_NoWayToSend_DoesNotAsk_AndAsksForAGitHubIssue()
+    {
+        CrashReporter crashedSession = new CrashReporter(_directory, "1.0", _ => { });
+        string logPath = crashedSession.ReportFatal(new InvalidOperationException("boom"), "Unhandled exception")!;
+        crashedSession.RecordFatalAutomaticReport(logPath, AutomaticReport.AskUser);
+        List<string> asks = new List<string>();
+
+        new CrashReporter(_directory, "1.0", _notifications.Add, (message, _) => asks.Add(message)).PromptForPreviousCrash();
+
+        asks.ShouldBeEmpty();
         _notifications.ShouldHaveSingleItem().ShouldContain("github.com/vchelaru/Gum/issues");
     }
 

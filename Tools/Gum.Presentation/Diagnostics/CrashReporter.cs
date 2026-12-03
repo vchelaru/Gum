@@ -27,7 +27,6 @@ public sealed class CrashReporter : ICrashReporter
     private readonly string _toolVersion;
     private readonly Action<string> _notifyUser;
     private readonly Action<string, Action>? _askUser;
-    private readonly Action<string>? _sendCrashLog;
     private readonly object _lock;
     private int _logFilesWritten;
     private bool _hasNotifiedThisSession;
@@ -39,15 +38,13 @@ public sealed class CrashReporter : ICrashReporter
     /// Shows a message asking whether to send a report, and calls its action on yes. May be called
     /// from any thread. Null when there is no way to ask, which counts as no.
     /// </param>
-    /// <param name="sendCrashLog">Sends the text of a crash log the user agreed to send at the next launch.</param>
     public CrashReporter(string directory, string toolVersion, Action<string> notifyUser,
-        Action<string, Action>? askUser = null, Action<string>? sendCrashLog = null)
+        Action<string, Action>? askUser = null)
     {
         DirectoryPath = directory;
         _toolVersion = toolVersion;
         _notifyUser = notifyUser;
         _askUser = askUser;
-        _sendCrashLog = sendCrashLog;
         _lock = new object();
     }
 
@@ -130,7 +127,12 @@ public sealed class CrashReporter : ICrashReporter
     }
 
     /// <inheritdoc/>
-    public void PromptForPreviousCrash()
+    public void PromptForPreviousCrash() => PromptForPreviousCrash(sendCrashLog: null);
+
+    /// <inheritdoc/>
+    public void PromptForPreviousCrashAskingToSend(Action<string> sendCrashLog) => PromptForPreviousCrash(sendCrashLog);
+
+    private void PromptForPreviousCrash(Action<string>? sendCrashLog)
     {
         List<string> reportedPaths = new List<string>();
         try
@@ -172,9 +174,9 @@ public sealed class CrashReporter : ICrashReporter
             }
         }
 
-        if (pathsToAskAbout.Count > 0 && _askUser != null)
+        if (pathsToAskAbout.Count > 0 && _askUser != null && sendCrashLog != null)
         {
-            TryAsk(_askUser, intro + AskToSendQuestion("crash"), () => pathsToAskAbout.ForEach(TrySendCrashLog));
+            TryAsk(_askUser, intro + AskToSendQuestion("crash"), () => pathsToAskAbout.ForEach(path => TrySendCrashLog(sendCrashLog, path)));
         }
         else
         {
@@ -186,11 +188,11 @@ public sealed class CrashReporter : ICrashReporter
         "Send a report of this " + what + " to the Gum developers? Your project files are never sent.";
 
     // Runs after the user agreed, outside any handler, but a failed send must still not take Gum down.
-    private void TrySendCrashLog(string logPath)
+    private static void TrySendCrashLog(Action<string> sendCrashLog, string logPath)
     {
         try
         {
-            _sendCrashLog?.Invoke(File.ReadAllText(logPath));
+            sendCrashLog(File.ReadAllText(logPath));
         }
         catch (Exception exception)
         {
