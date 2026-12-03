@@ -102,6 +102,7 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            ApplyThemeBeforeFirstWindow(_services.GetRequiredService<AvaloniaThemingService>(), _options.Theme);
             IMessenger messenger = _services.GetRequiredService<IMessenger>();
             IDisposable inputHooks = AppInputHooks.Install(_services.GetRequiredService<ICanvasRedrawScheduler>(),
                 _services.GetRequiredService<IOperatingSystemInfo>());
@@ -336,6 +337,20 @@ public sealed class App : Application
 
         RequestedThemeVariant = ThemeVariantFor(theme);
         _services.GetRequiredService<IMessenger>().Send(new ThemeChangedMessage(_services.GetRequiredService<IThemingService>().EffectiveSettings));
+    }
+
+    /// <summary>
+    /// Applies the saved theme, or <c>--theme</c> when given, before the head creates any window or
+    /// dialog, so none of them shows in the OS theme first (#8821). The startup sequence
+    /// applies the saved theme again and tells the plugins.
+    /// </summary>
+    internal static void ApplyThemeBeforeFirstWindow(AvaloniaThemingService theming, string? themeOverride)
+    {
+        theming.ApplySavedTheme();
+        if (themeOverride != null)
+        {
+            Current!.RequestedThemeVariant = ThemeVariantFor(themeOverride);
+        }
     }
 
     /// <summary>The variant <c>--theme</c> names: "light" in any case is light, anything else dark.</summary>

@@ -37,7 +37,7 @@ public class AccentPaletteTests
     public void SwitchingTheAccent_PublishesTheDerivedBrushes_UnderTheWpfKeys()
     {
         // Its own messenger and settings: the shared ones would reach recipients other tests left behind.
-        AvaloniaThemingService theming = new AvaloniaThemingService(new WeakReferenceMessenger(), new MemoryThemeSettings());
+        AvaloniaThemingService theming = new AvaloniaThemingService(new WeakReferenceMessenger(), new MemoryWritableOptions<ThemeSettings>());
         System.Drawing.Color accent = System.Drawing.Color.FromArgb(255, 0x4c, 0xaf, 0x50);
         Color expectedDark = AccentPalette.Darken(Color.FromRgb(0x4c, 0xaf, 0x50));
 
@@ -56,14 +56,5 @@ public class AccentPaletteTests
         {
             theming.Accent = toolAccent;
         }
-    }
-
-    /// <summary>Theme settings held in memory, never written to disk.</summary>
-    private sealed class MemoryThemeSettings : IWritableOptions<ThemeSettings>
-    {
-        public ThemeSettings CurrentValue { get; } = new ThemeSettings();
-        public ThemeSettings Get(string? name) => CurrentValue;
-        public IDisposable? OnChange(Action<ThemeSettings, string?> listener) => null;
-        public void Update(Action<ThemeSettings> applyChanges) => applyChanges(CurrentValue);
     }
 }

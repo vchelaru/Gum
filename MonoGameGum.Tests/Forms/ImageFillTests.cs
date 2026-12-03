@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Drawing;
+using Gum.Forms;
 using Gum.Forms.Controls;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -269,6 +270,137 @@ public class ImageFillTests : BaseTestClass
         sprite.Width.ShouldBe(200);
         sprite.Height.ShouldBe(40);
         sprite.SourceRectangle.ShouldBe(new Rectangle(0, 0, 100, 20));
+    }
+
+    [Fact]
+    public void Render_RadialWithoutRenderer_ShouldDrawWholeAndWarnOnce()
+    {
+        List<string> warnings = new();
+        Action<string> originalReport = Image.ImageFillGue.ReportWarning;
+        Image.ImageFillGue.ReportWarning = warnings.Add;
+        Image.ImageFillGue.ResetWarnings();
+        try
+        {
+            Image image = new();
+            RecordingSprite sprite = UseRecordingSprite(image);
+
+            image.FillMode = ImageFillMode.Radial;
+            image.FillAmount = .25f;
+            image.Visual.Render(null!);
+            image.Visual.Render(null!);
+
+            sprite.RenderCount.ShouldBe(2);
+            sprite.RenderedWidth.ShouldBe(200);
+            sprite.RenderedSourceRectangle.ShouldBe(new Rectangle(0, 0, 100, 20));
+            image.Visual.BatchKey.ShouldBe(sprite.BatchKey);
+            warnings.Count.ShouldBe(1);
+            warnings[0].ShouldContain("Gum.Shapes");
+        }
+        finally
+        {
+            Image.ImageFillGue.ReportWarning = originalReport;
+            Image.ImageFillGue.ResetWarnings();
+        }
+    }
+
+    [Fact]
+    public void Render_RadialWithRegisteredRenderer_ShouldDrawThroughItsBatch()
+    {
+        RecordingRadialRenderer radial = new();
+        Gum.GueDeriving.RenderableRegistry.RegisterFactory<IRadialImageFillRenderer>(() => radial);
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+
+        image.FillMode = ImageFillMode.Radial;
+        image.FillAmount = .25f;
+        image.Visual.StartBatch(null!);
+        image.Visual.Render(null!);
+        image.Visual.EndBatch(null!);
+
+        image.Visual.BatchKey.ShouldBe("Radial");
+        radial.StartCount.ShouldBe(1);
+        radial.EndCount.ShouldBe(1);
+        radial.RenderedFillAmount.ShouldBe(.25f);
+        radial.RenderedSprite.ShouldBeSameAs(sprite);
+        sprite.RenderCount.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1f)]
+    public void Render_RadialAtZeroOrOne_ShouldNotUseTheRadialRenderer(float fillAmount)
+    {
+        RecordingRadialRenderer radial = new();
+        Gum.GueDeriving.RenderableRegistry.RegisterFactory<IRadialImageFillRenderer>(() => radial);
+        Image image = new();
+        RecordingSprite sprite = UseRecordingSprite(image);
+
+        image.FillMode = ImageFillMode.Radial;
+        image.FillAmount = fillAmount;
+        image.Visual.Render(null!);
+
+        image.Visual.BatchKey.ShouldBe(sprite.BatchKey);
+        radial.RenderedSprite.ShouldBeNull();
+        sprite.RenderCount.ShouldBe(fillAmount == 1 ? 1 : 0);
+    }
+
+    [Theory]
+    [InlineData(.25f, 1)]
+    [InlineData(.5f, 2)]
+    [InlineData(.6f, 3)]
+    [InlineData(1f, 4)]
+    public void RadialFillGeometry_ShouldReturnWholeQuartersThenTheCutOne(float fillAmount, int expectedCount)
+    {
+        RadialFillPiece[] pieces = new RadialFillPiece[4];
+
+        int count = RadialFillGeometry.GetPieces(fillAmount, pieces);
+
+        count.ShouldBe(expectedCount);
+        // The sweep starts with the top-right quarter.
+        pieces[0].Left.ShouldBe(.5f);
+        pieces[0].Top.ShouldBe(0);
+        pieces[count - 1].HasCut.ShouldBe(fillAmount == .6f);
+        if (fillAmount == .6f)
+        {
+            // 216 degrees is in the bottom-left quarter.
+            pieces[2].Left.ShouldBe(0);
+            pieces[2].Top.ShouldBe(.5f);
+            pieces[2].CutAngleDegrees.ShouldBe(216, tolerance: .001f);
+        }
+    }
+
+    [Fact]
+    public void RadialFillGeometry_Polygon_ShouldPassTheSweptCornersAndEndOnTheEdge()
+    {
+        System.Numerics.Vector2[] points = new System.Numerics.Vector2[7];
+
+        int count = RadialFillGeometry.GetPolygon(.4f, points);
+
+        count.ShouldBe(5);
+        points[0].ShouldBe(new System.Numerics.Vector2(.5f, .5f));
+        points[1].ShouldBe(new System.Numerics.Vector2(.5f, 0));
+        points[2].ShouldBe(new System.Numerics.Vector2(1, 0));
+        points[3].ShouldBe(new System.Numerics.Vector2(1, 1));
+        // 144 degrees meets the bottom edge right of the middle.
+        points[4].X.ShouldBe(.5f + (.5f * MathF.Tan(36 * MathF.PI / 180)), tolerance: .0001f);
+        points[4].Y.ShouldBe(1, tolerance: .0001f);
+    }
+
+    private sealed class RecordingRadialRenderer : IRadialImageFillRenderer
+    {
+        public int StartCount { get; private set; }
+        public int EndCount { get; private set; }
+        public float RenderedFillAmount { get; private set; }
+        public IRenderableIpso? RenderedSprite { get; private set; }
+        public string BatchKey => "Radial";
+        public void StartBatch(ISystemManagers systemManagers) => StartCount++;
+        public void EndBatch(ISystemManagers systemManagers) => EndCount++;
+
+        public void RenderRadialFill(IRenderableIpso sprite, float fillAmount, ISystemManagers managers)
+        {
+            RenderedSprite = sprite;
+            RenderedFillAmount = fillAmount;
+        }
     }
 
     private static RecordingSprite UseRecordingSprite(Image image)

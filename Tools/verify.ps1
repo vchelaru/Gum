@@ -40,7 +40,9 @@ Set-Location $repo
 $changedLines = @{}
 $diffBase = git merge-base HEAD $Base 2>$null
 if (-not $diffBase) { $diffBase = $Base }
-$changedFiles = if ($Files) { @($Files | ForEach-Object { $_ -replace '\\', '/' }) } else { @(git diff --name-only $diffBase 2>$null | Where-Object { $_ }) }
+# The outer @() keeps a one-file list an array: an if statement unrolls its output, and a lone string
+# would later concatenate with the untracked files instead of appending them.
+$changedFiles = @(if ($Files) { $Files | ForEach-Object { $_ -replace '\\', '/' } } else { git diff --name-only $diffBase 2>$null | Where-Object { $_ } })
 foreach ($file in $changedFiles) {
     if ($Files) { $changedLines[(Get-Key $file)] = @(, @(1, [int]::MaxValue)); continue }
     $ranges = @()
@@ -53,7 +55,7 @@ foreach ($file in $changedFiles) {
     }
     $changedLines[(Get-Key $file)] = $ranges
 }
-$untracked = if ($Files) { @() } else { @(git ls-files --others --exclude-standard | Where-Object { $_ }) }
+$untracked = @(if (-not $Files) { git ls-files --others --exclude-standard | Where-Object { $_ } })
 foreach ($file in $untracked) {
     $changedLines[(Get-Key $file)] = @(, @(1, [int]::MaxValue))
 }

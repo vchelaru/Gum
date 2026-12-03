@@ -261,6 +261,7 @@ So a GUE delegates to its contained renderable's BatchKey. Concrete BatchKey val
 | `InvisibleRenderable`, `RenderableBase` (default) | `""` |
 | `SpriteBatchRenderableBase` (Sprite, Text, NineSlice, SolidRectangle, ColoredRectangle…) | `"SpriteBatch"` |
 | `RenderableShapeBase` (RoundedRectangle, Circle, Line, Arc — Apos.Shapes) | `"Apos.Shapes"` |
+| A Forms `Image` drawing a radial fill (Gum.Shapes `RadialImageFillRenderer`, textures under Gum's sprite blend) | `"Apos.Shapes.Texture"` |
 | Skia equivalents | `""` (Skia doesn't use this batching machinery) |
 
 ## Matrix Routing: SpriteBatch vs ShapeBatch Must Agree

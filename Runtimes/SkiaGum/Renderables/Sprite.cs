@@ -1,4 +1,5 @@
 ﻿using Gum.Content.AnimationChain;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Animation;
 using RenderingLibrary.Math;
@@ -9,7 +10,7 @@ using System;
 
 namespace SkiaGum.Renderables;
 
-public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IDrawnFlip
+public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IDrawnFlip, Gum.Forms.IRadialImageFillRenderer
 {
     /// <summary>
     /// The bitmap this sprite draws. Setting it builds a new <see cref="Image"/> that the sprite owns
@@ -226,6 +227,62 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
     // Render combines the horizontal flip with every parent's; the vertical flip is the sprite's own.
     bool IDrawnFlip.IsDrawnFlippedHorizontally => global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this);
     bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
+
+    // A Forms Image's radial fill (#7060): Skia clips to the swept wedge and draws the sprite as usual.
+    string Gum.Forms.IRadialImageFillRenderer.BatchKey => string.Empty;
+    void Gum.Forms.IRadialImageFillRenderer.StartBatch(ISystemManagers systemManagers) => StartBatch(systemManagers);
+    void Gum.Forms.IRadialImageFillRenderer.EndBatch(ISystemManagers systemManagers) => EndBatch(systemManagers);
+
+    void Gum.Forms.IRadialImageFillRenderer.RenderRadialFill(IRenderableIpso sprite, float fillAmount, ISystemManagers managers)
+    {
+        var systemManagers = (SystemManagers)managers;
+        SKCanvas canvas = systemManagers.Canvas;
+
+        float width = Width;
+        float height = Height;
+        float left = this.GetAbsoluteX();
+        float top = this.GetAbsoluteY();
+        // Gum turns counterclockwise, so the sprite's local axes point along these in the y-down world.
+        double radians = this.GetAbsoluteRotation() * Math.PI / 180;
+        float cos = (float)Math.Cos(radians);
+        float sin = (float)Math.Sin(radians);
+
+        Span<System.Numerics.Vector2> points = stackalloc System.Numerics.Vector2[7];
+        int count = Gum.Forms.RadialFillGeometry.GetPolygon(fillAmount, points);
+        using SKPathBuilder builder = new SKPathBuilder();
+        for (int i = 0; i < count; i++)
+        {
+            float x = points[i].X * width;
+            float y = points[i].Y * height;
+            SKPoint world = new SKPoint(left + (x * cos) + (y * sin), top - (x * sin) + (y * cos));
+            if (i == 0)
+            {
+                builder.MoveTo(world);
+            }
+            else
+            {
+                builder.LineTo(world);
+            }
+        }
+        builder.Close();
+        using SKPath wedge = builder.Detach();
+
+        // Sprites queued before the clip must draw without it, and this one must draw inside it.
+        systemManagers.ActiveSpriteBatch?.Flush();
+        systemManagers.ActiveNineSliceBatch?.Flush();
+        int saveCount = canvas.Save();
+        canvas.ClipPath(wedge, antialias: true);
+        try
+        {
+            Render(managers);
+            systemManagers.ActiveSpriteBatch?.Flush();
+            systemManagers.ActiveNineSliceBatch?.Flush();
+        }
+        finally
+        {
+            canvas.RestoreToCount(saveCount);
+        }
+    }
 
     public Sprite()
     {

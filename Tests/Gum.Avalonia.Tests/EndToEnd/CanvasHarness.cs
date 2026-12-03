@@ -84,6 +84,7 @@ internal sealed class CanvasHarness : IDisposable
             Plugin.CallProjectLoad(Tree.Project.Project);
             TextureCoordinatePlugin.CallProjectLoad(Tree.Project.Project);
             ResetCamera();
+            ClearGuides();
             Frame();
         }
         catch
@@ -474,6 +475,16 @@ internal sealed class CanvasHarness : IDisposable
         Camera.X = -30;
         Camera.Y = -30;
         Services.GetRequiredService<PluginManager>().CameraChanged();
+    }
+
+    /// <summary>
+    /// Removes every ruler guide. The rulers are the process-wide canvas's, so a guide one
+    /// scenario leaves would otherwise claim a later scenario's click on it.
+    /// </summary>
+    private void ClearGuides()
+    {
+        TopRuler.GuideValues = [];
+        LeftRuler.GuideValues = [];
     }
 
     /// <summary>Moves the camera, at its current zoom, so world position (<paramref name="worldX"/>, <paramref name="worldY"/>) shows near the window's center.</summary>
