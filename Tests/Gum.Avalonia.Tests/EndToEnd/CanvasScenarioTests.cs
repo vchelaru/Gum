@@ -645,6 +645,27 @@ public class CanvasScenarioTests
 
     [Fact]
     [Trait("Feature", "CANV-027")]
+    public void GuidesLeftByAScenario_AreGoneInTheNext()
+    {
+        Assert.SkipUnless(CanvasHarness.CanRun, CanvasHarness.SkipReason);
+        CanvasHarness.OnUiThread(() =>
+        {
+            // The rulers outlive each scenario, so a guide one scenario leaves would claim a
+            // later scenario's click on it.
+            using (CanvasHarness first = new CanvasHarness())
+            {
+                first.TopRuler.GuideValues = new[] { 150f };
+                first.LeftRuler.GuideValues = new[] { 80f };
+            }
+
+            using CanvasHarness next = new CanvasHarness();
+            next.TopRuler.GuideValues.ShouldBeEmpty();
+            next.LeftRuler.GuideValues.ShouldBeEmpty();
+        });
+    }
+
+    [Fact]
+    [Trait("Feature", "CANV-027")]
     [Trait("Feature", "CANV-028")]
     public void GuideDraggedAlongTheRuler_MovesThatGuide_AndAddsNoOther()
     {
