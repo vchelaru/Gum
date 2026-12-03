@@ -35,6 +35,8 @@ progressBar.Value = 75;
 
 `ValueChanged` is raised whenever `Value` changes.
 
+The indicator's width is often a fraction of a pixel. [Whole-Pixel Layout](../layout/whole-pixel-layout.md) rounds it to whole pixels.
+
 ## Custom Visuals
 
 A custom visual needs a child named `IndicatorInstance`. The ProgressBar sets its `Width` as a percentage of its parent, so place it inside the element that acts as the track, usually named `TrackInstance`.
