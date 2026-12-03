@@ -4,6 +4,7 @@
 
 This section discusses how to style your Gum controls in a code-only project. Styling can be performed globally or per control individually.&#x20;
 
+* [Central Styling in Code](central-styling-in-code.md) - set colors, control visuals, variants and text styles for the whole game from one place
 * [Styling Using ActiveStyles](styling-using-activestyles.md) - the ActiveStyles provides default, global styling for your Gum UI
 * [Styling Individual Controls](styling-individual-controls.md) - modify values directly on a control to control styling
 * [Styling Using States](styling-using-states.md) - specify styles in response to actions such as hover and push&#x20;

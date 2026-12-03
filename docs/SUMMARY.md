@@ -313,6 +313,7 @@
   * [Blocking Input](code/events-and-interactivity/blocking-input.md)
 * [Styling](code/styling/README.md)
   * [Code-Only Styling](code/styling/code-only-styling/README.md)
+    * [Central Styling in Code](code/styling/code-only-styling/central-styling-in-code.md)
     * [Styling Using ActiveStyles](code/styling/code-only-styling/styling-using-activestyles.md)
     * [Styling Individual Controls](code/styling/code-only-styling/styling-individual-controls.md)
     * [Styling Using States](code/styling/code-only-styling/styling-using-states.md)
