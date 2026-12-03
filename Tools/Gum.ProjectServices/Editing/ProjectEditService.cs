@@ -512,6 +512,14 @@ public partial class ProjectEditService : IProjectEditService
 
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
 
+        ElementSave? typeElement = instance == null ? element : ObjectFinder.Self.GetElementSave(instance);
+        if (typeElement != null
+            && StandardVariableVersionGate.GetVersionNeeded(typeElement, VariableSave.GetRootName(variableName)) is int versionNeeded)
+        {
+            throw new EditException($"{requestedName} needs project version {versionNeeded} (the project is at {project.Version}). "
+                + $"Raise it with setProjectProperty Version.");
+        }
+
         string type = _values.ResolveType(_variableWriter, element, state, variableName)
             ?? throw new EditException($"The type of {requestedName} could not be found.");
         object? value = _values.ConvertVariableValue(operation.GetProperty("value"), element, variableName, type, requestedName);

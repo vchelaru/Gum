@@ -284,6 +284,7 @@ Sets a project property, like the **Canvas**, **General**, **Localization** and 
 
 | Name | Value |
 | --- | --- |
+| `Version` | The project's file version, a whole number from the current version up to the newest one this Gum writes. |
 | `DefaultCanvasWidth`, `DefaultCanvasHeight` | Positive whole number. |
 | `TextureFilter` | `"Point"` or `"Linear"`. |
 | `RestrictToUnitValues`, `RestrictFileNamesForAndroid` | `true` or `false`. |
@@ -301,6 +302,8 @@ Sets a project property, like the **Canvas**, **General**, **Localization** and 
 Paths are stored relative to the project file with forward slashes, so an absolute path works. A path is not checked to exist, so create the file first or run [check](check.md) afterward. Set `FontRanges` before running [fonts](fonts.md), which bakes with the new ranges. `SinglePixelTexture*` is read only by the tool's canvas, but [pack](pack.md) bundles the texture file. The edit writes forward slashes in path lists, so a list the tool wrote with backslashes can end up with mixed separators when only some entries are replaced.
 
 `UseFontCharacterFile` (it reads a `.gumfcs` file in the tool) and `FontRangeEntries` (per-font ranges, edited on the tool's **Fonts** page) are refused with a message naming `FontRanges` instead. Editor-only view settings such as outlines and the checkerboard are not set.
+
+`Version` upgrades the project the way opening it in the tool does after [raising the version by hand](../gum-tool/upgrading/upgrading-file-gumx-version.md): the edit adds the standard element variables the new version brings and saves them. A version cannot be lowered. Read that page's notes for the version you raise to before running it, since some versions change how the project behaves.
 
 ## Animations
 

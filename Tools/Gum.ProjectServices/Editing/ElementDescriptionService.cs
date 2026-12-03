@@ -120,7 +120,9 @@ public class ElementDescriptionService : IElementDescriptionService
                 ?? throw new InvalidOperationException($"{instance.Name}'s type {instance.BaseType} is not in the project.");
         string prefix = instance == null ? "" : instance.Name + ".";
 
+        // A variable the project's version hides is left out: setVariable refuses it until the version is raised.
         List<DescribedVariable> variables = _variableDefinedByType.GetVariablesDefinedByType(typeElement)
+            .Where(variable => StandardVariableVersionGate.GetVersionNeeded(typeElement, variable.Name) == null)
             .Select(variable => new DescribedVariable(prefix + variable.Name, variable.Type, GetValues(variable, typeElement)))
             .OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
