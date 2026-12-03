@@ -1148,14 +1148,14 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                             instanceName = value.Substring(0, value.IndexOf('.'));
                         }
 
-                        var instance = elementSave.GetInstance(instanceName);
+                        InstanceSave? instance = FindInstanceInInheritance(elementSave, instanceName);
                         // "Menu.FillArea": Menu exists, but its type may have no FillArea.
                         MissingNestedInstance? missingNested = instance == null ? null : FindMissingNestedInstance(elementSave, value!);
 
                         if (instance == null || missingNested != null)
                         {
                             // Only reclassifies a variable that already errored: a stale source with a valid parent stays silent.
-                            if (elementSave.GetInstance(variable.SourceObject) == null)
+                            if (FindInstanceInInheritance(elementSave, variable.SourceObject!) == null)
                             {
                                 errors.Add(new ErrorResult
                                 {

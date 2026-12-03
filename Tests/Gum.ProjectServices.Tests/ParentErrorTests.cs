@@ -131,6 +131,41 @@ public class ParentErrorTests : BaseTestClass
         _sut.GetErrorsFor(component, Project).ShouldBeEmpty();
     }
 
+    // Holder's base component owns the Menu instance; Holder itself declares only Child.
+    private ComponentSave CreateDerivedHolder(string parentVariable, string parentValue)
+    {
+        AddBarType("Bar", "Container", "Inner");
+        ComponentSave holderBase = new ComponentSave { Name = "HolderBase", BaseType = "Container" };
+        holderBase.States.Add(new StateSave { Name = "Default", ParentContainer = holderBase });
+        holderBase.Instances.Add(new InstanceSave { Name = "Menu", BaseType = "Bar" });
+        Project.Components.Add(holderBase);
+
+        ComponentSave component = CreateComponent(new[] { "Child" }, ("Default", parentVariable, parentValue));
+        component.BaseType = "HolderBase";
+        return component;
+    }
+
+    [Theory]
+    [InlineData("Menu")]
+    [InlineData("Menu.Inner")]
+    public void GetErrorsFor_ParentDefinedInBaseElement_HasNoError(string parentValue)
+    {
+        ComponentSave component = CreateDerivedHolder("Child.Parent", parentValue);
+
+        _sut.GetErrorsFor(component, Project).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GetErrorsFor_BaseInstanceParentMissing_ReportsMissingParent()
+    {
+        ComponentSave component = CreateDerivedHolder("Menu.Parent", "Ghost");
+
+        ErrorResult error = _sut.GetErrorsFor(component, Project).ShouldHaveSingleItem();
+
+        error.Code.ShouldBe("GUM0034");
+        error.Details.ShouldBeOfType<MissingParentDetails>().InstanceName.ShouldBe("Menu");
+    }
+
     // #8765: the instance before the dot exists, but its type has no child of the name after it.
     [Fact]
     public void GetErrorsFor_DottedParentChildMissingFromType_ReportsMissingParent()
