@@ -1,7 +1,9 @@
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using Shouldly;
+using Gum.ProjectServices;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Gum.Cli.Tests;
 
@@ -32,8 +34,8 @@ public class FullyInCodeParentPathTests : GeneratedFormsConstructionHarness
         differences.ShouldBeEmpty(string.Join("\n", differences));
     }
 
-    // Depth 1 to 3, in a component and a screen, through a Forms control's visual, through children a derived
-    // component inherits, and a path with a missing segment. A Parent set in a category state is #8711.
+    // Depth 1 to 3, in a component and a screen, through a Forms control's visual, and through children a derived
+    // component inherits. A Parent set in a category state is #8711.
     [Fact]
     public void FullyInCode_ParentPathsOfAnyDepth_MatchByName()
     {
@@ -57,7 +59,6 @@ public class FullyInCodeParentPathTests : GeneratedFormsConstructionHarness
                 ("Depth3", "Outer.Middle.Inner.Slot"),
                 ("ThroughDerived", "Derived.Inner.Slot"),
                 ("ThroughForms", "Combo.ListBoxInstance.InnerPanelInstance"),
-                ("MissingSegment", "Middle.Nope.Slot"),
             })
             {
                 holder.Instances.Add(new InstanceSave { Name = item, BaseType = "Container", ParentContainer = holder });
@@ -70,5 +71,31 @@ public class FullyInCodeParentPathTests : GeneratedFormsConstructionHarness
         }, element => element.Name == "Paths/Holder" || element.Name == "Screens/PathsScreen");
 
         differences.ShouldBeEmpty(string.Join("\n", differences));
+    }
+
+    // #8765: a path with a missing segment is GUM0034, and codegen skips the element.
+    [Fact]
+    public void FullyInCode_ParentPathWithMissingSegment_ReportsGum0034AndSkipsTheElement()
+    {
+        string gumxPath = Path.Combine(TempDirectory, "MyProject.gumx");
+        new FormsTemplateCreator().Create(gumxPath);
+        AddDerivedComponents(gumxPath, project =>
+        {
+            AddComponent(project, "Paths/Inner", "Container", ("Slot", "Container"));
+            AddComponent(project, "Paths/Middle", "Container", ("Inner", "Paths/Inner"));
+            ComponentSave holder = AddComponent(project, "Paths/BrokenHolder", "Container", ("Middle", "Paths/Middle"));
+            holder.Instances.Add(new InstanceSave { Name = "MissingSegment", BaseType = "Container", ParentContainer = holder });
+            SetValue(holder, "MissingSegment.Parent", "string", "Middle.Nope.Slot");
+        });
+        File.WriteAllText(Path.Combine(TempDirectory, "MyGame.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>");
+
+        CliTestHelper.Run("check", gumxPath, "--json").StandardOutput.ShouldContain("GUM0034");
+
+        CliTestHelper.Run("codegen-init", gumxPath).ExitCode.ShouldBe(0);
+        CliTestHelper codegen = CliTestHelper.Run("codegen", gumxPath);
+        codegen.StandardError.ShouldContain("Paths/BrokenHolder: MissingSegment has a parent set to Middle.Nope.Slot");
+        codegen.StandardError.ShouldContain("skipped due to errors");
+        Directory.GetFiles(TempDirectory, "BrokenHolder.Generated.cs", SearchOption.AllDirectories).ShouldBeEmpty();
+        Directory.GetFiles(TempDirectory, "Middle.Generated.cs", SearchOption.AllDirectories).ShouldNotBeEmpty();
     }
 }
