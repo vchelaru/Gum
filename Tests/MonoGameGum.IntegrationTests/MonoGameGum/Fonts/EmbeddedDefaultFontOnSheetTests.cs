@@ -72,10 +72,10 @@ public class EmbeddedDefaultFontOnSheetTests : BaseTestClass
         templateWidth.ShouldBe(width);
         embedded.Length.ShouldBe(template.Length);
 
-        // The font pages sit in x 512-1023, y 0-511 (Tools/BakeV3FontSheet). A template change outside that
-        // area needs the bake rerun; one inside it needs other cells.
+        // The font pages sit in the column x 768-1023, y 0-767 (Tools/BakeV3FontSheet). A template change outside that
+        // area needs the bake rerun; one inside it needs another column.
         int differing = Enumerable.Range(0, embedded.Length)
-            .Count(i => !(i % width >= 512 && i / width < 512) && embedded[i] != template[i]);
+            .Count(i => !(i % width >= 768 && i / width < 768) && embedded[i] != template[i]);
         differing.ShouldBe(0, "Rerun: dotnet run --file Tools/BakeV3FontSheet/BakeV3FontSheet.cs");
     }
 

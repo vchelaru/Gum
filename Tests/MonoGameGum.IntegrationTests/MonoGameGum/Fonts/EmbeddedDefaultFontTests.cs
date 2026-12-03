@@ -37,15 +37,15 @@ public class EmbeddedDefaultFontTests : BaseTestClass
     {
         using MinimalGame game = new();
         game.RunOneFrame();
-        // The regular page is baked into the V3 sheet's 256x256 cell at (512, 0) (#8793).
-        const int CellLeft = 512;
-        const int CellSize = 256;
-        using Stream stream = OpenResource("UISpriteSheet.png");
+        // The page is the source the V3 sheet bake copies from (Tools/BakeV3FontSheet, #8793).
+        using Stream stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "V3SheetBakeInputs", "Font18Arial_0.png"));
         using Texture2D texture = Texture2D.FromStream(game.GraphicsDevice, stream);
+        texture.Width.ShouldBe(256);
+        texture.Height.ShouldBe(256);
 
-        Color[] pixels = new Color[CellSize * (CellSize - ShapeSectionTop)];
-        texture.GetData(0, new Rectangle(CellLeft, ShapeSectionTop, CellSize, CellSize - ShapeSectionTop), pixels, 0, pixels.Length);
-        byte[] bytes = pixels
+        Color[] pixels = new Color[texture.Width * texture.Height];
+        texture.GetData(pixels);
+        byte[] bytes = pixels.Skip(ShapeSectionTop * texture.Width)
             .SelectMany(c => new[] { c.R, c.G, c.B, c.A })
             .ToArray();
 
