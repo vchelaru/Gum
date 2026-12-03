@@ -22,6 +22,7 @@ public sealed class CrashReporter : ICrashReporter
     private const string FatalPrefix = "crash-";
     private const string ReportedFolderName = "Reported";
     private const string IssuesUrl = "github.com/vchelaru/Gum/issues";
+    private const string AutomaticReportLinePrefix = "Automatic report: ";
 
     private readonly string _toolVersion;
     private readonly Action<string> _notifyUser;
@@ -94,6 +95,19 @@ public sealed class CrashReporter : ICrashReporter
     }
 
     /// <inheritdoc/>
+    public void RecordFatalAutomaticReport(string logPath, AutomaticReport automaticReport)
+    {
+        try
+        {
+            File.AppendAllText(logPath, Environment.NewLine + AutomaticReportLinePrefix + automaticReport + Environment.NewLine);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Console.Error.WriteLine("Could not record the automatic report: " + exception);
+        }
+    }
+
+    /// <inheritdoc/>
     public void PromptForPreviousCrash()
     {
         List<string> reportedPaths = new List<string>();
@@ -128,7 +142,52 @@ public sealed class CrashReporter : ICrashReporter
         TryNotify(
             "Gum closed unexpectedly last time. Details were saved to:\n" +
             string.Join("\n", reportedPaths) + "\n\n" +
-            "Please attach them to a GitHub issue at " + IssuesUrl + ".");
+            DescribePreviousCrashReport(reportedPaths));
+    }
+
+    // Every crash must have been sent for the user to be let off; one failure is worth saying.
+    private static string DescribePreviousCrashReport(List<string> logPaths)
+    {
+        List<AutomaticReport> reports = logPaths.ConvertAll(ReadAutomaticReport);
+        AutomaticReport combined =
+            reports.TrueForAll(report => report == AutomaticReport.Sent) ? AutomaticReport.Sent
+            : reports.Contains(AutomaticReport.Failed) ? AutomaticReport.Failed
+            : AutomaticReport.NotSent;
+        return combined == AutomaticReport.NotSent
+            ? "Please attach them to a GitHub issue at " + IssuesUrl + "."
+            : DescribeAutomaticReport(combined);
+    }
+
+    // The record is the log's last non-empty line, appended after the send. Only that line counts, so
+    // an exception message that happens to contain the prefix is not read as a record. A log from
+    // before records existed, or from a process that died during the send, has none.
+    private static AutomaticReport ReadAutomaticReport(string logPath)
+    {
+        AutomaticReport report = AutomaticReport.NotSent;
+        try
+        {
+            string? lastLine = null;
+            foreach (string line in File.ReadLines(logPath))
+            {
+                if (line.Length > 0)
+                {
+                    lastLine = line;
+                }
+            }
+
+            if (lastLine != null &&
+                lastLine.StartsWith(AutomaticReportLinePrefix, StringComparison.Ordinal) &&
+                Enum.TryParse(lastLine.Substring(AutomaticReportLinePrefix.Length), out AutomaticReport recorded))
+            {
+                report = recorded;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Could not read the crash log: " + exception);
+        }
+
+        return report;
     }
 
     // A sent report needs nothing from the user; otherwise the log is the only way the error reaches the developers.
