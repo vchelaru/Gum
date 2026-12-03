@@ -68,6 +68,62 @@ public static class BehaviorToolOnlyReferencesApplier
     }
 
     /// <summary>
+    /// <see cref="Apply"/> for the instances an edit can change the lines of: the instances <paramref name="changedNames"/>
+    /// name (<c>Instance.Member</c>) and the instances inside them, whose <c>FindAncestor</c> lines read them. Every
+    /// other instance keeps its saved values as they are, even one whose lines would now derive something else (#8753).
+    /// A change to the element's own variable can reach any instance, so it applies the whole element.
+    /// </summary>
+    /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
+    public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, IEnumerable<string> changedNames)
+    {
+        HashSet<string> touched = new HashSet<string>();
+        foreach (string name in changedNames)
+        {
+            string? instanceName = VariableSave.GetSourceObject(name);
+            if (string.IsNullOrEmpty(instanceName))
+            {
+                return Apply(element, stateSave);
+            }
+            // A variable inside an instance (Row1.Button.IsEnabled) belongs to the instance it starts with.
+            touched.Add(instanceName.Split('.')[0]);
+        }
+
+        if (touched.Count == 0 || element.DefaultState == null || stateSave != element.DefaultState)
+        {
+            return 0;
+        }
+
+        int passes = 0;
+        foreach (InstanceSave instance in element.Instances)
+        {
+            if (IsOrIsInside(instance.Name, touched, stateSave) &&
+                ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
+            {
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave);
+                passes++;
+            }
+        }
+        return passes;
+    }
+
+    private static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
+    {
+        HashSet<string> visited = new HashSet<string>();
+        string? current = instanceName;
+        while (!string.IsNullOrEmpty(current) && visited.Add(current))
+        {
+            if (touched.Contains(current))
+            {
+                return true;
+            }
+            // A slot path (TabControl1.TabStripInstance) is inside the instance it starts with.
+            string? parent = stateSave.GetValueRecursive($"{current}.Parent") as string;
+            current = parent == null ? null : parent.Split('.')[0];
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Applies only the lines the edit of <paramref name="changedMember"/> on <paramref name="instance"/> (null for
     /// the element itself) can change, so a drag tick costs what the one edited instance costs, not every
     /// behavior instance of the element. Same writes as <see cref="Apply"/> for that instance.

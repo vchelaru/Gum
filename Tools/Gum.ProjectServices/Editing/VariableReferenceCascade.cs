@@ -108,7 +108,9 @@ public class VariableReferenceCascade : IVariableReferenceCascade
     {
         GraphicalUiElement? liveRoot = liveRootFor(element);
         ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit);
-        int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.Apply(element, state);
+        // Only the instances the edit reached derive again; the others keep what they saved (#8753).
+        int behaviorLinesScanned = BehaviorToolOnlyReferencesApplier.ApplyAffectedBy(element, state,
+            GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName)));
 
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName));
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
+using Gum.DataTypes.Variables;
 using Gum.Managers;
 
 namespace Gum.ProjectServices;
@@ -58,6 +59,7 @@ public class ProjectLoader : IProjectLoader
                 // Same tolerance as the tool's load, so check accepts a project the tool opens: an instance of
                 // a standard type with no registered default state (e.g. one a tool plugin adds) is kept as-is.
                 project.Initialize(tolerateMissingDefaultStates: true);
+                PromoteEnumValues(project);
                 StripRemovedVariables(project);
 
                 bool isJsonFormat = GumProjectSave.IsJsonFormat(filePath);
@@ -109,6 +111,38 @@ public class ProjectLoader : IProjectLoader
                 InstanceType = repair.InstanceBaseType
             }
         };
+    }
+
+    /// <summary>
+    /// Turns an int read from disk into the enum its variable's type names (a StackPanel's <c>Orientation</c>), as the
+    /// tool's load does through its TypeManager. <c>GumProjectSave.Initialize</c> knows only a fixed list of
+    /// enums, so without this a Forms enum stays an int, a behavior line such as <c>Orientation == "Horizontal"</c>
+    /// reads it as false, and the next edit drops the <c>ChildrenLayout</c> it derived (#8753). Only the in-memory
+    /// value changes; the enum is saved as the same int.
+    /// </summary>
+    private static void PromoteEnumValues(GumProjectSave project)
+    {
+        DefaultTypeResolver typeResolver = new DefaultTypeResolver();
+        foreach (ElementSave element in project.AllElements)
+        {
+            foreach (StateSave state in element.AllStates)
+            {
+                foreach (VariableSave variable in state.Variables)
+                {
+                    if (variable.Value is not int asInt || string.IsNullOrEmpty(variable.Type))
+                    {
+                        continue;
+                    }
+
+                    string typeName = variable.Type.EndsWith('?') ? variable.Type.Substring(0, variable.Type.Length - 1) : variable.Type;
+                    Type? enumType = typeResolver.GetTypeFromString(typeName);
+                    if (enumType != null && enumType.IsEnum && Enum.IsDefined(enumType, asInt))
+                    {
+                        variable.Value = Enum.ToObject(enumType, asInt);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
