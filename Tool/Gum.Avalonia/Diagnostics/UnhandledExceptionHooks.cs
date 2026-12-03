@@ -99,7 +99,15 @@ public static class UnhandledExceptionHooks
     {
         DispatcherUnhandledExceptionEventHandler onDispatcher = (_, e) =>
         {
-            _reportedOnUiThread.AddOrUpdate(e.Exception, _reportedMarker);
+            // Recorded flattened, the same form ReportUnobservedTask compares: a job that threw an
+            // AggregateException (a task.Wait()) faults its Task with that aggregate's leaves.
+            IEnumerable<Exception> leaves = e.Exception is AggregateException aggregate
+                ? aggregate.Flatten().InnerExceptions
+                : new[] { e.Exception };
+            foreach (Exception leaf in leaves)
+            {
+                _reportedOnUiThread.AddOrUpdate(leaf, _reportedMarker);
+            }
             reporter.ReportRecoverable(e.Exception, "UI thread");
             e.Handled = true;
         };

@@ -155,6 +155,22 @@ public class UnhandledExceptionHooksTests
         reporter.Verify(x => x.LogRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Never);
     }
 
+    // A job that calls task.Wait() throws an AggregateException; its Task's fault flattens to the
+    // aggregate's inner exceptions.
+    [AvaloniaFact]
+    public void UnobservedTask_WrappingAnAggregateTheDispatcherReported_IsNotReportedAgain()
+    {
+        Mock<ICrashReporter> reporter = new Mock<ICrashReporter>();
+        AggregateException thrown = new AggregateException(new PostedJobTestException());
+        using IDisposable hooks = UnhandledExceptionHooks.InstallDispatcherHook(reporter.Object);
+        Dispatcher.UIThread.Post(() => throw thrown);
+        Dispatcher.UIThread.RunJobs();
+
+        UnhandledExceptionHooks.ReportUnobservedTask(reporter.Object, new AggregateException(thrown));
+
+        reporter.Verify(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>()), Times.Once);
+    }
+
     [AvaloniaFact]
     public void UnobservedTask_WrappingAReportedAndANewException_IsReported()
     {
