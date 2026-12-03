@@ -122,6 +122,59 @@ public class EditLeavesUntouchedInstancesTests : BaseTestClass
         Describe(LoadScreenDefault(projectPath), "SecondTab").ShouldContain("SecondTab.TabItemCategoryState=Selected");
     }
 
+    private string CreateProjectWithSecondTabSelected()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumj");
+        CliTestHelper.Run("new", projectPath).ExitCode.ShouldBe(0);
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addScreen", "name": "MyScreen" },
+              { "op": "addInstance", "element": "MyScreen", "name": "Tabs", "type": "Controls/TabControl" },
+              { "op": "addInstance", "element": "MyScreen", "name": "FirstTab", "type": "Controls/TabItem", "parent": "Tabs" },
+              { "op": "addInstance", "element": "MyScreen", "name": "UnrelatedText", "type": "Text" },
+              { "op": "setVariable", "element": "MyScreen", "name": "Tabs.SelectedIndex", "value": 1 }
+            ] }
+            """);
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        return projectPath;
+    }
+
+    [Fact]
+    public void Edit_AddingAnInstanceInsideAContainer_DerivesItsLinesFromTheContainer()
+    {
+        string projectPath = CreateProjectWithSecondTabSelected();
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addInstance", "element": "MyScreen", "name": "SecondTab", "type": "Controls/TabItem", "parent": "Tabs" },
+              { "op": "setVariable", "element": "MyScreen", "name": "UnrelatedText.Text", "value": "Hi" }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        Describe(LoadScreenDefault(projectPath), "SecondTab").ShouldContain("SecondTab.TabItemCategoryState=Selected");
+    }
+
+    [Fact]
+    public void Edit_ReparentingAnInstanceIntoAContainer_DerivesItsLinesFromTheContainer()
+    {
+        string projectPath = CreateProjectWithSecondTabSelected();
+        Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addInstance", "element": "MyScreen", "name": "SecondTab", "type": "Controls/TabItem" }
+            ] }
+            """).ExitCode.ShouldBe(0);
+
+        CliTestHelper result = Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "setVariable", "element": "MyScreen", "name": "SecondTab.Parent", "value": "Tabs" }
+            ] }
+            """);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        Describe(LoadScreenDefault(projectPath), "SecondTab").ShouldContain("SecondTab.TabItemCategoryState=Selected");
+    }
+
     [Fact]
     public void Edit_OfAnotherInstance_KeepsChildrenLayoutSavedWithoutOrientation()
     {
