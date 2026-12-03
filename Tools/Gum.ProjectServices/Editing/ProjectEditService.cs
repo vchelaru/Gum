@@ -756,6 +756,19 @@ public partial class ProjectEditService : IProjectEditService
     {
         ElementSave element = GetElement(project, operation);
         string requestedName = GetString(operation, "name");
+        if (GetOptionalString(operation, "state") == null && GetOptionalString(operation, "category") is { } categoryName)
+        {
+            // The X on a category's variable in the tool: every state of the category sets the same variables, so
+            // the variable leaves all of them at once.
+            StateSaveCategory wholeCategory = GetCategory(element, categoryName);
+            (string categoryVariableName, _) = _values.ResolveVariable(element, requestedName, "cleared");
+            if (_propagator.RemoveVariableFromCategory(categoryVariableName, wholeCategory).Count == 0)
+            {
+                throw new EditException($"{element.Name}'s category {categoryName} does not set {requestedName}.");
+            }
+            return;
+        }
+
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "cleared");
 
