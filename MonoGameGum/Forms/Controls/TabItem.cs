@@ -1,6 +1,7 @@
 using Gum.Forms.Controls.Primitives;
 using Gum.Wireframe;
 using System;
+using System.Linq;
 
 namespace Gum.Forms.Controls;
 
@@ -10,7 +11,10 @@ namespace Gum.Forms.Controls;
 /// </summary>
 public class TabItem : FrameworkElement, ISelectableRow
 {
-    /// <summary>The state category this control sets: Selected or Unselected.</summary>
+    /// <summary>
+    /// The state category this control sets. A visual whose category has the interaction states
+    /// (EnabledOn, HighlightedOff, ...) gets those; otherwise it gets Selected or Unselected.
+    /// </summary>
     internal const string TabItemCategoryName = "TabItemCategory";
 
     /// <summary>The state name used when the tab is not the selected one.</summary>
@@ -142,6 +146,10 @@ public class TabItem : FrameworkElement, ISelectableRow
     protected override void ReactToVisualChanged()
     {
         Visual.Push += HandlePush;
+        Visual.LosePush += HandleInteractionChanged;
+        Visual.RemovedAsPushed += HandleInteractionChanged;
+        Visual.RollOn += HandleInteractionChanged;
+        Visual.RollOff += HandleInteractionChanged;
         RefreshInternalVisualReferences();
         _codeText.Restore(_text);
         UpdateState();
@@ -153,6 +161,10 @@ public class TabItem : FrameworkElement, ISelectableRow
     {
         base.ReactToVisualRemoved();
         Visual.Push -= HandlePush;
+        Visual.LosePush -= HandleInteractionChanged;
+        Visual.RemovedAsPushed -= HandleInteractionChanged;
+        Visual.RollOn -= HandleInteractionChanged;
+        Visual.RollOff -= HandleInteractionChanged;
     }
 
     protected override void RefreshInternalVisualReferences()
@@ -166,8 +178,11 @@ public class TabItem : FrameworkElement, ISelectableRow
         {
             IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
         }
+        UpdateState();
         Pushed?.Invoke(this, EventArgs.Empty);
     }
+
+    private void HandleInteractionChanged(object? sender, EventArgs args) => UpdateState();
 
     public override void UpdateState()
     {
@@ -175,7 +190,15 @@ public class TabItem : FrameworkElement, ISelectableRow
         {
             return;
         }
-        Visual.SetProperty(TabItemCategoryName + "State", IsSelected ? SelectedStateName : UnselectedStateName);
+        // Visuals made before the interaction states only have Selected and Unselected, so a state
+        // the category lacks falls back to those.
+        string stateName = GetDesiredStateWithChecked(IsSelected);
+        if (Visual.Categories.TryGetValue(TabItemCategoryName, out var category) == false ||
+            category.States.Any(item => item.Name == stateName) == false)
+        {
+            stateName = IsSelected ? SelectedStateName : UnselectedStateName;
+        }
+        Visual.SetProperty(TabItemCategoryName + "State", stateName);
     }
 
     public override string ToString() => Header ?? nameof(TabItem);

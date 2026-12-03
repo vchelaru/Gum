@@ -137,6 +137,7 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
         ["ScrollBarBehavior.Maximum"] = "see ScrollBarBehavior.Value",
         ["ScrollBarBehavior.IsEnabled"] = "the runtime disables the up and down buttons (ScrollBar.cs:587); no reference reaches nested controls",
         ["SliderBehavior.IsEnabled"] = "the runtime disables the thumb (ThumbRangeBase.cs:146); no reference reaches nested controls",
+        ["TabItemBehavior.IsEnabled"] = "the behavior's reference sets Selected/Unselected so TabItem components made before the interaction states keep previewing; a reference cannot fall back from DisabledOn to Selected the way TabItem.UpdateState does",
         ["TextBoxBehavior.MaxLettersToShow"] = "TextInstance.MaxLettersToShow (TextBox.cs:129) is not exposed and has no reference",
     };
 

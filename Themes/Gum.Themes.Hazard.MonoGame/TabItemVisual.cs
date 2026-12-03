@@ -20,6 +20,7 @@ public class TabItemVisual : BaseTabItemVisual
     internal const float BorderThickness = 2f;
 
     private readonly RectangleRuntime _fill;
+    private readonly RectangleRuntime _focusRing;
 
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         : base(fullInstantiation, tryCreateFormsObject)
@@ -27,14 +28,25 @@ public class TabItemVisual : BaseTabItemVisual
         // Replace the base NineSlice with the theme's fill and border; the text is reparented last so it draws on top.
         Background.Parent = null;
         TextInstance.Parent = null;
+        FocusedIndicator.Parent = null;
+
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, inset: 1f, thickness: 1f, name: "HazardTabFocusRing");
+        AddChild(_focusRing);
 
         _fill = CreateFill("HazardTabFill", HazardStyling.ActiveStyle.Colors.Surface2);
         AddChild(_fill);
         AddChild(CreateBorder("HazardTabBorder"));
         AddChild(TextInstance);
 
-        WireStates();
-        ApplyPalette(HazardStyling.ActiveStyle.Colors.Surface2, HazardStyling.ActiveStyle.Colors.Text);
+        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
+        SelectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Accent;
+        SelectedForegroundColor = HazardStyling.ActiveStyle.Colors.Ink;
+        UnselectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Surface2;
+        ForegroundColor = HazardStyling.ActiveStyle.Colors.Text;
+        // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
+        DisabledBackgroundColor = HazardStyling.ActiveStyle.Colors.DisabledFill;
+        DisabledForegroundColor = HazardStyling.ActiveStyle.Colors.DisabledText;
+        ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
     // Shared with TabControlVisual so the strip and the content panel use one set of shapes.
@@ -44,15 +56,26 @@ public class TabItemVisual : BaseTabItemVisual
     internal static RectangleRuntime CreateBorder(string name) =>
         HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, name);
 
-    private void WireStates()
+    /// <inheritdoc/>
+    protected override void ApplyColors(Color background, Color foreground)
     {
-        States.Selected.Apply = () => ApplyPalette(HazardStyling.ActiveStyle.Colors.Accent, HazardStyling.ActiveStyle.Colors.Ink);
-        States.Unselected.Apply = () => ApplyPalette(HazardStyling.ActiveStyle.Colors.Surface2, HazardStyling.ActiveStyle.Colors.Text);
+        // The base constructor applies a state before this constructor has made the fill.
+        if (_fill == null)
+        {
+            return;
+        }
+        _fill.FillColor = background;
+        TextInstance.Color = foreground;
     }
 
-    private void ApplyPalette(Color fill, Color text)
+    /// <inheritdoc/>
+    protected override void ApplyFocus(bool isFocused)
     {
-        _fill.FillColor = fill;
-        TextInstance.Color = text;
+        // The base constructor applies a state before this constructor has made the ring.
+        if (_focusRing == null)
+        {
+            return;
+        }
+        _focusRing.Visible = isFocused;
     }
 }

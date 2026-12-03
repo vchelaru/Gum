@@ -115,6 +115,73 @@ public class ThemeTabVisualTests : IDisposable
     }
 
     [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_Disabled_LooksDifferentThanEnabled(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+
+        foreach (bool isSelected in new[] { false, true })
+        {
+            TabItem tab = new TabItem { Header = "One", IsSelected = isSelected };
+            List<Color> enabledColors = FillAndTextColors(tab.Visual);
+
+            tab.IsEnabled = false;
+
+            FillAndTextColors(tab.Visual).ShouldNotBe(enabledColors, themeName + (isSelected ? " selected" : " unselected"));
+        }
+    }
+
+    // A disabled TabControl still shows which tab is selected.
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_DisabledSelected_HasDifferentFillThanDisabledUnselected(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+
+        TabItem unselected = new TabItem { Header = "One", IsEnabled = false };
+        TabItem selected = new TabItem { Header = "One", IsSelected = true, IsEnabled = false };
+
+        FillColors(selected.Visual).ShouldNotBe(FillColors(unselected.Visual), themeName);
+    }
+
+    // Disabled text is exempt from WCAG contrast, so the bar is the theme's own disabled unselected tab.
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_DisabledOnText_ContrastsAtLeastAsMuchAsDisabledOff(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+        TabItem tab = new TabItem { Header = "One" };
+
+        tab.Visual.SetProperty("TabItemCategoryState", "DisabledOff");
+        double offContrast = TextContrast(tab.Visual);
+        tab.Visual.SetProperty("TabItemCategoryState", "DisabledOn");
+        double onContrast = TextContrast(tab.Visual);
+
+        onContrast.ShouldBeGreaterThanOrEqualTo(offContrast, themeName);
+    }
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void TabItem_Focused_ShowsAFocusIndicator(string themeName, Action configureStyling, Action registerVisuals)
+    {
+        configureStyling();
+        registerVisuals();
+        TabItem tab = new TabItem { Header = "One" };
+
+        foreach (string suffix in new[] { "On", "Off" })
+        {
+            tab.Visual.SetProperty("TabItemCategoryState", "Enabled" + suffix);
+            List<string> enabledVisible = VisibleNames(tab.Visual);
+            tab.Visual.SetProperty("TabItemCategoryState", "Focused" + suffix);
+
+            VisibleNames(tab.Visual).ShouldNotBe(enabledVisible, themeName + " " + suffix);
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(ThemesWithSelectedFill))]
     public void TabControl_SelectedTabFollowsSelection(string themeName, Action configureStyling, Action registerVisuals, Func<Color> selectedFill)
     {
@@ -129,6 +196,19 @@ public class ThemeTabVisualTests : IDisposable
 
         FillColors(first.Visual).ShouldNotContain(selectedFill(), themeName);
         FillColors(second.Visual).ShouldContain(selectedFill(), themeName);
+    }
+
+    private static List<Color> FillAndTextColors(GraphicalUiElement root)
+    {
+        List<Color> colors = FillColors(root);
+        foreach (GraphicalUiElement child in root.Children)
+        {
+            if (child is TextRuntime text)
+            {
+                colors.Add(text.Color);
+            }
+        }
+        return colors;
     }
 
     private static List<Color> FillColors(GraphicalUiElement root)
@@ -153,5 +233,57 @@ public class ThemeTabVisualTests : IDisposable
         {
             Collect(child, colors);
         }
+    }
+
+    private static List<string> VisibleNames(GraphicalUiElement root)
+    {
+        List<string> names = new();
+        foreach (GraphicalUiElement child in root.Children)
+        {
+            if (child.Visible)
+            {
+                names.Add(child.Name);
+                names.AddRange(VisibleNames(child));
+            }
+        }
+        return names;
+    }
+
+    // The contrast of the header text against the tab's own fill: the theme's *TabFill rectangle,
+    // the Retro95 bevel fill, or the stock NineSlice background.
+    private static double TextContrast(GraphicalUiElement tab)
+    {
+        Color? fill = null;
+        Color? text = null;
+        foreach (GraphicalUiElement child in tab.Children)
+        {
+            if (child is RectangleRuntime rectangle && rectangle.IsFilled &&
+                (child.Name.EndsWith("TabFill") || child.Name == "Retro95BevelFill"))
+            {
+                fill = rectangle.FillColor;
+            }
+            else if (child is NineSliceRuntime nineSlice && child.Name == "Background")
+            {
+                fill = nineSlice.Color;
+            }
+            else if (child is TextRuntime textRuntime)
+            {
+                text = textRuntime.Color;
+            }
+        }
+        fill.ShouldNotBeNull();
+        text.ShouldNotBeNull();
+        double a = Luminance(text.Value);
+        double b = Luminance(fill.Value);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    private static double Luminance(Color color) =>
+        0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+
+    private static double Linear(byte channel)
+    {
+        double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
     }
 }

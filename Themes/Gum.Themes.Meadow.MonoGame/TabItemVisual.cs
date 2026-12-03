@@ -20,6 +20,7 @@ public class TabItemVisual : BaseTabItemVisual
     internal const float BorderThickness = 2f;
 
     private readonly RectangleRuntime _fill;
+    private readonly RectangleRuntime _focusRing;
 
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         : base(fullInstantiation, tryCreateFormsObject)
@@ -27,14 +28,25 @@ public class TabItemVisual : BaseTabItemVisual
         // Replace the base NineSlice with the theme's fill and border; the text is reparented last so it draws on top.
         Background.Parent = null;
         TextInstance.Parent = null;
+        FocusedIndicator.Parent = null;
+
+        _focusRing = CreateFocusRing("MeadowTabFocusRing", MeadowStyling.ActiveStyle.Colors.SageFocusRing, inset: 2f, thickness: 3f);
+        AddChild(_focusRing);
 
         _fill = CreateFill("MeadowTabFill", MeadowStyling.ActiveStyle.Colors.PeachLight);
         AddChild(_fill);
         AddChild(CreateBorder("MeadowTabBorder"));
         AddChild(TextInstance);
 
-        WireStates();
-        ApplyPalette(MeadowStyling.ActiveStyle.Colors.PeachLight, MeadowStyling.ActiveStyle.Colors.TealDark);
+        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
+        SelectedBackgroundColor = MeadowStyling.ActiveStyle.Colors.Blue;
+        SelectedForegroundColor = MeadowStyling.ActiveStyle.Colors.White;
+        UnselectedBackgroundColor = MeadowStyling.ActiveStyle.Colors.PeachLight;
+        ForegroundColor = MeadowStyling.ActiveStyle.Colors.TealDark;
+        // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
+        DisabledBackgroundColor = MeadowStyling.ActiveStyle.Colors.Cream2;
+        DisabledForegroundColor = MeadowStyling.ActiveStyle.Colors.DisabledInk;
+        ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 
     // Shared with TabControlVisual so the strip and the content panel use one set of shapes.
@@ -57,6 +69,25 @@ public class TabItemVisual : BaseTabItemVisual
         return shape;
     }
 
+    // A ring just outside the tab, matching this theme's RadioButton focus ring.
+    private static RectangleRuntime CreateFocusRing(string name, Color color, float inset, float thickness)
+    {
+        RectangleRuntime ring = NewShape(name);
+        ring.XUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        ring.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        ring.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+        ring.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+        ring.Width = inset * 2f;
+        ring.Height = inset * 2f;
+        ring.CornerRadius = CornerRadius + inset;
+        ring.IsFilled = false;
+        ring.StrokeWidth = thickness;
+        ring.StrokeWidthUnits = DimensionUnitType.Absolute;
+        ring.StrokeColor = color;
+        ring.Visible = false;
+        return ring;
+    }
+
     private static RectangleRuntime NewShape(string name)
     {
         RectangleRuntime shape = new RectangleRuntime();
@@ -69,15 +100,26 @@ public class TabItemVisual : BaseTabItemVisual
         return shape;
     }
 
-    private void WireStates()
+    /// <inheritdoc/>
+    protected override void ApplyColors(Color background, Color foreground)
     {
-        States.Selected.Apply = () => ApplyPalette(MeadowStyling.ActiveStyle.Colors.Blue, MeadowStyling.ActiveStyle.Colors.White);
-        States.Unselected.Apply = () => ApplyPalette(MeadowStyling.ActiveStyle.Colors.PeachLight, MeadowStyling.ActiveStyle.Colors.TealDark);
+        // The base constructor applies a state before this constructor has made the fill.
+        if (_fill == null)
+        {
+            return;
+        }
+        _fill.FillColor = background;
+        TextInstance.Color = foreground;
     }
 
-    private void ApplyPalette(Color fill, Color text)
+    /// <inheritdoc/>
+    protected override void ApplyFocus(bool isFocused)
     {
-        _fill.FillColor = fill;
-        TextInstance.Color = text;
+        // The base constructor applies a state before this constructor has made the ring.
+        if (_focusRing == null)
+        {
+            return;
+        }
+        _focusRing.Visible = isFocused;
     }
 }

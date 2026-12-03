@@ -19,7 +19,7 @@
     <Variable Type="bool" Name="FocusRectStroke.IsFilled" SetsValue="true">
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
-    <Variable Type="int" Name="FocusRectStroke.StrokeBlue" SetsValue="true">
+    <Variable Type="int" Name="FocusRectStroke.StrokeBlue" ExposedAsName="StrokeBlue" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="FocusRectStroke.StrokeDashLength" SetsValue="true">
@@ -28,10 +28,10 @@
     <Variable Type="float" Name="FocusRectStroke.StrokeGapLength" SetsValue="true">
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
-    <Variable Type="int" Name="FocusRectStroke.StrokeGreen" SetsValue="true">
+    <Variable Type="int" Name="FocusRectStroke.StrokeGreen" ExposedAsName="StrokeGreen" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
-    <Variable Type="int" Name="FocusRectStroke.StrokeRed" SetsValue="true">
+    <Variable Type="int" Name="FocusRectStroke.StrokeRed" ExposedAsName="StrokeRed" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="FocusRectStroke.StrokeWidth" SetsValue="true">
