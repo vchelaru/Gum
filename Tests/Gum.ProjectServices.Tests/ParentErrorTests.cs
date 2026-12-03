@@ -92,12 +92,60 @@ public class ParentErrorTests : BaseTestClass
         error.Details.ShouldBeOfType<MissingParentDetails>().ParentValue.ShouldBe("Ghost.Inner");
     }
 
+    // A component type whose own instances are childNames.
+    private ComponentSave AddBarType(string name, string baseType, params string[] childNames)
+    {
+        ComponentSave bar = new ComponentSave { Name = name, BaseType = baseType };
+        bar.States.Add(new StateSave { Name = "Default", ParentContainer = bar });
+        foreach (string child in childNames)
+        {
+            bar.Instances.Add(new InstanceSave { Name = child, BaseType = "Container" });
+        }
+        Project.Components.Add(bar);
+        return bar;
+    }
+
+    private ComponentSave CreateHolderWithBar(string parentValue)
+    {
+        ComponentSave component = CreateComponent(new[] { "Child" }, ("Default", "Child.Parent", parentValue));
+        component.Instances.Add(new InstanceSave { Name = "Menu", BaseType = "Bar" });
+        return component;
+    }
+
     [Fact]
     public void GetErrorsFor_ValidDottedParent_HasNoError()
     {
-        ComponentSave component = CreateComponent(new[] { "Child", "Menu" }, ("Default", "Child.Parent", "Menu.Inner"));
+        AddBarType("Bar", "Container", "Inner");
+        ComponentSave component = CreateHolderWithBar("Menu.Inner");
 
         _sut.GetErrorsFor(component, Project).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GetErrorsFor_DottedParentChildDefinedInBaseOfType_HasNoError()
+    {
+        AddBarType("BarBase", "Container", "Inner");
+        AddBarType("Bar", "BarBase");
+        ComponentSave component = CreateHolderWithBar("Menu.Inner");
+
+        _sut.GetErrorsFor(component, Project).ShouldBeEmpty();
+    }
+
+    // #8765: the instance before the dot exists, but its type has no child of the name after it.
+    [Fact]
+    public void GetErrorsFor_DottedParentChildMissingFromType_ReportsMissingParent()
+    {
+        AddBarType("Bar", "Container", "Extra");
+        ComponentSave component = CreateHolderWithBar("Menu.FillArea");
+
+        ErrorResult error = _sut.GetErrorsFor(component, Project).ShouldHaveSingleItem();
+
+        error.Code.ShouldBe("GUM0034");
+        error.Message.ShouldBe("Child has a parent set to Menu.FillArea, but Menu's type (Bar) has no instance FillArea, in the state Default");
+        MissingParentDetails details = error.Details.ShouldBeOfType<MissingParentDetails>();
+        details.InstanceName.ShouldBe("Child");
+        details.ParentValue.ShouldBe("Menu.FillArea");
+        details.StateName.ShouldBe("Default");
     }
 
     [Fact]

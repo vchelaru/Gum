@@ -1149,8 +1149,10 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                         }
 
                         var instance = elementSave.GetInstance(instanceName);
+                        // "Menu.FillArea": Menu exists, but its type may have no FillArea.
+                        MissingNestedInstance? missingNested = instance == null ? null : FindMissingNestedInstance(elementSave, value!);
 
-                        if (instance == null)
+                        if (instance == null || missingNested != null)
                         {
                             // Only reclassifies a variable that already errored: a stale source with a valid parent stays silent.
                             if (elementSave.GetInstance(variable.SourceObject) == null)
@@ -1174,7 +1176,9 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                             {
                                 ElementName = elementSave.Name,
                                 Code = "GUM0034",
-                                Message = $"{variable.SourceObject} has a parent set to {instanceName} which does not exist in the state {state.Name}",
+                                Message = missingNested == null
+                                    ? $"{variable.SourceObject} has a parent set to {instanceName} which does not exist in the state {state.Name}"
+                                    : $"{variable.SourceObject} has a parent set to {value}, but {missingNested.Describe()}, in the state {state.Name}",
                                 Details = new MissingParentDetails
                                 {
                                     InstanceName = variable.SourceObject!,
@@ -1189,6 +1193,49 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         }
 
         return errors;
+    }
+
+    /// <summary>A step of a dotted instance path whose type has no child instance of the next name.</summary>
+    private sealed class MissingNestedInstance
+    {
+        public string OwnerPath { get; }
+        public string OwnerType { get; }
+        public string MissingName { get; }
+
+        public MissingNestedInstance(string ownerPath, string ownerType, string missingName)
+        {
+            OwnerPath = ownerPath;
+            OwnerType = ownerType;
+            MissingName = missingName;
+        }
+
+        public string Describe(string noun = "instance") => $"{OwnerPath}'s type ({OwnerType}) has no {noun} {MissingName}";
+    }
+
+    /// <summary>
+    /// Walks "A.B.C" from <paramref name="element"/> through each instance's type (bases included) and returns the first
+    /// step whose type has no such child instance. Null when every step resolves, the first instance is missing (callers
+    /// report that themselves), or a type is missing (reported as a missing base type).
+    /// </summary>
+    private static MissingNestedInstance? FindMissingNestedInstance(ElementSave element, string instancePath)
+    {
+        string[] parts = instancePath.Split('.');
+        InstanceSave? instance = FindInstanceInInheritance(element, parts[0]);
+        for (int i = 1; i < parts.Length && instance != null; i++)
+        {
+            ElementSave? instanceType = ObjectFinder.Self.GetElementSave(instance);
+            if (instanceType == null)
+            {
+                return null;
+            }
+            InstanceSave? child = FindInstanceInInheritance(instanceType, parts[i]);
+            if (child == null)
+            {
+                return new MissingNestedInstance(string.Join(".", parts, 0, i), instanceType.Name, parts[i]);
+            }
+            instance = child;
+        }
+        return null;
     }
 
     #endregion

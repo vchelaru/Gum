@@ -31,14 +31,33 @@ public partial class HeadlessErrorChecker
             foreach (VariableSave variable in state.Variables)
             {
                 string? instanceName = variable.SourceObject;
-                if (ReportsLeftoverInstanceVariables
-                    && !string.IsNullOrEmpty(instanceName)
-                    && FindInstanceInInheritance(element, instanceName!) == null
-                    && reported.Add(instanceName!))
+                if (!ReportsLeftoverInstanceVariables || string.IsNullOrEmpty(instanceName))
+                {
+                    continue;
+                }
+
+                string? missingText = null;
+                string reportKey = instanceName!;
+                if (FindInstanceInInheritance(element, instanceName!) == null)
+                {
+                    missingText = $"{element.Name} has no instance named {instanceName}";
+                }
+                else
+                {
+                    // "Bar.FillArea.Visible" sets a value on a child of Bar's type, which that type may not have (#8765).
+                    string instancePath = variable.Name.Substring(0, variable.Name.LastIndexOf('.'));
+                    MissingNestedInstance? missingNested = instancePath.Contains('.') ? FindMissingNestedInstance(element, instancePath) : null;
+                    if (missingNested != null)
+                    {
+                        missingText = missingNested.Describe("instance named");
+                        reportKey = missingNested.OwnerPath + "." + missingNested.MissingName;
+                    }
+                }
+
+                if (missingText != null && reported.Add(reportKey))
                 {
                     errors.Add(Error(element, "GUM0027",
-                        $"{element.Name} sets {variable.Name} in state {state.Name}, but {element.Name} has no instance named {instanceName}. " +
-                        "The value is ignored.",
+                        $"{element.Name} sets {variable.Name} in state {state.Name}, but {missingText}. The value is ignored.",
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = variable.Type },
                         ErrorSeverity.Warning));
                 }
