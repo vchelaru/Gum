@@ -235,6 +235,62 @@ public class TabNavigationAcrossContainersTests : BaseTestClass
         last.IsFocused.ShouldBeTrue();
     }
 
+    private static List<Button> AddButtonsToRoot(int count)
+    {
+        List<Button> buttons = new();
+        for (int i = 0; i < count; i++)
+        {
+            Button button = new();
+            button.AddToRoot();
+            buttons.Add(button);
+        }
+        return buttons;
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void HandleTab_ShouldWrapToFirst_WhenTabbingDownFromLastRootLevelControl(int count)
+    {
+        List<Button> buttons = AddButtonsToRoot(count);
+        buttons[^1].IsFocused = true;
+
+        buttons[^1].HandleTab(TabDirection.Down, loop: true);
+
+        Focused(buttons).ShouldBeSameAs(buttons[0]);
+        buttons.Count(b => b.IsFocused).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void HandleTab_ShouldWrapToLast_WhenTabbingUpFromFirstRootLevelControl(int count)
+    {
+        List<Button> buttons = AddButtonsToRoot(count);
+        buttons[0].IsFocused = true;
+
+        buttons[0].HandleTab(TabDirection.Up, loop: true);
+
+        Focused(buttons).ShouldBeSameAs(buttons[^1]);
+        buttons.Count(b => b.IsFocused).ShouldBe(1);
+    }
+
+    [Fact]
+    public void HandleTab_ShouldWrapBothWays_WhenEmptyStackPanelPrecedesRootLevelControls()
+    {
+        new StackPanel().AddToRoot();
+        List<Button> buttons = AddButtonsToRoot(4);
+
+        buttons[0].IsFocused = true;
+        buttons[0].HandleTab(TabDirection.Up, loop: true);
+        Focused(buttons).ShouldBeSameAs(buttons[^1]);
+
+        buttons[^1].HandleTab(TabDirection.Down, loop: true);
+        Focused(buttons).ShouldBeSameAs(buttons[0]);
+    }
+
     [Fact]
     public void HandleTab_ShouldLeaveExactlyOneControlFocused_AfterEveryStep_OnPlainScreen()
     {
