@@ -54,7 +54,8 @@ public abstract class GumServiceSkiaInteractiveBase : GumServiceSkiaBase
         FormsUtilities.Update(totalSeconds, Root);
     }
 
-    private readonly List<GraphicalUiElement> _singleRootList = new();
+    // The reused list every single-root Update overload on this service and its hosts forwards through.
+    internal List<GraphicalUiElement> SingleRootScratch { get; } = new();
 
     /// <summary>
     /// The per-frame tick for a single root other than <see cref="GumServiceSkiaBase.Root"/>, such as a
@@ -63,12 +64,9 @@ public abstract class GumServiceSkiaInteractiveBase : GumServiceSkiaBase
     /// </summary>
     /// <param name="totalSeconds">Total elapsed time in seconds since startup.</param>
     /// <param name="root">The root to animate and pump Forms input for.</param>
-    public void Update(double totalSeconds, GraphicalUiElement root)
-    {
-        _singleRootList.Clear();
-        _singleRootList.Add(root);
-        Update(totalSeconds, _singleRootList);
-    }
+    public void Update(double totalSeconds, GraphicalUiElement root) =>
+        SingleRootUpdate.Run(SingleRootScratch, root, (service: this, totalSeconds),
+            static (state, roots) => state.service.Update(state.totalSeconds, roots));
 
     /// <summary>
     /// The per-frame tick for an explicit set of roots, for layered or popup UI that is not a child of

@@ -37,7 +37,6 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
 {
     private XnaGameWindow? _window;
     private XnaGame? _game;
-    private readonly List<GraphicalUiElement> _gameTimeRoots = new();
     private XnaGraphicsDevice? _graphicsDevice;
     private SkiaTargetHolder<IKniSkiaTarget>? _targetHolder;
     private bool _managesTarget;
@@ -229,12 +228,14 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     /// <param name="gameTime">The GameTime obtained from the Game class in the Update call.</param>
     public void Update(XnaGameTime gameTime)
     {
-        _gameTimeRoots.Clear();
         if (Root != null)
         {
-            _gameTimeRoots.Add(Root);
+            Update(gameTime, Root);
         }
-        Update(gameTime, _gameTimeRoots);
+        else
+        {
+            Update(gameTime, Array.Empty<GraphicalUiElement>());
+        }
     }
 
     /// <summary>
@@ -258,12 +259,9 @@ public partial class GumService : GumServiceSkiaInteractiveBase, IGumService, Ba
     /// </summary>
     /// <param name="gameTime">The GameTime obtained from the Game class in the Update call.</param>
     /// <param name="root">The root to animate and pump Forms input for.</param>
-    public void Update(XnaGameTime gameTime, GraphicalUiElement root)
-    {
-        _gameTimeRoots.Clear();
-        _gameTimeRoots.Add(root);
-        Update(gameTime, _gameTimeRoots);
-    }
+    public void Update(XnaGameTime gameTime, GraphicalUiElement root) =>
+        SingleRootUpdate.Run(SingleRootScratch, root, (service: this, gameTime),
+            static (state, roots) => state.service.Update(state.gameTime, roots));
 
     /// <summary>
     /// Performs every-frame updates for <paramref name="roots"/> instead of <see cref="GumServiceSkiaBase.Root"/>.

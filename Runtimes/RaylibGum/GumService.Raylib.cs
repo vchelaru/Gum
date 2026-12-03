@@ -211,13 +211,9 @@ public partial class GumService
         Update(gameTime, this.Root);
     }
 
-    public void Update(GameTime totalGameTime, GraphicalUiElement root)
-    {
-        roots.Clear();
-        roots.Add(root);
-
-        Update(totalGameTime, roots);
-    }
+    public void Update(GameTime totalGameTime, GraphicalUiElement root) =>
+        SingleRootUpdate.Run(_singleRootScratch, root, (service: this, totalGameTime),
+            static (state, roots) => state.service.Update(state.totalGameTime, roots));
 
     public void Update(GameTime gameTime, IEnumerable<GraphicalUiElement> roots)
     {
