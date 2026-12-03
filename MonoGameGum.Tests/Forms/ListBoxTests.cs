@@ -23,24 +23,11 @@ public class ListBoxTests : BaseTestClass
     #region ClipMode
 
     [Fact]
-    public void ClipMode_ShouldDefaultToScissor_OnListAndClipContainer()
+    public void ClipMode_ShouldDefaultToScissor_OnClipContainer()
     {
         ListBox listBox = new();
 
-        listBox.ClipMode.ShouldBe(ClipMode.Scissor);
-        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Scissor);
-    }
-
-    [Fact]
-    public void ClipMode_ShouldApplyToClipContainer_WhenSetAndWhenVisualChanges()
-    {
-        ListBox listBox = new();
-
-        listBox.ClipMode = ClipMode.Bounds;
-        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Bounds);
-
-        listBox.Visual = new global::Gum.Forms.DefaultVisuals.V3.ListBoxVisual(tryCreateFormsObject: false);
-        listBox.ClipContainer.ClipMode.ShouldBe(ClipMode.Bounds);
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode.ShouldBe(ClipMode.Scissor);
     }
 
     [Theory]
@@ -56,7 +43,7 @@ public class ListBoxTests : BaseTestClass
         {
             listBox.Items!.Add("Item " + i);
         }
-        listBox.ClipMode = mode;
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = mode;
         listBox.Visual.Height = 100;
         listBox.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
         listBox.Visual.UpdateLayout();

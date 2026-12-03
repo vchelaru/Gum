@@ -1778,6 +1778,9 @@ public class CodeGenerator
             // The project's "Blend" type name binds to the unrelated Gum.Blend in generated code.
             case "Blend":
                 return "global::Gum.RenderingLibrary.Blend?";
+            // Generated files have no using for the RenderingLibrary namespace.
+            case "ClipMode":
+                return "global::RenderingLibrary.ClipMode";
             // The project stores an int; the runtime property is a float.
             case "FontSize":
                 return "float";
@@ -5674,6 +5677,8 @@ public class CodeGenerator
         ["IgnoredByParentLayout"] = 8,
         // #8587: older TextRuntime lacks LetterSpacing.
         ["LetterSpacing"] = 10,
+        // #8797: older GraphicalUiElement lacks ClipMode.
+        ["ClipMode"] = 10,
     };
 
     // #8263: Blend.Subtract exists only from runtime syntax version 8 on. Older runtimes get a comment
@@ -6143,7 +6148,7 @@ public class CodeGenerator
     private static bool IsSettableInteractiveGueMember(string name) =>
         typeof(global::Gum.Wireframe.InteractiveGue).GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)?.CanWrite == true;
 
-    private static readonly HashSet<string> ContainerRuntimeOnlyMembers = new HashSet<string> { "Alpha", "Blend", "IsRenderTarget" };
+    private static readonly HashSet<string> ContainerRuntimeOnlyMembers = new HashSet<string> { "Alpha", "Blend", "ClipMode", "IsRenderTarget" };
 
     private string? GetVisualCast(VariableSave variable, ElementSave container, CodeGenerationContext context)
     {
@@ -6532,6 +6537,7 @@ public class CodeGenerator
 
         if (
             rootVariableName == "ClipsChildren" ||
+            rootVariableName == "ClipMode" ||
             rootVariableName == "ExposeChildrenEvents" ||
             rootVariableName == "RaiseChildrenEventsOutsideOfBounds" ||
             rootVariableName == "FlipHorizontal" ||

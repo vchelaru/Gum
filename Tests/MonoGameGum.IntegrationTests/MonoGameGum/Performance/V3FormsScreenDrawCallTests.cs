@@ -83,7 +83,7 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         global::Gum.GumService.Default.Root.UpdateLayout();
 
         (int scissorDrawCalls, int scissorBegins) = MeasureSteadyFrame();
-        listBox.ClipMode = ClipMode.Bounds;
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = ClipMode.Bounds;
         (int boundsDrawCalls, int boundsBegins) = MeasureSteadyFrame();
         screen.RemoveFromRoot();
 

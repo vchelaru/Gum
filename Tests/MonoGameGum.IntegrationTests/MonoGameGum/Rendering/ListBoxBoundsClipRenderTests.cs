@@ -210,7 +210,7 @@ public class ListBoxBoundsClipRenderTests : BaseTestClass
             listBox.Visual.Height = 150;
             listBox.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
             listBox.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
-            listBox.ClipMode = l == 0 ? ClipMode.Scissor : ClipMode.Bounds;
+            ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = l == 0 ? ClipMode.Scissor : ClipMode.Bounds;
             listBox.Visual.AddToRoot();
             lists[l] = listBox;
         }
@@ -288,7 +288,7 @@ public class ListBoxBoundsClipRenderTests : BaseTestClass
 
     private static Color[] Render(MinimalGame game, ListBox listBox, ClipMode mode, string fileName, bool useGumBatch = false)
     {
-        listBox.ClipMode = mode;
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = mode;
         GraphicsDevice device = game.Game.GraphicsDevice;
         using RenderTarget2D target = new(device, Width, Height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
         device.SetRenderTarget(target);

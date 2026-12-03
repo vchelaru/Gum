@@ -16,12 +16,13 @@ Layout and visual state still run for off-screen content, so an item that scroll
 
 ## Bounds Clip Mode
 
-A clipping container whose `ClipMode` is `ClipMode.Bounds` draws only the children that fit fully inside it and hides the rest instead of cutting them at its edge. Gum does not restart the batch when it enters or leaves such a container. Content that must show partially at the edge, such as text in a `TextBox`, needs the default, `ClipMode.Scissor`.
+A clipping `ContainerRuntime` whose `ClipMode` is `ClipMode.Bounds` draws only the children that fit fully inside it and hides the rest instead of cutting them at its edge. Gum does not restart the batch when it enters or leaves such a container. Content that must show partially at the edge, such as text in a `TextBox`, needs the default, `ClipMode.Scissor`.
 
 ```csharp
 // Initialize
-listBox.ClipMode = RenderingLibrary.ClipMode.Bounds; // a ListBox applies it to its clip container
-container.ClipMode = RenderingLibrary.ClipMode.Bounds; // any GraphicalUiElement with ClipsChildren
+ContainerRuntime container = new();
+container.ClipsChildren = true;
+container.ClipMode = RenderingLibrary.ClipMode.Bounds;
 ```
 
 {% hint style="info" %}

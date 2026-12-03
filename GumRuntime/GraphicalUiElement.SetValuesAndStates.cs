@@ -1227,6 +1227,11 @@ public partial class GraphicalUiElement
                     this.ClipsChildren = (bool)value!;
                     toReturn = true;
                     break;
+                case "ClipMode":
+                case "Clip Mode":
+                    this.ClipModeCore = ToEnum<global::RenderingLibrary.ClipMode>(value);
+                    toReturn = true;
+                    break;
 #if !FRB && (NET6_0_OR_GREATER || NETSTANDARD2_1)
                 case "ExposeChildrenEvents":
                     {
@@ -1871,6 +1876,7 @@ public partial class GraphicalUiElement
         this.ChildrenLayout = rvf.GetValue<ChildrenLayout>("ChildrenLayout");
         this.WrapsChildren = rvf.GetValue<bool>("WrapsChildren");
         this.ClipsChildren = rvf.GetValue<bool>("ClipsChildren");
+        this.ClipModeCore = rvf.GetValue<global::RenderingLibrary.ClipMode>("ClipMode");
 
         if (this.ElementSave != null)
         {

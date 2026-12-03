@@ -371,6 +371,10 @@ public class StandardElementsManager
 
 
             AddClipsChildren(stateSave);
+            // #8797: Container only; older runtimes lack ContainerRuntime.ClipMode.
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Category = "Children", Type = "ClipMode", Value = global::RenderingLibrary.ClipMode.Scissor, Name = "ClipMode",
+                MinimumGumxVersion = (int)GumProjectSave.GumxVersions.PolygonFillExpansion,
+                DetailText = "Bounds hides children that cross the edges instead of cutting them." });
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = true, Name = "Visible", Category = "States and Visibility" });
 

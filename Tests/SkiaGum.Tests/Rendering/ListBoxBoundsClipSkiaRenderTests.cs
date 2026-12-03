@@ -121,7 +121,7 @@ public class ListBoxBoundsClipSkiaRenderTests : BaseTestClass
 
     private static byte[] Render(SkiaSceneHost host, ListBox listBox, ClipMode mode, string fileName)
     {
-        listBox.ClipMode = mode;
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = mode;
         host.Clear();
         host.Draw();
         byte[] pixels = host.CaptureBytes();

@@ -215,27 +215,6 @@ public class ListBox : ItemsControl, IInputReceiver
         }
     }
 
-    ClipMode clipMode;
-    /// <summary>
-    /// How the list clips its items, applied to its clip container (the visual's ClipContainerInstance).
-    /// <see cref="ClipMode.Scissor"/> (the default) cuts items at the list's edges, so an item scrolled
-    /// halfway out shows its visible half. <see cref="ClipMode.Bounds"/> draws only items that are fully
-    /// inside the list and nothing partially, which leaves an empty band where a cut item would be but
-    /// lets the list draw in the same batch as the rest of the screen.
-    /// </summary>
-    public ClipMode ClipMode
-    {
-        get => clipMode;
-        set
-        {
-            clipMode = value;
-            if (clipContainer != null)
-            {
-                clipContainer.ClipMode = value;
-            }
-        }
-    }
-
     bool canListItemsLoseFocus = true;
     /// <summary>
     /// Whether pressing the B button (back/cancel) should result in individual items losing focus and
@@ -713,11 +692,6 @@ public class ListBox : ItemsControl, IInputReceiver
 
         // do base first, so InnerPanel can get assigned by the base
         base.ReactToVisualChanged();
-
-        if (clipContainer != null)
-        {
-            clipContainer.ClipMode = clipMode;
-        }
 
         if (_layoutResumedVisual != null)
         {

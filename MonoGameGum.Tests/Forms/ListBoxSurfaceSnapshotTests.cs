@@ -155,7 +155,6 @@ public class ListBoxSurfaceSnapshotTests
         property Gum.Forms.Controls.DragDropReorderMode DragDropReorderMode[] get:public set:public
         property Gum.Forms.Controls.SelectionMode SelectionMode[] get:public set:public
         property Gum.Wireframe.IInputReceiver NextInTabSequence[] get:public set:public
-        property RenderingLibrary.ClipMode ClipMode[] get:public set:public
         property System.Boolean CanListItemsLoseFocus[] get:public set:public
         property System.Boolean DoListItemsHaveFocus[] get:public set:public
         property System.Boolean LoseListItemFocusOnPrimaryInput[] get:public set:public

@@ -47,6 +47,7 @@
     * [Anchor](gum-tool/gum-elements/general-properties/anchor.md)
     * [Base Type (Inheritance)](gum-tool/gum-elements/general-properties/base-type-inheritance.md)
     * [Blend](gum-tool/gum-elements/general-properties/blend.md)
+    * [Clip Mode](gum-tool/gum-elements/general-properties/clip-mode.md)
     * [Clips Children](gum-tool/gum-elements/general-properties/clips-children.md)
     * [Color](gum-tool/gum-elements/general-properties/color.md)
     * [Dock](gum-tool/gum-elements/general-properties/dock.md)

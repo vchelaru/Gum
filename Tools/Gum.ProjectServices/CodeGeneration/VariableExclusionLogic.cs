@@ -28,6 +28,7 @@ namespace Gum.ProjectServices.CodeGeneration
                         case "Alpha":
                         case "Blend":
                         case "ClipsChildren":
+                        case "ClipMode":
                         case "ContainedType":
                         case "FlipHorizontal":
                         case "Guide":
