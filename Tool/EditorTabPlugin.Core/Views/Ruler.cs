@@ -53,6 +53,11 @@ public class Ruler
     Line? mGrabbedGuide;
     Text _grabbedGuideText;
 
+    // Whether the latest primary press began on this ruler (its strip or a guide). The ruler acts
+    // only on a press it owns; any other press belongs to the editor until its release, wherever
+    // the release lands.
+    bool _ownsPress;
+
     DistanceArrows DistanceArrow1;
     DistanceArrows DistanceArrow2;
 
@@ -392,8 +397,11 @@ public class Ruler
 
         //guideSpaceY; ;
 
+        bool isPressHeld = mCursor.PrimaryDown || mCursor.PrimaryClick;
+        bool isPressHeldByOther = isPressHeld && !mCursor.PrimaryPush && !_ownsPress;
+
         Line? guideOver = null;
-        if (mGrabbedGuide == null && isCursorInWindow)
+        if (mGrabbedGuide == null && isCursorInWindow && !isPressHeldByOther)
         {
             foreach (Line line in mGuides)
             {
@@ -417,6 +425,11 @@ public class Ruler
         {
             mGuides.Remove(guideOver);
             ShapeManager.Remove(guideOver);
+        }
+
+        if (mCursor.PrimaryPush)
+        {
+            _ownsPress = mCursor.IsInWindow && (guideOver != null || IsOverStrip(mCursor.X, mCursor.Y));
         }
 
         if (mCursor.IsInWindow && mCursor.PrimaryPush)
@@ -473,8 +486,14 @@ public class Ruler
             mGrabbedGuide = null;
         }
 
-        return guideOver != null || mGrabbedGuide != null;
+        // During a press, the ruler claims the cursor only for the press it owns, so the editor
+        // sees every frame of its own gestures, including a release over the ruler.
+        return isPressHeld ? _ownsPress : guideOver != null;
     }
+
+    private bool IsOverStrip(float x, float y) =>
+        x > mRectangle.X && x < mRectangle.X + mRectangle.Width &&
+        y > mRectangle.Y && y < mRectangle.Y + mRectangle.Height;
 
     private void UpdateDistanceArrows(Color guideLineColor, Color guideTextColor)
     {
@@ -617,10 +636,10 @@ public class Ruler
         float x = mCursor.X;
         float y = mCursor.Y;
 
-        if (mCursor.PrimaryClick)
+        // A guide needs both the press and the release on the strip.
+        if (mCursor.PrimaryClick && _ownsPress)
         {
-            if (x > mRectangle.X && x < mRectangle.X + mRectangle.Width &&
-                y > mRectangle.Y && y < mRectangle.Y + mRectangle.Height)
+            if (IsOverStrip(x, y))
             {
                 AddGuide(x, y, GuideLineColor);
                 toReturn = true;

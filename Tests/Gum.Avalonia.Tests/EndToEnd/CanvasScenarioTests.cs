@@ -643,6 +643,65 @@ public class CanvasScenarioTests
         });
     }
 
+    [Fact]
+    [Trait("Feature", "CANV-003")]
+    [Trait("Feature", "CANV-027")]
+    public void MarqueeReleasedOverARuler_SelectsWhatItCovers_AndAddsNoGuide()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave first = canvas.AddInstance(button, "First", "Rectangle", x: 200, y: 60, width: 40, height: 40);
+            InstanceSave second = canvas.AddInstance(button, "Second", "Rectangle", x: 260, y: 60, width: 40, height: 40);
+            canvas.AddInstance(button, "Far", "Rectangle", x: 400, y: 400, width: 40, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            List<float> topGuidesBefore = canvas.TopRuler.GuideValues.ToList();
+            List<float> leftGuidesBefore = canvas.LeftRuler.GuideValues.ToList();
+
+            // The press is in the editor; the release lands on the top ruler.
+            canvas.Drag(canvas.WindowPointOf(320, 140), canvas.WindowPointOf(180, 0).WithY(canvas.CanvasTopInWindow + 4));
+
+            canvas.Project.SelectedState.SelectedInstances.ShouldBe(new[] { first, second }, ignoreOrder: true, canvas.Describe());
+            canvas.TopRuler.GuideValues.Except(topGuidesBefore).ShouldBeEmpty();
+            canvas.LeftRuler.GuideValues.Except(leftGuidesBefore).ShouldBeEmpty();
+
+            // The reverse: a press on the ruler belongs to the ruler, so dragging it into the
+            // editor neither starts a marquee nor adds a guide.
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Drag(canvas.WindowPointOf(180, 0).WithY(canvas.CanvasTopInWindow + 4), canvas.WindowPointOf(320, 140));
+            canvas.Project.SelectedState.SelectedInstances.ShouldBeEmpty(canvas.Describe());
+            canvas.TopRuler.GuideValues.Except(topGuidesBefore).ShouldBeEmpty();
+
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
+    [Trait("Feature", "CANV-005")]
+    [Trait("Feature", "CANV-027")]
+    public void MoveReleasedOverARuler_SavesTheMove_AndAddsNoGuide()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave box = canvas.AddInstance(button, "Box", "Rectangle", x: 100, y: 60, width: 60, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Click(canvas.WindowPointOf(130, 80));
+            canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());
+            List<float> topGuidesBefore = canvas.TopRuler.GuideValues.ToList();
+            List<float> leftGuidesBefore = canvas.LeftRuler.GuideValues.ToList();
+
+            Point grab = canvas.WindowPointOf(130, 80);
+            canvas.Drag(grab, grab.WithY(canvas.CanvasTopInWindow + 4));
+
+            ((float)canvas.SavedValue(button, "Box.Y")!).ShouldBeLessThan(60f, canvas.Describe());
+            canvas.TopRuler.GuideValues.Except(topGuidesBefore).ShouldBeEmpty();
+            canvas.LeftRuler.GuideValues.Except(leftGuidesBefore).ShouldBeEmpty();
+
+            canvas.AssertOracles();
+        });
+    }
+
     #endregion
 
     #region Drops
