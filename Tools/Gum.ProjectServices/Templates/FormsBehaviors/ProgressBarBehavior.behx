@@ -15,7 +15,7 @@
   <FormsProperty Type="double" Name="Value">
     <Value xsi:type="xsd:double">0</Value>
   </FormsProperty>
-  <ToolOnlyVariableReference>IndicatorInstance.Width = Maximum &gt; Minimum ? (Value - Minimum) / (Maximum - Minimum) * 100 : 0</ToolOnlyVariableReference>
+  <ToolOnlyVariableReference>IndicatorInstance.Width = Maximum &gt; Minimum ? (Clamp(Value, Minimum, Maximum) - Minimum) / (Maximum - Minimum) * 100 : 0</ToolOnlyVariableReference>
   <RequiredInstances>
     <InstanceSave Name="TrackInstance" BaseType="Container">
       <Behaviors />
