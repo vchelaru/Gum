@@ -32,7 +32,7 @@ public static class CheckReferencesCommand
     {
         var projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         var jsonOption = new Option<bool>(
             "--json",

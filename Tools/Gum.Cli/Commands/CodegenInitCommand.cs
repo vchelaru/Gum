@@ -8,7 +8,7 @@ namespace Gum.Cli.Commands;
 
 /// <summary>
 /// Defines the <c>gumcli codegen-init</c> command which auto-configures code generation settings
-/// for a Gum project by locating the nearest .csproj above the .gumx file.
+/// for a Gum project by locating the nearest .csproj above the project file.
 /// </summary>
 public static class CodegenInitCommand
 {
@@ -19,7 +19,7 @@ public static class CodegenInitCommand
     {
         var projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         var forceOption = new Option<bool>(
             "--force",
@@ -27,10 +27,10 @@ public static class CodegenInitCommand
 
         var csprojOption = new Option<string?>(
             "--csproj",
-            "Explicit path to the game .csproj file, recorded in the settings so detection reads it. When omitted, the nearest .csproj above the .gumx file is used.");
+            "Explicit path to the game .csproj file, recorded in the settings so detection reads it. When omitted, the nearest .csproj above the project file is used.");
 
         var command = new Command("codegen-init",
-            "Auto-configure code generation settings by locating the nearest .csproj above the .gumx file.")
+            "Auto-configure code generation settings by locating the nearest .csproj above the project file.")
         {
             projectArgument,
             forceOption,

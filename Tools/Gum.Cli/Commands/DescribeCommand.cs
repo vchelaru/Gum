@@ -26,7 +26,7 @@ public static class DescribeCommand
     {
         Argument<string> projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx or .gumj project file.");
+            ProjectArgument.Description);
 
         Argument<string?> elementArgument = new Argument<string?>(
             "element",

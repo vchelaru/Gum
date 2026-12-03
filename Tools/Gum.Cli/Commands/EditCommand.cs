@@ -30,7 +30,7 @@ public static class EditCommand
         // Both are optional only so that --schema can run without them; Execute requires them otherwise.
         Argument<string?> projectArgument = new Argument<string?>(
             "project",
-            "Path to the .gumx or .gumj project file.")
+            ProjectArgument.Description)
         {
             Arity = ArgumentArity.ZeroOrOne
         };

@@ -28,7 +28,7 @@ public static class ResaveCommand
     {
         Argument<string> projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx or .gumj project file.");
+            ProjectArgument.Description);
 
         Option<bool> rawOption = new Option<bool>(
             "--raw",

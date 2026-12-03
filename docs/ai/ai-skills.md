@@ -20,6 +20,6 @@ The three AI pieces reinforce each other:
 
 * **Skills** give your assistant durable context that loads automatically and shapes _what_ it writes.
 * The [MCP Documentation Server](mcp-server.md) lets it look up authoritative, current details on demand.
-* [GumCli](gumcli-for-agents.md) lets it generate code, validate the project, and verify the result.
+* [GumCli](gumcli-for-agents.md) lets it edit the project, generate code, validate the project, and verify the result.
 
 Using all three together gives an assistant the best chance of producing correct Gum UI on the first try.

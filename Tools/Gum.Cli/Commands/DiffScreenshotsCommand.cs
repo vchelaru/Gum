@@ -30,7 +30,7 @@ public static class DiffScreenshotsCommand
     {
         Argument<string> projectArgument = new Argument<string>(
             "project",
-            "Path to the .gumx project file.");
+            ProjectArgument.Description);
 
         Option<string> outputOption = new Option<string>(
             "--output",
