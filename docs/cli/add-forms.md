@@ -12,7 +12,7 @@ The command merges in the Forms components, standard elements, behaviors, fonts,
 
 - `<project.gumj>`: Path to the `.gumj` or `.gumx` project file
 - `--behaviors-only`: Add only the Forms behaviors the project is missing. Components, standard elements, fonts, and `UISpriteSheet.png` are left alone.
-- `--overwrite-behaviors`: Replace each Forms behavior the project already has with this release's version, when the two differ. Use it to update behaviors that an older Gum added. Any edits you made to those behavior files are lost. Behaviors that are not part of Forms are never touched.
+- `--overwrite-behaviors`: Replace each Forms behavior the project already has with this release's version, when the two differ. Use it to update behaviors that an older Gum added. Any edits you made to those behavior files are lost. Behaviors that are not part of Forms are never touched, and a behavior linked to a shared file outside the project is skipped and listed in the output.
 
 {% hint style="info" %}
 `--behaviors-only` and `--overwrite-behaviors` are available in January 2027, or now if building Gum from source.

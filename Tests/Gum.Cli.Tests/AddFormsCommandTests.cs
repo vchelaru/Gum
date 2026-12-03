@@ -106,6 +106,48 @@ public class AddFormsCommandTests : BaseTestClass
     }
 
     [Fact]
+    public void AddForms_WithOverwriteBehaviorsOnThemeProject_ShouldReplaceNothingOnRepeatRun()
+    {
+        string filePath = Path.Combine(TempDirectory, "MyProject.gumx");
+        CliTestHelper.Run("new", filePath, "--theme", "Meadow");
+        CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors").ExitCode.ShouldBe(0);
+        string projectBefore = File.ReadAllText(filePath);
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.ShouldContain("Replaced 0 behavior(s)");
+        File.ReadAllText(filePath).ShouldBe(projectBefore);
+    }
+
+    [Fact]
+    public void AddForms_WithOverwriteBehaviors_ShouldSkipLinkedBehaviorsAndListThem()
+    {
+        string projectDirectory = Path.Combine(TempDirectory, "Project");
+        string filePath = Path.Combine(projectDirectory, "MyProject.gumx");
+        CliTestHelper.Run("new", filePath, "--template", "forms");
+        string sharedPath = Path.Combine(TempDirectory, "Shared", "ToggleBehavior.behx");
+        Directory.CreateDirectory(Path.GetDirectoryName(sharedPath)!);
+        File.WriteAllText(sharedPath,
+            File.ReadAllText(Path.Combine(projectDirectory, "Behaviors", "ToggleBehavior.behx"))
+                .Replace("Controls/ToggleButton", "Controls/TreeViewToggle"));
+        string sharedBefore = File.ReadAllText(sharedPath);
+        GumProjectSave project = new ProjectLoader().Load(filePath).Project!;
+        project.BehaviorReferences.First(r => r.Name == "ToggleBehavior").SourcePath = "../Shared/ToggleBehavior.behx";
+        project.BehaviorReferences.First(r => r.Name == "SliderBehavior").SourcePath = "../Nope/SliderBehavior.behx";
+        project.Save(filePath, saveElements: false);
+
+        CliTestHelper result = CliTestHelper.Run("add-forms", filePath, "--behaviors-only", "--overwrite-behaviors");
+
+        result.ExitCode.ShouldBe(0);
+        result.StandardOutput.ShouldContain("Skipped 2 linked behavior(s)");
+        result.StandardOutput.ShouldContain("  SliderBehavior");
+        result.StandardOutput.ShouldContain("  ToggleBehavior");
+        File.ReadAllText(sharedPath).ShouldBe(sharedBefore);
+        Directory.Exists(Path.Combine(TempDirectory, "Nope")).ShouldBeFalse();
+    }
+
+    [Fact]
     public void AddForms_WhenProjectDoesNotExist_ShouldReturnExitCode2()
     {
         string filePath = Path.Combine(TempDirectory, "DoesNotExist.gumx");

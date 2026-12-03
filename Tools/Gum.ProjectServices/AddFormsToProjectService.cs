@@ -83,7 +83,8 @@ public class AddFormsToProjectService : IAddFormsToProjectService
             // Computed before the missing behaviors are added, so a behavior added in this run is
             // never also counted as replaced.
             List<string> replacedBehaviors = options.OverwriteBehaviors
-                ? ReplaceDifferingBehaviors(template, target, targetDirectory, tempDirectory, isJsonFormat, useCompact)
+                ? ReplaceDifferingBehaviors(template, target, targetDirectory, tempDirectory, isJsonFormat, useCompact,
+                    result.SkippedLinkedBehaviors)
                 : new List<string>();
 
             List<BehaviorSave> addedBehaviors = AddMissingBehaviors(template, target);
@@ -195,11 +196,14 @@ public class AddFormsToProjectService : IAddFormsToProjectService
     }
 
     // Both behaviors are serialized the same way before comparing, so a file that differs only in
-    // formatting (the template's embedded copy versus a re-saved one) is not replaced. The project's
-    // own file is overwritten in place, keeping its reference (and any DefaultImplementationOverride).
+    // formatting (the template's embedded copy versus a re-saved one) is not replaced. The existing
+    // file is read raw: the loaded BehaviorSave already carries the reference's
+    // DefaultImplementationOverride, which would make every overridden behavior look different.
+    // The project's own file is overwritten in place, keeping its reference (and any override).
+    // A reference with a SourcePath points at a file shared outside the project, so it is skipped.
     private static List<string> ReplaceDifferingBehaviors(
         GumProjectSave template, GumProjectSave target, string targetDirectory, string tempDirectory,
-        bool isJsonFormat, bool useCompact)
+        bool isJsonFormat, bool useCompact, List<string> skippedLinked)
     {
         var replaced = new List<string>();
         string extension = isJsonFormat ? BehaviorReference.JsonExtension : BehaviorReference.Extension;
@@ -214,18 +218,25 @@ public class AddFormsToProjectService : IAddFormsToProjectService
                 continue;
             }
 
-            BehaviorSave? existing = target.Behaviors.FirstOrDefault(b => b.Name == templateBehavior.Name);
+            if (!string.IsNullOrEmpty(reference.SourcePath))
+            {
+                skippedLinked.Add(templateBehavior.Name);
+                continue;
+            }
+
+            string existingPath = Path.Combine(targetDirectory, reference.GetRelativeFilePath(isJsonFormat));
             byte[] templateBytes = templateBehavior.SaveAndGetBytes(
                 Path.Combine(compareDirectory, "template." + extension), useCompact);
-            bool isSame = existing != null && !existing.IsSourceFileMissing &&
-                existing.SaveAndGetBytes(Path.Combine(compareDirectory, "existing." + extension), useCompact)
+            bool isSame = File.Exists(existingPath) &&
+                BehaviorReference.DeserializeBehavior(existingPath, target.Version)
+                    .SaveAndGetBytes(Path.Combine(compareDirectory, "existing." + extension), useCompact)
                     .AsSpan().SequenceEqual(templateBytes);
             if (isSame)
             {
                 continue;
             }
 
-            templateBehavior.Save(Path.Combine(targetDirectory, reference.GetRelativeFilePath(isJsonFormat)), useCompact);
+            templateBehavior.Save(existingPath, useCompact);
             replaced.Add(templateBehavior.Name);
         }
 

@@ -28,7 +28,7 @@ public static class AddFormsCommand
 
         var overwriteBehaviorsOption = new Option<bool>(
             "--overwrite-behaviors",
-            "Replace each Forms behavior the project already has with this release's version when they differ. Edits made to those behavior files are lost.");
+            "Replace each Forms behavior the project already has with this release's version when they differ. Edits made to those behavior files are lost. Behaviors linked to a shared file (SourcePath) are skipped.");
 
         var command = new Command("add-forms", "Add Forms controls to an already-existing Gum project.")
         {
@@ -86,6 +86,15 @@ public static class AddFormsCommand
             foreach (string name in result.ReplacedBehaviors)
             {
                 Console.WriteLine($"  {name}");
+            }
+
+            if (result.SkippedLinkedBehaviors.Count > 0)
+            {
+                Console.WriteLine($"Skipped {result.SkippedLinkedBehaviors.Count} linked behavior(s) (linked file, not overwritten).");
+                foreach (string name in result.SkippedLinkedBehaviors)
+                {
+                    Console.WriteLine($"  {name}");
+                }
             }
         }
 
