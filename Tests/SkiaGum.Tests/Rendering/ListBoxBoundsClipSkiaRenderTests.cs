@@ -36,7 +36,7 @@ public class ListBoxBoundsClipSkiaRenderTests : BaseTestClass
         listBox.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
         listBox.Visual.AddToRoot();
         GumService.Default.Root.UpdateLayout();
-        float itemHeight = listBox.ListBoxItems[0].Visual.GetAbsoluteHeight();
+        float itemHeight = listBox.ListBoxItems[0].Visual.AbsoluteHeight;
         listBox.VerticalScrollBarValue = itemHeight * 1.5;
         GumService.Default.Root.UpdateLayout();
 

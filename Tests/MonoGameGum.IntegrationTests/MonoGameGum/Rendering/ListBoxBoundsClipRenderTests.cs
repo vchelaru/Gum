@@ -43,7 +43,7 @@ public class ListBoxBoundsClipRenderTests : BaseTestClass
         try
         {
             global::Gum.GumService.Default.Root.UpdateLayout();
-            float itemHeight = listBox.ListBoxItems[0].Visual.GetAbsoluteHeight();
+            float itemHeight = listBox.ListBoxItems[0].Visual.AbsoluteHeight;
             listBox.VerticalScrollBarValue = itemHeight * 1.5;
             global::Gum.GumService.Default.Root.UpdateLayout();
 
