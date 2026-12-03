@@ -33,7 +33,11 @@ public static class BehaviorToolOnlyReferencesApplier
     private static readonly BehaviorAncestorFinder AncestorFinder = new BehaviorAncestorFinder();
 
     /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
-    public static int Apply(ElementSave element, StateSave stateSave)
+    public static int Apply(ElementSave element, StateSave stateSave) =>
+        ApplyTo(element, stateSave, includeElement: true, includeInstance: _ => true, written: null);
+
+    private static int ApplyTo(ElementSave element, StateSave stateSave, bool includeElement, Func<InstanceSave, bool> includeInstance,
+        ISet<string>? written)
     {
         // Tool-only references exist solely to drive the element's resting design-time
         // wireframe preview from FormsProperty values, and that resting preview is the
@@ -50,21 +54,78 @@ public static class BehaviorToolOnlyReferencesApplier
         }
 
         int passes = 0;
-        if (element is ComponentSave component)
+        if (includeElement && element is ComponentSave component)
         {
-            ApplyBehaviorsOf(component, instance: null, stateSave);
+            ApplyBehaviorsOf(component, instance: null, stateSave, written);
             passes++;
         }
 
         foreach (InstanceSave instance in element.Instances)
         {
-            if (ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
+            if (includeInstance(instance) && ObjectFinder.Self.GetElementSave(instance) is ComponentSave instanceComponent)
             {
-                ApplyBehaviorsOf(instanceComponent, instance, stateSave);
+                ApplyBehaviorsOf(instanceComponent, instance, stateSave, written);
                 passes++;
             }
         }
         return passes;
+    }
+
+    /// <summary>
+    /// <see cref="Apply"/> for the instances an edit can change the lines of: the instances <paramref name="changedNames"/>
+    /// name (<c>Instance.Member</c>) and the instances inside them, whose <c>FindAncestor</c> lines read them. Every
+    /// other instance keeps its saved values as they are, even one whose lines would now derive something else (#8753).
+    /// A change to the element's own variable can reach any instance, so it applies the whole element. Every name
+    /// the lines write or remove is added to <paramref name="changedNames"/>.
+    /// </summary>
+    /// <returns>How many components' behavior lines were evaluated, so a caller can count its work.</returns>
+    public static int ApplyAffectedBy(ElementSave element, StateSave stateSave, ISet<string> changedNames)
+    {
+        HashSet<string> touched = new HashSet<string>();
+        bool elementChanged = false;
+        foreach (string name in changedNames)
+        {
+            string? instanceName = VariableSave.GetSourceObject(name);
+            if (string.IsNullOrEmpty(instanceName))
+            {
+                elementChanged = true;
+                break;
+            }
+            // A variable inside an instance (Row1.Button.IsEnabled) belongs to the instance it starts with.
+            touched.Add(instanceName.Split('.')[0]);
+        }
+
+        if (!elementChanged && touched.Count == 0)
+        {
+            return 0;
+        }
+
+        return ApplyTo(element, stateSave, includeElement: elementChanged,
+            includeInstance: instance => elementChanged || IsOrIsInside(instance.Name, touched, stateSave),
+            written: changedNames);
+    }
+
+    /// <summary>
+    /// <see cref="Apply"/> for <paramref name="instance"/> only, such as one just added, which no edit has named yet.
+    /// </summary>
+    public static void ApplyToInstance(ElementSave element, InstanceSave instance, StateSave stateSave) =>
+        ApplyTo(element, stateSave, includeElement: false, includeInstance: item => item == instance, written: null);
+
+    private static bool IsOrIsInside(string instanceName, ISet<string> touched, StateSave stateSave)
+    {
+        HashSet<string> visited = new HashSet<string>();
+        string? current = instanceName;
+        while (!string.IsNullOrEmpty(current) && visited.Add(current))
+        {
+            if (touched.Contains(current))
+            {
+                return true;
+            }
+            // A slot path (TabControl1.TabStripInstance) is inside the instance it starts with.
+            string? parent = stateSave.GetValueRecursive($"{current}.Parent") as string;
+            current = parent == null ? null : parent.Split('.')[0];
+        }
+        return false;
     }
 
     /// <summary>
@@ -88,7 +149,7 @@ public static class BehaviorToolOnlyReferencesApplier
         {
             return 0;
         }
-        ApplyBehaviorsOf(component, instance, stateSave);
+        ApplyBehaviorsOf(component, instance, stateSave, written: null);
         return 1;
     }
 
@@ -449,7 +510,8 @@ public static class BehaviorToolOnlyReferencesApplier
     public static ISet<string> GetDrivenVariableNames(ComponentSave component) =>
         new HashSet<string>(GetReferenceLines(component).Select(line => line.Left));
 
-    private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave)
+    /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
+    private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written)
     {
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
 
@@ -493,6 +555,7 @@ public static class BehaviorToolOnlyReferencesApplier
                     if (stale != null)
                     {
                         stateSave.Variables.Remove(stale);
+                        written?.Add(line.EffectiveLeft);
                     }
                 }
                 else if (stale != null && !Equals(stale.Value, line.Value))
@@ -501,10 +564,15 @@ public static class BehaviorToolOnlyReferencesApplier
                     // apart from it), written while the driver was off its default; once the driver is back
                     // the baseline is the resting value, which the instances without an override read.
                     stale.Value = line.Value;
+                    written?.Add(line.EffectiveLeft);
                 }
                 continue;
             }
 
+            if (written != null && !ElementSaveExtensions.ValueEquality(stateSave.Variables.FirstOrDefault(v => v.Name == line.EffectiveLeft)?.Value, line.Value))
+            {
+                written.Add(line.EffectiveLeft);
+            }
             stateSave.SetValue(line.EffectiveLeft, line.Value, instance);
             writtenThisPass.Add(line.EffectiveLeft);
         }

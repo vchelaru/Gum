@@ -472,6 +472,11 @@ public partial class ProjectEditService : IProjectEditService
         InstanceSave instance = new InstanceSave { Name = name, BaseType = type, ParentContainer = element };
         _instanceCreation.AddInstance(element, instance, GetOptionalString(operation, "parent"), desiredIndex: null);
         _inheritanceSync.AddInstance(element, instance);
+        // A later edit derives only the instances it names, so the new one derives its lines from its parent now (#8753).
+        if (element.DefaultState is { } defaultState)
+        {
+            BehaviorToolOnlyReferencesApplier.ApplyToInstance(element, instance, defaultState);
+        }
     }
 
     private void AddVariable(GumProjectSave project, JsonElement operation)
