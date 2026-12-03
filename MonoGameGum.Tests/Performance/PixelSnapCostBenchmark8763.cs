@@ -124,6 +124,19 @@ public class PixelSnapCostBenchmark8763 : BaseTestClass
 
         Report("(1) layout, snap unset", _ => root.UpdateLayout());
 
+        // Reparent a 51-element panel between the root and a detached holder. Includes the layout the
+        // Parent setter runs. With root snap set to true the resolved value flips on every move.
+        ContainerRuntime holder = new();
+        holder.Width = 1001; holder.Height = 400;
+        holder.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        var moving = panels[9];
+        Report("(3) reparent 51 elems, snap unset (incl. layout)", i => moving.Parent = (i & 1) == 0 ? holder : root);
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        Report("(3) reparent 51 elems, snap unset, all layout suspended", i => moving.Parent = (i & 1) == 0 ? holder : root);
+        GraphicalUiElement.IsAllLayoutSuspended = false;
+        moving.Parent = root;
+        root.UpdateLayout();
+
         if (SetSnap != null)
         {
             SetSnap(root, false);
@@ -138,17 +151,10 @@ public class PixelSnapCostBenchmark8763 : BaseTestClass
             // Each set flips the resolved value, so it walks all elements. No layout inside.
             Report("(3) set root true/false (no layout)", i => SetSnap(root, (i & 1) == 0));
             SetSnap(root, true);
-        }
-
-        // Reparent a 51-element panel between the root and a detached holder, so the resolved value
-        // flips on every move when root=true. Includes the layout the Parent setter runs.
-        ContainerRuntime holder = new();
-        holder.Width = 1001; holder.Height = 400;
-        holder.ChildrenLayout = ChildrenLayout.TopToBottomStack;
-        var moving = panels[9];
-        Report("(3) reparent 51-element panel (incl. layout)", i => moving.Parent = (i & 1) == 0 ? holder : root);
-        if (SetSnap != null)
-        {
+            Report("(3) reparent 51 elems, root=true (incl. layout)", i => moving.Parent = (i & 1) == 0 ? holder : root);
+            GraphicalUiElement.IsAllLayoutSuspended = true;
+            Report("(3) reparent 51 elems, root=true, all layout suspended", i => moving.Parent = (i & 1) == 0 ? holder : root);
+            GraphicalUiElement.IsAllLayoutSuspended = false;
             moving.Parent = holder;
             bool offAtHolder = moving.Children[0].Children[0].EffectiveSnapLayoutToWholePixelsReflect() == false;
             moving.Parent = root;
