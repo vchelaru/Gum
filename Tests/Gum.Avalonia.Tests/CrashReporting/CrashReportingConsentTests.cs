@@ -1,7 +1,10 @@
 using Gum.Avalonia.Diagnostics.CrashReporting;
 using Gum.Menus;
 using Gum.Services.Dialogs;
+using Gum.Avalonia.Dialogs;
 using Gum.Settings;
+using Gum.SettingsWindow;
+using WpfDataUi.DataTypes;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Shouldly;
@@ -119,5 +122,31 @@ public class CrashReportingConsentTests
         item.Invoke();
         _settings.CurrentValue.SendCrashReports.ShouldBe(!answered);
         item.IsChecked.ShouldBe(!answered);
+    }
+
+    [Fact]
+    public void SettingsPage_ShowsAndChangesTheSavedChoice_AndTheHelpItemFollows()
+    {
+        _settings.CurrentValue.SendCrashReports = true;
+        MenuModel menu = new MenuModel();
+        menu.TopLevelItems.Add(new MenuItemModel("Help"));
+        CrashReportingConsent consent = Create();
+        consent.AddHelpMenuItem(menu);
+        MenuItemModel item = menu.GetItem("Help")!.Items.Single(x => x.Header == CrashReportingConsent.MenuHeader);
+        SettingsPageRegistry registry = new SettingsPageRegistry();
+
+        consent.AddSettingsPage(registry);
+
+        SettingsPage page = registry.Pages.Single(x => x.Id == CrashReportingConsent.SettingsPageId);
+        page.Section.ShouldBe(SettingsSection.Application);
+        new SettingsPageViewRegistry().HasView(page.Content.GetType()).ShouldBeTrue();
+        InstanceMember row = ((IRowsSettingsPage)page.Content).BuildCategories().SelectMany(x => x.Members).Single();
+        row.Value.ShouldBe(true);
+        row.Value = false;
+        _settings.CurrentValue.SendCrashReports.ShouldBe(false);
+        item.IsChecked.ShouldBeFalse();
+        row.Value = true;
+        _settings.CurrentValue.SendCrashReports.ShouldBe(true);
+        item.IsChecked.ShouldBeTrue();
     }
 }

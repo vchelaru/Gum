@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using CodeOutputPlugin;
+using Gum.Avalonia.Diagnostics.CrashReporting;
 using Gum.Avalonia.Dialogs.Views;
 using Gum.Avalonia.Panels;
 using Gum.Avalonia.Settings;
@@ -40,6 +41,7 @@ public class SettingsPageViewRegistry
         Register<FontsViewModel>(() => new FontsSettingsPageView());
         Register<HotkeyViewModel>(() => new HotkeyView());
         Register<CodeGenerationSettingsViewModel>(() => new CodeGenerationSettingsPageView());
+        Register<CrashReportingRows>(() => new SettingsRowsPageView());
     }
 
     /// <summary>The view-model types with a registered page view.</summary>
