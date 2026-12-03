@@ -18,7 +18,7 @@ public class SentryCrashReporterTests
     public void EveryCall_IsForwardedToTheInnerReporter()
     {
         _inner.SetupGet(x => x.DirectoryPath).Returns("logs");
-        _inner.Setup(x => x.ReportRecoverable(_exception, "ui")).Returns("r.txt");
+        _inner.Setup(x => x.ReportRecoverable(_exception, "ui", AutomaticReport.NotSent)).Returns("r.txt");
         _inner.Setup(x => x.LogRecoverable(_exception, "dbus")).Returns("l.txt");
         _inner.Setup(x => x.ReportFatal(_exception, "domain")).Returns("f.txt");
         SentryCrashReporter reporter = Create();
@@ -49,6 +49,23 @@ public class SentryCrashReporterTests
         _sender.Verify(x => x.Send(_exception, "domain", true), Times.Once);
     }
 
+    [Theory]
+    [InlineData(false, false, AutomaticReport.NotSent)]
+    [InlineData(true, false, AutomaticReport.Sent)]
+    [InlineData(true, true, AutomaticReport.Failed)]
+    public void ReportRecoverable_TellsTheInnerReporterWhatHappenedToTheReport(bool isSendingAllowed, bool sendThrows, AutomaticReport expected)
+    {
+        _isSendingAllowed = isSendingAllowed;
+        if (sendThrows)
+        {
+            _sender.Setup(x => x.Send(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<bool>())).Throws<HttpRequestException>();
+        }
+
+        Create().ReportRecoverable(_exception, "ui");
+
+        _inner.Verify(x => x.ReportRecoverable(_exception, "ui", expected), Times.Once);
+    }
+
     [Fact]
     public void LogRecoverable_IsNeverSent()
     {
@@ -63,7 +80,7 @@ public class SentryCrashReporterTests
     public void FailuresInTheInnerReporterOrTheSender_AreSwallowed()
     {
         _isSendingAllowed = true;
-        _inner.Setup(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>())).Throws<IOException>();
+        _inner.Setup(x => x.ReportRecoverable(It.IsAny<Exception>(), It.IsAny<string>(), It.IsAny<AutomaticReport>())).Throws<IOException>();
         _inner.Setup(x => x.ReportFatal(It.IsAny<Exception>(), It.IsAny<string>())).Throws<IOException>();
         _inner.Setup(x => x.LogRecoverable(It.IsAny<Exception>(), It.IsAny<string>())).Throws<IOException>();
         _inner.Setup(x => x.PromptForPreviousCrash()).Throws<IOException>();

@@ -19,6 +19,12 @@ public interface ICrashReporter
     string? ReportRecoverable(Exception exception, string source);
 
     /// <summary>
+    /// <see cref="ReportRecoverable(Exception, string)"/> for a caller that already tried to send an
+    /// automatic report; the message tells the user what happened to it.
+    /// </summary>
+    string? ReportRecoverable(Exception exception, string source, AutomaticReport automaticReport);
+
+    /// <summary>
     /// Logs an exception Gum survived without telling the user, for faults outside Gum's control
     /// that don't affect it. Returns the log's path, or null when none was written. Never throws.
     /// </summary>

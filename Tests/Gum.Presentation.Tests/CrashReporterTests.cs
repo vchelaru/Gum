@@ -42,6 +42,35 @@ public class CrashReporterTests : IDisposable
     }
 
     [Fact]
+    public void ReportRecoverable_NoAutomaticReport_SaysSo_AndAsksForAGitHubIssue()
+    {
+        new CrashReporter(_directory, "1.0", _notifications.Add).ReportRecoverable(new InvalidOperationException("x"), "UI thread");
+
+        _notifications.Single().ShouldContain("No report was sent to the Gum developers automatically.");
+        _notifications.Single().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
+    [Fact]
+    public void ReportRecoverable_AutomaticReportSent_SaysSo_WithoutAskingForAGitHubIssue()
+    {
+        new CrashReporter(_directory, "1.0", _notifications.Add)
+            .ReportRecoverable(new InvalidOperationException("x"), "UI thread", AutomaticReport.Sent);
+
+        _notifications.Single().ShouldContain("A report was sent to the Gum developers automatically.");
+        _notifications.Single().ShouldNotContain("github.com");
+    }
+
+    [Fact]
+    public void ReportRecoverable_AutomaticReportFailed_SaysSo_AndAsksForAGitHubIssue()
+    {
+        new CrashReporter(_directory, "1.0", _notifications.Add)
+            .ReportRecoverable(new InvalidOperationException("x"), "UI thread", AutomaticReport.Failed);
+
+        _notifications.Single().ShouldContain("The automatic report to the Gum developers could not be sent.");
+        _notifications.Single().ShouldContain("github.com/vchelaru/Gum/issues");
+    }
+
+    [Fact]
     public void LogRecoverable_WritesLog_WithoutTellingTheUser()
     {
         CrashReporter reporter = new CrashReporter(_directory, "1.0", _notifications.Add);
