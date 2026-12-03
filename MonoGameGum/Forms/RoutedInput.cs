@@ -9,7 +9,7 @@ namespace Gum.Forms;
 /// <see cref="IInputReceiver.ParentInputReceiver"/> chain. Set <see cref="RoutedEventArgs.Handled"/> to
 /// keep the push from reaching the parents. The same instance is reused, so do not keep a reference to it.
 /// </summary>
-public class GamepadButtonRoutedEventArgs : RoutedEventArgs
+internal class GamepadButtonRoutedEventArgs : RoutedEventArgs
 {
     /// <summary>The button pushed this frame.</summary>
     public GamepadButton Button { get; internal set; }
@@ -24,7 +24,7 @@ public class GamepadButtonRoutedEventArgs : RoutedEventArgs
 /// sets Handled. A TabControl uses this for its next and previous tab buttons, so a control inside a page
 /// that uses the same button implements this interface and handles the push to keep it.
 /// </summary>
-public interface IGamepadButtonReceiver
+internal interface IGamepadButtonReceiver
 {
     /// <summary>Called once for each button pushed this frame. Set Handled when the push was used.</summary>
     void OnGamepadButtonPushed(GamepadButtonRoutedEventArgs args);
@@ -35,7 +35,7 @@ public interface IGamepadButtonReceiver
 /// has focus. It is asked once per frame, the focused control first and then each parent input receiver,
 /// until one sets Handled. A TabControl uses this for Ctrl+Tab and Ctrl+Shift+Tab.
 /// </summary>
-public interface IKeyboardShortcutReceiver
+internal interface IKeyboardShortcutReceiver
 {
     /// <summary>
     /// Called once per frame. Check the shortcuts this control uses (for example through

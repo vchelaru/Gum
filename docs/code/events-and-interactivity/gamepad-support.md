@@ -194,31 +194,6 @@ Each left or right press changes `Value` by the amount set in `SmallChange`. You
 
 When a `TabControl` has focus, left and right on the D-pad switch tabs, and down or A moves focus into the selected page. Up from the top control of the page moves focus back to the tabs. LB and RB switch tabs while focus is anywhere inside the TabControl. See [Keyboard and Gamepad](../controls/tabcontrol.md#keyboard-and-gamepad) on the TabControl page for the settings that change this.
 
-## Buttons Shared With a Parent Control
-
-A control reacts to some buttons while focus is inside it, such as LB and RB on a `TabControl`. Gum offers each button pushed this frame to the focused control first, then to each control that contains it, until one sets `Handled`. A control that uses one of those buttons itself implements `IGamepadButtonReceiver` and sets `Handled` to keep the button:
-
-{% hint style="info" %}
-Available in January 2027, or now if building Gum from source.
-{% endhint %}
-
-```csharp
-public class ZoomButton : Button, Gum.Forms.IGamepadButtonReceiver
-{
-    public void OnGamepadButtonPushed(Gum.Forms.GamepadButtonRoutedEventArgs args)
-    {
-        if (args.Button == Gum.Input.GamepadButton.RightShoulder)
-        {
-            Text = "Zoomed in";
-            // A TabControl around this button does not switch tabs.
-            args.Handled = true;
-        }
-    }
-}
-```
-
-`IKeyboardShortcutReceiver` works the same way for keyboard shortcuts such as Ctrl+Tab.
-
 ## Custom Input Sources (Steam Input)
 
 Steam Input shows controllers to your game as Xbox controllers by default, so the code above works with Steam Input without changes.

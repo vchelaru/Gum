@@ -159,8 +159,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
 
     /// <summary>
     /// The gamepad button that selects the next tab while this control or any control in its pages has
-    /// focus. RightShoulder (RB) by default; null turns it off. A focused control that uses the same button
-    /// keeps it by implementing <see cref="IGamepadButtonReceiver"/> and handling the push.
+    /// focus. RightShoulder (RB) by default; null turns it off.
     /// </summary>
     public GamepadButton? NextTabGamepadButton { get; set; } = GamepadButton.RightShoulder;
 

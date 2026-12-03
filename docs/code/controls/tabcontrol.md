@@ -116,8 +116,6 @@ tabControl.WrapsSelection = true;
 tabControl.IsTabStripFocusable = false;
 ```
 
-A control in a page that uses LB or RB itself keeps them by implementing `IGamepadButtonReceiver` and setting `Handled`. See [Buttons Shared With a Parent Control](../events-and-interactivity/gamepad-support.md#buttons-shared-with-a-parent-control).
-
 ## Styling
 
 TabControl, TabItem, and TabPage are styled by your theme, and the themes that ship with Gum style all three. To build tabs and pages in the Gum tool, see [TabControl](../../gum-tool/forms-controls/tabcontrol.md).
