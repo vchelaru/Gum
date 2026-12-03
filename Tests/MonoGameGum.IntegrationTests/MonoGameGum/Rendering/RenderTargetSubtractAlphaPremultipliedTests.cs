@@ -38,8 +38,11 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
             XnaColor[] pixels = Render(new XnaColor((byte)128, (byte)128, (byte)128, (byte)128));
 
             XnaColor hole = pixels[(50 * CaptureSize) + 50];
+            XnaColor corner = pixels[(5 * CaptureSize) + 5];
+            string diag = $"DIAG8846 hole={hole} corner={corner} | {_diag}";
+            TestContext.Current.TestOutputHelper?.WriteLine(diag);
             const int tolerance = 6;
-            System.Math.Abs(hole.R - 100).ShouldBeLessThanOrEqualTo(tolerance);
+            System.Math.Abs(hole.R - 100).ShouldBeLessThanOrEqualTo(tolerance, diag);
             System.Math.Abs(hole.G - 15).ShouldBeLessThanOrEqualTo(tolerance);
             System.Math.Abs(hole.B - 15).ShouldBeLessThanOrEqualTo(tolerance);
             System.Math.Abs(hole.A - 128).ShouldBeLessThanOrEqualTo(tolerance);
@@ -53,11 +56,13 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
     private static XnaColor[] Render(XnaColor premultipliedMaskColor)
     {
         using MinimalGame game = new();
+        _diag = "beforeFrame: " + DescribeState(game.GraphicsDevice, SystemManagers.Default?.Renderer);
         game.RunOneFrame();
 
         GraphicsDevice gd = game.GraphicsDevice;
         SystemManagers managers = SystemManagers.Default;
         Renderer renderer = managers.Renderer;
+        _diag += " || afterFrame: " + DescribeState(gd, renderer);
 
         ContainerRuntime root = new();
         root.Width = CaptureSize;
@@ -96,9 +101,44 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
         // premultiplied blit. The baked target is what the blend under test writes.
         RenderTarget2D baked = renderer.TryGetBakedRenderTargetFor(renderTarget)!;
         baked.GetData(pixels);
+        _diag += " || afterDraw: " + DescribeState(gd, renderer) + $" baked={baked.Width}x{baked.Height} fmt={baked.Format} usage={baked.RenderTargetUsage}";
 
         root.RemoveFromManagers();
         return pixels;
+    }
+
+    // TEMP #8846 diagnostics.
+    private static string _diag = "";
+
+    private static string DescribeState(GraphicsDevice gd, Renderer? renderer)
+    {
+        System.Text.StringBuilder sb = new();
+        sb.Append($"dev scissor={gd.ScissorRectangle} rsScissor={gd.RasterizerState?.ScissorTestEnable} cull={gd.RasterizerState?.CullMode} blend={gd.BlendState?.Name}/{gd.BlendState?.ColorSourceBlend}/{gd.BlendState?.ColorDestinationBlend} vp={gd.Viewport.Bounds} rts={gd.GetRenderTargets().Length} samp0={gd.SamplerStates[0]?.Name}/{gd.SamplerStates[0]?.Filter} tex0={gd.Textures[0]?.GetType().Name};");
+        sb.Append($" normalBlend={Renderer.NormalBlendState} cullOff={CameraScissorExtensions.CullOffscreenWhenClipped} hier={Renderer.RenderUsingHierarchy};");
+        if (renderer != null)
+        {
+            System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            foreach (string name in new[] { "_immediateBoundsClip", "_bakedContainer", "_isBakingRenderTarget" })
+            {
+                sb.Append($" {name}={typeof(Renderer).GetField(name, f)?.GetValue(renderer) ?? "null"}");
+            }
+            object? stack = typeof(Renderer).GetField("_clipScopeStack", f)?.GetValue(renderer);
+            sb.Append($" clipStack={(stack as System.Collections.ICollection)?.Count}");
+            object? rsv = typeof(Renderer).GetField("mRenderStateVariables", f)?.GetValue(renderer);
+            if (rsv != null)
+            {
+                foreach (System.Reflection.PropertyInfo p in rsv.GetType().GetProperties())
+                {
+                    sb.Append($" rsv.{p.Name}={p.GetValue(rsv)}");
+                }
+                foreach (System.Reflection.FieldInfo fi in rsv.GetType().GetFields())
+                {
+                    sb.Append($" rsv.{fi.Name}={fi.GetValue(rsv)}");
+                }
+            }
+            sb.Append($" cam={renderer.Camera.X},{renderer.Camera.Y},z{renderer.Camera.Zoom} layers={renderer.Layers.Count}");
+        }
+        return sb.ToString();
     }
 
     private sealed class MinimalGame : SharedGameLease
