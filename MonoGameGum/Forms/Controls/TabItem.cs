@@ -108,6 +108,9 @@ public class TabItem : FrameworkElement, ISelectableRow
     /// </summary>
     internal object? DataObject { get; set; }
 
+    /// <summary>The TabControl this tab is in, or null.</summary>
+    internal TabControl? Owner { get; set; }
+
     bool ISelectableRow.IsSelected
     {
         get => IsSelected;
@@ -158,7 +161,7 @@ public class TabItem : FrameworkElement, ISelectableRow
     {
         if (IsEnabled)
         {
-            IsSelected = true;
+            IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
         }
         Pushed?.Invoke(this, EventArgs.Empty);
     }

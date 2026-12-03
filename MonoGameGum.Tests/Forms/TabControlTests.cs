@@ -948,6 +948,55 @@ public class TabControlTests : BaseTestClass
     }
 
     [Fact]
+    public void SelectedTabPush_ShouldDeselect_WhenSelectedTabTogglesOff()
+    {
+        TabControl tabControl = CreateWithTitles("A", "B");
+        tabControl.SelectedTabTogglesOff = true;
+        tabControl.SelectedIndex = 1;
+        List<SelectionChangedEventArgs> raised = new List<SelectionChangedEventArgs>();
+        tabControl.SelectionChanged += (_, args) => raised.Add(args);
+
+        tabControl.TabItems[1].Visual.TryCallPush();
+
+        tabControl.SelectedIndex.ShouldBe(-1);
+        raised.Count.ShouldBe(1);
+        raised[0].RemovedItems.Cast<object>().ShouldBe(new[] { tabControl.Items![1] });
+
+        tabControl.TabItems[0].Visual.TryCallPush();
+
+        tabControl.SelectedIndex.ShouldBe(0);
+    }
+
+    [Fact]
+    public void SelectedTabPush_ShouldKeepSelection_ByDefault()
+    {
+        TabControl tabControl = CreateWithTitles("A", "B");
+        tabControl.SelectedIndex = 1;
+
+        tabControl.TabItems[1].Visual.TryCallPush();
+
+        tabControl.SelectedIndex.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(true, -1)]
+    [InlineData(false, 1)]
+    public void EnterKey_ShouldDeselect_OnlyWhenSelectedTabTogglesOff(bool togglesOff, int expectedIndex)
+    {
+        TabControl tabControl = CreateWithTitles("A", "B");
+        tabControl.SelectedTabTogglesOff = togglesOff;
+        tabControl.SelectedIndex = 1;
+        Mock<IInputReceiverKeyboardMonoGame> keyboard = new Mock<IInputReceiverKeyboardMonoGame>();
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeyPushed(Gum.Forms.Input.Keys.Enter)).Returns(true);
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeysTyped).Returns(new List<Gum.Forms.Input.Keys>());
+        FrameworkElement.KeyboardsForUiControl.Add(keyboard.Object);
+
+        tabControl.OnFocusUpdate();
+
+        tabControl.SelectedIndex.ShouldBe(expectedIndex);
+    }
+
+    [Fact]
     public void LeftKey_ShouldStayOnFirstTab()
     {
         TabControl tabControl = CreateWithTitles("A", "B");
@@ -999,6 +1048,32 @@ public class TabControlTests : BaseTestClass
         tabControl.OnFocusUpdate();
 
         tabControl.SelectedIndex.ShouldBe(1);
+    }
+
+    [Fact]
+    public void GamepadA_ShouldDeselect_WhenSelectedTabTogglesOff()
+    {
+        TabControl tabControl = CreateWithTitles("A", "B");
+        tabControl.SelectedTabTogglesOff = true;
+        tabControl.SelectedIndex = 1;
+        tabControl.IsFocused = true;
+
+        GamePad gamepad = new();
+        GamePadState pressedState = new GamePadState(
+            new GamePadThumbSticks(new Microsoft.Xna.Framework.Vector2(0, 0), new Microsoft.Xna.Framework.Vector2(0, 0)),
+            new GamePadTriggers(0, 0),
+            new GamePadButtons(Buttons.A),
+            new GamePadDPad());
+
+        InteractiveGue.CurrentGameTime = 0;
+        gamepad.Activity(new GamePadState(), 0);
+        FrameworkElement.GamePadsForUiControl.Add(gamepad);
+
+        InteractiveGue.CurrentGameTime = 1;
+        gamepad.Activity(pressedState, 1);
+        tabControl.OnFocusUpdate();
+
+        tabControl.SelectedIndex.ShouldBe(-1);
     }
 #endif
 
