@@ -47,6 +47,26 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
     }
 
     [Fact]
+    public void FillVariables_ReachFillSlot_ThroughSetProperty()
+    {
+        // #8605: a loaded .gumx sets the fill as IsFilled plus one variable per channel.
+        PolygonRuntime sut = new();
+        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent!;
+
+        sut.SetProperty("FillRed", 10);
+        sut.SetProperty("FillGreen", 20);
+        sut.SetProperty("FillBlue", 30);
+        sut.SetProperty("FillAlpha", 40);
+        sut.SetProperty("IsFilled", true);
+
+        fill.Color.ShouldBe(new Color(10, 20, 30, 40));
+        sut.FillRed.ShouldBe(10);
+        sut.FillGreen.ShouldBe(20);
+        sut.FillBlue.ShouldBe(30);
+        sut.FillAlpha.ShouldBe(40);
+    }
+
+    [Fact]
     public void Points_ReachFillAndOutline_ThroughSettersAndSetProperty()
     {
         PolygonRuntime sut = new();

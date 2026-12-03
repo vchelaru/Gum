@@ -312,6 +312,16 @@ public partial class CustomSetPropertyOnRenderable
                         case "Alpha1" or "Red1" or "Green1" or "Blue1": return false;
                     }
                     break;
+                // #8605: the Polygon standard's fill channels (SkiaShapeRuntime members).
+                case PolygonRuntime polygon:
+                    switch (propertyName)
+                    {
+                        case nameof(PolygonRuntime.FillRed): polygon.FillRed = System.Convert.ToInt32(value); return true;
+                        case nameof(PolygonRuntime.FillGreen): polygon.FillGreen = System.Convert.ToInt32(value); return true;
+                        case nameof(PolygonRuntime.FillBlue): polygon.FillBlue = System.Convert.ToInt32(value); return true;
+                        case nameof(PolygonRuntime.FillAlpha): polygon.FillAlpha = System.Convert.ToInt32(value); return true;
+                    }
+                    break;
 #endif
                 case LineRuntime line when propertyName == nameof(LineRuntime.IsRounded):
                     line.IsRounded = System.Convert.ToBoolean(value);

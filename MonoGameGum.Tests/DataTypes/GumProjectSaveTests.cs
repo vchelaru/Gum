@@ -614,7 +614,7 @@ public class GumProjectSaveTests : BaseTestClass
     }
 
     [Fact]
-    public void NativeVersion_MatchesBbCodeTextEffects()
+    public void NativeVersion_MatchesPolygonFillExpansion()
     {
         // The v5 slot is reserved for the Sprite/NineSlice ColorOperation variable (#4880). Files
         // saved at v5 use the same XML format as v4; the bump only changes the rejection ceiling and
@@ -628,7 +628,9 @@ public class GumProjectSaveTests : BaseTestClass
         ((int)GumProjectSave.GumxVersions.RaiseChildrenEventsExpansion).ShouldBe(8);
         // The v9 slot (#8310) turns on the built-in BBCode effect tags, which were literal text before.
         ((int)GumProjectSave.GumxVersions.BbCodeTextEffects).ShouldBe(9);
-        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.BbCodeTextEffects);
+        // The v10 slot (#8605) reserves the Polygon fill variables; v9 had already shipped without them.
+        ((int)GumProjectSave.GumxVersions.PolygonFillExpansion).ShouldBe(10);
+        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.PolygonFillExpansion);
     }
 
     [Fact]

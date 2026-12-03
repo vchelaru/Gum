@@ -5679,10 +5679,44 @@ public class CodeGenerator
         return null;
     }
 
+    // #8605: PolygonRuntime gained the fill channels at syntax version 10; Circle and Rectangle had them before,
+    // so this gate is keyed by the owner's standard type, not only the name.
+    private const int PolygonFillMinimumSyntaxVersion = 10;
+
+    private static readonly HashSet<string> PolygonFillVariableNames = new HashSet<string>
+    {
+        "IsFilled", "FillRed", "FillGreen", "FillBlue", "FillAlpha",
+    };
+
     private static bool GetIfVariableSupportedBySyntaxVersion(VariableSave variable, CodeGenerationContext context)
     {
-        return !MinimumSyntaxVersionByVariableRootName.TryGetValue(variable.GetRootName(), out int minimumVersion) ||
-            context.ResolvedSyntaxVersion >= minimumVersion;
+        string rootName = variable.GetRootName();
+        if (MinimumSyntaxVersionByVariableRootName.TryGetValue(rootName, out int minimumVersion) &&
+            context.ResolvedSyntaxVersion < minimumVersion)
+        {
+            return false;
+        }
+
+        if (context.ResolvedSyntaxVersion < PolygonFillMinimumSyntaxVersion &&
+            PolygonFillVariableNames.Contains(rootName) &&
+            GetRootStandardNameOfVariableOwner(variable, context) == "Polygon")
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string? GetRootStandardNameOfVariableOwner(VariableSave variable, CodeGenerationContext context)
+    {
+        string? sourceObject = variable.SourceObject;
+        if (sourceObject == null)
+        {
+            return ObjectFinder.Self.GetRootStandardElementSave(context.Element)?.Name;
+        }
+
+        InstanceSave? instance = context.Element.GetInstance(sourceObject);
+        return instance == null ? null : ObjectFinder.Self.GetRootStandardElementSave(instance)?.Name;
     }
 
     private void FillWithVariablesInState(StateSave stateSave, StringBuilder stringBuilder, int tabCount, CodeGenerationContext context)

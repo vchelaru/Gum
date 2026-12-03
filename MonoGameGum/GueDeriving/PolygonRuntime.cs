@@ -78,13 +78,15 @@ public class PolygonRuntime : InteractiveGue
     /// the contained object with this outline as its first child so the outline draws on top.
     /// </summary>
     public ContainedPolygonType OutlinePolygon => ContainedPolygon;
+#endif
 
+#if XNALIKE || RAYLIB
     bool _isFilled;
 
     /// <summary>
     /// Whether the inside is painted with <see cref="FillColor"/>, under the outline. Defaults to
     /// <c>false</c>. Drawing a fill requires the MonoGameGumShapes (Apos.Shapes) package; without it
-    /// only the outline draws.
+    /// only the outline draws on MonoGame, KNI and FNA.
     /// </summary>
     public bool IsFilled
     {
@@ -114,13 +116,52 @@ public class PolygonRuntime : InteractiveGue
         }
     }
 
+    /// <summary>Red channel of <see cref="FillColor"/>.</summary>
+    public int FillRed
+    {
+        get => _fillColor.R;
+        set => FillColor = new Color((byte)value, _fillColor.G, _fillColor.B, _fillColor.A);
+    }
+
+    /// <summary>Green channel of <see cref="FillColor"/>.</summary>
+    public int FillGreen
+    {
+        get => _fillColor.G;
+        set => FillColor = new Color(_fillColor.R, (byte)value, _fillColor.B, _fillColor.A);
+    }
+
+    /// <summary>Blue channel of <see cref="FillColor"/>.</summary>
+    public int FillBlue
+    {
+        get => _fillColor.B;
+        set => FillColor = new Color(_fillColor.R, _fillColor.G, (byte)value, _fillColor.A);
+    }
+
+    /// <summary>Alpha channel of <see cref="FillColor"/>.</summary>
+    public int FillAlpha
+    {
+        get => _fillColor.A;
+        set => FillColor = new Color(_fillColor.R, _fillColor.G, _fillColor.B, (byte)value);
+    }
+
     void PushFillColor()
     {
+#if XNALIKE
         if (_fill != null)
         {
             _fill.Color = _isFilled ? _fillColor : Color.Transparent;
         }
+#else
+        // The outline polygon draws the fill on raylib. Null before the renderable exists.
+        if (containedPolygon != null)
+        {
+            containedPolygon.FillColor = _isFilled ? _fillColor : null;
+        }
+#endif
     }
+#endif
+
+#if XNALIKE
 
     void PushPointsToFill()
     {

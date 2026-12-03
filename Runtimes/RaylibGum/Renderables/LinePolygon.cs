@@ -37,6 +37,7 @@ public enum LineJoinStyle
 public class LinePolygon : InvisibleRenderable
 {
     private List<Vector2> _points = new();
+    private readonly List<float> _fillCrossings = new();
 
     /// <summary>
     /// Legacy single-color slot used as the stroke color when <see cref="StrokeColor"/> is
@@ -128,6 +129,12 @@ public class LinePolygon : InvisibleRenderable
     public float StrokeGapLength { get; set; }
 
     public float LinePixelWidth { get; set; } = 1f;
+
+    /// <summary>
+    /// Color of the inside, drawn under the outline. <c>null</c> (the default) draws no fill. The fill
+    /// rule is even-odd, matching <see cref="IsPointInside"/> and the MonoGame and Skia fills.
+    /// </summary>
+    public Color? FillColor { get; set; }
 
     /// <summary>
     /// How vertices are filled where two adjacent thick-stroke segments meet. See
@@ -229,6 +236,16 @@ public class LinePolygon : InvisibleRenderable
         Vector2 T(Vector2 p) =>
             new Vector2(ox + p.X * cos + p.Y * sin, oy - p.X * sin + p.Y * cos);
 
+        if (FillColor is Color fillColor && fillColor.A > 0 && _points.Count >= 3)
+        {
+            Vector2[] world = new Vector2[_points.Count];
+            for (int i = 0; i < world.Length; i++)
+            {
+                world[i] = T(_points[i]);
+            }
+            DrawEvenOddFill(world, fillColor);
+        }
+
         Color strokeColor = StrokeColor ?? Color;
 
         bool perSegmentDash = StrokeDashLength > 0f && StrokeGapLength > 0f;
@@ -295,6 +312,48 @@ public class LinePolygon : InvisibleRenderable
 
     // Continuous-cursor variant for the per-segment dash path. Returns the cursor position
     // (mod pattern) for the next segment so the dash pattern carries through corners.
+    // Even-odd scanline fill: raylib fills only convex shapes, and splitting a concave or
+    // self-intersecting polygon into triangles would need a triangulator. Each pixel row is sampled at
+    // its center, and the spans between pairs of edge crossings are drawn as one-pixel-tall rectangles.
+    private void DrawEvenOddFill(Vector2[] points, Color color)
+    {
+        float minY = float.MaxValue;
+        float maxY = float.MinValue;
+        foreach (Vector2 point in points)
+        {
+            minY = MathF.Min(minY, point.Y);
+            maxY = MathF.Max(maxY, point.Y);
+        }
+
+        List<float> crossings = _fillCrossings;
+        int firstRow = (int)MathF.Floor(minY);
+        int lastRow = (int)MathF.Ceiling(maxY);
+        for (int row = firstRow; row < lastRow; row++)
+        {
+            float sampleY = row + 0.5f;
+            crossings.Clear();
+            for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+            {
+                Vector2 a = points[i];
+                Vector2 b = points[j];
+                if ((a.Y > sampleY) != (b.Y > sampleY))
+                {
+                    crossings.Add(a.X + (sampleY - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                }
+            }
+            crossings.Sort();
+            for (int i = 0; i + 1 < crossings.Count; i += 2)
+            {
+                float start = MathF.Round(crossings[i]);
+                float end = MathF.Round(crossings[i + 1]);
+                if (end > start)
+                {
+                    DrawRectangleRec(new Raylib_cs.Rectangle(start, row, end - start, 1), color);
+                }
+            }
+        }
+    }
+
     private float DrawDashedSegmentContinuous(Vector2 a, Vector2 b, float dashLen, float pattern,
         float startCursor, Color color)
     {

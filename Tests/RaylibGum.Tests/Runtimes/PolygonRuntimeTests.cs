@@ -26,6 +26,24 @@ public class PolygonRuntimeTests : BaseTestClass
     }
 
     [Fact]
+    public void ApplyState_FillVariables_SetTheFill()
+    {
+        // #8605: the tool saves the fill as IsFilled plus one variable per channel.
+        PolygonRuntime sut = new();
+        Gum.DataTypes.Variables.StateSave state = new();
+        state.Variables.Add(new Gum.DataTypes.Variables.VariableSave { Name = "IsFilled", Type = "bool", Value = true, SetsValue = true });
+        state.Variables.Add(new Gum.DataTypes.Variables.VariableSave { Name = "FillRed", Type = "int", Value = 10, SetsValue = true });
+        state.Variables.Add(new Gum.DataTypes.Variables.VariableSave { Name = "FillGreen", Type = "int", Value = 20, SetsValue = true });
+        state.Variables.Add(new Gum.DataTypes.Variables.VariableSave { Name = "FillBlue", Type = "int", Value = 30, SetsValue = true });
+        state.Variables.Add(new Gum.DataTypes.Variables.VariableSave { Name = "FillAlpha", Type = "int", Value = 40, SetsValue = true });
+
+        sut.ApplyState(state);
+
+        sut.IsFilled.ShouldBeTrue();
+        sut.FillColor.ShouldBe(new Color(10, 20, 30, 40));
+    }
+
+    [Fact]
     public void Alpha_ShouldDefaultTo255()
     {
         PolygonRuntime sut = new();

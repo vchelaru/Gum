@@ -35,6 +35,22 @@ public class PolygonRuntimeTests
     }
 
     [Fact]
+    public void Dispatch_FillVariables_RouteToRuntime()
+    {
+        // #8605: the tool saves the fill as IsFilled plus one variable per channel.
+        PolygonRuntime sut = new();
+
+        sut.SetProperty("IsFilled", true);
+        sut.SetProperty("FillRed", 10);
+        sut.SetProperty("FillGreen", 20);
+        sut.SetProperty("FillBlue", 30);
+        sut.SetProperty("FillAlpha", 40);
+
+        sut.IsFilled.ShouldBeTrue();
+        sut.FillColor.ShouldBe(new SKColor(10, 20, 30, 40));
+    }
+
+    [Fact]
     public void Dispatch_RedGreenBlue_RouteToRuntime()
     {
         PolygonRuntime sut = new();

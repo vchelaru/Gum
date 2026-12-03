@@ -423,6 +423,22 @@ public class StandardElementBackfillVersionGateTests : BaseTestClass
         defaultState.Variables.Any(v => v.Name == "IgnoredByParentLayout").ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData((int)GumProjectSave.GumxVersions.BbCodeTextEffects, false)]
+    [InlineData((int)GumProjectSave.GumxVersions.PolygonFillExpansion, true)]
+    public void Initialize_InjectsPolygonFillVariables_OnlyFromV10(int version, bool expected)
+    {
+        // #8605: runtimes before v10 lack PolygonRuntime.FillRed/FillGreen/FillBlue/FillAlpha.
+        GumProjectSave project = MakeProjectWithBareStandard("Polygon", version, "X", "Y", "Visible");
+
+        StateSave defaultState = DefaultStateAfterInitialize(project, "Polygon");
+
+        foreach (string name in new[] { "IsFilled", "FillRed", "FillGreen", "FillBlue", "FillAlpha" })
+        {
+            defaultState.Variables.Any(v => v.Name == name).ShouldBe(expected, name);
+        }
+    }
+
     // ShaderParameters (#6988) is absent from older runtimes, so a project saved before it existed
     // must not have it back-filled into its Container standard.
     [Fact]
