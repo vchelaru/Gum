@@ -86,7 +86,7 @@ public class PolygonRuntime : InteractiveGue
     /// <summary>
     /// Whether the inside is painted with <see cref="FillColor"/>, under the outline. Defaults to
     /// <c>false</c>. Drawing a fill requires the MonoGameGumShapes (Apos.Shapes) package; without it
-    /// only the outline draws. raylib does not draw the fill yet; it keeps the value.
+    /// only the outline draws on MonoGame, KNI and FNA.
     /// </summary>
     public bool IsFilled
     {
@@ -150,6 +150,12 @@ public class PolygonRuntime : InteractiveGue
         if (_fill != null)
         {
             _fill.Color = _isFilled ? _fillColor : Color.Transparent;
+        }
+#else
+        // The outline polygon draws the fill on raylib. Null before the renderable exists.
+        if (containedPolygon != null)
+        {
+            containedPolygon.FillColor = _isFilled ? _fillColor : null;
         }
 #endif
     }
