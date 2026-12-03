@@ -34,39 +34,31 @@ namespace MonoGameGumShapes;
 #endif
 
 
-// partial so the Gum.SilkNet host can supply the localization holder its shared GumService needs
-// (Runtimes/SilkNetGum/CustomSetPropertyOnRenderable.Localization.cs) without that state landing in
-// the render-only SkiaGum / SkiaGum.Wpf / SkiaGum.Maui consumers (issue #3608).
 public partial class CustomSetPropertyOnRenderable
 {
     #region Localization
 
-    // Localization holder mirroring the MonoGame/Raylib copies (Gum/Wireframe/CustomSetPropertyOnRenderable.cs
-    // and Runtimes/RaylibGum/Renderables/CustomSetPropertyOnRenderable.cs). SkiaGum's copy never grew these,
-    // so runtime localization was a no-op in SkiaGum-rendered hosts (SkiaGum / WPF / MAUI,
-    // Gum.SilkNet) until #3621. Supersedes the inert SilkNet-local holder that #3619 added to satisfy the
-    // shared GumService's compile. Nullable-oblivious to match those siblings' un-annotated static fields and
-    // to stay valid in consumers with no <Nullable> setting (SkiaGum.Wpf); the shared GumService consumes
-    // these through its own nullable-enable context with the appropriate '!' / 'string?' handling.
+    // Mirrors Gum/Wireframe/CustomSetPropertyOnRenderable.cs. Nullable-oblivious so it stays valid in
+    // consumers with no <Nullable> setting (SkiaGum.Wpf).
 #nullable disable
-    private static ILocalizationService _localizationService;
-
     /// <summary>
     /// The active localization service used by the runtime. Assigning a new instance fires
     /// <see cref="LocalizationServiceChanged"/> so consumers (e.g. <c>GumService</c>) can re-wire
     /// <see cref="ILocalizationService.CurrentLanguageChanged"/> subscriptions for language switching.
+    /// Backed by <see cref="LocalizationRuntimeState.Current"/>, the holder Forms controls and
+    /// Gum.Expressions read, so they see the same service as text assignment.
     /// </summary>
     public static ILocalizationService LocalizationService
     {
-        get => _localizationService;
+        get => LocalizationRuntimeState.Current;
         set
         {
-            if (ReferenceEquals(_localizationService, value))
+            if (ReferenceEquals(LocalizationRuntimeState.Current, value))
             {
                 return;
             }
-            ILocalizationService previous = _localizationService;
-            _localizationService = value;
+            ILocalizationService previous = LocalizationRuntimeState.Current;
+            LocalizationRuntimeState.Current = value;
             LocalizationServiceChanged?.Invoke(previous, value);
         }
     }

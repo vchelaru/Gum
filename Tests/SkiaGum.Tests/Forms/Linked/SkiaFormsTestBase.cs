@@ -103,6 +103,7 @@ public class SkiaFormsTestBase : IDisposable
         GumService.Default.ModalRoot.Children!.Clear();
         GumService.Default.PopupRoot.Children!.Clear();
         FrameworkElement.AdditionalPopupRootPairs.Clear();
+        CustomSetPropertyOnRenderable.LocalizationService = null;
 
         _fileManagerState.Restore();
         _graphicalUiElementState.Restore();
