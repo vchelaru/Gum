@@ -295,4 +295,24 @@ public class GumServiceContextLifecycleTests : BaseTestClass
     }
 
     #endregion
+
+    #region Navigation mode set on one service's roots stays on that service (#8677)
+
+    [Fact]
+    public void GamepadNavigationMode_SetOnFirstServicesRoots_ShouldNotReachSecondServicesRoots()
+    {
+        using CollisionGame game = CreateGame();
+        game.InitializeA(WriteProject("A"));
+        game.InitializeB(WriteProject("B"));
+
+        game.ServiceA.Root.GamepadNavigationMode = Gum.Forms.Controls.GamepadNavigationMode.Spatial;
+        game.ServiceA.PopupRoot.GamepadNavigationMode = Gum.Forms.Controls.GamepadNavigationMode.Spatial;
+        game.ServiceA.ModalRoot.GamepadNavigationMode = Gum.Forms.Controls.GamepadNavigationMode.Spatial;
+
+        game.ServiceB.Root.GamepadNavigationMode.ShouldBeNull();
+        game.ServiceB.PopupRoot.GamepadNavigationMode.ShouldBeNull();
+        game.ServiceB.ModalRoot.GamepadNavigationMode.ShouldBeNull();
+    }
+
+    #endregion
 }

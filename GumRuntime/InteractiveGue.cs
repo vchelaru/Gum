@@ -315,7 +315,16 @@ public partial class InteractiveGue : GraphicalUiElement
         }
     }
 
-    #region Events 
+    /// <summary>
+    /// How gamepad D-pad/stick and keyboard arrow-key input moves focus among the focusable Forms
+    /// controls under this element. Null (the default) inherits from the nearest parent that sets
+    /// it; an element with no setting above it uses <see cref="Gum.Forms.Controls.GamepadNavigationMode.TabOrder"/>.
+    /// Set it on GumService's Root, PopupRoot and ModalRoot to make spatial navigation the default
+    /// for a whole service.
+    /// </summary>
+    public Gum.Forms.Controls.GamepadNavigationMode? GamepadNavigationMode { get; set; }
+
+    #region Events
 
     /// <summary>
     /// Event raised when this is clicked by a cursor. A click occurs

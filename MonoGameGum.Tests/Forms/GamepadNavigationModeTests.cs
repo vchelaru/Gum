@@ -1,5 +1,6 @@
 using Gum.Forms.Controls;
 using Gum.Input;
+using Gum.Wireframe;
 
 using Shouldly;
 using Xunit;
@@ -451,4 +452,134 @@ public class GamepadNavigationModeTests : BaseTestClass
         right.IsFocused.ShouldBeTrue();
         above.IsFocused.ShouldBeFalse();
     }
+
+    #region Mode set on a root InteractiveGue (#8677)
+
+    public enum RootKind { Root, PopupRoot, ModalRoot }
+
+    private static InteractiveGue GetRoot(RootKind kind) => kind switch
+    {
+        RootKind.Root => Gum.GumService.Default.Root,
+        RootKind.PopupRoot => Gum.GumService.Default.PopupRoot,
+        _ => Gum.GumService.Default.ModalRoot,
+    };
+
+    [Theory]
+    [InlineData(RootKind.Root)]
+    [InlineData(RootKind.PopupRoot)]
+    [InlineData(RootKind.ModalRoot)]
+    public void HandleGamepadNavigation_RootMarkedSpatial_NestedControlNavigatesSpatially(RootKind kind)
+    {
+        InteractiveGue root = GetRoot(kind);
+        root.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+
+        // The panel sets no mode, so the root's setting must reach the buttons through it.
+        Panel panel = new Panel();
+        root.AddChild(panel.Visual);
+
+        Button origin = new Button();
+        panel.AddChild(origin);
+        origin.X = 0;
+        origin.Y = 0;
+
+        // Next in tab order but to the right: TabOrder focuses it on Down, Spatial must not.
+        Button nextInTabOrder = new Button();
+        panel.AddChild(nextInTabOrder);
+        nextInTabOrder.X = 300;
+        nextInTabOrder.Y = 0;
+
+        Button below = new Button();
+        panel.AddChild(below);
+        below.X = 0;
+        below.Y = 150;
+
+        origin.IsFocused = true;
+
+        GamePad gamepad = new GamePad();
+        gamepad.SetButtonState(GamepadButton.DPadDown, true);
+        gamepad.Activity(1);
+        FrameworkElement.GamePadsForUiControl.Add(gamepad);
+
+        try
+        {
+            origin.OnFocusUpdate();
+
+            below.IsFocused.ShouldBeTrue();
+            nextInTabOrder.IsFocused.ShouldBeFalse();
+        }
+        finally
+        {
+            root.Children.Remove(panel.Visual);
+        }
+    }
+
+    [Fact]
+    public void HandleGamepadNavigation_ContainerTabOrderUnderSpatialRoot_UsesTabOrder()
+    {
+        Gum.GumService.Default.Root.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+
+        Panel panel = new Panel();
+        panel.AddToRoot();
+        panel.GamepadNavigationMode = GamepadNavigationMode.TabOrder;
+
+        Button first = new Button();
+        panel.AddChild(first);
+        first.X = 0;
+        first.Y = 0;
+
+        // Above the origin, so a Down press can only reach it through tab order.
+        Button second = new Button();
+        panel.AddChild(second);
+        second.X = 0;
+        second.Y = -150;
+
+        first.IsFocused = true;
+
+        GamePad gamepad = new GamePad();
+        gamepad.SetButtonState(GamepadButton.DPadDown, true);
+        gamepad.Activity(1);
+        FrameworkElement.GamePadsForUiControl.Add(gamepad);
+
+        first.OnFocusUpdate();
+
+        second.IsFocused.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void GamepadNavigationMode_SetOnControl_IsStoredOnItsVisual()
+    {
+        Panel panel = new Panel();
+
+        panel.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+        panel.Visual.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.Spatial);
+
+        panel.Visual.GamepadNavigationMode = GamepadNavigationMode.TabOrder;
+        panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.TabOrder);
+    }
+
+    [Fact]
+    public void GamepadNavigationMode_SetOnControl_SurvivesAssigningNewVisual()
+    {
+        Panel panel = new Panel();
+        panel.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+
+        panel.Visual = new Gum.GueDeriving.ContainerRuntime();
+
+        panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.Spatial);
+    }
+
+    [Fact]
+    public void GamepadNavigationMode_NewVisualHasOwnMode_KeepsNewVisualsMode()
+    {
+        Panel panel = new Panel();
+        panel.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+        Gum.GueDeriving.ContainerRuntime newVisual = new();
+        newVisual.GamepadNavigationMode = GamepadNavigationMode.TabOrder;
+
+        panel.Visual = newVisual;
+
+        panel.GamepadNavigationMode.ShouldBe(GamepadNavigationMode.TabOrder);
+    }
+
+    #endregion
 }

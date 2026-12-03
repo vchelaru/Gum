@@ -175,9 +175,39 @@ skillTreePanel.AddChild(linearList);
 linearList.GamepadNavigationMode = GamepadNavigationMode.TabOrder;
 ```
 
-Keyboard Tab navigation always uses tab order, regardless of `GamepadNavigationMode`. Spatial navigation only affects gamepad DPad and left stick input.
+Keyboard Tab navigation always uses tab order, regardless of `GamepadNavigationMode`. Spatial navigation affects gamepad DPad and left stick input, and the arrow keys once they are assigned to navigation (see [Arrow Key Navigation](#arrow-key-navigation) below).
 
 Spatial navigation prefers controls within 45 degrees of the pressed direction. If none is, it moves to the nearest control that still lies on that side, so a button centered under a row of cards is reachable by pressing down from any card. It never moves to a control behind or directly beside the focused one.
+
+### Spatial Navigation for the Whole Game
+
+Console games usually want spatial navigation everywhere. `GumUI.Root`, `GumUI.PopupRoot` and `GumUI.ModalRoot` also have `GamepadNavigationMode`, so setting it on all three makes every control navigate spatially, including controls in popups and modal dialogs:
+
+```csharp
+// Initialize
+GumUI.Root.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+GumUI.PopupRoot.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+GumUI.ModalRoot.GamepadNavigationMode = GamepadNavigationMode.Spatial;
+```
+
+A container that sets `TabOrder` still opts its own controls back out.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+### Arrow Key Navigation
+
+The arrow keys do not move focus by default, because `Slider`, `ListBox` and `TextBox` use them. To move focus with the arrow keys, add them to `UpKeyCombos`, `DownKeyCombos`, `LeftKeyCombos` and `RightKeyCombos`. They then follow `GamepadNavigationMode` the same way the DPad does:
+
+```csharp
+// Initialize
+GumUI.UseKeyboardDefaults();
+FrameworkElement.UpKeyCombos.Add(new KeyCombo { PushedKey = Gum.Forms.Input.Keys.Up, IsTriggeredOnRepeat = true });
+FrameworkElement.DownKeyCombos.Add(new KeyCombo { PushedKey = Gum.Forms.Input.Keys.Down, IsTriggeredOnRepeat = true });
+FrameworkElement.LeftKeyCombos.Add(new KeyCombo { PushedKey = Gum.Forms.Input.Keys.Left, IsTriggeredOnRepeat = true });
+FrameworkElement.RightKeyCombos.Add(new KeyCombo { PushedKey = Gum.Forms.Input.Keys.Right, IsTriggeredOnRepeat = true });
+```
 
 ### Explicit Direction Overrides
 
