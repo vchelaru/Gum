@@ -1251,6 +1251,19 @@ public class ItemsControl : ScrollViewer
             Items = null;
         }
     }
+
+    /// <summary>
+    /// Applies the state to ItemsControlCategory, the category the file-based ItemsControl components define,
+    /// as well as ScrollViewerCategory, which the code-only <c>ItemsControlVisual</c> inherits. A visual without
+    /// one of the two ignores that set.
+    /// </summary>
+    public override void UpdateState()
+    {
+        base.UpdateState();
+        Visual.SetProperty(ItemsControlCategoryName + "State", GetDesiredState());
+    }
+
+    public const string ItemsControlCategoryName = "ItemsControlCategory";
     #endregion
 }
 
