@@ -33,6 +33,13 @@ public interface ICategoryVariablePropagator
     /// </summary>
     /// <returns>The variables that were added.</returns>
     IReadOnlyList<PropagatedVariable> PropagateAllVariablesInCategory(ElementSave element, StateSaveCategory category);
+
+    /// <summary>
+    /// Removes the variable or variable list named <paramref name="variableName"/> from every state in
+    /// <paramref name="category"/>: the data change behind the X on a category's variable.
+    /// </summary>
+    /// <returns>The states it was removed from.</returns>
+    IReadOnlyList<StateSave> RemoveVariableFromCategory(string variableName, StateSaveCategory category);
 }
 
 /// <inheritdoc/>
@@ -62,6 +69,28 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
             added.AddRange(PropagateVariablesInCategory(name, element, category.States));
         }
         return added;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<StateSave> RemoveVariableFromCategory(string variableName, StateSaveCategory category)
+    {
+        List<StateSave> changed = new List<StateSave>();
+        foreach (StateSave state in category.States)
+        {
+            VariableSave? variable = state.Variables.FirstOrDefault(item => item.Name == variableName);
+            VariableListSave? variableList = state.VariableLists.FirstOrDefault(item => item.Name == variableName);
+            if (variable != null)
+            {
+                state.Variables.Remove(variable);
+                changed.Add(state);
+            }
+            else if (variableList != null)
+            {
+                state.VariableLists.Remove(variableList);
+                changed.Add(state);
+            }
+        }
+        return changed;
     }
 
     /// <inheritdoc/>

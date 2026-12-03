@@ -94,24 +94,7 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
         {
             using(_undoManager.RequestLock())
             {
-                foreach (var state in stateCategory.States)
-                {
-                    var foundVariable = state.Variables.FirstOrDefault(item => item.Name == variableName);
-
-                    if (foundVariable != null)
-                    {
-                        state.Variables.Remove(foundVariable);
-                    }
-                    else
-                    {
-                        // it's probably a list:
-                        var foundVariableList = state.VariableLists.FirstOrDefault(item => item.Name == variableName);
-                        if(foundVariableList != null)
-                        {
-                            state.VariableLists.Remove(foundVariableList);
-                        }
-                    }
-                }
+                _propagator.RemoveVariableFromCategory(variableName, stateCategory);
 
                 // save everything
                 _fileCommands.TryAutoSaveCurrentElement();
