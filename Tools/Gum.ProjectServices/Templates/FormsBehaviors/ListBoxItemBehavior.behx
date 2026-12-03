@@ -6,6 +6,7 @@
   <FormsProperty Type="bool" Name="IsEnabled">
     <Value xsi:type="xsd:boolean">true</Value>
   </FormsProperty>
+  <ToolOnlyVariableReference>ListBoxItemCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
   <Category>
     <Name>ListBoxItemCategory</Name>
     <State>

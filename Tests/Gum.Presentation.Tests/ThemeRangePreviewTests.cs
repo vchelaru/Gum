@@ -136,10 +136,31 @@ public class ThemeRangePreviewTests : BaseTestClass
         actual.ShouldBe(expectedPercent);
     }
 
+    /// <summary>
+    /// Maximum not above Minimum previews an empty bar or a thumb at the start, as ProgressBar.UpdateIndicatorWidth
+    /// (ProgressBar.cs:70) and Slider.UpdateThumbPositionAccordingToValue (Slider.cs:405) do. The formula's
+    /// Maximum > Minimum guard keeps Clamp from seeing an inverted range.
+    /// </summary>
+    [Theory]
+    [InlineData("Controls/ProgressBar", "IndicatorInstance", 80, 20)]
+    [InlineData("Controls/Slider", "ThumbInstance", 80, 20)]
+    [InlineData("Controls/Slider", "ThumbInstance", 50, 50)]
+    public void Wireframe_MaximumNotAboveMinimum_PreviewsAtStart(string baseType, string drivenInstance, double minimum, double maximum)
+    {
+        (ScreenSave screen, StateSave state) = CreateScreen("FormsTemplate", baseType, minimum: minimum, maximum: maximum, value: 50);
+
+        BehaviorToolOnlyReferencesApplier.Apply(screen, state);
+        GraphicalUiElement root = StateSelectionCanvasHarness.Show(screen, state);
+
+        GraphicalUiElement driven = root.GetGraphicalUiElementByName("Range")!.GetGraphicalUiElementByName(drivenInstance)!;
+        float actual = drivenInstance == "IndicatorInstance" ? driven.Width : driven.X;
+        actual.ShouldBe(0);
+    }
+
     private static (ScreenSave, StateSave) CreateScreen(string template, string baseType, double minimum, double maximum, double value)
     {
         StandardElementsManager.Self.Initialize();
-        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(FindTemplatesDirectory(), template, "GumProject.gumx"));
+        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(TemplatesDirectory.Find(), template, "GumProject.gumx"));
         result.Success.ShouldBeTrue(result.ErrorMessage);
         GumProjectSave project = result.Project!;
         ObjectFinder.Self.GumProjectSave = project;
@@ -153,25 +174,5 @@ public class ThemeRangePreviewTests : BaseTestClass
         state.Variables.Add(new VariableSave { Type = "double", Name = "Range.Value", Value = value, SetsValue = true });
         project.Screens.Add(screen);
         return (screen, state);
-    }
-
-    private static string FindTemplatesDirectory()
-    {
-        string current = AppContext.BaseDirectory;
-        for (int i = 0; i < 12; i++)
-        {
-            string candidate = Path.Combine(current, "Tools", "Gum.ProjectServices", "Templates");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-            string? parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || parent == current)
-            {
-                break;
-            }
-            current = parent;
-        }
-        throw new InvalidOperationException("could not locate the templates directory from " + AppContext.BaseDirectory);
     }
 }

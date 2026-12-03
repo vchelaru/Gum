@@ -60,7 +60,7 @@ public class ThemeTabControlPreviewTests : BaseTestClass
     public void Wireframe_ThemeTabControl_ShowsOnlyTheSelectedPage(string template, string prefix, int? selectedIndex)
     {
         StandardElementsManager.Self.Initialize();
-        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(FindTemplatesDirectory(), template, "GumProject.gumx"));
+        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(TemplatesDirectory.Find(), template, "GumProject.gumx"));
         result.Success.ShouldBeTrue(result.ErrorMessage);
         GumProjectSave project = result.Project!;
         ObjectFinder.Self.GumProjectSave = project;
@@ -91,25 +91,5 @@ public class ThemeTabControlPreviewTests : BaseTestClass
         Enumerable.Range(0, 3).Select(i => state.GetValue($"Page{i}.TabPageCategoryState") as string).ShouldBe(expectedStates);
         Enumerable.Range(0, 3).Select(i => root.GetGraphicalUiElementByName($"Page{i}")!.Visible)
             .ShouldBe(Enumerable.Range(0, 3).Select(i => i == selected).ToArray());
-    }
-
-    private static string FindTemplatesDirectory()
-    {
-        string current = AppContext.BaseDirectory;
-        for (int i = 0; i < 12; i++)
-        {
-            string candidate = Path.Combine(current, "Tools", "Gum.ProjectServices", "Templates");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-            string? parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || parent == current)
-            {
-                break;
-            }
-            current = parent;
-        }
-        throw new InvalidOperationException("could not locate the templates directory from " + AppContext.BaseDirectory);
     }
 }

@@ -6,6 +6,7 @@
   <FormsProperty Type="bool" Name="IsEnabled">
     <Value xsi:type="xsd:boolean">true</Value>
   </FormsProperty>
+  <ToolOnlyVariableReference>MenuCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
   <RequiredInstances />
   <RequiredAnimations />
   <DefaultImplementation>Controls/Menu</DefaultImplementation>
