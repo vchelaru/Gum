@@ -75,9 +75,11 @@ public class TextDirectBlobTests
         return text;
     }
 
-    private static byte[] Render(string kind, float scale, float rotation, bool clip, int alpha, int frames)
+    private static byte[] Render(string kind, float scale, float rotation, bool clip, int alpha, int frames,
+        bool forceRichTextKitFirstFrame = false)
     {
         Text text = CreateText(kind);
+        text.ForceRichTextKitFirstFrame = forceRichTextKitFirstFrame;
         text.Rotation = rotation;
         text.Alpha = alpha;
         if (clip)
@@ -115,6 +117,35 @@ public class TextDirectBlobTests
 
         richTextKit.Any(b => b != 0).ShouldBeTrue();
         blobs.ShouldBe(richTextKit);
+    }
+
+    [Fact]
+    public void Render_FirstFrameWithRotatedCustomLetters_MatchesPaintingThroughRichTextKit()
+    {
+        Text.Customizations["Spin8740"] = (index, block) => new LetterCustomization { RotationDegrees = 30, ScaleX = 1.5f };
+        byte[] Draw(bool force)
+        {
+            Text text = CreateText("Plain");
+            text.RawText = "Hel[Custom=Spin8740]lo w[/Custom]orld";
+            text.ForceRichTextKitFirstFrame = force;
+            using SKSurface surface = SKSurface.Create(new SKImageInfo(400, 120));
+            text.Render(new SystemManagers { Canvas = surface.Canvas });
+            return Snapshot(surface);
+        }
+
+        Draw(force: false).ShouldBe(Draw(force: true));
+    }
+
+    // The first frame of a block draws with the reused font and blob builder and keeps no blobs (#8740).
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Render_FirstFrame_MatchesPaintingThroughRichTextKit(string kind, float scale, float rotation, bool clip, int alpha)
+    {
+        byte[] richTextKit = Render(kind, scale, rotation, clip, alpha, frames: 1, forceRichTextKitFirstFrame: true);
+        byte[] firstFrame = Render(kind, scale, rotation, clip, alpha, frames: 1);
+
+        richTextKit.Any(b => b != 0).ShouldBeTrue();
+        firstFrame.ShouldBe(richTextKit);
     }
 
     [Theory]

@@ -2147,6 +2147,13 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <summary>Test hook: the last block was drawn from its cached blobs, not through RichTextKit.</summary>
     internal bool IsDrawingDirectBlobs => _blobCache.IsDrawingBlobs;
 
+    /// <summary>Test hook: paint a block's first frame through RichTextKit instead of the reused font and blob builder.</summary>
+    internal bool ForceRichTextKitFirstFrame
+    {
+        get => _blobCache.ForceRichTextKitFirstFrame;
+        set => _blobCache.ForceRichTextKitFirstFrame = value;
+    }
+
     private bool IsCachedBlock(TextBlock block) =>
         ReferenceEquals(_blobCache.Block, block);
 
@@ -2393,11 +2400,23 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             }
         }
 
+        /// <summary>Test hook: paint a block's first frame through RichTextKit, to compare against <see cref="TryPaintTransient"/>.</summary>
+        public bool ForceRichTextKitFirstFrame { get; set; }
+
         public void Paint(SKCanvas canvas, TextBlock block, TextPaintOptions? options)
         {
-            if (_isFirstFrame || !ReferenceEquals(Block, block))
+            if (!ReferenceEquals(Block, block))
             {
                 PaintTextBlock(canvas, block, options);
+                return;
+            }
+            if (_isFirstFrame)
+            {
+                // Text that changes every frame is only painted on its first frame, so its blobs are not kept.
+                if (ForceRichTextKitFirstFrame || !TryPaintTransient(canvas, block, options))
+                {
+                    PaintTextBlock(canvas, block, options);
+                }
                 return;
             }
 
@@ -2666,6 +2685,36 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             return false;
         }
 
+        // Set while TryPaintTransient draws a block's first frame: each run's blob is drawn here and disposed, not kept.
+        private SKCanvas? _transientCanvas;
+        private Action<SKPaint, IStyle, bool>? _transientConfigure;
+
+        /// <summary>
+        /// Draws a block's first frame with the blob path's reused <see cref="SKFont"/> and <see cref="SKTextBlobBuilder"/>
+        /// and the same paints, disposing each blob after drawing it, instead of RichTextKit's paint, which creates a
+        /// font, blob and paints for each run (#8740). False, with nothing drawn, for a block with scaled or rotated letters.
+        /// </summary>
+        private bool TryPaintTransient(SKCanvas canvas, TextBlock block, TextPaintOptions? options)
+        {
+            if (_transformedLetters.TryGetValue(block, out _))
+            {
+                return false;
+            }
+            TextPaintOptions resolved = options ?? TextPaintOptions.Default;
+            _transientCanvas = canvas;
+            _transientConfigure = resolved.ConfigurePaint;
+            try
+            {
+                AddSegment(block, hasMatrix: false, default, default, resolved);
+            }
+            finally
+            {
+                _transientCanvas = null;
+                _transientConfigure = null;
+            }
+            return true;
+        }
+
         private void AddBlobRun(SKTextBlobBuilder builder, SKFont font, FontRun run, int glyphStart, int glyphCount, IStyle style,
             float verticalOffset, ParameterizedLetterCustomizationCall? effect, float letterX)
         {
@@ -2677,23 +2726,30 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             {
                 return;
             }
-            _runs.Add(new BlobRun
+            BlobRun blobRun = new BlobRun
             {
                 Blob = blob,
                 Style = style,
                 VerticalOffset = verticalOffset,
-                Bounds = blob.Bounds,
-                Glyphs = run.Glyphs.AsSpan().Slice(glyphStart, glyphCount).ToArray(),
-                Positions = run.GlyphPositions.AsSpan().Slice(glyphStart, glyphCount).ToArray(),
-                Typeface = run.Typeface,
-                FontSize = font.Size,
-                Edging = font.Edging,
-                Embolden = font.Embolden,
-                SkewX = font.SkewX,
                 BoldStrokeWidth = Content.Fonts.GumFontMapper.GetSyntheticBoldStrokeWidth(font.Embolden, font.Size),
-                Effect = effect,
-                LetterX = letterX,
-            });
+            };
+            if (_transientCanvas != null)
+            {
+                DrawRun(_transientCanvas, blobRun, _transientConfigure, 0, 0, style.TextColor, style.HaloColor);
+                blob.Dispose();
+                return;
+            }
+            blobRun.Bounds = blob.Bounds;
+            blobRun.Glyphs = run.Glyphs.AsSpan().Slice(glyphStart, glyphCount).ToArray();
+            blobRun.Positions = run.GlyphPositions.AsSpan().Slice(glyphStart, glyphCount).ToArray();
+            blobRun.Typeface = run.Typeface;
+            blobRun.FontSize = font.Size;
+            blobRun.Edging = font.Edging;
+            blobRun.Embolden = font.Embolden;
+            blobRun.SkewX = font.SkewX;
+            blobRun.Effect = effect;
+            blobRun.LetterX = letterX;
+            _runs.Add(blobRun);
         }
 
         private void AddSegment(TextBlock block, bool hasMatrix, SKMatrix matrix, SKPoint offset, TextPaintOptions options)
@@ -2701,11 +2757,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             int start = _runs.Count;
             SKTextBlobBuilder builder = _builder ??= new SKTextBlobBuilder();
             SKFont font = _font ??= new SKFont();
-            foreach (TextLine line in block.Lines)
+            // Indexed, since a foreach over the IReadOnlyList boxes its enumerator.
+            IReadOnlyList<TextLine> lines = block.Lines;
+            for (int l = 0; l < lines.Count; l++)
             {
+                TextLine line = lines[l];
                 float lineStartX = GetLineStartX(line);
-                foreach (FontRun run in line.Runs)
+                IReadOnlyList<FontRun> lineRuns = line.Runs;
+                for (int r = 0; r < lineRuns.Count; r++)
                 {
+                    FontRun run = lineRuns[r];
                     if (run.RunKind == FontRunKind.TrailingWhitespace)
                     {
                         continue;
@@ -2757,6 +2818,10 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                         AddBlobRun(builder, font, run, 0, run.Glyphs.Length, style, verticalOffset, null, 0);
                     }
                 }
+            }
+            if (_transientCanvas != null)
+            {
+                return;
             }
             _segments.Add(new BlobSegment
             {
