@@ -95,7 +95,7 @@ public class CategoryStateConsistencyTemplateTests
         }
     }
 
-    private static string FindRepoRoot()
+    internal static string FindRepoRoot()
     {
         string current = AppContext.BaseDirectory;
         for (int i = 0; i < 10; i++)

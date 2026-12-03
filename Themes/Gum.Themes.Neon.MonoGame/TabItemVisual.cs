@@ -20,6 +20,7 @@ public class TabItemVisual : BaseTabItemVisual
     internal const float BorderThickness = 1f;
 
     private readonly RectangleRuntime _fill;
+    private readonly RectangleRuntime _focusRing;
 
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         : base(fullInstantiation, tryCreateFormsObject)
@@ -27,6 +28,10 @@ public class TabItemVisual : BaseTabItemVisual
         // Replace the base NineSlice with the theme's fill and border; the text is reparented last so it draws on top.
         Background.Parent = null;
         TextInstance.Parent = null;
+        FocusedIndicator.Parent = null;
+
+        _focusRing = CreateFocusRing("NeonTabFocusRing", NeonStyling.ActiveStyle.Colors.FocusRing, inset: 4f, thickness: 1f);
+        AddChild(_focusRing);
 
         _fill = CreateFill("NeonTabFill", NeonStyling.ActiveStyle.Colors.Surface2);
         AddChild(_fill);
@@ -64,6 +69,25 @@ public class TabItemVisual : BaseTabItemVisual
         return shape;
     }
 
+    // A ring just outside the tab, matching this theme's RadioButton focus ring.
+    private static RectangleRuntime CreateFocusRing(string name, Color color, float inset, float thickness)
+    {
+        RectangleRuntime ring = NewShape(name);
+        ring.XUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        ring.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+        ring.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+        ring.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+        ring.Width = inset * 2f;
+        ring.Height = inset * 2f;
+        ring.CornerRadius = CornerRadius + inset;
+        ring.IsFilled = false;
+        ring.StrokeWidth = thickness;
+        ring.StrokeWidthUnits = DimensionUnitType.Absolute;
+        ring.StrokeColor = color;
+        ring.Visible = false;
+        return ring;
+    }
+
     private static RectangleRuntime NewShape(string name)
     {
         RectangleRuntime shape = new RectangleRuntime();
@@ -86,5 +110,16 @@ public class TabItemVisual : BaseTabItemVisual
         }
         _fill.FillColor = background;
         TextInstance.Color = foreground;
+    }
+
+    /// <inheritdoc/>
+    protected override void ApplyFocus(bool isFocused)
+    {
+        // The base constructor applies a state before this constructor has made the ring.
+        if (_focusRing == null)
+        {
+            return;
+        }
+        _focusRing.Visible = isFocused;
     }
 }

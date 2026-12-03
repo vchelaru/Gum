@@ -64,6 +64,60 @@
     <Variable Type="DimensionUnitType" Name="BorderInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
+    <Variable Type="float" Name="FocusedIndicator.CornerRadius" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusedIndicator.Height" SetsValue="true">
+      <Value xsi:type="xsd:float">4</Value>
+    </Variable>
+    <Variable Type="DimensionUnitType" Name="FocusedIndicator.HeightUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">2</Value>
+    </Variable>
+    <Variable Type="bool" Name="FocusedIndicator.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">false</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusedIndicator.StrokeAlpha" SetsValue="true">
+      <Value xsi:type="xsd:int">90</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">26</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">200</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+      <Value xsi:type="xsd:int">244</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusedIndicator.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">3</Value>
+    </Variable>
+    <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+      <Value xsi:type="xsd:boolean">false</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusedIndicator.Width" SetsValue="true">
+      <Value xsi:type="xsd:float">4</Value>
+    </Variable>
+    <Variable Type="DimensionUnitType" Name="FocusedIndicator.WidthUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">2</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusedIndicator.X" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="HorizontalAlignment" Name="FocusedIndicator.XOrigin" SetsValue="true">
+      <Value xsi:type="xsd:int">1</Value>
+    </Variable>
+    <Variable Type="PositionUnitType" Name="FocusedIndicator.XUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">6</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusedIndicator.Y" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="VerticalAlignment" Name="FocusedIndicator.YOrigin" SetsValue="true">
+      <Value xsi:type="xsd:int">1</Value>
+    </Variable>
+    <Variable Type="PositionUnitType" Name="FocusedIndicator.YUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
+    </Variable>
     <Variable Type="float" Name="Height" SetsValue="true">
       <Value xsi:type="xsd:float">32</Value>
     </Variable>
@@ -166,6 +220,16 @@
         <string>Color = Components/Hazard/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
+    <VariableList xsi:type="VariableListSaveOfString">
+      <Type>string</Type>
+      <Name>FocusedIndicator.VariableReferences</Name>
+      <Category>References</Category>
+      <IsFile>false</IsFile>
+      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+      <Value>
+        <string>StrokeColor = Components/Hazard/Styles.Accent.FillColor</string>
+      </Value>
+    </VariableList>
   </State>
   <Category>
     <Name>TabItemCategory</Name>
@@ -179,6 +243,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">244</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
@@ -221,6 +288,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">30</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
       </Variable>
@@ -261,6 +331,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">244</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
@@ -303,6 +376,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">245</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
       </Variable>
@@ -343,6 +419,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">201</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
@@ -385,6 +464,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">69</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
       </Variable>
@@ -425,6 +507,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">244</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
@@ -467,6 +552,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">245</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
       </Variable>
@@ -507,6 +595,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
@@ -549,6 +640,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">30</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
       </Variable>
@@ -589,6 +683,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
@@ -631,6 +728,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">14</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
       </Variable>
@@ -671,6 +771,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">16</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">26</Value>
@@ -713,6 +816,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">30</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
       </Variable>
@@ -753,6 +859,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">40</Value>
@@ -795,6 +904,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">16</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">26</Value>
       </Variable>
@@ -829,6 +941,7 @@
   <Instance Name="Background" BaseType="Rectangle" />
   <Instance Name="BorderInstance" BaseType="Rectangle" />
   <Instance Name="TextInstance" BaseType="Text" />
+  <Instance Name="FocusedIndicator" BaseType="Rectangle" />
   <Behaviors>
     <ElementBehaviorReference>
       <BehaviorName>TabItemBehavior</BehaviorName>

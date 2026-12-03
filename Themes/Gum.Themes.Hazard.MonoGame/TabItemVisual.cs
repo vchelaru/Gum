@@ -20,6 +20,7 @@ public class TabItemVisual : BaseTabItemVisual
     internal const float BorderThickness = 2f;
 
     private readonly RectangleRuntime _fill;
+    private readonly RectangleRuntime _focusRing;
 
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         : base(fullInstantiation, tryCreateFormsObject)
@@ -27,6 +28,10 @@ public class TabItemVisual : BaseTabItemVisual
         // Replace the base NineSlice with the theme's fill and border; the text is reparented last so it draws on top.
         Background.Parent = null;
         TextInstance.Parent = null;
+        FocusedIndicator.Parent = null;
+
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, inset: 1f, thickness: 1f, name: "HazardTabFocusRing");
+        AddChild(_focusRing);
 
         _fill = CreateFill("HazardTabFill", HazardStyling.ActiveStyle.Colors.Surface2);
         AddChild(_fill);
@@ -61,5 +66,16 @@ public class TabItemVisual : BaseTabItemVisual
         }
         _fill.FillColor = background;
         TextInstance.Color = foreground;
+    }
+
+    /// <inheritdoc/>
+    protected override void ApplyFocus(bool isFocused)
+    {
+        // The base constructor applies a state before this constructor has made the ring.
+        if (_focusRing == null)
+        {
+            return;
+        }
+        _focusRing.Visible = isFocused;
     }
 }

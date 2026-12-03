@@ -241,4 +241,51 @@ public class TabItemStateTests : BaseTestClass
 
         selected.Background.Color.ShouldNotBe(unselected.Background.Color);
     }
+
+    [Theory]
+    [InlineData("EnabledOn", false)]
+    [InlineData("EnabledOff", false)]
+    [InlineData("HighlightedOn", false)]
+    [InlineData("DisabledOff", false)]
+    [InlineData("FocusedOn", true)]
+    [InlineData("FocusedOff", true)]
+    [InlineData("HighlightedFocusedOn", true)]
+    [InlineData("DisabledFocusedOff", true)]
+    public void TabItemVisual_ShouldShowFocusedIndicator_OnlyInFocusedStates(string stateName, bool expectedVisible)
+    {
+        TabItemVisual visual = new TabItemVisual();
+
+        visual.SetProperty("TabItemCategoryState", stateName);
+
+        visual.FocusedIndicator.Visible.ShouldBe(expectedVisible);
+    }
+
+    [Fact]
+    public void TabItemVisual_DisabledOnText_ShouldContrastAtLeastAsMuchAsDisabledOff()
+    {
+        TabItemVisual visual = new TabItemVisual();
+
+        visual.SetProperty("TabItemCategoryState", "DisabledOff");
+        double offContrast = ContrastRatio(visual.TextInstance.Color, visual.Background.Color);
+        visual.SetProperty("TabItemCategoryState", "DisabledOn");
+        double onContrast = ContrastRatio(visual.TextInstance.Color, visual.Background.Color);
+
+        onContrast.ShouldBeGreaterThanOrEqualTo(offContrast);
+    }
+
+    private static double ContrastRatio(Microsoft.Xna.Framework.Color a, Microsoft.Xna.Framework.Color b)
+    {
+        double la = Luminance(a);
+        double lb = Luminance(b);
+        return (System.Math.Max(la, lb) + 0.05) / (System.Math.Min(la, lb) + 0.05);
+    }
+
+    private static double Luminance(Microsoft.Xna.Framework.Color color) =>
+        0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+
+    private static double Linear(byte channel)
+    {
+        double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : System.Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
 }

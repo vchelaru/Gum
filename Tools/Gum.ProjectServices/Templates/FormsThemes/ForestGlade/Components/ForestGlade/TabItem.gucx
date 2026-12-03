@@ -67,6 +67,69 @@
     <Variable Type="DimensionUnitType" Name="BorderInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
+    <Variable Type="float" Name="FocusRing.CornerRadius" SetsValue="true">
+      <Value xsi:type="xsd:float">7</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.CustomRadiusBottomLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">21</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.CustomRadiusBottomRight" SetsValue="true">
+      <Value xsi:type="xsd:float">7</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.CustomRadiusTopLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">7</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.CustomRadiusTopRight" SetsValue="true">
+      <Value xsi:type="xsd:float">21</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.Height" SetsValue="true">
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="DimensionUnitType" Name="FocusRing.HeightUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">2</Value>
+    </Variable>
+    <Variable Type="bool" Name="FocusRing.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">false</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusRing.StrokeBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">52</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusRing.StrokeGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">114</Value>
+    </Variable>
+    <Variable Type="int" Name="FocusRing.StrokeRed" SetsValue="true">
+      <Value xsi:type="xsd:int">104</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">3</Value>
+    </Variable>
+    <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+      <Value xsi:type="xsd:boolean">false</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.Width" SetsValue="true">
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="DimensionUnitType" Name="FocusRing.WidthUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">2</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.X" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="HorizontalAlignment" Name="FocusRing.XOrigin" SetsValue="true">
+      <Value xsi:type="xsd:int">1</Value>
+    </Variable>
+    <Variable Type="PositionUnitType" Name="FocusRing.XUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">6</Value>
+    </Variable>
+    <Variable Type="float" Name="FocusRing.Y" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="VerticalAlignment" Name="FocusRing.YOrigin" SetsValue="true">
+      <Value xsi:type="xsd:int">1</Value>
+    </Variable>
+    <Variable Type="PositionUnitType" Name="FocusRing.YUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">7</Value>
+    </Variable>
     <Variable Type="float" Name="Height" SetsValue="true">
       <Value xsi:type="xsd:float">32</Value>
     </Variable>
@@ -184,6 +247,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">15</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -224,6 +290,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -266,6 +335,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">15</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -306,6 +378,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -348,6 +423,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -388,6 +466,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">163</Value>
@@ -430,6 +511,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">15</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -470,6 +554,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -512,6 +599,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">163</Value>
       </Variable>
@@ -552,6 +642,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -594,6 +687,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -634,6 +730,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -676,6 +775,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">163</Value>
       </Variable>
@@ -716,6 +818,9 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -758,6 +863,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">44</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
       </Variable>
@@ -799,6 +907,9 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">8</Value>
       </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">163</Value>
       </Variable>
@@ -833,6 +944,7 @@
   <Instance Name="Background" BaseType="Rectangle" />
   <Instance Name="BorderInstance" BaseType="Rectangle" />
   <Instance Name="TextInstance" BaseType="Text" />
+  <Instance Name="FocusRing" BaseType="Rectangle" />
   <Behaviors>
     <ElementBehaviorReference>
       <BehaviorName>TabItemBehavior</BehaviorName>

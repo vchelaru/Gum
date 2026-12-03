@@ -29,6 +29,9 @@ public class TabItemVisual : InteractiveGue
     /// <summary>The header text.</summary>
     public TextRuntime TextInstance { get; private set; }
 
+    /// <summary>The bar under the tab shown while it has focus, matching the V3 Button and RadioButton.</summary>
+    public NineSliceRuntime FocusedIndicator { get; private set; }
+
     /// <summary>
     /// The TabItemCategory states. The TabItem sets the interaction states (On is the selected tab,
     /// Off an unselected one); Selected and Unselected remain for visuals that only define those.
@@ -83,6 +86,15 @@ public class TabItemVisual : InteractiveGue
     /// </summary>
     public Color? DisabledForegroundColor { get; set; }
 
+    /// <summary>
+    /// The background of a disabled selected tab. When null, the disabled background blended part way
+    /// toward <see cref="SelectedBackgroundColor"/> is used.
+    /// </summary>
+    public Color? DisabledSelectedBackgroundColor { get; set; }
+
+    /// <summary>The color of <see cref="FocusedIndicator"/>.</summary>
+    public Color FocusedIndicatorColor { get; set; }
+
     public TabItemVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true) : base(new InvisibleRenderable())
     {
         HasEvents = true;
@@ -117,6 +129,24 @@ public class TabItemVisual : InteractiveGue
         TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
         AddChild(TextInstance);
 
+        FocusedIndicator = new NineSliceRuntime();
+        FocusedIndicator.Name = "FocusedIndicator";
+        FocusedIndicator.X = 0;
+        FocusedIndicator.Y = 2;
+        FocusedIndicator.XUnits = GeneralUnitType.PixelsFromMiddle;
+        FocusedIndicator.YUnits = GeneralUnitType.PixelsFromLarge;
+        FocusedIndicator.XOrigin = HorizontalAlignment.Center;
+        FocusedIndicator.YOrigin = VerticalAlignment.Top;
+        FocusedIndicator.Width = 0;
+        FocusedIndicator.Height = 2;
+        FocusedIndicator.WidthUnits = DimensionUnitType.RelativeToParent;
+        FocusedIndicator.HeightUnits = DimensionUnitType.Absolute;
+        FocusedIndicator.Texture = Styling.ActiveStyle.SpriteSheet;
+        FocusedIndicator.ApplyState(Styling.ActiveStyle.NineSlice.Solid);
+        FocusedIndicator.Visible = false;
+        AddChild(FocusedIndicator);
+
+        FocusedIndicatorColor = Styling.ActiveStyle.Colors.Warning;
         SelectedBackgroundColor = Styling.ActiveStyle.Colors.Primary;
         UnselectedBackgroundColor = Styling.ActiveStyle.Colors.InputBackground;
         ForegroundColor = Styling.ActiveStyle.Colors.TextPrimary;
@@ -126,23 +156,22 @@ public class TabItemVisual : InteractiveGue
         AddCategory(TabItemCategory);
 
         States = new TabItemCategoryStates();
-        AddState(States.Selected, isSelected: true, Interaction.None);
-        AddState(States.Unselected, isSelected: false, Interaction.None);
-        // The tab has no focus indicator, so each focused state looks like its unfocused counterpart.
-        AddState(States.EnabledOn, isSelected: true, Interaction.None);
-        AddState(States.EnabledOff, isSelected: false, Interaction.None);
-        AddState(States.HighlightedOn, isSelected: true, Interaction.Highlighted);
-        AddState(States.HighlightedOff, isSelected: false, Interaction.Highlighted);
-        AddState(States.PushedOn, isSelected: true, Interaction.Pushed);
-        AddState(States.PushedOff, isSelected: false, Interaction.Pushed);
-        AddState(States.DisabledOn, isSelected: true, Interaction.Disabled);
-        AddState(States.DisabledOff, isSelected: false, Interaction.Disabled);
-        AddState(States.FocusedOn, isSelected: true, Interaction.None);
-        AddState(States.FocusedOff, isSelected: false, Interaction.None);
-        AddState(States.HighlightedFocusedOn, isSelected: true, Interaction.Highlighted);
-        AddState(States.HighlightedFocusedOff, isSelected: false, Interaction.Highlighted);
-        AddState(States.DisabledFocusedOn, isSelected: true, Interaction.Disabled);
-        AddState(States.DisabledFocusedOff, isSelected: false, Interaction.Disabled);
+        AddState(States.Selected, isSelected: true, Interaction.None, isFocused: false);
+        AddState(States.Unselected, isSelected: false, Interaction.None, isFocused: false);
+        AddState(States.EnabledOn, isSelected: true, Interaction.None, isFocused: false);
+        AddState(States.EnabledOff, isSelected: false, Interaction.None, isFocused: false);
+        AddState(States.HighlightedOn, isSelected: true, Interaction.Highlighted, isFocused: false);
+        AddState(States.HighlightedOff, isSelected: false, Interaction.Highlighted, isFocused: false);
+        AddState(States.PushedOn, isSelected: true, Interaction.Pushed, isFocused: false);
+        AddState(States.PushedOff, isSelected: false, Interaction.Pushed, isFocused: false);
+        AddState(States.DisabledOn, isSelected: true, Interaction.Disabled, isFocused: false);
+        AddState(States.DisabledOff, isSelected: false, Interaction.Disabled, isFocused: false);
+        AddState(States.FocusedOn, isSelected: true, Interaction.None, isFocused: true);
+        AddState(States.FocusedOff, isSelected: false, Interaction.None, isFocused: true);
+        AddState(States.HighlightedFocusedOn, isSelected: true, Interaction.Highlighted, isFocused: true);
+        AddState(States.HighlightedFocusedOff, isSelected: false, Interaction.Highlighted, isFocused: true);
+        AddState(States.DisabledFocusedOn, isSelected: true, Interaction.Disabled, isFocused: true);
+        AddState(States.DisabledFocusedOff, isSelected: false, Interaction.Disabled, isFocused: true);
 
         if (tryCreateFormsObject)
         {
@@ -152,7 +181,7 @@ public class TabItemVisual : InteractiveGue
 
     private enum Interaction { None, Highlighted, Pushed, Disabled }
 
-    private void AddState(StateSave state, bool isSelected, Interaction interaction)
+    private void AddState(StateSave state, bool isSelected, Interaction interaction, bool isFocused)
     {
         TabItemCategory.States.Add(state);
         state.Apply = () =>
@@ -169,36 +198,104 @@ public class TabItemVisual : InteractiveGue
                     break;
                 case Interaction.Disabled:
                     Color disabledBackground = DisabledBackgroundColor ?? UnselectedBackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
-                    // A disabled TabControl still shows which tab is selected: that tab's disabled
-                    // background leans toward the selected color.
-                    background = isSelected
-                        ? Blend(disabledBackground, SelectedBackgroundColor, SelectedDisabledBlend)
-                        : disabledBackground;
-                    foreground = DisabledForegroundColor ?? foreground.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    Color disabledForeground = DisabledForegroundColor ?? ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken);
+                    if (isSelected)
+                    {
+                        // A disabled TabControl still shows which tab is selected: that tab's disabled
+                        // background leans toward the selected color, and its text is the selected text
+                        // dimmed no further than the disabled unselected tab's contrast.
+                        background = DisabledSelectedBackgroundColor ?? Blend(disabledBackground, SelectedBackgroundColor, DisabledSelectedBlend);
+                        foreground = DimTowardBackground(SelectedForegroundColor, background,
+                            minimumContrast: ContrastRatio(disabledForeground, disabledBackground));
+                    }
+                    else
+                    {
+                        background = disabledBackground;
+                        foreground = disabledForeground;
+                    }
                     break;
             }
             ApplyColors(background, foreground);
+            ApplyFocus(isFocused);
         };
     }
 
-    // How far a selected disabled tab's background moves from the disabled background toward the
+    // How far a disabled selected tab's background moves from the disabled background toward the
     // selected background, from 0 to 1.
-    private const float SelectedDisabledBlend = 0.4f;
+    private const float DisabledSelectedBlend = 0.4f;
+
+    // The most a disabled selected tab's text moves toward its background, from 0 to 1.
+    private const float MaxDisabledTextDim = 0.5f;
+
+    // Returns the text dimmed toward the background as far as the minimum contrast allows. When even
+    // the undimmed text is below it, the text moves toward black or white instead until it meets it.
+    private static Color DimTowardBackground(Color text, Color background, double minimumContrast)
+    {
+        for (float amount = MaxDisabledTextDim; amount > 0; amount -= 0.05f)
+        {
+            Color dimmed = Blend(text, background, amount);
+            if (ContrastRatio(dimmed, background) >= minimumContrast)
+            {
+                return dimmed;
+            }
+        }
+        if (ContrastRatio(text, background) >= minimumContrast)
+        {
+            return text;
+        }
+        (_, _, _, float alpha) = Channels(text);
+        Color black = new Color((byte)0, (byte)0, (byte)0, (byte)alpha);
+        Color white = new Color((byte)255, (byte)255, (byte)255, (byte)alpha);
+        Color extreme = ContrastRatio(black, background) > ContrastRatio(white, background) ? black : white;
+        for (float amount = 0.05f; amount < 1; amount += 0.05f)
+        {
+            Color stronger = Blend(text, extreme, amount);
+            if (ContrastRatio(stronger, background) >= minimumContrast)
+            {
+                return stronger;
+            }
+        }
+        return extreme;
+    }
 
     private static Color Blend(Color from, Color to, float amount)
     {
-#if SKIA
-        float fr = from.Red, fg = from.Green, fb = from.Blue, fa = from.Alpha;
-        float tr = to.Red, tg = to.Green, tb = to.Blue, ta = to.Alpha;
-#else
-        float fr = from.R, fg = from.G, fb = from.B, fa = from.A;
-        float tr = to.R, tg = to.G, tb = to.B, ta = to.A;
-#endif
+        (float fr, float fg, float fb, float fa) = Channels(from);
+        (float tr, float tg, float tb, float ta) = Channels(to);
         return new Color(
             (byte)(fr + (tr - fr) * amount),
             (byte)(fg + (tg - fg) * amount),
             (byte)(fb + (tb - fb) * amount),
             (byte)(fa + (ta - fa) * amount));
+    }
+
+    // WCAG 2 contrast ratio, ignoring alpha.
+    private static double ContrastRatio(Color a, Color b)
+    {
+        double la = RelativeLuminance(a);
+        double lb = RelativeLuminance(b);
+        return (System.Math.Max(la, lb) + 0.05) / (System.Math.Min(la, lb) + 0.05);
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        (float r, float g, float b, _) = Channels(color);
+        return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
+    }
+
+    private static double Linear(float channel)
+    {
+        double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : System.Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    private static (float r, float g, float b, float a) Channels(Color color)
+    {
+#if SKIA
+        return (color.Red, color.Green, color.Blue, color.Alpha);
+#else
+        return (color.R, color.G, color.B, color.A);
+#endif
     }
 
     /// <summary>
@@ -209,6 +306,16 @@ public class TabItemVisual : InteractiveGue
     {
         Background.Color = background;
         TextInstance.Color = foreground;
+    }
+
+    /// <summary>
+    /// Shows or hides the focus indicator. A theme that replaces <see cref="FocusedIndicator"/> overrides
+    /// this to show its own.
+    /// </summary>
+    protected virtual void ApplyFocus(bool isFocused)
+    {
+        FocusedIndicator.Visible = isFocused;
+        FocusedIndicator.Color = FocusedIndicatorColor;
     }
 
     /// <summary>Returns the strongly-typed TabItem Forms control backing this visual.</summary>

@@ -3,6 +3,13 @@ using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
+#if RAYLIB
+using Raylib_cs;
+#elif SKIA
+using Color = SkiaSharp.SKColor;
+#else
+using Microsoft.Xna.Framework;
+#endif
 
 namespace Gum.Themes.Retro95;
 
@@ -81,4 +88,7 @@ public sealed class Retro95DottedFocusRect
 
     public void Show() => _container.Visible = true;
     public void Hide() => _container.Visible = false;
+
+    /// <summary>Recolors the dotted stroke, for a host whose fill can be too dark for the default text color.</summary>
+    public void SetColor(Color color) => _rect.StrokeColor = color;
 }
