@@ -439,6 +439,19 @@ public class StandardElementBackfillVersionGateTests : BaseTestClass
         }
     }
 
+    [Theory]
+    [InlineData((int)GumProjectSave.GumxVersions.BbCodeTextEffects, false)]
+    [InlineData((int)GumProjectSave.GumxVersions.PolygonFillExpansion, true)]
+    public void Initialize_InjectsLetterSpacing_OnlyFromV10(int version, bool expected)
+    {
+        // #8587: runtimes before v10 lack TextRuntime.LetterSpacing.
+        GumProjectSave project = MakeProjectWithBareStandard("Text", version, "X", "Y", "Visible");
+
+        StateSave defaultState = DefaultStateAfterInitialize(project, "Text");
+
+        defaultState.Variables.Any(v => v.Name == "LetterSpacing").ShouldBe(expected);
+    }
+
     // ShaderParameters (#6988) is absent from older runtimes, so a project saved before it existed
     // must not have it back-filled into its Container standard.
     [Fact]

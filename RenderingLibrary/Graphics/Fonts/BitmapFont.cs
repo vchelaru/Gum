@@ -1046,6 +1046,8 @@ public class BitmapFont : IDisposable
     /// <param name="lineHeightMultiplier">Multiplier applied to line height for spacing between lines.</param>
     /// <param name="shiftForOutline">Whether to shift characters to leave room for font outline thickness.</param>
     /// <param name="overlapDirection">Controls draw order of characters within a line, determining which side overlaps on top.</param>
+    /// <param name="letterSpacing">Font pixels added between adjacent letters of a line, scaled by <paramref name="scaleX"/>
+    /// like a kerning amount. <paramref name="widths"/> must already include it.</param>
     /// <returns>The bounding rectangle of the drawn text, ignoring alignment offset.</returns>
     public FloatRectangle DrawTextLines(List<string> lines, HorizontalAlignment horizontalAlignment,
         object objectRequestingChange, int requiredWidth, List<int> widths,
@@ -1057,10 +1059,11 @@ public class BitmapFont : IDisposable
         TextRenderingPositionMode? overrideTextRenderingPositionMode = null, 
         float lineHeightMultiplier = 1,
         bool shiftForOutline = true,
-        OverlapDirection overlapDirection = OverlapDirection.RightOnTop) =>
+        OverlapDirection overlapDirection = OverlapDirection.RightOnTop,
+        float letterSpacing = 0) =>
         DrawTextLineRange(0, lines.Count, lines, horizontalAlignment, objectRequestingChange, requiredWidth, widths,
             spriteRenderer, color, xOffset, yOffset, rotationDegrees, scaleX, scaleY, numberOfLettersToRender,
-            overrideTextRenderingPositionMode, lineHeightMultiplier, shiftForOutline, overlapDirection);
+            overrideTextRenderingPositionMode, lineHeightMultiplier, shiftForOutline, overlapDirection, letterSpacing);
 
     /// <summary>
     /// <see cref="DrawTextLines"/> for only the lines from <paramref name="firstLine"/> up to
@@ -1078,7 +1081,8 @@ public class BitmapFont : IDisposable
         TextRenderingPositionMode? overrideTextRenderingPositionMode,
         float lineHeightMultiplier,
         bool shiftForOutline,
-        OverlapDirection overlapDirection)
+        OverlapDirection overlapDirection,
+        float letterSpacing = 0)
     {
         ///////////Early Out////////////////
         if (numberOfLettersToRender == 0)
@@ -1219,7 +1223,7 @@ public class BitmapFont : IDisposable
                     char c = line[charIndex];
                     if (charIndex > 0)
                     {
-                        currentLetterOrigin.X += GetKerning(line[charIndex - 1], c) * scaleX;
+                        currentLetterOrigin.X += (GetKerning(line[charIndex - 1], c) + (c == '\n' ? 0 : letterSpacing)) * scaleX;
                     }
                     var sourceRect =
                         GetCharacterRect(c, lineNumber, ref currentLetterOrigin, out destRect, out pageIndex, scaleX, scaleY, lineHeightMultiplier);

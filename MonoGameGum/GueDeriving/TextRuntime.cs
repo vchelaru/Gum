@@ -348,6 +348,24 @@ public class TextRuntime : InteractiveGue
         }
     }
 
+    /// <summary>
+    /// Pixels added between each pair of adjacent letters on a line, scaled by the font scale. Negative values
+    /// tighten the text. No spacing is added after the last letter of a line.
+    /// </summary>
+    public float LetterSpacing
+    {
+        get => ContainedText.LetterSpacing;
+        set
+        {
+            if (value != LetterSpacing)
+            {
+                ContainedText.LetterSpacing = value;
+                NotifyPropertyChanged();
+                UpdateLayout();
+            }
+        }
+    }
+
     bool useCustomFont;
     /// <summary>
     /// Whether to use the CustomFontFile to determine the font value. 

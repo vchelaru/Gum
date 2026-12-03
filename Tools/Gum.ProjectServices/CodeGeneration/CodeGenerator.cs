@@ -2400,8 +2400,10 @@ public class CodeGenerator
         {
             // Tool-only flags older projects still save; the runtime has no member for them, and an instance's
             // assignment of them is skipped too (GetCodeLine).
+            // A variable newer than the target runtime has no member to set (#8587).
             if (!variable.SetsValue || variable.Value == null ||
-                variable.Name == "IsOverrideInCodeGen" || variable.Name == "IsXamarinFormsControl")
+                variable.Name == "IsOverrideInCodeGen" || variable.Name == "IsXamarinFormsControl" ||
+                !IsRootNameSupportedBySyntaxVersion(variable.Name, context.ResolvedSyntaxVersion))
             {
                 continue;
             }
@@ -5670,6 +5672,8 @@ public class CodeGenerator
         ["ColorOperation"] = 5,
         // #8410: older GraphicalUiElement lacks IgnoredByParentLayout.
         ["IgnoredByParentLayout"] = 8,
+        // #8587: older TextRuntime lacks LetterSpacing.
+        ["LetterSpacing"] = 10,
     };
 
     // #8263: Blend.Subtract exists only from runtime syntax version 8 on. Older runtimes get a comment
@@ -5703,8 +5707,7 @@ public class CodeGenerator
     private static bool GetIfVariableSupportedBySyntaxVersion(VariableSave variable, CodeGenerationContext context)
     {
         string rootName = variable.GetRootName();
-        if (MinimumSyntaxVersionByVariableRootName.TryGetValue(rootName, out int minimumVersion) &&
-            context.ResolvedSyntaxVersion < minimumVersion)
+        if (!IsRootNameSupportedBySyntaxVersion(rootName, context.ResolvedSyntaxVersion))
         {
             return false;
         }
@@ -5718,6 +5721,9 @@ public class CodeGenerator
 
         return true;
     }
+
+    private static bool IsRootNameSupportedBySyntaxVersion(string rootName, int syntaxVersion) =>
+        !MinimumSyntaxVersionByVariableRootName.TryGetValue(rootName, out int minimumVersion) || syntaxVersion >= minimumVersion;
 
     private static string? GetRootStandardNameOfVariableOwner(VariableSave variable, CodeGenerationContext context)
     {

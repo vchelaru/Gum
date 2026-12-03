@@ -204,7 +204,8 @@ public class GumProjectSave
         /// without them. Files saved at this version use the same XML format as <see cref="BbCodeTextEffects"/>;
         /// the bump exists purely so the back-fill gate
         /// (<see cref="Gum.DataTypes.Variables.VariableSave.MinimumGumxVersion"/>) can skip injecting the
-        /// variables into an older project, whose pinned runtime lacks the properties.
+        /// variables into an older project, whose pinned runtime lacks the properties. The Text standard element's
+        /// <c>LetterSpacing</c> variable (#8587) shares this slot.
         /// </summary>
         PolygonFillExpansion = 10,
     }

@@ -216,6 +216,8 @@ public class StandardElementsManager
             
             stateSave.Variables.Add(lineHeightMultiplierVariable);
 
+            stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "float", Value = 0.0f, Name = "LetterSpacing", Category = "Text", MinimumGumxVersion = (int)GumProjectSave.GumxVersions.PolygonFillExpansion });
+
             // font:
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "UseCustomFont", Category = "Font" });
 
