@@ -3016,6 +3016,11 @@ namespace GumRuntime
                 ParentContainer = state.ParentContainer,
             };
             bool isText = element.Name == "Text";
+            var snapshots = new ProbeSnapshot[probes.Count];
+            for (int i = 0; i < snapshots.Length; i++)
+            {
+                snapshots[i] = new ProbeSnapshot();
+            }
             int dropped = 0;
             foreach (VariableSave variable in state.Variables)
             {
@@ -3023,10 +3028,10 @@ namespace GumRuntime
                 {
                     continue; // ApplyState skips these too
                 }
-                if (IsChangeToProbes(variable, probes, isText))
+                if (IsChangeToProbes(variable, probes, snapshots, isText))
                 {
                     delta.Variables.Add(variable);
-                    ApplyToProbes(variable, probes, isText);
+                    ApplyToProbes(variable, probes, snapshots, isText);
                 }
                 else
                 {
@@ -3083,7 +3088,7 @@ namespace GumRuntime
             return probes;
         }
 
-        private static bool IsChangeToProbes(VariableSave variable, List<GraphicalUiElement> probes, bool isText)
+        private static bool IsChangeToProbes(VariableSave variable, List<GraphicalUiElement> probes, ProbeSnapshot[] snapshots, bool isText)
         {
             string name = variable.Name;
             if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName) ||
@@ -3115,23 +3120,27 @@ namespace GumRuntime
             // The getter matching is not enough: a setter can also write the renderable something other than what
             // the constructor left there (raylib's CircleRuntime.Blend stores Normal but sets the LineCircle's Blend
             // to null). So the variable is set on each probe, and it is dropped only if nothing readable changed.
-            foreach (GraphicalUiElement probe in probes)
+            // A dropped variable left the probe as it was, so its snapshot is still the "before" of the next one.
+            for (int i = 0; i < probes.Count; i++)
             {
+                GraphicalUiElement probe = probes[i];
+                ProbeSnapshot snapshot = snapshots[i];
                 try
                 {
-                    Dictionary<string, object?> before = SnapshotProbe(probe);
-                    probe.SetProperty(name, variable.Value);
-                    Dictionary<string, object?> after = SnapshotProbe(probe);
-                    foreach (KeyValuePair<string, object?> pair in before)
+                    if (!snapshot.IsValid)
                     {
-                        if (!after.TryGetValue(pair.Key, out object? value) || !Equals(pair.Value, value))
-                        {
-                            return true;
-                        }
+                        snapshot.Take(probe);
+                    }
+                    probe.SetProperty(name, variable.Value);
+                    if (!snapshot.Matches(probe))
+                    {
+                        snapshot.IsValid = false;
+                        return true;
                     }
                 }
                 catch
                 {
+                    snapshot.IsValid = false;
                     return true;
                 }
             }
@@ -3140,18 +3149,19 @@ namespace GumRuntime
 
         // A kept variable is set on the probes too, so each later variable is judged against what the real build
         // holds at that point. Variables whose setters load files or translate are left off the probes.
-        private static void ApplyToProbes(VariableSave variable, List<GraphicalUiElement> probes, bool isText)
+        private static void ApplyToProbes(VariableSave variable, List<GraphicalUiElement> probes, ProbeSnapshot[] snapshots, bool isText)
         {
             if (!string.IsNullOrEmpty(variable.SourceObject) || !string.IsNullOrEmpty(variable.ExposedAsName) ||
                 IsAlwaysApplied(isText ? "Text" : null, variable.Name))
             {
                 return;
             }
-            foreach (GraphicalUiElement probe in probes)
+            for (int i = 0; i < probes.Count; i++)
             {
+                snapshots[i].IsValid = false;
                 try
                 {
-                    probe.SetProperty(variable.Name, variable.Value);
+                    probes[i].SetProperty(variable.Name, variable.Value);
                 }
                 catch
                 {
@@ -3160,45 +3170,112 @@ namespace GumRuntime
             }
         }
 
-        // Every readable value-typed or string property of the runtime, its renderable and the renderable's children.
-        private static Dictionary<string, object?> SnapshotProbe(GraphicalUiElement probe)
+        // Every readable value-typed or string property of a probe, its renderable and the renderable's children, in
+        // a fixed order, so a later read compares position by position. Each object's type and the child count are
+        // recorded too, so a setter that replaces the renderable or its children counts as a change.
+        private sealed class ProbeSnapshot
         {
-            var values = new Dictionary<string, object?>();
-            AddToSnapshot(probe, "", values);
-            if (probe.RenderableComponent is IRenderableIpso renderable)
+            private readonly List<object?> _values = new List<object?>();
+            private int _index;
+            private bool _matches;
+            public bool IsValid;
+
+            public void Take(GraphicalUiElement probe)
             {
-                AddToSnapshot(renderable, "R.", values);
-                int i = 0;
-                foreach (IRenderableIpso child in renderable.Children)
+                _values.Clear();
+                Walk(probe, record: true);
+                IsValid = true;
+            }
+
+            public bool Matches(GraphicalUiElement probe)
+            {
+                _index = 0;
+                _matches = true;
+                Walk(probe, record: false);
+                return _matches && _index == _values.Count;
+            }
+
+            private void Walk(GraphicalUiElement probe, bool record)
+            {
+                Visit(probe, record);
+                if (probe.RenderableComponent is IRenderableIpso renderable)
                 {
-                    AddToSnapshot(child, $"R.C{i++}.", values);
+                    Visit(renderable, record);
+                    int count = 0;
+                    foreach (IRenderableIpso child in renderable.Children)
+                    {
+                        Visit(child, record);
+                        count++;
+                    }
+                    Add(count, record);
                 }
             }
-            return values;
+
+            private void Visit(object target, bool record)
+            {
+                if (!record && !_matches)
+                {
+                    return;
+                }
+                Type type = target.GetType();
+                Add(type, record);
+                foreach (System.Reflection.PropertyInfo property in GetSnapshotProperties(type))
+                {
+                    if (!record && !_matches)
+                    {
+                        return;
+                    }
+                    object? value;
+                    try
+                    {
+                        value = property.GetValue(target);
+                    }
+                    catch
+                    {
+                        value = "throws";
+                    }
+                    Add(value, record);
+                }
+            }
+
+            private void Add(object? value, bool record)
+            {
+                if (record)
+                {
+                    _values.Add(value);
+                }
+                else if (!_matches)
+                {
+                    return;
+                }
+                else if (_index >= _values.Count || !Equals(_values[_index], value))
+                {
+                    _matches = false;
+                }
+                else
+                {
+                    _index++;
+                }
+            }
         }
 
-        [UnconditionalSuppressMessage("Trimming", "IL2075",
+        // Probes are standard runtimes and their renderables, a handful of types, so the filtered list is kept per type.
+        private static readonly Dictionary<Type, System.Reflection.PropertyInfo[]> _snapshotProperties =
+            new Dictionary<Type, System.Reflection.PropertyInfo[]>();
+
+        [UnconditionalSuppressMessage("Trimming", "IL2070",
             Justification = "Reads properties of standard runtimes and their renderables; a trimmed property is one nothing reads, so it cannot show a difference.")]
-        private static void AddToSnapshot(object target, string prefix, Dictionary<string, object?> values)
+        private static System.Reflection.PropertyInfo[] GetSnapshotProperties(Type type)
         {
-            foreach (System.Reflection.PropertyInfo property in target.GetType().GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            if (!_snapshotProperties.TryGetValue(type, out System.Reflection.PropertyInfo[]? properties))
             {
-                Type type = property.PropertyType;
-                if (!property.CanRead || property.GetIndexParameters().Length > 0 || !(type.IsValueType || type == typeof(string)))
-                {
-                    continue;
-                }
-                object? value;
-                try
-                {
-                    value = property.GetValue(target);
-                }
-                catch
-                {
-                    value = "throws";
-                }
-                values[prefix + property.Name] = value;
+                properties = type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                    .Where(property => property.CanRead && property.GetIndexParameters().Length == 0 &&
+                        (property.PropertyType.IsValueType || property.PropertyType == typeof(string)))
+                    .ToArray();
+                _snapshotProperties[type] = properties;
             }
+            return properties;
         }
 
         [UnconditionalSuppressMessage("Trimming", "IL2070",
