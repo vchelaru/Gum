@@ -76,6 +76,29 @@ The protected `GetCtrlBeforeTarget`, `GetSpaceIndexBefore` and `GetSpaceIndexAft
 
 In a subclass, call `GetPreviousWordStart(int index)` in place of `GetCtrlBeforeTarget`. It returns the start of the previous word (`int`) rather than the index of a space. `GetSpaceIndexBefore` and `GetSpaceIndexAfter` have no replacement, so move that logic into your subclass.
 
+## Events
+
+### Screens Default HasEvents to False
+
+A screen's Visual now has `HasEvents` set to `false`, so the cursor passes through the screen's empty area to whatever is behind it. Its children still get events.
+
+A screen that must block clicks to things behind it, such as a modal backdrop, sets `HasEvents` back to `true`:
+
+❌ Old:
+
+```csharp
+// In CustomInitialize
+```
+
+✅ New:
+
+```csharp
+// In CustomInitialize
+Visual.HasEvents = true;
+```
+
+For a screen without generated code, set `HasEvents` on the visual that `ToGraphicalUiElement()` returns. Previously a screen claimed the cursor everywhere it covered, so it blocked clicks to elements added before it.
+
 ## Binding
 
 Visuals (`GraphicalUiElement` and every `*Runtime`) now bind through the same engine as Forms controls, so these rules apply to both.

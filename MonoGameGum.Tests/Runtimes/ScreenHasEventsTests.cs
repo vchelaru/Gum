@@ -89,6 +89,23 @@ public class ScreenHasEventsTests : BaseTestClass
         interactive.ExposeChildrenEvents.ShouldBeTrue();
     }
 
+    // #8750: false is only the default, so a screen (or its base screen) that sets HasEvents keeps it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ToGraphicalUiElement_ScreenSetsHasEvents_KeepsIt(bool setOnBaseScreen)
+    {
+        ScreenSave baseScreen = CreateScreen("BaseScreen");
+        ScreenSave screen = CreateScreen(ScreenName, baseType: "BaseScreen");
+        (setOnBaseScreen ? baseScreen : screen).DefaultState!.SetValue("HasEvents", true, "bool");
+        CreateProject(baseScreen, screen);
+        ElementSaveExtensions.RegisterGueInstantiation(ScreenName, () => new ContainerRuntime());
+
+        GraphicalUiElement built = screen.ToGraphicalUiElement();
+
+        built.ShouldBeAssignableTo<InteractiveGue>()!.HasEvents.ShouldBeTrue();
+    }
+
     [Fact]
     public void ToGraphicalUiElement_ContainerComponent_KeepsHasEventsTrue()
     {

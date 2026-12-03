@@ -106,6 +106,50 @@ public class GeneratedScreenBuildModeTests : GeneratedFormsConstructionHarness
         }
     }
 
+    // #8750: false is only the screen's default, so a modal screen can turn HasEvents back on from its file
+    // or from CustomInitialize.
+    [Theory]
+    [InlineData(ObjectInstantiationType.FullyInCode, true)]
+    [InlineData(ObjectInstantiationType.FindByName, true)]
+    [InlineData(ObjectInstantiationType.FullyInCode, false)]
+    [InlineData(ObjectInstantiationType.FindByName, false)]
+    public void GeneratedScreen_HasEventsSetByScreen_IsKept(ObjectInstantiationType instantiationType, bool setInFile)
+    {
+        Assembly generated = GenerateAndCompile(OutputLibrary.GumForms, instantiationType,
+            editProject: project =>
+            {
+                AddHomeScreen(project);
+                if (setInFile)
+                {
+                    SetValue(project.Screens.Single(item => item.Name == HomeScreenName), "HasEvents", "bool", true);
+                }
+            },
+            afterCodegen: setInFile ? null : WriteCustomInitializeTurningOnHasEvents);
+        object visual;
+        if (instantiationType == ObjectInstantiationType.FullyInCode)
+        {
+            visual = Get(Construct(generated, "HomeScreen"), "Visual")!;
+        }
+        else
+        {
+            System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);
+            LoadProjectForFindByName();
+            visual = BuildByReference(HomeScreenName);
+        }
+
+        Get(visual, "HasEvents").ShouldBe(true);
+    }
+
+    private void WriteCustomInitializeTurningOnHasEvents()
+    {
+        string custom = Directory.GetFiles(TempDirectory, "HomeScreen.cs", SearchOption.AllDirectories).Single();
+        File.WriteAllText(custom,
+            "namespace MyGame.Screens.Screens;\n" +
+            "partial class HomeScreen\n{\n" +
+            "    partial void CustomInitialize() => Visual.HasEvents = true;\n" +
+            "}\n");
+    }
+
     private const string HomeScreenName = "Screens/HomeScreen";
 
     // A screen a beginner builds: a heading, a card component and a button, with sizes, text and color set.

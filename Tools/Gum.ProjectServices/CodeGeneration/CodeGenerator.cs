@@ -2612,6 +2612,14 @@ public class CodeGenerator
             }
 
 
+            if (context.Element is ScreenSave)
+            {
+                // A screen only holds its children, so by default it must not claim the cursor over its empty
+                // area (#8682). Set before the file's variables and the Forms constructor (CustomInitialize),
+                // so a HasEvents either of them sets wins (#8750).
+                builder.AppendLine(context.Tabs + "visual.HasEvents = false;");
+            }
+
             builder.AppendLine(context.Tabs + $"var element = {GetElementLookup(context, context.Element)};");
 
 
@@ -2629,8 +2637,6 @@ public class CodeGenerator
                 builder.AppendLine(context.Tabs + "visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 builder.AppendLine(context.Tabs + "visual.Height = 0;");
                 builder.AppendLine(context.Tabs + "visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
-                // A screen only holds its children, so it must not claim the cursor over its empty area (#8682).
-                builder.AppendLine(context.Tabs + "visual.HasEvents = false;");
             }
 
             builder.AppendLine(context.Tabs + "return visual;");
@@ -4559,6 +4565,12 @@ public class CodeGenerator
             stringBuilder.AppendLine(context.Tabs + $"    global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue({rootVisual}, elementSave);");
             stringBuilder.AppendLine(context.Tabs + "}");
             FillWithRootStandardDefaults(visualApi, rootVisual, context);
+        }
+
+        // A generated base screen's constructor already set it, before its own variables.
+        if (!DoesElementInheritFromCodeGeneratedElement(element, projectSettings))
+        {
+            GenerateScreenHasEventsDefault(context);
         }
 
         if (context.CodeOutputProjectSettings.ObjectInstantiationType == ObjectInstantiationType.FullyInCode &&
@@ -6765,6 +6777,31 @@ public class CodeGenerator
         return null;
     }
 
+    /// <summary>
+    /// A screen only holds its children, so by default it must not claim the cursor over its empty area (#8682).
+    /// Emitted in the constructor before the screen's own variables (assigned there or in ApplyDefaultVariables),
+    /// so a HasEvents its file sets wins, as does CustomInitialize, which runs later (#8750).
+    /// </summary>
+    private static void GenerateScreenHasEventsDefault(CodeGenerationContext context)
+    {
+        if (context.Element is not ScreenSave ||
+            context.CodeOutputProjectSettings.ObjectInstantiationType != ObjectInstantiationType.FullyInCode)
+        {
+            return;
+        }
+        if (context.CodeOutputProjectSettings.OutputLibrary == OutputLibrary.GumForms)
+        {
+            context.StringBuilder.AppendLine(context.Tabs + "this.Visual.HasEvents = false;");
+        }
+        else if (context.VisualApi == VisualApi.Gum)
+        {
+            // The base (DefaultScreenBase, a base screen or hand-written custom code) is only known to the
+            // compiler, so the check is in the generated code: only an InteractiveGue can claim the cursor.
+            context.StringBuilder.AppendLine(context.Tabs +
+                "if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;");
+        }
+    }
+
     private void GenerateApplyDefaultVariables(CodeGenerationContext context)
     {
         bool isChained = IsGumFormsFullyInCode(context);
@@ -6818,8 +6855,6 @@ public class CodeGenerator
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.Height = 0f;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
-                // A screen only holds its children, so it must not claim the cursor over its empty area (#8682).
-                context.StringBuilder.AppendLine(context.Tabs + "this.Visual.HasEvents = false;");
             }
             else if (context.VisualApi == VisualApi.Gum)
             {
@@ -6832,10 +6867,6 @@ public class CodeGenerator
                 context.StringBuilder.AppendLine(context.Tabs + "this.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.Height = 0f;");
                 context.StringBuilder.AppendLine(context.Tabs + "this.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;");
-                // The base (DefaultScreenBase, a base screen or hand-written custom code) is only known to the
-                // compiler, so the check is in the generated code: only an InteractiveGue can claim the cursor (#8682).
-                context.StringBuilder.AppendLine(context.Tabs +
-                    "if ((object)this is global::Gum.Wireframe.InteractiveGue screenVisual) screenVisual.HasEvents = false;");
             }
         }
 

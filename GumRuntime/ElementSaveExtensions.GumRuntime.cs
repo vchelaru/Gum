@@ -2674,18 +2674,19 @@ namespace GumRuntime
                 toReturn.Tag = elementSave;
                 toReturn.ElementSave = elementSave;
 
-                toReturn.SetInitialState();
-
     #if !FRB
-                // A screen only holds its children, so it must not claim the cursor over its empty area
-                // (#8682). Set after the screen's own variables, before AfterFullCreation, so custom code
-                // can still turn it back on.
+                // A screen only holds its children, so by default it must not claim the cursor over its empty
+                // area (#8682). Set before the screen's own variables, so a HasEvents its file (or a base
+                // screen) sets still wins, as does custom code that runs later (#8750).
                 if (elementSave is ScreenSave && toReturn is InteractiveGue screenVisual)
                 {
                     screenVisual.HasEvents = false;
                 }
+    #endif
 
+                toReturn.SetInitialState();
 
+    #if !FRB
                 if (ObjectFinder.Self.GumProjectSave?.ElementAnimations.Count > 0)
                 {
                     var elementAnimationsSave = ObjectFinder.Self.GumProjectSave.ElementAnimations.FirstOrDefault(item =>
