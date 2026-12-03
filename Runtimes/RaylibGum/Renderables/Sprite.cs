@@ -69,8 +69,10 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
 
     public bool FlipVertical { get; set; }
 
-    // ApplyFlip uses only the sprite's own flips; parent flips are not combined on raylib.
-    bool IDrawnFlip.IsDrawnFlippedHorizontally => FlipHorizontal;
+    // A parent's horizontal flip mirrors its children, as on MonoGame, KNI, FNA and Skia. Every
+    // draw path reads this, so the Image fill crop (IDrawnFlip) matches what is drawn.
+    private bool IsDrawnFlippedHorizontally => this.GetAbsoluteFlipHorizontal();
+    bool IDrawnFlip.IsDrawnFlippedHorizontally => IsDrawnFlippedHorizontally;
     bool IDrawnFlip.IsDrawnFlippedVertically => FlipVertical;
 
     /// <summary>
@@ -273,7 +275,7 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
     // window one cell over, which for an atlas sub-rect meant drawing the neighbouring cell.
     private void ApplyFlip(ref Rectangle sourceRect)
     {
-        if (FlipHorizontal) sourceRect.Width = -sourceRect.Width;
+        if (IsDrawnFlippedHorizontally) sourceRect.Width = -sourceRect.Width;
         if (FlipVertical) sourceRect.Height = -sourceRect.Height;
     }
 
@@ -423,7 +425,7 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
         var xSegments = GetClampSegments(sourceRectangle.X, sourceRectangle.Width, textureWidth);
         var ySegments = GetClampSegments(sourceRectangle.Y, sourceRectangle.Height, textureHeight);
 
-        if (FlipHorizontal) xSegments.Reverse();
+        if (IsDrawnFlippedHorizontally) xSegments.Reverse();
         if (FlipVertical) ySegments.Reverse();
 
         float offsetYFromTopLeft = 0;

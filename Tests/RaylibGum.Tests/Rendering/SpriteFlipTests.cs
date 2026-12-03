@@ -124,6 +124,67 @@ public class SpriteFlipTests : BaseTestClass
         UnloadTexture(texture);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Render_UnderHorizontallyFlippedParent_CombinesParentFlipWithOwn(bool spriteFlip, bool wrap)
+    {
+        // Left texel red, right texel blue.
+        Image image = GenImageColor(2, 1, PureBlue);
+        ImageDrawPixel(ref image, 0, 0, PureRed);
+        Texture2D texture = LoadTextureFromImage(image);
+        UnloadImage(image);
+        try
+        {
+            PixelGrid pixels = RaylibPixelHarness.Render(20, 10, PureGreen, root =>
+            {
+                ContainerRuntime flippedParent = new()
+                {
+                    Width = 20,
+                    Height = 10,
+                    WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                    HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                    FlipHorizontal = true,
+                };
+                root.Children.Add(flippedParent);
+
+                SpriteRuntime sprite = new()
+                {
+                    Texture = texture,
+                    Width = 20,
+                    Height = 10,
+                    WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                    HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                    Wrap = wrap,
+                    FlipHorizontal = spriteFlip,
+                };
+                flippedParent.Children.Add(sprite);
+            });
+
+            // The parent's flip mirrors the sprite; the sprite's own flip mirrors it back.
+            Color expectedLeft = spriteFlip ? PureRed : PureBlue;
+            Color expectedRight = spriteFlip ? PureBlue : PureRed;
+            pixels.ShouldMatchPixel(5, 5, expectedLeft);
+            pixels.ShouldMatchPixel(15, 5, expectedRight);
+        }
+        finally
+        {
+            UnloadTexture(texture);
+        }
+    }
+
+    [Fact]
+    public void IsDrawnFlippedHorizontally_UnderFlippedParent_ReportsCombinedFlip()
+    {
+        ContainerRuntime flippedParent = new() { FlipHorizontal = true };
+        SpriteRuntime sprite = new();
+        flippedParent.Children.Add(sprite);
+
+        ((IDrawnFlip)sprite.RenderableComponent!).IsDrawnFlippedHorizontally.ShouldBeTrue();
+    }
+
     [Fact]
     public void Render_WrapTrueFlipHorizontal_OffsetSourceRectangle_MirrorsThatCellOnly()
     {

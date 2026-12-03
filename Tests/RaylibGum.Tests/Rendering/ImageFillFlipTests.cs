@@ -11,7 +11,7 @@ namespace RaylibGum.Tests.Rendering;
 
 /// <summary>
 /// A filled Forms <see cref="Gum.Forms.Controls.Image"/> crops the side of its texture that the raylib
-/// sprite actually draws, which follows only the sprite's own horizontal flip, not a parent's.
+/// sprite actually draws, which combines the sprite's own horizontal flip with its parents'.
 /// </summary>
 public class ImageFillFlipTests : BaseTestClass
 {
@@ -47,8 +47,8 @@ public class ImageFillFlipTests : BaseTestClass
                 flippedParent.Children.Add(image.Visual);
             });
 
-            // raylib draws the sprite unflipped, so the drawn left half is the texture's left (red) half.
-            pixels.ShouldMatchPixel(3, 4, Color.Red);
+            // The parent's flip mirrors the sprite, so the drawn left half is the texture's right (blue) half.
+            pixels.ShouldMatchPixel(3, 4, Color.Blue);
             pixels.ShouldMatchPixel(12, 4, Color.Black);
         }
         finally
