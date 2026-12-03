@@ -277,7 +277,7 @@
       <Value xsi:type="xsd:int">24</Value>
     </Variable>
     <Variable Type="float" Name="DemoHud.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">279</Value>
+      <Value xsi:type="xsd:float">330</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="DemoHud.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -328,7 +328,7 @@
       <Value xsi:type="xsd:string">Detect Resolutions</Value>
     </Variable>
     <Variable Type="float" Name="DetectResolutionsButton.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">156</Value>
+      <Value xsi:type="xsd:float">200</Value>
     </Variable>
     <Variable Type="float" Name="DetectResolutionsButton.X" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -343,7 +343,7 @@
       <Value xsi:type="xsd:float">9</Value>
     </Variable>
     <Variable Type="float" Name="DialogBoxInstance.X" SetsValue="true">
-      <Value xsi:type="xsd:float">715</Value>
+      <Value xsi:type="xsd:float">766</Value>
     </Variable>
     <Variable Type="float" Name="DialogBoxInstance.Y" SetsValue="true">
       <Value xsi:type="xsd:float">346</Value>
@@ -493,7 +493,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar1.X" SetsValue="true">
-      <Value xsi:type="xsd:float">184</Value>
+      <Value xsi:type="xsd:float">235</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar1.Y" SetsValue="true">
       <Value xsi:type="xsd:float">10</Value>
@@ -520,7 +520,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar2.X" SetsValue="true">
-      <Value xsi:type="xsd:float">184</Value>
+      <Value xsi:type="xsd:float">235</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar2.Y" SetsValue="true">
       <Value xsi:type="xsd:float">20</Value>
@@ -547,7 +547,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar3.X" SetsValue="true">
-      <Value xsi:type="xsd:float">184</Value>
+      <Value xsi:type="xsd:float">235</Value>
     </Variable>
     <Variable Type="float" Name="HitpointsBar3.Y" SetsValue="true">
       <Value xsi:type="xsd:float">31</Value>
@@ -571,10 +571,10 @@
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="LabelInstance1.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="bool" Name="LabelInstance1.IsBold" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
+      <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="bool" Name="LabelInstance1.IsItalic" SetsValue="true">
       <Value xsi:type="xsd:boolean">false</Value>
@@ -1033,7 +1033,7 @@
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="TitleText.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">28</Value>
+      <Value xsi:type="xsd:int">36</Value>
     </Variable>
     <Variable Type="int" Name="TitleText.Green" SetsValue="true">
       <Value xsi:type="xsd:int">159</Value>
@@ -1084,7 +1084,7 @@
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="TitleText1.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">28</Value>
+      <Value xsi:type="xsd:int">36</Value>
     </Variable>
     <Variable Type="int" Name="TitleText1.Green" SetsValue="true">
       <Value xsi:type="xsd:int">159</Value>
@@ -1135,7 +1135,7 @@
       <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="TitleText2.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">28</Value>
+      <Value xsi:type="xsd:int">36</Value>
     </Variable>
     <Variable Type="int" Name="TitleText2.Green" SetsValue="true">
       <Value xsi:type="xsd:int">159</Value>
@@ -1213,10 +1213,10 @@
       <Value xsi:type="xsd:float">313</Value>
     </Variable>
     <Variable Type="float" Name="WindowStandardInstance.X" SetsValue="true">
-      <Value xsi:type="xsd:float">15</Value>
+      <Value xsi:type="xsd:float">426</Value>
     </Variable>
     <Variable Type="float" Name="WindowStandardInstance.Y" SetsValue="true">
-      <Value xsi:type="xsd:float">596</Value>
+      <Value xsi:type="xsd:float">590</Value>
     </Variable>
     <VariableList xsi:type="VariableListSaveOfString">
       <Type>string</Type>
@@ -1309,14 +1309,14 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Font = Components/Styles.Strong.Font</string>
-        <string>FontSize = Components/Styles.Strong.FontSize</string>
-        <string>IsBold = Components/Styles.Strong.IsBold</string>
-        <string>IsItalic = Components/Styles.Strong.IsItalic</string>
-        <string>UseCustomFont = Components/Styles.Strong.UseCustomFont</string>
-        <string>CustomFontFile = Components/Styles.Strong.CustomFontFile</string>
-        <string>FontScale = Components/Styles.Strong.FontScale</string>
-        <string>LineHeightMultiplier = Components/Styles.Strong.LineHeightMultiplier</string>
+        <string>Font = Components/Styles.Normal.Font</string>
+        <string>FontSize = Components/Styles.Normal.FontSize</string>
+        <string>IsBold = Components/Styles.Normal.IsBold</string>
+        <string>IsItalic = Components/Styles.Normal.IsItalic</string>
+        <string>UseCustomFont = Components/Styles.Normal.UseCustomFont</string>
+        <string>CustomFontFile = Components/Styles.Normal.CustomFontFile</string>
+        <string>FontScale = Components/Styles.Normal.FontScale</string>
+        <string>LineHeightMultiplier = Components/Styles.Normal.LineHeightMultiplier</string>
       </Value>
     </VariableList>
   </State>

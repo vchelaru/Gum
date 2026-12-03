@@ -16,7 +16,8 @@ namespace Gum.Themes.Tests;
 
 /// <summary>
 /// A code-only theme fills V3 Styling.Text with the same text ladder its Forms template's Styles
-/// component carries (#8509): same rungs, sizes, bold and italic, and the same font family.
+/// component carries (#8509): same rungs, sizes, bold and italic, and the same font family. "Standard" is the
+/// default V3 text against the Standard Forms template (#8471).
 /// </summary>
 public class ThemeTextLadderTests
 {
@@ -24,7 +25,7 @@ public class ThemeTextLadderTests
 
     public static IEnumerable<object[]> ThemeNames => new[]
     {
-        "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95"
+        "Standard", "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95"
     }.Select(name => new object[] { name });
 
     [Theory]
@@ -61,6 +62,7 @@ public class ThemeTextLadderTests
     {
         switch (themeName)
         {
+            case "Standard": V3Styling.ActiveStyle.Text = new V3Text(); break;
             case "Bubblegum": BubblegumTheme.ConfigureStyling(); break;
             case "DarkPro": DarkProTheme.ConfigureStyling(); break;
             case "Editor": EditorTheme.ConfigureStyling(); break;
@@ -75,8 +77,10 @@ public class ThemeTextLadderTests
 
     private static Dictionary<string, string> LoadTemplateStylesVariables(string themeName)
     {
-        string path = Path.Combine(FindRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", "FormsThemes",
-            themeName, "Components", themeName, "Styles.gucx");
+        string templates = Path.Combine(FindRepoRoot(), "Tools", "Gum.ProjectServices", "Templates");
+        string path = themeName == "Standard"
+            ? Path.Combine(templates, "FormsTemplate", "Components", "Styles.gucx")
+            : Path.Combine(templates, "FormsThemes", themeName, "Components", themeName, "Styles.gucx");
         XElement defaultState = XDocument.Load(path).Root!.Element("State")!;
         return defaultState.Elements("Variable")
             .Where(v => v.Element("Value") != null)

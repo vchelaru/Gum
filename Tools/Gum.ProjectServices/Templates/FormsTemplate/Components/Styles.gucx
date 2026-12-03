@@ -110,7 +110,7 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="Emphasis.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="float" Name="Emphasis.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -152,7 +152,7 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="H1.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">22</Value>
+      <Value xsi:type="xsd:int">28</Value>
     </Variable>
     <Variable Type="float" Name="H1.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -176,7 +176,7 @@
       <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="int" Name="H2.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">18</Value>
+      <Value xsi:type="xsd:int">23</Value>
     </Variable>
     <Variable Type="float" Name="H2.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -200,7 +200,7 @@
       <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="int" Name="H3.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
+      <Value xsi:type="xsd:int">21</Value>
     </Variable>
     <Variable Type="float" Name="H3.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -302,7 +302,7 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="Normal.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="float" Name="Normal.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -431,7 +431,7 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="Small.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">12</Value>
+      <Value xsi:type="xsd:int">15</Value>
     </Variable>
     <Variable Type="float" Name="Small.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -455,7 +455,7 @@
       <Value xsi:type="xsd:string">Default</Value>
     </Variable>
     <Variable Type="int" Name="Strong.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="float" Name="Strong.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -513,7 +513,7 @@
       <Value xsi:type="xsd:float">81</Value>
     </Variable>
     <Variable Type="int" Name="Tiny.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
+      <Value xsi:type="xsd:int">13</Value>
     </Variable>
     <Variable Type="float" Name="Tiny.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -534,7 +534,7 @@
       <Value xsi:type="xsd:int">4</Value>
     </Variable>
     <Variable Type="int" Name="Title.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">28</Value>
+      <Value xsi:type="xsd:int">36</Value>
     </Variable>
     <Variable Type="float" Name="Title.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>

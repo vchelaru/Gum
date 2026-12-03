@@ -10,7 +10,7 @@ using Shouldly;
 namespace Gum.ProjectServices.Tests;
 
 /// <summary>
-/// Re-materializes every VariableReferences scalar in a FormsThemes/&lt;Name&gt; theme's
+/// Re-materializes every VariableReferences scalar in a template folder's (FormsThemes/&lt;Name&gt; or the Standard FormsTemplate)
 /// Components AND Screens against its current Styles.gucx values. NOT a real test - a reusable
 /// manual migration step for porting a new theme (see the gum-forms-theme-import skill's
 /// "recolor" step).
@@ -26,7 +26,7 @@ namespace Gum.ProjectServices.Tests;
 /// <para>
 /// Usage for a new theme port: after Styles.gucx is finalized and every control's
 /// VariableReferences strings point at the correct (possibly renamed) swatch names, remove the
-/// Skip below, set <c>ThemeName</c>, run this test once via
+/// Skip below, set <c>TemplateFolder</c>, run this test once via
 /// <c>dotnet test --filter FullyQualifiedName~ThemeRecolorHelper</c>, then re-add Skip. Follow
 /// with <c>gumcli check</c> / <c>check-references</c> / <c>diff-standards</c> to verify.
 /// </para>
@@ -34,16 +34,17 @@ namespace Gum.ProjectServices.Tests;
 public class ThemeRecolorHelper
 {
     // Change this before running.
-    private const string ThemeName = "Meadow";
+    // Change this before running: "FormsThemes/<Name>" for a theme, "FormsTemplate" for the Standard template.
+    private const string TemplateFolder = "FormsThemes/Meadow";
 
-    [Fact(Skip = "Manual migration step. Set Skip = null and ThemeName, then run.")]
+    [Fact(Skip = "Manual migration step. Set Skip = null and TemplateFolder, then run.")]
     public void ReapplyAndSave()
     {
         StandardElementsManager.Self.Initialize();
         GumExpressionService.Initialize();
 
         string themeDir = Path.Combine(FindRepoRoot(),
-            "Tools", "Gum.ProjectServices", "Templates", "FormsThemes", ThemeName);
+            "Tools", "Gum.ProjectServices", "Templates", TemplateFolder);
         string gumxPath = Path.Combine(themeDir, "GumProject.gumx");
 
         ProjectLoadResult result = new ProjectLoader().Load(gumxPath);

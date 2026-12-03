@@ -135,7 +135,7 @@
       <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
     </Variable>
     <Variable Type="int" Name="TextInstance.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
+      <Value xsi:type="xsd:int">18</Value>
     </Variable>
     <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
       <Value xsi:type="xsd:int">70</Value>
@@ -224,7 +224,7 @@
         <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
         <Value xsi:type="xsd:int">70</Value>
@@ -263,7 +263,7 @@
         <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
         <Value xsi:type="xsd:int">70</Value>
@@ -302,7 +302,7 @@
         <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
         <Value xsi:type="xsd:int">130</Value>
@@ -339,7 +339,7 @@
         <Value xsi:type="xsd:string">Fonts/LiberationSans-Regular.ttf</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.FontSize" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
         <Value xsi:type="xsd:int">130</Value>
