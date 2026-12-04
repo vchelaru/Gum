@@ -893,14 +893,45 @@ public class FormsUtilities
         return new VisualTemplate((_, _) =>
         {
             ComponentSave? component = ObjectFinder.Self.GetComponent(componentName);
-            if (component == null)
-            {
-                return null!;
-            }
-            InteractiveGue visual = new InteractiveGue();
-            component.SetGraphicalUiElement(visual, SystemManagers.Default);
-            return visual;
+            return component == null ? null! : BuildBareVisual(component);
         });
+    }
+
+    /// <summary>
+    /// The template a from-file ListBox's FrameworkElementTemplate names by component (#8477), or null when the
+    /// project has no such component. Like the popup templates, the component is resolved by name each time a
+    /// row is created, so a hot reload's project is what gets built. A component with ListBoxItemBehavior (on
+    /// itself or a base) builds with its own ListBoxItem; any other component is wrapped in a new one.
+    /// </summary>
+    internal static FrameworkElementTemplate? CreateFromFileListBoxItemTemplate(string componentName)
+    {
+        if (string.IsNullOrEmpty(componentName) || ObjectFinder.Self.GetComponent(componentName) == null)
+        {
+            return null;
+        }
+
+        return new FrameworkElementTemplate(() =>
+        {
+            ComponentSave component = ObjectFinder.Self.GetComponent(componentName)
+                ?? throw new InvalidOperationException(
+                    $"The ListBox item template names the component {componentName}, which the project no longer has.");
+
+            if (Gum.ProjectServices.FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == StandardFormsBehaviorNames.ListBoxItemBehaviorName) &&
+                component.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false) is InteractiveGue { FormsControlAsObject: ListBoxItem listBoxItem })
+            {
+                return listBoxItem;
+            }
+
+            return new ListBoxItem(BuildBareVisual(component));
+        });
+    }
+
+    // The component's visual with no Forms control of its own.
+    private static InteractiveGue BuildBareVisual(ComponentSave component)
+    {
+        InteractiveGue visual = new InteractiveGue();
+        component.SetGraphicalUiElement(visual, SystemManagers.Default);
+        return visual;
     }
 
     // Tooltips are the one Forms control the framework instantiates on its own (FrameworkElement.ToolTip

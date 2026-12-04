@@ -63,12 +63,6 @@ public class HotReloadBehaviorPropertyTests : FileThemeInputTestBase
             }
             foreach (System.Xml.Linq.XElement property in root.Elements("FormsProperty"))
             {
-                // A Component value (ListBox's FrameworkElementTemplate) has no runtime effect until the
-                // applier turns the name into a template (#8477, PR 2), which removes this skip.
-                if ((string?)property.Attribute("Type") == "Component")
-                {
-                    continue;
-                }
                 // ToolTip is a tooltip trigger, not a visual: it has no observable effect on the control's look.
                 yield return new Row { Behavior = behaviorName, Name = (string)property.Attribute("Name")!, Type = (string)property.Attribute("Type")! };
             }
@@ -263,7 +257,10 @@ public class HotReloadBehaviorPropertyTests : FileThemeInputTestBase
             // Declared by the behavior but not a property of the control (nothing for the tool edit to reach).
             throw new InvalidOperationException(behavior + "." + name + " is not a property of " + probeControl.GetType().Name);
         }
-        object value = NonDefault(name, property.PropertyType, property.GetValue(probeControl));
+        // A Component value is a component name: the theme's own ListBoxItem component.
+        object value = type == "Component"
+            ? ComponentOf(pair.Old, "ListBoxItemBehavior").Name
+            : NonDefault(name, property.PropertyType, property.GetValue(probeControl));
         string expectedDefault = DescribeControl(Load(pair.Old, behavior, out _), property);
 
         Action undo = Mutate(pair, behavior, name, type, site, value);
@@ -277,6 +274,11 @@ public class HotReloadBehaviorPropertyTests : FileThemeInputTestBase
             ObjectFinder.Self.GumProjectSave = pair.New;
             GumHotReloadManager.ApplyDiff(new[] { screen }, pair.New, SystemManagers.Default);
             DescribeControl(live, property).ShouldBe(expectedEdited, "after editing " + name);
+            if (type == "Component")
+            {
+                // A template that failed to convert reads as null both ways, so the comparison alone cannot see it.
+                property.GetValue(live).ShouldNotBeNull("the edited " + name + " should become a template");
+            }
 
             // A reload always reads a new project object; reloading back to the one the tree was built from is not a real edit.
             ObjectFinder.Self.GumProjectSave = pair.Back;

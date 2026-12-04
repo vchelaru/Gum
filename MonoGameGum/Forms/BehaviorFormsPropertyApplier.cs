@@ -198,8 +198,11 @@ internal static class BehaviorFormsPropertyApplier
             // from the variable grid. The IsEnum branch handles raw strings — e.g. a
             // behavior default <Value xsi:type="xsd:string">Auto</Value> from a .behx,
             // which Convert.ChangeType cannot coerce onto an enum target.
-            object coerced = prop.PropertyType.IsAssignableFrom(value.GetType())
+            // A Component value (FrameworkElementTemplate) is the name of the component each row is built from.
+            object? coerced = prop.PropertyType.IsAssignableFrom(value.GetType())
                 ? value
+                : target == typeof(FrameworkElementTemplate) && value is string componentName
+                    ? FormsUtilities.CreateFromFileListBoxItemTemplate(componentName)
                 : target.IsEnum
                     ? Enum.Parse(target, value.ToString()!, ignoreCase: true)
                     : Convert.ChangeType(value, target);
