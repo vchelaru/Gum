@@ -19,7 +19,7 @@ public class CodeGeneratorNullableNullTests : BaseTestClass
     private static CodeGenerator CreateCodeGenerator()
     {
         Mock<INameVerifier> mockNameVerifier = new Mock<INameVerifier>();
-        string whyNotValid;
+        string? whyNotValid;
         CommonValidationError error;
         mockNameVerifier
             .Setup(v => v.IsValidCSharpName(It.IsAny<string>(), out whyNotValid, out error))
@@ -37,8 +37,8 @@ public class CodeGeneratorNullableNullTests : BaseTestClass
     private void DeclareContainerVariables()
     {
         StandardElementSave container = Project.StandardElements.First(item => item.Name == "Container");
-        container.DefaultState.Variables.Add(new VariableSave { Name = "X", Type = "float", Value = 0f, SetsValue = true });
-        container.DefaultState.Variables.Add(new VariableSave { Name = "MaxHeight", Type = "float?", Value = null, SetsValue = true });
+        container.DefaultState!.Variables.Add(new VariableSave { Name = "X", Type = "float", Value = 0f, SetsValue = true });
+        container.DefaultState!.Variables.Add(new VariableSave { Name = "MaxHeight", Type = "float?", Value = null, SetsValue = true });
     }
 
     private static VariableSave Var(string name, string type, object? value, bool setsValue = true) =>
@@ -53,7 +53,7 @@ public class CodeGeneratorNullableNullTests : BaseTestClass
         main.Instances.Add(new InstanceSave { Name = "Instance", BaseType = "Container", ParentContainer = main });
         if (defaultVariable != null)
         {
-            main.DefaultState.Variables.Add(defaultVariable);
+            main.DefaultState!.Variables.Add(defaultVariable);
         }
         StateSaveCategory category = new StateSaveCategory { Name = "Modes" };
         StateSave dim = new StateSave { Name = "Dim", ParentContainer = main };
@@ -146,10 +146,10 @@ public class CodeGeneratorNullableNullTests : BaseTestClass
         DeclareContainerVariables();
         ComponentSave baseComponent = new ComponentSave { Name = "BaseComponent", BaseType = "Container" };
         baseComponent.States.Add(new StateSave { Name = "Default", ParentContainer = baseComponent });
-        baseComponent.DefaultState.Variables.Add(Var("MaxHeight", "float?", 100f));
+        baseComponent.DefaultState!.Variables.Add(Var("MaxHeight", "float?", 100f));
         ComponentSave derived = new ComponentSave { Name = "DerivedComponent", BaseType = "BaseComponent" };
         derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
-        derived.DefaultState.Variables.Add(Var("MaxHeight", "float?", null));
+        derived.DefaultState!.Variables.Add(Var("MaxHeight", "float?", null));
         Project.Components.Add(baseComponent);
         Project.Components.Add(derived);
         ObjectFinder.Self.GumProjectSave = Project;
