@@ -621,11 +621,8 @@ public class ScrollViewer :
         if (MainCursor.PrimaryDown && MainCursor.LastInputDevice == InputDevice.TouchScreen &&
             !MainCursor.PrimaryPush)
         {
-            if (verticalScrollBar != null)
-            {
-                verticalScrollBar.Value -= MainCursor.YChange /
-                    global::RenderingLibrary.ISystemManagers.Default.Renderer.Camera.Zoom;
-            }
+            ScrollVerticallyContinuously(-MainCursor.YChange /
+                global::RenderingLibrary.ISystemManagers.Default.Renderer.Camera.Zoom);
 
             if(horizontalScrollBar != null)
             {
@@ -869,8 +866,83 @@ public class ScrollViewer :
 
     #region Event Handlers
 
+    // The vertical value the inner panel was last placed at, so a snap knows which way the view moved.
+    private double _appliedVerticalScrollValue;
+    private bool _isSnappingVerticalScrollValue;
+    private bool _isContinuousVerticalScroll;
+    // Touch drags and the gamepad stick move the view a few pixels per frame. When those steps get
+    // snapped, the unsnapped target is kept here so they add up instead of being rounded away.
+    private double? _continuousVerticalTarget;
+    private double _continuousVerticalResult;
+
+    /// <summary>
+    /// Returns the vertical scroll value to use instead of <paramref name="value"/>. The base returns it
+    /// unchanged; ListBox snaps it to a row top. <paramref name="roundToNearest"/> is true for sources that
+    /// set the value continuously (thumb drag, touch drag, gamepad stick); otherwise the result should move
+    /// from <paramref name="previousValue"/> in the same direction as <paramref name="value"/>.
+    /// </summary>
+    private protected virtual double SnapVerticalScrollValue(double value, double previousValue, bool roundToNearest) => value;
+
+    /// <summary>
+    /// Returns the vertical scroll maximum to use instead of <paramref name="maximum"/>. The base returns it unchanged.
+    /// </summary>
+    private protected virtual double SnapVerticalScrollMaximum(double maximum) => maximum;
+
+    private void ScrollVerticallyContinuously(double delta)
+    {
+        if (verticalScrollBar is not { } scrollBar)
+        {
+            return;
+        }
+
+        // Start from the unsnapped target only if nothing else moved the view since the last step.
+        double start = _continuousVerticalTarget is { } target && _continuousVerticalResult == scrollBar.Value
+            ? target
+            : scrollBar.Value;
+        double newTarget = System.Math.Max(scrollBar.Minimum, System.Math.Min(scrollBar.Maximum, start + delta));
+
+        _isContinuousVerticalScroll = true;
+        try
+        {
+            scrollBar.Value = newTarget;
+        }
+        finally
+        {
+            _isContinuousVerticalScroll = false;
+        }
+        _continuousVerticalTarget = newTarget;
+        _continuousVerticalResult = scrollBar.Value;
+    }
+
     private void HandleVerticalScrollBarValueChanged(object? sender, EventArgs e)
     {
+        if (verticalScrollBar is { } scrollBar && !_isSnappingVerticalScrollValue)
+        {
+            double unsnapped = scrollBar.Value;
+            double snapped = SnapVerticalScrollValue(unsnapped, _appliedVerticalScrollValue,
+                roundToNearest: _isContinuousVerticalScroll || scrollBar.IsThumbBeingDragged);
+            if (snapped != unsnapped)
+            {
+                _isSnappingVerticalScrollValue = true;
+                try
+                {
+                    scrollBar.Value = snapped;
+                }
+                finally
+                {
+                    _isSnappingVerticalScrollValue = false;
+                }
+                // The nested ValueChanged placed the panel. If clamping left the value as it was, there
+                // was no nested call, so place it here.
+                if (scrollBar.Value != unsnapped)
+                {
+                    return;
+                }
+            }
+        }
+
+        _appliedVerticalScrollValue = verticalScrollBar?.Value ?? 0;
+
         if (innerPanel != null && verticalScrollBar != null)
         {
             reactToInnerPanelPositionOrSizeChanged = false;
@@ -1393,7 +1465,8 @@ public class ScrollViewer :
             var elapsedSeconds = currentTime - _lastGamepadStickScrollTime.Value;
             if (elapsedSeconds > 0)
             {
-                VerticalScrollBarValue -= y * GamepadStickScrollSpeed * elapsedSeconds;
+                ScrollVerticallyContinuously(-y * GamepadStickScrollSpeed * elapsedSeconds);
+                PushValueToViewModel();
             }
         }
 
@@ -1495,7 +1568,7 @@ public class ScrollViewer :
 
             maxValue = System.Math.Max(0, maxValue);
 
-            scrollBar.Maximum = maxValue;
+            scrollBar.Maximum = SnapVerticalScrollMaximum(maxValue);
         }
 
         var oldReact = reactToInnerPanelPositionOrSizeChanged;
