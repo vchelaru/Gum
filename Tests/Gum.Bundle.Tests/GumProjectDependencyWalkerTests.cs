@@ -356,6 +356,29 @@ public class GumProjectDependencyWalkerTests : IDisposable
         result.CoreFiles.ShouldContain("Screens/MainMenu.gusx");
     }
 
+    [Theory]
+    [InlineData(GumBundleInclusion.FontCache, true)]
+    [InlineData(GumBundleInclusion.ExternalFiles, false)]
+    public void Walk_adds_ExtraFontCacheFiles_and_their_pages_only_when_FontCache_is_included(
+        GumBundleInclusion inclusion, bool expectIncluded)
+    {
+        GumProjectSave project = TestProjectBuilder.BuildProject(screens: new[] { TestProjectBuilder.BuildScreen("MainMenu") });
+        string fntRelative = BmfcSave.GetFontCacheFileNameFor(48, "Arial", 0, useFontSmoothing: true).Replace('\\', '/');
+        string fntBase = Path.GetFileNameWithoutExtension(fntRelative);
+        string root = CreateProjectRoot(new[]
+        {
+            ("Screens/MainMenu.gusx", EmptyContent),
+            (fntRelative, EmptyContent),
+            ("FontCache/" + fntBase + "_0.png", EmptyContent),
+        });
+
+        WalkResult result = new GumProjectDependencyWalker { ExtraFontCacheFiles = new[] { fntRelative } }
+            .Walk(project, root, inclusion);
+
+        result.FontCacheFiles.Contains(fntRelative).ShouldBe(expectIncluded);
+        result.FontCacheFiles.Contains("FontCache/" + fntBase + "_0.png").ShouldBe(expectIncluded);
+    }
+
     [Fact]
     public void Walk_with_ExternalFiles_flag_collects_SourceFile_for_Svg_instance()
     {

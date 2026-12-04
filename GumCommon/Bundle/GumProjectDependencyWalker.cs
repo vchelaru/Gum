@@ -85,6 +85,13 @@ public class GumProjectDependencyWalker
     /// </summary>
     public bool ResolveFontFiles { get; init; } = true;
 
+    /// <summary>
+    /// Project-relative <c>.fnt</c> paths under <c>FontCache/</c> that no element uses (for example sizes baked
+    /// for font oversampling), added with their pages when a project-wide walk includes the font cache.
+    /// A file that is not on disk is skipped, so the caller checks for it first.
+    /// </summary>
+    public IReadOnlyCollection<string> ExtraFontCacheFiles { get; init; } = Array.Empty<string>();
+
     private WalkResult Walk(GumProjectSave project, string projectRootDirectory, GumBundleInclusion inclusion,
         ElementSave? scopeElement, ISet<string>? keptElementNames) =>
         Prepare(project, projectRootDirectory, inclusion, scopeElement, keptElementNames).Run();
@@ -158,6 +165,14 @@ public class GumProjectDependencyWalker
                         CollectFontCacheReferences(project, keptElements, projectRootDirectory,
                             inclusion.HasFlag(GumBundleInclusion.FontCache), inclusion.HasFlag(GumBundleInclusion.ExternalFiles),
                             fontCache, external, missing, defer);
+                    }
+
+                    if (inclusion.HasFlag(GumBundleInclusion.FontCache))
+                    {
+                        foreach (string extraFontCacheFile in ExtraFontCacheFiles)
+                        {
+                            defer(() => AddFontCacheFntAndPages(extraFontCacheFile, projectRootDirectory, fontCache));
+                        }
                     }
 
                     // Project-wide only: scoped walks back the tool's per-element error check,

@@ -718,6 +718,68 @@ public class PackCommandTests : BaseTestClass
         entries.Keys.ShouldNotContain("Components/DebugComp.gucx");
     }
 
+    // #8869: sizes no element uses (font oversampling) are named with --font/--size, as in gumcli fonts.
+    [Fact]
+    public void Pack_with_font_and_size_bundles_font_cache_files_no_element_uses()
+    {
+        string projectPath = CreateCleanProject("ExtraFontSizes");
+        string projectDir = Path.GetDirectoryName(projectPath)!;
+        string[] fntBases = new[] { 36, 48 }
+            .Select(size => Path.GetFileNameWithoutExtension(BmfcSave.GetFontCacheFileNameFor(
+                size, "Arial", outline: 0, useFontSmoothing: true, isBold: true)))
+            .ToArray();
+        foreach (string fntBase in fntBases)
+        {
+            WriteLooseFile(projectDir, $"FontCache/{fntBase}.fnt",
+                $"info face=\"Arial\" size=36\ncommon lineHeight=36 base=28 pages=1\npage id=0 file=\"{fntBase}_0.png\"\n");
+            File.WriteAllBytes(Path.Combine(projectDir, "FontCache", fntBase + "_0.png"), Convert.FromBase64String(AlphaRampPngBase64));
+        }
+        string outputPath = Path.Combine(projectDir, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath,
+            "--font", "Arial", "--size", "36", "48", "--bold");
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        Dictionary<string, byte[]> entries = ReadBundleEntries(outputPath);
+        foreach (string fntBase in fntBases)
+        {
+            entries.Keys.ShouldContain($"FontCache/{fntBase}.fnt");
+            entries.Keys.ShouldContain($"FontCache/{fntBase}_0.png");
+        }
+    }
+
+    [Fact]
+    public void Pack_with_font_exits_1_naming_the_unbuilt_file_and_the_fonts_command()
+    {
+        string projectPath = CreateCleanProject("ExtraFontMissing");
+        string outputPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "out.gumpkg");
+        string fntFile = Path.GetFileName(BmfcSave.GetFontCacheFileNameFor(72, "Arial", outline: 0, useFontSmoothing: true));
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath, "--font", "Arial", "--size", "72");
+
+        result.ExitCode.ShouldBe(1);
+        result.StandardError.ShouldContain("FontCache/" + fntFile);
+        result.StandardError.ShouldContain("gumcli fonts");
+        result.StandardError.ShouldContain("--font Arial --size 72");
+        File.Exists(outputPath).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("--size", "48")]
+    [InlineData("--font", "Arial")]
+    [InlineData("--font", "Arial", "--size", "big")]
+    [InlineData("--font", "Arial", "--size", "48", "--include", "core")]
+    public void Pack_with_invalid_font_options_exits_with_2(params string[] fontArguments)
+    {
+        string projectPath = CreateCleanProject("ExtraFontInvalid");
+        string outputPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run(new[] { "pack", projectPath, "-o", outputPath }.Concat(fontArguments).ToArray());
+
+        result.ExitCode.ShouldBe(2, result.StandardError);
+        File.Exists(outputPath).ShouldBeFalse();
+    }
+
     // Game (a Kept instance) and Kept use Textures/shared.png. DebugScreen is flagged Debug Only and also
     // uses shared.png, DebugComp is flagged and uses Textures/only.png, DebugChild derives from DebugComp
     // and is not flagged itself.

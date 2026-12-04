@@ -1,7 +1,7 @@
 # pack
 
 ```
-gumcli pack <project.gumj> [-o <path>] [--include <categories>] [--premultiplied-alpha] [--shake [--keep <names>] [--roots <file>] [--roots-assembly <dll>]]
+gumcli pack <project.gumj> [-o <path>] [--include <categories>] [--premultiplied-alpha] [--shake [--keep <names>] [--roots <file>] [--roots-assembly <dll>]] [--font <name> --size <n>... [--bold] [--italic] [--outline <n>]]
 ```
 
 Loads a `.gumj` or `.gumx` project, walks its dependencies, and writes a single-file `.gumpkg` bundle (a zip archive with one Deflate-compressed entry per file) containing the requested file categories. Use this when you want to ship a single file with your game instead of a folder of loose project and element files plus textures and fonts.
@@ -16,7 +16,7 @@ The Gum WYSIWYG editor still saves loose files. `.gumpkg` is purely a packaging 
 - `-o, --output <path>`: Output path. Defaults to `<ProjectName>.gumpkg` next to the project file. `pack` creates the folder if it does not exist.
 - `--include <categories>`: Comma-separated list of file categories to include. Defaults to `core,fontcache,external`. Valid values:
   - `core`: the project file plus all screen, component, standard element, and behavior files referenced by the project
-  - `fontcache`: generated bitmap font files under `FontCache/` (`.fnt` + `.png` pages)
+  - `fontcache`: the generated bitmap font files under `FontCache/` (`.fnt` + `.png` pages) that the project's Text uses, plus any `--font` sizes
   - `external`: files referenced by the project but outside Core/FontCache, such as sprite source `.png` textures, `CustomFontFile` paths, and a `Font` value that points at a project-relative `.ttf` file rather than a system font family name (e.g. `Fonts/MyFont.ttf` vs. `Arial`)
 - `--premultiplied-alpha`: Store PNG textures with premultiplied alpha instead of straight alpha. Off by default. See [Textures](pack.md#textures).
 - `--shake`: Leave out every Screen and Component that nothing in the project reaches, along with the files only they use. Off by default. See [Leaving Out Unused Elements](pack.md#leaving-out-unused-elements).
@@ -24,9 +24,25 @@ The Gum WYSIWYG editor still saves loose files. `.gumpkg` is purely a packaging 
 - `--keep <names>`: With `--shake`, element names to keep, comma-separated or repeated.
 - `--roots <file>`: With `--shake`, a text file of element names to keep, one per line. A line starting with `#` is a comment.
 - `--roots-assembly <dll>`: With `--shake`, your built game assembly. Pack keeps every element your game's code uses, as recorded by the Gum source generator.
+- `--font <name>`, `--size <n>...`, `--bold`, `--italic`, `--outline <n>`: Also bundle these font sizes, which no element uses. The options match [gumcli fonts](fonts.md). See [Fonts No Element Uses](pack.md#fonts-no-element-uses).
 
 {% hint style="info" %}
 **Shipping September 2026:** Packing a `.ttf` referenced through the `Font` property (not just `CustomFontFile`) will ship in the September release, or now if building Gum from source. Before this, only `CustomFontFile` paths were bundled as external font files.
+{% endhint %}
+
+## Fonts No Element Uses
+
+The `fontcache` category holds only the fonts some Text in the project uses. A game that needs other sizes, such as the larger sizes [font oversampling](../code/files-and-fonts/font-oversampling.md) asks for, names them with the same `--font` and `--size` options that [gumcli fonts](fonts.md) uses to build them:
+
+```
+gumcli fonts GumProject/GumProject.gumj --font Arial --size 36 48
+gumcli pack GumProject/GumProject.gumj --font Arial --size 36 48
+```
+
+`pack` does not build fonts, so run `gumcli fonts` first.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 ## Textures
