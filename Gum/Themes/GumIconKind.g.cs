@@ -28,6 +28,8 @@ public enum GumIconKind
     ChildrenLayoutLeftToRightStack, // ChildrenLayoutLeftToRightStack
     ChildrenLayoutRegular, // ChildrenLayoutRegular
     ChildrenLayoutTopToBottomStack, // ChildrenLayoutTopToBottomStack
+    ClipModeBounds, // ClipModeBounds
+    ClipModeScissor, // ClipModeScissor
     ColorOperationAdd, // ColorOperationAdd
     ColorOperationColorTextureAlpha, // ColorOperationColorTextureAlpha
     ColorOperationModulate, // ColorOperationModulate
@@ -102,6 +104,8 @@ public static class GumIconKindMap
         "ChildrenLayoutLeftToRightStack",
         "ChildrenLayoutRegular",
         "ChildrenLayoutTopToBottomStack",
+        "ClipModeBounds",
+        "ClipModeScissor",
         "ColorOperationAdd",
         "ColorOperationColorTextureAlpha",
         "ColorOperationModulate",

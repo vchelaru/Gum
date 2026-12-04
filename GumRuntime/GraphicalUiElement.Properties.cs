@@ -1060,6 +1060,27 @@ public partial class GraphicalUiElement
         }
     }
 
+    private global::RenderingLibrary.ClipMode mClipMode;
+
+    /// <summary>
+    /// Storage behind <c>ContainerRuntime.ClipMode</c>, the public property; only Container has the ClipMode
+    /// variable. The renderer reads it through <see cref="global::RenderingLibrary.IClipModeSource"/>.
+    /// </summary>
+    protected global::RenderingLibrary.ClipMode ClipModeCore
+    {
+        get => mClipMode;
+        set
+        {
+            if (mClipMode != value)
+            {
+                mClipMode = value;
+                ReportTypedPropertyChanged("ClipMode");
+            }
+        }
+    }
+
+    global::RenderingLibrary.ClipMode global::RenderingLibrary.IClipModeSource.ClipMode => mClipMode;
+
 #if !FRB
     /// <summary>
     /// The list of <see cref="AnimationRuntime"/> objects available on this element.

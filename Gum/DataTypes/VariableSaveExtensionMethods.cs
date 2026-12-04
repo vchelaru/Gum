@@ -230,6 +230,8 @@ namespace Gum.DataTypes
                     case "TextOverflowVerticalMode":
                     case "RenderingLibrary.Graphics.TextOverflowHorizontalMode":
                     case "RenderingLibrary.Graphics.TextOverflowVerticalMode":
+                    case "ClipMode":
+                    case "RenderingLibrary.ClipMode":
 
                         variableSave.Value = (int)variableSave.Value;
                         break;
@@ -357,6 +359,12 @@ namespace Gum.DataTypes
                         case "RenderingLibrary.Graphics.TextOverflowVerticalMode":
                         case "TextOverflowVerticalMode":
                             variableSave.Value = (global::RenderingLibrary.Graphics.TextOverflowVerticalMode)valueAsInt;
+                            toReturn = true;
+                            break;
+
+                        case "RenderingLibrary.ClipMode":
+                        case "ClipMode":
+                            variableSave.Value = (global::RenderingLibrary.ClipMode)valueAsInt;
                             toReturn = true;
                             break;
 

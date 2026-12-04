@@ -574,7 +574,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
                 List<Entry> window = RentWindow();
                 for (int i = runStart; i < runEnd; i++)
                 {
-                    ProcessRenderable(top[i], clipBounds, null, window, destination);
+                    ProcessRenderable(top[i], clipBounds, null, false, window, destination);
                 }
                 FlushWindow(window, destination);
                 ReturnWindow(window);
@@ -602,7 +602,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         List<Entry> window = RentWindow();
         for (int i = 0; i < count; i++)
         {
-            ProcessRenderable(renderables[i], clipBounds, null, window, destination);
+            ProcessRenderable(renderables[i], clipBounds, null, false, window, destination);
         }
         FlushWindow(window, destination);
         ReturnWindow(window);
@@ -612,6 +612,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         IRenderableIpso renderable,
         ClipBoundsSource clipBounds,
         System.Drawing.Rectangle? activeClip,
+        bool insideBoundsClip,
         List<Entry> currentWindow,
         List<DrawCommand> destination)
     {
@@ -633,7 +634,23 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
             return;
         }
 
-        bool clips = renderable.ClipsChildren;
+        if (!HierarchicalOrderer.TestBoundsClip(renderable, clipBounds, activeClip, insideBoundsClip, out bool drawsSelf))
+        {
+            return;
+        }
+
+        // Entering a clipper of either mode narrows the active clip for descendants (intersect).
+        System.Drawing.Rectangle? childClip = activeClip;
+        if (renderable.ClipsChildren && clipBounds.CanResolveScissorRectangle)
+        {
+            System.Drawing.Rectangle thisClip = clipBounds.GetScissorRectangle(renderable);
+            childClip = activeClip.HasValue ? System.Drawing.Rectangle.Intersect(activeClip.Value, thisClip) : thisClip;
+        }
+        bool childrenInsideBoundsClip = HierarchicalOrderer.ChildrenInsideBoundsClip(renderable, insideBoundsClip);
+
+        // A Bounds clipper (#8797) stays in the current window like a plain container: no scissor, so
+        // no hard boundary.
+        bool clips = renderable.ClipsChildren && !CameraScissorExtensions.ClipsByBounds(renderable);
         if (clips)
         {
             // The clip is a hard boundary: flush everything the parent window has accumulated
@@ -651,17 +668,12 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
             _forceNextTransition = false;
             RecordHardBoundaryTransition(renderable.BatchKey, renderable.BatchSortKey, renderable.GetType());
 
-            destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable));
+            destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable, insideBoundsClip ? activeClip : null));
 
             List<Entry> innerWindow = RentWindow();
-            AddEntry(renderable, innerWindow);
-
-            // Entering a clipper narrows the active clip for descendants (intersect).
-            System.Drawing.Rectangle? childClip = activeClip;
-            if (clipBounds.CanResolveScissorRectangle)
+            if (drawsSelf)
             {
-                System.Drawing.Rectangle thisClip = clipBounds.GetScissorRectangle(renderable);
-                childClip = activeClip.HasValue ? System.Drawing.Rectangle.Intersect(activeClip.Value, thisClip) : thisClip;
+                AddEntry(renderable, innerWindow);
             }
 
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
@@ -672,7 +684,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
                     int childCount = children.Count;
                     for (int i = 0; i < childCount; i++)
                     {
-                        ProcessRenderable(children[i], clipBounds, childClip, innerWindow, destination);
+                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, innerWindow, destination);
                     }
                 }
             }
@@ -690,7 +702,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         {
             // A plain container draws nothing; leaving it out also drops the precedence edges its
             // box would add over everything it overlaps.
-            if (!HierarchicalOrderer.DrawsNothing(renderable))
+            if (drawsSelf && !HierarchicalOrderer.DrawsNothing(renderable))
             {
                 AddEntry(renderable, currentWindow);
             }
@@ -703,7 +715,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
                     int childCount = children.Count;
                     for (int i = 0; i < childCount; i++)
                     {
-                        ProcessRenderable(children[i], clipBounds, activeClip, currentWindow, destination);
+                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, currentWindow, destination);
                     }
                 }
             }

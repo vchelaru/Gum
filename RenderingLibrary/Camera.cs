@@ -333,6 +333,48 @@ namespace RenderingLibrary
     }
 
     /// <summary>
+    /// How a renderable whose ClipsChildren is true keeps its children inside its bounds (#8797).
+    /// </summary>
+    public enum ClipMode
+    {
+        /// <summary>
+        /// A GPU scissor cuts children at the edges, so a child can be drawn partially. Entering and
+        /// leaving the clip restarts the batch.
+        /// </summary>
+        Scissor,
+
+        /// <summary>
+        /// No scissor: a child that crosses the edges is not drawn, along with its children, so every
+        /// child is drawn whole or not at all and the batch is not restarted. A child larger than the
+        /// clip in either direction can never fit, so it is not drawn itself but its children are
+        /// still tested one by one (a scrolling inner panel). Layout is not affected.
+        /// </summary>
+        Bounds,
+    }
+
+    /// <summary>
+    /// A renderable that picks its <see cref="ClipMode"/>. A renderable that does not implement it
+    /// clips with <see cref="ClipMode.Scissor"/>.
+    /// </summary>
+    public interface IClipModeSource
+    {
+        ClipMode ClipMode { get; }
+    }
+
+    /// <summary>
+    /// What the render walk does with a renderable inside a <see cref="ClipMode.Bounds"/> clip.
+    /// </summary>
+    public enum BoundsClipResult
+    {
+        /// <summary>Fully inside the clip: drawn, children walked.</summary>
+        Draw,
+        /// <summary>Crosses the edge but could fit: skipped with its whole subtree.</summary>
+        Skip,
+        /// <summary>Larger than the clip: not drawn itself, children walked.</summary>
+        WalkChildrenOnly,
+    }
+
+    /// <summary>
     /// Extensions that compute screen-space scissor rectangles from world-space
     /// renderable bounds. Lives in this file (rather than its own) to avoid having
     /// to add a new linked-Compile entry to every consumer csproj (FRB, RaylibGum,
@@ -349,6 +391,39 @@ namespace RenderingLibrary
         /// visuals intentionally bleed far past its own bounds). See #2998.
         /// </summary>
         public static bool CullOffscreenWhenClipped = true;
+
+        /// <summary>
+        /// The <see cref="ClipMode"/> of <paramref name="renderable"/>; <see cref="ClipMode.Scissor"/>
+        /// unless it implements <see cref="IClipModeSource"/>.
+        /// </summary>
+        public static ClipMode GetClipMode(IRenderableIpso renderable) =>
+            renderable is IClipModeSource source ? source.ClipMode : ClipMode.Scissor;
+
+        /// <summary>
+        /// Whether <paramref name="renderable"/> clips its children with <see cref="ClipMode.Bounds"/>.
+        /// </summary>
+        public static bool ClipsByBounds(IRenderableIpso renderable) =>
+            renderable.ClipsChildren && GetClipMode(renderable) == ClipMode.Bounds;
+
+        /// <summary>
+        /// The rule for a renderable inside a <see cref="ClipMode.Bounds"/> clip (#8797). Edges that
+        /// touch the clip's edges count as inside. A renderable wider or taller than the clip can never
+        /// be fully inside, so instead of hiding its whole subtree it is not drawn and its children are
+        /// tested on their own.
+        /// </summary>
+        public static BoundsClipResult GetBoundsClipResult(System.Drawing.Rectangle bounds, System.Drawing.Rectangle clip)
+        {
+            if (bounds.Left >= clip.Left && bounds.Right <= clip.Right
+                && bounds.Top >= clip.Top && bounds.Bottom <= clip.Bottom)
+            {
+                return BoundsClipResult.Draw;
+            }
+            if (bounds.Width > clip.Width || bounds.Height > clip.Height)
+            {
+                return BoundsClipResult.WalkChildrenOnly;
+            }
+            return BoundsClipResult.Skip;
+        }
 
         /// <summary>
         /// Pixels by which a renderable's bounds are expanded before the off-screen cull test, so

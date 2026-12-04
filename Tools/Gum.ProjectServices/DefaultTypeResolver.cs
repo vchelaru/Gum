@@ -111,5 +111,6 @@ public class DefaultTypeResolver : ITypeResolver
         RegisterType(typeof(ChildrenLayout));
         RegisterType(typeof(TextOverflowHorizontalMode));
         RegisterType(typeof(TextOverflowVerticalMode));
+        RegisterType(typeof(global::RenderingLibrary.ClipMode));
     }
 }

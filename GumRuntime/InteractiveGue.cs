@@ -570,7 +570,43 @@ public partial class InteractiveGue : GraphicalUiElement
         return element._subtreeEventsState == 2;
     }
 
-    internal static bool DoUiActivityRecursively(ICursor cursor, ref HandledActions handledActions, GraphicalUiElement currentItem, Layer? layer, bool isKnownToBeOver = false)
+    // The ClipMode.Bounds rectangle (#8797) the children of item are tested against, in scissor space: item's
+    // own when it is a Bounds clipper, none under a scissor clipper (it cuts its own children), else inherited.
+    private static System.Drawing.Rectangle? GetChildBoundsClip(GraphicalUiElement item, Layer? layer, System.Drawing.Rectangle? boundsClip)
+    {
+        if (!item.ClipsChildren)
+        {
+            return boundsClip;
+        }
+        if (!CameraScissorExtensions.ClipsByBounds(item))
+        {
+            return null;
+        }
+        Camera? camera = GetCamera(item);
+        if (camera == null)
+        {
+            return boundsClip;
+        }
+        System.Drawing.Rectangle rect = camera.GetScissorRectangleFor(layer, item);
+        return boundsClip.HasValue ? System.Drawing.Rectangle.Intersect(rect, boundsClip.Value) : rect;
+    }
+
+    // Whether the renderers skip child inside boundsClip, using the same rule they draw with.
+    private static bool IsSkippedByBoundsClip(GraphicalUiElement child, Layer? layer, System.Drawing.Rectangle? boundsClip)
+    {
+        if (!boundsClip.HasValue)
+        {
+            return false;
+        }
+        Camera? camera = GetCamera(child);
+        return camera != null
+            && CameraScissorExtensions.GetBoundsClipResult(camera.GetScissorRectangleFor(layer, child), boundsClip.Value) == BoundsClipResult.Skip;
+    }
+
+    private static Camera? GetCamera(GraphicalUiElement element) =>
+        (element.EffectiveManagers as ISystemManagers ?? ISystemManagers.Default)?.Renderer?.Camera;
+
+    internal static bool DoUiActivityRecursively(ICursor cursor, ref HandledActions handledActions, GraphicalUiElement currentItem, Layer? layer, bool isKnownToBeOver = false, System.Drawing.Rectangle? boundsClip = null)
     {
         // A subtree that blocks input is skipped, so the cursor passes through it. Like a hidden subtree,
         // off events (RollOff, RemovedAsPushed) still come from comparing the cursor state around the walk.
@@ -656,6 +692,7 @@ public partial class InteractiveGue : GraphicalUiElement
             }
             else
             {
+                System.Drawing.Rectangle? childBoundsClip = GetChildBoundsClip(currentItem, layer, boundsClip);
                 // Let's see if any children have the cursor over:
                 for (int i = currentItem.Children.Count - 1; i > -1; i--)
                 {
@@ -669,12 +706,18 @@ public partial class InteractiveGue : GraphicalUiElement
                         continue;
                     }
 
+                    // A child a Bounds clip does not draw cannot be hit either.
+                    if (IsSkippedByBoundsClip(child, layer, childBoundsClip))
+                    {
+                        continue;
+                    }
+
                     // If the child either has events or exposes children events, then give it a chance to handle this activity.
                     bool hasCursorOver = HasCursorOverForWalk(cursor, child, layer);
                     if (hasCursorOver)
                     {
                         // The child was just tested, so the recursion does not test it again.
-                        handledByChild = DoUiActivityRecursively(cursor, ref handledActions, child!, layer, isKnownToBeOver: true);
+                        handledByChild = DoUiActivityRecursively(cursor, ref handledActions, child!, layer, isKnownToBeOver: true, childBoundsClip);
 
                         if (handledByChild)
                         {

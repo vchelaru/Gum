@@ -38,6 +38,9 @@ public static class GumDisplayers
     /// <summary>Toggle buttons for a Sprite or NineSlice's <c>ColorOperation</c>.</summary>
     public sealed class ColorOperation { private ColorOperation() { } }
 
+    /// <summary>Toggle buttons for a Container's <c>ClipMode</c>.</summary>
+    public sealed class ClipMode { private ClipMode() { } }
+
     /// <summary>Toggle buttons for <c>ChildrenLayout</c>.</summary>
     public sealed class ChildrenLayout { private ChildrenLayout() { } }
 

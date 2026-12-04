@@ -18,6 +18,9 @@
     <Variable Type="ChildrenLayout" Name="ChildrenLayout" Category="Children" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
+    <Variable Type="ClipMode" Name="ClipMode" Category="Children" SetsValue="true">
+      <Value xsi:type="xsd:int">0</Value>
+    </Variable>
     <Variable Type="bool" Name="ClipsChildren" Category="Children" SetsValue="true">
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>

@@ -1785,6 +1785,9 @@ public class Renderer : IRenderer
     // so this is empty at the end of every Submit call.
     readonly Stack<Rectangle?> _clipScopeStack = new Stack<Rectangle?>();
 
+    // The ClipMode.Bounds rectangle the legacy walk is inside, in scissor space; null outside one.
+    Rectangle? _immediateBoundsClip;
+
     // Legacy recursive walk, still used by the GumBatch immediate-mode path (Renderer.Draw).
     // The layered main pass and the render-target bake both go through the shared
     // SiblingOrdering build phase plus Submit instead.
@@ -1792,26 +1795,68 @@ public class Renderer : IRenderer
     {
         if (renderable.Visible)
         {
+            // Inside a ClipMode.Bounds clip (#8797), the rule the orderers use decides what draws.
+            Rectangle? outerBoundsClip = _immediateBoundsClip;
+            bool drawsSelf = true;
+            if (outerBoundsClip.HasValue)
+            {
+                BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(
+                    Camera.GetScissorRectangleFor(layer, renderable, _bakedContainer), outerBoundsClip.Value);
+                if (result == BoundsClipResult.Skip)
+                {
+                    return;
+                }
+                drawsSelf = result == BoundsClipResult.Draw;
+            }
+
             var oldClip = mRenderStateVariables.ClipRectangle;
             AdjustRenderStates(mRenderStateVariables, layer, renderable, managers);
             bool didClipChange = oldClip != mRenderStateVariables.ClipRectangle;
 
-            if (renderable.IsRenderTarget)
+            if (CameraScissorExtensions.ClipsByBounds(renderable))
             {
-                DrawRenderTargetContainer(renderable, managers, layer);
-            }
-            else
-            {
-                _batchOrchestrator.OnRenderable(renderable, managers);
-
-                _currentRenderLayer = layer;
-                renderable.Render(managers);
-
-
-                if (RenderUsingHierarchy)
+                // No scissor: children are tested against this rectangle, narrowed by the clips around it.
+                Rectangle thisClip = Camera.GetScissorRectangleFor(layer, renderable, _bakedContainer);
+                if (mRenderStateVariables.ClipRectangle.HasValue)
                 {
-                    Render(renderable.Children, managers, layer);
+                    thisClip = Rectangle.Intersect(thisClip, mRenderStateVariables.ClipRectangle.Value);
                 }
+                _immediateBoundsClip = outerBoundsClip.HasValue ? Rectangle.Intersect(thisClip, outerBoundsClip.Value) : thisClip;
+            }
+            else if (renderable.ClipsChildren)
+            {
+                // A scissor inside a Bounds clip cuts its own children instead.
+                _immediateBoundsClip = null;
+            }
+
+            try
+            {
+                if (renderable.IsRenderTarget)
+                {
+                    if (drawsSelf)
+                    {
+                        DrawRenderTargetContainer(renderable, managers, layer);
+                    }
+                }
+                else
+                {
+                    if (drawsSelf)
+                    {
+                        _batchOrchestrator.OnRenderable(renderable, managers);
+
+                        _currentRenderLayer = layer;
+                        renderable.Render(managers);
+                    }
+
+                    if (RenderUsingHierarchy)
+                    {
+                        Render(renderable.Children, managers, layer);
+                    }
+                }
+            }
+            finally
+            {
+                _immediateBoundsClip = outerBoundsClip;
             }
 
             if (didClipChange)
@@ -1855,7 +1900,7 @@ public class Renderer : IRenderer
             switch (command.Kind)
             {
                 case DrawCommandKind.BeginClip:
-                    BeginClipScope(layer, command.Target, managers);
+                    BeginClipScope(layer, command.Target, managers, command.EnclosingBoundsClip);
                     break;
                 case DrawCommandKind.DrawRenderable:
                     SubmitDrawRenderable(command.Target, managers, layer);
@@ -2179,11 +2224,16 @@ public class Renderer : IRenderer
         }
     }
 
-    private void BeginClipScope(Layer layer, IRenderableIpso renderable, SystemManagers managers)
+    private void BeginClipScope(Layer layer, IRenderableIpso renderable, SystemManagers managers, Rectangle? enclosingBoundsClip = null)
     {
         _clipScopeStack.Push(mRenderStateVariables.ClipRectangle);
 
         var clipRectangle = Camera.GetScissorRectangleFor(layer, renderable, _bakedContainer);
+        // A Bounds clip sets no scissor, so a scissor nested in one is kept inside it here (#8797).
+        if (enclosingBoundsClip.HasValue)
+        {
+            clipRectangle = Rectangle.Intersect(clipRectangle, enclosingBoundsClip.Value);
+        }
         var adjustedRectangle = mRenderStateVariables.ClipRectangle != null
             ? Rectangle.Intersect(clipRectangle, mRenderStateVariables.ClipRectangle.Value)
             : clipRectangle;
@@ -2471,9 +2521,15 @@ public class Renderer : IRenderer
         }
 
         // A render-target container's composite is already cropped by its bake (#6618).
-        if (renderable.ClipsChildren && !renderable.IsRenderTarget)
+        // A Bounds clipper (#8797) sets no scissor; Draw tests its children instead.
+        if (renderable.ClipsChildren && !renderable.IsRenderTarget && !CameraScissorExtensions.ClipsByBounds(renderable))
         {
             var clipRectangle = Camera.GetScissorRectangleFor(layer, renderable, _bakedContainer);
+            // A scissor inside a Bounds clip stays inside it.
+            if (_immediateBoundsClip.HasValue)
+            {
+                clipRectangle = Rectangle.Intersect(clipRectangle, _immediateBoundsClip.Value);
+            }
 
             if (renderState.ClipRectangle == null || clipRectangle != renderState.ClipRectangle.Value)
             {

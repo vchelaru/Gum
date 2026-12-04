@@ -74,7 +74,44 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         beginsPerFrame.ShouldBe(new[] { 5, 5 });
     }
 
-    private static ContainerRuntime BuildScreen()
+    [Fact]
+    public void TenControlScreen_ListBoxBoundsClip_DrawsWithoutListBoxClipBreaks()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        ContainerRuntime screen = BuildScreen(out ListBox listBox);
+        global::Gum.GumService.Default.Root.UpdateLayout();
+
+        (int scissorDrawCalls, int scissorBegins) = MeasureSteadyFrame();
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = ClipMode.Bounds;
+        (int boundsDrawCalls, int boundsBegins) = MeasureSteadyFrame();
+        screen.RemoveFromRoot();
+
+        // #8797: only the TextBox still clips with a scissor: one batch before it, one inside, one after,
+        // and begins for the layer plus the TextBox clip entry and exit.
+        scissorDrawCalls.ShouldBe(4);
+        boundsDrawCalls.ShouldBe(3);
+        scissorBegins.ShouldBe(5);
+        boundsBegins.ShouldBe(3);
+    }
+
+    private static (int DrawCalls, int Begins) MeasureSteadyFrame()
+    {
+        Renderer renderer = SystemManagers.Default.Renderer;
+        int drawCalls = 0;
+        int begins = 0;
+        for (int frame = 0; frame < 3; frame++)
+        {
+            global::Gum.GumService.Default.Draw();
+            drawCalls = renderer.RenderStateChangeStatistics.DrawCallCount;
+            begins = renderer.GetDrawStateSummary().BeginCount;
+        }
+        return (drawCalls, begins);
+    }
+
+    private static ContainerRuntime BuildScreen() => BuildScreen(out _);
+
+    private static ContainerRuntime BuildScreen(out ListBox listBox)
     {
         StackPanel panel = new();
         panel.Spacing = 4;
@@ -93,7 +130,7 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         comboBox.Items.Add("Low");
         comboBox.Items.Add("High");
         panel.AddChild(comboBox);
-        ListBox listBox = new();
+        listBox = new();
         for (int i = 0; i < 8; i++)
         {
             listBox.Items.Add("Item " + i);

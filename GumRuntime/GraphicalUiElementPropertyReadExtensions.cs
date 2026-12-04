@@ -100,6 +100,10 @@ public static class GraphicalUiElementPropertyReadExtensions
             case "Clips Children":
                 value = element.ClipsChildren;
                 return true;
+            case "ClipMode":
+            case "Clip Mode":
+                value = ((global::RenderingLibrary.IClipModeSource)element).ClipMode;
+                return true;
 #if !FRB && (NET6_0_OR_GREATER || NETSTANDARD2_1)
             case "ExposeChildrenEvents":
                 if (element is InteractiveGue exposeChildrenEventsGue)

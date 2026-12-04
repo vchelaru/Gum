@@ -42,7 +42,7 @@ internal static class StandardConstructorBaseline
     {
         ["Container"] = Names(Layout, Size, new[]
         {
-            "Alpha", "AutoGridHorizontalCells", "AutoGridVerticalCells", "Blend", "ChildrenLayout", "ClipsChildren",
+            "Alpha", "AutoGridHorizontalCells", "AutoGridVerticalCells", "Blend", "ChildrenLayout", "ClipMode", "ClipsChildren",
             "ExposeChildrenEvents", "FlipHorizontal", "HasEvents", "RaiseChildrenEventsOutsideOfBounds", "StackSpacing",
             "WrapsChildren",
         }),

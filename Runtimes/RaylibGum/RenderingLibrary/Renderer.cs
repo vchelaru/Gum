@@ -522,7 +522,7 @@ public class Renderer : IRenderer
             switch (command.Kind)
             {
                 case DrawCommandKind.BeginClip:
-                    BeginClipScope(layer, command.Target);
+                    BeginClipScope(layer, command.Target, command.EnclosingBoundsClip);
                     break;
                 case DrawCommandKind.DrawRenderable:
                     command.Target.Render(managers);
@@ -536,9 +536,14 @@ public class Renderer : IRenderer
 
     // #4155: pushed before the element's own Render() -- BeginClip precedes DrawRenderable in the
     // orderer's command list, so a clipping element's own draw is bounded by its own clip.
-    private void BeginClipScope(Layer layer, IRenderableIpso element)
+    private void BeginClipScope(Layer layer, IRenderableIpso element, System.Drawing.Rectangle? enclosingBoundsClip)
     {
         System.Drawing.Rectangle rect = GetScissorRectangleFor(layer, element);
+        // A Bounds clip sets no scissor, so a scissor nested in one is kept inside it here (#8797).
+        if (enclosingBoundsClip.HasValue)
+        {
+            rect = System.Drawing.Rectangle.Intersect(rect, enclosingBoundsClip.Value);
+        }
         System.Drawing.Rectangle effective = _scissorStack.Count > 0
             ? System.Drawing.Rectangle.Intersect(_scissorStack.Peek(), rect)
             : rect;
