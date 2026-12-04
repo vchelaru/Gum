@@ -7545,7 +7545,7 @@ public class CodeGenerator
                 continue;
             }
 
-            string? valueInCode = declaration.Type == VariableSave.ComponentType
+            string? valueInCode = declaration.Type == ComponentVariableType.Name
                 ? ComponentTemplateToCode(context, property.PropertyType, authored.Value!)
                 : FormsPropertyValueToCode(property.PropertyType, declaration.Type, authored.Value!);
             if (valueInCode != null)
@@ -7642,7 +7642,7 @@ public class CodeGenerator
     }
 
     /// <summary>
-    /// For a <see cref="VariableSave.ComponentType"/> value naming a component in the project, a template that builds
+    /// For a <see cref="ComponentVariableType.Name"/> value naming a component in the project, a template that builds
     /// that component's generated class; null when the property is not a FrameworkElementTemplate or the name is
     /// empty or not a component (#8477).
     /// </summary>

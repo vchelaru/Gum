@@ -1,5 +1,6 @@
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices;
 using Gum.PropertyGridHelpers.Converters;
 using Gum.Services;
 using Gum.ToolStates;
@@ -117,7 +118,7 @@ namespace Gum.DataTypes
             {
                 return new FontTypeConverter(Locator.GetRequiredService<IInstalledFontProvider>());
             }
-            else if (variableSave.Type == VariableSave.ComponentType)
+            else if (variableSave.Type == ComponentVariableType.Name)
             {
                 return new AvailableComponentsConverter(() => ObjectFinder.Self.GumProjectSave);
             }

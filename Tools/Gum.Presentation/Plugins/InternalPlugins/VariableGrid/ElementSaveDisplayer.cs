@@ -731,7 +731,7 @@ public class ElementSaveDisplayer
                 }
 
                 // A Component value is a component name, picked from the project's components.
-                bool isComponent = formsProperty.Type == VariableSave.ComponentType;
+                bool isComponent = formsProperty.Type == ComponentVariableType.Name;
                 Type? type = isComponent ? typeof(string) : _typeManager.GetTypeFromString(formsProperty.Type);
 
                 var entry = new VariableGridEntry(
