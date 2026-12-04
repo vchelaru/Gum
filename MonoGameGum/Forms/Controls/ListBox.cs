@@ -62,35 +62,6 @@ public enum SelectionMode
 }
 #endregion
 
-#region ScrollIntoViewStyle Enums
-/// <summary>
-/// Specifies the scrolling behavior to use when bringing an item into view within a scrollable container.
-/// </summary>
-public enum ScrollIntoViewStyle
-{
-    /// <summary>
-    /// Scrolls only if the item is not in view. Scrolls the minimum amount necessary to bring the item into view.
-    /// In other words, if the item is above the visible area, then the scrolling brings the item to the top.
-    /// If the item is below the visible area, then the scrolling brings the item to the bottom.
-    /// If the item is already into view, no scrolling is performed.
-    /// </summary>
-    BringIntoView,
-
-    /// <summary>
-    /// Scrolls the item to the top of the visible area.
-    /// </summary>
-    Top,
-    /// <summary>
-    /// Scrolls the item to the center of the visible area.
-    /// </summary>
-    Center,
-    /// <summary>
-    /// Scrolls the item to the bottom of the visible area.
-    /// </summary>
-    Bottom
-}
-#endregion
-
 /// <summary>
 /// Specifies the available modes for drag-and-drop reordering operations.
 /// </summary>
@@ -197,7 +168,7 @@ public class ListBox : ItemsControl, IInputReceiver
     /// <summary>
     /// Whether scrolling keeps the top of the view on the top edge of a row, so the first visible row
     /// is never cut off. Applies to the mouse wheel, the scroll bar, keyboard and gamepad input, and
-    /// <see cref="ScrollIntoView"/>. Rows of different heights are supported. The last page may leave
+    /// <see cref="ScrollIntoView(object, ScrollIntoViewStyle)"/>. Rows of different heights are supported. The last page may leave
     /// empty space below the last row. Defaults to false.
     /// </summary>
     public bool SnapScrollToItems
@@ -538,7 +509,7 @@ public class ListBox : ItemsControl, IInputReceiver
         }
         else
         {
-            _pendingScrollRow = null;
+            ClearPendingScrollIntoView();
         }
 
         PushSelectionIfChanged();
@@ -791,18 +762,6 @@ public class ListBox : ItemsControl, IInputReceiver
 
         // do base first, so InnerPanel can get assigned by the base
         base.ReactToVisualChanged();
-
-        if (_layoutResumedVisual != null)
-        {
-            _layoutResumedVisual.LayoutResumed -= HandleVisualLayoutResumed;
-            _layoutResumedVisual.ParentChanged -= HandleVisualParentChanged;
-        }
-        _layoutResumedVisual = Visual;
-        if (_layoutResumedVisual != null)
-        {
-            _layoutResumedVisual.LayoutResumed += HandleVisualLayoutResumed;
-            _layoutResumedVisual.ParentChanged += HandleVisualParentChanged;
-        }
 
         if (selectedData != null)
         {
@@ -1842,92 +1801,10 @@ public class ListBox : ItemsControl, IInputReceiver
                 return;
             }
 
-            // Layout is deferred while a list box is invisible (or inside an invisible parent), so its
-            // rows still sit at Y = 0 and every row looks "below the view". Scrolling now would jump to
-            // the maximum (#6643). Remember the request (the latest wins) and apply it once shown.
-            if (!Visual.AbsoluteVisible)
-            {
-                _pendingScrollRow = visual;
-                _pendingScrollStyle = scrollIntoViewStyle;
-                return;
-            }
-
-            _pendingScrollRow = null;
-
-            var visualAsIpso = (IPositionedSizedObject)visual.Visual;
-            var visualTop = visualAsIpso.Y;
-            var visualBottom = visualAsIpso.Y + visualAsIpso.Height;
-
-            var viewTop = -InnerPanel.Y;
-            var viewBottom = -InnerPanel.Y + ClipContainer.AbsoluteHeight;
-
-            float amountToScroll = 0;
-            switch (scrollIntoViewStyle)
-            {
-                case ScrollIntoViewStyle.BringIntoView:
-                    BringRowIntoView(visual.Visual);
-                    break;
-                case ScrollIntoViewStyle.Top:
-                    amountToScroll = visualTop - viewTop;
-                    if (verticalScrollBar != null)
-                    {
-                        verticalScrollBar.Value += amountToScroll;
-                    }
-                    break;
-                case ScrollIntoViewStyle.Center:
-
-                    var viewHeight = visualAsIpso.Height;
-
-                    var desiredViewTop = viewHeight / 2.0f + visualTop - ClipContainer.AbsoluteHeight / 2;
-
-                    amountToScroll = desiredViewTop - viewTop;
-                    if (verticalScrollBar != null)
-                    {
-                        verticalScrollBar.Value += amountToScroll;
-                    }
-                    break;
-                case ScrollIntoViewStyle.Bottom:
-                    amountToScroll = visualBottom - viewBottom;
-                    if (verticalScrollBar != null)
-                    {
-                        double target = verticalScrollBar.Value + amountToScroll;
-                        // Rounding down would cut off the row's bottom, so round up whichever way the view moves.
-                        verticalScrollBar.Value = SnapVerticalScrollValue(target, double.NegativeInfinity, roundToNearest: false);
-                    }
-                    break;
-            }
+            // base. so the row's visual is not taken for an Items entry by the overload above.
+            base.ScrollIntoView(visual.Visual, scrollIntoViewStyle);
         }
     }
-
-    private ListBoxItem? _pendingScrollRow;
-    private ScrollIntoViewStyle _pendingScrollStyle;
-
-    /// <summary>
-    /// Performs a scroll-into-view that was requested while this list box was not visible. Does nothing
-    /// if there is no pending request, the list box is still not visible, or the row was removed.
-    /// </summary>
-    internal void ApplyPendingScrollIntoView()
-    {
-        ListBoxItem? row = _pendingScrollRow;
-        if (row == null || !Visual.AbsoluteVisible)
-        {
-            return;
-        }
-
-        _pendingScrollRow = null;
-        if (ListBoxItemsInternal.Contains(row))
-        {
-            ScrollIndexIntoView(GetItemsIndexForRow(row), _pendingScrollStyle);
-        }
-    }
-
-    private InteractiveGue? _layoutResumedVisual;
-
-    private void HandleVisualLayoutResumed(object? sender, EventArgs e) => ApplyPendingScrollIntoView();
-
-    // Reparenting under a visible parent lays the list box out without resuming anything.
-    private void HandleVisualParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs e) =>
-        ApplyPendingScrollIntoView();
 
     #endregion
 
