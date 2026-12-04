@@ -868,16 +868,15 @@ public partial class ProjectEditService : IProjectEditService
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
-        List<string>? storedLines = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList();
-        _referenceValidator.NormalizeLines(lines, element, instance, storedLines);
-        if (_referenceValidator.GetQualifiedLeftSideFailures(element, instance, lines, storedLines)
+        List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+        _referenceValidator.NormalizeLines(lines, element, instance, oldRows);
+        if (_referenceValidator.GetQualifiedLeftSideFailures(element, instance, lines, oldRows)
                 .Concat(_referenceValidator.GetFailures(element, instance, lines, liveRoot: null))
                 .FirstOrDefault() is { Line: { } badLine } failure)
         {
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
-        List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
         state.VariableLists.RemoveAll(item => item.Name == listName);
         if (lines.Count == 0)
         {
