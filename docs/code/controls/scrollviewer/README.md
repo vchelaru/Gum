@@ -49,7 +49,7 @@ A ScrollViewer scrolls by the smallest amount that shows a child when focus move
 
 ### Scrolling a Child Into View
 
-`ScrollIntoView` scrolls the ScrollViewer so a child shows, without changing focus. The child can be a Forms control or a visual, and can be nested inside other containers in the ScrollViewer. The optional `ScrollIntoViewStyle` argument picks where the child ends up: `BringIntoView` (the default) scrolls by the smallest amount, while `Top`, `Center` and `Bottom` line the child up with that part of the view. A call made while the ScrollViewer is hidden takes effect when it is shown.
+`ScrollIntoView` scrolls the ScrollViewer vertically so a child shows, without changing focus. The child can be a Forms control or a visual, and can be nested inside other containers in the ScrollViewer. The optional `ScrollIntoViewStyle` argument picks where the child ends up: `BringIntoView` (the default) scrolls by the smallest amount, while `Top`, `Center` and `Bottom` line the child up with that part of the view. A call made while the ScrollViewer is hidden takes effect when it is shown. This works the same way as [ListBox's ScrollIntoView](../listbox.md#code-example-adding-a-listbox), which takes an item from `Items` instead of a child.
 
 ```csharp
 // Initialize
@@ -57,16 +57,19 @@ var scrollViewer = new ScrollViewer();
 scrollViewer.AddToRoot();
 scrollViewer.Height = 200;
 
-var buttons = new System.Collections.Generic.List<Button>();
+Button middleButton = null;
 for (int i = 0; i < 20; i++)
 {
     var button = new Button();
     button.Text = "Button " + i;
     scrollViewer.AddChild(button);
-    buttons.Add(button);
+    if (i == 10)
+    {
+        middleButton = button;
+    }
 }
 
-scrollViewer.ScrollIntoView(buttons[10], ScrollIntoViewStyle.Center);
+scrollViewer.ScrollIntoView(middleButton, ScrollIntoViewStyle.Center);
 ```
 
 {% hint style="info" %}

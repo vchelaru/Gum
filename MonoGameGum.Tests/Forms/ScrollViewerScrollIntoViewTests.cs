@@ -1,3 +1,4 @@
+using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
 using Gum.Wireframe;
@@ -204,6 +205,24 @@ public class ScrollViewerScrollIntoViewTests : BaseTestClass
     }
 
     [Fact]
+    public void ListBoxScrollIntoView_VisualInsideRowButNotInItems_ShouldLookUpItemsAndNotScroll()
+    {
+        // A visual nested in a row is inside the viewer but is not in Items. ListBox's object overload
+        // looks the argument up in Items and finds nothing; the base overload scrolls to it.
+        (ListBox listBox, List<ListBoxItem> rows) = CreateListBoxOfListBoxItems();
+        ContainerRuntime nested = new();
+        rows[20].Visual.Children.Add(nested);
+        listBox.Visual.UpdateLayout();
+
+        listBox.ScrollIntoView(nested, ScrollIntoViewStyle.Top);
+        listBox.VerticalScrollBarValue.ShouldBe(0);
+
+        ScrollViewer asViewer = listBox;
+        asViewer.ScrollIntoView(nested, ScrollIntoViewStyle.Top);
+        listBox.VerticalScrollBarValue.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
     public void ListBoxScrollIntoView_CalledThroughScrollViewerReference_ShouldAlignRowWithTop()
     {
         (ListBox listBox, List<ListBoxItem> rows) = CreateListBoxOfListBoxItems();
@@ -212,6 +231,83 @@ public class ScrollViewerScrollIntoViewTests : BaseTestClass
         asViewer.ScrollIntoView(rows[20], ScrollIntoViewStyle.Top);
 
         Top(rows[20].Visual).ShouldBe(Top(listBox.ClipContainer), tolerance: 1);
+    }
+
+    #endregion
+
+    #region BringIntoView matches the shipped ListBox behavior
+
+    private static ListBox CreateHorizontallyScrolledListBox()
+    {
+        ListBox listBox = new(new Gum.Forms.DefaultVisuals.V3.ScrollViewerVisual(tryCreateFormsObject: false));
+        listBox.AddToRoot();
+        listBox.Visual.Width = 200;
+        listBox.Visual.Height = 120;
+        listBox.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
+        listBox.HorizontalSizeMode = SizeMode.Fixed;
+        listBox.InnerPanel.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+        listBox.InnerPanel.Width = 0;
+        for (int i = 0; i < 30; i++)
+        {
+            listBox.Items!.Add("Row " + i);
+        }
+        foreach (ListBoxItem row in listBox.ListBoxItems)
+        {
+            row.Visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            row.Visual.Width = 600;
+        }
+        listBox.Visual.UpdateLayout();
+        listBox.HorizontalScrollBarMaximum.ShouldBeGreaterThan(0, "the test needs horizontal scroll range");
+        listBox.HorizontalScrollBarValue = 100;
+        return listBox;
+    }
+
+    [Fact]
+    public void ListBoxScrollIndexIntoView_ShouldKeepHorizontalScroll()
+    {
+        ListBox listBox = CreateHorizontallyScrolledListBox();
+
+        listBox.ScrollIndexIntoView(25);
+
+        listBox.VerticalScrollBarValue.ShouldBeGreaterThan(0);
+        listBox.HorizontalScrollBarValue.ShouldBe(100);
+    }
+
+    [Fact]
+    public void ListBoxSelectedIndex_ShouldKeepHorizontalScroll()
+    {
+        ListBox listBox = CreateHorizontallyScrolledListBox();
+
+        listBox.SelectedIndex = 25;
+
+        listBox.HorizontalScrollBarValue.ShouldBe(100);
+    }
+
+    [Fact]
+    public void ListBoxScrollIndexIntoView_RowTallerThanViewBelowIt_ShouldAlignRowBottom()
+    {
+        (ListBox listBox, List<ListBoxItem> rows) = CreateListBoxOfListBoxItems();
+        GraphicalUiElement tall = rows[10].Visual;
+        tall.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        tall.Height = 300;
+        listBox.Visual.UpdateLayout();
+
+        listBox.ScrollIndexIntoView(10);
+
+        Bottom(tall).ShouldBe(Bottom(listBox.ClipContainer), tolerance: 1);
+    }
+
+    [Fact]
+    public void ScrollIntoView_ChildTallerThanViewBelowIt_ShouldAlignChildBottom()
+    {
+        (ScrollViewer viewer, List<Button> buttons) = CreateLaidOutViewer();
+        buttons[10].Visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        buttons[10].Visual.Height = 300;
+        viewer.Visual.UpdateLayout();
+
+        viewer.ScrollIntoView(buttons[10]);
+
+        Bottom(buttons[10].Visual).ShouldBe(Bottom(viewer.ClipContainer), tolerance: 1);
     }
 
     #endregion

@@ -783,8 +783,9 @@ public class ScrollViewer :
 
     /// <summary>
     /// Scrolls so that <paramref name="element"/>, a visual anywhere inside this viewer, is in view.
-    /// Focus does not change. <see cref="ScrollIntoViewStyle.BringIntoView"/> scrolls both axes by the least
-    /// amount; Top, Center and Bottom align the element vertically. A request made while the viewer is
+    /// Focus does not change, and only the vertical axis scrolls. <see cref="ScrollIntoViewStyle.BringIntoView"/>
+    /// scrolls the least amount (an element taller than the view and below it gets its bottom aligned);
+    /// Top, Center and Bottom align the element with that part of the view. A request made while the viewer is
     /// hidden is applied once it is shown (the latest request wins). Does nothing if the element is not
     /// inside this viewer.
     /// </summary>
@@ -809,12 +810,6 @@ public class ScrollViewer :
 
         _pendingScrollElement = null;
 
-        if (style == ScrollIntoViewStyle.BringIntoView)
-        {
-            ScrollDescendantIntoView(element);
-            return;
-        }
-
         if (verticalScrollBar == null)
         {
             return;
@@ -822,6 +817,10 @@ public class ScrollViewer :
 
         switch (style)
         {
+            case ScrollIntoViewStyle.BringIntoView:
+                verticalScrollBar.Value += GetAmountToShow(element.AbsoluteTop, element.AbsoluteBottom,
+                    clipContainer.AbsoluteTop, clipContainer.AbsoluteBottom, alignLeadingEdgeIfLarger: false);
+                break;
             case ScrollIntoViewStyle.Top:
                 verticalScrollBar.Value += element.AbsoluteTop - clipContainer.AbsoluteTop;
                 break;
@@ -904,10 +903,12 @@ public class ScrollViewer :
         }
     }
 
-    private static double GetAmountToShow(float start, float end, float viewStart, float viewEnd)
+    // The least scroll that shows [start, end]. An element larger than the view gets its leading edge
+    // aligned when alignLeadingEdgeIfLarger is true (focus); otherwise it is aligned to the edge it is past.
+    private static double GetAmountToShow(float start, float end, float viewStart, float viewEnd, bool alignLeadingEdgeIfLarger = true)
     {
         bool isLargerThanView = end - start > viewEnd - viewStart;
-        if (start < viewStart || isLargerThanView)
+        if (start < viewStart || (alignLeadingEdgeIfLarger && isLargerThanView))
         {
             return start - viewStart;
         }
