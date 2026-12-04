@@ -1,6 +1,7 @@
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -91,8 +92,10 @@ public class VariableClearLogic : IVariableClearLogic
                 case CategoryResetSource.DefaultState:
                     message = $"The variable {variable.Name} is part of the category {categoryName} so it cannot be removed. Instead, the value has been set to the value in the default state";
                     // The default state's entry can hold no value (an exposed variable), which a non-nullable
-                    // variable stores as inheriting.
-                    if (reset.Value == null && VariableSave.IsNonNullableValueType(variable.Type, variable.Value))
+                    // variable stores as inheriting. The root standard's default recognizes an enum with no value.
+                    if (reset.Value == null &&
+                        (VariableSave.IsNonNullableValueType(variable.Type, variable.Value) ||
+                         VariableSave.IsNonNullableValueType(variable.Type, ObjectFinder.Self.GetRootVariable(variable.Name, element)?.Value)))
                     {
                         variable.SetsValue = false;
                     }
