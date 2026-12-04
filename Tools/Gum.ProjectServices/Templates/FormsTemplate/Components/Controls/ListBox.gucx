@@ -424,6 +424,7 @@
       <Variable Type="DimensionUnitType" Name="ClipContainerInstance.HeightUnits" SetsValue="true">
         <Value xsi:type="xsd:int">2</Value>
       </Variable>
+      <Variable Type="float?" Name="ClipContainerInstance.MaxHeight" SetsValue="true" />
       <Variable Type="float" Name="ClipContainerParent.Height" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
       </Variable>

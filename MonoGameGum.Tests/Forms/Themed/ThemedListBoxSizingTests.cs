@@ -8,8 +8,8 @@ namespace MonoGameGum.Tests.Forms.Themed;
 
 /// <summary>
 /// A theme ListBox switched from SizingCategory FitChildren to Fixed must not keep FitChildren's
-/// ClipContainerInstance.MaxHeight cap. The runtime skips null values when applying a state, so the
-/// Fixed state clears the cap with a large value. #7662
+/// ClipContainerInstance.MaxHeight cap. The Fixed state clears it with an explicit null, which the
+/// runtime applies because MaxHeight's type is nullable. #7662
 /// </summary>
 public class ThemedListBoxSizingTests : FileThemeInputTestBase
 {

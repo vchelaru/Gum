@@ -13,19 +13,14 @@ namespace Gum.ProjectServices.Tests;
 /// <summary>
 /// #7648: if any state of a category sets a variable, every state of that category sets it
 /// (the other states with the Default state's value), so switching states never leaves a value
-/// stuck from another state.
+/// stuck from another state. An explicit null of a nullable type counts as set, since the runtime
+/// applies it (#7662).
 /// </summary>
 public class CategoryStateConsistencyTemplateTests
 {
     private static readonly string[] ThemeNames =
     {
         "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95"
-    };
-
-    // Gaps waiting on a maintainer decision (no Default or first-state value to copy); see #7648.
-    private static readonly HashSet<string> KnownUnresolvedGaps = new()
-    {
-        "SizingCategory|ClipContainerInstance.MaxHeight",
     };
 
     public static IEnumerable<object[]> TemplateDirectories()
@@ -67,7 +62,7 @@ public class CategoryStateConsistencyTemplateTests
 
                 foreach ((string name, HashSet<string> states) in setBy)
                 {
-                    if (states.Count == category.States.Count || (KnownUnresolvedGaps.Contains($"{category.Name}|{name}") || KnownUnresolvedGaps.Contains($"{component.Name}|{category.Name}|{name}")))
+                    if (states.Count == category.States.Count)
                     {
                         continue;
                     }
@@ -135,7 +130,7 @@ public class CategoryStateConsistencyTemplateTests
 
     private static IEnumerable<string> GetSetNames(StateSave state)
     {
-        foreach (VariableSave variable in state.Variables.Where(v => v.SetsValue && v.Value != null))
+        foreach (VariableSave variable in state.Variables.Where(v => v.IsAppliedWhenStateApplies()))
         {
             yield return variable.Name;
         }
