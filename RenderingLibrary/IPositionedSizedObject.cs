@@ -268,7 +268,7 @@ namespace RenderingLibrary
         /// has (the values of <see cref="GetAbsoluteLeft"/> and <see cref="GetAbsoluteTop"/>), so a walk
         /// that carries positions down the tree does not re-walk the parent chain for every renderable.
         /// </summary>
-        public static void GetAbsoluteBoundsInBake(this IRenderableIpso ipso, IRenderableIpso? bakedContainer,
+        internal static void GetAbsoluteBoundsInBake(this IRenderableIpso ipso, IRenderableIpso? bakedContainer,
             float absoluteLeft, float absoluteTop,
             out float left, out float top, out float right, out float bottom)
         {
