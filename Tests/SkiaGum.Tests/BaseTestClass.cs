@@ -6,7 +6,8 @@ namespace SkiaGum.Tests;
 /// <summary>
 /// Base for SkiaGum test classes that change process-wide Gum state. Restores the
 /// <see cref="ToolsUtilities.FileManager"/> settings, <see cref="LoaderManager.ContentLoader"/>,
-/// <see cref="LoaderManager.CacheTextures"/> and the <c>[Custom]</c> callback registries, and resets
+/// <see cref="LoaderManager.CacheTextures"/>, the <c>[Custom]</c> callback registries and the process-wide
+/// element-type registrations, and resets
 /// <see cref="Gum.Managers.ObjectFinder.Self"/>, when each test ends, so one test's relative directory, stream
 /// hook, content loader, callback or loaded project does not change what a later test loads or draws
 /// (#6502, #6585, #6580).
@@ -22,9 +23,13 @@ public class BaseTestClass : IDisposable
         Text.Customizations.ToArray();
     private readonly KeyValuePair<string, Func<int, string, LetterCustomization, LetterCustomization>>[] _contextCustomizations =
         Text.ContextCustomizations.ToArray();
+    // A test that calls ElementSaveExtensions.Reset or ClearRegistrations would otherwise leave every later
+    // by-name build making a plain GraphicalUiElement in place of each standard runtime.
+    private readonly Gum.ElementTypeRegistry _baseTypes = Gum.ElementTypeRegistry.Base.Snapshot();
 
     public virtual void Dispose()
     {
+        Gum.ElementTypeRegistry.Base.Restore(_baseTypes);
         _fileManagerState.Restore();
         _graphicalUiElementState.Restore();
         ObjectFinderState.Reset();
