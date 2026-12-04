@@ -783,6 +783,37 @@ public class GumxImportServiceTests : IDisposable
     // ── Standard animations (#5238, #5340) ────────────────────────────────
 
     [Fact]
+    public async Task ImportAsync_StandardAnimations_PointTheStandardsAnimationFilesAtTheDestinationSidecar()
+    {
+        string standardName = "Text";
+        string standardFile = Path.Combine(_sourceDir, "Standards", $"{standardName}.{GumProjectSave.StandardExtension}");
+        Directory.CreateDirectory(Path.GetDirectoryName(standardFile)!);
+        File.WriteAllText(standardFile, $"<StandardElementSave><Name>{standardName}</Name>" +
+            "<AnimationFiles><AnimationFile>Anim/Text.ganx</AnimationFile></AnimationFiles></StandardElementSave>");
+        StandardElementSave standard = new StandardElementSave
+        {
+            Name = standardName,
+            States = new() { new StateSave { Name = "Default", Variables = new() } },
+            AnimationFiles = new() { "Anim/Text.ganx" },
+        };
+        ElementAnimationsSave animations = new();
+        animations.Animations.Add(new AnimationSave { Name = "Fade" });
+        Directory.CreateDirectory(Path.Combine(_sourceDir, "Anim"));
+        animations.Save(Path.Combine(_sourceDir, "Anim", "Text.ganx"));
+
+        GumProjectSave source = SourceProject();
+        source.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        _gumProject.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        source.StandardElements.Add(standard);
+
+        await _sut.ImportAsync(SelectionsForStandard(standard), source, _sourceDir, destinationSubfolder: "");
+
+        StandardElementSave written = FileManager.XmlDeserialize<StandardElementSave>(
+            Path.Combine(_projectDir, "Standards", $"{standardName}.{GumProjectSave.StandardExtension}"));
+        written.AnimationFiles.ShouldBe(new[] { $"Standards/{standardName}Animations.ganx" });
+    }
+
+    [Fact]
     public async Task ImportAsync_StandardAnimations_ReplaceDestinationAnimationsWhole()
     {
         // Importing a standard replaces the destination's standard file whole (#5340), so its

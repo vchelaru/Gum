@@ -31,7 +31,7 @@ namespace ImportFromGumxPlugin.Services;
 public class GumxImportService : IGumxImportService
 {
     private readonly IImportLogic _importLogic;
-    // The components and screens this import writes, keyed by "Subfolder/DestName", so the animation step can point
+    // The components, screens and standards this import writes, keyed by "Subfolder/DestName", so the animation step can point
     // their AnimationFiles at the destination sidecar (#7981).
     private readonly Dictionary<string, ElementSave> _importedClones = new(StringComparer.OrdinalIgnoreCase);
     private readonly IProjectState _projectState;
@@ -748,9 +748,12 @@ public class GumxImportService : IGumxImportService
         {
             return;
         }
-        string extension = clone is ScreenSave
-            ? ScreenExtension(IsDestinationJsonFormat)
-            : ComponentExtension(IsDestinationJsonFormat);
+        string extension = clone switch
+        {
+            ScreenSave => ScreenExtension(IsDestinationJsonFormat),
+            StandardElementSave => StandardExtension(IsDestinationJsonFormat),
+            _ => ComponentExtension(IsDestinationJsonFormat),
+        };
         string elementPath = Path.Combine(projectDir, elementSubfolder, destName + "." + extension);
         MuteFileWatcher(elementPath);
         clone.Save(elementPath, UseCompact);
@@ -1029,6 +1032,7 @@ public class GumxImportService : IGumxImportService
             standardFile =>
             {
                 externalPlan.Rewrite(standardFile);
+                TrackClone(standardFile);
                 standardFile.Save(destPath, UseCompact);
             });
     }
