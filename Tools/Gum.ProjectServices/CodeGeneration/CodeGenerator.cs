@@ -2404,6 +2404,7 @@ public class CodeGenerator
             // Tool-only flags older projects still save; the runtime has no member for them, and an instance's
             // assignment of them is skipped too (GetCodeLine).
             // A variable newer than the target runtime has no member to set (#8587).
+            // A null is left out even for a nullable type: a constructed standard already holds null there (#7662).
             if (!variable.SetsValue || variable.Value == null ||
                 variable.Name == "IsOverrideInCodeGen" || variable.Name == "IsXamarinFormsControl" ||
                 !IsRootNameSupportedBySyntaxVersion(variable.Name, context.ResolvedSyntaxVersion))
@@ -5953,9 +5954,9 @@ public class CodeGenerator
         var variablesToConsider = defaultState.Variables
             .Where(item =>
             {
+                // Same rule as the runtime's ApplyState: a nullable null is assigned, every other null is not.
                 var shouldInclude =
-                    item.Value != null &&
-                    item.SetsValue &&
+                    item.IsAppliedWhenStateApplies() &&
                     string.IsNullOrEmpty(item.SourceObject);
 
                 // A category state can pick one of the element's own categories, which its base lacks, so only the
@@ -6279,6 +6280,10 @@ public class CodeGenerator
     private string? VariableValueToGumCodeValue(VariableSave variable, CodeGenerationContext context, object? forcedValue = null)
     {
         var value = forcedValue ?? variable.Value;
+        if (value == null && variable.IsAppliedNull())
+        {
+            return "null";
+        }
         var rootName = variable.GetRootName();
         var isState = variable.IsState(context.Element, out ElementSave? categoryContainer, out StateSaveCategory? category);
 
@@ -7410,9 +7415,9 @@ public class CodeGenerator
 
     private bool GetIfVariableShouldBeIncludedForInstance(InstanceSave? instance, VariableSave item, RecursiveVariableFinder baseRecursiveVariableFinder, ElementSave instanceBaseElement, ElementSave formsControlElement, ElementSave container, OutputLibrary outputLibrary)
     {
+        // Same rule as the runtime's ApplyState: a nullable null is assigned, every other null is not.
         var shouldInclude =
-                                item.Value != null &&
-                                item.SetsValue &&
+                                item.IsAppliedWhenStateApplies() &&
                                 item.SourceObject == instance?.Name &&
                                 item.GetRootName() != "ContainedType";
 
