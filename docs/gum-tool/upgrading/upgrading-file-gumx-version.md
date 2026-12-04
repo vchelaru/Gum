@@ -203,3 +203,21 @@ Version 10 uses the **same XML format** as Version 9. There is **no format conve
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source. New projects created with the 2027 January tool (or later) are stamped Version 10 automatically.
 {% endhint %}
+
+## Version 11
+
+**Required Gum Tool Version**: 2027 January (or later)
+
+This version changes how Gum finds an element's animation file, such as `Components/PopupAnimations.ganx`. Below version 11, Gum finds it by its name. At version 11, each element lists its animation file in its own file (`.gusx`, `.gucx` or `.gutx`), and Gum loads only the files listed there. The Gum tool keeps the list up to date when you add, rename or delete animations.
+
+✅After changing the version number, open the project in the Gum tool. Gum adds each element's existing animation file to the element's list and saves the elements. Running [gumcli edit](../../cli/edit.md#setprojectproperty) with `setProjectProperty` makes the same change.
+
+⚠️If you change the version number and run your game without opening the project in the Gum tool first, your game loads no animations, since no element lists its animation file yet.
+
+Version 11 uses the **same XML format** as Version 10. There is no **Save All** step.
+
+❗Be sure that your entire team is using the new version of Gum (2027 January or later) before making this upgrade.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. New projects created with the 2027 January tool (or later) are stamped Version 11 automatically.
+{% endhint %}

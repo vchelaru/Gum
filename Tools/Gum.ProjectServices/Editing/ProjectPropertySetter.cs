@@ -108,7 +108,8 @@ internal static class ProjectPropertySetter
     }
 
     // The tool upgrades a project when it opens one whose Version was raised by hand: the load's Initialize
-    // back-fills the standard variables the new version allows. Raising it here runs that same Initialize.
+    // back-fills the standard variables the new version allows, and elements list their animation files.
+    // Raising it here runs the same steps.
     private static void RaiseVersion(GumProjectSave project, JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int version))
@@ -125,6 +126,7 @@ internal static class ProjectPropertySetter
         }
         project.Version = version;
         project.Initialize(tolerateMissingDefaultStates: true);
+        ElementAnimationFiles.ListExistingSidecars(project);
     }
 
     private static string ToStoredPath(string path, GumProjectSave project) =>

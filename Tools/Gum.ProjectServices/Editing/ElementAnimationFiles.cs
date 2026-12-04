@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
@@ -62,6 +63,33 @@ public static class ElementAnimationFiles
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Lists, in <see cref="ElementSave.AnimationFiles"/>, each element's sidecar that exists on disk but is not listed
+    /// yet, and returns the elements that changed so the caller can save them. This is the upgrade step for a project
+    /// raised to <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/> from a version that found
+    /// sidecars by name; without it the runtime stops loading their animations. It runs on every load as well as on a
+    /// version raise, because a version edited by hand in the .gumx arrives already raised. Does nothing below that
+    /// version.
+    /// </summary>
+    public static IReadOnlyList<ElementSave> ListExistingSidecars(GumProjectSave project)
+    {
+        List<ElementSave> changed = new List<ElementSave>();
+        if (!project.UsesExplicitAnimationFileReferences || string.IsNullOrEmpty(project.FullFileName))
+        {
+            return changed;
+        }
+
+        foreach (ElementSave element in project.AllElements)
+        {
+            if (GetPath(element, project) is { } path && path.Exists()
+                && UpdateReference(element, project, hasAnimations: true))
+            {
+                changed.Add(element);
+            }
+        }
+        return changed;
     }
 
     /// <summary>

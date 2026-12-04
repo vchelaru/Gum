@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Gum;
+using Gum.Bundle;
 using Gum.DataTypes;
+using Gum.StateAnimation.SaveClasses;
 using Shouldly;
 
 namespace Gum.Cli.Tests;
@@ -108,6 +111,63 @@ public class RaiseProjectVersionTests : BaseTestClass
         result.StandardError.ShouldContain("Version");
         result.StandardError.ShouldContain(expectedInMessage);
         File.ReadAllText(projectPath).ShouldBe(before);
+    }
+
+    // A project as version 10 saved it: a component whose animations live in PopupAnimations.ganx beside it, found
+    // by name, so the component does not list the file.
+    private string CreateVersion10ProjectWithAnimatedComponent()
+    {
+        string projectPath = Path.Combine(TempDirectory, "MyProject", "MyProject.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        GumProjectSave project = GumProjectSave.Load(projectPath, out _)!;
+        project.Version = (int)GumProjectSave.GumxVersions.PolygonFillExpansion;
+        project.Save(projectPath, saveElements: true);
+        Edit(projectPath, "{ \"op\": \"addComponent\", \"name\": \"Popup\" }").ExitCode.ShouldBe(0);
+
+        ElementAnimationsSave animations = new ElementAnimationsSave();
+        animations.Animations.Add(new AnimationSave { Name = "FadeIn" });
+        animations.Save(Path.Combine(TempDirectory, "MyProject", "Components", "PopupAnimations.ganx"));
+        return projectPath;
+    }
+
+    // What a game sees: the saved project's listed animation files, loaded the way the runtime loads them.
+    private static void ShouldListAndLoadPopupAnimations(string projectPath)
+    {
+        GumProjectSave saved = GumProjectSave.Load(projectPath, out _)!;
+        saved.Version.ShouldBe(GumProjectSave.NativeVersion);
+        saved.Components.Single(component => component.Name == "Popup").AnimationFiles
+            .ShouldBe(new[] { "Components/PopupAnimations.ganx" });
+
+        int loaded = GumAnimationLoader.LoadAnimationsFromProvider(saved,
+            new LooseFileGumFileProvider(Path.GetDirectoryName(projectPath)!));
+
+        loaded.ShouldBe(1);
+        saved.ElementAnimations.Single().Animations.Single().Name.ShouldBe("FadeIn");
+    }
+
+    [Fact]
+    public void Edit_SetProjectPropertyVersion_To11_ListsEachElementsAnimationFile()
+    {
+        string projectPath = CreateVersion10ProjectWithAnimatedComponent();
+
+        CliTestHelper result = Edit(projectPath, SetVersion(GumProjectSave.NativeVersion.ToString()));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        ShouldListAndLoadPopupAnimations(projectPath);
+    }
+
+    [Fact]
+    public void Resave_AProjectWhoseVersionWasRaisedTo11ByHand_ListsEachElementsAnimationFile()
+    {
+        string projectPath = CreateVersion10ProjectWithAnimatedComponent();
+        GumProjectSave handEdited = GumProjectSave.Load(projectPath, out _)!;
+        handEdited.Version = GumProjectSave.NativeVersion;
+        handEdited.Save(projectPath, saveElements: false);
+
+        CliTestHelper result = CliTestHelper.Run("resave", projectPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        ShouldListAndLoadPopupAnimations(projectPath);
     }
 
     [Fact]
