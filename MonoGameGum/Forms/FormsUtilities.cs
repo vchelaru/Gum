@@ -901,7 +901,8 @@ public class FormsUtilities
     /// The template a from-file ListBox's FrameworkElementTemplate names by component (#8477), or null when the
     /// project has no such component. Like the popup templates, the component is resolved by name each time a
     /// row is created, so a hot reload's project is what gets built. A component with ListBoxItemBehavior (on
-    /// itself or a base) builds with its own ListBoxItem; any other component is wrapped in a new one.
+    /// itself or a base) builds with its own ListBoxItem; any other component is wrapped in a new one. A component
+    /// removed since (hot reload) gives a default ListBoxItem and a console warning.
     /// </summary>
     internal static FrameworkElementTemplate? CreateFromFileListBoxItemTemplate(string componentName)
     {
@@ -912,9 +913,13 @@ public class FormsUtilities
 
         return new FrameworkElementTemplate(() =>
         {
-            ComponentSave component = ObjectFinder.Self.GetComponent(componentName)
-                ?? throw new InvalidOperationException(
-                    $"The ListBox item template names the component {componentName}, which the project no longer has.");
+            ComponentSave? component = ObjectFinder.Self.GetComponent(componentName);
+            if (component == null)
+            {
+                // A hot reload deleted it after the template was set: the row gets the default look instead.
+                Console.WriteLine($"The ListBox item template names the component {componentName}, which the project no longer has. Using the default ListBoxItem.");
+                return new ListBoxItem();
+            }
 
             if (Gum.ProjectServices.FormsBehaviorChain.GetBehaviors(component).Any(item => item.Name == StandardFormsBehaviorNames.ListBoxItemBehaviorName) &&
                 component.ToGraphicalUiElement(SystemManagers.Default, addToManagers: false) is InteractiveGue { FormsControlAsObject: ListBoxItem listBoxItem })

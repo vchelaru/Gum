@@ -579,6 +579,29 @@ public class BehaviorFormsPropertyApplyTests : BaseTestClass
         listBox.FrameworkElementTemplate.ShouldBeNull();
     }
 
+    [Fact]
+    public void FromFile_TemplateComponentRemovedBeforeARowIsCreated_FallsBackToADefaultRowAndWarns()
+    {
+        // A hot reload can delete the component after the template was set.
+        ListBox listBox = LoadListBoxWithTemplate("ItemRow", rowBaseType: "Container");
+        ObjectFinder.Self.GumProjectSave!.Components.RemoveAll(item => item.Name == "ItemRow");
+        System.IO.TextWriter original = System.Console.Out;
+        System.IO.StringWriter console = new System.IO.StringWriter();
+        System.Console.SetOut(console);
+        try
+        {
+            listBox.Items.Add("a");
+        }
+        finally
+        {
+            System.Console.SetOut(original);
+        }
+
+        listBox.ListBoxItems.Count.ShouldBe(1);
+        listBox.ListBoxItems[0].Visual.ElementSave?.Name.ShouldNotBe("ItemRow");
+        console.ToString().ShouldContain("ItemRow");
+    }
+
     private static ListBox LoadListBoxWithTemplate(string rowName, string? rowBaseType)
     {
         string gumx = System.IO.Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx");
