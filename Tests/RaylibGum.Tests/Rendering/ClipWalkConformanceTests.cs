@@ -342,7 +342,9 @@ public class ClipWalkConformanceTests : BaseTestClass
         innerClip.Height = 100;
         innerClip.ClipsChildren = true;
 
+#pragma warning disable CS0618 // ColoredRectangleRuntime is obsolete; simplest solid fill, like the rest of this class.
         ColoredRectangleRuntime fill = new();
+#pragma warning restore CS0618
         fill.Width = 100;
         fill.Height = 100;
         fill.Color = new Color((byte)0, (byte)255, (byte)0, (byte)255);

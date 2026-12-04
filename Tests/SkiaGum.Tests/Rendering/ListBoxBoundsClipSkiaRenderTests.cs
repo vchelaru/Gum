@@ -95,7 +95,9 @@ public class ListBoxBoundsClipSkiaRenderTests : BaseTestClass
         scroller.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
         scroller.ClipsChildren = true;
         boundsContainer.AddChild(scroller);
+#pragma warning disable CS0618 // ColoredRectangleRuntime is obsolete; simplest solid fill.
         global::Gum.GueDeriving.ColoredRectangleRuntime fill = new();
+#pragma warning restore CS0618
         fill.Width = 100;
         fill.Height = 150;
         fill.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
