@@ -17,7 +17,9 @@ public enum ReferenceType
     InstanceOfType,
     ElementOfType,
     ContainedTypeInList,
-    VariableReference
+    VariableReference,
+    /// <summary>A variable whose value names the element, such as a ListBox's FrameworkElementTemplate. Found by the tool, not by ObjectFinder.</summary>
+    ComponentVariable
 }
 #endregion
 

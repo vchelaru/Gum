@@ -89,4 +89,20 @@ public class ComponentVariableReferenceTests : BaseTestClass
         template.Value.ShouldBe("Rows/ItemRow");
         changed.ShouldContain(_screen);
     }
+
+    [Fact]
+    public void DisplayReferencesDialog_TemplateValueInACategoryState_IsListed()
+    {
+        // The tool saves the template with Type "string"; only the FormsProperty declaration says Component.
+        VariableSave template = new VariableSave { Name = "ListBoxInstance.FrameworkElementTemplate", Type = "string", Value = "ItemRow", SetsValue = true };
+        _categoryState.Variables.Add(template);
+        Gum.Dialogs.DisplayReferencesDialog dialog = new Gum.Dialogs.DisplayReferencesDialog(new Mock<Gum.ToolStates.ISelectedState>().Object);
+
+        dialog.ElementSave = _itemRow;
+
+        TypedElementReference reference = dialog.References.Single(item => item.ReferencingObject == template);
+        reference.ReferenceType.ShouldBe(ReferenceType.ComponentVariable);
+        reference.OwnerOfReferencingObject.ShouldBe(_screen);
+        reference.StateSave.ShouldBe(_categoryState);
+    }
 }

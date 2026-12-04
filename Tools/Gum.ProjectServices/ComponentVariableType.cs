@@ -1,6 +1,7 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using System.Collections.Generic;
 
 namespace Gum.ProjectServices;
 
@@ -33,5 +34,33 @@ public static class ComponentVariableType
 
         return declaringElement != null
             && FormsBehaviorChain.FindFormsPropertyDeclaration(declaringElement, variable.GetRootName())?.Type == Name;
+    }
+
+    /// <summary>
+    /// The component variables in every state of every element in <paramref name="project"/> whose value names
+    /// <paramref name="element"/>, for the tool's references list. ObjectFinder.GetElementReferencesToThis does not
+    /// report them because the type is often known only from a behavior's FormsProperty declaration.
+    /// </summary>
+    public static List<TypedElementReference> GetReferencesTo(GumProjectSave project, ElementSave element)
+    {
+        List<TypedElementReference> references = new List<TypedElementReference>();
+        foreach (ElementSave owner in project.AllElements)
+        {
+            foreach (StateSave state in owner.AllStates)
+            {
+                foreach (VariableSave variable in state.Variables)
+                {
+                    if (variable.Value as string == element.Name && IsComponentVariable(owner, variable))
+                    {
+                        references.Add(new TypedElementReference(variable, ReferenceType.ComponentVariable)
+                        {
+                            OwnerOfReferencingObject = owner,
+                            StateSave = state
+                        });
+                    }
+                }
+            }
+        }
+        return references;
     }
 }
