@@ -117,6 +117,10 @@ namespace Gum.DataTypes
             {
                 return new FontTypeConverter(Locator.GetRequiredService<IInstalledFontProvider>());
             }
+            else if (variableSave.Type == VariableSave.ComponentType)
+            {
+                return new AvailableComponentsConverter(() => ObjectFinder.Self.GumProjectSave);
+            }
             else if (variableSave.Name == "Guide")
             {
                 AvailableGuidesTypeConverter availableGuidesTypeConverter = new AvailableGuidesTypeConverter();

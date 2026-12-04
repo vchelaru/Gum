@@ -921,6 +921,9 @@ public class CodeGeneratorFormsPropertyTests : BaseTestClass
             case "float":
             case "double":
                 return 3;
+            case "Component":
+                // A component the screen built by CreateScreen holds.
+                return "ControlStandard";
             default:
                 Type enumType = typeof(Gum.Forms.Controls.FrameworkElement).Assembly.GetTypes()
                     .First(item => item.IsEnum && item.Name == type);
@@ -941,5 +944,36 @@ public class CodeGeneratorFormsPropertyTests : BaseTestClass
             current = Path.GetDirectoryName(current) ?? throw new InvalidOperationException("Templates directory not found");
         }
         throw new InvalidOperationException("Templates directory not found");
+    }
+
+    [Fact]
+    public void GetCodeForInstance_ComponentTypedTemplate_AssignsFrameworkElementTemplateOfGeneratedClass()
+    {
+        // #8477: a Type="Component" FormsProperty holds a component name; in code it is a template that
+        // builds that component's generated class.
+        (ScreenSave screen, InstanceSave instance) = CreateScreen("ListBoxBehavior",
+            Declare("FrameworkElementTemplate", "Component"));
+        AddComponent("Controls/ItemRow", "Container", behaviorName: null);
+        Author(screen, "ControlInstance.FrameworkElementTemplate", "Component", "Controls/ItemRow");
+
+        string code = GenerateInstance(instance, screen);
+
+        code.ShouldContain(
+            "this.ControlInstance.FrameworkElementTemplate = new global::Gum.Forms.FrameworkElementTemplate(typeof(global::MyGame.Components.ItemRow));");
+        code.ShouldNotContain("Visual.FrameworkElementTemplate");
+    }
+
+    [Fact]
+    public void GetCodeForInstance_ComponentTypedTemplateNamingMissingOrEmptyComponent_EmitsNoAssignment()
+    {
+        (ScreenSave screen, InstanceSave instance) = CreateScreen("ListBoxBehavior",
+            Declare("FrameworkElementTemplate", "Component"));
+        Author(screen, "ControlInstance.FrameworkElementTemplate", "Component", "Controls/Missing");
+
+        GenerateInstance(instance, screen).ShouldNotContain("FrameworkElementTemplate");
+
+        screen.DefaultState!.Variables.Single(item => item.Name == "ControlInstance.FrameworkElementTemplate").Value = "";
+
+        GenerateInstance(instance, screen).ShouldNotContain("FrameworkElementTemplate");
     }
 }

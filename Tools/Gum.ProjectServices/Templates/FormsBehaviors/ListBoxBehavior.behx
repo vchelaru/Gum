@@ -18,6 +18,9 @@
     <Value xsi:type="xsd:string">Vertical</Value>
     <Description>Vertical stacks items top-to-bottom; Horizontal stacks left-to-right. Empty leaves the inner panel's authored ChildrenLayout untouched.</Description>
   </FormsProperty>
+  <FormsProperty Type="Component" Name="FrameworkElementTemplate">
+    <Description>The component each item is built from. Empty uses the default ListBoxItem.</Description>
+  </FormsProperty>
   <ToolOnlyVariableReference>ListBoxCategoryState = IsEnabled ? "Enabled" : "Disabled"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>VerticalScrollBarInstance.Visible = VerticalScrollBarVisibility == "Visible"</ToolOnlyVariableReference>
   <ToolOnlyVariableReference>InnerPanelInstance.ChildrenLayout = Orientation == "Horizontal" ? "LeftToRightStack" : "TopToBottomStack"</ToolOnlyVariableReference>

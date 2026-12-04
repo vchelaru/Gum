@@ -40,6 +40,12 @@ public class VariableSave
         return IsFont;
     }
 
+    /// <summary>
+    /// The <see cref="Type"/> of a variable whose value is the name of a component in the project, such as
+    /// ListBox's FrameworkElementTemplate.
+    /// </summary>
+    public const string ComponentType = "Component";
+
     public string Type
     {
         get;
