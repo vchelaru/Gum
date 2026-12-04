@@ -35,14 +35,14 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
             Renderer.NormalBlendState = Gum.BlendState.AlphaBlend;
 
             // Premultiplied white at ~50% alpha (color 128, alpha 128). Correct bake: fill * 0.5 with alpha 0.5.
-            XnaColor[] pixels = Render(new XnaColor((byte)128, (byte)128, (byte)128, (byte)128));
+            XnaColor[] pixels = Render(new XnaColor((byte)128, (byte)128, (byte)128, (byte)128), out string diagnostics);
 
             XnaColor hole = pixels[(50 * CaptureSize) + 50];
             const int tolerance = 6;
-            System.Math.Abs(hole.R - 100).ShouldBeLessThanOrEqualTo(tolerance);
-            System.Math.Abs(hole.G - 15).ShouldBeLessThanOrEqualTo(tolerance);
-            System.Math.Abs(hole.B - 15).ShouldBeLessThanOrEqualTo(tolerance);
-            System.Math.Abs(hole.A - 128).ShouldBeLessThanOrEqualTo(tolerance);
+            System.Math.Abs(hole.R - 100).ShouldBeLessThanOrEqualTo(tolerance, diagnostics);
+            System.Math.Abs(hole.G - 15).ShouldBeLessThanOrEqualTo(tolerance, diagnostics);
+            System.Math.Abs(hole.B - 15).ShouldBeLessThanOrEqualTo(tolerance, diagnostics);
+            System.Math.Abs(hole.A - 128).ShouldBeLessThanOrEqualTo(tolerance, diagnostics);
         }
         finally
         {
@@ -50,8 +50,13 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
         }
     }
 
-    private static XnaColor[] Render(XnaColor premultipliedMaskColor)
+    // #8847: failed once on the Mesa CI job with hole.R at 0 or 200 and never reproduced. The
+    // message tells the cases apart: a fill-only pixel at 0 means the fill or the whole target is
+    // missing, fill intact with the hole at 200 means the mask was dropped, and the hole at 0 means
+    // the mask hit at full alpha. It also names the baked target per frame and at the read.
+    private static XnaColor[] Render(XnaColor premultipliedMaskColor, out string diagnostics)
     {
+        System.Text.StringBuilder log = new();
         using MinimalGame game = new();
         game.RunOneFrame();
 
@@ -85,21 +90,37 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
 
         for (int i = 0; i < 2; i++)
         {
+            int bakesBefore = renderer.RenderTargetBakeCount;
             gd.SetRenderTarget(capture);
             gd.Clear(XnaColor.Black);
             renderer.Draw(managers);
+            log.Append($"frame {i}: bakes +{renderer.RenderTargetBakeCount - bakesBefore}, ")
+                .Append($"baked target {Describe(renderer.TryGetBakedRenderTargetFor(renderTarget))}").AppendLine();
         }
         gd.SetRenderTarget(null);
 
         XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
-        // The composite-back blit is not read: this harness has no FRB shader, so it can't model the
+        // The composite-back blit is not asserted: this harness has no FRB shader, so it can't model the
         // premultiplied blit. The baked target is what the blend under test writes.
         RenderTarget2D baked = renderer.TryGetBakedRenderTargetFor(renderTarget)!;
         baked.GetData(pixels);
 
+        XnaColor[] composite = new XnaColor[CaptureSize * CaptureSize];
+        capture.GetData(composite);
+        log.Append($"read: baked target {Describe(baked)}, targets bound {gd.GetRenderTargets().Length}").AppendLine()
+            .Append($"baked hole {pixels[(50 * CaptureSize) + 50]}, baked fill-only {pixels[(5 * CaptureSize) + 5]}").AppendLine()
+            .Append($"capture hole {composite[(50 * CaptureSize) + 50]}, capture fill-only {composite[(5 * CaptureSize) + 5]}");
+        diagnostics = log.ToString();
+
         root.RemoveFromManagers();
         return pixels;
     }
+
+    private static string Describe(RenderTarget2D? target) =>
+        target == null
+            ? "null"
+            : $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(target)} {target.Width}x{target.Height} " +
+              $"{target.RenderTargetUsage} disposed={target.IsDisposed}";
 
     private sealed class MinimalGame : SharedGameLease
     {
