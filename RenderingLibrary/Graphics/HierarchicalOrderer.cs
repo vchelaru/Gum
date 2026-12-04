@@ -38,8 +38,12 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             return true;
         }
 
-        BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(
-            clipBounds.GetScissorRectangle(renderable), activeClip.Value);
+        return IsInsideBoundsClip(clipBounds.GetScissorRectangle(renderable), activeClip.Value, out drawsSelf);
+    }
+
+    private static bool IsInsideBoundsClip(System.Drawing.Rectangle bounds, System.Drawing.Rectangle activeClip, out bool drawsSelf)
+    {
+        BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(bounds, activeClip);
         drawsSelf = result == BoundsClipResult.Draw;
         return result != BoundsClipResult.Skip;
     }
@@ -126,7 +130,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             ? new ClipBoundsSource(camera, layer)
             : default;
 
-        AppendRenderables(layer.Renderables, clipBounds, null, false, destination);
+        AppendRenderables(layer.Renderables, clipBounds, null, false, null, 0, 0, destination);
     }
 
     /// <inheritdoc/>
@@ -136,7 +140,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         ClipBoundsSource clipBounds = default)
     {
         destination.Clear();
-        AppendRenderables(roots, clipBounds, null, false, destination);
+        AppendRenderables(roots, clipBounds, null, false, null, 0, 0, destination);
     }
 
     private static void AppendRenderables(
@@ -144,6 +148,9 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         ClipBoundsSource clipBounds,
         System.Drawing.Rectangle? activeClip,
         bool insideBoundsClip,
+        IRenderableIpso? positionedParent,
+        float parentLeft,
+        float parentTop,
         List<DrawCommand> destination)
     {
         int count = renderables.Count;
@@ -155,21 +162,51 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                 continue;
             }
 
+            // A camera mapping reads the absolute position, which walks the parent chain. Inside a
+            // clip (and on a clipper, which maps its own scissor rectangle) it is built from the
+            // parent's instead: X + parent's absolute X is exactly what GetAbsoluteX computes when
+            // the walk's parent is the renderable's Parent. Anywhere else nothing reads it.
+            bool tracksPosition = clipBounds.MapsThroughCamera && (activeClip.HasValue || renderable.ClipsChildren);
+            float left = 0;
+            float top = 0;
+            if (tracksPosition)
+            {
+                if (positionedParent != null && renderable.Parent == positionedParent)
+                {
+                    left = renderable.X + parentLeft;
+                    top = renderable.Y + parentTop;
+                }
+                else
+                {
+                    left = renderable.GetAbsoluteLeft();
+                    top = renderable.GetAbsoluteTop();
+                }
+            }
+
             // #2998 off-screen cull: when a clip is active, skip this renderable and its whole
             // subtree if its bounds fall entirely outside the clip. Gated on a resolvable mapping
             // (the render path) so the mapping-less order-only unit tests are unaffected.
-            if (clipBounds.CanResolveCullTestBounds
-                && activeClip.HasValue
+            if (activeClip.HasValue
                 && CameraScissorExtensions.CullOffscreenWhenClipped
+                && clipBounds.CanResolveCullTestBounds
                 && CameraScissorExtensions.IsFullyOutside(
-                    clipBounds.GetCullTestBounds(renderable),
+                    tracksPosition
+                        ? clipBounds.GetCullTestBounds(renderable, left, top)
+                        : clipBounds.GetCullTestBounds(renderable),
                     activeClip.Value,
                     CameraScissorExtensions.OffscreenCullMarginInPixels))
             {
                 continue;
             }
 
-            if (!TestBoundsClip(renderable, clipBounds, activeClip, insideBoundsClip, out bool drawsSelf))
+            bool drawsSelf = true;
+            if (insideBoundsClip && activeClip.HasValue && clipBounds.CanResolveScissorRectangle
+                && !IsInsideBoundsClip(
+                    tracksPosition
+                        ? clipBounds.GetScissorRectangle(renderable, left, top)
+                        : clipBounds.GetScissorRectangle(renderable),
+                    activeClip.Value,
+                    out drawsSelf))
             {
                 continue;
             }
@@ -196,12 +233,15 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                     System.Drawing.Rectangle? childClip = activeClip;
                     if (renderable.ClipsChildren && clipBounds.CanResolveScissorRectangle)
                     {
-                        System.Drawing.Rectangle thisClip = clipBounds.GetScissorRectangle(renderable);
+                        System.Drawing.Rectangle thisClip = tracksPosition
+                            ? clipBounds.GetScissorRectangle(renderable, left, top)
+                            : clipBounds.GetScissorRectangle(renderable);
                         childClip = activeClip.HasValue
                             ? System.Drawing.Rectangle.Intersect(activeClip.Value, thisClip)
                             : thisClip;
                     }
-                    AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip), destination);
+                    AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip),
+                        tracksPosition ? renderable : null, left, top, destination);
                 }
             }
 

@@ -258,10 +258,22 @@ namespace RenderingLibrary
         /// are the plain absolute bounds.
         /// </summary>
         public static void GetAbsoluteBoundsInBake(this IRenderableIpso ipso, IRenderableIpso? bakedContainer,
+            out float left, out float top, out float right, out float bottom) =>
+            ipso.GetAbsoluteBoundsInBake(bakedContainer, ipso.GetAbsoluteLeft(), ipso.GetAbsoluteTop(),
+                out left, out top, out right, out bottom);
+
+        /// <summary>
+        /// <see cref="GetAbsoluteBoundsInBake(IRenderableIpso, IRenderableIpso?, out float, out float, out float, out float)"/>
+        /// from the <paramref name="absoluteLeft"/> and <paramref name="absoluteTop"/> the caller already
+        /// has (the values of <see cref="GetAbsoluteLeft"/> and <see cref="GetAbsoluteTop"/>), so a walk
+        /// that carries positions down the tree does not re-walk the parent chain for every renderable.
+        /// </summary>
+        public static void GetAbsoluteBoundsInBake(this IRenderableIpso ipso, IRenderableIpso? bakedContainer,
+            float absoluteLeft, float absoluteTop,
             out float left, out float top, out float right, out float bottom)
         {
-            left = ipso.GetAbsoluteLeft();
-            top = ipso.GetAbsoluteTop();
+            left = absoluteLeft;
+            top = absoluteTop;
 
             float rotation = bakedContainer?.GetAbsoluteRotation() ?? 0;
             if (bakedContainer != null && rotation != 0)

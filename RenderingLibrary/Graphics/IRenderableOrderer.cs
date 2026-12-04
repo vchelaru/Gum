@@ -105,6 +105,30 @@ public readonly struct ClipBoundsSource
         _camera != null
             ? _camera.GetCullTestBoundsFor(_worldToScreen, renderable, _bakedContainer)
             : _getCullTestBounds!(renderable);
+
+    /// <summary>
+    /// Whether the rectangles come from a camera, which reads a renderable's absolute position.
+    /// Only then is it worth carrying absolute positions down a walk for the overloads below.
+    /// </summary>
+    internal bool MapsThroughCamera => _camera != null;
+
+    /// <summary>
+    /// <see cref="GetScissorRectangle(IRenderableIpso)"/> for a renderable whose absolute left and
+    /// top the caller already has.
+    /// </summary>
+    internal System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable, float absoluteLeft, float absoluteTop) =>
+        _camera != null
+            ? _camera.GetScissorRectangleFor(_worldToScreen, renderable, _bakedContainer, absoluteLeft, absoluteTop)
+            : _getScissorRectangle!(renderable);
+
+    /// <summary>
+    /// <see cref="GetCullTestBounds(IRenderableIpso)"/> for a renderable whose absolute left and top
+    /// the caller already has.
+    /// </summary>
+    internal System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable, float absoluteLeft, float absoluteTop) =>
+        _camera != null
+            ? _camera.GetCullTestBoundsFor(_worldToScreen, renderable, _bakedContainer, absoluteLeft, absoluteTop)
+            : _getCullTestBounds!(renderable);
 }
 
 /// <summary>
