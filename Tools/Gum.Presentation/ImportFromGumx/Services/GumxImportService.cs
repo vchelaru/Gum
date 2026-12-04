@@ -320,15 +320,15 @@ public class GumxImportService : IGumxImportService
             var allComponents = selections.TransitiveComponents.Cast<ElementSave>()
                 .Concat(selections.DirectComponents)
                 .Where(IsWritten);
-            await CopyGanxFilesAsync(allComponents, "Components", nameMap, sourceBase, projectDir, result);
-            await CopyGanxFilesAsync(
+            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences, allComponents, "Components", nameMap, sourceBase, projectDir, result);
+            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
                 selections.DirectScreens.Cast<ElementSave>().Where(IsWritten),
                 "Screens", nameMap, sourceBase, projectDir, result);
             // A standard's animations are replaced whole along with its element file (#5238, #5340),
             // including by none when the source has none. Standards are never renamed, so no name map.
             if (replaceStandardAnimations)
             {
-                await CopyGanxFilesAsync(
+                await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
                     selections.Standards.Cast<ElementSave>().Where(s => !skippedElements.Contains(s)),
                     "Standards", new Dictionary<string, string>(), sourceBase, projectDir, result,
                     removeWhenSourceHasNone: true);
@@ -677,6 +677,7 @@ public class GumxImportService : IGumxImportService
     /// deleted so it matches the source.
     /// </summary>
     private async Task CopyGanxFilesAsync(
+        bool sourceUsesExplicitReferences,
         IEnumerable<ElementSave> elements,
         string elementSubfolder,
         Dictionary<string, string> nameMap,
@@ -696,7 +697,9 @@ public class GumxImportService : IGumxImportService
             ElementAnimationsSave? animations;
             try
             {
-                animations = await FetchSourceAnimationsAsync(elementSubfolder, sourceName, sourceBase);
+                animations = sourceUsesExplicitReferences
+                    ? await FetchListedSourceAnimationsAsync(element, sourceBase)
+                    : await FetchSourceAnimationsAsync(elementSubfolder, sourceName, sourceBase);
             }
             catch (Exception exception)
             {
@@ -720,6 +723,31 @@ public class GumxImportService : IGumxImportService
             result.WrittenFiles.Add(destPath);
         }
     }
+
+    /// <summary>
+    /// Loads the first animation file the source element lists in <see cref="ElementSave.AnimationFiles"/> (#7981), or
+    /// null when it lists none. A listed file the source does not have is an error, reported as a skipped item.
+    /// </summary>
+    private async Task<ElementAnimationsSave?> FetchListedSourceAnimationsAsync(ElementSave element, string sourceBase)
+    {
+        if (element.AnimationFiles.FirstOrDefault() is not { } listed)
+        {
+            return null;
+        }
+        string relativeSourcePath = listed.Replace('\\', '/');
+        string? refusal = SourceProjectContainment.GetRefusal(sourceBase, relativeSourcePath);
+        if (refusal != null) throw new IOException($"{relativeSourcePath} {refusal}");
+
+        byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
+            ?? throw new IOException($"{relativeSourcePath} was not found");
+        return DeserializeAnimations(bytes, relativeSourcePath.EndsWith("." + ElementAnimationsSave.JsonFileExtension,
+            StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static ElementAnimationsSave DeserializeAnimations(byte[] bytes, bool isJson) =>
+        isJson
+            ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'))
+            : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(new MemoryStream(bytes));
 
     /// <summary>
     /// Loads {elementName}Animations from the source's .ganx or .ganj, whichever exists, or null
