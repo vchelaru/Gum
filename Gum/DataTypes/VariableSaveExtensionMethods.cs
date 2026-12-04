@@ -48,6 +48,27 @@ namespace Gum.DataTypes
             return foundType;
         }
 
+        /// <summary>
+        /// Whether applying <paramref name="state"/>, which contains this variable, sets its value at runtime: it sets
+        /// a value and either holds one or is an explicit null of a nullable type in a state that is not a standard
+        /// element's. Every other null is skipped, so it keeps what an earlier layer or code set. A standard element's
+        /// nulls are the baseline a constructed runtime already holds, never an override (#7662).
+        /// </summary>
+        public static bool IsAppliedWhenStateApplies(this VariableSave variable, StateSave state) =>
+            variable.SetsValue && (variable.Value != null ||
+                (IsNullableTypeName(variable.Type) && state.ParentContainer is not StandardElementSave));
+
+        /// <summary>
+        /// Whether this variable is an explicit null of a nullable type ("float?") that sets a value. Applying it
+        /// clears the property, unless it belongs to a standard element's state (see
+        /// <see cref="IsAppliedWhenStateApplies"/>).
+        /// </summary>
+        public static bool IsAppliedNull(this VariableSave variable) =>
+            variable.SetsValue && variable.Value == null && IsNullableTypeName(variable.Type);
+
+        private static bool IsNullableTypeName(string? type) =>
+            type != null && type.Length > 1 && type[type.Length - 1] == '?';
+
         public static bool IsState(this VariableSave variableSave, ElementSave container)
         {
             ElementSave? throwaway1;

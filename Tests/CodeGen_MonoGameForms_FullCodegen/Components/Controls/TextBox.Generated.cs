@@ -411,6 +411,8 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         this.TextInstance.Height = -4f;
         this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         ((TextRuntime)this.TextInstance).HorizontalAlignment = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
+        ((TextRuntime)this.TextInstance).MaxLettersToShow = null;
+        ((TextRuntime)this.TextInstance).MaxNumberOfLines = null;
         this.TextInstance.Text = @"";
         ((TextRuntime)this.TextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
         this.TextInstance.Width = 0f;

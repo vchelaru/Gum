@@ -3029,7 +3029,7 @@ namespace GumRuntime
             int dropped = 0;
             foreach (VariableSave variable in state.Variables)
             {
-                if (!variable.SetsValue || variable.Value == null)
+                if (!variable.IsAppliedWhenStateApplies(state))
                 {
                     continue; // ApplyState skips these too
                 }

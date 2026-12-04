@@ -1653,10 +1653,11 @@ public partial class GraphicalUiElement
         {
             foreach (VariableSave variable in state.Variables)
             {
-                if (variable.SetsValue && variable.Value != null
-                    && FindExplicitValue(containerElement, path + "." + variable.Name) is { } overridden)
+                if (variable.IsAppliedWhenStateApplies(state)
+                    && FindExplicitVariable(containerElement, path + "." + variable.Name) is { } overridden)
                 {
-                    SetProperty(variable.Name, overridden);
+                    // An explicit nullable null is an override too (#7662).
+                    SetProperty(variable.Name, overridden.Value);
                 }
             }
 
@@ -1673,15 +1674,20 @@ public partial class GraphicalUiElement
     // Only a value an element (or one of its base types) writes for the path counts as an override. The
     // instance's own base component default, which GetValueRecursive falls back to, is not one: putting it
     // back would replace what the instance's state set (a standalone ScrollBar's Vertical Height).
-    private static object? FindExplicitValue(ElementSave element, string name)
+    private static VariableSave? FindExplicitVariable(ElementSave element, string name)
     {
         for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
         {
-            foreach (VariableSave variable in current.DefaultState?.Variables ?? new List<VariableSave>())
+            StateSave? defaultState = current.DefaultState;
+            if (defaultState == null)
             {
-                if (variable.SetsValue && variable.Value != null && variable.Name == name)
+                continue;
+            }
+            foreach (VariableSave variable in defaultState.Variables)
+            {
+                if (variable.IsAppliedWhenStateApplies(defaultState) && variable.Name == name)
                 {
-                    return variable.Value;
+                    return variable;
                 }
             }
         }
@@ -1766,7 +1772,7 @@ public partial class GraphicalUiElement
             for (int i = 0; i < variableCount; i++)
             {
                 var variable = ordered[i];
-                if (variable.Value != null)
+                if (variable.IsAppliedWhenStateApplies(state))
                 {
                     // SourceObject and the root name are the halves SetPropertyCore would cut from Name.
                     this.SetProperty(variable.Name, variable.SourceObject, variable.GetRootName(), variable.Value);
