@@ -198,6 +198,42 @@ public class StateNullValueApplyTests : BaseTestClass
 
     #endregion
 
+    #region Nullable nulls apply (#7662)
+
+    [Fact]
+    public void DerivedDefault_NullableNull_ClearsBaseValue()
+    {
+        GraphicalUiElement child = Build(
+            baseDefault: s => s.Variables.Add(Var("MaxHeight", "float?", 100f)),
+            derivedDefault: s => s.Variables.Add(Var("MaxHeight", "float?", null)));
+
+        child.MaxHeight.ShouldBeNull();
+    }
+
+    [Fact]
+    public void HolderDefault_NullableNull_ClearsInstanceValue()
+    {
+        GraphicalUiElement child = Build(
+            derivedDefault: s => s.Variables.Add(Var("MaxHeight", "float?", 100f)),
+            holderDefault: s => s.Variables.Add(Var("Child.MaxHeight", "float?", null)));
+
+        child.MaxHeight.ShouldBeNull();
+    }
+
+    [Fact]
+    public void CategoryState_NullableNull_ClearsDefaultValue()
+    {
+        GraphicalUiElement child = Build(
+            baseDefault: s => s.Variables.Add(Var("Label.MaxWidth", "float?", 100f)),
+            sizeState: s => s.Variables.Add(Var("Label.MaxWidth", "float?", null)));
+
+        child.ApplyState("SizeCategory", "Size");
+
+        child.GetGraphicalUiElementByName("Label")!.MaxWidth.ShouldBeNull();
+    }
+
+    #endregion
+
     private static VariableSave Var(string name, string type, object? value, bool setsValue = true) =>
         new VariableSave { Name = name, Type = type, Value = value, SetsValue = setsValue };
 

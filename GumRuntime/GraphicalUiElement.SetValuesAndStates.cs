@@ -1766,7 +1766,7 @@ public partial class GraphicalUiElement
             for (int i = 0; i < variableCount; i++)
             {
                 var variable = ordered[i];
-                if (variable.Value != null)
+                if (variable.IsAppliedWhenStateApplies())
                 {
                     // SourceObject and the root name are the halves SetPropertyCore would cut from Name.
                     this.SetProperty(variable.Name, variable.SourceObject, variable.GetRootName(), variable.Value);

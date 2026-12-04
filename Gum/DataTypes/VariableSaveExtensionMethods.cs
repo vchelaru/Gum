@@ -48,6 +48,24 @@ namespace Gum.DataTypes
             return foundType;
         }
 
+        /// <summary>
+        /// Whether applying a state containing this variable sets its value at runtime: it sets a value and either
+        /// holds one or is an explicit null of a nullable type (<see cref="IsAppliedNull"/>). Every other null is
+        /// skipped, so it keeps what an earlier layer set (#7662).
+        /// </summary>
+        public static bool IsAppliedWhenStateApplies(this VariableSave variable) =>
+            variable.SetsValue && (variable.Value != null || IsNullableTypeName(variable.Type));
+
+        /// <summary>
+        /// Whether this variable is an explicit null that a state applies: it sets a value, its value is null and its
+        /// type is nullable ("float?"). Applying it clears the property (#7662).
+        /// </summary>
+        public static bool IsAppliedNull(this VariableSave variable) =>
+            variable.SetsValue && variable.Value == null && IsNullableTypeName(variable.Type);
+
+        private static bool IsNullableTypeName(string? type) =>
+            type != null && type.Length > 1 && type[type.Length - 1] == '?';
+
         public static bool IsState(this VariableSave variableSave, ElementSave container)
         {
             ElementSave? throwaway1;
