@@ -932,12 +932,9 @@ public class ScrollViewer :
                 {
                     _isSnappingVerticalScrollValue = false;
                 }
-                // The nested ValueChanged placed the panel. If clamping left the value as it was, there
-                // was no nested call, so place it here.
-                if (scrollBar.Value != unsnapped)
-                {
-                    return;
-                }
+                // The snapped value is inside [Minimum, Maximum], so setting it raised a nested
+                // ValueChanged, which placed the panel.
+                return;
             }
         }
 
@@ -1466,7 +1463,7 @@ public class ScrollViewer :
             if (elapsedSeconds > 0)
             {
                 ScrollVerticallyContinuously(-y * GamepadStickScrollSpeed * elapsedSeconds);
-                PushValueToViewModel();
+                PushValueToViewModel(nameof(VerticalScrollBarValue));
             }
         }
 

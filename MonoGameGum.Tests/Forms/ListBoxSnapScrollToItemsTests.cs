@@ -175,6 +175,70 @@ public class ListBoxSnapScrollToItemsTests : BaseTestClass
     }
 
     [Fact]
+    public void GamepadStick_ShouldRaiseVerticalScrollBarValueChanged_WhenSnapIsOff()
+    {
+        ListBox listBox = CreateListBox(viewHeight: 200, rows: 20, evenRowHeight: 40, oddRowHeight: 40, snap: false);
+        System.Collections.Generic.List<string?> names = new();
+        listBox.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+        Mock<IAnalogStick> stick = new();
+        stick.Setup(s => s.Y).Returns(-1);
+
+        InteractiveGue.CurrentGameTime = 0;
+        listBox.ApplyGamepadStickScroll(stick.Object);
+        InteractiveGue.CurrentGameTime = 0.1;
+        listBox.ApplyGamepadStickScroll(stick.Object);
+
+        // Default GamepadStickScrollSpeed is 600, so 0.1 seconds moves 60.
+        listBox.VerticalScrollBarValue.ShouldBe(60, tolerance: 0.0001);
+        names.ShouldContain(nameof(ListBox.VerticalScrollBarValue));
+    }
+
+    // One frame of a touch drag over the list box, moving by yChange.
+    private static void TouchDrag(ListBox listBox, int yChange)
+    {
+        Mock<ICursor> cursor = new();
+        cursor.SetupProperty(x => x.VisualOver);
+        cursor.SetupProperty(x => x.WindowPushed);
+        cursor.Setup(x => x.LastInputDevice).Returns(InputDevice.TouchScreen);
+        cursor.Setup(x => x.PrimaryDown).Returns(true);
+        cursor.Setup(x => x.PrimaryPush).Returns(false);
+        cursor.Setup(x => x.X).Returns((int)listBox.Visual.AbsoluteLeft + 20);
+        cursor.Setup(x => x.Y).Returns((int)listBox.Visual.AbsoluteTop + 100);
+        cursor.Setup(x => x.XChange).Returns(0);
+        cursor.Setup(x => x.YChange).Returns(yChange);
+        FrameworkElement.MainCursor = cursor.Object;
+        GueInteractiveExtensionMethods.DoUiActivityRecursively(listBox.Visual, cursor.Object,
+            new Mock<IInputReceiverKeyboardMonoGame>().Object, 0);
+    }
+
+    [Fact]
+    public void TouchDrag_ShouldMoveExactly_WhenSnapIsOff()
+    {
+        ListBox listBox = CreateListBox(viewHeight: 200, rows: 20, evenRowHeight: 40, oddRowHeight: 40, snap: false);
+
+        TouchDrag(listBox, -7);
+        TouchDrag(listBox, -7);
+
+        listBox.VerticalScrollBarValue.ShouldBe(14, tolerance: 0.0001);
+    }
+
+    [Fact]
+    public void TouchDrag_ShouldAccumulateAndRoundToNearestRow_WhenSnapIsOn()
+    {
+        ListBox listBox = CreateListBox(viewHeight: 200, rows: 20, evenRowHeight: 40, oddRowHeight: 40);
+
+        TouchDrag(listBox, -8);
+        listBox.VerticalScrollBarValue.ShouldBe(0);
+        TouchDrag(listBox, -8);
+        listBox.VerticalScrollBarValue.ShouldBe(0);
+        TouchDrag(listBox, -8);
+        listBox.VerticalScrollBarValue.ShouldBe(40, tolerance: 0.01);
+        // Dragging back up past halfway returns to row 0.
+        TouchDrag(listBox, 10);
+        listBox.VerticalScrollBarValue.ShouldBe(0, tolerance: 0.01);
+    }
+
+    [Fact]
     public void ThumbDrag_ShouldSnapToNearestRow_WithoutJumpingAhead()
     {
         ListBox listBox = CreateListBox(viewHeight: 200, rows: 20, evenRowHeight: 40, oddRowHeight: 40);
