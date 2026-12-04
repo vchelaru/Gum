@@ -115,12 +115,12 @@ categoryLabel.Y = 40;
 
 tabControl.SelectionChanged += (_, _) =>
 {
-    categoryLabel.Text = "Showing " + tabControl.SelectedIndex;
+    categoryLabel.Text = "Showing " + tabControl.TabItems[tabControl.SelectedIndex].Header;
 };
 tabControl.SelectedIndex = 0;
 ```
 
-<figure><img src="../../.gitbook/assets/03_06 02 37.png" alt=""><figcaption><p>TabControl with IsTabStripOnly set, above a control the game fills</p></figcaption></figure>
+<figure><img src="../../.gitbook/assets/04_13 04 47.png" alt=""><figcaption><p>TabControl with IsTabStripOnly set, above a control the game fills</p></figcaption></figure>
 
 ## Keyboard and Gamepad
 
