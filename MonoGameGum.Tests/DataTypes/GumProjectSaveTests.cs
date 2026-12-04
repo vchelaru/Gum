@@ -614,7 +614,7 @@ public class GumProjectSaveTests : BaseTestClass
     }
 
     [Fact]
-    public void NativeVersion_MatchesPolygonFillExpansion()
+    public void NativeVersion_MatchesExplicitAnimationFileReferences()
     {
         // The v5 slot is reserved for the Sprite/NineSlice ColorOperation variable (#4880). Files
         // saved at v5 use the same XML format as v4; the bump only changes the rejection ceiling and
@@ -630,7 +630,9 @@ public class GumProjectSaveTests : BaseTestClass
         ((int)GumProjectSave.GumxVersions.BbCodeTextEffects).ShouldBe(9);
         // The v10 slot (#8605) reserves the Polygon fill variables; v9 had already shipped without them.
         ((int)GumProjectSave.GumxVersions.PolygonFillExpansion).ShouldBe(10);
-        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.PolygonFillExpansion);
+        // The v11 slot (#7981) makes elements list their animation files instead of being found by name.
+        ((int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences).ShouldBe(11);
+        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences);
     }
 
     [Fact]

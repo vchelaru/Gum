@@ -232,7 +232,7 @@ public class GumProjectSave
     /// explicitly stamp this version. Marking them at the native version is honest — the project
     /// genuinely uses those features — and lets the gate show those variables immediately.
     /// </remarks>
-    public const int NativeVersion = (int)GumxVersions.PolygonFillExpansion;
+    public const int NativeVersion = (int)GumxVersions.ExplicitAnimationFileReferences;
 
     #region Fields
 
