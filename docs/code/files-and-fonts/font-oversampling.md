@@ -34,7 +34,7 @@ GumUI.UseKernSmith();
 TextRuntime.UseFontOversampling = true;
 ```
 
-If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. Nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `FontScale` times zoom), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the sizes some element in the project uses, so the larger sizes need an element at that size, or a font file generated another way. Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
+If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. Nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `FontScale` times zoom), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
 
 After that it runs on its own. Each frame, every text you can see checks the zoom of the `Layer` it sits on. If that zoom moved enough to change the font by a full pixel, the text builds its font again. You do not need to write any code that runs each frame.
 
