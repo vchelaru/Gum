@@ -69,39 +69,43 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     /// </summary>
     internal static bool DrawsNothing(IRenderableIpso renderable)
     {
-        if (renderable.IsRenderTarget || renderable.ClipsChildren)
+        // Cheapest rejection first: most renderables draw, and the contained object's type plus
+        // RendersNothing reject them before the virtual state reads and the per-type Render lookup.
+        Gum.Wireframe.GraphicalUiElement? element = renderable as Gum.Wireframe.GraphicalUiElement;
+        object? contained = element != null ? element.RenderableComponent : renderable;
+        if (contained == null)
         {
             return false;
         }
 
-        object? contained = renderable;
-        if (renderable is Gum.Wireframe.GraphicalUiElement element)
+        if (contained.GetType() == typeof(InvisibleRenderable))
         {
-            if (!RendersOnlyItsContainedObject(element))
+            // InvisibleRenderable does not override RendersNothing, so only its state decides.
+            if (renderable.Alpha != 255 || renderable.ColorOperation != ColorOperation.Modulate)
             {
                 return false;
             }
-            contained = element.RenderableComponent;
+            Gum.BlendState? blend = ((IRenderable)renderable).BlendState;
+            if (blend != null && blend != Renderer.NormalBlendState)
+            {
+                return false;
+            }
         }
-
 #if NET8_0_OR_GREATER
-        if (contained is IRenderable drawn && drawn.RendersNothing)
+        else if (!(contained is IRenderable drawn && drawn.RendersNothing))
         {
-            return true;
+            return false;
+        }
+#else
+        else
+        {
+            return false;
         }
 #endif
 
-        if (renderable.Alpha != 255 || renderable.ColorOperation != ColorOperation.Modulate)
-        {
-            return false;
-        }
-        if (contained == null || contained.GetType() != typeof(InvisibleRenderable))
-        {
-            return false;
-        }
-
-        Gum.BlendState? blend = ((IRenderable)renderable).BlendState;
-        return blend == null || blend == Renderer.NormalBlendState;
+        return !renderable.IsRenderTarget
+            && !renderable.ClipsChildren
+            && (element == null || RendersOnlyItsContainedObject(element));
     }
 
     // Per element type: whether its Render is GraphicalUiElement's own, which only renders the
