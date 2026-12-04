@@ -1178,6 +1178,34 @@ public class TabControlTests : BaseTestClass
     }
 
     [Fact]
+    public void IsTabStripOnly_WithVisualAuthoredPages_ShouldUnpairThem_AndRepairByPositionWhenTurnedOff()
+    {
+        TabControlVisual visual = new TabControlVisual(tryCreateFormsObject: false);
+        visual.InnerPanelInstance.Children.Add(new TabItemVisual());
+        visual.InnerPanelInstance.Children.Add(new TabItemVisual());
+        TabPageVisual page0 = new TabPageVisual();
+        TabPageVisual page1 = new TabPageVisual();
+        visual.ContentPanelInstance.Children.Add(page0);
+        visual.ContentPanelInstance.Children.Add(page1);
+        TabControl tabControl = new TabControl(visual);
+        tabControl.SelectedIndex = 1;
+
+        tabControl.IsTabStripOnly = true;
+        tabControl.SelectedIndex = 0;
+
+        tabControl.Pages.Count.ShouldBe(0);
+        tabControl.TabItems.Count.ShouldBe(2);
+        visual.ContentPanelInstance.Visible.ShouldBeFalse();
+
+        tabControl.IsTabStripOnly = false;
+
+        tabControl.Pages.ShouldBe(new[] { page0.FormsControl, page1.FormsControl });
+        visual.ContentPanelInstance.Children.Count.ShouldBe(2);
+        page0.Visible.ShouldBeTrue();
+        page1.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
     public void IsTabStripOnly_ShouldCarryToANewVisual()
     {
         TabControl tabControl = new TabControl();
