@@ -540,9 +540,9 @@ public class ProjectManagerTests : BaseTestClass
     }
 
     [Fact]
-    public void CreateBlankProject_StampsVersionTen()
+    public void CreateBlankProject_StampsVersionEleven()
     {
-        _projectManager.CreateBlankProject().Version.ShouldBe(10);
+        _projectManager.CreateBlankProject().Version.ShouldBe(11);
     }
 
     // Saves a minimal-but-loadable project to a fresh temp file and returns its path. Used by the

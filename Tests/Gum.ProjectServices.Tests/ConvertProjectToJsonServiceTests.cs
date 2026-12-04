@@ -36,6 +36,29 @@ public class ConvertProjectToJsonServiceTests : IDisposable
     }
 
     [Fact]
+    public void ConvertToJson_PointsElementAnimationFilesAtTheJsonSidecar_AndLeavesTheOpenProjectAlone()
+    {
+        string gumxPath = Path.Combine(_tempDirectory, "Project.gumx");
+        GumProjectSave project = new GumProjectSave
+        {
+            Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences,
+            FullFileName = gumxPath.Replace('\\', '/'),
+        };
+        ComponentSave component = new ComponentSave { Name = "Button" };
+        component.AnimationFiles.Add("Components/ButtonAnimations.ganx");
+        project.Components.Add(component);
+        project.Save(gumxPath, saveElements: true);
+        WriteAnimationXml(Path.Combine(_tempDirectory, "Components", "ButtonAnimations.ganx"), animationName: "FadeIn");
+
+        _service.ConvertToJson(project);
+
+        ComponentSave converted = GumJsonFileSerializer.DeserializeElement<ComponentSave>(
+            File.ReadAllText(Path.Combine(_tempDirectory, "Components", "Button.gucj")));
+        converted.AnimationFiles.ShouldBe(new[] { "Components/ButtonAnimations.ganj" });
+        component.AnimationFiles.ShouldBe(new[] { "Components/ButtonAnimations.ganx" });
+    }
+
+    [Fact]
     public void ConvertToJson_FullProject_WritesJsonSiblingsForEveryReferencedFileAndLeavesXmlUntouched()
     {
         string gumxPath = Path.Combine(_tempDirectory, "Project.gumx");

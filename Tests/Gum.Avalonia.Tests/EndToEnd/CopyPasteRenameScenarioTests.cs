@@ -546,7 +546,7 @@ public class CopyPasteRenameScenarioTests
         ScreenSave title = tree.Project.AddScreen("Title");
         InstanceSave okButton = tree.Project.AddInstance(title, "OkButton", "Button");
         string animationFile = Path.Combine(tree.Project.ProjectFolder, "Components", "ButtonAnimations.ganx");
-        AnimationFixtures.Write(animationFile, "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         tree.Click(tree.NodeFor(okButton));
         VariableGridHarness grid = tree.Grid;
         grid.PickComboItem("LooksState", "Pressed");
@@ -618,7 +618,7 @@ public class CopyPasteRenameScenarioTests
         StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
         tree.Project.AddState(button, looks, "Pressed");
         string components = Path.Combine(tree.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         // The Animations tab read Button's (then missing) file when Button was added; selecting
         // another element and back makes it read the file written above.
         tree.Click(tree.RootNode("Components"));
@@ -647,7 +647,7 @@ public class CopyPasteRenameScenarioTests
         StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
         tree.Project.AddState(button, looks, "Pressed");
         string components = Path.Combine(tree.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         tree.Click(tree.RootNode("Components"));
         tree.Click(tree.NodeFor(Component(tree, "Button")));
 
@@ -671,7 +671,7 @@ public class CopyPasteRenameScenarioTests
         StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
         tree.Project.AddState(button, looks, "Pressed");
         string components = Path.Combine(tree.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         // The Animations tab read Button's (then missing) file when Button was added; selecting
         // another element and back makes it read the file written above.
         tree.Click(tree.RootNode("Components"));

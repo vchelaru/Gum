@@ -11,6 +11,7 @@ using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
 using Gum.Plugins.ImportPlugin.Services;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using ImportFromGumxPlugin.ViewModels;
 using System;
@@ -30,6 +31,9 @@ namespace ImportFromGumxPlugin.Services;
 public class GumxImportService : IGumxImportService
 {
     private readonly IImportLogic _importLogic;
+    // The components, screens and standards this import writes, keyed by "Subfolder/DestName", so the animation step can point
+    // their AnimationFiles at the destination sidecar (#7981).
+    private readonly Dictionary<string, ElementSave> _importedClones = new(StringComparer.OrdinalIgnoreCase);
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
     private readonly IGumxSourceService _sourceService;
@@ -126,6 +130,7 @@ public class GumxImportService : IGumxImportService
         bool replaceStandardAnimations = true)
     {
         var result = new ImportResult();
+        _importedClones.Clear();
         if (_projectState.GumProjectSave is { } destination)
         {
             result.VersionRejection = _versionGate.GetRejection(
@@ -320,15 +325,15 @@ public class GumxImportService : IGumxImportService
             var allComponents = selections.TransitiveComponents.Cast<ElementSave>()
                 .Concat(selections.DirectComponents)
                 .Where(IsWritten);
-            await CopyGanxFilesAsync(allComponents, "Components", nameMap, sourceBase, projectDir, result);
-            await CopyGanxFilesAsync(
+            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences, allComponents, "Components", nameMap, sourceBase, projectDir, result);
+            await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
                 selections.DirectScreens.Cast<ElementSave>().Where(IsWritten),
                 "Screens", nameMap, sourceBase, projectDir, result);
             // A standard's animations are replaced whole along with its element file (#5238, #5340),
             // including by none when the source has none. Standards are never renamed, so no name map.
             if (replaceStandardAnimations)
             {
-                await CopyGanxFilesAsync(
+                await CopyGanxFilesAsync(source.UsesExplicitAnimationFileReferences,
                     selections.Standards.Cast<ElementSave>().Where(s => !skippedElements.Contains(s)),
                     "Standards", new Dictionary<string, string>(), sourceBase, projectDir, result,
                     removeWhenSourceHasNone: true);
@@ -677,6 +682,7 @@ public class GumxImportService : IGumxImportService
     /// deleted so it matches the source.
     /// </summary>
     private async Task CopyGanxFilesAsync(
+        bool sourceUsesExplicitReferences,
         IEnumerable<ElementSave> elements,
         string elementSubfolder,
         Dictionary<string, string> nameMap,
@@ -696,7 +702,9 @@ public class GumxImportService : IGumxImportService
             ElementAnimationsSave? animations;
             try
             {
-                animations = await FetchSourceAnimationsAsync(elementSubfolder, sourceName, sourceBase);
+                animations = sourceUsesExplicitReferences
+                    ? await FetchListedSourceAnimationsAsync(element, sourceBase)
+                    : await FetchSourceAnimationsAsync(elementSubfolder, sourceName, sourceBase);
             }
             catch (Exception exception)
             {
@@ -718,8 +726,73 @@ public class GumxImportService : IGumxImportService
             Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
             animations.Save(destPath);
             result.WrittenFiles.Add(destPath);
+            ListDestinationSidecar(elementSubfolder, destName, projectDir);
         }
     }
+
+    // The source's paths mean nothing in the destination, so the clone starts with none; the animation step lists the
+    // destination sidecar once it is written.
+    private void TrackClone(ElementSave clone)
+    {
+        clone.AnimationFiles.Clear();
+        _importedClones[clone.Subfolder + "/" + clone.Name] = clone;
+    }
+
+    // Lists the sidecar just written on the imported element and writes the element again, since it was saved before
+    // the animation step.
+    private void ListDestinationSidecar(string elementSubfolder, string destName, string projectDir)
+    {
+        if (_projectState.GumProjectSave is not { } destination ||
+            !_importedClones.TryGetValue(elementSubfolder + "/" + destName, out ElementSave? clone) ||
+            !ElementAnimationFiles.UpdateReference(clone, destination, hasAnimations: true))
+        {
+            return;
+        }
+        string extension = clone switch
+        {
+            ScreenSave => ScreenExtension(IsDestinationJsonFormat),
+            StandardElementSave => StandardExtension(IsDestinationJsonFormat),
+            _ => ComponentExtension(IsDestinationJsonFormat),
+        };
+        string elementPath = Path.Combine(projectDir, elementSubfolder, destName + "." + extension);
+        MuteFileWatcher(elementPath);
+        clone.Save(elementPath, UseCompact);
+    }
+
+    /// <summary>
+    /// Loads every animation file the source element lists in <see cref="ElementSave.AnimationFiles"/> (#7981), merged
+    /// in list order into the one sidecar the destination writes, or null when it lists none. A listed file the source
+    /// does not have is an error, reported as a skipped item.
+    /// </summary>
+    private async Task<ElementAnimationsSave?> FetchListedSourceAnimationsAsync(ElementSave element, string sourceBase)
+    {
+        ElementAnimationsSave? merged = null;
+        foreach (string listed in element.AnimationFiles)
+        {
+            string relativeSourcePath = listed.Replace('\\', '/');
+            string? refusal = SourceProjectContainment.GetRefusal(sourceBase, relativeSourcePath);
+            if (refusal != null) throw new IOException($"{relativeSourcePath} {refusal}");
+
+            byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
+                ?? throw new IOException($"{relativeSourcePath} was not found");
+            ElementAnimationsSave animations = DeserializeAnimations(bytes, relativeSourcePath.EndsWith(
+                "." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase));
+            if (merged == null)
+            {
+                merged = animations;
+            }
+            else
+            {
+                merged.Animations.AddRange(animations.Animations);
+            }
+        }
+        return merged;
+    }
+
+    private static ElementAnimationsSave DeserializeAnimations(byte[] bytes, bool isJson) =>
+        isJson
+            ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'))
+            : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(new MemoryStream(bytes));
 
     /// <summary>
     /// Loads {elementName}Animations from the source's .ganx or .ganj, whichever exists, or null
@@ -742,10 +815,7 @@ public class GumxImportService : IGumxImportService
                 continue;
             }
 
-            string content = System.Text.Encoding.UTF8.GetString(bytes).TrimStart('﻿');
-            return isSourceJson
-                ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(content)
-                : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(new MemoryStream(bytes));
+            return DeserializeAnimations(bytes, isSourceJson);
         }
         return null;
     }
@@ -969,6 +1039,7 @@ public class GumxImportService : IGumxImportService
             standardFile =>
             {
                 externalPlan.Rewrite(standardFile);
+                TrackClone(standardFile);
                 standardFile.Save(destPath, UseCompact);
             });
     }
@@ -997,6 +1068,7 @@ public class GumxImportService : IGumxImportService
         if (isConflict && conflictResolution == ConflictResolution.Skip) { return true; }
 
         ComponentSave clone = BuildImportClone(sourceComponent, destName, nameMap, qualifiedNameMap, externalPlan);
+        TrackClone(clone);
 
         if (isConflict && conflictResolution == ConflictResolution.Overwrite)
         {
@@ -1295,6 +1367,7 @@ public class GumxImportService : IGumxImportService
         if (isConflict && conflictResolution == ConflictResolution.Skip) { return true; }
 
         ScreenSave clone = BuildImportClone(sourceScreen, destName, nameMap, qualifiedNameMap, externalPlan);
+        TrackClone(clone);
 
         if (isConflict && conflictResolution == ConflictResolution.Overwrite)
         {

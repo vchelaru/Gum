@@ -176,6 +176,21 @@ namespace Gum.DataTypes
         /// </summary>
         public bool ShouldSerializeVariablesHiddenFromInstances() => VariablesHiddenFromInstances?.Count > 0;
 
+        /// <summary>
+        /// Project-relative paths of the animation files (.ganx/.ganj) this element owns (#7981). The tool writes one
+        /// entry when the element's first animation is added and removes it when the last is deleted. Read only when
+        /// the project is at <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/> or newer; older
+        /// projects find animation files by naming convention.
+        /// </summary>
+        [XmlArray("AnimationFiles")]
+        [XmlArrayItem("AnimationFile")]
+        public List<string> AnimationFiles { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Controls XML serialization — suppresses the property when the list is empty to avoid bloating saved files.
+        /// </summary>
+        public bool ShouldSerializeAnimationFiles() => AnimationFiles?.Count > 0;
+
 
 
         #endregion

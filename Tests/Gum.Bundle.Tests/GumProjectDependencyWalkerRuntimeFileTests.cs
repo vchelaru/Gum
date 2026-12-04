@@ -110,6 +110,30 @@ public class GumProjectDependencyWalkerRuntimeFileTests : IDisposable
     }
 
     [Fact]
+    public void Walk_follows_element_AnimationFiles_when_project_uses_explicit_references()
+    {
+        ComponentSave animated = TestProjectBuilder.BuildComponent("Fancy");
+        animated.AnimationFiles.Add("Animations/Fancy.ganx");
+        animated.AnimationFiles.Add("Animations/Gone.ganx");
+        ComponentSave still = TestProjectBuilder.BuildComponent("Plain");
+        GumProjectSave project = TestProjectBuilder.BuildProject(components: new[] { animated, still });
+        project.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        string root = CreateProjectRoot(new[]
+        {
+            ("Components/Fancy.gucx", EmptyContent),
+            ("Animations/Fancy.ganx", EmptyContent),
+            ("Components/Plain.gucx", EmptyContent),
+            ("Components/PlainAnimations.ganx", EmptyContent),
+        });
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.Core);
+
+        result.CoreFiles.ShouldContain("Animations/Fancy.ganx");
+        result.CoreFiles.ShouldNotContain("Components/PlainAnimations.ganx");
+        result.MissingFiles.ShouldHaveSingleItem().ReferencedPath.ShouldBe("Animations/Gone.ganx");
+    }
+
+    [Fact]
     public void Walk_includes_localization_files_and_resx_satellites_only()
     {
         GumProjectSave project = TestProjectBuilder.BuildProject();

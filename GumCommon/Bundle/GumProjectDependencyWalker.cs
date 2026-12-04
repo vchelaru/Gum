@@ -235,7 +235,8 @@ public class GumProjectDependencyWalker
             }
             reference.ElementType = ElementType.Screen;
             AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
+            AddElementAnimations(project, project.Screens?.FirstOrDefault(item => item.Name == reference.Name), reference,
+                projectRootDirectory, core, missing, isJsonFormat, defer);
         }
         foreach (ElementReference reference in project.ComponentReferences ?? new List<ElementReference>())
         {
@@ -245,13 +246,15 @@ public class GumProjectDependencyWalker
             }
             reference.ElementType = ElementType.Component;
             AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
+            AddElementAnimations(project, project.Components?.FirstOrDefault(item => item.Name == reference.Name), reference,
+                projectRootDirectory, core, missing, isJsonFormat, defer);
         }
         foreach (ElementReference reference in project.StandardElementReferences ?? new List<ElementReference>())
         {
             reference.ElementType = ElementType.Standard;
             AddElementReference(reference, projectRootDirectory, core, missing, isJsonFormat, defer);
-            AddElementAnimationsIfPresent(reference, projectRootDirectory, core, isJsonFormat, defer);
+            AddElementAnimations(project, project.StandardElements?.FirstOrDefault(item => item.Name == reference.Name), reference,
+                projectRootDirectory, core, missing, isJsonFormat, defer);
         }
         foreach (BehaviorReference reference in project.BehaviorReferences ?? new List<BehaviorReference>())
         {
@@ -274,17 +277,41 @@ public class GumProjectDependencyWalker
     }
 
     /// <summary>
-    /// Adds the element's <c>{Name}Animations.ganx</c> (or <c>.ganj</c> for a JSON project), which
-    /// <c>GumAnimationLoader</c> enumerates at runtime. Optional: most elements have none.
+    /// Adds the element's animation files. A project at <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/>
+    /// or newer lists them in <see cref="ElementSave.AnimationFiles"/>, and a listed file that is not on disk is reported
+    /// missing. Older projects add <c>{Name}Animations.ganx</c> (or <c>.ganj</c> for a JSON project) when it exists,
+    /// matching the runtime's naming-convention lookup.
     /// </summary>
-    private static void AddElementAnimationsIfPresent(
+    private static void AddElementAnimations(
+        GumProjectSave project,
+        ElementSave? element,
         ElementReference reference,
         string projectRootDirectory,
         HashSet<string> core,
+        List<DependencyWarning> missing,
         bool isJsonFormat,
         Action<Action> defer)
     {
 #if !FRB
+        if (project.UsesExplicitAnimationFileReferences)
+        {
+            string elementName = reference.Name ?? string.Empty;
+            foreach (string listed in element?.AnimationFiles ?? new List<string>())
+            {
+                string listedRelative = NormalizeRelative(listed);
+                defer(() =>
+                {
+                    core.Add(listedRelative);
+                    if (!File.Exists(ToFullPath(projectRootDirectory, listedRelative)))
+                    {
+                        missing.Add(new DependencyWarning(listedRelative, elementName,
+                            $"Animation file '{listedRelative}' was not found on disk."));
+                    }
+                });
+            }
+            return;
+        }
+
         // FRB compiles this file without Gum's animation save classes, and loads animations itself.
         string relative = NormalizeRelative(reference.Subfolder + "/" + reference.Name
             + ElementAnimationsSave.GetFileNameSuffix(isJsonFormat));

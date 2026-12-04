@@ -35,6 +35,64 @@ public static class ElementAnimationFiles
     }
 
     /// <summary>
+    /// Keeps <see cref="ElementSave.AnimationFiles"/> in step with the element's sidecar (#7981): lists it, relative to
+    /// the project folder, while the element has animations and drops it when the last one is deleted. Does nothing in
+    /// a project below <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/>, which finds sidecars
+    /// by name. Returns whether the element changed, so the caller knows to save it.
+    /// </summary>
+    public static bool UpdateReference(ElementSave element, GumProjectSave project, bool hasAnimations)
+    {
+        if (!project.UsesExplicitAnimationFileReferences || string.IsNullOrEmpty(project.FullFileName))
+        {
+            return false;
+        }
+
+        string relativePath = GetRelativePath(element, project);
+        int index = element.AnimationFiles.FindIndex(existing =>
+            string.Equals(existing.Replace('\\', '/'), relativePath, System.StringComparison.OrdinalIgnoreCase));
+
+        if (hasAnimations && index < 0)
+        {
+            element.AnimationFiles.Add(relativePath);
+            return true;
+        }
+        if (!hasAnimations && index >= 0)
+        {
+            element.AnimationFiles.RemoveAt(index);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The sidecar path relative to the project folder, with the element name's own casing, such as
+    /// <c>Components/Menus/PopupAnimations.ganx</c>.
+    /// </summary>
+    public static string GetRelativePath(ElementSave element, GumProjectSave project) =>
+        GetRelativePath(element, element.Name, project);
+
+    private static string GetRelativePath(ElementSave element, string elementName, GumProjectSave project) =>
+        element.Subfolder + "/" + elementName.Replace('\\', '/') +
+        ElementAnimationsSave.GetFileNameSuffix(GumProjectSave.IsJsonFormat(project.FullFileName ?? ""));
+
+    /// <summary>
+    /// After an element is renamed or copied from <paramref name="oldElementName"/>, replaces the sidecar path the
+    /// old name produced with the one the element's current name produces. Returns whether the element changed.
+    /// </summary>
+    public static bool RetargetReference(ElementSave element, GumProjectSave project, string oldElementName)
+    {
+        string oldPath = GetRelativePath(element, oldElementName, project);
+        int index = element.AnimationFiles.FindIndex(existing =>
+            string.Equals(existing.Replace('\\', '/'), oldPath, System.StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return false;
+        }
+        element.AnimationFiles[index] = GetRelativePath(element, project);
+        return true;
+    }
+
+    /// <summary>
     /// Writes <paramref name="save"/> to <paramref name="path"/>. A save with no animations deletes the file instead,
     /// so an element with none has no sidecar.
     /// </summary>

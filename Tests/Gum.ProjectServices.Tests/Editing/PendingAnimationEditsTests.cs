@@ -44,6 +44,25 @@ public class PendingAnimationEditsTests : BaseTestClass
     }
 
     [Fact]
+    public void Save_ListsTheSidecarOnTheElementAndDropsItWhenEmpty()
+    {
+        Project.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        ComponentSave popup = EditingTestProject.AddComponent(Project, "Popup");
+        PendingAnimationEdits pending = new PendingAnimationEdits(new FileElementAnimationsProvider());
+        ElementAnimationsSave animations = pending.GetForEdit(popup, Project);
+        animations.Animations.Add(new AnimationSave { Name = "FadeIn" });
+
+        pending.Save(Project);
+
+        popup.AnimationFiles.ShouldBe(new[] { "Components/PopupAnimations.ganx" });
+
+        animations.Animations.Clear();
+        pending.Save(Project);
+
+        popup.AnimationFiles.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void GetForEdit_StartsFromTheSidecarOnDisk()
     {
         ComponentSave popup = EditingTestProject.AddComponent(Project, "Popup");

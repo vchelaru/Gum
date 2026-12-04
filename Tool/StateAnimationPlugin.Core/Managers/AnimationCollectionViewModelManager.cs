@@ -1,3 +1,4 @@
+using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
@@ -23,19 +24,25 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
     private readonly IFileWatchManager _fileWatchManager;
     private readonly Func<ElementAnimationsViewModel> _animationVmFactory;
     private readonly IOutputManager _outputManager;
+    private readonly IProjectManager _projectManager;
+    private readonly IFileCommands _fileCommands;
 
     public AnimationCollectionViewModelManager(
         ISelectedState selectedState,
         IOutputManager outputManager,
         IFileWatchManager fileWatchManager,
         IAnimationFilePathService animationFilePathService,
-        Func<ElementAnimationsViewModel> animationVmFactory)
+        Func<ElementAnimationsViewModel> animationVmFactory,
+        IProjectManager projectManager,
+        IFileCommands fileCommands)
     {
         _selectedState = selectedState;
         _outputManager = outputManager;
         _fileWatchManager = fileWatchManager;
         _animationFilePathService = animationFilePathService;
         _animationVmFactory = animationVmFactory;
+        _projectManager = projectManager;
+        _fileCommands = fileCommands;
     }
 
     /// <inheritdoc/>
@@ -97,6 +104,7 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
 
             _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
             save.Save(fileName.FullPath);
+            UpdateAnimationFileReference(currentElement, save);
         }
     }
 
@@ -109,6 +117,27 @@ public class AnimationCollectionViewModelManager : IAnimationCollectionViewModel
         {
             _fileWatchManager.IgnoreNextChangeUntil(fileName.FullPath);
             ElementAnimationFiles.WriteOrDelete(fileName.FullPath, save);
+            UpdateAnimationFileReference(element, save);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void RetargetAnimationFileReference(ElementSave element, string oldName)
+    {
+        if (_projectManager.GumProjectSave is { } project &&
+            ElementAnimationFiles.RetargetReference(element, project, oldName))
+        {
+            _fileCommands.TryAutoSaveElement(element);
+        }
+    }
+
+    // Keeps the element's AnimationFiles list in step with its sidecar (#7981), saving the element when it changed.
+    private void UpdateAnimationFileReference(ElementSave element, ElementAnimationsSave save)
+    {
+        if (_projectManager.GumProjectSave is { } project &&
+            ElementAnimationFiles.UpdateReference(element, project, hasAnimations: save.Animations.Count > 0))
+        {
+            _fileCommands.TryAutoSaveElement(element);
         }
     }
 }

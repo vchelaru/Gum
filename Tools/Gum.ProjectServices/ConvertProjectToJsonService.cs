@@ -81,7 +81,25 @@ public class ConvertProjectToJsonService : IConvertProjectToJsonService
         string xmlProjectPath = projectFullFileName;
         IgnoreUpcomingElementWrites(project, outputDirectory);
         _fileWatchIgnoreList.IgnoreNextChangeUntil(jsonProjectPath);
-        project.Save(jsonProjectPath, saveElements: true);
+        // The JSON elements list the .ganj sidecars ConvertAnimations writes below (#7981); the open project keeps
+        // its .ganx list.
+        Dictionary<ElementSave, List<string>> xmlAnimationFiles = project.AllElements.ToDictionary(
+            element => element, element => element.AnimationFiles);
+        foreach (ElementSave element in project.AllElements)
+        {
+            element.AnimationFiles = element.AnimationFiles.Select(ToJsonAnimationPath).ToList();
+        }
+        try
+        {
+            project.Save(jsonProjectPath, saveElements: true);
+        }
+        finally
+        {
+            foreach (KeyValuePair<ElementSave, List<string>> pair in xmlAnimationFiles)
+            {
+                pair.Key.AnimationFiles = pair.Value;
+            }
+        }
 
         ConvertProjectToJsonResult result = new ConvertProjectToJsonResult
         {
@@ -211,6 +229,11 @@ public class ConvertProjectToJsonService : IConvertProjectToJsonService
 
         return 1;
     }
+
+    private static string ToJsonAnimationPath(string path) =>
+        path.EndsWith("." + ElementAnimationsSave.FileExtension, StringComparison.OrdinalIgnoreCase)
+            ? path.Substring(0, path.Length - ElementAnimationsSave.FileExtension.Length) + ElementAnimationsSave.JsonFileExtension
+            : path;
 
     private string GetElementXmlPath(ElementSave element, string projectDirectory) =>
         projectDirectory + element.Subfolder + "/" + element.Name + "." + element.FileExtension;

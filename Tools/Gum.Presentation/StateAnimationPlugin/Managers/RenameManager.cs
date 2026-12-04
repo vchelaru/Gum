@@ -62,6 +62,8 @@ namespace StateAnimationPlugin.Managers
                 {
                     if(shouldSave)
                     {
+                        // Before the save, which lists the new sidecar, so the element keeps one reference, not two.
+                        _animationCollectionViewModelManager.RetargetAnimationFileReference(elementSave, oldName);
                         _animationCollectionViewModelManager.Save(viewModel);
                     }
                     succeeded = true;
@@ -109,6 +111,8 @@ namespace StateAnimationPlugin.Managers
                 if(oldFile.Exists() && !isDestinationTaken)
                 {
                     SidecarFileMover.Move(oldFile, newFile);
+                    // Only when the file moved: a sidecar left at the old name stays the element's.
+                    _animationCollectionViewModelManager.RetargetAnimationFileReference(elementSave, oldName);
                 }
             }
         }

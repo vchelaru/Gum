@@ -265,7 +265,7 @@ public class AnimationToolEditScenarioTests
         ScreenSave title = tree.Project.AddScreen("Title");
         InstanceSave glyph = tree.Project.AddInstance(title, "IconInstance", icon.Name);
         string screenAnimations = Path.Combine(tree.Project.ProjectFolder, "Screens", "TitleAnimations.ganx");
-        AnimationFixtures.WriteSubAnimation(screenAnimations, "Intro", "IconInstance.Blink");
+        AnimationFixtures.WriteSubAnimation(tree.Project, title, "Intro", "IconInstance.Blink");
         ReloadAnimations(tree, title);
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
@@ -438,7 +438,7 @@ public class AnimationToolEditScenarioTests
         StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
         tree.Project.AddState(button, looks, "Pressed");
         tree.Project.AddState(button, looks, "Released");
-        AnimationFixtures.Write(ButtonAnimations(tree), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         ReloadAnimations(tree, button);
         return button;
     }
@@ -459,7 +459,7 @@ public class AnimationToolEditScenarioTests
         ComponentSave icon = IconWithBlink(tree);
         ComponentSave button = tree.Project.AddComponent("Button");
         InstanceSave glyph = tree.Project.AddInstance(button, "IconInstance", icon.Name);
-        AnimationFixtures.WriteSubAnimation(ButtonAnimations(tree), "Walk", "IconInstance.Blink");
+        AnimationFixtures.WriteSubAnimation(tree.Project, button, "Walk", "IconInstance.Blink");
         ReloadAnimations(tree, button);
         return (button, glyph);
     }
@@ -469,7 +469,7 @@ public class AnimationToolEditScenarioTests
         ComponentSave icon = tree.Project.AddComponent("Icon");
         StateSaveCategory looks = tree.Project.AddCategory(icon, "Looks");
         tree.Project.AddState(icon, looks, "Dim");
-        AnimationFixtures.Write(Path.Combine(tree.Project.ProjectFolder, "Components", "IconAnimations.ganx"), "Blink", "Looks/Dim");
+        AnimationFixtures.Write(tree.Project, icon, "Blink", "Looks/Dim");
         return icon;
     }
 

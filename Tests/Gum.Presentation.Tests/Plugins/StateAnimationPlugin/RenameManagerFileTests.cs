@@ -19,6 +19,7 @@ public class RenameManagerFileTests : BaseTestClass
     private readonly string _tempDirectory;
     private readonly string _componentsDirectory;
     private readonly RenameManager _renameManager;
+    private readonly Mock<IAnimationCollectionViewModelManager> _collectionManager = new();
 
     public RenameManagerFileTests()
     {
@@ -34,7 +35,7 @@ public class RenameManagerFileTests : BaseTestClass
             Mock.Of<ISelectedState>(),
             Mock.Of<IOutputManager>(),
             Mock.Of<IAnimationFilePathService>(),
-            Mock.Of<IAnimationCollectionViewModelManager>(),
+            _collectionManager.Object,
             projectManager.Object);
     }
 
@@ -50,6 +51,22 @@ public class RenameManagerFileTests : BaseTestClass
 
         File.ReadAllText(oldFile).ShouldBe("button");
         File.ReadAllText(newFile).ShouldBe("someone else's");
+    }
+
+    [Fact]
+    public void HandleRename_RetargetsTheReference_OnlyWhenTheFileMoved()
+    {
+        File.WriteAllText(Path.Combine(_componentsDirectory, "ButtonAnimations.ganx"), "button");
+        File.WriteAllText(Path.Combine(_componentsDirectory, "TakenAnimations.ganx"), "someone else's");
+        ComponentSave moved = new ComponentSave { Name = "IconButton" };
+        ComponentSave blocked = new ComponentSave { Name = "Taken" };
+
+        _renameManager.HandleRename(moved, "Button", viewModel: null!);
+        File.WriteAllText(Path.Combine(_componentsDirectory, "OtherAnimations.ganx"), "other");
+        _renameManager.HandleRename(blocked, "Other", viewModel: null!);
+
+        _collectionManager.Verify(x => x.RetargetAnimationFileReference(moved, "Button"), Times.Once);
+        _collectionManager.Verify(x => x.RetargetAnimationFileReference(blocked, It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

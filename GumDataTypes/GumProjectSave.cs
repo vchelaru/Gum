@@ -208,6 +208,14 @@ public class GumProjectSave
         /// <c>LetterSpacing</c> variable (#8587) shares this slot.
         /// </summary>
         PolygonFillExpansion = 10,
+
+        /// <summary>
+        /// Each element lists the animation files it owns in <see cref="ElementSave.AnimationFiles"/> (#7981), and the
+        /// runtime loader follows that list instead of searching. Projects below this version have no list, so they
+        /// keep finding animation files by the <c>{ElementName}Animations.ganx</c> naming convention.
+        /// See <see cref="GumProjectSave.UsesExplicitAnimationFileReferences"/>.
+        /// </summary>
+        ExplicitAnimationFileReferences = 11,
     }
 
     /// <summary>
@@ -224,7 +232,7 @@ public class GumProjectSave
     /// explicitly stamp this version. Marking them at the native version is honest — the project
     /// genuinely uses those features — and lets the gate show those variables immediately.
     /// </remarks>
-    public const int NativeVersion = (int)GumxVersions.PolygonFillExpansion;
+    public const int NativeVersion = (int)GumxVersions.ExplicitAnimationFileReferences;
 
     #region Fields
 
@@ -234,6 +242,12 @@ public class GumProjectSave
     /// their already-baked .fnt files were shipped under.
     /// </summary>
     public bool UsesPathHashedFontCacheNames => Version >= (int)GumxVersions.FontCachePathHash;
+
+    /// <summary>
+    /// Whether elements reference their animation files through <see cref="ElementSave.AnimationFiles"/> (#7981).
+    /// Projects below <see cref="GumxVersions.ExplicitAnimationFileReferences"/> find them by naming convention.
+    /// </summary>
+    public bool UsesExplicitAnimationFileReferences => Version >= (int)GumxVersions.ExplicitAnimationFileReferences;
 
     /// <summary>
     /// Whether Text recognizes the built-in BBCode effect tags such as <c>[Wave]</c> (#8310). Projects below

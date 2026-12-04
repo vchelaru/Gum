@@ -405,9 +405,13 @@ public class FormsAndImportScenarioTests
         // A Standard replaces the target's Standard whole (#5340), and its animations go with it.
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         string targetAnimations = Path.Combine(tree.Project.ProjectFolder, "Standards", "TextAnimations.ganx");
-        SaveAnimations(targetAnimations, "TargetOnly");
+        ElementAnimationsSave targetOnly = new ElementAnimationsSave();
+        targetOnly.Animations.Add(new AnimationSave { Name = "TargetOnly" });
+        tree.Project.WriteAnimations(tree.Project.Standard("Text"), targetOnly);
         using TempThemeCopy source = new TempThemeCopy("Standard");
-        SaveAnimations(Path.Combine(Path.GetDirectoryName(source.ProjectFile)!, "Standards", "TextAnimations.ganx"), "Pulse");
+        string sourceStandards = Path.Combine(Path.GetDirectoryName(source.ProjectFile)!, "Standards");
+        SaveAnimations(Path.Combine(sourceStandards, "TextAnimations.ganx"), "Pulse");
+        ListAnimationFile(Path.Combine(sourceStandards, "Text." + GumProjectSave.StandardExtension), "Standards/TextAnimations.ganx");
         tree.Dialogs.AnswerNextOpenFile(source.ProjectFile);
         tree.Dialogs.AnswerNext<ImportFromGumxViewModel>(dialog =>
         {
@@ -496,6 +500,14 @@ public class FormsAndImportScenarioTests
         animations.Animations.Add(new AnimationSave { Name = animationName });
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         animations.Save(path);
+    }
+
+    /// <summary>Lists <paramref name="relativePath"/> in the AnimationFiles of the standard saved at <paramref name="standardFile"/>, as a v11 project the tool saved has it (#7981).</summary>
+    private static void ListAnimationFile(string standardFile, string relativePath)
+    {
+        string text = File.ReadAllText(standardFile);
+        File.WriteAllText(standardFile, text.Replace("</StandardElementSave>",
+            $"<AnimationFiles><AnimationFile>{relativePath}</AnimationFile></AnimationFiles></StandardElementSave>"));
     }
 
     private static ComponentSave ComponentNamed(GumProjectSave project, string name) =>

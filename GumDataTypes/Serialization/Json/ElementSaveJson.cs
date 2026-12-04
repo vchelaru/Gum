@@ -47,6 +47,9 @@ internal sealed class ElementSaveJson
     public List<ElementBehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = value ?? throw JsonNullCollection.For(nameof(Behaviors)); }
     private List<string> _variablesHiddenFromInstances = new List<string>();
     public List<string> VariablesHiddenFromInstances { get => _variablesHiddenFromInstances; set => _variablesHiddenFromInstances = value ?? throw JsonNullCollection.For(nameof(VariablesHiddenFromInstances)); }
+    // Null rather than empty when the element has no animation files, so the property is left out, as in XML.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? AnimationFiles { get; set; }
 }
 
 internal static class ElementSaveJsonMapper
@@ -63,6 +66,7 @@ internal static class ElementSaveJsonMapper
             Events = source.Events.Select(EventSaveJsonMapper.ToJson).ToList(),
             Behaviors = source.Behaviors.Select(ElementBehaviorReferenceJsonMapper.ToJson).ToList(),
             VariablesHiddenFromInstances = new List<string>(source.VariablesHiddenFromInstances ?? new List<string>()),
+            AnimationFiles = source.AnimationFiles?.Count > 0 ? new List<string>(source.AnimationFiles) : null,
         };
     }
 
@@ -79,6 +83,7 @@ internal static class ElementSaveJsonMapper
         result.Events = dto.Events.Select(EventSaveJsonMapper.FromJson).ToList();
         result.Behaviors = dto.Behaviors.Select(ElementBehaviorReferenceJsonMapper.FromJson).ToList();
         result.VariablesHiddenFromInstances = new List<string>(dto.VariablesHiddenFromInstances);
+        result.AnimationFiles = new List<string>(dto.AnimationFiles ?? new List<string>());
         return result;
     }
 }
