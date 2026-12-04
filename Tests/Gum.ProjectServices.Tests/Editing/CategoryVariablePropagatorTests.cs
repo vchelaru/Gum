@@ -11,7 +11,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
     public void PropagateAllVariablesInCategory_FillsSiblingStatesAndReportsEachAddition()
     {
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
-        hud.DefaultState.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
+        hud.DefaultState!.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
         StateSaveCategory category = new StateSaveCategory { Name = "Size" };
         StateSave normal = new StateSave { Name = "Normal", ParentContainer = hud };
         StateSave big = new StateSave { Name = "Big", ParentContainer = hud };
@@ -34,7 +34,7 @@ public class CategoryVariablePropagatorTests : BaseTestClass
     {
         // #7662: an existing entry that held null with SetsValue false must not become Value null with SetsValue true.
         ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
-        hud.DefaultState.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
+        hud.DefaultState!.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
         StateSaveCategory category = new StateSaveCategory { Name = "Size" };
         StateSave big = new StateSave { Name = "Big", ParentContainer = hud };
         VariableSave bigWidth = new VariableSave { Name = "Width", Type = "float", Value = null, SetsValue = false };
