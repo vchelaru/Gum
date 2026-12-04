@@ -75,17 +75,31 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
     }
 
     [Fact]
-    public void TenControlScreen_ListBoxBoundsClip_DrawsWithoutListBoxClipBreaks()
+    public void TenControlScreen_ListBoxBoundsClipThenGroupedOrderer_LeavesOnlyTextBoxClipBreaks()
     {
         using MinimalGame game = new();
         game.RunOneFrame();
         ContainerRuntime screen = BuildScreen(out ListBox listBox);
         global::Gum.GumService.Default.Root.UpdateLayout();
+        IRenderableOrderer previousOrderer = Renderer.SiblingOrdering;
 
         (int scissorDrawCalls, int scissorBegins) = MeasureSteadyFrame();
         ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = ClipMode.Bounds;
         (int boundsDrawCalls, int boundsBegins) = MeasureSteadyFrame();
-        screen.RemoveFromRoot();
+        int groupedDrawCalls;
+        int groupedBegins;
+        int hardBoundaries;
+        try
+        {
+            Renderer.SiblingOrdering = BatchKeyGroupedOrderer.Instance;
+            (groupedDrawCalls, groupedBegins) = MeasureSteadyFrame();
+            hardBoundaries = BatchKeyGroupedOrderer.Instance.HardBoundaryTransitionCount;
+        }
+        finally
+        {
+            Renderer.SiblingOrdering = previousOrderer;
+            screen.RemoveFromRoot();
+        }
 
         // #8797: only the TextBox still clips with a scissor: one batch before it, one inside, one after,
         // and begins for the layer plus the TextBox clip entry and exit.
@@ -93,6 +107,11 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         boundsDrawCalls.ShouldBe(3);
         scissorBegins.ShouldBe(5);
         boundsBegins.ShouldBe(3);
+        // #8673: with every draw already on one texture the grouped orderer has nothing left to merge;
+        // the two breaks it cannot cross are the TextBox clip entry and exit.
+        groupedDrawCalls.ShouldBe(3);
+        groupedBegins.ShouldBe(3);
+        hardBoundaries.ShouldBe(2);
     }
 
     private static (int DrawCalls, int Begins) MeasureSteadyFrame()
