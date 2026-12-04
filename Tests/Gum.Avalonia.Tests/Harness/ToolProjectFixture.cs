@@ -8,7 +8,9 @@ using Gum.Avalonia.Plugins.TextureCoordinates;
 using Gum.Managers;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
+using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
+using Gum.StateAnimation.SaveClasses;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -142,6 +144,23 @@ internal sealed class ToolProjectFixture : IDisposable
     {
         using IDisposable undoLock = UndoManager.RequestLock(owner);
         return ElementCommands.AddState(owner, category, name);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="animations"/> as <paramref name="owner"/>'s sidecar and lists it in the element's
+    /// AnimationFiles (#7981), as a project the tool saved would have it. Records undo so a later undone edit keeps
+    /// the reference, and saves the element.
+    /// </summary>
+    public void WriteAnimations(ElementSave owner, ElementAnimationsSave animations)
+    {
+        FilePath path = ElementAnimationFiles.GetPath(owner, Project)
+            ?? throw new InvalidOperationException("The project has no file name, so the element has no sidecar path.");
+        animations.Save(path.FullPath);
+        using (UndoManager.RequestLock(owner))
+        {
+            ElementAnimationFiles.UpdateReference(owner, Project, hasAnimations: true);
+        }
+        Services.GetRequiredService<IFileCommands>().TryAutoSaveElement(owner);
     }
 
     /// <summary>

@@ -415,7 +415,7 @@ public class ComboScenarioTests
         ScreenSave title = tree.Project.AddScreen("Title");
         tree.Project.AddInstance(title, "OkButton", "Button");
         string components = Path.Combine(tree.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(tree.Project, button, "Press", "Looks/Pressed");
         tree.Click(tree.NodeFor(Instance(Screen(tree, "Title"), "OkButton")));
         VariableGridHarness grid = tree.Grid;
         grid.PickComboItem("LooksState", "Pressed");
@@ -726,7 +726,7 @@ public class ComboScenarioTests
         StateSaveCategory looks = code.Project.AddCategory(button, "Looks");
         code.Project.AddState(button, looks, "Pressed");
         string components = Path.Combine(code.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(code.Project, button, "Press", "Looks/Pressed");
         tree.SaveAll();
         // The Animations tab read Button's (then missing) file when Button was added; selecting
         // another element and back makes it read the file written above.
@@ -807,7 +807,7 @@ public class ComboScenarioTests
         StateSaveCategory looks = code.Project.AddCategory(button, "Looks");
         code.Project.AddState(button, looks, "Pressed");
         string components = Path.Combine(code.Project.ProjectFolder, "Components");
-        AnimationFixtures.Write(Path.Combine(components, "ButtonAnimations.ganx"), "Press", "Looks/Pressed");
+        AnimationFixtures.Write(code.Project, button, "Press", "Looks/Pressed");
         tree.SaveAll();
         tree.Click(tree.RootNode("Components"));
         code.Select(Component(tree, "Button"));
