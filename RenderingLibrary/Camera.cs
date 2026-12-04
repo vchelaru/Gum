@@ -426,13 +426,6 @@ namespace RenderingLibrary
         }
 
         /// <summary>
-        /// Pixels by which a renderable's bounds are expanded before the off-screen cull test, so
-        /// content that bleeds slightly past its own bounds (drop shadows, borders) is not
-        /// prematurely culled. See #2998.
-        /// </summary>
-        public const int OffscreenCullMarginInPixels = 15;
-
-        /// <summary>
         /// Returns true when <paramref name="bounds"/> lies entirely outside <paramref name="clip"/>,
         /// expanded outward by <paramref name="margin"/> pixels on every side. Used by the off-screen
         /// render cull (#2998) to skip renderables that fall completely outside the active clip

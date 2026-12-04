@@ -37,7 +37,8 @@ public class SpriteBatchBeginCountTests : BaseTestClass
         ContainerRuntime root = new() { Width = CaptureSize, Height = CaptureSize };
         root.AddChild(new ColoredRectangleRuntime { Width = 10, Height = 10, Color = XnaColor.Red });
         ContainerRuntime clip = new() { Y = 20, Width = 30, Height = 30, ClipsChildren = true };
-        clip.AddChild(new ColoredRectangleRuntime { Width = 10, Height = 10, Color = XnaColor.Blue });
+        // Crosses the clip's right edge, so the scissor cuts something and is not skipped (#8673).
+        clip.AddChild(new ColoredRectangleRuntime { Width = 40, Height = 10, Color = XnaColor.Blue });
         root.AddChild(clip);
         root.AddChild(new ColoredRectangleRuntime { X = 50, Width = 10, Height = 10, Color = XnaColor.Green });
 
@@ -68,7 +69,19 @@ public class SpriteBatchBeginCountTests : BaseTestClass
 #pragma warning restore CS0618
         parent.AddChild(new ColoredRectangleRuntime { X = 30, Y = 30, Width = 40, Height = 40, Color = XnaColor.Lime });
 
-        XnaColor[] pixels = DrawAndCapture(game, root, out DrawStateSummary summary);
+        // Pins the clip Begins from before #8673, when the cull margin was a constant 15: the children sit
+        // 10px inside the clip, so at margin 0 the scissor would be skipped.
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
+        XnaColor[] pixels;
+        DrawStateSummary summary;
+        try
+        {
+            pixels = DrawAndCapture(game, root, out summary);
+        }
+        finally
+        {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 0;
+        }
 
         Pixel(pixels, 20, 20).ShouldBe(XnaColor.Red, "shape only");
         Pixel(pixels, 40, 40).ShouldBe(XnaColor.Lime, "overlap: the sprite draws over the shape");

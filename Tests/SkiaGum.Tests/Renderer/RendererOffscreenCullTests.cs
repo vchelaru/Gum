@@ -34,6 +34,8 @@ public class RendererOffscreenCullTests
     {
         using SKSurface surface = SKSurface.Create(new SKImageInfo(100, 100));
         GumService.Default.Initialize(surface.Canvas, 100, 100);
+        // Pins the behavior from before #8673, when the cull margin was a constant 15.
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
 
         ContainerRuntime clipper = new() { X = 0, Y = 0, Width = 30, Height = 30, ClipsChildren = true };
         CountingRenderable counting = new();
@@ -49,6 +51,7 @@ public class RendererOffscreenCullTests
         }
         finally
         {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 0;
             GumService.Default.Root.Children.Remove(clipper);
         }
     }

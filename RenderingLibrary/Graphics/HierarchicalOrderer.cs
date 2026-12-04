@@ -13,7 +13,7 @@ namespace RenderingLibrary.Graphics;
 /// short-circuit child recursion — their children were already baked into the cached texture
 /// by the prerender phase and re-walking them would draw their pixels twice.
 /// </summary>
-public sealed class HierarchicalOrderer : IRenderableOrderer
+public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOrderer
 {
     /// <summary>Shared stateless instance.</summary>
     public static readonly HierarchicalOrderer Instance = new HierarchicalOrderer();
@@ -67,7 +67,56 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     /// Also true for a renderable (or an element wrapping one) whose <c>IRenderable.RendersNothing</c>
     /// is true this frame, such as a fully transparent shape.
     /// </summary>
-    internal static bool DrawsNothing(IRenderableIpso renderable)
+    internal static bool DrawsNothing(IRenderableIpso renderable) =>
+        DrawsNothingItself(renderable) && !renderable.ClipsChildren;
+
+    /// <summary>
+    /// When false, every scissor clip container sets its scissor, as before #8673. Internal so the
+    /// performance tests can measure the check against its absence.
+    /// </summary>
+    internal static bool SkipUnneededScissor = true;
+
+    /// <summary>
+    /// #8673: whether AppendRenderables may drop the scissor of <paramref name="clipper"/> (a
+    /// <see cref="ClipMode.Scissor"/> clip container) after walking its children, if it cut nothing. Under the
+    /// cull margin contract (<see cref="ClipBoundsSource.OffscreenCullMarginInPixels"/>) every subtree draws
+    /// within its box plus the margin, so it is enough that each visible direct child sits at least the margin
+    /// inside the clip, or so far outside that the off-screen cull drops it. The check is one level deep by
+    /// design: a descendant placed past its parent's box plus the margin breaks the contract and draws
+    /// unclipped. A turned child is tested by the box its turned corners cover. The container's own drawing sits
+    /// inside its own scissor, so with a margin above 0 it must draw nothing itself. Not used inside a Bounds
+    /// clip, where the scissor also stands in for the enclosing Bounds test. BatchKeyGroupedOrderer keeps every
+    /// scissor: a separate pass over the children cost more than the Begins it saved.
+    /// </summary>
+    private static bool MaySkipScissor(IRenderableIpso clipper, ClipBoundsSource clipBounds, bool insideBoundsClip) =>
+        SkipUnneededScissor
+        && !insideBoundsClip
+        && !clipper.IsRenderTarget
+        && clipBounds.CanResolveScissorRectangle
+        && clipBounds.CanResolveCullTestBounds
+        && (clipBounds.OffscreenCullMarginInPixels == 0 || DrawsNothingItself(clipper));
+
+    // The axis-aligned box covering bounds turned by rotationDegrees (counterclockwise, Gum's convention)
+    // about its top-left corner, where a renderable's own rotation turns it.
+    private static System.Drawing.Rectangle GetRotatedBounds(System.Drawing.Rectangle bounds, float rotationDegrees)
+    {
+        double radians = rotationDegrees * System.Math.PI / 180;
+        double cos = System.Math.Cos(radians);
+        double sin = System.Math.Sin(radians);
+        // Corners (w,0), (0,h) and (w,h) relative to the top-left, with Y down: x' = x cos + y sin, y' = y cos - x sin.
+        double wx = bounds.Width * cos, wy = -bounds.Width * sin;
+        double hx = bounds.Height * sin, hy = bounds.Height * cos;
+        double minX = System.Math.Min(0, System.Math.Min(wx, System.Math.Min(hx, wx + hx)));
+        double maxX = System.Math.Max(0, System.Math.Max(wx, System.Math.Max(hx, wx + hx)));
+        double minY = System.Math.Min(0, System.Math.Min(wy, System.Math.Min(hy, wy + hy)));
+        double maxY = System.Math.Max(0, System.Math.Max(wy, System.Math.Max(hy, wy + hy)));
+        return System.Drawing.Rectangle.FromLTRB(
+            bounds.Left + (int)System.Math.Floor(minX), bounds.Top + (int)System.Math.Floor(minY),
+            bounds.Left + (int)System.Math.Ceiling(maxX), bounds.Top + (int)System.Math.Ceiling(maxY));
+    }
+
+    // DrawsNothing without the clip exclusion: whether the renderable's own Render draws nothing.
+    private static bool DrawsNothingItself(IRenderableIpso renderable)
     {
         // Cheapest rejection first: most renderables draw, and the contained object's type plus
         // RendersNothing reject them before the virtual state reads and the per-type Render lookup.
@@ -104,7 +153,6 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
 #endif
 
         return !renderable.IsRenderTarget
-            && !renderable.ClipsChildren
             && (element == null || RendersOnlyItsContainedObject(element));
     }
 
@@ -126,15 +174,15 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     }
 
     /// <inheritdoc/>
-    public void BuildDrawList(Layer layer, List<DrawCommand> destination, Camera? camera = null)
+    public void BuildDrawList(Layer layer, List<DrawCommand> destination, Camera? camera = null) =>
+        ((ILayerClipBoundsOrderer)this).BuildDrawList(layer, destination, camera != null ? new ClipBoundsSource(camera, layer) : default);
+
+    void ILayerClipBoundsOrderer.BuildDrawList(Layer layer, List<DrawCommand> destination, ClipBoundsSource clipBounds)
     {
         destination.Clear();
 
-        ClipBoundsSource clipBounds = camera != null
-            ? new ClipBoundsSource(camera, layer)
-            : default;
 
-        AppendRenderables(layer.Renderables, clipBounds, null, false, null, 0, 0, 0, destination);
+        AppendRenderables(layer.Renderables, clipBounds, null, false, null, 0, 0, 0, destination, null);
     }
 
     /// <inheritdoc/>
@@ -144,7 +192,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         ClipBoundsSource clipBounds = default)
     {
         destination.Clear();
-        AppendRenderables(roots, clipBounds, null, false, null, 0, 0, 0, destination);
+        AppendRenderables(roots, clipBounds, null, false, null, 0, 0, 0, destination, null);
     }
 
     /// <summary>
@@ -161,7 +209,10 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
     }
 
 
-    private static void AppendRenderables(
+    // Returns whether every renderable that draws sits inside skipTestInner (#8673), when one is given:
+    // the clip of the parent shrunk by the margin. The test reuses the cull's bounds, so it costs a
+    // comparison per child.
+    private static bool AppendRenderables(
         IList<IRenderableIpso> renderables,
         ClipBoundsSource clipBounds,
         System.Drawing.Rectangle? activeClip,
@@ -170,8 +221,10 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         float parentLeft,
         float parentTop,
         float parentRotation,
-        List<DrawCommand> destination)
+        List<DrawCommand> destination,
+        System.Drawing.Rectangle? skipTestInner)
     {
+        bool allInside = true;
         int count = renderables.Count;
         for (int i = 0; i < count; i++)
         {
@@ -215,17 +268,30 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             // #2998 off-screen cull: when a clip is active, skip this renderable and its whole
             // subtree if its bounds fall entirely outside the clip. Gated on a resolvable mapping
             // (the render path) so the mapping-less order-only unit tests are unaffected.
-            if (activeClip.HasValue
+            bool culls = activeClip.HasValue
                 && CameraScissorExtensions.CullOffscreenWhenClipped
-                && clipBounds.CanResolveCullTestBounds
-                && CameraScissorExtensions.IsFullyOutside(
-                    tracksPosition
-                        ? clipBounds.GetCullTestBounds(renderable, left, top, rotation)
-                        : clipBounds.GetCullTestBounds(renderable),
-                    activeClip.Value,
-                    CameraScissorExtensions.OffscreenCullMarginInPixels))
+                && clipBounds.CanResolveCullTestBounds;
+            if (culls || skipTestInner.HasValue)
             {
-                continue;
+                System.Drawing.Rectangle bounds = tracksPosition
+                    ? clipBounds.GetCullTestBounds(renderable, left, top, rotation)
+                    : clipBounds.GetCullTestBounds(renderable);
+                if (culls && CameraScissorExtensions.IsFullyOutside(bounds, activeClip!.Value, clipBounds.OffscreenCullMarginInPixels))
+                {
+                    continue;
+                }
+                if (allInside && skipTestInner.HasValue)
+                {
+                    System.Drawing.Rectangle inner = skipTestInner.Value;
+                    if (renderable.Rotation != 0)
+                    {
+                        // The cull bounds are the unrotated box; a child turned within its clip is tested
+                        // by the box its turned corners cover.
+                        bounds = GetRotatedBounds(bounds, renderable.Rotation);
+                    }
+                    allInside = bounds.Left >= inner.Left && bounds.Top >= inner.Top
+                        && bounds.Right <= inner.Right && bounds.Bottom <= inner.Bottom;
+                }
             }
 
             bool drawsSelf = true;
@@ -242,6 +308,9 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
 
             bool clipsByBounds = CameraScissorExtensions.ClipsByBounds(renderable);
             bool clips = renderable.ClipsChildren && !clipsByBounds;
+            // The scissor is emitted first and dropped after the children if none of them crossed it.
+            int beginClipIndex = destination.Count;
+            bool maySkipScissor = clips && MaySkipScissor(renderable, clipBounds, insideBoundsClip);
             if (clips)
             {
                 destination.Add(new DrawCommand(DrawCommandKind.BeginClip, renderable, insideBoundsClip ? activeClip : null));
@@ -252,6 +321,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                 destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable));
             }
 
+            bool childrenInside = true;
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
             {
                 ObservableCollection<IRenderableIpso> children = renderable.Children;
@@ -260,6 +330,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                     // Entering a clipper narrows the active clip for descendants (intersect, mirroring
                     // Renderer.AdjustRenderStates). Without a mapping we can't compute it, so leave it null.
                     System.Drawing.Rectangle? childClip = activeClip;
+                    System.Drawing.Rectangle? childSkipTestInner = null;
                     if (renderable.ClipsChildren && clipBounds.CanResolveScissorRectangle)
                     {
                         System.Drawing.Rectangle thisClip = tracksPosition
@@ -268,16 +339,30 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
                         childClip = activeClip.HasValue
                             ? System.Drawing.Rectangle.Intersect(activeClip.Value, thisClip)
                             : thisClip;
+                        if (maySkipScissor)
+                        {
+                            int margin = clipBounds.OffscreenCullMarginInPixels;
+                            childSkipTestInner = System.Drawing.Rectangle.FromLTRB(
+                                thisClip.Left + margin, thisClip.Top + margin, thisClip.Right - margin, thisClip.Bottom - margin);
+                        }
                     }
-                    AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip),
-                        tracksPosition ? renderable : null, left, top, rotation, destination);
+                    childrenInside = AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip),
+                        tracksPosition ? renderable : null, left, top, rotation, destination, childSkipTestInner);
                 }
             }
 
             if (clips)
             {
-                destination.Add(new DrawCommand(DrawCommandKind.EndClip, renderable));
+                if (maySkipScissor && childrenInside)
+                {
+                    destination.RemoveAt(beginClipIndex);
+                }
+                else
+                {
+                    destination.Add(new DrawCommand(DrawCommandKind.EndClip, renderable));
+                }
             }
         }
+        return allInside;
     }
 }

@@ -54,6 +54,16 @@ public class Renderer : IRenderer
     public static IRenderableOrderer SiblingOrdering { get; set; } = HierarchicalOrderer.Instance;
 
     /// <summary>
+    /// How far, in pixels, any element's drawn subtree (drop shadows, blur, strokes, glyph overhang,
+    /// children placed outside it) may reach past its own box. The off-screen cull keeps anything within
+    /// this margin of the clip, and a scissor clip container whose visible direct children all sit at least
+    /// this far inside its edges skips its scissor that frame. 0 (the default) means every element draws
+    /// strictly inside its box; a game with drop shadows or strokes that spill past a box raises it to the
+    /// largest spill.
+    /// </summary>
+    public int OffscreenCullMarginInPixels { get; set; }
+
+    /// <summary>
     /// When true (the default), the render walk skips any renderable that falls entirely outside
     /// the active clip rectangle, along with its subtree — avoiding draw and render-state work for
     /// scrolled-off content in ListBoxes, ScrollViewers, etc. (#2998).
@@ -122,7 +132,7 @@ public class Renderer : IRenderer
 
     /// <summary>
     /// The world rows the active scissor can show, widened by
-    /// <see cref="CameraScissorExtensions.OffscreenCullMarginInPixels"/> on each side, for a renderable that
+    /// <see cref="OffscreenCullMarginInPixels"/> on each side, for a renderable that
     /// draws only the parts of itself inside the clip (Text lines, #8503). False when nothing should be
     /// skipped: no clip, culling turned off with <see cref="CameraScissorExtensions.CullOffscreenWhenClipped"/>,
     /// a <see cref="SpriteRenderer.ForcedMatrix"/> (the scissor ignores it), a turned render-target bake, or a
@@ -156,7 +166,7 @@ public class Renderer : IRenderer
         screenYAtZero += Camera.ClientTop;
 #endif
 
-        int margin = CameraScissorExtensions.OffscreenCullMarginInPixels;
+        int margin = OffscreenCullMarginInPixels;
         worldTop = (scissor.Value.Top - margin - screenYAtZero) / screenPerWorld;
         worldBottom = (scissor.Value.Bottom + margin - screenYAtZero) / screenPerWorld;
         return true;
@@ -909,7 +919,15 @@ public class Renderer : IRenderer
         // The list is built before the SpriteBatch begins so a manual-mode container the list
         // draws can be baked first; a bake changes the render target, which cannot happen once
         // the batch has begun.
-        SiblingOrdering.BuildDrawList(layer, _scratchCommands, mCamera);
+        if (SiblingOrdering is ILayerClipBoundsOrderer layerOrderer)
+        {
+            layerOrderer.BuildDrawList(layer, _scratchCommands,
+                new ClipBoundsSource(mCamera, layer).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
+        }
+        else
+        {
+            SiblingOrdering.BuildDrawList(layer, _scratchCommands, mCamera);
+        }
         BakeManualContainersInDrawList(_scratchCommands);
 
         spriteRenderer.BeginSpriteBatch(mRenderStateVariables, layer, BeginType.Push, mCamera, null);
@@ -1038,7 +1056,7 @@ public class Renderer : IRenderer
             {
                 Layer.SortByZ(_deferredImmediateModeRoots);
                 SiblingOrdering.BuildDrawList(
-                    _deferredImmediateModeRoots, _deferredImmediateModeCommands, new ClipBoundsSource(mCamera, _layers[0]));
+                    _deferredImmediateModeRoots, _deferredImmediateModeCommands, new ClipBoundsSource(mCamera, _layers[0]).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
                 Submit(_deferredImmediateModeCommands, OwnManagers, _layers[0]);
             }
             finally
@@ -1746,7 +1764,7 @@ public class Renderer : IRenderer
         var children = container.Children;
         if (children != null && children.Count > 0)
         {
-            SiblingOrdering.BuildDrawList(children, _bakeCommands, new ClipBoundsSource(Camera, layer, container));
+            SiblingOrdering.BuildDrawList(children, _bakeCommands, new ClipBoundsSource(Camera, layer, container).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
             Submit(_bakeCommands, managers, layer);
         }
 

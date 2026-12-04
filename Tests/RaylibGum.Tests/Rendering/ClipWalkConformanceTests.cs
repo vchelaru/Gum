@@ -24,6 +24,12 @@ namespace RaylibGum.Tests.Rendering;
 /// </summary>
 public class ClipWalkConformanceTests : BaseTestClass
 {
+    public override void Dispose()
+    {
+        Renderer.Self.OffscreenCullMarginInPixels = 0;
+        base.Dispose();
+    }
+
     private static int DrawAndCountDrawCalls()
     {
         BeginDrawing();
@@ -70,6 +76,8 @@ public class ClipWalkConformanceTests : BaseTestClass
     [Fact]
     public void Draw_ChildJustInsideCullMargin_IsNotCulled()
     {
+        // Pins the behavior from before #8673, when the cull margin was a constant 15.
+        Renderer.Self.OffscreenCullMarginInPixels = 15;
         int baseline = DrawAndCountDrawCalls();
 
         ContainerRuntime clipParent = new();
@@ -185,12 +193,62 @@ public class ClipWalkConformanceTests : BaseTestClass
     }
 
     // Divergence 1 (#4155): HierarchicalOrderer emits BeginClip before DrawRenderable, so a
+    // #8673: a clip container whose children sit at least the margin inside its edges skips its scissor.
+    // The child draws 25px past its own box, breaking the margin contract on purpose, so the skip shows as
+    // red outside the clip: at margin 0 the scissor is skipped, at 21 the child (20px inside) keeps it.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(21, false)]
+    public void Draw_ChildrenInsideMargin_SkipsScissor(int margin, bool overdrawShows)
+    {
+        Renderer.Self.OffscreenCullMarginInPixels = margin;
+        ContainerRuntime readableOuter = new();
+        readableOuter.Width = 100;
+        readableOuter.Height = 100;
+        readableOuter.IsRenderTarget = true;
+
+        ContainerRuntime clip = new();
+        clip.X = 20;
+        clip.Y = 20;
+        clip.Width = 60;
+        clip.Height = 60;
+        clip.ClipsChildren = true;
+        readableOuter.Children.Add(clip);
+
+        OverdrawRuntime child = new();
+        child.X = 20;
+        child.Y = 20;
+        child.WidthUnits = DimensionUnitType.Absolute;
+        child.HeightUnits = DimensionUnitType.Absolute;
+        child.Width = 20;
+        child.Height = 20;
+        child.FillColor = new Color((byte)255, (byte)0, (byte)0, (byte)255);
+        // Box [40,40]-[60,60], draws [15,15]-[85,85]; the clip is [20,20]-[80,80].
+        child.OverdrawPixels = 25;
+        clip.Children.Add(child);
+
+        global::Gum.GumService.Default.Root.Children.Add(readableOuter);
+        global::Gum.GumService.Default.Root.UpdateLayout();
+
+        BeginDrawing();
+        global::Gum.GumService.Default.Draw();
+        EndDrawing();
+
+        RenderTexture2D renderTexture = Renderer.Self.TryGetBakedRenderTargetFor(readableOuter)!.Value;
+        Color outsideClip = RaylibPixelHarness.ReadPixel(renderTexture, 17, 50);
+        global::Gum.GumService.Default.Root.Children.Clear();
+
+        (outsideClip.R > 200).ShouldBe(overdrawShows);
+    }
+
     // clipping element's own draw is clipped by its own bounds. raylib rendered the element and
     // pushed the scissor afterward, so an element that draws outside its own declared bounds (e.g.
     // a border/overflow) leaked past its own clip.
     [Fact]
     public void Draw_ClippingElement_DoesNotDrawOutsideItsOwnClip()
     {
+        // Pins the behavior from before #8673, when the cull margin was a constant 15.
+        Renderer.Self.OffscreenCullMarginInPixels = 15;
         ContainerRuntime readableOuter = new();
         readableOuter.X = 0;
         readableOuter.Y = 0;
