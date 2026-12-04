@@ -2831,6 +2831,8 @@ namespace GumRuntime
             new Dictionary<Type, (Func<object?[]>, Func<object?[], bool>)>();
 
         internal static int DeltaApplies;
+        // Tests that read ComputeLog turn this on; while it is off, Compute builds no log strings.
+        internal static bool IsComputeLogEnabled;
         internal static readonly List<string> ComputeLog = new List<string>();
 
         // Setting these does more than store a value a getter returns: it translates (Text), parses BBCode,
@@ -3006,7 +3008,10 @@ namespace GumRuntime
             List<GraphicalUiElement> probes = GetProbes(element, runtimeType);
             if (probes.Count == 0)
             {
-                ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: not eligible, whole state applies");
+                if (IsComputeLogEnabled)
+                {
+                    ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: not eligible, whole state applies");
+                }
                 return entry;
             }
 
@@ -3040,7 +3045,10 @@ namespace GumRuntime
             }
             delta.VariableLists.AddRange(state.VariableLists);
             entry.Delta = delta;
-            ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: kept={delta.Variables.Count} dropped={dropped} lists={delta.VariableLists.Count} [{string.Join(",", delta.Variables.Select(v => v.Name))}]");
+            if (IsComputeLogEnabled)
+            {
+                ComputeLog.Add($"{element.Name}/{runtimeType.FullName}: kept={delta.Variables.Count} dropped={dropped} lists={delta.VariableLists.Count} [{string.Join(",", delta.Variables.Select(v => v.Name))}]");
+            }
             return entry;
         }
 
@@ -3078,7 +3086,10 @@ namespace GumRuntime
             }
             catch (Exception exception)
             {
-                ComputeLog.Add($"{element.Name}/{runtimeType.Name}: probe threw {exception.GetType().Name}: {exception.Message}");
+                if (IsComputeLogEnabled)
+                {
+                    ComputeLog.Add($"{element.Name}/{runtimeType.Name}: probe threw {exception.GetType().Name}: {exception.Message}");
+                }
                 probes.Clear();
             }
             finally

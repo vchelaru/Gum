@@ -33,6 +33,7 @@ public class StandardDefaultDeltaFirstBuildAllocationTests : BaseTestClass
     public override void Dispose()
     {
         StandardDefaultDelta.Invalidate();
+        StandardDefaultDelta.IsComputeLogEnabled = false;
         ObjectFinder.Self.GumProjectSave = _previousProject;
         base.Dispose();
     }
@@ -79,6 +80,7 @@ public class StandardDefaultDeltaFirstBuildAllocationTests : BaseTestClass
     public void FirstBuildOfEachStandard_KeepsSameVariablesAsFullSnapshots()
     {
         List<StandardElementSave> standards = StockStandards("Circle", "NineSlice", "Rectangle", "Sprite", "Text");
+        StandardDefaultDelta.IsComputeLogEnabled = true;
         StandardDefaultDelta.ComputeLog.Clear();
 
         BuildAll(standards);
@@ -94,5 +96,17 @@ public class StandardDefaultDeltaFirstBuildAllocationTests : BaseTestClass
             "Sprite: kept=5 dropped=30 lists=1 [Animate,ExposeChildrenEvents,HasEvents,RaiseChildrenEventsOutsideOfBounds,SourceFile]",
             "Text: kept=24 dropped=22 lists=1 [CustomFontFile,DropshadowAlpha,DropshadowBlue,DropshadowBlur,DropshadowGreen,DropshadowOffsetX,DropshadowOffsetY,DropshadowRed,ExposeChildrenEvents,Font,FontScale,FontSize,HasDropshadow,Height,HeightUnits,IsBold,IsItalic,LineHeightMultiplier,OutlineThickness,Text,UseCustomFont,UseFontSmoothing,Width,WidthUnits]",
         });
+    }
+
+    [Fact]
+    public void FirstBuildOfEachStandard_LogOff_LeavesComputeLogEmpty()
+    {
+        List<StandardElementSave> standards = StockStandards("Circle", "Text");
+        StandardDefaultDelta.IsComputeLogEnabled = false;
+        StandardDefaultDelta.ComputeLog.Clear();
+
+        BuildAll(standards);
+
+        StandardDefaultDelta.ComputeLog.ShouldBeEmpty();
     }
 }
