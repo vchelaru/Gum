@@ -544,4 +544,104 @@ public class BehaviorFormsPropertyApplyTests : BaseTestClass
 
         descriptorXml.ShouldContain("Gum.Forms.Controls.*");
     }
+
+    #region Component-typed FrameworkElementTemplate (#8477)
+
+    [Fact]
+    public void FromFile_ListBoxTemplateNamingAListBoxItemComponent_BuildsRowsFromThatComponent()
+    {
+        ListBox listBox = LoadListBoxWithTemplate("ItemRow", rowBaseType: "Controls/ListBoxItem");
+
+        listBox.Items.Add("a");
+
+        listBox.FrameworkElementTemplate.ShouldNotBeNull();
+        listBox.ListBoxItems.Count.ShouldBe(1);
+        listBox.ListBoxItems[0].Visual.ElementSave!.Name.ShouldBe("ItemRow");
+    }
+
+    [Fact]
+    public void FromFile_ListBoxTemplateNamingAPlainComponent_WrapsItInAListBoxItem()
+    {
+        ListBox listBox = LoadListBoxWithTemplate("PlainRow", rowBaseType: "Container");
+
+        listBox.Items.Add("a");
+
+        listBox.ListBoxItems.Count.ShouldBe(1);
+        listBox.ListBoxItems[0].ShouldBeOfType<ListBoxItem>();
+        listBox.ListBoxItems[0].Visual.ElementSave!.Name.ShouldBe("PlainRow");
+    }
+
+    [Fact]
+    public void FromFile_ListBoxTemplateNamingAMissingComponent_LeavesTheTemplateUnset()
+    {
+        ListBox listBox = LoadListBoxWithTemplate("Missing", rowBaseType: null);
+
+        listBox.FrameworkElementTemplate.ShouldBeNull();
+    }
+
+    [Fact]
+    public void FromFile_TemplateComponentRemovedBeforeARowIsCreated_FallsBackToADefaultRowAndWarns()
+    {
+        // A hot reload can delete the component after the template was set.
+        ListBox listBox = LoadListBoxWithTemplate("ItemRow", rowBaseType: "Container");
+        ObjectFinder.Self.GumProjectSave!.Components.RemoveAll(item => item.Name == "ItemRow");
+        System.IO.TextWriter original = System.Console.Out;
+        System.IO.StringWriter console = new System.IO.StringWriter();
+        System.Console.SetOut(console);
+        try
+        {
+            listBox.Items.Add("a");
+        }
+        finally
+        {
+            System.Console.SetOut(original);
+        }
+
+        listBox.ListBoxItems.Count.ShouldBe(1);
+        listBox.ListBoxItems[0].Visual.ElementSave?.Name.ShouldNotBe("ItemRow");
+        console.ToString().ShouldContain("ItemRow");
+    }
+
+    private static ListBox LoadListBoxWithTemplate(string rowName, string? rowBaseType)
+    {
+        string gumx = System.IO.Path.Combine(LocateRepoRoot(), "Tools", "Gum.ProjectServices", "Templates", "FormsTemplate", "GumProject.gumx");
+        GumProjectSave project = GumProjectSave.Load(gumx, out _)!;
+        if (rowBaseType != null)
+        {
+            ComponentSave row = new ComponentSave { Name = rowName, BaseType = rowBaseType };
+            row.States.Add(new StateSave { Name = "Default", ParentContainer = row });
+            project.Components.Add(row);
+        }
+
+        ScreenSave screen = new ScreenSave { Name = "TemplateScreen" };
+        StateSave defaultState = new StateSave { Name = "Default", ParentContainer = screen };
+        screen.States.Add(defaultState);
+        screen.Instances.Add(new InstanceSave { Name = "ListBoxInstance", BaseType = "Controls/ListBox", ParentContainer = screen });
+        defaultState.Variables.Add(new VariableSave
+        {
+            Name = "ListBoxInstance.FrameworkElementTemplate",
+            Type = "Component",
+            Value = rowName,
+            SetsValue = true
+        });
+        project.Screens.Add(screen);
+        project.Initialize();
+        ObjectFinder.Self.GumProjectSave = project;
+        FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+
+        GraphicalUiElement screenVisual = screen.ToGraphicalUiElement();
+        return ((InteractiveGue)screenVisual.GetGraphicalUiElementByName("ListBoxInstance")!).FormsControlAsObject.ShouldBeOfType<ListBox>();
+    }
+
+    private static string LocateRepoRoot()
+    {
+        System.IO.DirectoryInfo? directory = new(System.AppContext.BaseDirectory);
+        while (directory != null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "GumFull.sln")))
+        {
+            directory = directory.Parent;
+        }
+        return directory?.FullName ?? throw new System.IO.FileNotFoundException("GumFull.sln not found above " + System.AppContext.BaseDirectory);
+    }
+
+    #endregion
 }
