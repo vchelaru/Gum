@@ -299,15 +299,36 @@ public class VariableReferenceLogicTests : BaseTestClass
     [Fact]
     public void ReactIfChangedMemberIsVariableReference_QualifiedLeftSide_StripsLeftSideDotPrefix()
     {
-        // On Instance's own row, a left side like "Instance.Width" is stripped to just "Width". Another instance's name
-        // on the left is refused instead (see NewRowNamingAnotherInstanceOnTheLeft).
-        StateSave stateSave = BuildStateWithVariableReferences("Instance.VariableReferences", "Instance.Width=OtherInstance.Width");
+        // A left side like "Instance.Width" should be stripped to just "Width"
+        StateSave stateSave = BuildStateWithVariableReferences("VariableReferences", "Instance.Width=OtherInstance.Width");
 
         _sut.ReactIfChangedMemberIsVariableReference(
-            instance: new InstanceSave { Name = "Instance" }, stateSave, changedMember: "VariableReferences", oldValue: null);
+            instance: null, stateSave, changedMember: "VariableReferences", oldValue: null);
 
-        var varList = (List<string>)stateSave.GetVariableListSave("Instance.VariableReferences")!.ValueAsIList;
+        var varList = (List<string>)stateSave.GetVariableListSave("VariableReferences")!.ValueAsIList;
         varList[0].ShouldBe("Width=OtherInstance.Width");
+    }
+
+    // The owner's own name on the left is dropped: the instance's name on its row, the element's name or "this" on
+    // the element's row. Only another instance's name is refused (see NewRowNamingAnotherInstanceOnTheLeft).
+    [Theory]
+    [InlineData("Box", "Box.X = Src.X")]
+    [InlineData("Box", "Hud.X = Src.X")]
+    [InlineData(null, "Hud.X = Src.X")]
+    [InlineData(null, "this.X = Src.X")]
+    public void ReactIfChangedMemberIsVariableReference_OwnersOwnNameOnTheLeft_IsStripped(string? ownerName, string line)
+    {
+        (StateSave defaultState, VariableListSave<string> varList) = BuildComponentWithBoxAndSource(line);
+        InstanceSave? owner = null;
+        if (ownerName != null)
+        {
+            owner = defaultState.ParentContainer!.GetInstance(ownerName);
+            varList.Name = ownerName + ".VariableReferences";
+        }
+
+        _sut.ReactIfChangedMemberIsVariableReference(owner, defaultState, changedMember: "VariableReferences", oldValue: null);
+
+        varList.Value.ShouldBe(new[] { "X=Src.X" });
     }
 
     [Fact]

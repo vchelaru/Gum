@@ -39,18 +39,20 @@ public class VariableReferenceValidatorTests : BaseTestClass
     {
         List<string> lines = new List<string> { "Source.Width", "Target.Height = Source.Height", "// Source.X" };
 
-        new VariableReferenceValidator().NormalizeLines(lines, new InstanceSave { Name = "Target" });
+        new VariableReferenceValidator().NormalizeLines(lines);
 
         lines.ShouldBe(new[] { "Width = Source.Width", "Height=Source.Height", "// Source.X" });
     }
 
     [Fact]
-    public void NormalizeLines_KeepsALeftSideQualifiedWithAnotherName()
+    public void NormalizeLines_KeepsALeftSideNamingAnotherInstance_AndAStoredLine()
     {
-        List<string> lines = new List<string> { "Box.Color = Source.Color" };
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Box", "ColoredRectangle");
+        List<string> lines = new List<string> { "Box.Color = Source.Color", "Hud.Stored = Source.X", "Hud.Width = Source.Width" };
 
-        new VariableReferenceValidator().NormalizeLines(lines, owner: null);
+        new VariableReferenceValidator().NormalizeLines(lines, hud, owner: null, storedLines: new[] { "Hud.Stored = Source.X" });
 
-        lines.ShouldBe(new[] { "Box.Color = Source.Color" });
+        lines.ShouldBe(new[] { "Box.Color = Source.Color", "Hud.Stored = Source.X", "Width=Source.Width" });
     }
 }

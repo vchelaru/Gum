@@ -654,13 +654,14 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
         ///////////////////End Early Out/////////////////////////////////////
 
-        bool didChange = ModifyLines(oldValue, newValueAsList, instance);
+        List<string>? storedLines = (oldValue as IEnumerable<object>)?.OfType<string>().ToList();
+        bool didChange = ModifyLines(oldValue, newValueAsList, stateSave.ParentContainer, instance, storedLines);
 
-        // A newly typed row that sets another instance's variable is refused; a stored one stays (#8882).
+        // A newly typed row that sets another instance's variable is refused; a stored one stays.
         if (newValueList != null && newValueAsList != null && stateSave.ParentContainer is { } parentElement)
         {
             List<(string, GeneralResponse)> failures = _validator.GetQualifiedLeftSideFailures(
-                parentElement, instance, newValueAsList, (oldValue as IEnumerable<object>)?.OfType<string>());
+                parentElement, instance, newValueAsList, storedLines);
             if (failures.Count > 0)
             {
                 CommentFailures(newValueList, failures);
@@ -682,14 +683,14 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
     #region Line Assignment Expansion / Modifications
 
-    bool ModifyLines(object? oldValue, List<string>? newValueAsList, InstanceSave? owner)
+    bool ModifyLines(object? oldValue, List<string>? newValueAsList, ElementSave? element, InstanceSave? owner, List<string>? storedLines)
     {
         var oldValueAsList = oldValue as List<string>;
 
 
         if (newValueAsList != null)
         {
-            _validator.NormalizeLines(newValueAsList, owner);
+            _validator.NormalizeLines(newValueAsList, element, owner, storedLines);
         }
 
         var didChange = false;

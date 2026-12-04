@@ -35,15 +35,18 @@ public interface IVariableReferenceValidator
 
     /// <summary>
     /// Rewrites shorthand lines in place the way the Variables tab does: <c>Other.X</c> becomes <c>X = Other.X</c>,
-    /// and a left side qualified with the owning instance's own name (<c>Owner.X</c> on Owner's row) drops it.
-    /// Any other qualified left side is left as written: <see cref="GetQualifiedLeftSideFailures"/> refuses a new one.
+    /// and a qualified left side keeps only its last part (<c>Hud.X</c>, <c>this.X</c>, <c>Owner.X</c> become <c>X</c>).
+    /// A left side whose first part names an instance of <paramref name="element"/> other than <paramref name="owner"/>
+    /// is left as written (<see cref="GetQualifiedLeftSideFailures"/> refuses it), and so is every line in
+    /// <paramref name="storedLines"/> (the list before this edit).
     /// </summary>
-    void NormalizeLines(List<string> lines, InstanceSave? owner);
+    void NormalizeLines(List<string> lines, ElementSave? element = null, InstanceSave? owner = null, IEnumerable<string>? storedLines = null);
 
     /// <summary>
-    /// The lines of <paramref name="lines"/> whose left side names another instance (<c>Box.X = Src.X</c>), which a
-    /// row cannot set because it sets only its owner's variables. Lines already in <paramref name="storedLines"/>
-    /// (the list before this edit) are stored data and are not reported. <see cref="GetFailures"/> skips these lines.
+    /// The lines of <paramref name="lines"/> whose left side names another instance (<c>Box.X = Src.X</c> on the
+    /// element's row), which a row cannot set because it sets only its owner's variables. Lines already in
+    /// <paramref name="storedLines"/> (the list before this edit) are stored data and are not reported.
+    /// <see cref="GetFailures"/> skips every dotted left side.
     /// </summary>
     List<(string Line, GeneralResponse Response)> GetQualifiedLeftSideFailures(ElementSave parentElement, InstanceSave? owner,
         IEnumerable<string> lines, IEnumerable<string>? storedLines);
@@ -554,7 +557,7 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             }
             AssignmentExpressionSyntax? assignment = ParseAssignment(line);
             string? left = assignment?.Left.ToString();
-            if (assignment == null || left == null || !left.Contains('.'))
+            if (assignment == null || left == null || !NamesAnotherInstance(left, parentElement, owner))
             {
                 continue;
             }
@@ -570,14 +573,28 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         return failures;
     }
 
-    /// <inheritdoc/>
-    public void NormalizeLines(List<string> lines, InstanceSave? owner)
+    // True when the left side's first part is an instance of the element other than the row's owner (Box.X, or
+    // InnerInst.Box.X, on the element's row). The owner's own name, the element's name and "this" are not.
+    private static bool NamesAnotherInstance(string leftSide, ElementSave? element, InstanceSave? owner)
     {
+        int firstDot = leftSide.IndexOf('.');
+        if (element == null || firstDot < 0)
+        {
+            return false;
+        }
+        string first = leftSide.Substring(0, firstDot);
+        return first != owner?.Name && element.GetInstance(first) != null;
+    }
+
+    /// <inheritdoc/>
+    public void NormalizeLines(List<string> lines, ElementSave? element = null, InstanceSave? owner = null, IEnumerable<string>? storedLines = null)
+    {
+        HashSet<string> stored = new HashSet<string>(storedLines ?? Enumerable.Empty<string>());
         for (int i = lines.Count - 1; i >= 0; i--)
         {
             var item = lines[i];
 
-            if (item.TrimStart().StartsWith("//"))
+            if (item.TrimStart().StartsWith("//") || stored.Contains(item))
             {
                 continue;
             }
@@ -608,9 +625,8 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             {
                 var leftSide = split[0];
                 var lastDot = leftSide.LastIndexOf('.');
-                // Only the owner's own name is dropped; another qualifier names a different target, which stripping
-                // would silently retarget at the owner's variable.
-                if (owner != null && lastDot >= 0 && leftSide.Substring(0, lastDot) == owner.Name)
+                // Another instance's name stays: stripping it would silently retarget the row at the owner's variable.
+                if (lastDot >= 0 && !NamesAnotherInstance(leftSide, element, owner))
                 {
                     var unqualifiedLeft = leftSide.Substring(lastDot + 1);
                     lines[i] = unqualifiedLeft + "=" + split[1];

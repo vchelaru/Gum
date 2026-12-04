@@ -868,8 +868,8 @@ public partial class ProjectEditService : IProjectEditService
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
         List<string> lines = operation.GetProperty("lines").EnumerateArray().Select(item => item.GetString()!).ToList();
-        _referenceValidator.NormalizeLines(lines, instance);
-        IEnumerable<string>? storedLines = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>();
+        List<string>? storedLines = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList();
+        _referenceValidator.NormalizeLines(lines, element, instance, storedLines);
         if (_referenceValidator.GetQualifiedLeftSideFailures(element, instance, lines, storedLines)
                 .Concat(_referenceValidator.GetFailures(element, instance, lines, liveRoot: null))
                 .FirstOrDefault() is { Line: { } badLine } failure)
