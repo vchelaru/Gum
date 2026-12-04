@@ -656,7 +656,7 @@ public static class StateSaveExtensionMethods
             else
             {
 
-                variableSave = stateSave.AssignVariableSave(variableName, value, instanceSave, variableType);
+                variableSave = stateSave.AssignVariableSave(variableName, value, instanceSave, variableType, rootVariable?.Value);
 
                 variableSave.IsFont = rootVariable?.IsFont == true;
                 variableSave.IsFile = isFile;
@@ -837,8 +837,9 @@ public static class StateSaveExtensionMethods
     /// <param name="value">The value to assign to the variable.</param>
     /// <param name="instanceSave">The instance that owns this variable.  This may be null.</param>
     /// <param name="variableType">The type of the variable.  This is only needed if the value is null.</param>
+    /// <param name="rootDefaultValue">The root definition's value, which tells whether a null means "inherit" (see <see cref="VariableSave.AssignValue"/>).</param>
     private static VariableSave AssignVariableSave(this StateSave stateSave, string variableName, object? value,
-        InstanceSave? instanceSave, string? variableType = null)
+        InstanceSave? instanceSave, string? variableType, object? rootDefaultValue)
     {
         // Not a reserved variable, so use the State's variables
         VariableSave? variableSave = stateSave.GetVariableSave(variableName);
@@ -974,13 +975,11 @@ public static class StateSaveExtensionMethods
             }
         }
 
-        variableSave.SetsValue = true;
-
-        variableSave.Value = value;
         if(!string.IsNullOrEmpty(variableType))
         {
             variableSave.Type = variableType;
         }
+        variableSave.AssignValue(value, knownValue: rootDefaultValue);
         return variableSave;
     }
 

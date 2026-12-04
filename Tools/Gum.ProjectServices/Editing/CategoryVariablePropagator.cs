@@ -174,15 +174,20 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
                 if (existingVariable == null)
                 {
                     VariableSave newVariable = defaultVariable.Clone();
-                    newVariable.Value = defaultValue;
-                    newVariable.SetsValue = true;
+                    newVariable.AssignValue(defaultValue);
                     newVariable.Name = memberName;
                     state.Variables.Add(newVariable);
                     added.Add(new PropagatedVariable(state, memberName));
                 }
                 else if (existingVariable.SetsValue == false)
                 {
-                    existingVariable.SetsValue = true;
+                    // A non-nullable entry with no value takes the default, as a new entry does.
+                    object? value = existingVariable.Value;
+                    if (value == null && VariableSave.IsNonNullableValueType(existingVariable.Type, defaultValue))
+                    {
+                        value = defaultValue;
+                    }
+                    existingVariable.AssignValue(value, knownValue: defaultValue);
                 }
             }
             else if (defaultVariableList != null)

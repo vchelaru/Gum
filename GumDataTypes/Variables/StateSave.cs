@@ -240,8 +240,7 @@ public class StateSave
             Variables.Add(variableSave);
         }
 
-        variableSave.Value = valueToSet;
-        variableSave.SetsValue = true;
+        variableSave.AssignValue(valueToSet, variableType);
 
         return variableSave;
     }

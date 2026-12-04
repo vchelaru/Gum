@@ -73,7 +73,7 @@ public class MoveInputHandlerAxisLockGridSnapTests : BaseTestClass
     /// Builds a MoveInputHandler over real ElementCommands with Shift held. When
     /// <paramref name="selectInstance"/> is false, the component itself is selected and dragged.
     /// </summary>
-    private static Harness CreateHarness(bool selectInstance, bool snapToGrid, int gridSize)
+    private static Harness CreateHarness(bool selectInstance, bool snapToGrid, int gridSize, bool isYSet = true)
     {
         ComponentSave component = new ComponentSave { Name = "AxisLockComponent" };
         StateSave defaultState = new StateSave { Name = "Default", ParentContainer = component };
@@ -92,7 +92,15 @@ public class MoveInputHandlerAxisLockGridSnapTests : BaseTestClass
 
         string prefix = selectInstance ? "ContainerInstance." : "";
         defaultState.Variables.Add(new VariableSave { Name = prefix + "X", Value = 0f, Type = "float", SetsValue = true });
-        defaultState.Variables.Add(new VariableSave { Name = prefix + "Y", Value = 0f, Type = "float", SetsValue = true });
+        if (isYSet)
+        {
+            defaultState.Variables.Add(new VariableSave { Name = prefix + "Y", Value = 0f, Type = "float", SetsValue = true });
+        }
+        else
+        {
+            // Unset in the component, so the value comes from the standard element.
+            containerStandard.DefaultState!.Variables.Add(new VariableSave { Name = "Y", Value = 0f, Type = "float", SetsValue = true });
+        }
         defaultState.Variables.Add(new VariableSave { Name = prefix + "XUnits", Value = PositionUnitType.PixelsFromLeft, Type = "PositionUnitType", SetsValue = true });
         defaultState.Variables.Add(new VariableSave { Name = prefix + "YUnits", Value = PositionUnitType.PixelsFromTop, Type = "PositionUnitType", SetsValue = true });
 
@@ -255,5 +263,21 @@ public class MoveInputHandlerAxisLockGridSnapTests : BaseTestClass
         harness.StateX.ShouldBe(80f);
         harness.Gue.Y.ShouldBe(0f);
         harness.StateY.ShouldBe(0f);
+    }
+
+    [Fact]
+    public void Drag_WithAxisLockBackToAnUnsetAxis_ShouldLeaveThatAxisInheriting()
+    {
+        // #7662: Y is unset at grab, so returning it there must not store Value null with SetsValue true.
+        Harness harness = CreateHarness(selectInstance: true, snapToGrid: false, gridSize: 16, isYSet: false);
+        harness.Push();
+
+        // Y dominant writes a Y value, then X dominant returns Y to its unset grab state.
+        harness.Drag(0, 60);
+        harness.Drag(100, 0);
+
+        VariableSave y = harness.State.GetVariableSave("ContainerInstance.Y")!;
+        y.SetsValue.ShouldBeFalse();
+        y.Value.ShouldBeNull();
     }
 }

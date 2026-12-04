@@ -36,4 +36,51 @@ public class VariableClearLogicTests : BaseTestClass
         size.States[0].Variables.ShouldContain(bigHeight);
         categoryResult.Message.ShouldBe("The variable Height is part of the category Size so it cannot be removed. Instead, the value has been set to the value in the default state");
     }
+
+    [Fact]
+    public void ClearVariable_InCategoryWhenTheDefaultEntryHasNoValue_InheritsANonNullableValue()
+    {
+        // #7662: an exposed variable's default entry holds null with SetsValue false; copying that null must not
+        // leave the category state with Value null and SetsValue true.
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Label", "Text");
+        StateSaveCategory size = EditingTestProject.AddCategory(hud, "Size", "Big");
+        hud.GetDefaultStateOrThrow().Variables.Add(
+            new VariableSave { Name = "Label.Width", Type = "float", Value = null, SetsValue = false, ExposedAsName = "LabelWidth" });
+        VariableSave bigWidth = new VariableSave { Name = "Label.Width", Type = "float", Value = 80f, SetsValue = true, ExposedAsName = "LabelWidth" };
+        size.States[0].Variables.Add(bigWidth);
+
+        new VariableClearLogic().ClearVariable(hud, size.States[0], bigWidth, isPartOfCategory: true);
+
+        size.States[0].Variables.ShouldContain(bigWidth);
+        bigWidth.Value.ShouldBeNull();
+        bigWidth.SetsValue.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ClearVariable_InCategoryOnAnEnumWithNoValue_RecognizesTheEnumFromTheRootStandard()
+    {
+        // #7662: the entry holds no enum value to recognize the type by, so the root standard's default does.
+        Project.StandardElements.Single(item => item.Name == "Text").DefaultState!.Variables.Add(new VariableSave
+        {
+            Name = "HorizontalAlignment", Type = "HorizontalAlignment", Value = global::RenderingLibrary.Graphics.HorizontalAlignment.Left
+        });
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        EditingTestProject.AddInstance(hud, "Label", "Text");
+        StateSaveCategory size = EditingTestProject.AddCategory(hud, "Size", "Big");
+        hud.GetDefaultStateOrThrow().Variables.Add(new VariableSave
+        {
+            Name = "Label.HorizontalAlignment", Type = "HorizontalAlignment", Value = null, SetsValue = false, ExposedAsName = "LabelAlignment"
+        });
+        VariableSave bigAlignment = new VariableSave
+        {
+            Name = "Label.HorizontalAlignment", Type = "HorizontalAlignment", Value = null, SetsValue = true, ExposedAsName = "LabelAlignment"
+        };
+        size.States[0].Variables.Add(bigAlignment);
+
+        new VariableClearLogic().ClearVariable(hud, size.States[0], bigAlignment, isPartOfCategory: true);
+
+        bigAlignment.Value.ShouldBeNull();
+        bigAlignment.SetsValue.ShouldBeFalse();
+    }
 }
