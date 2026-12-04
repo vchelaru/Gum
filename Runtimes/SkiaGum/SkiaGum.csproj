@@ -55,6 +55,10 @@
 		<!-- Backend-agnostic offscreen render-target cache base, subclassed by SkiaRenderTargetService
 		     for render-target container baking (#3988). Same file raylib links. -->
 		<Compile Include="..\..\RenderingLibrary\Graphics\RenderTargetService.cs" Link="RenderingLibrary\RenderTargetService.cs" />
+		<!-- The draw-list builder MonoGame/KNI/FNA and raylib use, so clipping and culling have one walk (#8853). -->
+		<Compile Include="..\..\RenderingLibrary\Graphics\DrawCommand.cs" Link="RenderingLibrary\DrawCommand.cs" />
+		<Compile Include="..\..\RenderingLibrary\Graphics\HierarchicalOrderer.cs" Link="RenderingLibrary\HierarchicalOrderer.cs" />
+		<Compile Include="..\..\RenderingLibrary\Graphics\IRenderableOrderer.cs" Link="RenderingLibrary\IRenderableOrderer.cs" />
 		<!-- ContainerRuntime.Blend/BlendState (unblocked for Skia in #3989) round-trip through
 		     Blend/BlendExtensions.ToBlend/ToBlendState. Same file MonoGame/KNI/FNA/raylib link. -->
 		<Compile Include="..\..\Gum\RenderingLibrary\BlendExtensions.cs" Link="RenderingLibrary\BlendExtensions.cs" />

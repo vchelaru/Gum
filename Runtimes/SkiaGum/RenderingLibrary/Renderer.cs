@@ -106,6 +106,8 @@ namespace RenderingLibrary.Graphics
             // because nothing set the camera's client size.
             Camera = new Camera { CameraCenterOnScreen = CameraCenterOnScreen.TopLeft };
             mLayersReadOnly = new ReadOnlyCollection<Layer>(_layers);
+            _getScissorRectangle = GetScissorRectangle;
+            _getCullTestBounds = GetCullTestBounds;
         }
         public bool ClearsCanvas { get; set; } = true;
 
@@ -302,7 +304,7 @@ namespace RenderingLibrary.Graphics
                 ApplyCamera(managers.Canvas, layer, matrix: null);
                 try
                 {
-                    DrawList(whatToRender, managers, layer);
+                    DrawList(whatToRender, managers, GetLayerClipSpace(layer), layer);
                 }
                 finally
                 {
@@ -406,6 +408,9 @@ namespace RenderingLibrary.Graphics
         GumBatchDrawMode _cycleMode;
         readonly List<IRenderableIpso> _deferredRoots = new List<IRenderableIpso>();
 
+        // The one root an immediate-mode Draw hands the orderer.
+        readonly List<IRenderableIpso> _singleRoot = new List<IRenderableIpso>(1);
+
         /// <summary>
         /// Starts an immediate-mode cycle on <see cref="SystemManagers.Canvas"/>: applies the camera
         /// and, when given, <paramref name="matrix"/> before it. Does not clear the canvas, and does
@@ -446,12 +451,14 @@ namespace RenderingLibrary.Graphics
                 // Immediate mode and a Draw outside a cycle draw before returning, so a host draw
                 // between two calls lands between them.
                 EnterDrawScope();
+                _singleRoot.Add(renderable);
                 try
                 {
-                    DrawRenderable(renderable, OwnManagers);
+                    DrawRoots(_singleRoot, OwnManagers, GetLayerClipSpace(MainLayer));
                 }
                 finally
                 {
+                    _singleRoot.Clear();
                     ExitDrawScope();
                 }
             }
@@ -471,15 +478,7 @@ namespace RenderingLibrary.Graphics
                     // The same stable Z sort MonoGame's deferred flush uses. Layer 0's
                     // SecondarySortOnY is not applied there either, so equal Z keeps call order.
                     Layer.SortByZ(_deferredRoots);
-                    SystemManagers managers = OwnManagers;
-                    for (int i = 0; i < _deferredRoots.Count; i++)
-                    {
-                        IRenderableIpso renderable = _deferredRoots[i];
-                        if (renderable.Visible)
-                        {
-                            DrawRenderable(renderable, managers);
-                        }
-                    }
+                    DrawRoots(_deferredRoots, OwnManagers, GetLayerClipSpace(MainLayer));
                 }
             }
             finally
@@ -550,7 +549,7 @@ namespace RenderingLibrary.Graphics
         // A layer's top-level list is sorted after PreRender, like MonoGame's RenderLayer: a stable
         // sort on Z (then Y with SecondarySortOnY), every frame, so a PreRender that moves an element
         // sorts on the moved value. Children are never sorted.
-        void DrawList(IList<IRenderableIpso> whatToRender, SystemManagers managers, Layer? layerToSort = null, bool prerender = true)
+        void DrawList(IList<IRenderableIpso> whatToRender, SystemManagers managers, SKMatrix clipSpace, Layer? layerToSort = null, bool prerender = true)
         {
             if (prerender)
             {
@@ -558,154 +557,172 @@ namespace RenderingLibrary.Graphics
             }
             layerToSort?.SortRenderables();
 
-            var count = whatToRender.Count;
-
-            for (int i = 0; i < count; i++)
-            {
-                var renderable = whatToRender[i];
-                if (renderable.Visible)
-                {
-                    DrawRenderable(renderable, managers);
-                }
-            }
+            DrawRoots(whatToRender, managers, clipSpace);
         }
 
-        // Draws one visible renderable and (with RenderUsingHierarchy) its children.
-        private void DrawRenderable(IRenderableIpso renderable, SystemManagers managers)
+        // One command list per nesting depth: a renderable's Render can draw a layer (a SortableLayer), which
+        // builds and submits its own list while the outer one is still being submitted.
+        readonly List<List<DrawCommand>> _commandLists = new List<List<DrawCommand>>();
+        int _commandListDepth;
+
+        // The clippers the submit step has put on the canvas, outermost first, so EndClip restores the one before.
+        readonly Stack<IRenderableIpso?> _outerClippers = new Stack<IRenderableIpso?>();
+
+        // The space the orderer's clip and cull rectangles are in, read by the two delegates below while a list
+        // builds. A list never builds while another builds, so one field is enough.
+        SKMatrix _clipBoundsSpace = SKMatrix.Identity;
+
+        // Cached so a build allocates no closure.
+        readonly PlacedRectangleMapping _getScissorRectangle;
+        readonly PlacedRectangleMapping _getCullTestBounds;
+
+        // The clip space of the render target being baked, for a layer drawn during the bake.
+        SKMatrix _bakeClipSpace = SKMatrix.Identity;
+
+        // Canvas units scaled by the zoom the layer draws at, so the orderer's rectangles are in pixels and the
+        // shared cull margin means pixels as on the other runtimes.
+        private SKMatrix GetLayerClipSpace(Layer? layer)
         {
-            // Inside a ClipMode.Bounds clip (#8797) the same rule as the shared orderers decides: skip a
-            // renderable that crosses the edge with its subtree, and walk one larger than the clip without
-            // drawing it.
-            bool drawsSelf = true;
-            if (_boundsClip is System.Drawing.Rectangle boundsClip)
+            float zoom = Camera.Zoom;
+            if (layer != null)
             {
-                BoundsClipResult result = CameraScissorExtensions.GetBoundsClipResult(GetPixelBounds(renderable), boundsClip);
-                if (result == BoundsClipResult.Skip)
-                {
-                    return;
-                }
-                drawsSelf = result == BoundsClipResult.Draw;
+                layer.GetEffectiveCamera(Camera, out _, out _, out zoom);
             }
+            return SKMatrix.CreateScale(zoom, zoom);
+        }
 
-            // A render-target container composites its baked offscreen texture in place of
-            // walking its live children (its subtree was baked in the pre-pass, #3988). A
-            // hidden one is skipped by the caller's Visible check, so no stale texture ghosts.
-            if (renderable.IsRenderTarget)
+        // Builds the draw list for roots with the shared orderer, which decides visibility, culling, Bounds clips
+        // and clip brackets the same way it does for MonoGame and raylib, then submits it to the canvas.
+        private void DrawRoots(IList<IRenderableIpso> roots, SystemManagers managers, SKMatrix clipSpace)
+        {
+            if (_commandListDepth == _commandLists.Count)
             {
-                FlushBatches();
-                CompositeRenderTarget(renderable, managers);
-                return;
+                _commandLists.Add(new List<DrawCommand>());
             }
-
-            var canvas = managers.Canvas;
-
-            var isOnScreen = true;
-
-            // Only a container that clips its children is culled here, and that is deliberate. A clipper's
-            // rectangle is a hard limit on where its subtree can draw, so a clipper outside the current clip
-            // hides everything under it. A renderable that does not clip has no known visible extent: its own
-            // bounds miss drop shadows, strokes and text overflow, and its children can spill outside it.
-            // Culling those would need every descendant's real drawn extent, computed per frame (more CPU than
-            // the skipped draws save) or cached and invalidated on every property change. Skia already rejects
-            // the off-screen pixels through the clip. For long lists, skip the items at the control level
-            // (virtualization) rather than here.
-            if (renderable.ClipsChildren)
+            List<DrawCommand> commands = _commandLists[_commandListDepth];
+            _commandListDepth++;
+            try
             {
-                var bounds = renderable.GetClipTransform(out SKRect localRect).MapRect(localRect);
-
-                isOnScreen =
-                    bounds.Bottom > canvas.LocalClipBounds.Top &&
-                    bounds.Top < canvas.LocalClipBounds.Bottom &&
-                    bounds.Right > canvas.LocalClipBounds.Left &&
-                    bounds.Left < canvas.LocalClipBounds.Right;
-
-                System.Drawing.Rectangle? outerBoundsClip = _boundsClip;
-                if (isOnScreen && CameraScissorExtensions.ClipsByBounds(renderable))
-                {
-                    // No canvas clip and no batch flush: children are tested against this rectangle,
-                    // narrowed by the clips already applied, as the orderers intersect the active clip.
-                    System.Drawing.Rectangle thisClip = GetPixelBounds(renderable);
-                    if (ClipAppliedByWalk != null)
-                    {
-                        SKRect walkClip = canvas.LocalClipBounds;
-                        thisClip = System.Drawing.Rectangle.Intersect(thisClip, ToPixelRectangle(walkClip.Left, walkClip.Top, walkClip.Right, walkClip.Bottom));
-                    }
-                    _boundsClip = outerBoundsClip.HasValue ? System.Drawing.Rectangle.Intersect(outerBoundsClip.Value, thisClip) : thisClip;
-                    try
-                    {
-                        if (drawsSelf)
-                        {
-                            RenderOne(renderable, managers);
-                        }
-                        DrawChildren(renderable, managers);
-                    }
-                    finally
-                    {
-                        _boundsClip = outerBoundsClip;
-                    }
-                }
-                else if (isOnScreen)
-                {
-                    FlushBatches();
-                    canvas.Save();
-                    canvas.ClipTo(renderable);
-                    // A Bounds clip sets no canvas clip, so a scissor nested in one is kept inside it here.
-                    if (outerBoundsClip is System.Drawing.Rectangle enclosingBoundsClip)
-                    {
-                        canvas.ClipRect(new SKRect(enclosingBoundsClip.Left, enclosingBoundsClip.Top, enclosingBoundsClip.Right, enclosingBoundsClip.Bottom));
-                    }
-                    IRenderableIpso? outerClipper = ClipAppliedByWalk;
-                    ClipAppliedByWalk = renderable;
-                    // A scissor inside a Bounds clip cuts its own children instead.
-                    _boundsClip = null;
-                    try
-                    {
-                        if (drawsSelf)
-                        {
-                            RenderOne(renderable, managers);
-                        }
-                        DrawChildren(renderable, managers);
-                    }
-                    finally
-                    {
-                        ClipAppliedByWalk = outerClipper;
-                        _boundsClip = outerBoundsClip;
-                    }
-                    FlushBatches();
-                    canvas.Restore();
-                }
+                _clipBoundsSpace = clipSpace;
+                HierarchicalOrderer.Instance.BuildDrawList(roots, commands,
+                    new ClipBoundsSource(_getScissorRectangle, _getCullTestBounds));
+                Submit(commands, managers, clipSpace);
             }
-            else
+            finally
             {
-                if (drawsSelf)
-                {
-                    RenderOne(renderable, managers);
-                }
-                DrawChildren(renderable, managers);
+                commands.Clear();
+                _commandListDepth--;
             }
         }
 
-        // The active ClipMode.Bounds rectangle in world pixels while the walk is inside one, else null (#8797).
-        private System.Drawing.Rectangle? _boundsClip;
+        // The clip rectangle the canvas applies for a renderable, as an axis-aligned box: turned with the renderable
+        // the way ClipTo turns the clip, so a rotated clipper culls against what it really cuts.
+        private System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation)
+        {
+            return GetClipSpaceRectangle(renderable, absoluteLeft, absoluteTop, absoluteRotation, top: 0, bottom: renderable.Height);
+        }
 
-        private static System.Drawing.Rectangle GetPixelBounds(IRenderableIpso renderable) =>
-            ToPixelRectangle(renderable.GetAbsoluteLeft(), renderable.GetAbsoluteTop(),
-                renderable.GetAbsoluteRight(), renderable.GetAbsoluteBottom());
+        // Like GetScissorRectangle, widened for wrapped text taller than its own height (#4144).
+        private System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation)
+        {
+            float top = 0;
+            float bottom = renderable.Height;
+            CameraScissorExtensions.ExpandWorldTopBottomForWrappedTextExcess(renderable, ref top, ref bottom);
+            return GetClipSpaceRectangle(renderable, absoluteLeft, absoluteTop, absoluteRotation, top, bottom);
+        }
 
+        // The renderable's local rectangle from top to bottom, placed and turned as GetClipTransform does, in the clip
+        // space. The orderer carries the absolute placement down the walk, and an unturned renderable in an unturned
+        // space skips the matrices.
+        private System.Drawing.Rectangle GetClipSpaceRectangle(IRenderableIpso renderable, float x, float y, float rotation,
+            float top, float bottom)
+        {
+            float width = renderable.Width;
+            SKMatrix space = _clipBoundsSpace;
+            if (rotation == 0 && space.SkewX == 0 && space.SkewY == 0)
+            {
+                return ToPixelRectangle(
+                    space.ScaleX * x + space.TransX,
+                    space.ScaleY * (top + y) + space.TransY,
+                    space.ScaleX * (width + x) + space.TransX,
+                    space.ScaleY * (bottom + y) + space.TransY);
+            }
+
+            SKMatrix toClipSpace = space.PreConcat(SKMatrix.CreateTranslation(x, y)
+                .PreConcat(SKMatrix.CreateRotationDegrees(-rotation)));
+            SKRect rect = toClipSpace.MapRect(new SKRect(0, top, width, bottom));
+            return ToPixelRectangle(rect.Left, rect.Top, rect.Right, rect.Bottom);
+        }
+
+        // Rounds half away from zero, as the camera's scissor rectangles do on MonoGame and raylib.
         private static System.Drawing.Rectangle ToPixelRectangle(float left, float top, float right, float bottom)
         {
-            int x = (int)System.MathF.Round(left);
-            int y = (int)System.MathF.Round(top);
-            return new System.Drawing.Rectangle(x, y, (int)System.MathF.Round(right) - x, (int)System.MathF.Round(bottom) - y);
+            int x = MathFunctions.RoundToInt(left);
+            int y = MathFunctions.RoundToInt(top);
+            return new System.Drawing.Rectangle(x, y, MathFunctions.RoundToInt(right) - x, MathFunctions.RoundToInt(bottom) - y);
         }
 
-        private void DrawChildren(IRenderableIpso renderable, SystemManagers managers)
+        // Submits the orderer's commands: a clip bracket saves the canvas and clips it to the turned, pixel-snapped
+        // rectangle, a render-target container composites its baked image, anything else renders.
+        private void Submit(List<DrawCommand> commands, SystemManagers managers, SKMatrix clipSpace)
         {
-            if (RenderUsingHierarchy)
+            SKCanvas canvas = managers.Canvas;
+            int outerClipperCount = _outerClippers.Count;
+            try
             {
-                // The list this one belongs to was already pre-rendered with its whole subtree. Pre-rendering
-                // again at every depth called PreRender several times per node per frame.
-                DrawList(renderable.Children, managers, prerender: false);
+                int count = commands.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    DrawCommand command = commands[i];
+                    IRenderableIpso target = command.Target;
+
+                    // A render-target container composites its baked image in place of its children (baked in the
+                    // pre-pass, #3988), and its own ClipsChildren clip has nothing left to cut.
+                    if (target.IsRenderTarget)
+                    {
+                        if (command.Kind == DrawCommandKind.DrawRenderable)
+                        {
+                            FlushBatches();
+                            CompositeRenderTarget(target, managers);
+                        }
+                        continue;
+                    }
+
+                    switch (command.Kind)
+                    {
+                        case DrawCommandKind.BeginClip:
+                            FlushBatches();
+                            canvas.Save();
+                            canvas.ClipTo(target);
+                            // A Bounds clip sets no canvas clip, so a scissor nested in one is kept inside it here.
+                            if (command.EnclosingBoundsClip is System.Drawing.Rectangle enclosingBoundsClip
+                                && clipSpace.TryInvert(out SKMatrix toCanvas))
+                            {
+                                canvas.ClipRect(toCanvas.MapRect(new SKRect(enclosingBoundsClip.Left, enclosingBoundsClip.Top,
+                                    enclosingBoundsClip.Right, enclosingBoundsClip.Bottom)));
+                            }
+                            _outerClippers.Push(ClipAppliedByWalk);
+                            ClipAppliedByWalk = target;
+                            break;
+                        case DrawCommandKind.DrawRenderable:
+                            RenderOne(target, managers);
+                            break;
+                        case DrawCommandKind.EndClip:
+                            ClipAppliedByWalk = _outerClippers.Pop();
+                            FlushBatches();
+                            canvas.Restore();
+                            break;
+                    }
+                }
+            }
+            finally
+            {
+                // A Render that throws leaves its clips open; close them so the caller's canvas state holds.
+                while (_outerClippers.Count > outerClipperCount)
+                {
+                    ClipAppliedByWalk = _outerClippers.Pop();
+                    canvas.Restore();
+                }
             }
         }
 
@@ -1038,12 +1055,17 @@ namespace RenderingLibrary.Graphics
             _bakeDepth++;
             IRenderableIpso? screenClipper = ClipAppliedByWalk;
             ClipAppliedByWalk = null;
+            // The orderer's rectangles turn the children back upright as the canvas does, at the bake's zoom.
+            SKMatrix outerBakeClipSpace = _bakeClipSpace;
+            _bakeClipSpace = SKMatrix.CreateScale(zoom, zoom)
+                .PreConcat(SKMatrix.CreateRotationDegrees(container.GetAbsoluteRotation(), left, top));
             try
             {
-                DrawList(container.Children, managers);
+                DrawList(container.Children, managers, _bakeClipSpace);
             }
             finally
             {
+                _bakeClipSpace = outerBakeClipSpace;
                 ClipAppliedByWalk = screenClipper;
                 FlushBatches();
                 _bakeDepth--;
@@ -1546,7 +1568,7 @@ namespace RenderingLibrary.Graphics
 
             if (_bakeDepth > 0)
             {
-                DrawList(layer.Renderables, skiaManagers, layer, prerender);
+                DrawList(layer.Renderables, skiaManagers, _bakeClipSpace, layer, prerender);
                 return;
             }
 
@@ -1559,7 +1581,7 @@ namespace RenderingLibrary.Graphics
             ApplyCamera(canvas, layer, outerCallerMatrix);
             try
             {
-                DrawList(layer.Renderables, skiaManagers, layer, prerender);
+                DrawList(layer.Renderables, skiaManagers, GetLayerClipSpace(layer), layer, prerender);
             }
             finally
             {
