@@ -10,6 +10,7 @@ using Gum.Localization;
 using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.ProjectServices.CodeGeneration;
+using Gum.ProjectServices.FontGeneration;
 
 namespace Gum.Cli.Commands;
 
@@ -78,6 +79,8 @@ public static class PackCommand
             keepOption,
             rootsAssemblyOption
         };
+        ExtraFontOptions extraFontOptions = new ExtraFontOptions("bundle");
+        extraFontOptions.AddTo(command);
 
         command.SetHandler((InvocationContext context) =>
         {
@@ -91,7 +94,14 @@ public static class PackCommand
                 context.ParseResult.GetValueForOption(rootsOption) ?? Array.Empty<string>(),
                 context.ParseResult.GetValueForOption(keepOption) ?? Array.Empty<string>(),
                 context.ParseResult.GetValueForOption(rootsAssemblyOption) ?? Array.Empty<string>());
-            context.ExitCode = Execute(projectPath, outputPath, includeFlags, premultipliedAlpha, shake);
+            string? extraFontError = extraFontOptions.TryRead(context.ParseResult, out List<ExtraFontRequest> extraFonts);
+            if (extraFontError != null)
+            {
+                Console.Error.WriteLine($"error: {extraFontError}");
+                context.ExitCode = 2;
+                return;
+            }
+            context.ExitCode = Execute(projectPath, outputPath, includeFlags, premultipliedAlpha, shake, extraFonts);
         });
 
         return command;
@@ -100,7 +110,7 @@ public static class PackCommand
     private sealed record ShakeOptions(bool Enabled, bool SkipDebugOnly, string[] RootFiles, string[] Keep, string[] RootAssemblies);
 
     private static int Execute(string projectPath, string? outputPath, string includeFlags, bool premultipliedAlpha,
-        ShakeOptions shake)
+        ShakeOptions shake, IReadOnlyList<ExtraFontRequest> extraFonts)
     {
         string fullPath = Path.GetFullPath(projectPath);
 
@@ -123,6 +133,17 @@ public static class PackCommand
         {
             Console.Error.WriteLine("--roots, --keep and --roots-assembly only apply with --shake.");
             return 2;
+        }
+
+        if (extraFonts.Count > 0 && !inclusion.HasFlag(GumBundleInclusion.FontCache))
+        {
+            Console.Error.WriteLine("error: --font only applies when --include has fontcache.");
+            return 2;
+        }
+
+        if (!TryFindExtraFontCacheFiles(loadResult.Project!, fullPath, extraFonts, out List<string> extraFontCacheFiles))
+        {
+            return 1;
         }
 
         string projectDirectory = Path.GetDirectoryName(fullPath) ?? "";
@@ -174,7 +195,8 @@ public static class PackCommand
 
         GumProjectDependencyWalker walker = new GumProjectDependencyWalker
         {
-            FontTranslationsOf = ProjectTranslations.CreateLookup(project)
+            FontTranslationsOf = ProjectTranslations.CreateLookup(project),
+            ExtraFontCacheFiles = extraFontCacheFiles
         };
         WalkResult walkResult = walker.Walk(project, projectDirectory, inclusion,
             reachability == null ? null : new HashSet<string>(reachability.KeptElementNames, StringComparer.OrdinalIgnoreCase));
@@ -261,6 +283,37 @@ public static class PackCommand
         Console.WriteLine($"Ratio:           {ratio:F1}%");
 
         return 0;
+    }
+
+    // A size no element uses is bundled only if gumcli fonts already baked it; pack never bakes fonts, so a
+    // missing one stops the pack with the command that bakes it instead of leaving it silently out.
+    private static bool TryFindExtraFontCacheFiles(GumProjectSave project, string projectFilePath,
+        IReadOnlyList<ExtraFontRequest> extraFonts, out List<string> fontCacheFiles)
+    {
+        fontCacheFiles = new List<string>();
+        string projectDirectory = Path.GetDirectoryName(projectFilePath) ?? "";
+        List<ExtraFontRequest> unbuilt = new List<ExtraFontRequest>();
+        foreach (ExtraFontRequest extraFont in extraFonts)
+        {
+            string fontCacheFile = extraFont.ToBmfcSave(project).FontCacheFileName.Replace('\\', '/');
+            if (File.Exists(Path.Combine(projectDirectory, fontCacheFile.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                fontCacheFiles.Add(fontCacheFile);
+            }
+            else
+            {
+                Console.Error.WriteLine($"missing: {fontCacheFile} (asked for by --font)");
+                unbuilt.Add(extraFont);
+            }
+        }
+
+        if (unbuilt.Count > 0)
+        {
+            Console.Error.WriteLine("error: bake the missing fonts first with: " +
+                ExtraFontOptions.ToFontsCommandLine(projectFilePath, unbuilt));
+            return false;
+        }
+        return true;
     }
 
     // An element is Debug Only when it, or an element it derives from, is flagged in its .codsj file.
