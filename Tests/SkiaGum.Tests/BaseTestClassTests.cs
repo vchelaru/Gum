@@ -30,6 +30,21 @@ public class BaseTestClassTests
         ObjectFinderStateAssert.DisposeResets(() => new BaseTestClass());
     }
 
+    // A test that calls ElementSaveExtensions.Reset would otherwise leave every later by-name build making a
+    // plain GraphicalUiElement for each standard instead of its runtime.
+    [Fact]
+    public void Dispose_RestoresElementTypeRegistrations_WhenATestResetThem()
+    {
+        var circle = new Gum.DataTypes.StandardElementSave { Name = "Circle" };
+        Type before = GumRuntime.ElementSaveExtensions.CreateGueForElement(circle).GetType();
+        BaseTestClass testClass = new BaseTestClass();
+
+        GumRuntime.ElementSaveExtensions.Reset();
+        testClass.Dispose();
+
+        GumRuntime.ElementSaveExtensions.CreateGueForElement(circle).GetType().ShouldBe(before);
+    }
+
     // A test that swaps in its own loader would otherwise leave every later test loading through it (#6585).
     [Fact]
     public void Dispose_RestoresContentLoader_WhenATestReplacedIt()
