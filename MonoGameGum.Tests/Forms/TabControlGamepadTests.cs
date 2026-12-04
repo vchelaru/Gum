@@ -504,6 +504,84 @@ public class TabControlGamepadTests : BaseTestClass
 
     #endregion
 
+    #region Tab strip only (#8760)
+
+    [Theory]
+    [InlineData(GamepadNavigationMode.TabOrder)]
+    [InlineData(GamepadNavigationMode.Spatial)]
+    public void TabStripOnly_DPadDownOnStrip_ShouldSkipThePagesToBelow(GamepadNavigationMode mode)
+    {
+        Layout layout = CreateLayout(mode);
+        layout.Tabs.IsTabStripOnly = true;
+        layout.Tabs.IsFocused = true;
+
+        Press(GamepadButton.DPadDown);
+        RunFrame(layout.Zone);
+
+        InteractiveGue.CurrentInputReceiver.ShouldBe(layout.Below);
+    }
+
+    [Fact]
+    public void TabStripOnly_AOnStrip_ShouldKeepFocusOnStrip()
+    {
+        Layout layout = CreateLayout(GamepadNavigationMode.TabOrder);
+        layout.Tabs.IsTabStripOnly = true;
+        layout.Tabs.IsFocused = true;
+
+        Press(GamepadButton.A);
+        RunFrame(layout.Zone);
+
+        InteractiveGue.CurrentInputReceiver.ShouldBe(layout.Tabs);
+        layout.Tabs.SelectedIndex.ShouldBe(0);
+    }
+
+    [Fact]
+    public void TabStripOnly_TabKeyOnStrip_ShouldSkipThePagesToTheNextControl()
+    {
+        Layout layout = CreateLayout(GamepadNavigationMode.TabOrder);
+        layout.Tabs.IsTabStripOnly = true;
+        layout.Tabs.IsFocused = true;
+
+        AddKeyboard(ctrl: false, shift: false, Keys.Tab);
+        RunFrame(layout.Zone);
+
+        InteractiveGue.CurrentInputReceiver.ShouldBe(layout.Below);
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    public void TabStripOnly_DPadRightOnLastTab_ShouldStepAndWrapOnlyWhenWrapsSelection(bool wraps, int expected)
+    {
+        Layout layout = CreateLayout(GamepadNavigationMode.Spatial);
+        layout.Tabs.IsTabStripOnly = true;
+        layout.Tabs.WrapsSelection = wraps;
+        layout.Tabs.SelectedIndex = 2;
+        layout.Tabs.IsFocused = true;
+
+        Press(GamepadButton.DPadRight);
+        RunFrame(layout.Zone);
+
+        layout.Tabs.SelectedIndex.ShouldBe(expected);
+        InteractiveGue.CurrentInputReceiver.ShouldBe(layout.Tabs);
+    }
+
+    [Fact]
+    public void TabStripOnly_RightShoulderOnStrip_ShouldSelectNextTabAndKeepFocusOnStrip()
+    {
+        Layout layout = CreateLayout(GamepadNavigationMode.TabOrder);
+        layout.Tabs.IsTabStripOnly = true;
+        layout.Tabs.IsFocused = true;
+
+        Press(GamepadButton.RightShoulder);
+        RunFrame(layout.Zone);
+
+        layout.Tabs.SelectedIndex.ShouldBe(1);
+        InteractiveGue.CurrentInputReceiver.ShouldBe(layout.Tabs);
+    }
+
+    #endregion
+
     #region Focus state on the selected tab
 
     // Records the name of each TabItemCategory state the tab's visual applies.

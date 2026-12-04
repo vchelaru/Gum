@@ -26,6 +26,15 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     /// <summary>The name of the visual's child that holds the pages.</summary>
     public const string ContentPanelInstanceName = "ContentPanelInstance";
 
+    /// <summary>The visual's category that shows or hides the page area, set from <see cref="IsTabStripOnly"/>.</summary>
+    public const string PageAreaCategoryName = "PageArea";
+
+    /// <summary>The PageArea state applied while <see cref="IsTabStripOnly"/> is false.</summary>
+    public const string PageAreaShownStateName = "Shown";
+
+    /// <summary>The PageArea state applied while <see cref="IsTabStripOnly"/> is true.</summary>
+    public const string PageAreaHiddenStateName = "Hidden";
+
     // Initialized before the base constructor runs ReactToVisualChanged.
     private readonly ItemSelection<TabItem> _selection = new ItemSelection<TabItem>();
     private readonly List<TabItem> _tabItems = new List<TabItem>();
@@ -191,6 +200,41 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     /// </summary>
     public bool WrapsSelection { get; set; }
 
+    // Initialized here rather than in the constructor, for the same reason as _isTabStripFocusable.
+    private bool _isTabStripOnly;
+
+    /// <summary>
+    /// Whether the control shows only its tab strip, for an app that shows its own content for the selected
+    /// tab. When true, no <see cref="TabPage"/>s are made, the visual hides its page area and takes only the
+    /// strip's height, and navigation never enters a page. Selection, <see cref="SelectionChanged"/> and tab
+    /// stepping work as usual. Turning it off makes the pages again from each tab's content.
+    /// </summary>
+    /// <remarks>
+    /// The visual is told through its PageArea category (states Shown and Hidden). A visual without that
+    /// category still gets no pages, but keeps drawing its page area.
+    /// </remarks>
+    public bool IsTabStripOnly
+    {
+        get => _isTabStripOnly;
+        set
+        {
+            if (value == _isTabStripOnly)
+            {
+                return;
+            }
+            _isTabStripOnly = value;
+            if (value)
+            {
+                RemoveAllPages();
+            }
+            else
+            {
+                RestoreAllPages();
+            }
+            UpdatePageAreaState();
+        }
+    }
+
     public TabControl() : base()
     {
         TabItems = new ReadOnlyCollection<TabItem>(_tabItems);
@@ -306,6 +350,17 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             }
         }
         PushSelectionIfChanged();
+        UpdatePageAreaState();
+    }
+
+    private void UpdatePageAreaState()
+    {
+        // A visual without the category (a project component made before it existed) is left as it is.
+        if (Visual.Categories.ContainsKey(PageAreaCategoryName))
+        {
+            Visual.SetProperty(PageAreaCategoryName + "State",
+                _isTabStripOnly ? PageAreaHiddenStateName : PageAreaShownStateName);
+        }
     }
 
     /// <inheritdoc/>
@@ -345,7 +400,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         tab.DataObject = tab;
         AdoptVisualAuthoredItem(tab, rowIndex);
 
-        if (tab.Page == null && rowIndex < _authoredPages.Count)
+        if (!_isTabStripOnly && tab.Page == null && rowIndex < _authoredPages.Count)
         {
             tab.Page = _authoredPages[rowIndex];
             _visualOwnedPages.Add(tab.Page);
@@ -507,7 +562,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         tab.IsSelectedChangedInternal += HandleTabIsSelectedChanged;
         tab.Owner = this;
 
-        if (createPage)
+        if (createPage && !_isTabStripOnly)
         {
             tab.Page ??= CreatePage(tab);
         }
@@ -734,7 +789,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private void PairPagesFromContentPanel()
     {
         GraphicalUiElement? contentPanel = _contentPanel;
-        if (contentPanel == null || _isEditingContentPanel || _isReactingToVisual)
+        if (contentPanel == null || _isEditingContentPanel || _isReactingToVisual || _isTabStripOnly)
         {
             return;
         }
@@ -816,7 +871,8 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     private void FlushContentPanelEdits()
     {
         GraphicalUiElement? contentPanel = _contentPanel;
-        if (contentPanel == null || _isEditingContentPanel || _isHandlingContentPanelEvent || _isReactingToVisual)
+        if (contentPanel == null || _isEditingContentPanel || _isHandlingContentPanelEvent || _isReactingToVisual ||
+            _isTabStripOnly)
         {
             return;
         }
@@ -843,6 +899,59 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
                 PlacePage(tab.Page, i);
             }
         }
+    }
+
+    /// <summary>
+    /// Takes every page this control placed out of the content panel and unpairs every page, for
+    /// <see cref="IsTabStripOnly"/>. Pages the Visual owns stay in the panel, hidden with it.
+    /// </summary>
+    private void RemoveAllPages()
+    {
+        GraphicalUiElement? contentPanel = _contentPanel;
+        foreach (TabItem tab in _tabItems)
+        {
+            TabPage? page = tab.Page;
+            if (page == null)
+            {
+                continue;
+            }
+            if (contentPanel != null && page.Visual.Parent == contentPanel && !_visualOwnedPages.Contains(page))
+            {
+                RunContentPanelEdit(() => page.Visual.Parent = null);
+            }
+            page.IsSelected = false;
+            tab.Page = null;
+        }
+        foreach (TabPage replaced in _replacedPlaceholders)
+        {
+            if (contentPanel != null && replaced.Visual.Parent == contentPanel)
+            {
+                RunContentPanelEdit(() => replaced.Visual.Parent = null);
+            }
+        }
+        _replacedPlaceholders.Clear();
+        _placeholderPages.Clear();
+        _visualOwnedPages.Clear();
+    }
+
+    /// <summary>
+    /// Makes the pages again when <see cref="IsTabStripOnly"/> is turned off: from each tab's data item or
+    /// content, then the Visual's own pages by position, then placeholders for the rest.
+    /// </summary>
+    private void RestoreAllPages()
+    {
+        for (int i = 0; i < _tabItems.Count; i++)
+        {
+            TabItem tab = _tabItems[i];
+            if (tab.Page == null && (!ReferenceEquals(tab.DataObject, tab) || tab.Content != null))
+            {
+                tab.Page = CreatePage(tab);
+                tab.Page.IsSelected = tab.IsSelected;
+                PlacePage(tab.Page, i);
+            }
+        }
+        PairPagesFromContentPanel();
+        FlushContentPanelEdits();
     }
 
     #endregion

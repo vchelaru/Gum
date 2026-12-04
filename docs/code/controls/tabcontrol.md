@@ -91,6 +91,37 @@ Available in January 2027, or now if building Gum from source.
 tabControl.SelectedTabTogglesOff = true;
 ```
 
+## Tabs Without Pages
+
+`IsTabStripOnly` shows only the tabs, for a game that shows its own content for the selected tab, such as category tabs over one inventory list. When it is `true`, the TabControl creates no pages, draws no page area, and is only as tall as its tabs. Selection, `SelectionChanged`, and keyboard and gamepad tab switching work as usual, and moving focus down from the tabs goes to the next control instead of into a page. Setting it back to `false` creates the pages again from each tab's content.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```csharp
+// Initialize
+var tabControl = new TabControl();
+tabControl.AddToRoot();
+tabControl.Width = 320;
+tabControl.IsTabStripOnly = true;
+tabControl.AddTab("Weapons");
+tabControl.AddTab("Armor");
+tabControl.AddTab("Items");
+
+var categoryLabel = new Label();
+categoryLabel.AddToRoot();
+categoryLabel.Y = 40;
+
+tabControl.SelectionChanged += (_, _) =>
+{
+    categoryLabel.Text = "Showing " + tabControl.TabItems[tabControl.SelectedIndex].Header;
+};
+tabControl.SelectedIndex = 0;
+```
+
+<figure><img src="../../.gitbook/assets/04_13 04 47.png" alt=""><figcaption><p>TabControl with IsTabStripOnly set, above a control the game fills</p></figcaption></figure>
+
 ## Keyboard and Gamepad
 
 A focused TabControl selects the previous or next enabled tab with the left and right arrow keys, the gamepad DPad, or the left stick. Selection stops at the first and last tab unless `WrapsSelection` is `true`. For setup and the keys and buttons each device uses, see [Keyboard Support](../events-and-interactivity/keyboard-support.md) and [Gamepad Support](../events-and-interactivity/gamepad-support.md).

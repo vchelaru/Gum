@@ -1078,4 +1078,149 @@ public class TabControlTests : BaseTestClass
 #endif
 
     #endregion
+
+    #region Tab strip only (#8760)
+
+    [Fact]
+    public void IsTabStripOnly_ShouldMakeNoPages_ForAnyKindOfTab()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.ContentTemplate = new VisualTemplate(() => new ContainerRuntime());
+        tabControl.IsTabStripOnly = true;
+
+        tabControl.AddTab("With content", new Button());
+        tabControl.AddTab("Without content");
+        tabControl.Items!.Add(new TabViewModel { Title = "Data" });
+
+        tabControl.TabItems.Count.ShouldBe(3);
+        tabControl.Pages.Count.ShouldBe(0);
+        tabControl.ContentPanel!.Children.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public void IsTabStripOnly_ShouldHideThePageArea_AndSizeTheVisualToTheStrip()
+    {
+        TabControl tabControl = new TabControl { Height = 160 };
+        tabControl.AddTab("A");
+        tabControl.AddTab("B");
+
+        tabControl.IsTabStripOnly = true;
+        tabControl.Visual.UpdateLayout();
+
+        TabControlVisual visual = (TabControlVisual)tabControl.Visual;
+        visual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
+        visual.InnerPanelInstance.Visible.ShouldBeTrue();
+        visual.ContentBackground.Visible.ShouldBeFalse();
+        visual.ContentPanelInstance.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsTabStripOnly_ShouldKeepSelectionAndSelectionChanged()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.IsTabStripOnly = true;
+        tabControl.AddTab("A");
+        tabControl.AddTab("B");
+        tabControl.AddTab("C");
+        List<int> reported = new List<int>();
+        tabControl.SelectionChanged += (_, _) => reported.Add(tabControl.SelectedIndex);
+
+        tabControl.SelectedIndex = 2;
+        tabControl.TabItems[0].IsSelected = true;
+
+        reported.ShouldBe(new[] { 2, 0 });
+        tabControl.TabItems.Select(t => t.IsSelected).ShouldBe(new[] { true, false, false });
+    }
+
+    [Fact]
+    public void IsTabStripOnly_SwitchedOnOffOn_ShouldDropAndRestorePages_KeepingSelectionAndContent()
+    {
+        TabControl tabControl = new TabControl { Height = 160 };
+        Button first = new Button();
+        tabControl.AddTab("A", first);
+        tabControl.AddTab("B");
+        tabControl.SelectedIndex = 1;
+        int selectionChanges = 0;
+        tabControl.SelectionChanged += (_, _) => selectionChanges++;
+        TabControlVisual visual = (TabControlVisual)tabControl.Visual;
+
+        tabControl.IsTabStripOnly = true;
+        Button added = new Button();
+        tabControl.AddTab("C", added);
+
+        tabControl.Pages.Count.ShouldBe(0);
+        tabControl.ContentPanel!.Children.Count.ShouldBe(0);
+
+        tabControl.IsTabStripOnly = false;
+        tabControl.Visual.UpdateLayout();
+
+        tabControl.Pages.Count.ShouldBe(3);
+        tabControl.ContentPanel.Children.Count.ShouldBe(3);
+        for (int i = 0; i < 3; i++)
+        {
+            tabControl.ContentPanel.Children.IndexOf(tabControl.Pages[i].Visual).ShouldBe(i);
+        }
+        first.Visual.Parent.ShouldBe(tabControl.Pages[0].ContentContainer);
+        added.Visual.Parent.ShouldBe(tabControl.Pages[2].ContentContainer);
+        tabControl.Pages.Select(p => p.Visual.Visible).ShouldBe(new[] { false, true, false });
+        visual.AbsoluteHeight.ShouldBe(160);
+        visual.ContentBackground.Visible.ShouldBeTrue();
+        visual.ContentPanelInstance.Visible.ShouldBeTrue();
+
+        tabControl.IsTabStripOnly = true;
+        tabControl.Visual.UpdateLayout();
+
+        tabControl.Pages.Count.ShouldBe(0);
+        tabControl.ContentPanel.Children.Count.ShouldBe(0);
+        visual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
+        tabControl.SelectedIndex.ShouldBe(1);
+        selectionChanges.ShouldBe(0);
+    }
+
+    [Fact]
+    public void IsTabStripOnly_WithVisualAuthoredPages_ShouldUnpairThem_AndRepairByPositionWhenTurnedOff()
+    {
+        TabControlVisual visual = new TabControlVisual(tryCreateFormsObject: false);
+        visual.InnerPanelInstance.Children.Add(new TabItemVisual());
+        visual.InnerPanelInstance.Children.Add(new TabItemVisual());
+        TabPageVisual page0 = new TabPageVisual();
+        TabPageVisual page1 = new TabPageVisual();
+        visual.ContentPanelInstance.Children.Add(page0);
+        visual.ContentPanelInstance.Children.Add(page1);
+        TabControl tabControl = new TabControl(visual);
+        tabControl.SelectedIndex = 1;
+
+        tabControl.IsTabStripOnly = true;
+        tabControl.SelectedIndex = 0;
+
+        tabControl.Pages.Count.ShouldBe(0);
+        tabControl.TabItems.Count.ShouldBe(2);
+        visual.ContentPanelInstance.Visible.ShouldBeFalse();
+
+        tabControl.IsTabStripOnly = false;
+
+        tabControl.Pages.ShouldBe(new[] { page0.FormsControl, page1.FormsControl });
+        visual.ContentPanelInstance.Children.Count.ShouldBe(2);
+        page0.Visible.ShouldBeTrue();
+        page1.Visible.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsTabStripOnly_ShouldCarryToANewVisual()
+    {
+        TabControl tabControl = new TabControl();
+        tabControl.AddTab("A", new Button());
+        tabControl.IsTabStripOnly = true;
+        TabControlVisual newVisual = new TabControlVisual(tryCreateFormsObject: false) { Height = 160 };
+
+        tabControl.Visual = newVisual;
+        newVisual.UpdateLayout();
+
+        tabControl.Pages.Count.ShouldBe(0);
+        newVisual.ContentPanelInstance.Children.Count.ShouldBe(0);
+        newVisual.ContentBackground.Visible.ShouldBeFalse();
+        newVisual.AbsoluteHeight.ShouldBe(TabControlVisual.StripHeight);
+    }
+
+    #endregion
 }
