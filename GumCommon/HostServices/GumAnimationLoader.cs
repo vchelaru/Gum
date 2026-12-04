@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Collections.Generic;
 using System.IO;
 using Gum.Bundle;
 using Gum.DataTypes;
@@ -61,7 +62,19 @@ public static class GumAnimationLoader
                 "Initialize(...gumProjectFile...) before calling LoadAnimations.");
         }
 
-        int loaded = LoadAnimationsFromProvider(project, fileProvider);
+        List<string> missingFiles = new List<string>();
+        int loaded = LoadAnimationsFromProvider(project, fileProvider, missingFiles);
+
+        foreach (string missingFile in missingFiles)
+        {
+            Console.WriteLine($"[Gum] Animation file '{missingFile}' is referenced by the project but could not be found.");
+        }
+
+        if (project.UsesExplicitAnimationFileReferences)
+        {
+            // Referenced files are opened by path, so the enumeration warning below does not apply.
+            return;
+        }
 
         // Loose mode relies on directory enumeration, which streaming platforms (Blazor WASM)
         // can't do over HTTP — there the enumeration silently returns nothing. Surface that once
@@ -83,42 +96,78 @@ public static class GumAnimationLoader
         return !usedBundle && loaded == 0 && !fileProvider.CanEnumerate;
     }
 
+    /// <inheritdoc cref="LoadAnimationsFromProvider(GumProjectSave, IGumFileProvider, ICollection{string}?)"/>
+    public static int LoadAnimationsFromProvider(GumProjectSave project, IGumFileProvider provider) =>
+        LoadAnimationsFromProvider(project, provider, missingFiles: null);
+
     /// <summary>
-    /// Enumerates <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files from <paramref name="provider"/>,
-    /// deserializes each, and adds the result to <paramref name="project"/>'s
-    /// <see cref="GumProjectSave.ElementAnimations"/>. The element name is derived from the file's path,
-    /// not from the (stale) value serialized inside the file. Returns the number of animation files loaded.
+    /// Loads each animation file into <paramref name="project"/>'s <see cref="GumProjectSave.ElementAnimations"/>
+    /// and returns the number loaded. A project at <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/>
+    /// or newer loads the files its elements list in <see cref="ElementSave.AnimationFiles"/>; a referenced file the
+    /// provider does not have is added to <paramref name="missingFiles"/>. Older projects enumerate
+    /// <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files and derive the element name from the file's path,
+    /// not from the (stale) value serialized inside the file.
     /// </summary>
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\") under Gum.StateAnimation.SaveClasses.*.")]
-    [UnconditionalSuppressMessage("AOT", "IL3050",
-        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
-    public static int LoadAnimationsFromProvider(GumProjectSave project, IGumFileProvider provider)
+    public static int LoadAnimationsFromProvider(GumProjectSave project, IGumFileProvider provider, ICollection<string>? missingFiles)
     {
+        if (project.UsesExplicitAnimationFileReferences)
+        {
+            return LoadReferencedAnimations(project, provider, missingFiles);
+        }
+
         // Filename-only pattern (no '/'): GlobMatcher matches it against the file name regardless of
         // directory depth, so nested component folders (Components/Buttons/MyButtonAnimations.ganx)
         // are found. A "**/*Animations.ganx" pattern would NOT work — GlobMatcher has no recursive
         // '**' support and would only match files exactly one folder deep.
         int loaded = 0;
-        foreach (string path in provider.EnumerateFiles("*Animations.ganx"))
+        foreach (string pattern in new[] { "*Animations.ganx", "*Animations.ganj" })
         {
-            using Stream stream = provider.OpenRead(path);
-            ElementAnimationsSave animation = FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream);
-            animation.ElementName = ElementNameFromPath(path);
-            project.ElementAnimations.Add(animation);
-            loaded++;
-        }
-        foreach (string path in provider.EnumerateFiles("*Animations.ganj"))
-        {
-            using Stream stream = provider.OpenRead(path);
-            using StreamReader reader = new StreamReader(stream);
-            string json = reader.ReadToEnd();
-            ElementAnimationsSave animation = Gum.DataTypes.Serialization.Json.GumAnimationJsonFileSerializer.DeserializeElementAnimations(json);
-            animation.ElementName = ElementNameFromPath(path);
-            project.ElementAnimations.Add(animation);
-            loaded++;
+            foreach (string path in provider.EnumerateFiles(pattern))
+            {
+                ElementAnimationsSave animation = ReadAnimationFile(provider, path);
+                animation.ElementName = ElementNameFromPath(path);
+                project.ElementAnimations.Add(animation);
+                loaded++;
+            }
         }
         return loaded;
+    }
+
+    private static int LoadReferencedAnimations(GumProjectSave project, IGumFileProvider provider, ICollection<string>? missingFiles)
+    {
+        int loaded = 0;
+        foreach (ElementSave element in project.AllElements)
+        {
+            foreach (string reference in element.AnimationFiles)
+            {
+                string path = reference.Replace('\\', '/');
+                if (!provider.Exists(path))
+                {
+                    missingFiles?.Add(path);
+                    continue;
+                }
+                ElementAnimationsSave animation = ReadAnimationFile(provider, path);
+                animation.ElementName = element.Name;
+                project.ElementAnimations.Add(animation);
+                loaded++;
+            }
+        }
+        return loaded;
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Deserializes ElementAnimationsSave, which GumCommon's ILLink.Descriptors.xml preserves in full (preserve=\"all\") under Gum.StateAnimation.SaveClasses.*.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "XmlSerializer falls back to reflection-only serialization when dynamic code is unsupported (Native AOT), so no code is generated at runtime; the IL2026 suppression above covers the trimming side.")]
+    private static ElementAnimationsSave ReadAnimationFile(IGumFileProvider provider, string path)
+    {
+        using Stream stream = provider.OpenRead(path);
+        if (path.EndsWith("." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            using StreamReader reader = new StreamReader(stream);
+            return Gum.DataTypes.Serialization.Json.GumAnimationJsonFileSerializer.DeserializeElementAnimations(reader.ReadToEnd());
+        }
+        return FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(stream);
     }
 
     /// <summary>

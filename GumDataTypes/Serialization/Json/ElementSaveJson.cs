@@ -47,6 +47,8 @@ internal sealed class ElementSaveJson
     public List<ElementBehaviorReferenceJson> Behaviors { get => _behaviors; set => _behaviors = value ?? throw JsonNullCollection.For(nameof(Behaviors)); }
     private List<string> _variablesHiddenFromInstances = new List<string>();
     public List<string> VariablesHiddenFromInstances { get => _variablesHiddenFromInstances; set => _variablesHiddenFromInstances = value ?? throw JsonNullCollection.For(nameof(VariablesHiddenFromInstances)); }
+    private List<string> _animationFiles = new List<string>();
+    public List<string> AnimationFiles { get => _animationFiles; set => _animationFiles = value ?? throw JsonNullCollection.For(nameof(AnimationFiles)); }
 }
 
 internal static class ElementSaveJsonMapper
@@ -63,6 +65,7 @@ internal static class ElementSaveJsonMapper
             Events = source.Events.Select(EventSaveJsonMapper.ToJson).ToList(),
             Behaviors = source.Behaviors.Select(ElementBehaviorReferenceJsonMapper.ToJson).ToList(),
             VariablesHiddenFromInstances = new List<string>(source.VariablesHiddenFromInstances ?? new List<string>()),
+            AnimationFiles = new List<string>(source.AnimationFiles ?? new List<string>()),
         };
     }
 
@@ -79,6 +82,7 @@ internal static class ElementSaveJsonMapper
         result.Events = dto.Events.Select(EventSaveJsonMapper.FromJson).ToList();
         result.Behaviors = dto.Behaviors.Select(ElementBehaviorReferenceJsonMapper.FromJson).ToList();
         result.VariablesHiddenFromInstances = new List<string>(dto.VariablesHiddenFromInstances);
+        result.AnimationFiles = new List<string>(dto.AnimationFiles);
         return result;
     }
 }

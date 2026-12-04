@@ -105,6 +105,56 @@ public class GumAnimationLoaderTests
         GumAnimationLoader.ShouldWarnEnumerationUnavailable(provider, usedBundle: false, loaded: 1).ShouldBeFalse();
     }
 
+    [Fact]
+    public void LoadAnimationsFromProvider_follows_element_AnimationFiles_when_project_uses_explicit_references()
+    {
+        IGumFileProvider provider = Provider(
+            ("Animations/AnyName.ganx", Ganx()));
+
+        GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+        ComponentSave component = new ComponentSave { Name = "Buttons/MyButton" };
+        component.AnimationFiles.Add("Animations/AnyName.ganx");
+        project.Components.Add(component);
+
+        int loaded = GumAnimationLoader.LoadAnimationsFromProvider(project, provider);
+
+        loaded.ShouldBe(1);
+        project.ElementAnimations.Single().ElementName.ShouldBe("Buttons/MyButton");
+    }
+
+    [Fact]
+    public void LoadAnimationsFromProvider_ignores_unreferenced_animation_files_when_project_uses_explicit_references()
+    {
+        IGumFileProvider provider = Provider(
+            ("Screens/MainScreenAnimations.ganx", Ganx()));
+
+        GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+        project.Screens.Add(new ScreenSave { Name = "MainScreen" });
+
+        int loaded = GumAnimationLoader.LoadAnimationsFromProvider(project, provider);
+
+        loaded.ShouldBe(0);
+        project.ElementAnimations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void LoadAnimationsFromProvider_reports_missing_referenced_file()
+    {
+        IGumFileProvider provider = Provider(
+            ("Screens/MainScreen.gusx", new byte[] { 1 }));
+
+        GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+        ScreenSave screen = new ScreenSave { Name = "MainScreen" };
+        screen.AnimationFiles.Add("Screens/MainScreenAnimations.ganx");
+        project.Screens.Add(screen);
+        List<string> missing = new List<string>();
+
+        int loaded = GumAnimationLoader.LoadAnimationsFromProvider(project, provider, missing);
+
+        loaded.ShouldBe(0);
+        missing.ShouldBe(new[] { "Screens/MainScreenAnimations.ganx" });
+    }
+
     private static byte[] Ganx()
     {
         ElementAnimationsSave save = new ElementAnimationsSave();
