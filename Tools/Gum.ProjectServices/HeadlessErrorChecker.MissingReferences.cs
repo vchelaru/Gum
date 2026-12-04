@@ -98,7 +98,7 @@ public partial class HeadlessErrorChecker
     {
         "bool", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong", "float", "double", "decimal", "char", "string", "object",
         "Color", "SKColor", "Vector2", "Vector3", "Vector4", "Point", "Rectangle", "Matrix", "Quaternion", "Texture2D", "SKBitmap",
-        "Blend", "State"
+        "Blend", "State", ComponentVariableType.Name
     };
 
     // Unwraps nullable, array and generic syntax and checks every inner name, so "Dictionary<string, Color>[]?" is
@@ -188,6 +188,33 @@ public partial class HeadlessErrorChecker
                     errors.Add(Error(element, "GUM0028",
                         $"{variable.Name} in state {state.Name} has the type {type}, which is not a known type or state category.",
                         new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = type },
+                        ErrorSeverity.Warning));
+                }
+            }
+        }
+        return errors;
+    }
+
+    #endregion
+
+    #region GUM0049 — Component variable names a component the project does not have
+
+    // A Component-typed variable (ListBox's FrameworkElementTemplate) keeps its value when the component it names is
+    // deleted, as ContainedType does, so the missing component is reported here instead (#8477).
+    private static List<ErrorResult> GetMissingComponentVariableErrorsFor(ElementSave element)
+    {
+        List<ErrorResult> errors = new List<ErrorResult>();
+        foreach (StateSave state in element.AllStates)
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (variable.Value is string componentName && componentName.Length > 0
+                    && ObjectFinder.Self.GetComponent(componentName) == null
+                    && ComponentVariableType.IsComponentVariable(element, variable))
+                {
+                    errors.Add(Error(element, "GUM0049",
+                        $"{variable.Name} in state {state.Name} names the component {componentName}, which the project does not have.",
+                        new StateVariableDetails { StateName = state.Name, VariableName = variable.Name, VariableType = variable.Type },
                         ErrorSeverity.Warning));
                 }
             }

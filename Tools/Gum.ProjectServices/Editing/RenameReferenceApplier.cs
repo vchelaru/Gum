@@ -333,7 +333,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
             changedElements.Add(container);
         }
 
-        foreach ((ElementSave container, VariableSave variable) in changes.ContainedTypeVariableReferences)
+        foreach ((ElementSave container, VariableSave variable) in changes.ContainedTypeVariableReferences.Concat(changes.ComponentVariableReferences))
         {
             variable.Value = element.Name;
             changedElements.Add(container);

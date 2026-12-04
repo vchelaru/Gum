@@ -22,6 +22,8 @@ public class ElementReferences
     public List<(ElementSave Container, InstanceSave Instance)> InstancesWithBaseTypeReference = new();
     // ContainedType variables whose value == oldName
     public List<(ElementSave Container, VariableSave Variable)> ContainedTypeVariableReferences = new();
+    // Variables of type Component (in any state) whose value == oldName, such as a ListBox's FrameworkElementTemplate
+    public List<(ElementSave Container, VariableSave Variable)> ComponentVariableReferences = new();
     // VariableReferences list entries whose right-hand side references oldName
     public List<VariableReferenceChange> VariableReferenceChanges = new();
 
@@ -59,6 +61,8 @@ public class ElementReferences
             }
         }
 
+        details = AppendComponentVariables(details, "will be updated");
+
         if (VariableReferenceChanges.Count > 0)
         {
             if (!string.IsNullOrEmpty(details)) details += "\n\n";
@@ -74,6 +78,21 @@ public class ElementReferences
             }
         }
 
+        return details;
+    }
+
+    private string AppendComponentVariables(string details, string outcome)
+    {
+        if (ComponentVariableReferences.Count == 0)
+        {
+            return details;
+        }
+        if (!string.IsNullOrEmpty(details)) details += "\n\n";
+        details += $"The following component variables {outcome}:";
+        foreach (var (container, variable) in ComponentVariableReferences)
+        {
+            details += $"\n• {variable.Name} in {container.Name}";
+        }
         return details;
     }
 
@@ -117,6 +136,8 @@ public class ElementReferences
                 details += $"\n• {variable.Name} in {container.Name}";
             }
         }
+
+        details = AppendComponentVariables(details, "will become invalid");
 
         if (VariableReferenceChanges.Count > 0)
         {

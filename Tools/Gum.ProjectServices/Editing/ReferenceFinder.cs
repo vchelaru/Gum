@@ -61,6 +61,18 @@ public class ReferenceFinder : IReferenceFinder
             }
         }
 
+        // Any state, since a template can be authored in a category state.
+        foreach (var state in element.AllStates)
+        {
+            foreach (var variable in state.Variables)
+            {
+                if (variable.Value as string == oldName && Gum.ProjectServices.ComponentVariableType.IsComponentVariable(element, variable))
+                {
+                    changes.ComponentVariableReferences.Add((element, variable));
+                }
+            }
+        }
+
         foreach (var state in element.AllStates)
         {
             foreach (var variableList in state.VariableLists)
