@@ -29,7 +29,7 @@ public class BoundsClipModeOrdererTests : BaseTestClass
 
         public Rectangle Bounds { get; }
         public ClipMode ClipMode { get; set; }
-        public string Name { get; set; }
+        public string? Name { get; set; }
         public bool Visible { get; set; }
         public bool ClipsChildren { get; set; }
         public bool IsRenderTarget => false;

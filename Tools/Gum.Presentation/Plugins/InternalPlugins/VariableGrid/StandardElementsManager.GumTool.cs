@@ -71,6 +71,10 @@ public class StandardElementsManagerGumTool : IStandardElementsManagerGumTool
             {
                 variable.PreferredDisplayer = typeof(GumDisplayers.ColorOperation);
             }
+            else if (variable.Type == "ClipMode")
+            {
+                variable.PreferredDisplayer = typeof(GumDisplayers.ClipMode);
+            }
             else if (variable.Type == nameof(ChildrenLayout))
             {
                 variable.PreferredDisplayer = typeof(GumDisplayers.ChildrenLayout);

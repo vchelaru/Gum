@@ -121,6 +121,11 @@ public class VariableGridToggleOptions
             new ToggleButtonOption("Add", global::RenderingLibrary.Graphics.ColorOperation.Add) { GumIconName = "ColorOperationAdd" },
             new ToggleButtonOption("Silhouette (Color + Texture Alpha)", global::RenderingLibrary.Graphics.ColorOperation.ColorTextureAlpha) { GumIconName = "ColorOperationColorTextureAlpha" },
         };
+        ClipMode = new[]
+        {
+            new ToggleButtonOption("Scissor", global::RenderingLibrary.ClipMode.Scissor) { GumIconName = "ClipModeScissor" },
+            new ToggleButtonOption("Bounds", global::RenderingLibrary.ClipMode.Bounds) { GumIconName = "ClipModeBounds" },
+        };
     }
 
     public ToggleButtonOption[] XUnits { get; }
@@ -138,6 +143,9 @@ public class VariableGridToggleOptions
     public ToggleButtonOption[] TextOverflowHorizontalMode { get; }
     public ToggleButtonOption[] TextOverflowVerticalMode { get; }
     public ToggleButtonOption[] ColorOperation { get; }
+
+    /// <summary>A Container's clip modes: scissor and bounds.</summary>
+    public ToggleButtonOption[] ClipMode { get; }
 
     /// <summary>Every Y origin, before exclusions.</summary>
     public ToggleButtonOption[] AllYOrigins { get; }

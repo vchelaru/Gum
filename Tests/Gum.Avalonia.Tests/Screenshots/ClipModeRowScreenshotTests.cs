@@ -2,12 +2,13 @@ using Avalonia.Styling;
 using Gum.Avalonia.Tests.Harness;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
+using RenderingLibrary;
 
 namespace Gum.Avalonia.Tests.Screenshots;
 
 /// <summary>
-/// A container instance's Children rows with the Clip Mode row after Clips Children, both themes at every zoom level
-/// (<c>GUM_SCREENSHOT_DIR=&lt;folder&gt; dotnet test --filter ClipModeRowScreenshotTests</c>, #8797).
+/// A container instance's Children rows with the Clip Mode toggle strip after Clips Children: Scissor in the dark
+/// theme, Bounds pressed in the light theme, at every zoom level (<c>GUM_SCREENSHOT_DIR=&lt;folder&gt; dotnet test --filter ClipModeRowScreenshotTests</c>, #8797).
 /// </summary>
 [Trait("Category", PrScreenshot.Category)]
 public class ClipModeRowScreenshotTests
@@ -23,11 +24,13 @@ public class ClipModeRowScreenshotTests
         grid.Input.Window.Height = 330;
         grid.Settle();
 
-        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
-        {
-            grid.Input.Window.RequestedThemeVariant = theme;
-            grid.Settle();
-            PrScreenshot.SaveWindowAtZoomLevels(grid.Input.Window, $"8797-clip-mode-{theme.Key.ToString()!.ToLowerInvariant()}");
-        }
+        grid.Input.Window.RequestedThemeVariant = ThemeVariant.Dark;
+        grid.Settle();
+        PrScreenshot.SaveWindowAtZoomLevels(grid.Input.Window, "8797-clip-mode-scissor-dark");
+
+        grid.PressToggle("ClipMode", ClipMode.Bounds);
+        grid.Input.Window.RequestedThemeVariant = ThemeVariant.Light;
+        grid.Settle();
+        PrScreenshot.SaveWindowAtZoomLevels(grid.Input.Window, "8797-clip-mode-bounds-light");
     });
 }

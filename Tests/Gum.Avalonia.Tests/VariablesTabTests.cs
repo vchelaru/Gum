@@ -83,6 +83,7 @@ public class VariablesTabTests
         {
             options.XUnits, options.YUnits, options.XOrigin, options.AllYOrigins, options.AllWidthUnits,
             options.AllHeightUnits, options.ChildrenLayout, options.TextOverflowHorizontalMode, options.TextOverflowVerticalMode, options.ColorOperation,
+            options.ClipMode,
         };
 
         foreach (ToggleButtonOption option in sets.SelectMany(set => set))

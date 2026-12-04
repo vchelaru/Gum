@@ -162,6 +162,9 @@ public class TextOverflowVerticalModeDisplay : GumToggleOptionDisplay { protecte
 /// <summary>Sprite and NineSlice color operation toggles.</summary>
 public class ColorOperationDisplay : GumToggleOptionDisplay { protected override ToggleButtonOption[] GetToggleOptions() => ToggleOptions.ColorOperation; }
 
+/// <summary>Container clip mode toggles.</summary>
+public class ClipModeDisplay : GumToggleOptionDisplay { protected override ToggleButtonOption[] GetToggleOptions() => ToggleOptions.ClipMode; }
+
 /// <summary>
 /// The color composite's editor: a swatch that opens a color picker (a spectrum, red, green and
 /// blue sliders and fields; intermediate writes while it changes, a full write on release or when
