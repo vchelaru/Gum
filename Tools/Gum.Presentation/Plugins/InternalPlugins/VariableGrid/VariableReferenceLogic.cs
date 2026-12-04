@@ -649,11 +649,25 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             changedMemberWithPrefix = instance.Name + "." + changedMember;
         }
 
-        var newValueAsList = stateSave.GetVariableListSave(changedMemberWithPrefix)?.ValueAsIList as List<string>;
+        var newValueList = stateSave.GetVariableListSave(changedMemberWithPrefix);
+        var newValueAsList = newValueList?.ValueAsIList as List<string>;
 
         ///////////////////End Early Out/////////////////////////////////////
 
-        bool didChange = ModifyLines(oldValue, newValueAsList);
+        bool didChange = ModifyLines(oldValue, newValueAsList, instance);
+
+        // A newly typed row that sets another instance's variable is refused; a stored one stays (#8882).
+        if (newValueList != null && newValueAsList != null && stateSave.ParentContainer is { } parentElement)
+        {
+            List<(string, GeneralResponse)> failures = _validator.GetQualifiedLeftSideFailures(
+                parentElement, instance, newValueAsList, (oldValue as IEnumerable<object>)?.OfType<string>());
+            if (failures.Count > 0)
+            {
+                CommentFailures(newValueList, failures);
+                _dispatcher.Post(() => ShowFailureMessage(failures));
+                didChange = true;
+            }
+        }
 
         if (didChange)
         {
@@ -668,14 +682,14 @@ public class VariableReferenceLogic : IVariableReferenceLogic
 
     #region Line Assignment Expansion / Modifications
 
-    bool ModifyLines(object? oldValue, List<string>? newValueAsList)
+    bool ModifyLines(object? oldValue, List<string>? newValueAsList, InstanceSave? owner)
     {
         var oldValueAsList = oldValue as List<string>;
 
 
         if (newValueAsList != null)
         {
-            _validator.NormalizeLines(newValueAsList);
+            _validator.NormalizeLines(newValueAsList, owner);
         }
 
         var didChange = false;

@@ -35,9 +35,18 @@ public interface IVariableReferenceValidator
 
     /// <summary>
     /// Rewrites shorthand lines in place the way the Variables tab does: <c>Other.X</c> becomes <c>X = Other.X</c>,
-    /// and a qualified left side keeps only its last part.
+    /// and a left side qualified with the owning instance's own name (<c>Owner.X</c> on Owner's row) drops it.
+    /// Any other qualified left side is left as written: <see cref="GetQualifiedLeftSideFailures"/> refuses a new one.
     /// </summary>
-    void NormalizeLines(List<string> lines);
+    void NormalizeLines(List<string> lines, InstanceSave? owner);
+
+    /// <summary>
+    /// The lines of <paramref name="lines"/> whose left side names another instance (<c>Box.X = Src.X</c>), which a
+    /// row cannot set because it sets only its owner's variables. Lines already in <paramref name="storedLines"/>
+    /// (the list before this edit) are stored data and are not reported. <see cref="GetFailures"/> skips these lines.
+    /// </summary>
+    List<(string Line, GeneralResponse Response)> GetQualifiedLeftSideFailures(ElementSave parentElement, InstanceSave? owner,
+        IEnumerable<string> lines, IEnumerable<string>? storedLines);
 }
 
 /// <inheritdoc/>
@@ -134,6 +143,13 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         }
 
         var leftSide = assignmentSyntax.Left?.ToString();
+
+        if (leftSide?.Contains('.') == true)
+        {
+            // A row setting another instance's variable is either stored data (tolerated) or a new row, which
+            // GetQualifiedLeftSideFailures refuses; it has no variable on the owner to check here.
+            return;
+        }
 
         if(leftSide is "Name" or "BaseType" or "DefaultChildContainer")
         {
@@ -525,7 +541,37 @@ public class VariableReferenceValidator : IVariableReferenceValidator
     private static readonly char[] equalsArray = new char[] { '=' };
 
     /// <inheritdoc/>
-    public void NormalizeLines(List<string> lines)
+    public List<(string Line, GeneralResponse Response)> GetQualifiedLeftSideFailures(ElementSave parentElement, InstanceSave? owner,
+        IEnumerable<string> lines, IEnumerable<string>? storedLines)
+    {
+        HashSet<string> stored = new HashSet<string>(storedLines ?? Enumerable.Empty<string>());
+        List<(string, GeneralResponse)> failures = new List<(string, GeneralResponse)>();
+        foreach (string line in lines)
+        {
+            if (line.TrimStart().StartsWith("//") || stored.Contains(line))
+            {
+                continue;
+            }
+            AssignmentExpressionSyntax? assignment = ParseAssignment(line);
+            string? left = assignment?.Left.ToString();
+            if (assignment == null || left == null || !left.Contains('.'))
+            {
+                continue;
+            }
+
+            string target = left.Substring(0, left.LastIndexOf('.'));
+            string suggested = $"{left.Substring(left.LastIndexOf('.') + 1)} = {EvaluatedSyntax.ConvertToSlashSyntax(assignment.Right.ToString())}";
+            string message = owner == null && parentElement.GetInstance(target) != null
+                ? $"A row sets only its owner's variables, so it cannot set {left}. Write \"{suggested}\" in {target}'s variable references " +
+                  $"(select {target} in the tool, or add \"instance\": \"{target}\" in gumcli edit)."
+                : $"A row sets only its owner's variables, so it cannot set {left}.";
+            failures.Add((line, GeneralResponse.UnsuccessfulWith(message)));
+        }
+        return failures;
+    }
+
+    /// <inheritdoc/>
+    public void NormalizeLines(List<string> lines, InstanceSave? owner)
     {
         for (int i = lines.Count - 1; i >= 0; i--)
         {
@@ -561,9 +607,11 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             if (split.Length > 1)
             {
                 var leftSide = split[0];
-                if (leftSide.Contains("."))
+                var lastDot = leftSide.LastIndexOf('.');
+                // Only the owner's own name is dropped; another qualifier names a different target, which stripping
+                // would silently retarget at the owner's variable.
+                if (owner != null && lastDot >= 0 && leftSide.Substring(0, lastDot) == owner.Name)
                 {
-                    var lastDot = leftSide.LastIndexOf('.');
                     var unqualifiedLeft = leftSide.Substring(lastDot + 1);
                     lines[i] = unqualifiedLeft + "=" + split[1];
                 }

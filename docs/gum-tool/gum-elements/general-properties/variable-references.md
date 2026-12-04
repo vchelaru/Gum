@@ -28,6 +28,8 @@ Variable references mimic the C# syntax, but provide only a subset of C# functio
 {Variable} = {Components or Screens}/{ComponentOrScreenName}.{Instance}.{Variable}
 ```
 
+The left side is always a variable of the component or instance that owns the line. To set a variable on an instance, select the instance and type the line in its own **Variable References**. Gum comments out a new line whose left side names another instance, such as `Box.X = Src.X` typed on the component.
+
 For example, to assign a Component's X value to a different component's X value, the following syntax could be used:
 
 ```csharp
