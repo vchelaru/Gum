@@ -300,6 +300,8 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         Install(typeof(global::Gum.Wireframe.GraphicalUiElement), "SetPropertyOnRenderable", customSetProperty, "SetPropertyOnRenderable");
         Install(typeof(global::Gum.Wireframe.GraphicalUiElement), "UpdateFontFromProperties", customSetProperty, "UpdateToFontValues");
         Install(typeof(global::GumRuntime.ElementSaveExtensions), "CustomCreateGraphicalComponentFunc", renderableCreator, "HandleCreateGraphicalComponent");
+        global::RenderingLibrary.Content.LoaderManager.Self.ContentLoader = (global::RenderingLibrary.Content.IContentLoader)
+            Activator.CreateInstance(MonoGameGum.GetType("RenderingLibrary.Content.ContentLoader", throwOnError: true)!)!;
         // Initialize turns off the debug boundary of a Text renderable the factory creates (TextRuntime turns off its own).
         MonoGameGum.GetType("RenderingLibrary.Graphics.Text", throwOnError: true)!
             .GetProperty("RenderBoundaryDefault", BindingFlags.Public | BindingFlags.Static)!.SetValue(null, false);

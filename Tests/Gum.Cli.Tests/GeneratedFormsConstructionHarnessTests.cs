@@ -1,5 +1,6 @@
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Wireframe;
+using RenderingLibrary.Content;
 using Shouldly;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -27,5 +28,26 @@ public class GeneratedFormsConstructionHarnessTests : GeneratedFormsConstruction
         reused.ShouldBeSameAs(shared);
         GraphicalUiElement built = BuildByReference("Elements/ChainA");
         built.GetType().Assembly.ShouldBeSameAs(shared, built.GetType().FullName);
+    }
+
+    // A raylib command run earlier in the process leaves raylib's loader installed, which cannot load
+    // the MonoGame Texture2D the template's sprites ask for.
+    [Fact]
+    public void InstallHeadlessRuntime_AfterRaylibLoaderInstalled_InstallsMonoGameLoader()
+    {
+        IContentLoader? original = LoaderManager.Self.ContentLoader;
+        try
+        {
+            LoaderManager.Self.ContentLoader = (IContentLoader)Activator.CreateInstance(
+                Assembly.Load("RaylibGum").GetType("RenderingLibrary.Content.ContentLoader", throwOnError: true)!)!;
+
+            InstallHeadlessRuntime();
+
+            LoaderManager.Self.ContentLoader!.GetType().Assembly.ShouldBeSameAs(MonoGameGum);
+        }
+        finally
+        {
+            LoaderManager.Self.ContentLoader = original;
+        }
     }
 }

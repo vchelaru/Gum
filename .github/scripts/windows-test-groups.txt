@@ -37,7 +37,8 @@ mesa-1 Tests/MonoGameGum.Shapes.Tests 10
 mesa-1 Tests/GumShadowDusk.Tests.KniDesktopGL 10
 mesa-1 Tests/SkiaGum.GpuTests 10 --logger "console;verbosity=detailed"
 
-mesa-2 Tests/Gum.Cli.Tests
+# A hang inside the 10-minute limit names the test that was running (--blame-hang) instead of only the killed host's stderr.
+mesa-2 Tests/Gum.Cli.Tests 10 --logger "console;verbosity=normal" --blame-hang --blame-hang-timeout 8m --blame-hang-dump-type none
 mesa-2 Tests/RaylibGum.Tests 10
 # Real hidden GL 3.3 window (GlCompositingTests); GUM_REQUIRE_GL=1 in test-concurrent.sh makes "no context" a failure here.
 mesa-2 Tests/BrutalGum.OGL.Tests 10
