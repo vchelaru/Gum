@@ -1653,7 +1653,7 @@ public partial class GraphicalUiElement
         {
             foreach (VariableSave variable in state.Variables)
             {
-                if (variable.IsAppliedWhenStateApplies()
+                if (variable.IsAppliedWhenStateApplies(state)
                     && FindExplicitVariable(containerElement, path + "." + variable.Name) is { } overridden)
                 {
                     // An explicit nullable null is an override too (#7662).
@@ -1678,9 +1678,14 @@ public partial class GraphicalUiElement
     {
         for (ElementSave? current = element; current != null; current = ObjectFinder.Self.GetBaseElement(current))
         {
-            foreach (VariableSave variable in current.DefaultState?.Variables ?? new List<VariableSave>())
+            StateSave? defaultState = current.DefaultState;
+            if (defaultState == null)
             {
-                if (variable.IsAppliedWhenStateApplies() && variable.Name == name)
+                continue;
+            }
+            foreach (VariableSave variable in defaultState.Variables)
+            {
+                if (variable.IsAppliedWhenStateApplies(defaultState) && variable.Name == name)
                 {
                     return variable;
                 }
@@ -1767,7 +1772,7 @@ public partial class GraphicalUiElement
             for (int i = 0; i < variableCount; i++)
             {
                 var variable = ordered[i];
-                if (variable.IsAppliedWhenStateApplies())
+                if (variable.IsAppliedWhenStateApplies(state))
                 {
                     // SourceObject and the root name are the halves SetPropertyCore would cut from Name.
                     this.SetProperty(variable.Name, variable.SourceObject, variable.GetRootName(), variable.Value);

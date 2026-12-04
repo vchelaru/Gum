@@ -110,6 +110,17 @@ public class CodeGeneratorNullableNullTests : BaseTestClass
         code.ShouldNotContain("ModesState = null");
     }
 
+    // The standard's own MaxHeight = null is the constructed runtime's value, not an override.
+    [Theory]
+    [InlineData(OutputLibrary.MonoGame)]
+    [InlineData(OutputLibrary.GumForms)]
+    public void StandardDefaultNullableNull_IsLeftOut(OutputLibrary outputLibrary)
+    {
+        string code = Generate(outputLibrary);
+
+        code.ShouldNotContain("MaxHeight = null");
+    }
+
     [Fact]
     public void CategoryState_NonNullValue_IsAssigned()
     {

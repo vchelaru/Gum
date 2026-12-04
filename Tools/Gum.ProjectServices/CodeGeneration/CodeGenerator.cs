@@ -5824,7 +5824,7 @@ public class CodeGenerator
 
                 List<VariableSave> variablesForThisInstance = group
                     .Where(item => GetIfVariableShouldBeIncludedForInstance(
-                        instance, item, baseRecursiveVariableFinder, baseElement, controlElement, context.Element, context.CodeOutputProjectSettings.OutputLibrary))
+                        instance, item, stateSave, baseRecursiveVariableFinder, baseElement, controlElement, context.Element, context.CodeOutputProjectSettings.OutputLibrary))
                     .ToList();
 
 
@@ -5956,7 +5956,7 @@ public class CodeGenerator
             {
                 // Same rule as the runtime's ApplyState: a nullable null is assigned, every other null is not.
                 var shouldInclude =
-                    item.IsAppliedWhenStateApplies() &&
+                    item.IsAppliedWhenStateApplies(defaultState) &&
                     string.IsNullOrEmpty(item.SourceObject);
 
                 // A category state can pick one of the element's own categories, which its base lacks, so only the
@@ -7404,7 +7404,7 @@ public class CodeGenerator
                 var variablesToConsider = defaultState.Variables
                     .Where(item =>
                     {
-                        return GetIfVariableShouldBeIncludedForInstance(instance, item, baseRecursiveVariableFinder, baseElement!, baseElement!, currentElement, outputLibrary);
+                        return GetIfVariableShouldBeIncludedForInstance(instance, item, defaultState, baseRecursiveVariableFinder, baseElement!, baseElement!, currentElement, outputLibrary);
                     })
                     .ToArray();
                 return variablesToConsider;
@@ -7413,11 +7413,11 @@ public class CodeGenerator
         return new VariableSave[0];
     }
 
-    private bool GetIfVariableShouldBeIncludedForInstance(InstanceSave? instance, VariableSave item, RecursiveVariableFinder baseRecursiveVariableFinder, ElementSave instanceBaseElement, ElementSave formsControlElement, ElementSave container, OutputLibrary outputLibrary)
+    private bool GetIfVariableShouldBeIncludedForInstance(InstanceSave? instance, VariableSave item, StateSave state, RecursiveVariableFinder baseRecursiveVariableFinder, ElementSave instanceBaseElement, ElementSave formsControlElement, ElementSave container, OutputLibrary outputLibrary)
     {
         // Same rule as the runtime's ApplyState: a nullable null is assigned, every other null is not.
         var shouldInclude =
-                                item.IsAppliedWhenStateApplies() &&
+                                item.IsAppliedWhenStateApplies(state) &&
                                 item.SourceObject == instance?.Name &&
                                 item.GetRootName() != "ContainedType";
 

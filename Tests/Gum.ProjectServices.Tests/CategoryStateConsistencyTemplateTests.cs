@@ -130,7 +130,7 @@ public class CategoryStateConsistencyTemplateTests
 
     private static IEnumerable<string> GetSetNames(StateSave state)
     {
-        foreach (VariableSave variable in state.Variables.Where(v => v.IsAppliedWhenStateApplies()))
+        foreach (VariableSave variable in state.Variables.Where(v => v.IsAppliedWhenStateApplies(state)))
         {
             yield return variable.Name;
         }
