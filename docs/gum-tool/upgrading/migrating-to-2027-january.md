@@ -97,3 +97,13 @@ GumUI.Renderer.OffscreenCullMarginInPixels = 15;
 ```
 
 At 0, a clip container whose children all fit inside it draws without a scissor, which saves draw calls. See [Drawn Bounds and the Cull Margin](../../code/performance-and-optimization/culling-offscreen-renderables.md#drawn-bounds-and-the-cull-margin).
+
+## States
+
+### Empty Nullable Variables Set Null
+
+Applying a state, in a game or in generated code, now sets a nullable variable such as `Max Height`, `Max Width`, `Max Letters To Show`, `Max Number Of Lines` or `Custom Radius` to null when the state sets it and leaves it empty (**Is Null** checked in the **Variables** tab). Before, Gum skipped it, so the property kept the value an earlier state or the default had set. Empty values in a standard element's states and empty non-nullable variables such as `X` and `Width` are still skipped.
+
+If a component or screen state leaves one of these variables empty and relies on an earlier value carrying through, set that value explicitly in the state.
+
+This makes games and generated code match what the Gum tool already showed.
