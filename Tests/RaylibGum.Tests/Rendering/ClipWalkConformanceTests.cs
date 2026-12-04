@@ -352,11 +352,11 @@ public class ClipWalkConformanceTests : BaseTestClass
         boundsClip.Children.Add(innerClip);
         readableOuter.Children.Add(boundsClip);
 
-        GumService.Default.Root.Children.Add(readableOuter);
-        GumService.Default.Root.UpdateLayout();
+        global::Gum.GumService.Default.Root.Children.Add(readableOuter);
+        global::Gum.GumService.Default.Root.UpdateLayout();
 
         BeginDrawing();
-        GumService.Default.Draw();
+        global::Gum.GumService.Default.Draw();
         EndDrawing();
 
         RenderTexture2D renderTexture = Renderer.Self.TryGetBakedRenderTargetFor(readableOuter)!.Value;
@@ -366,7 +366,7 @@ public class ClipWalkConformanceTests : BaseTestClass
         insideBoth.G.ShouldBeGreaterThan((byte)200);
         belowBoundsClip.A.ShouldBeLessThan((byte)50);
 
-        GumService.Default.Root.Children.Clear();
+        global::Gum.GumService.Default.Root.Children.Clear();
     }
 
     // #4154: a container that is both IsRenderTarget and ClipsChildren -- e.g. a scrolling panel
