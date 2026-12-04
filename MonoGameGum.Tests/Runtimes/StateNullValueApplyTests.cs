@@ -234,6 +234,44 @@ public class StateNullValueApplyTests : BaseTestClass
 
     #endregion
 
+    #region Re-applying build-time states (hot reload)
+
+    [Fact]
+    public void Reapply_ContainerValueOverBuildTimeState_IsReasserted()
+    {
+        GraphicalUiElement child = Build(
+            sizeState: s => s.Variables.Add(Var("MaxHeight", "float?", 40f)),
+            holderDefault: s =>
+            {
+                s.Variables.Add(Var("Child.SizeCategoryState", "SizeCategory", "Size"));
+                s.Variables.Add(Var("Child.MaxHeight", "float?", 30f));
+            });
+        child.MaxHeight.ShouldBe(30f);
+
+        child.ElementGueContainingThis!.ReapplyAppliedCategoryStatesRecursive();
+
+        child.MaxHeight.ShouldBe(30f);
+    }
+
+    [Fact]
+    public void Reapply_ContainerNullableNullOverBuildTimeState_IsReasserted()
+    {
+        GraphicalUiElement child = Build(
+            sizeState: s => s.Variables.Add(Var("MaxHeight", "float?", 40f)),
+            holderDefault: s =>
+            {
+                s.Variables.Add(Var("Child.SizeCategoryState", "SizeCategory", "Size"));
+                s.Variables.Add(Var("Child.MaxHeight", "float?", null));
+            });
+        child.MaxHeight.ShouldBeNull();
+
+        child.ElementGueContainingThis!.ReapplyAppliedCategoryStatesRecursive();
+
+        child.MaxHeight.ShouldBeNull();
+    }
+
+    #endregion
+
     private static VariableSave Var(string name, string type, object? value, bool setsValue = true) =>
         new VariableSave { Name = name, Type = type, Value = value, SetsValue = setsValue };
 
