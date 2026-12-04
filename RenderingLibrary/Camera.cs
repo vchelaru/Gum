@@ -429,8 +429,8 @@ namespace RenderingLibrary
         /// Returns true when <paramref name="bounds"/> lies entirely outside <paramref name="clip"/>,
         /// expanded outward by <paramref name="margin"/> pixels on every side. Used by the off-screen
         /// render cull (#2998) to skip renderables that fall completely outside the active clip
-        /// rectangle. The margin absorbs content that bleeds slightly past its own bounds (drop
-        /// shadows, borders) so it is not prematurely culled.
+        /// rectangle. A margin above 0 (the renderer's OffscreenCullMarginInPixels, default 0) keeps
+        /// content that bleeds past its own bounds (drop shadows, borders) from being culled early.
         /// </summary>
         public static bool IsFullyOutside(System.Drawing.Rectangle bounds, System.Drawing.Rectangle clip, int margin)
         {

@@ -73,3 +73,27 @@ public class MyTabItemVisual : Gum.Forms.DefaultVisuals.V3.TabItemVisual
 ```
 
 Every tab state, including hover, pressed and disabled, derives its colors from these properties.
+
+## Rendering
+
+### Cull Margin Defaults to 0
+
+The off-screen cull margin is now the renderer's `OffscreenCullMarginInPixels`, which defaults to 0 instead of the fixed 15 pixels it was before.
+
+If your project has drop shadows, blur, thick strokes or children placed outside their parent near the edge of a clip container, set the margin to 15.
+
+❌ Old:
+
+```csharp
+// Initialize
+// No code: the margin was always 15
+```
+
+✅ New:
+
+```csharp
+// Initialize
+GumUI.Renderer.OffscreenCullMarginInPixels = 15;
+```
+
+At 0, a clip container whose children all fit inside it draws without a scissor, which saves draw calls. See [Drawn Bounds and the Cull Margin](../../code/performance-and-optimization/culling-offscreen-renderables.md#drawn-bounds-and-the-cull-margin).
