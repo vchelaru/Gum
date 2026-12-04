@@ -19,6 +19,7 @@ namespace Gum.ProjectServices.Editing;
 /// </summary>
 public class PendingFileChanges : IElementAnimationsProvider
 {
+    private readonly GumProjectSave _project;
     private readonly string? _projectDirectory;
     private readonly bool _isJsonFormat;
     private readonly Dictionary<ElementSave, string> _originalNames = new Dictionary<ElementSave, string>();
@@ -34,6 +35,7 @@ public class PendingFileChanges : IElementAnimationsProvider
     /// </summary>
     public PendingFileChanges(GumProjectSave project)
     {
+        _project = project;
         if (!string.IsNullOrEmpty(project.FullFileName))
         {
             _projectDirectory = FileManager.GetDirectory(project.FullFileName);
@@ -51,6 +53,8 @@ public class PendingFileChanges : IElementAnimationsProvider
     /// <summary>Records that <paramref name="element"/>, now named <c>element.Name</c>, was called <paramref name="oldName"/>.</summary>
     public void ElementRenamed(ElementSave element, string oldName)
     {
+        // Now rather than at Commit: the project save, which runs before Commit, writes the element.
+        ElementAnimationFiles.RetargetReference(element, _project, oldName);
         if (!_originalNames.ContainsKey(element))
         {
             _originalNames[element] = oldName;
@@ -65,6 +69,7 @@ public class PendingFileChanges : IElementAnimationsProvider
     public void ElementDuplicated(ElementSave source, ElementSave copy)
     {
         _duplicates.Add((source, copy));
+        ElementAnimationFiles.RetargetReference(copy, _project, source.Name);
         if (Load(source) is { } animations)
         {
             _animations[Key(copy)] = FileManager.CloneSaveObject(animations);

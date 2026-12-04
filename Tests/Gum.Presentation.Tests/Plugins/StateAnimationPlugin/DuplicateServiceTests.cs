@@ -53,6 +53,28 @@ public class DuplicateServiceTests : BaseTestClass
     }
 
     [Fact]
+    public void HandleDuplicate_points_the_copys_animation_file_reference_at_its_own_sidecar()
+    {
+        string projectFile = Path.Combine(_tempDirectory, "MyProject.gumx");
+        _projectManager.Setup(x => x.GumProjectSave).Returns(new GumProjectSave
+        {
+            FullFileName = projectFile,
+            Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences,
+        });
+        string componentsDirectory = Path.Combine(_tempDirectory, "Components");
+        Directory.CreateDirectory(componentsDirectory);
+        File.WriteAllText(Path.Combine(componentsDirectory, "FooAnimations.ganx"), "<ElementAnimationsSave/>");
+        ComponentSave source = new ComponentSave { Name = "Foo" };
+        source.AnimationFiles.Add("Components/FooAnimations.ganx");
+        ComponentSave copy = new ComponentSave { Name = "Bar" };
+        copy.AnimationFiles.Add("Components/FooAnimations.ganx");
+
+        _duplicateService.HandleDuplicate(source, copy);
+
+        copy.AnimationFiles.ShouldBe(new[] { "Components/BarAnimations.ganx" });
+    }
+
+    [Fact]
     public void HandleDuplicate_does_nothing_when_project_is_null()
     {
         _projectManager.Setup(x => x.GumProjectSave).Returns((GumProjectSave?)null);

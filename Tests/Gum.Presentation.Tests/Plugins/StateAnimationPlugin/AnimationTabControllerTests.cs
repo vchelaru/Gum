@@ -237,6 +237,29 @@ public class AnimationTabControllerTests
             It.Is<ElementAnimationsSave>(save => save.Animations.Single().Animations.Single().Name == "Caption.FadeIn")), Times.Once);
     }
 
+    [Fact]
+    public void HandleElementRename_RetargetsTheElementsAnimationFileReference()
+    {
+        ComponentSave button = new ComponentSave { Name = "Button" };
+        Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
+        Mock<IAnimationCollectionViewModelManager> collectionManager = new Mock<IAnimationCollectionViewModelManager>();
+        AnimationTabController controller = new AnimationTabController(
+            selectedState.Object,
+            Mock.Of<IUndoManager>(),
+            Mock.Of<IGuiCommands>(),
+            Mock.Of<IDialogService>(),
+            Mock.Of<IProjectState>(),
+            collectionManager.Object,
+            Mock.Of<IRenameManager>(),
+            Mock.Of<IDuplicateService>(),
+            Mock.Of<IAnimationFilePathService>(),
+            () => CreateViewModel(selectedState.Object, Mock.Of<IUiTimer>()));
+
+        controller.HandleElementRename(button, "OldButton");
+
+        collectionManager.Verify(manager => manager.RetargetAnimationFileReference(button, "OldButton"), Times.Once);
+    }
+
     private static AnimationTabController CreateController(ISelectedState selectedState) =>
         new AnimationTabController(
             selectedState,
