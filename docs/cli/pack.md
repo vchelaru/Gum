@@ -88,7 +88,7 @@ A bundle holds only files inside the project folder. Pack leaves out a reference
 warning: not bundled, outside the project folder: ../Art/dot.png (referenced from: MainScreen.Dot)
 ```
 
-Your game loads that file from disk, so ship it next to the game the same way it sits next to the project. To put it in the bundle, move it into the project folder.
+On desktop, the game loads the file from disk if it is there. On mobile, the game loads only bundled files, so the file does not load.
 
 ## Leaving Out Unused Elements
 

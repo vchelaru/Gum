@@ -198,17 +198,17 @@ public static class PackCommand
         LooseFileGumFileProvider provider = new LooseFileGumFileProvider(projectDirectory);
         List<(string path, byte[] content)> entries = new List<(string, byte[])>();
         long uncompressedBytes = 0;
-        HashSet<string> notBundled = new HashSet<string>(StringComparer.Ordinal);
+        // Walked paths that became an entry; two spellings of one file ("a.png", "B/../a.png") count once.
+        HashSet<string> bundledWalkedPaths = new HashSet<string>(StringComparer.Ordinal);
         HashSet<string> bundleKeys = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (string walkedPath in walkResult.AllIncludedFiles)
         {
-            // GumBundleLoader's hook serves only paths under the project folder, so a file outside it
-            // stays on disk, where the runtime's disk fallback loads it.
+            // GumBundleLoader's hook serves only paths under the project folder, so an entry for a file
+            // outside it could never be found.
             string? relativePath = ToBundleKey(projectDirectory, walkedPath);
             if (relativePath == null)
             {
-                notBundled.Add(walkedPath);
                 string referencedFrom = walkResult.ReferencedFrom.TryGetValue(walkedPath, out string? owner)
                     ? $" (referenced from: {owner})"
                     : "";
@@ -219,6 +219,7 @@ public static class PackCommand
             {
                 continue;
             }
+            bundledWalkedPaths.Add(walkedPath);
 
             byte[] bytes;
             try
@@ -272,9 +273,9 @@ public static class PackCommand
             Console.WriteLine($"Kept {total - trimmedCount} of {total} Screens and Components; trimmed {trimmedCount}{trimmedList}");
         }
         Console.WriteLine($"Packed {entries.Count} files into {resolvedOutputPath}");
-        Console.WriteLine($"  Core:          {walkResult.CoreFiles.Count(path => !notBundled.Contains(path))}");
-        Console.WriteLine($"  FontCache:     {walkResult.FontCacheFiles.Count(path => !notBundled.Contains(path))}");
-        Console.WriteLine($"  External:      {walkResult.ExternalFiles.Count(path => !notBundled.Contains(path))}");
+        Console.WriteLine($"  Core:          {walkResult.CoreFiles.Count(bundledWalkedPaths.Contains)}");
+        Console.WriteLine($"  FontCache:     {walkResult.FontCacheFiles.Count(bundledWalkedPaths.Contains)}");
+        Console.WriteLine($"  External:      {walkResult.ExternalFiles.Count(bundledWalkedPaths.Contains)}");
         Console.WriteLine($"Uncompressed:    {uncompressedBytes} bytes");
         Console.WriteLine($"Compressed:      {compressedBytes} bytes");
         Console.WriteLine($"Ratio:           {ratio:F1}%");
