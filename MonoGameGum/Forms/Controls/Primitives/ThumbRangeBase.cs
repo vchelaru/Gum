@@ -523,6 +523,10 @@ public abstract class ThumbRangeBase : RangeBase
     #endregion
 
     #region Value Methods
+
+    // True while the user drags the thumb, which sets Value from the cursor position each frame.
+    internal bool IsThumbBeingDragged => thumb != null && MainCursor?.WindowPushed == thumb.Visual;
+
     protected virtual double ApplyValueConsideringSnapping(double newValue)
     {
         Value = newValue;

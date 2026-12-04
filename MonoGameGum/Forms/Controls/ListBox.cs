@@ -192,6 +192,105 @@ public class ListBox : ItemsControl, IInputReceiver
         get => selectedItemsCollection;
     }
 
+    bool _snapScrollToItems;
+
+    /// <summary>
+    /// Whether scrolling keeps the top of the view on the top edge of a row, so the first visible row
+    /// is never cut off. Applies to the mouse wheel, the scroll bar, keyboard and gamepad input, and
+    /// <see cref="ScrollIntoView"/>. Rows of different heights are supported. The last page may leave
+    /// empty space below the last row. Defaults to false.
+    /// </summary>
+    public bool SnapScrollToItems
+    {
+        get => _snapScrollToItems;
+        set
+        {
+            if (value != _snapScrollToItems)
+            {
+                _snapScrollToItems = value;
+                UpdateVerticalScrollBarValues();
+                if (value && verticalScrollBar != null)
+                {
+                    verticalScrollBar.Value = SnapVerticalScrollValue(
+                        verticalScrollBar.Value, verticalScrollBar.Value, roundToNearest: true);
+                }
+            }
+        }
+    }
+
+    // Scroll values closer than this to a row top count as on it.
+    private const double SnapTolerance = 0.01;
+
+    private protected override double SnapVerticalScrollMaximum(double maximum)
+    {
+        if (!_snapScrollToItems || maximum <= 0 || InnerPanel is null)
+        {
+            return maximum;
+        }
+
+        // Extend the maximum to the first row top at or past it, so the last page also starts on a row.
+        double snapped = double.MaxValue;
+        foreach (var child in InnerPanel.Children)
+        {
+            if (child is GraphicalUiElement { Visible: true } row)
+            {
+                double top = row.AbsoluteTop - InnerPanel.AbsoluteTop;
+                if (top >= maximum - SnapTolerance && top < snapped)
+                {
+                    snapped = top;
+                }
+            }
+        }
+        return snapped == double.MaxValue ? maximum : snapped;
+    }
+
+    private protected override double SnapVerticalScrollValue(double value, double previousValue, bool roundToNearest)
+    {
+        if (!_snapScrollToItems || verticalScrollBar == null || InnerPanel is null)
+        {
+            return value;
+        }
+
+        // The nearest allowed values below and above: the start, row tops, and the maximum.
+        double maximum = verticalScrollBar.Maximum;
+        double below = 0;
+        double above = maximum;
+        foreach (var child in InnerPanel.Children)
+        {
+            if (child is GraphicalUiElement { Visible: true } row)
+            {
+                double top = row.AbsoluteTop - InnerPanel.AbsoluteTop;
+                if (top < 0 || top > maximum)
+                {
+                    continue;
+                }
+                if (top <= value + SnapTolerance && top > below)
+                {
+                    below = top;
+                }
+                if (top >= value - SnapTolerance && top < above)
+                {
+                    above = top;
+                }
+            }
+        }
+
+        if (value - below <= SnapTolerance)
+        {
+            return below;
+        }
+        if (above - value <= SnapTolerance)
+        {
+            return above;
+        }
+        if (roundToNearest || value == previousValue)
+        {
+            return value - below <= above - value ? below : above;
+        }
+        // A step (wheel, arrow, page, scroll into view) always lands on the next row in its direction.
+        return value > previousValue ? above : below;
+    }
+
     bool doListBoxItemsHaveFocus;
     public bool DoListItemsHaveFocus
     {
@@ -1791,7 +1890,9 @@ public class ListBox : ItemsControl, IInputReceiver
                     amountToScroll = visualBottom - viewBottom;
                     if (verticalScrollBar != null)
                     {
-                        verticalScrollBar.Value += amountToScroll;
+                        double target = verticalScrollBar.Value + amountToScroll;
+                        // Rounding down would cut off the row's bottom, so round up whichever way the view moves.
+                        verticalScrollBar.Value = SnapVerticalScrollValue(target, double.NegativeInfinity, roundToNearest: false);
                     }
                     break;
             }

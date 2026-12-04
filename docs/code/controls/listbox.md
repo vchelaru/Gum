@@ -279,6 +279,27 @@ Two properties control how focus exits item-level navigation:
 
 For the specific keys and buttons each input device uses, see [Keyboard Support](../events-and-interactivity/keyboard-support.md#listbox-navigation) and [Gamepad Support](../events-and-interactivity/gamepad-support.md#listbox-navigation).
 
+## Scrolling by Whole Items
+
+`SnapScrollToItems` makes the ListBox scroll so the top of the view always lines up with the top of an item, so the first visible item is never cut off. This applies to the mouse wheel, the scroll bar, keyboard and gamepad navigation, and `ScrollIntoView`. Items can have different heights. On the last page, empty space can show below the last item. By default this value is `false`.
+
+```csharp
+// Initialize
+var listBox = new ListBox();
+listBox.AddToRoot();
+
+for(int i = 0; i < 30; i++)
+{
+    listBox.Items.Add("Item " + i);
+}
+
+listBox.SnapScrollToItems = true;
+```
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Reordering With Drag+Drop
 
 The `DragDropReorderMode` controls whether the user can automatically reorder `ListBoxItems` by pushing on an item and dragging it to a new location. By default this value is set to `NoReorder`, but it can be changed to enable reordering.

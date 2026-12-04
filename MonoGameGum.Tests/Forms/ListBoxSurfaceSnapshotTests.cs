@@ -158,6 +158,7 @@ public class ListBoxSurfaceSnapshotTests
         property System.Boolean CanListItemsLoseFocus[] get:public set:public
         property System.Boolean DoListItemsHaveFocus[] get:public set:public
         property System.Boolean LoseListItemFocusOnPrimaryInput[] get:public set:public
+        property System.Boolean SnapScrollToItems[] get:public set:public
         property System.Boolean TakingInput[] get:public
         property System.Collections.Generic.List`1[Gum.Forms.Input.Keys] IgnoredKeys[] get:public
         property System.Collections.IList SelectedItems[] get:public
