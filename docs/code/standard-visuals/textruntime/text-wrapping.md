@@ -45,7 +45,7 @@ mainPanel.AddChild(text);
 
 ## Text.IsMidWordLineBreakEnabled (XNA-likes only)
 
-XNA-like environments (MonoGame, FNA, KNI, and FlatRedBall) control whether line wrapping takes place mid-word, or only on whitespace characters. As of June 2025 line wrapping only occurs on whitespace characters, but this behavior can be changed. For example, the following code shows how to set a TextRuntime instance to break apart words when wrapping.
+XNA-like environments (MonoGame, FNA, KNI, and FlatRedBall) control whether line wrapping takes place mid-word, or only on whitespace characters. By default a word too long to fit on one line is broken mid-word; setting the value to `false` wraps only on whitespace characters. For example, the following code shows a TextRuntime instance breaking apart a word when wrapping.
 
 ```csharp
 // Initialize
