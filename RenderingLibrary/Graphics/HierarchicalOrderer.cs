@@ -209,7 +209,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
     }
 
 
-    // Returns whether every renderable that draws sits inside skipTestInner (#8673), when one is given:
+    // Returns whether every visible, non-culled renderable in the list sits inside skipTestInner (#8673), when one is given:
     // the clip of the parent shrunk by the margin. The test reuses the cull's bounds, so it costs a
     // comparison per child.
     private static bool AppendRenderables(
