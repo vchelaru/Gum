@@ -472,8 +472,7 @@ namespace RenderingLibrary
                 return new System.Drawing.Rectangle(camera.ClientLeft, camera.ClientTop, camera.ClientWidth, camera.ClientHeight);
             }
 
-            ipso.GetAbsoluteBoundsInBake(bakedContainer, out float left, out float top, out float right, out float bottom);
-            return camera.GetScissorRectangleForWorldBounds(worldToScreen, left, top, right, bottom);
+            return camera.GetScissorRectangleFor(worldToScreen, ipso, bakedContainer, ipso.GetAbsoluteLeft(), ipso.GetAbsoluteTop());
         }
 
         /// <summary>
@@ -522,10 +521,34 @@ namespace RenderingLibrary
                 return camera.GetScissorRectangleFor(worldToScreen, ipso, bakedContainer: null);
             }
 
-            ipso.GetAbsoluteBoundsInBake(bakedContainer, out float left, out float worldTop, out float right, out float worldBottom);
+            return camera.GetCullTestBoundsFor(worldToScreen, ipso, bakedContainer, ipso.GetAbsoluteLeft(), ipso.GetAbsoluteTop());
+        }
+
+        /// <summary>
+        /// <see cref="GetCullTestBoundsFor(Camera, in WorldToScreenTransform, IRenderableIpso, IRenderableIpso?)"/>
+        /// from the absolute left and top the caller already has, so a walk that carries positions
+        /// down the tree does not re-walk the parent chain for every renderable.
+        /// </summary>
+        internal static System.Drawing.Rectangle GetCullTestBoundsFor(this Camera camera, in WorldToScreenTransform worldToScreen,
+            IRenderableIpso ipso, IRenderableIpso? bakedContainer, float absoluteLeft, float absoluteTop)
+        {
+            ipso.GetAbsoluteBoundsInBake(bakedContainer, absoluteLeft, absoluteTop,
+                out float left, out float worldTop, out float right, out float worldBottom);
             ExpandWorldTopBottomForWrappedTextExcess(ipso, ref worldTop, ref worldBottom);
 
             return camera.GetScissorRectangleForWorldBounds(worldToScreen, left, worldTop, right, worldBottom);
+        }
+
+        /// <summary>
+        /// <see cref="GetScissorRectangleFor(Camera, in WorldToScreenTransform, IRenderableIpso?, IRenderableIpso?)"/>
+        /// from the absolute left and top the caller already has.
+        /// </summary>
+        internal static System.Drawing.Rectangle GetScissorRectangleFor(this Camera camera, in WorldToScreenTransform worldToScreen,
+            IRenderableIpso ipso, IRenderableIpso? bakedContainer, float absoluteLeft, float absoluteTop)
+        {
+            ipso.GetAbsoluteBoundsInBake(bakedContainer, absoluteLeft, absoluteTop,
+                out float left, out float top, out float right, out float bottom);
+            return camera.GetScissorRectangleForWorldBounds(worldToScreen, left, top, right, bottom);
         }
 
         /// <summary>
