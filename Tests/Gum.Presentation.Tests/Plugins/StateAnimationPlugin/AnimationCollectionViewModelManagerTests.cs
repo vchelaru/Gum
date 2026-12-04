@@ -1,3 +1,4 @@
+using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
@@ -26,6 +27,8 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
     private readonly Mock<ISelectedState> _selectedState;
     private readonly Mock<IOutputManager> _outputManager;
     private readonly Mock<IFileWatchManager> _fileWatchManager;
+    private readonly Mock<IProjectManager> _projectManager;
+    private readonly Mock<IFileCommands> _fileCommands;
     private readonly AnimationCollectionViewModelManager _manager;
 
     public AnimationCollectionViewModelManagerTests()
@@ -38,6 +41,8 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
         _selectedState = new Mock<ISelectedState>();
         _outputManager = new Mock<IOutputManager>();
         _fileWatchManager = new Mock<IFileWatchManager>();
+        _projectManager = new Mock<IProjectManager>();
+        _fileCommands = new Mock<IFileCommands>();
 
         _manager = new AnimationCollectionViewModelManager(
             _selectedState.Object,
@@ -45,7 +50,9 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
             _fileWatchManager.Object,
             _animationFilePathService.Object,
             () => throw new InvalidOperationException(
-                "The animation view model factory should not be invoked by these tests."));
+                "The animation view model factory should not be invoked by these tests."),
+            _projectManager.Object,
+            _fileCommands.Object);
     }
 
     [Fact]
@@ -189,5 +196,33 @@ public class AnimationCollectionViewModelManagerTests : BaseTestClass
         }
 
         base.Dispose();
+    }
+
+    [Fact]
+    public void SaveElementAnimations_lists_the_sidecar_on_the_element_and_saves_it()
+    {
+        GumProjectSave project = new GumProjectSave
+        {
+            FullFileName = Path.Combine(_tempDirectory, "Project.gumx").Replace('\\', '/'),
+            Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences,
+        };
+        _projectManager.Setup(x => x.GumProjectSave).Returns(project);
+        ComponentSave element = new ComponentSave { Name = "Foo" };
+        _animationFilePathService
+            .Setup(x => x.GetAbsoluteAnimationFileNameFor(It.IsAny<ElementSave>()))
+            .Returns(new FilePath(Path.Combine(_tempDirectory, "FooAnimations.ganx")));
+        ElementAnimationsSave save = new ElementAnimationsSave();
+        save.Animations.Add(new AnimationSave { Name = "Walk" });
+
+        _manager.SaveElementAnimations(element, save);
+
+        element.AnimationFiles.ShouldBe(new[] { "Components/FooAnimations.ganx" });
+        _fileCommands.Verify(x => x.TryAutoSaveElement(element), Times.Once);
+
+        save.Animations.Clear();
+        _manager.SaveElementAnimations(element, save);
+
+        element.AnimationFiles.ShouldBeEmpty();
+        _fileCommands.Verify(x => x.TryAutoSaveElement(element), Times.Exactly(2));
     }
 }

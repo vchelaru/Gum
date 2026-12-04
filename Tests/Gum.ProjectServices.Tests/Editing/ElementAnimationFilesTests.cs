@@ -51,6 +51,28 @@ public class ElementAnimationFilesTests : BaseTestClass
     }
 
     [Fact]
+    public void RetargetReference_ReplacesTheOldNamesPathWithTheNewOne()
+    {
+        ComponentSave popup = EditingTestProject.AddComponent(Project, "Popup");
+        popup.AnimationFiles.Add("Components/OldPopupAnimations.ganx");
+
+        bool changed = ElementAnimationFiles.RetargetReference(popup, Project, "OldPopup");
+
+        changed.ShouldBeTrue();
+        popup.AnimationFiles.ShouldBe(new[] { "Components/PopupAnimations.ganx" });
+    }
+
+    [Fact]
+    public void RetargetReference_LeavesAnElementWithoutTheOldPathAlone()
+    {
+        ComponentSave popup = EditingTestProject.AddComponent(Project, "Popup");
+
+        ElementAnimationFiles.RetargetReference(popup, Project, "OldPopup").ShouldBeFalse();
+
+        popup.AnimationFiles.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void AnimationFiles_RoundTripsThroughJson()
     {
         ComponentSave popup = new ComponentSave { Name = "Popup" };

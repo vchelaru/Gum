@@ -127,7 +127,8 @@ public abstract class StateAnimationPluginBase : PluginBase, IAnimationUndoProvi
             _selectedState, _wireframeObjectManager, _outputManager, _animationFilePathService,
             _undoManager, CreateUiTimer(), _keyframeClipboard, PlaybackClock);
         _animationCollectionViewModelManager = new AnimationCollectionViewModelManager(
-            _selectedState, _outputManager, _fileWatchManager, _animationFilePathService, _animationVmFactory);
+            _selectedState, _outputManager, _fileWatchManager, _animationFilePathService, _animationVmFactory,
+            _projectManager, fileCommands);
         _renameManager = new RenameManager(
             _selectedState, _outputManager, _animationFilePathService, _animationCollectionViewModelManager, _projectManager);
     }

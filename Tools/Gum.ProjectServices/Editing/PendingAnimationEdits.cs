@@ -84,6 +84,8 @@ public class PendingAnimationEdits : IElementAnimationsProvider, ITopLevelNameSo
                     _writeSidecar(failingPath, animations);
                     // Recorded only once written: a file that failed to write has nothing to put back.
                     _backups.Add((failingPath, original));
+                    // The project save that follows writes the element with its updated list.
+                    ElementAnimationFiles.UpdateReference(element, project, hasAnimations: animations.Animations.Count > 0);
                 }
             }
         }

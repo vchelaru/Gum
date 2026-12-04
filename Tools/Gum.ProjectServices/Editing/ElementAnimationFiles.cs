@@ -69,8 +69,28 @@ public static class ElementAnimationFiles
     /// <c>Components/Menus/PopupAnimations.ganx</c>.
     /// </summary>
     public static string GetRelativePath(ElementSave element, GumProjectSave project) =>
-        element.Subfolder + "/" + element.Name.Replace('\\', '/') +
-        ElementAnimationsSave.GetFileNameSuffix(GumProjectSave.IsJsonFormat(project.FullFileName));
+        GetRelativePath(element, element.Name, project);
+
+    private static string GetRelativePath(ElementSave element, string elementName, GumProjectSave project) =>
+        element.Subfolder + "/" + elementName.Replace('\\', '/') +
+        ElementAnimationsSave.GetFileNameSuffix(GumProjectSave.IsJsonFormat(project.FullFileName ?? ""));
+
+    /// <summary>
+    /// After an element is renamed or copied from <paramref name="oldElementName"/>, replaces the sidecar path the
+    /// old name produced with the one the element's current name produces. Returns whether the element changed.
+    /// </summary>
+    public static bool RetargetReference(ElementSave element, GumProjectSave project, string oldElementName)
+    {
+        string oldPath = GetRelativePath(element, oldElementName, project);
+        int index = element.AnimationFiles.FindIndex(existing =>
+            string.Equals(existing.Replace('\\', '/'), oldPath, System.StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return false;
+        }
+        element.AnimationFiles[index] = GetRelativePath(element, project);
+        return true;
+    }
 
     /// <summary>
     /// Writes <paramref name="save"/> to <paramref name="path"/>. A save with no animations deletes the file instead,

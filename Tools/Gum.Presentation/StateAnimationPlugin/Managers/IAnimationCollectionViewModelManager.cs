@@ -25,4 +25,10 @@ public interface IAnimationCollectionViewModelManager : IAnimationSaveRepository
     /// Persists the given view model's animations to the selected element's animation file.
     /// </summary>
     void Save(ElementAnimationsViewModel viewModel);
+
+    /// <summary>
+    /// After <paramref name="element"/> is renamed from <paramref name="oldName"/>, points its animation file
+    /// reference at the sidecar its new name uses, saving the element when that changed it.
+    /// </summary>
+    void RetargetAnimationFileReference(ElementSave element, string oldName);
 }

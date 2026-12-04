@@ -252,6 +252,8 @@ public class AnimationTabController
             CreateViewModel();
         }
 
+        // Before the sidecar is saved or moved, so a save of the selected element keeps one reference, not two.
+        _animationCollectionViewModelManager.RetargetAnimationFileReference(element, oldName);
         _renameManager.HandleRename(element, oldName, ViewModel!);
     }
 

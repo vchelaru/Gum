@@ -1,6 +1,7 @@
 using Gum.StateAnimation.SaveClasses;
 ﻿using Gum;
 using Gum.DataTypes;
+using Gum.ProjectServices.Editing;
 using Gum.Managers;
 using System;
 using System.Collections.Generic;
@@ -62,6 +63,10 @@ namespace StateAnimationPlugin.Managers
                     System.IO.File.Copy(oldFile.FullPath, newFile.FullPath, overwrite:true);
                 }
             }
+
+            // The copy came with the source's animation file reference; point it at the copy's own sidecar. The
+            // element is saved when it is added to the project, after this handler.
+            ElementAnimationFiles.RetargetReference(newElement, project, oldElement.Name);
         }
     }
 }
