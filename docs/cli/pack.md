@@ -39,7 +39,7 @@ gumcli fonts GumProject/GumProject.gumj --font Arial --size 36 48
 gumcli pack GumProject/GumProject.gumj --font Arial --size 36 48
 ```
 
-`pack` does not build fonts. If a size is not in `FontCache/` yet, `pack` writes no bundle, exits with code 1, and prints the missing file and the `gumcli fonts` command that builds it.
+`pack` does not build fonts, so run `gumcli fonts` first.
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.
