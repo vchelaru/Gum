@@ -573,8 +573,8 @@ namespace RenderingLibrary.Graphics
         SKMatrix _clipBoundsSpace = SKMatrix.Identity;
 
         // Cached so a build allocates no closure.
-        readonly Func<IRenderableIpso, System.Drawing.Rectangle> _getScissorRectangle;
-        readonly Func<IRenderableIpso, System.Drawing.Rectangle> _getCullTestBounds;
+        readonly PlacedRectangleMapping _getScissorRectangle;
+        readonly PlacedRectangleMapping _getCullTestBounds;
 
         // The clip space of the render target being baked, for a layer drawn during the bake.
         SKMatrix _bakeClipSpace = SKMatrix.Identity;
@@ -604,18 +604,8 @@ namespace RenderingLibrary.Graphics
             try
             {
                 _clipBoundsSpace = clipSpace;
-                _placementCount = 0;
-                try
-                {
-                    HierarchicalOrderer.Instance.BuildDrawList(roots, commands,
-                        new ClipBoundsSource(_getScissorRectangle, _getCullTestBounds));
-                }
-                finally
-                {
-                    // Placements hold only while nothing moves, which is during one build.
-                    System.Array.Clear(_placementOwners, 0, _placementCount);
-                    _placementCount = 0;
-                }
+                HierarchicalOrderer.Instance.BuildDrawList(roots, commands,
+                    new ClipBoundsSource(_getScissorRectangle, _getCullTestBounds));
                 Submit(commands, managers, clipSpace);
             }
             finally
@@ -627,26 +617,26 @@ namespace RenderingLibrary.Graphics
 
         // The clip rectangle the canvas applies for a renderable, as an axis-aligned box: turned with the renderable
         // the way ClipTo turns the clip, so a rotated clipper culls against what it really cuts.
-        private System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable)
+        private System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation)
         {
-            return GetClipSpaceRectangle(renderable, top: 0, bottom: renderable.Height);
+            return GetClipSpaceRectangle(renderable, absoluteLeft, absoluteTop, absoluteRotation, top: 0, bottom: renderable.Height);
         }
 
         // Like GetScissorRectangle, widened for wrapped text taller than its own height (#4144).
-        private System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable)
+        private System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation)
         {
             float top = 0;
             float bottom = renderable.Height;
             CameraScissorExtensions.ExpandWorldTopBottomForWrappedTextExcess(renderable, ref top, ref bottom);
-            return GetClipSpaceRectangle(renderable, top, bottom);
+            return GetClipSpaceRectangle(renderable, absoluteLeft, absoluteTop, absoluteRotation, top, bottom);
         }
 
         // The renderable's local rectangle from top to bottom, placed and turned as GetClipTransform does, in the clip
-        // space. This runs for every renderable inside a clip, so it walks the parents once for position and rotation
-        // together, and an unturned renderable in an unturned space skips the matrices.
-        private System.Drawing.Rectangle GetClipSpaceRectangle(IRenderableIpso renderable, float top, float bottom)
+        // space. The orderer carries the absolute placement down the walk, and an unturned renderable in an unturned
+        // space skips the matrices.
+        private System.Drawing.Rectangle GetClipSpaceRectangle(IRenderableIpso renderable, float x, float y, float rotation,
+            float top, float bottom)
         {
-            GetAbsolutePlacement(renderable, out float x, out float y, out float rotation);
             float width = renderable.Width;
             SKMatrix space = _clipBoundsSpace;
             if (rotation == 0 && space.SkewX == 0 && space.SkewY == 0)
@@ -662,81 +652,6 @@ namespace RenderingLibrary.Graphics
                 .PreConcat(SKMatrix.CreateRotationDegrees(-rotation)));
             SKRect rect = toClipSpace.MapRect(new SKRect(0, top, width, bottom));
             return ToPixelRectangle(rect.Left, rect.Top, rect.Right, rect.Bottom);
-        }
-
-        // The absolute placements found so far in this build along the path from the outermost renderable asked
-        // about to the latest one. The orderer asks in depth-first order, so a renderable's parent is almost always
-        // on this path, and its placement is the parent's plus its own instead of a walk to the root.
-        IRenderableIpso?[] _placementOwners = new IRenderableIpso?[16];
-        float[] _placementXs = new float[16];
-        float[] _placementYs = new float[16];
-        float[] _placementRotations = new float[16];
-        int _placementCount;
-
-        // GetAbsoluteX, GetAbsoluteY and GetAbsoluteRotation, summed in the same order those do, so the result is the same.
-        private void GetAbsolutePlacement(IRenderableIpso renderable, out float x, out float y, out float rotation)
-        {
-            IRenderableIpso? parent = renderable.Parent;
-            int parentIndex = -1;
-            if (parent != null)
-            {
-                for (int i = _placementCount - 1; i >= 0; i--)
-                {
-                    if (ReferenceEquals(_placementOwners[i], parent))
-                    {
-                        parentIndex = i;
-                        break;
-                    }
-                }
-            }
-
-            if (parentIndex >= 0)
-            {
-                x = renderable.X + _placementXs[parentIndex];
-                y = renderable.Y + _placementYs[parentIndex];
-                rotation = renderable.Rotation + _placementRotations[parentIndex];
-            }
-            else
-            {
-                WalkAbsolutePlacement(renderable, out x, out y, out rotation);
-            }
-
-            // The path now ends at this renderable.
-            int index = parentIndex + 1;
-            if (index == _placementOwners.Length)
-            {
-                int length = _placementOwners.Length * 2;
-                System.Array.Resize(ref _placementOwners, length);
-                System.Array.Resize(ref _placementXs, length);
-                System.Array.Resize(ref _placementYs, length);
-                System.Array.Resize(ref _placementRotations, length);
-            }
-            for (int i = index + 1; i < _placementCount; i++)
-            {
-                _placementOwners[i] = null;
-            }
-            _placementOwners[index] = renderable;
-            _placementXs[index] = x;
-            _placementYs[index] = y;
-            _placementRotations[index] = rotation;
-            _placementCount = index + 1;
-        }
-
-        private static void WalkAbsolutePlacement(IRenderableIpso renderable, out float x, out float y, out float rotation)
-        {
-            IRenderableIpso? parent = renderable.Parent;
-            if (parent == null)
-            {
-                x = renderable.X;
-                y = renderable.Y;
-                rotation = renderable.Rotation;
-                return;
-            }
-
-            WalkAbsolutePlacement(parent, out float parentX, out float parentY, out float parentRotation);
-            x = renderable.X + parentX;
-            y = renderable.Y + parentY;
-            rotation = renderable.Rotation + parentRotation;
         }
 
         // Rounds half away from zero, as the camera's scissor rectangles do on MonoGame and raylib.

@@ -29,6 +29,8 @@ public readonly struct ClipBoundsSource
     private readonly WorldToScreenTransform _worldToScreen;
     private readonly Func<IRenderableIpso, System.Drawing.Rectangle>? _getScissorRectangle;
     private readonly Func<IRenderableIpso, System.Drawing.Rectangle>? _getCullTestBounds;
+    private readonly PlacedRectangleMapping? _getPlacedScissorRectangle;
+    private readonly PlacedRectangleMapping? _getPlacedCullTestBounds;
 
     /// <summary>
     /// Maps through <paramref name="camera"/>, in the coordinate space that camera currently
@@ -53,6 +55,8 @@ public readonly struct ClipBoundsSource
         _worldToScreen = camera.GetWorldToScreenTransform(layer);
         _getScissorRectangle = null;
         _getCullTestBounds = null;
+        _getPlacedScissorRectangle = null;
+        _getPlacedCullTestBounds = null;
     }
 
     /// <summary>
@@ -74,19 +78,39 @@ public readonly struct ClipBoundsSource
         _worldToScreen = default;
         _getScissorRectangle = getScissorRectangle;
         _getCullTestBounds = getCullTestBounds ?? getScissorRectangle;
+        _getPlacedScissorRectangle = null;
+        _getPlacedCullTestBounds = null;
+    }
+
+    /// <summary>
+    /// Maps through caller-supplied delegates that receive the renderable's absolute left, top and
+    /// rotation, which the walk carries down from the parent instead of each call walking the parent
+    /// chain. For a caller whose clip turns with the renderable (Skia). Cache the delegates.
+    /// </summary>
+    public ClipBoundsSource(
+        PlacedRectangleMapping getScissorRectangle,
+        PlacedRectangleMapping? getCullTestBounds = null)
+    {
+        _camera = null;
+        _bakedContainer = null;
+        _worldToScreen = default;
+        _getScissorRectangle = null;
+        _getCullTestBounds = null;
+        _getPlacedScissorRectangle = getScissorRectangle;
+        _getPlacedCullTestBounds = getCullTestBounds ?? getScissorRectangle;
     }
 
     /// <summary>
     /// Whether a clip rectangle can be resolved. When false the walk cannot narrow the active clip
     /// for descendants, so it leaves it unchanged.
     /// </summary>
-    public bool CanResolveScissorRectangle => _camera != null || _getScissorRectangle != null;
+    public bool CanResolveScissorRectangle => _camera != null || _getScissorRectangle != null || _getPlacedScissorRectangle != null;
 
     /// <summary>
     /// Whether cull-test bounds can be resolved. When false the off-screen cull is skipped entirely
     /// and the full walk is emitted.
     /// </summary>
-    public bool CanResolveCullTestBounds => _camera != null || _getCullTestBounds != null;
+    public bool CanResolveCullTestBounds => _camera != null || _getCullTestBounds != null || _getPlacedCullTestBounds != null;
 
     /// <summary>
     /// The clip rectangle <paramref name="renderable"/> establishes. Only call when
@@ -95,7 +119,9 @@ public readonly struct ClipBoundsSource
     public System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable) =>
         _camera != null
             ? _camera.GetScissorRectangleFor(_worldToScreen, renderable, _bakedContainer)
-            : _getScissorRectangle!(renderable);
+            : _getPlacedScissorRectangle != null
+                ? _getPlacedScissorRectangle(renderable, renderable.GetAbsoluteLeft(), renderable.GetAbsoluteTop(), renderable.GetAbsoluteRotation())
+                : _getScissorRectangle!(renderable);
 
     /// <summary>
     /// The bounds the off-screen cull tests against for <paramref name="renderable"/>. Only call
@@ -104,32 +130,47 @@ public readonly struct ClipBoundsSource
     public System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable) =>
         _camera != null
             ? _camera.GetCullTestBoundsFor(_worldToScreen, renderable, _bakedContainer)
-            : _getCullTestBounds!(renderable);
+            : _getPlacedCullTestBounds != null
+                ? _getPlacedCullTestBounds(renderable, renderable.GetAbsoluteLeft(), renderable.GetAbsoluteTop(), renderable.GetAbsoluteRotation())
+                : _getCullTestBounds!(renderable);
 
     /// <summary>
-    /// Whether the rectangles come from a camera, which reads a renderable's absolute position.
+    /// Whether the rectangles read a renderable's absolute position (a camera, or placed delegates).
     /// Only then is it worth carrying absolute positions down a walk for the overloads below.
     /// </summary>
-    internal bool MapsThroughCamera => _camera != null;
+    internal bool TracksPosition => _camera != null || _getPlacedScissorRectangle != null;
+
+    /// <summary>
+    /// Whether the rectangles also read the absolute rotation, so the walk carries it down too.
+    /// </summary>
+    internal bool TracksRotation => _getPlacedScissorRectangle != null;
 
     /// <summary>
     /// <see cref="GetScissorRectangle(IRenderableIpso)"/> for a renderable whose absolute left and
     /// top the caller already has.
     /// </summary>
-    internal System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable, float absoluteLeft, float absoluteTop) =>
+    internal System.Drawing.Rectangle GetScissorRectangle(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation) =>
         _camera != null
             ? _camera.GetScissorRectangleFor(_worldToScreen, renderable, _bakedContainer, absoluteLeft, absoluteTop)
-            : _getScissorRectangle!(renderable);
+            : _getPlacedScissorRectangle!(renderable, absoluteLeft, absoluteTop, absoluteRotation);
 
     /// <summary>
     /// <see cref="GetCullTestBounds(IRenderableIpso)"/> for a renderable whose absolute left and top
     /// the caller already has.
     /// </summary>
-    internal System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable, float absoluteLeft, float absoluteTop) =>
+    internal System.Drawing.Rectangle GetCullTestBounds(IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation) =>
         _camera != null
             ? _camera.GetCullTestBoundsFor(_worldToScreen, renderable, _bakedContainer, absoluteLeft, absoluteTop)
-            : _getCullTestBounds!(renderable);
+            : _getPlacedCullTestBounds!(renderable, absoluteLeft, absoluteTop, absoluteRotation);
 }
+
+/// <summary>
+/// Maps a renderable to a rectangle from its absolute left, top and rotation (the values of
+/// <c>GetAbsoluteLeft</c>, <c>GetAbsoluteTop</c> and <c>GetAbsoluteRotation</c>), which the caller
+/// already has. See <see cref="ClipBoundsSource(PlacedRectangleMapping, PlacedRectangleMapping?)"/>.
+/// </summary>
+public delegate System.Drawing.Rectangle PlacedRectangleMapping(
+    IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation);
 
 /// <summary>
 /// Produces the flat <see cref="DrawCommand"/> sequence for a render pass. Pluggable so that
