@@ -108,6 +108,7 @@ public class FormsPropertyCanvasPreviewTests : BaseTestClass
         ["*.IsEnabled"] = "allowed only when the Standard component has no Disabled state (checked below)",
         ["ItemsControlBehavior.HorizontalScrollBarVisibility"] = "no shipped ItemsControl has a horizontal scroll bar",
         ["ListBoxBehavior.HorizontalScrollBarVisibility"] = "no shipped ListBox has a horizontal scroll bar",
+        ["ListBoxBehavior.FrameworkElementTemplate"] = "builds the items a game adds; a ListBox in the tool has none",
         ["PasswordBoxBehavior.AcceptsReturn"] = "the PasswordBox component has no line mode category",
         ["PasswordBoxBehavior.TextWrapping"] = "the PasswordBox component has no line mode category",
         ["PasswordBoxBehavior.IsReadOnly"] = "input only",

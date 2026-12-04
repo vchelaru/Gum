@@ -730,11 +730,13 @@ public class ElementSaveDisplayer
                     continue;
                 }
 
-                Type? type = _typeManager.GetTypeFromString(formsProperty.Type);
+                // A Component value is a component name, picked from the project's components.
+                bool isComponent = formsProperty.Type == ComponentVariableType.Name;
+                Type? type = isComponent ? typeof(string) : _typeManager.GetTypeFromString(formsProperty.Type);
 
                 var entry = new VariableGridEntry(
                     attributes: null,
-                    converter: null,
+                    converter: isComponent ? new AvailableComponentsConverter(() => _projectState.GumProjectSave) : null,
                     componentType: type,
                     isReadOnly: false,
                     isAssignedByReference: false,

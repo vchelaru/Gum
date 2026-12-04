@@ -61,6 +61,12 @@ public class FormsPropertySetterReportsTests : BaseTestClass
             }
             foreach (VariableSave property in behavior.FormsProperties)
             {
+                // A Component value (FrameworkElementTemplate) names the component rows are built from; no
+                // VariableReferences line reads it, so its setter has nothing to report (#8477).
+                if (property.Type == "Component")
+                {
+                    continue;
+                }
                 rows.Add(new Row { Behavior = behavior.Name, Name = property.Name });
             }
         }

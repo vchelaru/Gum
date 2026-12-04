@@ -63,6 +63,12 @@ public class HotReloadBehaviorPropertyTests : FileThemeInputTestBase
             }
             foreach (System.Xml.Linq.XElement property in root.Elements("FormsProperty"))
             {
+                // A Component value (ListBox's FrameworkElementTemplate) has no runtime effect until the
+                // applier turns the name into a template (#8477, PR 2), which removes this skip.
+                if ((string?)property.Attribute("Type") == "Component")
+                {
+                    continue;
+                }
                 // ToolTip is a tooltip trigger, not a visual: it has no observable effect on the control's look.
                 yield return new Row { Behavior = behaviorName, Name = (string)property.Attribute("Name")!, Type = (string)property.Attribute("Type")! };
             }

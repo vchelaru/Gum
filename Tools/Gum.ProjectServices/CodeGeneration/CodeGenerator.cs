@@ -7545,7 +7545,9 @@ public class CodeGenerator
                 continue;
             }
 
-            string? valueInCode = FormsPropertyValueToCode(property.PropertyType, declaration.Type, authored.Value!);
+            string? valueInCode = declaration.Type == ComponentVariableType.Name
+                ? ComponentTemplateToCode(context, property.PropertyType, authored.Value!)
+                : FormsPropertyValueToCode(property.PropertyType, declaration.Type, authored.Value!);
             if (valueInCode != null)
             {
                 stringBuilder.AppendLine($"{context.Tabs}{target}.{declaration.Name} = {valueInCode};");
@@ -7637,6 +7639,30 @@ public class CodeGenerator
 
         // No Forms behavior: GetInheritance derives such a class from FrameworkElement.
         return typeof(Gum.Forms.Controls.FrameworkElement);
+    }
+
+    /// <summary>
+    /// For a <see cref="ComponentVariableType.Name"/> value naming a component in the project, a template that builds
+    /// that component's generated class; null when the property is not a FrameworkElementTemplate or the name is
+    /// empty or not a component (#8477).
+    /// </summary>
+    private string? ComponentTemplateToCode(CodeGenerationContext context, Type propertyType, object value)
+    {
+        if (propertyType != typeof(Gum.Forms.FrameworkElementTemplate) ||
+            value is not string componentName ||
+            ObjectFinder.Self.GetComponent(componentName) is not ComponentSave component)
+        {
+            return null;
+        }
+
+        string? className = GetClassNameForType(component, VisualApi.Gum, context, isFullyQualified: true);
+        if (string.IsNullOrEmpty(className))
+        {
+            return null;
+        }
+
+        string qualifiedName = className.Contains('.') ? "global::" + className : className;
+        return $"new global::Gum.Forms.FrameworkElementTemplate(typeof({qualifiedName}))";
     }
 
     /// <summary>
