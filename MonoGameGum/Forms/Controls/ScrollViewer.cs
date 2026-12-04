@@ -44,6 +44,35 @@ public class ScrollChangedEventArgs : EventArgs
 
 #endregion
 
+#region ScrollIntoViewStyle Enums
+/// <summary>
+/// Specifies the scrolling behavior to use when bringing an item into view within a scrollable container.
+/// </summary>
+public enum ScrollIntoViewStyle
+{
+    /// <summary>
+    /// Scrolls only if the item is not in view. Scrolls the minimum amount necessary to bring the item into view.
+    /// In other words, if the item is above the visible area, then the scrolling brings the item to the top.
+    /// If the item is below the visible area, then the scrolling brings the item to the bottom.
+    /// If the item is already into view, no scrolling is performed.
+    /// </summary>
+    BringIntoView,
+
+    /// <summary>
+    /// Scrolls the item to the top of the visible area.
+    /// </summary>
+    Top,
+    /// <summary>
+    /// Scrolls the item to the center of the visible area.
+    /// </summary>
+    Center,
+    /// <summary>
+    /// Scrolls the item to the bottom of the visible area.
+    /// </summary>
+    Bottom
+}
+#endregion
+
 /// <summary>
 /// A control for displaying stacked items with a scroll bar. Items can be
 /// FrameworkElements (Forms) or regular visuals (GraphicalUiElements).
@@ -558,6 +587,15 @@ public class ScrollViewer :
         Visual.RollOverBubbling += HandleRollOver;
         Visual.SizeChanged += HandleVisualSizeChanged;
 
+        if (_layoutResumedVisual != null)
+        {
+            _layoutResumedVisual.LayoutResumed -= HandleVisualLayoutResumed;
+            _layoutResumedVisual.ParentChanged -= HandleVisualParentChanged;
+        }
+        _layoutResumedVisual = Visual;
+        _layoutResumedVisual.LayoutResumed += HandleVisualLayoutResumed;
+        _layoutResumedVisual.ParentChanged += HandleVisualParentChanged;
+
         UpdateVerticalScrollBarValues();
         UpdateHorizontalScrollBarValues();
 
@@ -735,31 +773,110 @@ public class ScrollViewer :
     #region Scroll Methods
 
     /// <summary>
-    /// Scrolls vertically by the least amount that shows all of <paramref name="row"/>, a direct child of
-    /// <see cref="InnerPanel"/>. Does nothing when the row is already fully in view.
+    /// Scrolls so that <paramref name="element"/>, a control anywhere inside this viewer, is in view.
+    /// Focus does not change. See <see cref="ScrollIntoView(GraphicalUiElement, ScrollIntoViewStyle)"/>.
     /// </summary>
-    internal void BringRowIntoView(GraphicalUiElement row)
+    /// <param name="element">The control to scroll into view.</param>
+    /// <param name="style">The desired location of the element after scrolling.</param>
+    public void ScrollIntoView(FrameworkElement element, ScrollIntoViewStyle style = ScrollIntoViewStyle.BringIntoView) =>
+        ScrollIntoView(element.Visual, style);
+
+    /// <summary>
+    /// Scrolls so that <paramref name="element"/>, a visual anywhere inside this viewer, is in view.
+    /// Focus does not change. <see cref="ScrollIntoViewStyle.BringIntoView"/> scrolls both axes by the least
+    /// amount; Top, Center and Bottom align the element vertically. A request made while the viewer is
+    /// hidden is applied once it is shown (the latest request wins). Does nothing if the element is not
+    /// inside this viewer.
+    /// </summary>
+    /// <param name="element">The visual to scroll into view.</param>
+    /// <param name="style">The desired location of the element after scrolling.</param>
+    public void ScrollIntoView(GraphicalUiElement element, ScrollIntoViewStyle style = ScrollIntoViewStyle.BringIntoView)
     {
-        if (verticalScrollBar == null || innerPanel == null || clipContainer == null)
+        if (innerPanel == null || clipContainer == null || !IsInsideInnerPanel(element))
         {
             return;
         }
 
-        var rowAsIpso = (global::RenderingLibrary.IPositionedSizedObject)row;
-        var rowTop = rowAsIpso.Y;
-        var rowBottom = rowAsIpso.Y + rowAsIpso.Height;
-
-        var viewTop = -innerPanel.Y;
-        var viewBottom = -innerPanel.Y + clipContainer.AbsoluteHeight;
-
-        if (rowTop < viewTop)
+        // Layout is deferred while a viewer is invisible (or inside an invisible parent), so its children
+        // still sit at their unlaid-out positions and scrolling now would land anywhere (#6643). Remember
+        // the request and apply it once shown.
+        if (!Visual.AbsoluteVisible)
         {
-            verticalScrollBar.Value += rowTop - viewTop;
+            _pendingScrollElement = element;
+            _pendingScrollStyle = style;
+            return;
         }
-        else if (rowBottom > viewBottom)
+
+        _pendingScrollElement = null;
+
+        if (style == ScrollIntoViewStyle.BringIntoView)
         {
-            verticalScrollBar.Value += rowBottom - viewBottom;
+            ScrollDescendantIntoView(element);
+            return;
         }
+
+        if (verticalScrollBar == null)
+        {
+            return;
+        }
+
+        switch (style)
+        {
+            case ScrollIntoViewStyle.Top:
+                verticalScrollBar.Value += element.AbsoluteTop - clipContainer.AbsoluteTop;
+                break;
+            case ScrollIntoViewStyle.Center:
+                float elementCenter = element.AbsoluteTop + element.AbsoluteHeight / 2;
+                float viewCenter = clipContainer.AbsoluteTop + clipContainer.AbsoluteHeight / 2;
+                verticalScrollBar.Value += elementCenter - viewCenter;
+                break;
+            case ScrollIntoViewStyle.Bottom:
+                double target = verticalScrollBar.Value + element.AbsoluteBottom - clipContainer.AbsoluteBottom;
+                // Rounding down would cut off the element's bottom, so round up whichever way the view moves.
+                verticalScrollBar.Value = SnapVerticalScrollValue(target, double.NegativeInfinity, roundToNearest: false);
+                break;
+        }
+    }
+
+    private GraphicalUiElement? _pendingScrollElement;
+    private ScrollIntoViewStyle _pendingScrollStyle;
+    private InteractiveGue? _layoutResumedVisual;
+
+    /// <summary>
+    /// Drops a scroll-into-view request queued while this viewer was hidden.
+    /// </summary>
+    private protected void ClearPendingScrollIntoView() => _pendingScrollElement = null;
+
+    /// <summary>
+    /// Performs a scroll-into-view that was requested while this viewer was not visible. Does nothing if
+    /// there is no pending request, the viewer is still not visible, or the element has left the viewer.
+    /// </summary>
+    internal void ApplyPendingScrollIntoView()
+    {
+        GraphicalUiElement? element = _pendingScrollElement;
+        if (element == null || !Visual.AbsoluteVisible)
+        {
+            return;
+        }
+
+        _pendingScrollElement = null;
+        ScrollIntoView(element, _pendingScrollStyle);
+    }
+
+    private void HandleVisualLayoutResumed(object? sender, EventArgs e) => ApplyPendingScrollIntoView();
+
+    // Reparenting under a visible parent lays the viewer out without resuming anything.
+    private void HandleVisualParentChanged(object? sender, GraphicalUiElement.ParentChangedEventArgs e) =>
+        ApplyPendingScrollIntoView();
+
+    private bool IsInsideInnerPanel(GraphicalUiElement element)
+    {
+        GraphicalUiElement? ancestor = element.Parent;
+        while (ancestor != null && ancestor != innerPanel)
+        {
+            ancestor = ancestor.Parent;
+        }
+        return ancestor != null;
     }
 
     /// <summary>
@@ -770,17 +887,7 @@ public class ScrollViewer :
     /// </summary>
     internal void ScrollDescendantIntoView(GraphicalUiElement descendant)
     {
-        if (innerPanel == null || clipContainer == null || !Visual.AbsoluteVisible)
-        {
-            return;
-        }
-
-        GraphicalUiElement? ancestor = descendant.Parent;
-        while (ancestor != null && ancestor != innerPanel)
-        {
-            ancestor = ancestor.Parent;
-        }
-        if (ancestor == null)
+        if (innerPanel == null || clipContainer == null || !Visual.AbsoluteVisible || !IsInsideInnerPanel(descendant))
         {
             return;
         }

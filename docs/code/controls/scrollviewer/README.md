@@ -47,6 +47,32 @@ ScrollViewers can be scrolled by the user using by performing any of the followi
 
 A ScrollViewer scrolls by the smallest amount that shows a child when focus moves to that child by gamepad, keyboard, tab navigation, or by setting `IsFocused` to `true` in code. Clicking a child with the mouse does not scroll.
 
+### Scrolling a Child Into View
+
+`ScrollIntoView` scrolls the ScrollViewer so a child shows, without changing focus. The child can be a Forms control or a visual, and can be nested inside other containers in the ScrollViewer. The optional `ScrollIntoViewStyle` argument picks where the child ends up: `BringIntoView` (the default) scrolls by the smallest amount, while `Top`, `Center` and `Bottom` line the child up with that part of the view. A call made while the ScrollViewer is hidden takes effect when it is shown.
+
+```csharp
+// Initialize
+var scrollViewer = new ScrollViewer();
+scrollViewer.AddToRoot();
+scrollViewer.Height = 200;
+
+var buttons = new System.Collections.Generic.List<Button>();
+for (int i = 0; i < 20; i++)
+{
+    var button = new Button();
+    button.Text = "Button " + i;
+    scrollViewer.AddChild(button);
+    buttons.Add(button);
+}
+
+scrollViewer.ScrollIntoView(buttons[10], ScrollIntoViewStyle.Center);
+```
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ### Mouse Wheel Scroll Speed
 
 The `MouseWheelScrollSpeed` property controls how far the content scrolls per mouse-wheel notch. It applies to both vertical scrolling and shift+wheel horizontal scrolling. Larger values scroll farther per notch; the default is `30`.
