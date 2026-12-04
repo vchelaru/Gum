@@ -26,6 +26,8 @@ public class OffscreenCullRenderTests : BaseTestClass
 
         SystemManagers managers = SystemManagers.Default;
         Renderer renderer = managers.Renderer;
+        // Pins the behavior from before #8673, when the cull margin was a constant 15.
+        renderer.OffscreenCullMarginInPixels = 15;
 
         // Parent clips a 200px-tall band. Six child clip containers are stacked every 100px, so
         // two are inside the band and four are scrolled off below it (the cull targets).

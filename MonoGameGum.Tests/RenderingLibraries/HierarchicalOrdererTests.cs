@@ -288,7 +288,7 @@ public class HierarchicalOrdererTests : BaseTestClass
         HierarchicalOrderer.Instance.BuildDrawList(
             new List<IRenderableIpso> { clipContainer },
             commands,
-            new ClipBoundsSource(GetScissorRectangle, GetCullTestBounds));
+            new ClipBoundsSource(GetScissorRectangle, GetCullTestBounds).WithOffscreenCullMargin(15));
 
         Describe(commands).ShouldBe(new[]
         {
@@ -344,7 +344,7 @@ public class HierarchicalOrdererTests : BaseTestClass
         HierarchicalOrderer.Instance.BuildDrawList(
             new List<IRenderableIpso> { clipContainer },
             commands,
-            new ClipBoundsSource(GetScissorRectangle));
+            new ClipBoundsSource(GetScissorRectangle).WithOffscreenCullMargin(15));
 
         Describe(commands).ShouldBe(new[]
         {

@@ -57,6 +57,7 @@ public readonly struct ClipBoundsSource
         _getCullTestBounds = null;
         _getPlacedScissorRectangle = null;
         _getPlacedCullTestBounds = null;
+        OffscreenCullMarginInPixels = 0;
     }
 
     /// <summary>
@@ -80,6 +81,7 @@ public readonly struct ClipBoundsSource
         _getCullTestBounds = getCullTestBounds ?? getScissorRectangle;
         _getPlacedScissorRectangle = null;
         _getPlacedCullTestBounds = null;
+        OffscreenCullMarginInPixels = 0;
     }
 
     /// <summary>
@@ -98,7 +100,33 @@ public readonly struct ClipBoundsSource
         _getCullTestBounds = null;
         _getPlacedScissorRectangle = getScissorRectangle;
         _getPlacedCullTestBounds = getCullTestBounds ?? getScissorRectangle;
+        OffscreenCullMarginInPixels = 0;
     }
+
+    private ClipBoundsSource(ClipBoundsSource source, int offscreenCullMarginInPixels)
+    {
+        _camera = source._camera;
+        _bakedContainer = source._bakedContainer;
+        _worldToScreen = source._worldToScreen;
+        _getScissorRectangle = source._getScissorRectangle;
+        _getCullTestBounds = source._getCullTestBounds;
+        _getPlacedScissorRectangle = source._getPlacedScissorRectangle;
+        _getPlacedCullTestBounds = source._getPlacedCullTestBounds;
+        OffscreenCullMarginInPixels = offscreenCullMarginInPixels;
+    }
+
+    /// <summary>
+    /// How far, in pixels, any element's drawn subtree may reach past its own box, as the renderer's
+    /// <c>OffscreenCullMarginInPixels</c> promises. The off-screen cull keeps anything within this margin
+    /// of the clip, and a scissor clip container whose visible direct children all sit at least this far
+    /// inside its edges skips its scissor (#8673). 0 unless set with <see cref="WithOffscreenCullMargin"/>.
+    /// </summary>
+    internal int OffscreenCullMarginInPixels { get; }
+
+    /// <summary>
+    /// A copy of this source with <see cref="OffscreenCullMarginInPixels"/> set to <paramref name="marginInPixels"/>.
+    /// </summary>
+    internal ClipBoundsSource WithOffscreenCullMargin(int marginInPixels) => new ClipBoundsSource(this, marginInPixels);
 
     /// <summary>
     /// Whether a clip rectangle can be resolved. When false the walk cannot narrow the active clip
@@ -171,6 +199,17 @@ public readonly struct ClipBoundsSource
 /// </summary>
 public delegate System.Drawing.Rectangle PlacedRectangleMapping(
     IRenderableIpso renderable, float absoluteLeft, float absoluteTop, float absoluteRotation);
+
+/// <summary>
+/// The built-in orderers' <see cref="Layer"/> entry point that takes the whole <see cref="ClipBoundsSource"/>,
+/// so the renderer can pass per-build inputs such as the cull margin (#8673) without widening the public
+/// <see cref="IRenderableOrderer"/>. A custom orderer gets <see cref="IRenderableOrderer.BuildDrawList(Layer, List{DrawCommand}, Camera?)"/>
+/// and a margin of 0.
+/// </summary>
+internal interface ILayerClipBoundsOrderer
+{
+    void BuildDrawList(Layer layer, List<DrawCommand> destination, ClipBoundsSource clipBounds);
+}
 
 /// <summary>
 /// Produces the flat <see cref="DrawCommand"/> sequence for a render pass. Pluggable so that

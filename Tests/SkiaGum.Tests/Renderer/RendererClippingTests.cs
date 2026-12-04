@@ -76,6 +76,43 @@ public class RendererClippingTests
         bitmap.GetPixel(50, 50).ShouldBe(SKColors.Black);
     }
 
+    // #8673: a clip container whose children sit at least the margin inside its edges skips its clip. The
+    // grandchild is placed outside its parent, breaking the margin contract on purpose, so the skip shows as
+    // red outside the clip: at margin 0 the clip is skipped, at 21 the child (20px inside) keeps it.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(21, false)]
+    public void ChildrenInsideMargin_SkipsClip(int margin, bool spillShows)
+    {
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(100, 100));
+        GumService.Default.Initialize(surface.Canvas, 100, 100);
+        surface.Canvas.Clear(SKColors.Black);
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = margin;
+
+        ContainerRuntime clip = new() { X = 20, Y = 20, Width = 60, Height = 60, ClipsChildren = true };
+        ContainerRuntime child = new() { X = 20, Y = 20, Width = 20, Height = 20 };
+        clip.Children.Add(child);
+        // Absolute [15,40]-[25,60]: crosses the clip's left edge at 20.
+        RectangleRuntime spill = new() { X = -25, Y = 0, Width = 10, Height = 20, IsFilled = true, FillColor = SKColors.Red };
+        child.Children.Add(spill);
+        GumService.Default.Root.Children.Add(clip);
+
+        try
+        {
+            GumService.Default.Draw();
+        }
+        finally
+        {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 0;
+            GumService.Default.Root.Children.Remove(clip);
+        }
+
+        using SKImage image = surface.Snapshot();
+        using SKBitmap bitmap = SKBitmap.FromImage(image);
+        (bitmap.GetPixel(17, 50) == SKColors.Red).ShouldBe(spillShows);
+        bitmap.GetPixel(22, 50).ShouldBe(SKColors.Red);
+    }
+
     // A ClipsChildren container clips to its own rectangle as it is drawn, turned with the container
     // and its parents (#6604). Each scene is compared against the same scene without clipping whose
     // overflowing children are cut to the part inside the container's local rectangle by hand.

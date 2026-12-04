@@ -3,6 +3,7 @@ using System.Linq;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
 using Gum.GueDeriving;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
@@ -23,6 +24,8 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
     {
         using MinimalGame game = new();
         game.RunOneFrame();
+        // Pins the counts from before #8673, when the cull margin was a constant 15.
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
         ContainerRuntime screen = BuildScreen();
         global::Gum.GumService.Default.Root.UpdateLayout();
 
@@ -56,6 +59,8 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
     {
         using MinimalGame game = new();
         game.RunOneFrame();
+        // Pins the counts from before #8673, when the cull margin was a constant 15.
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
         ContainerRuntime screen = BuildScreen();
         global::Gum.GumService.Default.Root.UpdateLayout();
 
@@ -79,6 +84,8 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
     {
         using MinimalGame game = new();
         game.RunOneFrame();
+        // Pins the counts from before #8673, when the cull margin was a constant 15.
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
         ContainerRuntime screen = BuildScreen(out ListBox listBox);
         global::Gum.GumService.Default.Root.UpdateLayout();
         IRenderableOrderer previousOrderer = Renderer.SiblingOrdering;
@@ -112,6 +119,97 @@ public class V3FormsScreenDrawCallTests : BaseTestClass
         groupedDrawCalls.ShouldBe(3);
         groupedBegins.ShouldBe(3);
         hardBoundaries.ShouldBe(2);
+    }
+
+    // #8673: with the margin contract at 0, the TextBox's scissor cuts nothing while its text fits, so it
+    // is skipped and the screen draws in one batch. At 15 (the old default) the text sits 4px from the edge,
+    // inside the margin, so the scissor stays.
+    [Fact]
+    public void TenControlScreen_ListBoxBoundsClip_MarginZeroSkipsTextBoxScissor()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        ContainerRuntime screen = BuildScreen(out ListBox listBox);
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = ClipMode.Bounds;
+        global::Gum.GumService.Default.Root.UpdateLayout();
+        int previousMargin = SystemManagers.Default.Renderer.OffscreenCullMarginInPixels;
+
+        SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 15;
+        (int margin15DrawCalls, int margin15Begins) = MeasureSteadyFrame();
+        int zeroMarginDrawCalls;
+        int zeroMarginBegins;
+        try
+        {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 0;
+            (zeroMarginDrawCalls, zeroMarginBegins) = MeasureSteadyFrame();
+        }
+        finally
+        {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = previousMargin;
+            screen.RemoveFromRoot();
+        }
+
+        margin15DrawCalls.ShouldBe(3);
+        margin15Begins.ShouldBe(3);
+        zeroMarginDrawCalls.ShouldBe(1);
+        zeroMarginBegins.ShouldBe(1);
+    }
+
+    // #8673: content that keeps the margin contract draws the same pixels with the scissor skipped.
+    [Fact]
+    public void TenControlScreen_MarginZero_SkippedScissorDrawsSamePixels()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+        ContainerRuntime screen = BuildScreen(out ListBox listBox);
+        ((global::Gum.GueDeriving.ContainerRuntime)listBox.ClipContainer).ClipMode = ClipMode.Bounds;
+        global::Gum.GumService.Default.Root.UpdateLayout();
+        int previousMargin = SystemManagers.Default.Renderer.OffscreenCullMarginInPixels;
+
+        Color[] withScissor;
+        Color[] skipped;
+        int skippedBegins;
+        try
+        {
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = 0;
+            HierarchicalOrderer.SkipUnneededScissor = false;
+            withScissor = RenderPixels(game);
+            HierarchicalOrderer.SkipUnneededScissor = true;
+            skipped = RenderPixels(game);
+            skippedBegins = SystemManagers.Default.Renderer.GetDrawStateSummary().BeginCount;
+        }
+        finally
+        {
+            HierarchicalOrderer.SkipUnneededScissor = true;
+            SystemManagers.Default.Renderer.OffscreenCullMarginInPixels = previousMargin;
+            screen.RemoveFromRoot();
+        }
+
+        skippedBegins.ShouldBe(1);
+        int differing = 0;
+        for (int i = 0; i < withScissor.Length; i++)
+        {
+            if (withScissor[i] != skipped[i])
+            {
+                differing++;
+            }
+        }
+        differing.ShouldBe(0);
+    }
+
+    private static Color[] RenderPixels(MinimalGame game)
+    {
+        GraphicsDevice device = game.Game.GraphicsDevice;
+        int width = device.PresentationParameters.BackBufferWidth;
+        int height = device.PresentationParameters.BackBufferHeight;
+        using RenderTarget2D target = new(device, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+        device.SetRenderTarget(target);
+        device.Clear(new Color(40, 40, 48));
+        SystemManagers.Default.Renderer.Draw(SystemManagers.Default);
+        device.SetRenderTarget(null);
+        Color[] pixels = new Color[width * height];
+        target.GetData(pixels);
+        return pixels;
     }
 
     private static (int DrawCalls, int Begins) MeasureSteadyFrame()

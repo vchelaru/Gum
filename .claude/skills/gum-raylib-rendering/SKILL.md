@@ -22,3 +22,5 @@ Raylib's canned `BlendMode.Alpha` uses the **same** GL factors (`SrcAlpha`/`OneM
 A host application that bakes Gum's draw output into its own render target and later composites that render target elsewhere (e.g. blitting it to the window) must not weight that second pass by the render target's own alpha — make it a straight replace-copy, or flatten the alpha first. [Airpig PR #200](https://github.com/profexorgeek/Airpig/pull/200) works through a concrete instance of this. `gumcli screenshot --backend raylib` did hit it over a transparent background (the PNG kept srcA²); it now draws with `IsDrawingToTransparentTarget` and un-premultiplies, pinned by `RaylibScreenshotAlphaTests`.
 
 **No user-facing docs exist for this yet** — MonoGame has an equivalent gotcha documented (`docs/code/rendering/gumbatch.md`'s "RenderTargets" section, with a corrected `BlendState`); raylib has no counterpart. Tracked in [#4205](https://github.com/vchelaru/Gum/issues/4205).
+
+**Drawn extents vs the layout box** for cull, scissor-skip and overlap decisions: see the `gum-drawn-bounds` skill.

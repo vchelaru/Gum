@@ -125,6 +125,16 @@ public class Renderer : IRenderer
     public Camera Camera => _camera;
 
     /// <summary>
+    /// How far, in pixels, any element's drawn subtree (drop shadows, blur, strokes, glyph overhang,
+    /// children placed outside it) may reach past its own box. The off-screen cull keeps anything within
+    /// this margin of the clip, and a scissor clip container whose visible direct children all sit at least
+    /// this far inside its edges skips its scissor that frame. 0 (the default) means every element draws
+    /// strictly inside its box; a game with drop shadows or strokes that spill past a box raises it to the
+    /// largest spill.
+    /// </summary>
+    public int OffscreenCullMarginInPixels { get; set; }
+
+    /// <summary>
     /// The raylib <see cref="Camera2D"/> currently established via <c>BeginMode2D</c> for the pass in
     /// progress — the main-walk camera during the main walk, or a render-target container's bake
     /// camera while that container's subtree is baking. Exposed so a mid-walk offscreen consumer
@@ -483,7 +493,8 @@ public class Renderer : IRenderer
         // scissor stack / BatchDrawCallCounter / render-target composite calls. BakeRenderTarget
         // uses the same build-then-submit shape via the orderer's subtree entry point, so raylib
         // has a single walk implementation.
-        HierarchicalOrderer.Instance.BuildDrawList(layer, _scratchCommands, _camera);
+        ((ILayerClipBoundsOrderer)HierarchicalOrderer.Instance).BuildDrawList(layer, _scratchCommands,
+            new ClipBoundsSource(_camera, layer).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
         Submit(_scratchCommands, layer, managers);
     }
 
@@ -740,7 +751,7 @@ public class Renderer : IRenderer
             HierarchicalOrderer.Instance.BuildDrawList(
                 children,
                 _bakeCommands,
-                new ClipBoundsSource(_bakeScissorRectangleMapping, _bakeCullTestBoundsMapping));
+                new ClipBoundsSource(_bakeScissorRectangleMapping, _bakeCullTestBoundsMapping).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
             Submit(_bakeCommands, layer, managers);
         }
 

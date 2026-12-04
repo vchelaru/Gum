@@ -111,6 +111,16 @@ namespace RenderingLibrary.Graphics
         }
         public bool ClearsCanvas { get; set; } = true;
 
+        /// <summary>
+        /// How far, in pixels, any element's drawn subtree (drop shadows, blur, strokes, glyph overhang,
+        /// children placed outside it) may reach past its own box. The off-screen cull keeps anything within
+        /// this margin of the clip, and a scissor clip container whose visible direct children all sit at least
+        /// this far inside its edges skips its scissor that frame. 0 (the default) means every element draws
+        /// strictly inside its box; a game with drop shadows or strokes that spill past a box raises it to the
+        /// largest spill.
+        /// </summary>
+        public int OffscreenCullMarginInPixels { get; set; }
+
         // Per-render-target-container offscreen surfaces (#3988), baked in a pre-pass and composited
         // in place during the main walk. Cache keyed by the container's contained renderable; swept
         // once per frame via RenderTargetServiceBase, exactly like the raylib/MonoGame renderers.
@@ -605,7 +615,7 @@ namespace RenderingLibrary.Graphics
             {
                 _clipBoundsSpace = clipSpace;
                 HierarchicalOrderer.Instance.BuildDrawList(roots, commands,
-                    new ClipBoundsSource(_getScissorRectangle, _getCullTestBounds));
+                    new ClipBoundsSource(_getScissorRectangle, _getCullTestBounds).WithOffscreenCullMargin(OffscreenCullMarginInPixels));
                 Submit(commands, managers, clipSpace);
             }
             finally

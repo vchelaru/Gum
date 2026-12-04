@@ -74,3 +74,5 @@ system, dirty tracking, and performance considerations.
 - `IsAllLayoutSuspended` — thread-static global pause (background loading)
 - `GlobalFontScale` — multiplier for AbsoluteMultipliedByFontScale
 - `CanvasWidth` / `CanvasHeight` — root canvas size
+
+**Drawn extents vs the layout box** (shadows, overhang, children outside their parent) for any containment decision: see the `gum-drawn-bounds` skill.

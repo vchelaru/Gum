@@ -23,7 +23,7 @@ namespace RenderingLibrary.Graphics;
 /// transitions between them, but SpriteBatch's own consecutive-same-texture batching still can't
 /// merge non-adjacent same-texture draws — BatchSortKey grouping is what collapses that case.
 /// </remarks>
-public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
+public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBoundsOrderer
 {
     /// <summary>Shared stateless instance.</summary>
     public static readonly BatchKeyGroupedOrderer Instance = new BatchKeyGroupedOrderer();
@@ -493,7 +493,10 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
     private bool _forceNextTransition;
 
     /// <inheritdoc/>
-    public void BuildDrawList(Layer layer, List<DrawCommand> destination, Camera? camera = null)
+    public void BuildDrawList(Layer layer, List<DrawCommand> destination, Camera? camera = null) =>
+        ((ILayerClipBoundsOrderer)this).BuildDrawList(layer, destination, camera != null ? new ClipBoundsSource(camera, layer) : default);
+
+    void ILayerClipBoundsOrderer.BuildDrawList(Layer layer, List<DrawCommand> destination, ClipBoundsSource clipBounds)
     {
         destination.Clear();
         PairTestCount = 0;
@@ -503,9 +506,6 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
         _runningRenderableType = null;
         _forceNextTransition = false;
 
-        ClipBoundsSource clipBounds = camera != null
-            ? new ClipBoundsSource(camera, layer)
-            : default;
 
         ProcessLayerTopLevel(layer, clipBounds, destination);
     }
@@ -629,7 +629,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer
             && CameraScissorExtensions.IsFullyOutside(
                 clipBounds.GetCullTestBounds(renderable),
                 activeClip.Value,
-                CameraScissorExtensions.OffscreenCullMarginInPixels))
+                clipBounds.OffscreenCullMarginInPixels))
         {
             return;
         }
