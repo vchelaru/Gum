@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Gum;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using MonoGameGum.TestsCommon;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using SkiaSharp;
@@ -54,15 +55,16 @@ public class SkiaDrawListPerfProbeTests
             for (int i = 0; i < 200; i++) { GumService.Default.Draw(); }
             const int frames = 600;
             long[] ticks = new long[frames];
+            AllocationMeasurer.Drain();
             long allocated = 0;
             Stopwatch sw = new();
             for (int i = 0; i < frames; i++)
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                long before = AllocationMeasurer.ThreadBytes;
                 sw.Restart();
                 GumService.Default.Draw();
                 sw.Stop();
-                allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+                allocated += AllocationMeasurer.ThreadBytes - before;
                 ticks[i] = sw.ElapsedTicks;
             }
             double Ms(int from, int to)
