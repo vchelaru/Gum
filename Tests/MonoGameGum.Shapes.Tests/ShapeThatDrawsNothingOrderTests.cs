@@ -79,6 +79,26 @@ public class ShapeThatDrawsNothingOrderTests
 
     [Theory]
     [MemberData(nameof(Orderers))]
+    public void BuildDrawList_TransparentFillThatClipsChildren_IsEmitted(string orderer)
+    {
+        Circle fill = TransparentFill();
+        fill.ClipsChildren = true;
+
+        Drawn(orderer, fill).ShouldBe(new IRenderableIpso[] { fill });
+    }
+
+    [Theory]
+    [MemberData(nameof(Orderers))]
+    public void BuildDrawList_TransparentFillAsRenderTarget_IsEmitted(string orderer)
+    {
+        Circle fill = TransparentFill();
+        fill.IsRenderTarget = true;
+
+        Drawn(orderer, fill).ShouldBe(new IRenderableIpso[] { fill });
+    }
+
+    [Theory]
+    [MemberData(nameof(Orderers))]
     public void BuildDrawList_OpaqueFill_IsEmitted(string orderer)
     {
         Circle fill = TransparentFill();

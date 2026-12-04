@@ -108,4 +108,55 @@ public class OrdererCullPerfProbeTests : BaseTestClass
             $"{cfg} commands={commands.Count} median us/build cullOn={Us(ticks[0], 0, n):F3} (h1={Us(ticks[0], 0, n / 2):F3} h2={Us(ticks[0], n / 2, n):F3}) " +
             $"cullOff={Us(ticks[1], 0, n):F3} (h1={Us(ticks[1], 0, n / 2):F3} h2={Us(ticks[1], n / 2, n):F3})\n");
     }
+
+    /// <summary>
+    /// Measures one <see cref="HierarchicalOrderer.DrawsNothing"/> call, averaged over every renderable
+    /// of the probe scene. Same gate as <see cref="SteadyFrame"/>.
+    /// </summary>
+    [Fact]
+    public void DrawsNothingPerCall()
+    {
+        string? outputPath = Environment.GetEnvironmentVariable("GUM_PERF_PROBE_OUT");
+        if (string.IsNullOrEmpty(outputPath))
+        {
+            return;
+        }
+
+        List<IRenderableIpso> all = new();
+        void Collect(IRenderableIpso renderable)
+        {
+            all.Add(renderable);
+            foreach (IRenderableIpso child in renderable.Children) { Collect(child); }
+        }
+        Collect(BuildProbeScene());
+        IRenderableIpso[] items = all.ToArray();
+
+        const int passesPerSample = 500;
+        const int samples = 300;
+        int drawsNothingCount = 0;
+        for (int warm = 0; warm < 5000; warm++)
+        {
+            foreach (IRenderableIpso item in items) { if (HierarchicalOrderer.DrawsNothing(item)) { drawsNothingCount++; } }
+        }
+        List<long> ticks = new();
+        Stopwatch sw = new();
+        for (int s = 0; s < samples; s++)
+        {
+            sw.Restart();
+            for (int p = 0; p < passesPerSample; p++)
+            {
+                foreach (IRenderableIpso item in items) { if (HierarchicalOrderer.DrawsNothing(item)) { drawsNothingCount++; } }
+            }
+            sw.Stop();
+            ticks.Add(sw.ElapsedTicks);
+        }
+        double Ns(int from, int to)
+        {
+            long[] slice = ticks.GetRange(from, to - from).ToArray();
+            Array.Sort(slice);
+            return slice[slice.Length / 2] * 1_000_000_000.0 / Stopwatch.Frequency / passesPerSample / items.Length;
+        }
+        File.AppendAllText(outputPath,
+            $"DrawsNothing renderables={items.Length} ns/call={Ns(0, samples):F2} (h1={Ns(0, samples / 2):F2} h2={Ns(samples / 2, samples):F2}) count={drawsNothingCount}\n");
+    }
 }

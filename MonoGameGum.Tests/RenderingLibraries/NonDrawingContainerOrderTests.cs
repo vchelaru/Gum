@@ -123,6 +123,38 @@ public class NonDrawingContainerOrderTests : BaseTestClass
         commands.ShouldContain(c => ReferenceEquals(c.Target, container));
     }
 
+    private static List<DrawCommand> BuildRenderable(string ordererName, IRenderableIpso root)
+    {
+        IRenderableOrderer orderer = ordererName == "Hierarchical"
+            ? new HierarchicalOrderer()
+            : new BatchKeyGroupedOrderer();
+        List<DrawCommand> commands = new List<DrawCommand>();
+        orderer.BuildDrawList(new List<IRenderableIpso> { root }, commands);
+        return commands;
+    }
+
+    [Theory]
+    [MemberData(nameof(Orderers))]
+    public void BuildDrawList_UnwrappedInvisibleRenderable_IsLeftOut(string orderer)
+    {
+        InvisibleRenderable container = new() { Width = 40, Height = 40 };
+
+        BuildRenderable(orderer, container).ShouldBeEmpty();
+    }
+
+    private class DerivedInvisibleRenderable : InvisibleRenderable
+    {
+    }
+
+    [Theory]
+    [MemberData(nameof(Orderers))]
+    public void BuildDrawList_InvisibleRenderableSubclass_IsEmitted(string orderer)
+    {
+        DerivedInvisibleRenderable container = new() { Width = 40, Height = 40 };
+
+        BuildRenderable(orderer, container).ShouldContain(c => ReferenceEquals(c.Target, container));
+    }
+
     [Theory]
     [MemberData(nameof(Orderers))]
     public void BuildDrawList_OverlappingPlainContainers_KeepTheirChildrenInDepthFirstOrder(string orderer)
