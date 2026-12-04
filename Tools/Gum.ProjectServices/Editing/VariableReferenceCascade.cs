@@ -18,8 +18,14 @@ namespace Gum.ProjectServices.Editing;
 /// <param name="ElementsScanned">How many elements were looked at, so a caller can count its work.</param>
 public record ReferenceCascadeResult(StoredValueChange[] Changes, IReadOnlyCollection<ElementSave> ChangedElements, int ElementsScanned);
 
-/// <summary>One member an edit set: <paramref name="QualifiedName"/> is <c>Instance.Member</c> for an instance's variable.</summary>
-public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, string QualifiedName);
+/// <summary>One member an edit set.</summary>
+/// <param name="Instance">The instance whose variable was set, or null for the element's own variable.</param>
+/// <param name="UnqualifiedMember">The member's name without the instance prefix.</param>
+/// <param name="QualifiedName"><c>Instance.Member</c> for an instance's variable, else the member's name.</param>
+/// <param name="OldReferenceRows">For an edit of a <c>VariableReferences</c> list, its rows before the edit, so the
+/// values that removed rows wrote on an instance inside a component instance can be removed too.</param>
+public record EditedMember(InstanceSave? Instance, string UnqualifiedMember, string QualifiedName,
+    IEnumerable<string>? OldReferenceRows = null);
 
 /// <summary>What <see cref="IVariableReferenceCascade.ReactToEdit"/> did.</summary>
 /// <param name="Cascade">The elements that read the edited element, which the caller saves.</param>
@@ -107,6 +113,17 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         IReadOnlyList<EditedMember> edits, Func<ElementSave, GraphicalUiElement?> liveRootFor, bool isFullCommit = true)
     {
         GraphicalUiElement? liveRoot = liveRootFor(element);
+        HashSet<ElementSave> propagatedInto = new HashSet<ElementSave>();
+        foreach (EditedMember edit in edits)
+        {
+            if (edit.OldReferenceRows != null)
+            {
+                RemoveValuesOfRemovedNestedRows(element, state, edit.Instance, edit.QualifiedName, edit.OldReferenceRows);
+                IEnumerable<string> currentRows = state.GetVariableListSave(edit.QualifiedName)?.ValueAsIList?.OfType<string>()
+                    ?? Enumerable.Empty<string>();
+                propagatedInto.UnionWith(SyncPropagatedValues(element, edit.Instance, edit.OldReferenceRows, currentRows));
+            }
+        }
         ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot, isFullCommit);
         HashSet<string> changedNames = GetChangedNames(state, valuesBefore, edits.Select(item => item.QualifiedName));
         // Only the instances the edit reached derive again; the others keep what they saved (#8753). What the
@@ -115,16 +132,151 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
         ApplyOtherStatesReading(element, state, changedNames, liveRoot, isFullCommit);
         ReferenceCascadeResult cascade = ApplyToElementsReading(element, liveRootFor, isFullCommit);
+        if (propagatedInto.Count > 0)
+        {
+            cascade = cascade with { ChangedElements = cascade.ChangedElements.Concat(propagatedInto).Distinct().ToArray() };
+        }
 
-        // A tunneled variable may need its value carried one level deeper, into the instance's type.
+        // A tunneled variable may need its value carried one level deeper, into the instance's type. A cleared
+        // variable removes the deeper value, which the type's own reference then sets again.
         bool didSetDeepReference = false;
         foreach (EditedMember edit in edits)
         {
+            bool isStored = state.Variables.Any(variable => variable.Name == edit.QualifiedName && variable.Value != null);
             didSetDeepReference |= ApplyToInstanceInternals(element, edit.Instance, state, edit.UnqualifiedMember,
-                state.GetValueRecursive(edit.QualifiedName));
+                isStored ? state.GetValueRecursive(edit.QualifiedName) : null);
         }
 
         return new EditReaction(cascade, behaviorLinesScanned, didSetDeepReference);
+    }
+
+    /// <summary>
+    /// Removes from <paramref name="state"/> the value each row of <paramref name="oldRows"/> wrote when the row is no
+    /// longer in the list <paramref name="listName"/> and its target is on an instance inside a component instance
+    /// (<c>InnerInst.Box.X</c>). Nothing lets a person set such a value by hand, so it would otherwise stay with no
+    /// way to remove it. A value on the element or one of its own instances stays, editable in the Variables tab.
+    /// </summary>
+    public static void RemoveValuesOfRemovedNestedRows(ElementSave element, StateSave state, InstanceSave? owner,
+        string listName, IEnumerable<string> oldRows)
+    {
+        HashSet<string> removed = GetNestedWrittenNames(element, owner, oldRows);
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        IEnumerable<string> currentRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>()
+            ?? Enumerable.Empty<string>();
+        removed.ExceptWith(GetNestedWrittenNames(element, owner, currentRows));
+        state.Variables.RemoveAll(variable => removed.Contains(variable.Name));
+    }
+
+    /// <summary>
+    /// Keeps the values <see cref="ApplyToInstanceInternals"/> carried into containers in step with the rows of
+    /// <paramref name="rowOwner"/> in <paramref name="element"/>. A row like <c>Width = Components/Inner.Width</c> on
+    /// <c>Box</c> makes a container that stores <c>InnerInst.Width</c> also store <c>InnerInst.Box.Width</c>. For a
+    /// removed row that value is removed from every state of every container; for an added row it is written where the
+    /// container stores the variable the row reads. Returns the containers that changed.
+    /// </summary>
+    public static List<ElementSave> SyncPropagatedValues(ElementSave element, InstanceSave? rowOwner,
+        IEnumerable<string> oldRows, IEnumerable<string> currentRows)
+    {
+        List<ElementSave> changed = new List<ElementSave>();
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        if (rowOwner == null || project == null)
+        {
+            return changed;
+        }
+
+        HashSet<(string Left, string Read)> before = GetPropagatingRows(element, oldRows);
+        HashSet<(string Left, string Read)> after = GetPropagatingRows(element, currentRows);
+        List<(string Left, string Read)> removed = before.Except(after).ToList();
+        List<(string Left, string Read)> added = after.Except(before).ToList();
+        if (removed.Count == 0 && added.Count == 0)
+        {
+            return changed;
+        }
+
+        foreach (ElementSave container in project.Components.Cast<ElementSave>().Concat(project.Screens))
+        {
+            bool didChange = false;
+            foreach (InstanceSave instance in container.Instances.Where(item => ObjectFinder.Self.GetElementSave(item) == element))
+            {
+                string prefix = instance.Name + "." + rowOwner.Name + ".";
+                foreach (StateSave state in container.AllStates)
+                {
+                    foreach ((string left, _) in removed)
+                    {
+                        didChange |= state.Variables.RemoveAll(item => item.Name == prefix + left) > 0;
+                    }
+                    foreach ((string left, string read) in added)
+                    {
+                        object? value = state.Variables.FirstOrDefault(item => item.Name == instance.Name + "." + read)?.Value;
+                        if (value != null)
+                        {
+                            state.SetValue(prefix + left, value);
+                            didChange = true;
+                        }
+                    }
+                }
+            }
+            if (didChange)
+            {
+                changed.Add(container);
+            }
+        }
+        return changed;
+    }
+
+    // Rows whose right side is one of the element's own variables, which ApplyToInstanceInternals carries deeper.
+    private static HashSet<(string Left, string Read)> GetPropagatingRows(ElementSave element, IEnumerable<string> rows)
+    {
+        HashSet<(string, string)> result = new HashSet<(string, string)>();
+        string qualifiedPrefix = ObjectFinder.Self.GetQualifiedElementName(element) + ".";
+        foreach (string row in rows)
+        {
+            int equalsIndex = row.IndexOf('=');
+            if (row.TrimStart().StartsWith("//") || equalsIndex < 0)
+            {
+                continue;
+            }
+            string left = row.Substring(0, equalsIndex).Trim();
+            string right = row.Substring(equalsIndex + 1).Trim();
+            if (right.StartsWith(qualifiedPrefix))
+            {
+                right = right.Substring(qualifiedPrefix.Length);
+            }
+            if (left.Length > 0 && System.Text.RegularExpressions.Regex.IsMatch(right, @"^[A-Za-z_][A-Za-z0-9_]*$"))
+            {
+                result.Add((left, right));
+            }
+        }
+        return result;
+    }
+
+    private static HashSet<string> GetNestedWrittenNames(ElementSave element, InstanceSave? owner, IEnumerable<string> rows)
+    {
+        HashSet<string> names = new HashSet<string>();
+        ElementSave? channelOwner = owner != null ? ObjectFinder.Self.GetElementSave(owner) : element;
+        foreach (string row in rows)
+        {
+            foreach (string line in ElementSaveExtensions.ExpandCompositeReferenceLine(row, channelOwner))
+            {
+                int equalsIndex = line.IndexOf('=');
+                if (line.TrimStart().StartsWith("//") || equalsIndex < 0)
+                {
+                    continue;
+                }
+                string left = line.Substring(0, equalsIndex).Trim();
+                string writtenName = owner == null ? left : owner.Name + "." + left;
+                // Instance.Variable is a value on one of the element's own instances; a second dot reaches inside it.
+                if (writtenName.Count(character => character == '.') >= 2)
+                {
+                    names.Add(writtenName);
+                }
+            }
+        }
+        return names;
     }
 
     /// <inheritdoc/>
@@ -288,8 +440,15 @@ public class VariableReferenceCascade : IVariableReferenceCascade
 
                                         var deepQualifiedName = instance.Name + "." + qualifiedNameInInstanceElement;
 
-                                        stateSave.SetValue(deepQualifiedName, newValue);
-                                        didAssignDeepReference = true;
+                                        if (newValue == null)
+                                        {
+                                            didAssignDeepReference |= stateSave.Variables.RemoveAll(item => item.Name == deepQualifiedName) > 0;
+                                        }
+                                        else
+                                        {
+                                            stateSave.SetValue(deepQualifiedName, newValue);
+                                            didAssignDeepReference = true;
+                                        }
                                     }
                                 }
                             }

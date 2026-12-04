@@ -253,6 +253,8 @@ This works the same as any other category-state assignment — the driven state 
 
 These references ship pre-authored on the standard Forms behaviors, so you typically won't write one yourself unless you're customizing a Forms component's default visual or authoring a custom behavior.
 
+A reference can write a value for an instance inside a component instance, such as a Slider's `Slider1.ThumbInstance.X`. The state stores that value so it applies in games that do not evaluate references. You cannot set such a value by hand. Gum removes it when the reference that wrote it goes away.
+
 ### Enum Assignment
 
 Variables whose type is an enumeration — such as `ChildrenLayout`, or unit and alignment types like `XUnits` and `WidthUnits` — can be assigned using the enum value's name as a string. Gum converts the name to the matching enum value:

@@ -111,6 +111,10 @@ This is the load-bearing fact for reasoning about VariableReferences. A few cons
 
 When designing fixes in this area, the question is almost always "did `ApplyVariableReferences` run on the state that owns the reference?" — not "should the lookup do something smarter when it walks past a `VariableReferences` row?"
 
+### Values on an Instance Inside a Component Instance
+
+A state may store a value like `InnerInst.Box.X` or `Slider1.ThumbInstance.X` (store, don't assign): a reference materializes it so a runtime without reference support still applies it. Nothing lets a person write one (`gumcli edit` refuses it in `VariableValueConverter`, the tool has no row for it), a stored one loads and applies without an error, and `check` must not flag it. Because nobody can remove it by hand, each writer removes what it wrote: a deleted row whose target is nested (`VariableReferenceCascade.RemoveValuesOfRemovedNestedRows`, fed by `EditedMember.OldReferenceRows`); deep propagation (`ApplyToInstanceInternals` removes on a cleared source, `SyncPropagatedValues` follows a component's row changes into its containers, also on undo/redo); behavior lines (`RemoveStaleValues` in `VariableReferenceLogic`). An ordinary target keeps its value. Typing normalizes a dotted left side to its last segment (`NormalizeLines`), so nested-target rows come only from files.
+
 ### Hard Values — Runtime Implications
 
 Variable references write **hard values** into the `StateSave`. The `ElementSave` overload bakes them into the save data, which is what the tool and `ApplyAllVariableReferences` use. In a game the rows of a component are also re-evaluated live when an input changes (see **gum-runtime-variable-references**, "Live re-evaluation within a component"); only references into another element stay explicit.

@@ -26,7 +26,8 @@ internal class VariableValueConverter
     /// <summary>
     /// Resolves <paramref name="requestedName"/> on <paramref name="element"/>: one of its own variables, or
     /// <c>Instance.Variable</c> for one of its instances. A path through nested instances
-    /// (<c>Hud.Bar.Visible</c>) is refused: the tool stores no variable on an instance inside another instance.
+    /// (<c>Hud.Bar.Visible</c>) is refused: a state stores such a value only when a variable reference writes it,
+    /// never by hand.
     /// </summary>
     public (string VariableName, InstanceSave? Instance) ResolveVariable(ElementSave element, string requestedName, string verb)
     {
