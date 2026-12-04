@@ -59,6 +59,7 @@ public class ErrorDocsRegistry : IErrorDocsRegistry
             ["GUM0046"] = "gum-tool/project-files#forms-component-with-an-unsupported-base-type-gum0046",
             ["GUM0047"] = "gum-tool/gum-elements/general-properties/variable-references#reference-that-cannot-be-evaluated-gum0047",
             ["GUM0048"] = "gum-tool/project-files#stale-parent-variable-gum0048",
+            ["GUM0049"] = "gum-tool/project-files#component-variable-naming-a-missing-component-gum0049",
         };
     }
 

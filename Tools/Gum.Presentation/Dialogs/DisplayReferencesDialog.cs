@@ -30,6 +30,10 @@ public class DisplayReferencesDialog : DialogViewModel
                     return;
                 }
                 References.AddRange(ObjectFinder.Self.GetElementReferencesToThis(value));
+                if (ObjectFinder.Self.GumProjectSave is { } project)
+                {
+                    References.AddRange(Gum.ProjectServices.ComponentVariableType.GetReferencesTo(project, value));
+                }
             }
         }
     }
