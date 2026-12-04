@@ -90,6 +90,12 @@ public class VariableClearLogic : IVariableClearLogic
             {
                 case CategoryResetSource.DefaultState:
                     message = $"The variable {variable.Name} is part of the category {categoryName} so it cannot be removed. Instead, the value has been set to the value in the default state";
+                    // The default state's entry can hold no value (an exposed variable), which a non-nullable
+                    // variable stores as inheriting.
+                    if (reset.Value == null && VariableSave.IsNonNullableValueType(variable.Type, variable.Value))
+                    {
+                        variable.SetsValue = false;
+                    }
                     variable.Value = reset.Value;
                     break;
                 case CategoryResetSource.ClearedState:

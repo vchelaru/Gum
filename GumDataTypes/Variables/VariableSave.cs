@@ -266,6 +266,48 @@ public class VariableSave
     }
 
     /// <summary>
+    /// Sets <see cref="Value"/> and marks the variable as setting it, except that null on a non-nullable value type
+    /// (see <see cref="IsNonNullableValueType"/>) leaves <see cref="SetsValue"/> false, so the variable inherits.
+    /// </summary>
+    /// <param name="value">The value to assign.</param>
+    /// <param name="typeIfUnset">The type to judge by when <see cref="Type"/> is empty.</param>
+    /// <param name="knownValue">A value the variable defaults to, such as its root standard's, which recognizes an enum type.</param>
+    public void AssignValue(object? value, string? typeIfUnset = null, object? knownValue = null)
+    {
+        string? type = string.IsNullOrEmpty(Type) ? typeIfUnset : Type;
+        bool inherits = value == null &&
+            (IsNonNullableValueType(type, Value) || IsNonNullableValueType(type, knownValue));
+        Value = value;
+        SetsValue = !inherits;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="type"/> names a value type that cannot hold null: a primitive such as float or bool, or
+    /// an enum, recognized when <paramref name="knownValue"/> is a value of that enum. A null written to such a variable
+    /// means "inherit". Returns false for nullable, string, state and unrecognized types.
+    /// </summary>
+    public static bool IsNonNullableValueType(string? type, object? knownValue)
+    {
+        switch (type)
+        {
+            case "float":
+            case "int":
+            case "double":
+            case "decimal":
+            case "long":
+            case "bool":
+            case "char":
+            case "byte":
+            case "short":
+                return true;
+            case null:
+            case "":
+                return false;
+        }
+        return knownValue is Enum && (knownValue.GetType().Name == type || knownValue.GetType().FullName == type);
+    }
+
+    /// <summary>
     /// Returns the name of the variable on the instance. For example "Rectangle.X" would return "X".
     /// If this does not have a SourceObect, then the Name is returned.
     /// </summary>

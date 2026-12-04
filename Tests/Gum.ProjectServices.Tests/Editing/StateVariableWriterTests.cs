@@ -60,4 +60,24 @@ public class StateVariableWriterTests : BaseTestClass
 
         hud.DefaultState.GetVariableSave("Icon.SourceFile")!.Value.ShouldBe("Images/Hero.png");
     }
+
+    [Fact]
+    public void SetVariable_NullOnAnEnumVariable_LeavesItInheriting()
+    {
+        // #7662: the Variables tab's <None> combo entry writes null; on an enum it means "inherit".
+        Project.StandardElements.Single(item => item.Name == "Text").DefaultState.Variables
+            .Add(new VariableSave { Name = "HorizontalAlignment", Type = "HorizontalAlignment", Value = global::RenderingLibrary.Graphics.HorizontalAlignment.Left });
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave label = EditingTestProject.AddInstance(hud, "Label", "Text");
+        hud.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "Label.HorizontalAlignment", Type = "HorizontalAlignment", Value = global::RenderingLibrary.Graphics.HorizontalAlignment.Center, SetsValue = true
+        });
+
+        new StateVariableWriter().SetVariable(hud, hud.DefaultState, "Label.HorizontalAlignment", null, label, fallbackType: null);
+
+        VariableSave written = hud.DefaultState.GetVariableSave("Label.HorizontalAlignment")!;
+        written.Value.ShouldBeNull();
+        written.SetsValue.ShouldBeFalse();
+    }
 }
