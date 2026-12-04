@@ -179,7 +179,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     }
 
     public void DoVariableReferenceReaction(ElementSave parentElement, InstanceSave? leftSideInstance, string unqualifiedMember,
-        StateSave stateSave, string qualifiedName, bool trySave, bool isFullCommit = true)
+        StateSave stateSave, string qualifiedName, bool trySave, bool isFullCommit = true, object? oldValue = null)
     {
         // The currently-rendered wireframe representation of parentElement, if any. Lets a right
         // side like "Root.AbsoluteWidth" resolve against the live, already-laid-out object - null
@@ -225,7 +225,8 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         // apply references on this element first, then apply the values to the other references:
         Dictionary<string, object?> valuesBefore = VariableReferenceCascade.SnapshotValues(stateSave);
 
-        EditedMember edit = new EditedMember(leftSideInstance, unqualifiedMember, qualifiedName);
+        IEnumerable<string>? oldRows = unqualifiedMember == "VariableReferences" ? (oldValue as IEnumerable<object>)?.OfType<string>().ToList() : null;
+        EditedMember edit = new EditedMember(leftSideInstance, unqualifiedMember, qualifiedName, oldRows);
 
         // In a multi-select commit every selected instance would re-apply all references of the state (and
         // cascade into the other elements) for a result that only the last edit settles, so it runs once when
@@ -374,6 +375,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
 
         GraphicalUiElement? liveRoot = _wireframeObjectManager.GetRepresentation(element);
+        SyncPropagatedValuesAfterRestore(element, before);
         foreach (StateSave state in element.AllStates)
         {
             foreach (string removed in RestoredChanges.RemovedWrittenNames(state, RestoredChanges.FindState(before, state, element)))
@@ -421,6 +423,28 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         }
 
         return ApplyReferencesToElement(element, trySave: true);
+    }
+
+    // An undo or redo that changes an instance's rows changes what those rows carried into the containers of the
+    // element, which are not in this element's history.
+    private void SyncPropagatedValuesAfterRestore(ElementSave element, ElementSave before)
+    {
+        foreach (StateSave state in element.AllStates)
+        {
+            StateSave? old = RestoredChanges.FindState(before, state, element);
+            IEnumerable<VariableListSave> lists = state.VariableLists.Concat(old?.VariableLists ?? Enumerable.Empty<VariableListSave>());
+            foreach (string listName in lists.Where(list => list.GetRootName() == "VariableReferences" && list.SourceObject != null)
+                .Select(list => list.Name).Distinct().ToList())
+            {
+                List<string> oldRows = old?.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+                List<string> nowRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+                InstanceSave? owner = element.GetInstance(VariableSave.GetSourceObject(listName) ?? "");
+                foreach (ElementSave container in VariableReferenceCascade.SyncPropagatedValues(element, owner, oldRows, nowRows))
+                {
+                    _fileCommands.TryAutoSaveElement(container);
+                }
+            }
+        }
     }
 
     private static void KeepHeldValue(StateSave state, StateSave? held, StateSave? otherSide, string variableName)

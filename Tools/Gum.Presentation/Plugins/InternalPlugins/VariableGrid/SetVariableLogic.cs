@@ -246,7 +246,7 @@ public class SetVariableLogic : ISetVariableLogic
                         using (ToolLog.Begin("DoVariableReferenceReaction", detail: qualifiedName))
                         {
                             _variableReferenceLogic.DoVariableReferenceReaction(parentElement, instance, unqualifiedMember, currentState, qualifiedName, trySave,
-                                isFullCommit);
+                                isFullCommit, oldValue);
                         }
 
                         using (ToolLog.Begin("PropagateVariablesInCategory", detail: qualifiedName))

@@ -145,6 +145,69 @@ public class EditReferenceCascadeTests : BaseTestClass
         AssertConsistent(projectPath);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"Width = Src.Width\"")]
+    public void SetVariableReferences_RemovingARowWithANestedTarget_RemovesTheValueItWrote(string newLines)
+    {
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Inner" },
+              { "op": "addInstance", "element": "Inner", "name": "Box", "type": "Container" },
+              { "op": "addScreen", "name": "Main" },
+              { "op": "addInstance", "element": "Main", "name": "InnerInst", "type": "Inner" },
+              { "op": "addInstance", "element": "Main", "name": "Src", "type": "Container" },
+              { "op": "setVariable", "element": "Main", "name": "Src.Width", "value": 30 }
+            ] }
+            """);
+        // A row with a nested target and the value it stored, as a project file can hold them.
+        GumProjectSave project = Load(projectPath);
+        StateSave main = project.Screens.Single().DefaultState!;
+        main.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "InnerInst.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Box.Width = Src.Width" },
+        });
+        main.Variables.Add(new VariableSave { Name = "InnerInst.Box.Width", Type = "float", Value = 30f, SetsValue = true });
+        project.Save(projectPath, saveElements: true);
+        CliTestHelper.Run("check", projectPath).ExitCode.ShouldBe(0, "a stored nested value is not an error");
+
+        Edit(projectPath, $$"""
+            { "version": 1, "operations": [
+              { "op": "setVariableReferences", "element": "Main", "instance": "InnerInst", "lines": [ {{newLines}} ] }
+            ] }
+            """);
+
+        Load(projectPath).Screens.Single().DefaultState!.GetVariableSave("InnerInst.Box.Width").ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("""{ "op": "clearVariable", "element": "Main", "name": "InnerInst.Width" }""")]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Inner", "instance": "Box", "lines": [ ] }""")]
+    [InlineData("""{ "op": "setVariableReferences", "element": "Inner", "instance": "Box", "lines": [ "Width = 10" ] }""")]
+    public void RemovingWhatCarriedAValueIntoAnInstance_RemovesTheCarriedValue(string removingOperation)
+    {
+        // Box.Width follows Inner.Width, so setting InnerInst.Width on Main also stores InnerInst.Box.Width there.
+        string projectPath = CreateEmptyProject();
+        Edit(projectPath, """
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Inner" },
+              { "op": "addInstance", "element": "Inner", "name": "Box", "type": "Container" },
+              { "op": "setVariableReferences", "element": "Inner", "instance": "Box", "lines": [ "Width = Components/Inner.Width" ] },
+              { "op": "addScreen", "name": "Main" },
+              { "op": "addInstance", "element": "Main", "name": "InnerInst", "type": "Inner" },
+              { "op": "setVariable", "element": "Main", "name": "InnerInst.Width", "value": 77 }
+            ] }
+            """);
+        Load(projectPath).Screens.Single().DefaultState!.GetValue("InnerInst.Box.Width").ShouldBe(77f);
+
+        Edit(projectPath, $$"""{ "version": 1, "operations": [ {{removingOperation}} ] }""");
+
+        Load(projectPath).Screens.Single().DefaultState!.GetVariableSave("InnerInst.Box.Width").ShouldBeNull();
+    }
+
     private const string PanelWithStateReader = """
         { "version": 1, "operations": [
           { "op": "addComponent", "name": "Panel", "baseType": "Container" },

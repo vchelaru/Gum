@@ -13,8 +13,11 @@ public interface IVariableReferenceLogic
 {
     AssignmentExpressionSyntax? GetAssignmentSyntax(string item);
 
+    /// <param name="oldValue">The edited member's value before the edit. For a <c>VariableReferences</c> list, its rows
+    /// before the edit: a removed row whose target is on an instance inside a component instance also has the value it
+    /// wrote removed.</param>
     void DoVariableReferenceReaction(ElementSave parentElement, InstanceSave? leftSideInstance, string unqualifiedMember,
-        StateSave stateSave, string qualifiedName, bool trySave, bool isFullCommit = true);
+        StateSave stateSave, string qualifiedName, bool trySave, bool isFullCommit = true, object? oldValue = null);
 
     /// <summary>
     /// Re-evaluates every variable reference in other elements that reads <paramref name="element"/>,

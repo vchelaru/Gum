@@ -874,9 +874,12 @@ public partial class ProjectEditService : IProjectEditService
             throw new EditException($"line \"{badLine}\": {failure.Response.Message}");
         }
 
+        List<string> oldRows = state.GetVariableListSave(listName)?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
         state.VariableLists.RemoveAll(item => item.Name == listName);
         if (lines.Count == 0)
         {
+            VariableReferenceCascade.RemoveValuesOfRemovedNestedRows(element, state, instance, listName, oldRows);
+            VariableReferenceCascade.SyncPropagatedValues(element, instance, oldRows, Array.Empty<string>());
             return;
         }
         state.VariableLists.Add(new VariableListSave<string>
@@ -889,7 +892,8 @@ public partial class ProjectEditService : IProjectEditService
         // The same reaction the tool runs after a typed edit, without the canvas: this state, its behaviors'
         // tool-only lines, the element's other states, the elements that read this one, and references inside
         // the instance's type.
-        ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), instance, listName, "VariableReferences");
+        EditedMember edit = new EditedMember(instance, "VariableReferences", listName, oldRows);
+        _referenceCascade.ReactToEdit(element, state, VariableReferenceCascade.SnapshotValues(state), new[] { edit }, _ => null);
     }
 
     private void SetProjectProperty(GumProjectSave project, JsonElement operation) =>
