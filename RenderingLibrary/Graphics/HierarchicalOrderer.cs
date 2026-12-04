@@ -147,6 +147,20 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
         AppendRenderables(roots, clipBounds, null, false, null, 0, 0, 0, destination);
     }
 
+    /// <summary>
+    /// Whether <paramref name="renderable"/>'s absolute placement is its own plus <paramref name="walkParent"/>'s:
+    /// its Parent is the walk parent, or the renderable the walk parent (a GraphicalUiElement) contains, as for a
+    /// shape runtime's slot renderables. A contained renderable's Parent is its element's Parent and its X, Y and
+    /// rotation are the element's, so the two have the same absolute placement.
+    /// </summary>
+    private static bool IsPlacedUnder(IRenderableIpso renderable, IRenderableIpso walkParent)
+    {
+        IRenderableIpso? parent = renderable.Parent;
+        return parent == walkParent
+            || (parent != null && walkParent is IHasRenderableComponent element && parent == element.RenderableComponent);
+    }
+
+
     private static void AppendRenderables(
         IList<IRenderableIpso> renderables,
         ClipBoundsSource clipBounds,
@@ -178,7 +192,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer
             float rotation = 0;
             if (tracksPosition)
             {
-                if (positionedParent != null && renderable.Parent == positionedParent)
+                if (positionedParent != null && IsPlacedUnder(renderable, positionedParent))
                 {
                     left = renderable.X + parentLeft;
                     top = renderable.Y + parentTop;
