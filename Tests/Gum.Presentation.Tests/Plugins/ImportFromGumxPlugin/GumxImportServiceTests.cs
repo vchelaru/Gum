@@ -492,6 +492,33 @@ public class GumxImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_BringsTheAnimationsOfEveryFileTheSourceElementLists()
+    {
+        string componentName = "AnimatedButton";
+        WriteSourceComponent(componentName);
+        Directory.CreateDirectory(Path.Combine(_sourceDir, "Anim"));
+        ElementAnimationsSave first = new();
+        first.Animations.Add(new AnimationSave { Name = "Blink" });
+        first.Save(Path.Combine(_sourceDir, "Anim", "First.ganx"));
+        ElementAnimationsSave second = new();
+        second.Animations.Add(new AnimationSave { Name = "Spin" });
+        second.Save(Path.Combine(_sourceDir, "Anim", "Second.ganx"));
+
+        ComponentSave component = ComponentNoAssets(componentName);
+        component.AnimationFiles.Add("Anim/First.ganx");
+        component.AnimationFiles.Add("Anim/Second.ganx");
+        GumProjectSave source = SourceProject();
+        source.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        _gumProject.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        source.Components.Add(component);
+
+        await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
+
+        string destGanxPath = Path.Combine(_projectDir, "Components", $"{componentName}Animations.ganx");
+        ElementAnimationsSave.Load(destGanxPath).Animations.Select(item => item.Name).ShouldBe(new[] { "Blink", "Spin" });
+    }
+
+    [Fact]
     public async Task ImportAsync_PointsTheImportedElementsAnimationFilesAtTheDestinationSidecar()
     {
         string componentName = "AnimatedButton";

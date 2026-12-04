@@ -244,15 +244,15 @@ public class GumProjectSave
     public bool UsesPathHashedFontCacheNames => Version >= (int)GumxVersions.FontCachePathHash;
 
     /// <summary>
-    /// Whether Text recognizes the built-in BBCode effect tags such as <c>[Wave]</c> (#8310). Projects below
-    /// <see cref="GumxVersions.BbCodeTextEffects"/> keep drawing those tags as literal text.
-    /// </summary>
-    /// <summary>
     /// Whether elements reference their animation files through <see cref="ElementSave.AnimationFiles"/> (#7981).
     /// Projects below <see cref="GumxVersions.ExplicitAnimationFileReferences"/> find them by naming convention.
     /// </summary>
     public bool UsesExplicitAnimationFileReferences => Version >= (int)GumxVersions.ExplicitAnimationFileReferences;
 
+    /// <summary>
+    /// Whether Text recognizes the built-in BBCode effect tags such as <c>[Wave]</c> (#8310). Projects below
+    /// <see cref="GumxVersions.BbCodeTextEffects"/> keep drawing those tags as literal text.
+    /// </summary>
     internal bool SupportsBbCodeTextEffects => Version >= (int)GumxVersions.BbCodeTextEffects;
 
     public const string ScreenExtension = "gusx";

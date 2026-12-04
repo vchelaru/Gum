@@ -73,6 +73,15 @@ public class ElementAnimationFilesTests : BaseTestClass
     }
 
     [Fact]
+    public void AnimationFiles_IsLeftOutOfJson_WhenEmpty()
+    {
+        string json = GumJsonFileSerializer.SerializeElement(new ComponentSave { Name = "Popup" });
+
+        json.ShouldNotContain("AnimationFiles");
+        GumJsonFileSerializer.DeserializeElement<ComponentSave>(json).AnimationFiles.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void AnimationFiles_RoundTripsThroughJson()
     {
         ComponentSave popup = new ComponentSave { Name = "Popup" };

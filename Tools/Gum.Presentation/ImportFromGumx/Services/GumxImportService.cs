@@ -760,23 +760,33 @@ public class GumxImportService : IGumxImportService
     }
 
     /// <summary>
-    /// Loads the first animation file the source element lists in <see cref="ElementSave.AnimationFiles"/> (#7981), or
-    /// null when it lists none. A listed file the source does not have is an error, reported as a skipped item.
+    /// Loads every animation file the source element lists in <see cref="ElementSave.AnimationFiles"/> (#7981), merged
+    /// in list order into the one sidecar the destination writes, or null when it lists none. A listed file the source
+    /// does not have is an error, reported as a skipped item.
     /// </summary>
     private async Task<ElementAnimationsSave?> FetchListedSourceAnimationsAsync(ElementSave element, string sourceBase)
     {
-        if (element.AnimationFiles.FirstOrDefault() is not { } listed)
+        ElementAnimationsSave? merged = null;
+        foreach (string listed in element.AnimationFiles)
         {
-            return null;
-        }
-        string relativeSourcePath = listed.Replace('\\', '/');
-        string? refusal = SourceProjectContainment.GetRefusal(sourceBase, relativeSourcePath);
-        if (refusal != null) throw new IOException($"{relativeSourcePath} {refusal}");
+            string relativeSourcePath = listed.Replace('\\', '/');
+            string? refusal = SourceProjectContainment.GetRefusal(sourceBase, relativeSourcePath);
+            if (refusal != null) throw new IOException($"{relativeSourcePath} {refusal}");
 
-        byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
-            ?? throw new IOException($"{relativeSourcePath} was not found");
-        return DeserializeAnimations(bytes, relativeSourcePath.EndsWith("." + ElementAnimationsSave.JsonFileExtension,
-            StringComparison.OrdinalIgnoreCase));
+            byte[] bytes = await _sourceService.FetchBinaryAsync(relativeSourcePath, sourceBase)
+                ?? throw new IOException($"{relativeSourcePath} was not found");
+            ElementAnimationsSave animations = DeserializeAnimations(bytes, relativeSourcePath.EndsWith(
+                "." + ElementAnimationsSave.JsonFileExtension, StringComparison.OrdinalIgnoreCase));
+            if (merged == null)
+            {
+                merged = animations;
+            }
+            else
+            {
+                merged.Animations.AddRange(animations.Animations);
+            }
+        }
+        return merged;
     }
 
     private static ElementAnimationsSave DeserializeAnimations(byte[] bytes, bool isJson) =>
@@ -805,10 +815,7 @@ public class GumxImportService : IGumxImportService
                 continue;
             }
 
-            string content = System.Text.Encoding.UTF8.GetString(bytes).TrimStart('﻿');
-            return isSourceJson
-                ? GumAnimationJsonFileSerializer.DeserializeElementAnimations(content)
-                : FileManager.XmlDeserializeFromStream<ElementAnimationsSave>(new MemoryStream(bytes));
+            return DeserializeAnimations(bytes, isSourceJson);
         }
         return null;
     }
