@@ -198,9 +198,28 @@ public static class PackCommand
         LooseFileGumFileProvider provider = new LooseFileGumFileProvider(projectDirectory);
         List<(string path, byte[] content)> entries = new List<(string, byte[])>();
         long uncompressedBytes = 0;
+        HashSet<string> notBundled = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string> bundleKeys = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (string relativePath in walkResult.AllIncludedFiles)
+        foreach (string walkedPath in walkResult.AllIncludedFiles)
         {
+            // GumBundleLoader's hook serves only paths under the project folder, so a file outside it
+            // stays on disk, where the runtime's disk fallback loads it.
+            string? relativePath = ToBundleKey(projectDirectory, walkedPath);
+            if (relativePath == null)
+            {
+                notBundled.Add(walkedPath);
+                string referencedFrom = walkResult.ReferencedFrom.TryGetValue(walkedPath, out string? owner)
+                    ? $" (referenced from: {owner})"
+                    : "";
+                Console.Error.WriteLine($"warning: not bundled, outside the project folder: {walkedPath}{referencedFrom}");
+                continue;
+            }
+            if (!bundleKeys.Add(relativePath))
+            {
+                continue;
+            }
+
             byte[] bytes;
             try
             {
@@ -253,9 +272,9 @@ public static class PackCommand
             Console.WriteLine($"Kept {total - trimmedCount} of {total} Screens and Components; trimmed {trimmedCount}{trimmedList}");
         }
         Console.WriteLine($"Packed {entries.Count} files into {resolvedOutputPath}");
-        Console.WriteLine($"  Core:          {walkResult.CoreFiles.Count}");
-        Console.WriteLine($"  FontCache:     {walkResult.FontCacheFiles.Count}");
-        Console.WriteLine($"  External:      {walkResult.ExternalFiles.Count}");
+        Console.WriteLine($"  Core:          {walkResult.CoreFiles.Count(path => !notBundled.Contains(path))}");
+        Console.WriteLine($"  FontCache:     {walkResult.FontCacheFiles.Count(path => !notBundled.Contains(path))}");
+        Console.WriteLine($"  External:      {walkResult.ExternalFiles.Count(path => !notBundled.Contains(path))}");
         Console.WriteLine($"Uncompressed:    {uncompressedBytes} bytes");
         Console.WriteLine($"Compressed:      {compressedBytes} bytes");
         Console.WriteLine($"Ratio:           {ratio:F1}%");
@@ -303,6 +322,21 @@ public static class PackCommand
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// The bundle entry key for a walked path: forward slashes with "." and ".." collapsed, the way the
+    /// runtime's hook sees the path. Null when the path leaves the project folder (or is rooted outside it).
+    /// </summary>
+    private static string? ToBundleKey(string projectDirectory, string walkedPath)
+    {
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectDirectory));
+        string full = Path.GetFullPath(Path.Combine(root, walkedPath.Replace('/', Path.DirectorySeparatorChar)));
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        return full.Substring(root.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
     }
 
     private static bool IsPng(string relativePath) =>

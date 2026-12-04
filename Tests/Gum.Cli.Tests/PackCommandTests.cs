@@ -77,6 +77,47 @@ public class PackCommandTests : BaseTestClass
         File.Exists(outputPath).ShouldBeFalse();
     }
 
+    // #8870: the bundle's hook serves only paths under the project folder, so a file outside it is
+    // left for the game to load from disk instead of being reported missing.
+    [Fact]
+    public void Pack_leaves_out_an_existing_file_outside_the_project_folder_and_names_it()
+    {
+        string projectPath = CreateCleanProject("OutsideFile");
+        string projectDir = Path.GetDirectoryName(projectPath)!;
+        WriteSpriteHolderComponent(projectDir, sourceFileRelative: "../Outside/dot.png");
+        AppendComponentReference(projectPath, "SpriteHolder");
+        Directory.CreateDirectory(Path.Combine(TempDirectory, "Outside"));
+        File.WriteAllBytes(Path.Combine(TempDirectory, "Outside", "dot.png"), Convert.FromBase64String(AlphaRampPngBase64));
+        string outputPath = Path.Combine(projectDir, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardError.ShouldNotContain("missing:");
+        result.StandardError.ShouldContain("not bundled, outside the project folder: ../Outside/dot.png");
+        Dictionary<string, byte[]> entries = ReadBundleEntries(outputPath);
+        entries.Keys.ShouldContain("Components/SpriteHolder.gucx");
+        entries.Keys.ShouldNotContain(key => key.Contains(".."));
+    }
+
+    // The runtime's bundle hook collapses ".." before it looks up an entry, so the entry must use the collapsed path.
+    [Fact]
+    public void Pack_stores_a_path_with_dot_dot_inside_the_project_folder_under_its_collapsed_path()
+    {
+        string projectPath = CreateCleanProject("DotDotInside");
+        string projectDir = Path.GetDirectoryName(projectPath)!;
+        WriteSpriteHolderComponent(projectDir, sourceFileRelative: "Components/../Textures/bg.png");
+        AppendComponentReference(projectPath, "SpriteHolder");
+        Directory.CreateDirectory(Path.Combine(projectDir, "Textures"));
+        File.WriteAllBytes(Path.Combine(projectDir, "Textures", "bg.png"), Convert.FromBase64String(AlphaRampPngBase64));
+        string outputPath = Path.Combine(projectDir, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        ReadBundleEntries(outputPath).Keys.ShouldContain("Textures/bg.png");
+    }
+
     [Fact]
     public void Pack_exits_with_2_when_include_is_empty()
     {

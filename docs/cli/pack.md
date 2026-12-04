@@ -80,6 +80,16 @@ Compressed:      541210 bytes
 Ratio:           27.0%
 ```
 
+### Files Outside the Project Folder
+
+A bundle holds only files inside the project folder. Pack leaves out a referenced file outside it, such as a sprite whose `SourceFile` is `../Art/dot.png`, and names it:
+
+```
+warning: not bundled, outside the project folder: ../Art/dot.png (referenced from: MainScreen.Dot)
+```
+
+Your game loads that file from disk, so ship it next to the game the same way it sits next to the project. To put it in the bundle, move it into the project folder.
+
 ## Leaving Out Unused Elements
 
 By default, `pack` bundles every element in the project. A project built from the Forms template carries dozens of components that a game may never show, and loading them all costs startup time. `--shake` leaves those elements out:
