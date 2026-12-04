@@ -692,6 +692,34 @@ public class ProjectManagerTests : BaseTestClass
     }
 
     [Fact]
+    public async Task LoadProjectAsync_ByFilePath_ListsAnAnimationFileTheElementDoesNotList_AndNamesItInTheOutput()
+    {
+        // #7981: a project whose Version was raised to 11 by hand still has elements that find their sidecar by name.
+        string gumxPath = SaveMinimalProjectToTempFile(out string tempDirectory);
+        GumProjectSave project = GumProjectSave.Load(gumxPath, out _)!;
+        project.Components.Add(new ComponentSave { Name = "Popup", BaseType = "Container" });
+        project.ComponentReferences.Add(new ElementReference { Name = "Popup", ElementType = ElementType.Component });
+        project.Save(gumxPath, saveElements: true);
+        File.WriteAllText(Path.Combine(tempDirectory, "Components", "PopupAnimations.ganx"), "<ElementAnimationsSave />");
+        _projectManager.RunOffCallingThread = work => Task.FromResult(work());
+
+        try
+        {
+            await _projectManager.LoadProjectAsync(gumxPath);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+
+        _projectManager.GumProjectSave.ShouldNotBeNull().Components.Single().AnimationFiles
+            .ShouldBe(new[] { "Components/PopupAnimations.ganx" });
+        _guiCommands.Verify(
+            g => g.PrintOutput(It.Is<string>(m => m.Contains("ListAnimationFiles"))),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task LoadProjectAsync_ByFilePath_AfterALoadWhoseDeserializeFinishedBeforeItWasAwaited_LoadsAgain()
     {
         // A busy machine can finish the background deserialize before the load awaits it; the load

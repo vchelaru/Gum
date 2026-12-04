@@ -7,6 +7,7 @@ using Gum.Extensions;
 using Gum.Logic;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Gum.Messages;
 using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
@@ -462,6 +463,10 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
                         {
                             modifications.Add("Initialize");
                         }
+                    }
+                    if (ElementAnimationFiles.ListExistingSidecars(_gumProjectSave).Count > 0)
+                    {
+                        modifications.Add("ListAnimationFiles");
                     }
                     _standardElementsManagerGumTool.FixCustomTypeConverters(_gumProjectSave);
                     RecreateMissingStandardElements(_gumProjectSave);

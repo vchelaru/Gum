@@ -73,6 +73,40 @@ public class ElementAnimationFilesTests : BaseTestClass
     }
 
     [Fact]
+    public void ListExistingSidecars_ListsASidecarOnDisk_ThatTheElementDoesNotList()
+    {
+        ComponentSave popup = EditingTestProject.AddComponent(Project, "Menus/Popup");
+        ComponentSave plain = EditingTestProject.AddComponent(Project, "Plain");
+        WriteSidecar("Components/Menus/PopupAnimations.ganx");
+
+        IReadOnlyList<ElementSave> changed = ElementAnimationFiles.ListExistingSidecars(Project);
+
+        changed.ShouldBe(new ElementSave[] { popup });
+        popup.AnimationFiles.ShouldBe(new[] { "Components/Menus/PopupAnimations.ganx" });
+        plain.AnimationFiles.ShouldBeEmpty();
+        ElementAnimationFiles.ListExistingSidecars(Project).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void ListExistingSidecars_DoesNothing_ForProjectBelowExplicitReferenceVersion()
+    {
+        Project.Version = (int)GumProjectSave.GumxVersions.PolygonFillExpansion;
+        ComponentSave popup = EditingTestProject.AddComponent(Project, "Popup");
+        WriteSidecar("Components/PopupAnimations.ganx");
+
+        ElementAnimationFiles.ListExistingSidecars(Project).ShouldBeEmpty();
+
+        popup.AnimationFiles.ShouldBeEmpty();
+    }
+
+    private void WriteSidecar(string relativePath)
+    {
+        string path = Path.Combine(_directory, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "<ElementAnimationsSave />");
+    }
+
+    [Fact]
     public void AnimationFiles_IsLeftOutOfJson_WhenEmpty()
     {
         string json = GumJsonFileSerializer.SerializeElement(new ComponentSave { Name = "Popup" });

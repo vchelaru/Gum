@@ -6,6 +6,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 
 namespace Gum.ProjectServices;
 
@@ -59,6 +60,7 @@ public class ProjectLoader : IProjectLoader
                 // Same tolerance as the tool's load, so check accepts a project the tool opens: an instance of
                 // a standard type with no registered default state (e.g. one a tool plugin adds) is kept as-is.
                 project.Initialize(tolerateMissingDefaultStates: true);
+                ElementAnimationFiles.ListExistingSidecars(project);
                 PromoteEnumValues(project);
                 StripRemovedVariables(project);
 
