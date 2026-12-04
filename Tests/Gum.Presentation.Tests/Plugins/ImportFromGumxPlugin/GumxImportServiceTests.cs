@@ -492,6 +492,31 @@ public class GumxImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_PointsTheImportedElementsAnimationFilesAtTheDestinationSidecar()
+    {
+        string componentName = "AnimatedButton";
+        WriteSourceComponent(componentName);
+        ElementAnimationsSave animations = new();
+        animations.Animations.Add(new AnimationSave { Name = "Blink" });
+        Directory.CreateDirectory(Path.Combine(_sourceDir, "Anim"));
+        animations.Save(Path.Combine(_sourceDir, "Anim", "Custom.ganx"));
+
+        ComponentSave component = ComponentNoAssets(componentName);
+        component.AnimationFiles.Add("Anim/Custom.ganx");
+        GumProjectSave source = SourceProject();
+        source.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        _gumProject.Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences;
+        source.Components.Add(component);
+
+        await _sut.ImportAsync(SelectionsForComponent(component), source, _sourceDir, destinationSubfolder: "");
+
+        ComponentSave written = FileManager.XmlDeserialize<ComponentSave>(
+            Path.Combine(_projectDir, "Components", $"{componentName}.gucx"));
+        written.AnimationFiles.ShouldBe(new[] { $"Components/{componentName}Animations.ganx" });
+        component.AnimationFiles.ShouldBe(new[] { "Anim/Custom.ganx" });
+    }
+
+    [Fact]
     public async Task ImportAsync_ConvertsJsonAnimationSidecarToXml_WhenDestinationProjectIsXmlFormat()
     {
         // Issue #4182 made the .ganj sidecar importable at all; issue #4595 made it land in the

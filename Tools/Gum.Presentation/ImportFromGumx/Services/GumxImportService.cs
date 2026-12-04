@@ -11,6 +11,7 @@ using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
 using Gum.Plugins.ImportPlugin.Services;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.ToolStates;
 using ImportFromGumxPlugin.ViewModels;
 using System;
@@ -30,6 +31,9 @@ namespace ImportFromGumxPlugin.Services;
 public class GumxImportService : IGumxImportService
 {
     private readonly IImportLogic _importLogic;
+    // The components and screens this import writes, keyed by "Subfolder/DestName", so the animation step can point
+    // their AnimationFiles at the destination sidecar (#7981).
+    private readonly Dictionary<string, ElementSave> _importedClones = new(StringComparer.OrdinalIgnoreCase);
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
     private readonly IGumxSourceService _sourceService;
@@ -126,6 +130,7 @@ public class GumxImportService : IGumxImportService
         bool replaceStandardAnimations = true)
     {
         var result = new ImportResult();
+        _importedClones.Clear();
         if (_projectState.GumProjectSave is { } destination)
         {
             result.VersionRejection = _versionGate.GetRejection(
@@ -721,7 +726,34 @@ public class GumxImportService : IGumxImportService
             Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
             animations.Save(destPath);
             result.WrittenFiles.Add(destPath);
+            ListDestinationSidecar(elementSubfolder, destName, projectDir);
         }
+    }
+
+    // The source's paths mean nothing in the destination, so the clone starts with none; the animation step lists the
+    // destination sidecar once it is written.
+    private void TrackClone(ElementSave clone)
+    {
+        clone.AnimationFiles.Clear();
+        _importedClones[clone.Subfolder + "/" + clone.Name] = clone;
+    }
+
+    // Lists the sidecar just written on the imported element and writes the element again, since it was saved before
+    // the animation step.
+    private void ListDestinationSidecar(string elementSubfolder, string destName, string projectDir)
+    {
+        if (_projectState.GumProjectSave is not { } destination ||
+            !_importedClones.TryGetValue(elementSubfolder + "/" + destName, out ElementSave? clone) ||
+            !ElementAnimationFiles.UpdateReference(clone, destination, hasAnimations: true))
+        {
+            return;
+        }
+        string extension = clone is ScreenSave
+            ? ScreenExtension(IsDestinationJsonFormat)
+            : ComponentExtension(IsDestinationJsonFormat);
+        string elementPath = Path.Combine(projectDir, elementSubfolder, destName + "." + extension);
+        MuteFileWatcher(elementPath);
+        clone.Save(elementPath, UseCompact);
     }
 
     /// <summary>
@@ -1025,6 +1057,7 @@ public class GumxImportService : IGumxImportService
         if (isConflict && conflictResolution == ConflictResolution.Skip) { return true; }
 
         ComponentSave clone = BuildImportClone(sourceComponent, destName, nameMap, qualifiedNameMap, externalPlan);
+        TrackClone(clone);
 
         if (isConflict && conflictResolution == ConflictResolution.Overwrite)
         {
@@ -1323,6 +1356,7 @@ public class GumxImportService : IGumxImportService
         if (isConflict && conflictResolution == ConflictResolution.Skip) { return true; }
 
         ScreenSave clone = BuildImportClone(sourceScreen, destName, nameMap, qualifiedNameMap, externalPlan);
+        TrackClone(clone);
 
         if (isConflict && conflictResolution == ConflictResolution.Overwrite)
         {
