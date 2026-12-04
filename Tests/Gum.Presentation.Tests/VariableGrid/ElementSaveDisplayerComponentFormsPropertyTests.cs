@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -80,13 +81,20 @@ public class ElementSaveDisplayerComponentFormsPropertyTests : BaseTestClass
     [Fact]
     public void GetTypeConverter_ComponentTypedVariable_ListsEmptyThenEveryComponent()
     {
+        // Without the Component branch the type falls through to ITypeManager, which cannot resolve "Component".
+        var typeManager = new Gum.Reflection.TypeManager();
+        typeManager.Initialize();
+        Gum.Services.Locator.Register(new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddSingleton<Gum.Reflection.ITypeManager>(typeManager).BuildServiceProvider());
         var itemRow = new ComponentSave { Name = "Controls/ItemRow", BaseType = "Container" };
         _project.Components.Add(itemRow);
         var screen = new ScreenSave { Name = "MainScreen" };
         var variable = new VariableSave { Name = "ListBoxInstance.FrameworkElementTemplate", Type = "Component", Value = "Controls/ItemRow" };
 
-        var converter = variable.GetTypeConverter(screen);
+        var converter = Should.NotThrow(() => variable.GetTypeConverter(screen));
 
-        converter.GetStandardValues(null)!.Cast<object>().ShouldBe(new object[] { "", "Controls/ItemRow" });
+        var values = converter.GetStandardValues(null);
+        values.ShouldNotBeNull("a Component variable lists the project's components");
+        values.Cast<object>().ShouldBe(new object[] { "", "Controls/ItemRow" });
     }
 }

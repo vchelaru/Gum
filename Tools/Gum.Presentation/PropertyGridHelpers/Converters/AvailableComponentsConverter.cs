@@ -8,7 +8,7 @@ namespace Gum.PropertyGridHelpers.Converters;
 
 /// <summary>
 /// Lists an empty entry followed by every component in the project, for a variable whose type is
-/// <see cref="Gum.DataTypes.Variables.ComponentVariableType.Name"/> (#8477).
+/// <see cref="Gum.ProjectServices.ComponentVariableType.Name"/> (#8477).
 /// </summary>
 public class AvailableComponentsConverter : TypeConverter
 {
