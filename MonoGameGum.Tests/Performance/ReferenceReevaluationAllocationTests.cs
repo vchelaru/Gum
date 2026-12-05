@@ -5,6 +5,7 @@ using Gum.Wireframe;
 using GumRuntime;
 using MonoGameGum.TestsCommon;
 using Shouldly;
+using System.Collections.Generic;
 using Xunit;
 
 namespace MonoGameGum.Tests.Performance;
@@ -143,5 +144,81 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
             measuredIterations: 500);
 
         result.TotalBytes.ShouldBe(0);
+    }
+
+    // Without Gum.Expressions a row reading a laid-out value can never apply, so a layout does not evaluate it.
+    [Fact]
+    public void UpdateLayout_RowReadsAbsoluteValueWithoutGumExpressions_IsZeroAllocation()
+    {
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+        ComponentSave element = NewPair("Lay", "X = Source.AbsoluteX");
+        GraphicalUiElement gue = element.ToGraphicalUiElement();
+        GraphicalUiElement source = gue.GetGraphicalUiElementByName("Source")!;
+        bool toggle = false;
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () =>
+            {
+                gue.Width = toggle ? 10 : 20;
+                source.X = toggle ? 3 : 4;
+                gue.UpdateLayout();
+                toggle = !toggle;
+            },
+            warmupIterations: 50,
+            measuredIterations: 500);
+
+        result.TotalBytes.ShouldBe(0);
+    }
+
+    // Without Gum.Expressions an expression row can never apply, so a change to what it reads evaluates nothing,
+    // whether reported by a setter (of an instance or of the element itself) or explicitly.
+    [Fact]
+    public void VariableChanged_OnlyAnExpressionRowReadsItWithoutGumExpressions_IsZeroAllocation()
+    {
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+        ComponentSave element = NewPair("Expr", "Height = Source.Height * 2");
+        VariableListSave<string> ownRows = new VariableListSave<string> { Type = "string", Name = "VariableReferences" };
+        ownRows.Value.Add("Y = Width * 2");
+        element.DefaultState!.VariableLists.Add(ownRows);
+        GraphicalUiElement gue = element.ToGraphicalUiElement();
+        GraphicalUiElement source = gue.GetGraphicalUiElementByName("Source")!;
+        List<VariableSave> changed = new List<VariableSave> { new VariableSave { Name = "Source.Height", Value = 5f, SetsValue = true } };
+        bool toggle = false;
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () =>
+            {
+                source.Height = toggle ? 10 : 20;
+                gue.Width = toggle ? 10 : 20;
+                gue.NotifyVariablesChanged(changed);
+                toggle = !toggle;
+            },
+            warmupIterations: 50,
+            measuredIterations: 500);
+
+        result.TotalBytes.ShouldBe(0);
+    }
+
+    // A component with Source and Target containers and one row on Target.
+    private static ComponentSave NewPair(string name, string targetRow)
+    {
+        ComponentSave element = new ComponentSave { Name = name, BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = element };
+        element.States.Add(state);
+        element.Instances.Add(new InstanceSave { Name = "Source", BaseType = "Container", ParentContainer = element });
+        element.Instances.Add(new InstanceSave { Name = "Target", BaseType = "Container", ParentContainer = element });
+        VariableListSave<string> list = new VariableListSave<string> { Type = "string", Name = "Target.VariableReferences" };
+        list.Value.Add(targetRow);
+        state.VariableLists.Add(list);
+        GumProjectSave project = new GumProjectSave();
+        project.Components.Add(element);
+        StandardElementSave container = new StandardElementSave { Name = "Container" };
+        container.States.Add(StandardElementsManager.Self.GetDefaultStateFor("Container")!);
+        container.DefaultState!.ParentContainer = container;
+        project.StandardElements.Add(container);
+        ObjectFinder.Self.GumProjectSave = project;
+        return element;
     }
 }

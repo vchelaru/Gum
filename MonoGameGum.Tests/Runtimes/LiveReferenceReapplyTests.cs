@@ -191,6 +191,39 @@ public class LiveReferenceReapplyTests : BaseTestClass
         target.Width.ShouldBe(afterBuild);
     }
 
+    // Without Gum.Expressions nothing resolves a laid-out value, Index or the canvas size, so layouts skip these rows.
+    // Initializing the package later makes the next layout apply them.
+    [Theory]
+    [InlineData("X = Source.AbsoluteX", 40f)]
+    [InlineData("X = @Index", 1f)]
+    [InlineData("X = GraphicalUiElement.CanvasWidth", 500f)]
+    public void LiveLayoutRow_WithoutGumExpressions_NeverAppliesUntilThePackageIsInitialized(string row, float withPackage)
+    {
+        float oldCanvasWidth = GraphicalUiElement.CanvasWidth;
+        try
+        {
+            GumProjectSave project = VariableReferenceLiveReadTests.NewProject(false);
+            ComponentSave component = VariableReferenceLiveReadTests.NewComponent(project, "Lay", "Container", true, row);
+            VariableReferenceLiveReadTests.Store(component.DefaultState!, "Source.X", 30f);
+            VariableReferenceLiveReadTests.Store(component.DefaultState!, "Target.X", 7f);
+            GraphicalUiElement lay = component.ToGraphicalUiElement();
+            GraphicalUiElement target = lay.GetGraphicalUiElementByName("Target")!;
+            lay.GetGraphicalUiElementByName("Source")!.X = 40;
+            GraphicalUiElement.CanvasWidth = 500;
+
+            lay.UpdateLayout();
+            target.X.ShouldBe(7f);
+
+            Gum.Expressions.GumExpressionService.Initialize();
+            lay.UpdateLayout();
+            target.X.ShouldBe(withPackage);
+        }
+        finally
+        {
+            GraphicalUiElement.CanvasWidth = oldCanvasWidth;
+        }
+    }
+
     // Item: X = Index * 10, its own position among its parent's children.
     private static ComponentSave NewIndexedItem(GumProjectSave project)
     {

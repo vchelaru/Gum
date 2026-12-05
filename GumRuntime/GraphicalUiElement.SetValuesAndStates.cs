@@ -565,7 +565,8 @@ public partial class GraphicalUiElement
 
         List<ReferenceRow> affected = _affectedRowsScratch ??= new List<ReferenceRow>();
         // Rows reading a laid-out value re-run after the layout that changes it, not on every set.
-        graph.FindAffectedRows(changedVariables, affected, includeLiveLayoutRows: false);
+        graph.FindAffectedRows(changedVariables, affected, includeLiveLayoutRows: false,
+            skipRowsNeedingExpressions: ElementSaveExtensions.CustomEvaluateExpression == null);
         if (affected.Count == 0)
         {
             return;
@@ -613,9 +614,11 @@ public partial class GraphicalUiElement
 
     private void EvaluateLiveLayoutRows()
     {
+        // Read first: it primes _hasLiveLayoutRows for code that builds an element itself.
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;
-        if (graph != null && element != null && graph.HasLiveLayoutRows)
+        // Only Gum.Expressions resolves a laid-out value, Index or the canvas size, so without it these rows never apply.
+        if (graph != null && element != null && graph.HasLiveLayoutRows && ElementSaveExtensions.CustomEvaluateExpression != null)
         {
             List<ReferenceRow> rows = new List<ReferenceRow>();
             graph.FindLiveLayoutRows(rows);
@@ -1080,7 +1083,7 @@ public partial class GraphicalUiElement
         if (ElementSave != null && IsFullyCreated && propertyName.IndexOf('.') < 0)
         {
             VariableReferenceGraph? graph = GetReferenceGraph(forFormsProperty);
-            if (graph != null && graph.IsAffectedBy(propertyName))
+            if (graph != null && graph.IsAffectedByLive(propertyName, ElementSaveExtensions.CustomEvaluateExpression == null))
             {
                 audience |= ReferenceAudience.Self;
             }
@@ -1091,7 +1094,7 @@ public partial class GraphicalUiElement
         if (container != null && container.IsFullyCreated && container._referenceLoadDepth == 0 && Tag is InstanceSave instance)
         {
             VariableReferenceGraph? containerGraph = container.GetReferenceGraph(forFormsProperty);
-            if (containerGraph != null && containerGraph.IsAffectedBy(instance.Name, propertyName))
+            if (containerGraph != null && containerGraph.IsAffectedByLive(instance.Name, propertyName, ElementSaveExtensions.CustomEvaluateExpression == null))
             {
                 audience |= ReferenceAudience.Container;
             }
