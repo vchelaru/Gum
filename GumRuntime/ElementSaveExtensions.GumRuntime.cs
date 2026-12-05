@@ -2150,6 +2150,10 @@ namespace GumRuntime
         }
 
 #nullable enable
+        // For the direct path of plain rows: whether anything declares readName for the element that owns owner. A name
+        // nothing declares (Index, unless authored) has no authored value, so the lookup of one can be skipped.
+        internal static bool IsDeclared(StateSave owner, string readName) => FindSourceType(owner, readName) != null;
+
         // For the direct path of plain rows (GraphicalUiElement.TryApplyPlainRows): whether value, read for readName,
         // has the type its source declares. One that does not (a fractional live FontSize, declared int) goes to the
         // general path, which decides and reports.

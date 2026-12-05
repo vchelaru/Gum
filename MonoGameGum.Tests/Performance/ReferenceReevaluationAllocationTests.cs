@@ -148,7 +148,7 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
 
     // Bytes per layout a row reading only a laid-out value (X = Source.AbsoluteX) costs without Gum.Expressions. It
     // re-runs after every layout of its owner and reads and writes the live objects directly.
-    private const long PlainLiveLayoutRowBytesPerLayout = 176;
+    private const long PlainLiveLayoutRowBytesPerLayout = 88;
 
     [Fact]
     public void UpdateLayout_RowReadsOnlyAnAbsoluteValueWithoutGumExpressions_AllocatesNoMoreThanTheRowDid()
@@ -163,21 +163,23 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         AllocationResult result = AllocationMeasurer.Measure(
             () =>
             {
-                gue.Width = toggle ? 10 : 20;
+                gue.X = toggle ? 10 : 20;
                 gue.UpdateLayout();
                 toggle = !toggle;
             },
             warmupIterations: 50,
             measuredIterations: 500);
 
-        target.X.ShouldBe(0f);
+        // The row applies: Target follows where the moved element puts Source.
+        target.X.ShouldBe(gue.X);
+        gue.X.ShouldNotBe(0f);
         result.BytesPerIteration.ShouldBeLessThanOrEqualTo(PlainLiveLayoutRowBytesPerLayout, $"measured {result.BytesPerIteration} bytes per layout");
     }
 
 
-    // Bytes per layout a row reading only the target's own Index costs without Gum.Expressions. Most of it is looking
-    // for an authored Index variable, which wins over the position.
-    private const long PlainIndexRowBytesPerLayout = 1344;
+    // Bytes per layout a row reading only the target's own Index costs without Gum.Expressions, however many elements
+    // the project holds. The authored-value lookup runs only when something declares Index.
+    private const long PlainIndexRowBytesPerLayout = 176;
 
     [Fact]
     public void UpdateLayout_RowReadsOnlyIndexWithoutGumExpressions_AllocatesNoMoreThanTheRowDid()
@@ -185,6 +187,7 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         ElementSaveExtensions.CustomEvaluateExpression = null;
         ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
         ComponentSave element = NewPair("Lay", "AutoGridHorizontalCells = @Index");
+        AddPaddingComponents(300);
         GraphicalUiElement gue = element.ToGraphicalUiElement();
         GraphicalUiElement target = gue.GetGraphicalUiElementByName("Target")!;
         bool toggle = false;
@@ -202,6 +205,7 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         target.AutoGridHorizontalCells.ShouldBe(1);
         result.BytesPerIteration.ShouldBeLessThanOrEqualTo(PlainIndexRowBytesPerLayout, $"measured {result.BytesPerIteration} bytes per layout");
     }
+
     // Without Gum.Expressions arithmetic on a laid-out value can never apply, so a layout does not evaluate it.
     [Fact]
     public void UpdateLayout_RowComputesWithAnAbsoluteValueWithoutGumExpressions_IsZeroAllocation()
@@ -270,6 +274,18 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
             measuredIterations: 500);
 
         result.BytesPerIteration.ShouldBeLessThanOrEqualTo(32, $"measured {result.BytesPerIteration} bytes per call");
+    }
+
+    // Components no row reads, so a cost that grows with the project shows up.
+    private static void AddPaddingComponents(int count)
+    {
+        GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
+        for (int i = 0; i < count; i++)
+        {
+            ComponentSave padding = new ComponentSave { Name = "Padding" + i, BaseType = "Container" };
+            padding.States.Add(new StateSave { Name = "Default", ParentContainer = padding });
+            project.Components.Add(padding);
+        }
     }
 
     // A component with Source and Target containers and one row on Target.

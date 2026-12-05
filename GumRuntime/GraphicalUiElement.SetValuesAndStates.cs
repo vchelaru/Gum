@@ -836,11 +836,18 @@ public partial class GraphicalUiElement
         {
             return value;
         }
-        // An authored Index variable wins over the position.
-        value = element.DefaultState?.GetValueRecursive(name);
-        if (value == null && element.DefaultState != null)
+        StateSave? defaultState = element.DefaultState;
+        if (defaultState == null)
         {
-            LiveReferenceNames.TryResolveSiblingIndex(this, element.DefaultState, name, out value);
+            return null;
+        }
+        // An authored Index variable wins over the position. Without one nothing declares Index, so the lookup of the
+        // authored value, which walks the element's and the standard elements' states, is skipped.
+        bool isIndex = LiveReferenceNames.IsSiblingIndexPath(name);
+        value = isIndex && !ElementSaveExtensions.IsDeclared(defaultState, name) ? null : defaultState.GetValueRecursive(name);
+        if (value == null && isIndex)
+        {
+            LiveReferenceNames.TryResolveSiblingIndex(this, defaultState, name, out value);
         }
         return value;
     }
@@ -1012,11 +1019,12 @@ public partial class GraphicalUiElement
         string propertyName = name;
         int dot = name.IndexOf('.');
 
-        // Laid-out values, the canvas size and the language are resolved by the reader of the row (LiveReferenceNames).
+        // Laid-out values, Index, the canvas size and the language are resolved by the reader of the row (LiveReferenceNames).
         // Checked in place, before the name is split.
         if (string.CompareOrdinal(name, dot + 1, "Absolute", 0, 8) == 0
             || name == VariableReferenceGraph.CanvasWidthReadName || name == VariableReferenceGraph.CanvasHeightReadName
-            || name == VariableReferenceGraph.CurrentLanguageReadName)
+            || name == VariableReferenceGraph.CurrentLanguageReadName
+            || LiveReferenceNames.IsSiblingIndexPath(name))
         {
             return false;
         }

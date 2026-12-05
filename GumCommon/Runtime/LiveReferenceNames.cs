@@ -36,10 +36,17 @@ internal static class LiveReferenceNames
     {
         int nameStart = path.LastIndexOf('.') + 1;
         return TryGetAbsoluteSelector(path, nameStart, out _)
-            || (path.Length - nameStart == SiblingIndexName.Length
-                && string.CompareOrdinal(path, nameStart, SiblingIndexName, 0, SiblingIndexName.Length) == 0)
+            || IsSiblingIndexPath(path)
             || path == VariableReferenceGraph.CanvasWidthReadName || path == VariableReferenceGraph.CanvasHeightReadName
             || path == LocalizationCurrentLanguagePath;
+    }
+
+    // Whether path is Index or ends in .Index, compared in place.
+    internal static bool IsSiblingIndexPath(string path)
+    {
+        int nameStart = path.LastIndexOf('.') + 1;
+        return path.Length - nameStart == SiblingIndexName.Length
+            && string.CompareOrdinal(path, nameStart, SiblingIndexName, 0, SiblingIndexName.Length) == 0;
     }
 
     /// <summary>
@@ -116,9 +123,7 @@ internal static class LiveReferenceNames
     internal static bool TryResolveSiblingIndex(GraphicalUiElement? liveRoot, StateSave state, string path, out object? value)
     {
         value = null;
-        var nameStart = path.LastIndexOf('.') + 1;
-        if (path.Length - nameStart != SiblingIndexName.Length
-            || string.CompareOrdinal(path, nameStart, SiblingIndexName, 0, SiblingIndexName.Length) != 0)
+        if (!IsSiblingIndexPath(path))
         {
             return false;
         }
