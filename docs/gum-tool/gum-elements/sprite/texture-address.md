@@ -20,6 +20,13 @@ Typically a Texture Address of Custom is used in combination with a **Width Unit
 
 When using Custom Texture Address, wrapping is possible. For more information see the [Wrap](texture-address.md#wrap) page.
 
+### Trimmed Sprite Sheets
+
+Sprites do not support trimmed regions. Packers such as TexturePacker, Aseprite and libGDX can strip the transparent border from each frame and record the original frame size and offset, but a Sprite has nowhere to store them, so a trimmed frame draws at its trimmed size. To use such a sprite sheet, do one of the following:
+
+* Export the sprite sheet untrimmed, so every region is the full frame.
+* Put each Sprite in a Container sized to the original frame, and set the Sprite's X and Y to the trim offset.
+
 ## DimensionsBased
 
 If the **Texture Address** property is set to **DimensionsBased** then the texture coordinates adjusts internally according to the width and the height of the Sprite. In other words, making the sprite larger or smaller does not stretch the image that it is rendering. Instead the image is be clipped, or clamped/wrapped according to the Wrap property.
