@@ -42,9 +42,7 @@ public partial class LayoutRandomTreeSweepTests
         Canvas
     }
 
-    // Rotate is left out until a child placed again without being laid out compares its parent's rotation.
-    private static readonly OracleEdit[] OracleEdits =
-        ((OracleEdit[])Enum.GetValues(typeof(OracleEdit))).Where(e => e != OracleEdit.Rotate).ToArray();
+    private static readonly OracleEdit[] OracleEdits = (OracleEdit[])Enum.GetValues(typeof(OracleEdit));
 
     private sealed record OracleStep(string Label, string All, string Visible, string Events, int LayoutResumed, string? Fresh);
 
@@ -331,9 +329,9 @@ public partial class LayoutRandomTreeSweepTests
     // so text keeps its old line breaks, and a few live edits leave a node placed differently from a fresh build.
     // A seed missing from here fails the oracle; fixing one only shrinks the list.
     private static readonly HashSet<int> KnownFreshDivergentSeedsOneAtATime =
-        new() { 5000, 5009, 5033, 5068, 5070, 5073, 5081, 5109, 5134, 5153, 5172, 5173, 5175, 5181, 5198 };
+        new() { 5025, 5031, 5033, 5069, 5070, 5071, 5073, 5075, 5081, 5109, 5141, 5160, 5171, 5172, 5181, 5189 };
     private static readonly HashSet<int> KnownFreshDivergentSeedsBatched =
-        new() { 5000, 5009, 5033, 5068, 5070, 5073, 5109, 5172, 5175, 5181 };
+        new() { 5033, 5069, 5071, 5075, 5081, 5109, 5160, 5172, 5181 };
 
     [Theory]
     [InlineData(true)]

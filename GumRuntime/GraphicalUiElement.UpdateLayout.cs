@@ -216,6 +216,10 @@ public partial class GraphicalUiElement
     /// <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/> for a parent laying out its child, which
     /// continues the parent's session instead of starting one.
     /// </summary>
+    /// <param name="parentUpdateType">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="childrenUpdateDepth">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="xOrY">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="gateClimbOnSizeChange">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
     /// <param name="mayBeLaidOutAgain">Whether the caller, or one of its ancestors, may lay this element out again in
     /// the same session. An element that no one lays out twice, and that visits each child once, does not record
     /// its children's visits.</param>
@@ -401,6 +405,9 @@ public partial class GraphicalUiElement
 
             xBeforeLayout = mContainedObjectAsIpso.X;
             yBeforeLayout = mContainedObjectAsIpso.Y;
+
+            // Before the children are laid out, since they are placed by the rotation they read from here.
+            mContainedObjectAsIpso.Rotation = isParentFlippedHorizontally ? -mRotation : mRotation;
 
             // The texture dimensions may need to be set before
             // updating width if we are using % of texture width/height.
@@ -602,24 +609,6 @@ public partial class GraphicalUiElement
             if (GetIfParentStacks())
             {
                 RefreshParentRowColumnDimensionForThis();
-            }
-
-            if (this.Parent == null)
-            {
-                mContainedObjectAsIpso.Rotation = mRotation;
-            }
-            else
-            {
-                if (isParentFlippedHorizontally)
-                {
-                    mContainedObjectAsIpso.Rotation =
-                        -mRotation;// + Parent.GetAbsoluteRotation();
-                }
-                else
-                {
-                    mContainedObjectAsIpso.Rotation =
-                        mRotation;// + Parent.GetAbsoluteRotation();
-                }
             }
 
         }
