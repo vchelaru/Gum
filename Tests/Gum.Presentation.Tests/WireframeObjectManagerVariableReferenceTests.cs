@@ -163,4 +163,66 @@ public class WireframeObjectManagerVariableReferenceTests : BaseTestClass
         circleLive.ShouldNotBeNull();
         circleLive!.X.ShouldBe(20f);
     }
+
+    /// <summary>
+    /// A row reading the canvas size stays live in the tool: a canvas change refreshes the wireframe, which
+    /// re-applies the references (#8890).
+    /// </summary>
+    [Fact]
+    public void RefreshAll_AfterCanvasChange_ReferenceReadingCanvasWidthFollows()
+    {
+        GumExpressionService.Initialize();
+        float oldCanvasWidth = GraphicalUiElement.CanvasWidth;
+        try
+        {
+            ScreenSave screen = new ScreenSave { Name = "CanvasScreen" };
+            StateSave defaultState = new StateSave { Name = "Default", ParentContainer = screen };
+            screen.States.Add(defaultState);
+            InstanceSave box = new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = screen };
+            screen.Instances.Add(box);
+            StandardElementSave containerStandard = new StandardElementSave { Name = "Container" };
+            containerStandard.States.Add(new StateSave { Name = "Default", ParentContainer = containerStandard });
+            GumProjectSave project = new GumProjectSave();
+            project.StandardElements.Add(containerStandard);
+            project.Screens.Add(screen);
+            ObjectFinder.Self.GumProjectSave = project;
+            defaultState.Variables.Add(new VariableSave { Name = "Box.X", Value = 0f, Type = "float", SetsValue = true });
+            VariableListSave<string> refs = new VariableListSave<string> { Type = "string", Name = "Box.VariableReferences" };
+            refs.Value.Add("X = GraphicalUiElement.CanvasWidth - 50");
+            defaultState.VariableLists.Add(refs);
+
+            GraphicalUiElement? boxLive = null;
+            Mock<IPluginManager> pluginManager = new Mock<IPluginManager>();
+            pluginManager.Setup(x => x.CreateGraphicalUiElement(screen)).Returns(() =>
+            {
+                GraphicalUiElement root = new GraphicalUiElement(new InvisibleRenderable()) { Name = "CanvasScreen" };
+                boxLive = new GraphicalUiElement(new InvisibleRenderable()) { Name = "Box", Tag = box, Parent = root };
+                return root;
+            });
+            Mock<ISelectedState> selectedState = new Mock<ISelectedState>();
+            selectedState.SetupGet(x => x.SelectedElements).Returns(new[] { screen });
+            selectedState.SetupGet(x => x.SelectedElement).Returns(screen);
+            selectedState.SetupGet(x => x.SelectedStateSave).Returns(defaultState);
+            WireframeObjectManager wireframeObjectManager = new WireframeObjectManager(
+                Mock.Of<IFontManager>(),
+                selectedState.Object,
+                Mock.Of<IDialogService>(),
+                Mock.Of<IGuiCommands>(),
+                new LocalizationService(),
+                pluginManager.Object,
+                Mock.Of<IProjectState>());
+            GraphicalUiElement.CanvasWidth = 800;
+            wireframeObjectManager.RefreshAll(forceLayout: true);
+            boxLive!.X.ShouldBe(750f);
+
+            GraphicalUiElement.CanvasWidth = 400;
+            wireframeObjectManager.RefreshAll(forceLayout: true);
+
+            boxLive!.X.ShouldBe(350f);
+        }
+        finally
+        {
+            GraphicalUiElement.CanvasWidth = oldCanvasWidth;
+        }
+    }
 }

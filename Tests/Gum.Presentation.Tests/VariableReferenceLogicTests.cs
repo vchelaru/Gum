@@ -941,6 +941,40 @@ public class VariableReferenceLogicTests : BaseTestClass
         defaultState.GetValue("Width").ShouldBe(800f);
     }
 
+    [Fact]
+    public void DoVariableReferenceReaction_RightSideReadsCanvasHeight_BakesTheCanvasValue()
+    {
+        GumExpressionService.Initialize();
+        float oldCanvasHeight = GraphicalUiElement.CanvasHeight;
+        GraphicalUiElement.CanvasHeight = 600f;
+        try
+        {
+            GumProjectSave project = new GumProjectSave();
+            ObjectFinder.Self.GumProjectSave = project;
+            ScreenSave screen = BuildScreenWithVariableReference(
+                line: "Height = GraphicalUiElement.CanvasHeight - 50",
+                out StateSave defaultState,
+                out VariableListSave<string> varList);
+            defaultState.Variables.Add(new VariableSave { Name = "Height", SetsValue = true, Value = 0f, Type = "float" });
+            project.Screens.Add(screen);
+
+            _sut.DoVariableReferenceReaction(
+                parentElement: screen,
+                leftSideInstance: null,
+                unqualifiedMember: "VariableReferences",
+                stateSave: defaultState,
+                qualifiedName: "VariableReferences",
+                trySave: false);
+
+            varList.Value[0].ShouldNotStartWith("//");
+            defaultState.GetValue("Height").ShouldBe(550f);
+        }
+        finally
+        {
+            GraphicalUiElement.CanvasHeight = oldCanvasHeight;
+        }
+    }
+
     [Theory]
     [InlineData("Index = 5")]
     [InlineData("AbsoluteWidth = 5")]

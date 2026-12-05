@@ -324,6 +324,14 @@ public class VariableReferenceSuggestionsTests : BaseTestClass
     }
 
     [Fact]
+    public void GetSuggestions_ShouldOfferCanvasSize_AsGameCodeNamesIt()
+    {
+        Texts("Width = Graph").ShouldContain("GraphicalUiElement");
+        Texts("Width = GraphicalUiElement.").ShouldBe(new[] { "GraphicalUiElement.CanvasHeight", "GraphicalUiElement.CanvasWidth" }, ignoreOrder: true);
+        Texts("Width = GraphicalUiElement.CanvasH").ShouldBe(new[] { "GraphicalUiElement.CanvasHeight" });
+    }
+
+    [Fact]
     public void GetSuggestions_ShouldOfferOwnerPrefixedVariables_OnInstanceRow()
     {
         Texts("Width = @Wi").ShouldContain("@Width");
