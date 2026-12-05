@@ -5,7 +5,7 @@ description: AnimationChain playback on Sprites and NineSlices — .achx -> Anim
 
 # Runtime Animation Chains
 
-Gum plays back FRB-style `.achx`/`.achj` animations on `Sprite` and `NineSlice`. `.achx` (XML) and `.achj` (JSON, matching FlatRedBall2's `AnimationChain.Common` writer) both deserialize into `AnimationChainListSave` — see `AnimationChainListSave.FromFile`. Each chain is a list of frames with a texture, source rect, frame length, optional flip flags, optional `RelativeX`/`RelativeY` per-frame offsets, and optional per-frame color (see below).
+Gum plays back FRB-style `.achx`/`.achj` animations on `Sprite` and `NineSlice`. `.achx` (XML) and `.achj` (JSON, matching FlatRedBall2's `AnimationChain.Common` writer) both deserialize into `AnimationChainListSave` — see `AnimationChainListSave.FromFile`. Each chain is a list of frames with a texture, source rect, frame length, optional flip flags, optional `RelativeX`/`RelativeY` per-frame offsets, optional trimmed-atlas data, and optional per-frame color (see below).
 
 ## Pipeline: Save → Runtime
 
@@ -52,6 +52,14 @@ Skia and raylib `Sprite` apply the same `GetRenderOffset` at draw time: raylib s
 
 To match FRB visuals on a height-tracking Sprite, the offset has to be applied around the sprite's center, not its top-left — or an extra `(referenceHeight - currentHeight) / 2` must be added to Y.
 
+## Trimmed atlas frames
+
+`OriginalWidth`/`OriginalHeight`/`TrimX`/`TrimY` (nullable ints on `AnimationFrameSave` and `AnimationFrame`, FlatRedBall2's format: PascalCase `.achx`, camelCase `.achj`, written only when set) describe a frame whose transparent border a packer cut off. They are stored raw; `FrameTrim.TryCreate` (`RenderingLibrary/Graphics/FrameTrim.cs`, compiled into GumCommon and `GumCoreShared.projitems`) is the one gate: all four set and a positive original size, else the frame is untrimmed.
+
+- **Layout** reads the original size through `ITrimmedFrameSource`, which `GraphicalUiElement.GetLayoutSourceSize` consults wherever PercentageOfSourceFile/MaintainFileAspectRatio read the source rectangle.
+- **Draw**: each Sprite (MonoGame family, raylib, Skia) asks `AnimationLogic.TryGetCurrentFrameTrim`, gets the sub-rectangle from `FrameTrim.GetDrawRectangle` (scale box/original, H/V flips mirror the offset, then the diagonal flip transposes it) and draws the packed pixels there; MonoGame and raylib rotate the offset with `FrameTrim.RotateLocalOffset`, Skia's canvas is already rotated. It adds to the `RelativeX/Y` shift. Drawn bounds and hit testing stay the box.
+- Off on purpose: `NineSlice` (its slices are cut from the packed pixels), a `Wrap` sprite and a render-target sprite. Each Sprite's `TryGetFrameTrim` gate serves layout and draw, so they never disagree.
+
 ## NineSlice: same playback as Sprite
 
 All backends' `NineSlice` compose `AnimationChainLogic` and apply the frame offset (`GetRenderOffset`) and keyframe color (`ApplyKeyframeColor`) like `Sprite`. XNA shifts the absolute origin in `Render`, raylib shifts the destination, Skia translates the canvas in `DrawBound`.
@@ -94,6 +102,7 @@ Every frame is a keyframe; a keyframe's curve runs to the next keyframe of the s
 | `RenderingLibrary/Graphics/Animation/AnimationFrame.cs` | Runtime frame; `ToAnimationFrame` extension converts from save with `TextureCoordinateType` |
 | `RenderingLibrary/Graphics/Animation/AnimationChain.cs` | `List<AnimationFrame>`; `ToAnimationChain` extension |
 | `RenderingLibrary/Graphics/Animation/AnimationChainList.cs` | `List<AnimationChain>`; `.achx` deserialization entry point |
+| `RenderingLibrary/Graphics/FrameTrim.cs` | Trimmed-frame math and `ITrimmedFrameSource` (shared by every runtime's Sprite and by layout) |
 | `RenderingLibrary/Graphics/Sprite.cs` | `ApplyAnimationFrame` (frame-change side) and `Render` (per-render `RelativeX/Y` application) |
 | `RenderingLibrary/Graphics/NineSlice.cs` | `ApplyAnimationFrame` distributes frame texture across 9 slices; applies the frame offset in `Render` |
 | `Gum/Graphics/Animation/Content/AnimationFrameSave.cs` | XML/JSON-serializable frame; pixel or UV coords per `AnimationChainListSave.CoordinateType`; per-frame color fields |

@@ -15,7 +15,7 @@ using ToolsUtilitiesStandard.Helpers;
 using static Raylib_cs.Raylib;
 
 namespace Gum.Renderables;
-public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer, IDrawnFlip
+public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderableIpso, IRenderTargetTextureReferencer, IDrawnFlip, global::RenderingLibrary.Graphics.ITrimmedFrameSource
 {
     public Texture2D? Texture { get; set; }
 
@@ -220,6 +220,16 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
         // if we don't have a source rectangle, the source is the entire texture
         var srcRect = SourceRectangle ?? defaultSrcRect;
 
+        // A trimmed frame draws its packed pixels in the part of the box they came from.
+        if (TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim))
+        {
+            var drawn = trim.GetDrawRectangle(srcRect.Width, srcRect.Height, this.Width, this.Height,
+                IsDrawnFlippedHorizontally, FlipVertical, FlipDiagonal);
+            var shift = global::RenderingLibrary.Graphics.FrameTrim.RotateLocalOffset(drawn.X, drawn.Y, absoluteRotation);
+            destinationRectangle = new Rectangle(destinationRectangle.X + shift.X, destinationRectangle.Y + shift.Y,
+                drawn.Width, drawn.Height);
+        }
+
         // ColorTextureAlpha (issue #3486) and Add (issue #7845) bind their shader around every draw
         // path below. The shaders' non-premultiplied output composites like a normal Modulate draw,
         // on screen and inside a render-target bake. Modulate (the default) draws unshaded.
@@ -268,6 +278,21 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
             renderer.BatchDrawCallCounter.EndShaderMode();
         }
     }
+
+    // The trim applies to a frame's own source rectangle drawn once into the box; a tiled (Wrap) or
+    // render-target sprite draws untrimmed and lays out from its source rectangle as before.
+    private bool TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim)
+    {
+        if (((ITextureCoordinate)this).Wrap || RenderTargetTextureSource != null || SourceRectangle == null)
+        {
+            trim = default;
+            return false;
+        }
+        return AnimationLogic.TryGetCurrentFrameTrim(out trim);
+    }
+
+    bool global::RenderingLibrary.Graphics.ITrimmedFrameSource.TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim) =>
+        TryGetFrameTrim(out trim);
 
     // A negative source dimension is raylib's flip flag: DrawTexturePro mirrors the texcoords over
     // the source rect's own [X, X+|Width|] / [Y, Y+|Height|] range and rebases the offset itself, so

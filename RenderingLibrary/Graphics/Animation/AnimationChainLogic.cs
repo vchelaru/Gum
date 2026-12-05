@@ -254,6 +254,21 @@ public class AnimationChainLogic
     }
 
     /// <summary>
+    /// The current frame's trimmed-atlas data, read live like <see cref="CurrentOffset"/>. False with no
+    /// chain or when the frame is not trimmed (or only partly).
+    /// </summary>
+    internal bool TryGetCurrentFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim)
+    {
+        AnimationChain? chain = CurrentChain;
+        if (chain != null && _currentFrameIndex >= 0 && _currentFrameIndex < chain.Count)
+        {
+            return chain[_currentFrameIndex].TryGetTrim(out trim);
+        }
+        trim = default;
+        return false;
+    }
+
+    /// <summary>
     /// <see cref="CurrentOffset"/> as a Sprite draws it: rotated by <paramref name="absoluteRotationDegrees"/>
     /// so it follows the sprite's own axes, with Y negated because the animation file is Y-up and
     /// the screen is Y-down.
