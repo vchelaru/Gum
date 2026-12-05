@@ -426,6 +426,20 @@ Absolute variables are read-only, so they can appear only on the right side. The
 At runtime, Absolute variables in a reference require the `Gum.Expressions` package. See [Runtime Variable References](../../../code/styling/runtime-variable-references.md#expression-support-optional).
 {% endhint %}
 
+### Canvas Size
+
+`GraphicalUiElement.CanvasWidth` and `GraphicalUiElement.CanvasHeight` read the size of the canvas, the same names game code uses. For example, a window which sizes itself to its children can be kept 50 pixels shorter than the canvas:
+
+```csharp
+MaxHeight = GraphicalUiElement.CanvasHeight - 50
+```
+
+The canvas size is read-only, so it can appear only on the right side. Like Absolute variables, it requires the `Gum.Expressions` package at runtime.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ### Current Language
 
 The reserved name `global::Localization.CurrentLanguage` is the index of the language the project is currently using, which is useful for adjusting a layout to text that is longer in some languages. Index `0` is the string ID, `1` is the first language, `2` is the second, and so on, matching the `CurrentLanguage` property used in code (see [Localization](../../../code/localization.md)).

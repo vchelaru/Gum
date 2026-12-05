@@ -56,6 +56,12 @@ References between variables in the same screen or component are live. When a va
 
 References which form a circle are skipped.
 
+References which read a value computed by layout follow it too. A row which reads an `Absolute` variable or the canvas size, such as `MaxHeight = GraphicalUiElement.CanvasHeight - 50`, updates after each layout of its component, including the layout that follows a window resize. A row which reads `Index` updates when a sibling is added, removed, or moved.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 If a reference does not follow a change, such as a change made through a property you added to your own class, call `RefreshReferences` with the names of the variables that changed, relative to the component. A name can include an instance, such as `Background.Red`:
 
 ```csharp
