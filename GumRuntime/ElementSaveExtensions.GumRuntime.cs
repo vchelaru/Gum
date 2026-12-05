@@ -1556,7 +1556,7 @@ namespace GumRuntime
         /// happens to own the reference.</param>
         public static void ApplyVariableReferencesOnSpecificOwner(GraphicalUiElement referenceOwner, string referenceString, StateSave stateSave, GraphicalUiElement? liveRootForRightSide = null)
         {
-            if (!TryReadReference(referenceOwner.Tag as InstanceSave, referenceString, stateSave, liveRootForRightSide ?? referenceOwner, true,
+            if (!TryReadReference(referenceOwner.Tag as InstanceSave, referenceString, stateSave, liveRootForRightSide ?? referenceOwner, true, null,
                 out string left, out _, out _, out object? value, out _))
             {
                 return;
@@ -1818,9 +1818,13 @@ namespace GumRuntime
         // propagateNull: when true, a null result is written to a nullable variable instead of being skipped.
 #nullable enable
         internal static VariableReferenceAssignmentResult ApplyVariableReferencesOnSpecificOwner(InstanceSave? instanceLeft, string referenceString, StateSave stateSave, GraphicalUiElement? liveRoot, bool propagateNull, bool readFormsInputs = false)
+            => ApplyVariableReferencesOnSpecificOwner(instanceLeft, referenceString, stateSave, liveRoot, propagateNull, readFormsInputs, row: null);
+
+        // row: the graph row for referenceString, whose parse is kept on it between evaluations (see TryReadReference).
+        internal static VariableReferenceAssignmentResult ApplyVariableReferencesOnSpecificOwner(InstanceSave? instanceLeft, string referenceString, StateSave stateSave, GraphicalUiElement? liveRoot, bool propagateNull, bool readFormsInputs, ReferenceRow? row)
         {
 
-            if (!TryReadReference(instanceLeft, referenceString, stateSave, liveRoot, readFormsInputs,
+            if (!TryReadReference(instanceLeft, referenceString, stateSave, liveRoot, readFormsInputs, row,
                 out string left, out string right, out string? leftSideType, out object? value, out bool mismatchReported))
             {
                 return new VariableReferenceAssignmentResult { NewValue = null, OldValue = null, VariableName = null };
@@ -1841,7 +1845,7 @@ namespace GumRuntime
                 }
                 else
                 {
-                    effectiveLeft = $"{instanceLeft.Name}.{left}";
+                    effectiveLeft = row?.WrittenName ?? $"{instanceLeft.Name}.{left}";
                 }
                 valueBefore = stateSave.GetValue(effectiveLeft);
                 stateSave.SetValue(effectiveLeft, value, instanceLeft, assignsNull ? leftSideType : null);
@@ -1971,8 +1975,8 @@ namespace GumRuntime
         // that is not "left = right". A value that does not fit the left variable (see ReportedMismatch) comes back
         // null with mismatchReported set, so a caller does not treat that null as a value.
         private static bool TryReadReference(InstanceSave? instanceLeft, string referenceString, StateSave stateSave,
-            GraphicalUiElement? liveRoot, bool readFormsInputs, out string left, out string right, out string? leftSideType, out object? value,
-            out bool mismatchReported)
+            GraphicalUiElement? liveRoot, bool readFormsInputs, ReferenceRow? row, out string left, out string right, out string? leftSideType,
+            out object? value, out bool mismatchReported)
         {
             left = string.Empty;
             right = string.Empty;
@@ -1980,31 +1984,62 @@ namespace GumRuntime
             value = null;
             mismatchReported = false;
 
-            if (referenceString.StartsWith("//"))
+            // Without Gum.Expressions a live update evaluates the same graph row on every change, so its split and its
+            // resolved right side are kept on the row (a graph row is never a comment and always has both sides). Changed
+            // text builds a new graph with new rows, and an instance rename rewrites the text.
+            bool useRowParse = row != null && CustomEvaluateExpression == null;
+            string leftVariableName;
+            if (useRowParse)
             {
-                return false;
+                left = row!.Left;
+                leftVariableName = row.WrittenName;
+            }
+            else
+            {
+                if (referenceString.StartsWith("//"))
+                {
+                    return false;
+                }
+
+                // splits the left and right side, so that we get two items. the first is the left side like "X" and the second is the right side like "SomeItem.X"
+                string[] split = referenceString
+                    .Split(equalsArray, 2, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(item => item.Trim()).ToArray();
+
+                if (split.Length != 2)
+                {
+                    return false;
+                }
+
+                left = split[0];
+                leftVariableName = instanceLeft == null
+                    ? left
+                    : instanceLeft.Name + "." + left;
+                right = split[1];
             }
 
-            // splits the left and right side, so that we get two items. the first is the left side like "X" and the second is the right side like "SomeItem.X"
-            string[] split = referenceString
-                .Split(equalsArray, 2, StringSplitOptions.RemoveEmptyEntries)
-                .Select(item => item.Trim()).ToArray();
-
-            if (split.Length != 2)
+            VariableSave? leftVariableOnState = null;
+            List<VariableSave> stateVariables = stateSave.Variables;
+            for (int i = 0; i < stateVariables.Count; i++)
             {
-                return false;
+                if (stateVariables[i].Name == leftVariableName)
+                {
+                    leftVariableOnState = stateVariables[i];
+                    break;
+                }
             }
 
-            left = split[0];
-
-            string leftVariableName = instanceLeft == null
-                ? left
-                : instanceLeft.Name + "." + left;
-
-            VariableSave? leftVariableOnState = stateSave.Variables.FirstOrDefault(item => item.Name == leftVariableName);
+            // The type is looked up each time: an instance's base element, or a base of it, can change in place.
             leftSideType = GetLeftSideType(leftVariableOnState, leftVariableName, instanceLeft, stateSave);
-
-            right = ResolveOwnerPrefix(split[1], instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
+            if (useRowParse)
+            {
+                right = row!.ResolvedRight ??= ResolveOwnerPrefix(referenceString.Substring(referenceString.IndexOf('=') + 1).Trim(),
+                    instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
+            }
+            else
+            {
+                right = ResolveOwnerPrefix(right, instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
+            }
 
             // The state the right side reads. A Forms-only property the state does not hold, or that a live Forms
             // control holds a different value for, is put in a copy (see WithFormsPropertyInputs).
@@ -2458,12 +2493,11 @@ namespace GumRuntime
                 ownerOfRightSideVariable = stateSave;
             }
 
-            var recursiveVariableFinder = new RecursiveVariableFinder(ownerOfRightSideVariable);
-
-            var value = recursiveVariableFinder.GetValue(right);
+            // What new RecursiveVariableFinder(state).GetValue reads, without the finder.
+            var value = ownerOfRightSideVariable.GetValueRecursive(right);
             if (findSourceType && value != null)
             {
-                sourceType = FindSourceType(ownerOfRightSideVariable, right, recursiveVariableFinder);
+                sourceType = FindSourceType(ownerOfRightSideVariable, right);
             }
             return value;
         }
@@ -2474,12 +2508,12 @@ namespace GumRuntime
         private static readonly ConditionalWeakTable<ElementSave, Dictionary<string, string?>> SourceTypesByElement =
             new ConditionalWeakTable<ElementSave, Dictionary<string, string?>>();
 
-        private static string? FindSourceType(StateSave owner, string variableName, RecursiveVariableFinder finder)
+        private static string? FindSourceType(StateSave owner, string variableName)
         {
             ElementSave? element = owner.ParentContainer;
             if (element == null)
             {
-                string? authoredType = finder.GetVariable(variableName)?.Type;
+                string? authoredType = new RecursiveVariableFinder(owner).GetVariable(variableName)?.Type;
                 return string.IsNullOrEmpty(authoredType) ? null : authoredType;
             }
 
@@ -2495,7 +2529,7 @@ namespace GumRuntime
             string? type = ObjectFinder.Self.GetRootVariable(variableName, element)?.Type;
             if (string.IsNullOrEmpty(type))
             {
-                type = finder.GetVariable(variableName)?.Type;
+                type = new RecursiveVariableFinder(owner).GetVariable(variableName)?.Type;
             }
             if (string.IsNullOrEmpty(type))
             {

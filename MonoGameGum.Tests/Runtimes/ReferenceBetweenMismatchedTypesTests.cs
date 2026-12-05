@@ -688,6 +688,59 @@ public class ReferenceBetweenMismatchedTypesTests : BaseTestClass
         _errors.ShouldBeEmpty();
     }
 
+    // The type a row writes comes from the instance's base element, which can change in place, directly or through
+    // the base element's own base, or by replacing the base element with a new one of the same name (a reload).
+    [Theory]
+    [InlineData("instance")]
+    [InlineData("base")]
+    [InlineData("replaced")]
+    public void LiveUpdate_TargetBaseTypeChangedToAnotherType_ReportsTheMismatch(string change)
+    {
+        ComponentSave pair = ReferencePairBuilder.Build("Value = Source.Text", false,
+            new (string, object?)[] { ("Width", 10f), ("Text", "hi") }, targetBaseType: "TextComp");
+        NewComponentWithValue("TextBase", "Container", "string", "start");
+        bool throughBase = change != "instance";
+        ComponentSave textComp = NewComponentWithValue("TextComp", throughBase ? "TextBase" : "Container", "string", "start");
+        if (throughBase)
+        {
+            textComp.DefaultState!.Variables.Clear();
+        }
+        NewComponentWithValue("NumComp", "Container", "float", 0f);
+        GraphicalUiElement source = pair.ToGraphicalUiElement().GetGraphicalUiElementByName("Source")!;
+        ((TextRuntime)source).Text = "yo";
+        _errors.ShouldBeEmpty();
+
+        if (change == "instance")
+        {
+            pair.Instances.Find(instance => instance.Name == "Target")!.BaseType = "NumComp";
+        }
+        else if (change == "base")
+        {
+            textComp.BaseType = "NumComp";
+        }
+        else
+        {
+            ObjectFinder.Self.GumProjectSave!.Components.Remove(textComp);
+            ComponentSave reloaded = new ComponentSave { Name = "TextComp", BaseType = "NumComp" };
+            reloaded.States.Add(new StateSave { Name = "Default", ParentContainer = reloaded });
+            ObjectFinder.Self.GumProjectSave.Components.Add(reloaded);
+        }
+        ((TextRuntime)source).Text = "zz";
+
+        _errors.Count.ShouldBe(1);
+        _errors[0].ShouldContain("float");
+    }
+
+    private static ComponentSave NewComponentWithValue(string name, string baseType, string type, object value)
+    {
+        ComponentSave component = new ComponentSave { Name = name, BaseType = baseType };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = component };
+        state.Variables.Add(new VariableSave { Name = "Value", Type = type, Value = value, SetsValue = true });
+        component.States.Add(state);
+        ObjectFinder.Self.GumProjectSave!.Components.Add(component);
+        return component;
+    }
+
     // A "/" made the plain lookup take the right side for an element path (Components/X.Y) and cut it at a dot it
     // does not have.
     [Theory]
