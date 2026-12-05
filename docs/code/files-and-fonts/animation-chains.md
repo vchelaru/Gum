@@ -179,6 +179,37 @@ Atlas packers such as TexturePacker, Aseprite and libGDX trim the transparent bo
 
 In `.achj` the keys are `originalWidth`, `originalHeight`, `trimX` and `trimY`. Set all four or none; a frame with only some of them draws untrimmed.
 
+In code, set the same four fields on `AnimationFrame`, here for the potion packed as 14x22 pixels at (64, 0) in the atlas:
+
+```csharp
+// Initialize
+using Gum.Graphics.Animation;
+
+var texture = GumUI.ContentLoader.LoadContent<Texture2D>("Atlas.png");
+
+var frame = new AnimationFrame();
+frame.Texture = texture;
+frame.LeftCoordinate = 64f / texture.Width;
+frame.RightCoordinate = 78f / texture.Width;
+frame.BottomCoordinate = 22f / texture.Height;
+frame.OriginalWidth = 32;
+frame.OriginalHeight = 32;
+frame.TrimX = 3;
+frame.TrimY = 7;
+
+var chain = new AnimationChain();
+chain.Name = "Potion";
+chain.Add(frame);
+
+var chains = new AnimationChainList();
+chains.Add(chain);
+
+// SpriteRuntime defaults to 100% PercentageOfSourceFile, so this lays out at 32x32.
+var sprite = new SpriteRuntime();
+sprite.AnimationChains = chains;
+sprite.CurrentChainName = "Potion";
+```
+
 A `Sprite` showing a trimmed frame lays out at the original size, so `PercentageOfSourceFile` at 100% is 32x32 above, and `MaintainFileAspectRatio` uses the original aspect ratio. The packed pixels draw at their trim offset inside the sprite, scale with it, and mirror within the frame when flipped. For a single trimmed image, use a chain with one frame.
 
 `NineSlice` ignores the trim, since its corners and edges are cut from the packed pixels. A `Sprite` with `Wrap` also ignores it.
