@@ -201,6 +201,21 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         result.TotalBytes.ShouldBe(0);
     }
 
+    // Every evaluation of a row rewrites its right side. Instance names that are already identifiers need no encoding,
+    // so only the enumerator of the names is allocated.
+    [Fact]
+    public void ResolveOwnerPrefix_IdentifierInstanceNamesAndNoOwnerPrefix_AllocatesOnlyTheNameEnumerator()
+    {
+        string[] instanceNames = { "Source", "Target", "Label1" };
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () => ElementSaveExtensions.ResolveOwnerPrefix("Source.Width", "Target", instanceNames),
+            warmupIterations: 50,
+            measuredIterations: 500);
+
+        result.BytesPerIteration.ShouldBeLessThanOrEqualTo(32, $"measured {result.BytesPerIteration} bytes per call");
+    }
+
     // A component with Source and Target containers and one row on Target.
     private static ComponentSave NewPair(string name, string targetRow)
     {
