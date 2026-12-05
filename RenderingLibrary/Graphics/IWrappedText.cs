@@ -331,7 +331,7 @@ public static class IWrappedTextExtensions
 
         // The words left to process are words[firstWord..]. Pooled, returned at the single exit point.
         List<WordRange> words = RentWordList();
-        SplitOnSpaces(words, stringToUse);
+        SplitIntoWords(words, stringToUse);
         int firstWord = 0;
         int ellipsizedKeptLength = -1;
 
@@ -657,48 +657,24 @@ public static class IWrappedTextExtensions
     }
 
     /// <summary>
-    /// Splits on spaces into <paramref name="destination"/>, preserving empty entries exactly as
-    /// string.Split(' ') does — the wrapping algorithm depends on them (a trailing space matters for
-    /// TextBox caret indexing, #2617). A word also ends after a hyphen a line may break at
-    /// (<see cref="IsBreakAfterHyphen"/>), keeping the hyphen, with no separator before the next word.
+    /// Fills <paramref name="destination"/> with the words between consecutive break opportunities. Each space
+    /// ends a word, so a run of spaces gives empty words, as string.Split(' ') does; the wrapping algorithm
+    /// depends on them (a trailing space matters for TextBox caret indexing, #2617).
     /// </summary>
-    static void SplitOnSpaces(List<WordRange> destination, string value)
+    static void SplitIntoWords(List<WordRange> destination, string value)
     {
+        SpaceHyphenLineBreaker breaker = new(value);
         int start = 0;
-        for (int i = 0; i < value.Length; i++)
+        while (breaker.NextBreak(out LineBreakOpportunity lineBreak))
         {
-            if (value[i] == ' ')
+            destination.Add(new WordRange
             {
-                destination.Add(new WordRange { Start = start, Length = i - start, SeparatorLength = 1 });
-                start = i + 1;
-            }
-            else if (IsBreakAfterHyphen(value, i))
-            {
-                destination.Add(new WordRange { Start = start, Length = i + 1 - start, SeparatorLength = 0 });
-                start = i + 1;
-            }
+                Start = start,
+                Length = lineBreak.PositionMeasure - start,
+                SeparatorLength = lineBreak.PositionWrap - lineBreak.PositionMeasure
+            });
+            start = lineBreak.PositionWrap;
         }
-        destination.Add(new WordRange { Start = start, Length = value.Length - start });
-    }
-
-    /// <summary>
-    /// Whether a line may break after the hyphen-minus at <paramref name="index"/>, following UAX #14: not
-    /// after a hyphen that starts a word (LB20a), not before a digit (LB25), and not before a space, newline
-    /// or another hyphen, which break or join on their own. U+2011 (non-breaking hyphen) is not '-', so it
-    /// never breaks.
-    /// </summary>
-    static bool IsBreakAfterHyphen(string value, int index)
-    {
-        if (value[index] != '-' || index == 0 || index == value.Length - 1)
-        {
-            return false;
-        }
-        char before = value[index - 1];
-        char after = value[index + 1];
-        return !char.IsWhiteSpace(before)
-            && !char.IsWhiteSpace(after)
-            && after != '-'
-            && !char.IsDigit(after);
     }
 
     /// <summary>Rents the per-thread word buffer (cleared for reuse); a reentrant call gets a fresh list.</summary>

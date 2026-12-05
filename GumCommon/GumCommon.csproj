@@ -160,6 +160,7 @@
 		<Compile Include="..\RenderingLibrary\Graphics\IText.cs" Link="RenderingLibrary\IText.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\LetterCellScale.cs" Link="RenderingLibrary\LetterCellScale.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\IWrappedText.cs" Link="RenderingLibrary\IWrappedText.cs" />
+		<Compile Include="..\RenderingLibrary\Graphics\SpaceHyphenLineBreaker.cs" Link="RenderingLibrary\SpaceHyphenLineBreaker.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\ShaderParameters.cs" Link="RenderingLibrary\ShaderParameters.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\ShaderParameterText.cs" Link="RenderingLibrary\ShaderParameterText.cs" />
 		<Compile Include="..\RenderingLibrary\Graphics\ShaderParameterMarker.cs" Link="RenderingLibrary\ShaderParameterMarker.cs" />

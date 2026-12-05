@@ -159,6 +159,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderParameterText.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderParameterMarker.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderVariableNaming.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\SpaceHyphenLineBreaker.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderParameterVariables.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderResolverRequirement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RenderingLibrary\Graphics\ShaderSource.cs" />
