@@ -360,6 +360,88 @@ public class TextBoxWrappingTests : BaseTestClass
         textBox.CaretIndex.ShouldBe(wrappedText[0].Length);
     }
 
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void ShiftEnd_OnWrappedLineNotEndingInSpace_SelectsToAfterLastCharacter_OnThatRow(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = 1;
+
+        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.End, true, false, false);
+
+        textBox.SelectionStart.ShouldBe(1);
+        textBox.SelectionLength.ShouldBe(firstLineLength - 1);
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the row the selection ends on");
+    }
+
+#if !SKIA_LINKED_TESTS // drives the real cursor through Gum.Automation's GumDriver
+    // A TextBox on the root with the cursor driven through the service, for clicks and drags.
+    static (TextBox TextBox, global::Gum.Automation.GumDriver Driver) CreateWrappingTextBoxOnRoot(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.AddToRoot();
+        textBox.Text = text;
+        global::Gum.GumService.Default.Root.UpdateLayout();
+        global::Gum.Automation.GumDriver driver = global::Gum.Automation.GumDriver.ForGumService(global::Gum.GumService.Default);
+        driver.Install();
+        return (textBox, driver);
+    }
+
+    static int RowCenterY(TextBox textBox, float rowTop) =>
+        (int)(rowTop + ((TextBoxBaseVisual)textBox.Visual).CaretInstance.AbsoluteHeight / 2);
+
+    // Inside the box, right of every wrapped line's last character.
+    static int PastLineEndX(TextBox textBox) =>
+        (int)(textBox.Visual.AbsoluteLeft + textBox.Visual.AbsoluteWidth - 3);
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Click_PastEndOfWrappedLineNotEndingInSpace_PutsCaretAfterLastCharacter_OnThatRow(string text)
+    {
+        (TextBox textBox, global::Gum.Automation.GumDriver driver) = CreateWrappingTextBoxOnRoot(text);
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+
+        driver.Click(PastLineEndX(textBox), RowCenterY(textBox, rowTops[0]));
+
+        textBox.CaretIndex.ShouldBe(firstLineLength, "because a click past the end of the first row goes after its last character");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the clicked row");
+
+        driver.Click((int)visual.TextInstance.AbsoluteLeft, RowCenterY(textBox, rowTops[1]));
+
+        textBox.CaretIndex.ShouldBe(firstLineLength, "because a click left of the second row goes to its start");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[1], "because the caret is drawn on the clicked row");
+    }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Drag_ToPastEndOfWrappedLineNotEndingInSpace_SelectsToAfterLastCharacter_OnThatRow(string text)
+    {
+        (TextBox textBox, global::Gum.Automation.GumDriver driver) = CreateWrappingTextBoxOnRoot(text);
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+        int rowY = RowCenterY(textBox, rowTops[0]);
+
+        driver.MoveTo((int)visual.TextInstance.AbsoluteLeft, rowY);
+        driver.SetButton(global::Gum.Automation.MouseButton.Primary, held: true);
+        driver.MoveTo(PastLineEndX(textBox), rowY);
+        driver.SetButton(global::Gum.Automation.MouseButton.Primary, held: false);
+
+        textBox.SelectionStart.ShouldBe(0);
+        textBox.SelectionLength.ShouldBe(firstLineLength, "because dragging past the end of the first row selects all of it");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the row the drag ended on");
+    }
+#endif
+
 #if !SKIA_LINKED_TESTS // uses the MonoGame Gum.Clipboard seam
     [Fact]
     public void Paste_ShouldNotScrollHorizontally_WhenVisualWrapsAutomatically()

@@ -165,9 +165,10 @@ public abstract class TextBoxBase :
 
     protected int caretIndex;
 
-    // Set by End on a wrapped line that does not end in whitespace: the caret sits after the line's last
-    // character, which is the same index as the next line's start, and is drawn at the end of its own row
-    // instead of the start of the next (caret affinity, #8889). Any other caret move or text change clears it.
+    // Set when the caret goes after the last character of a wrapped line that does not end in whitespace (End,
+    // Up/Down, or a click or drag past the row's end). That index is also the next line's start; the flag draws
+    // it at the end of its own row instead of the start of the next (caret affinity, #8889). Any other caret
+    // move or text change clears it.
     bool _isCaretAtEndOfWrappedLine;
     /// <summary>
     /// Gets or sets the zero-based character position of the caret. Setting this value
@@ -837,14 +838,14 @@ public abstract class TextBoxBase :
         {
             if (MainCursor.WindowPushed == this.Visual && indexPushed != null && MainCursor.PrimaryDown && !MainCursor.PrimaryDoublePush)
             {
-                var currentIndex = GetCaretIndexAtCursor();
+                var currentIndex = GetCaretIndexAtCursor(out bool isAtEndOfWrappedLine);
 
                 var minIndex = System.Math.Min(currentIndex, indexPushed.Value);
 
                 var maxIndex = System.Math.Max(currentIndex, indexPushed.Value);
 
                 // The caret follows the dragged end, so Shift+arrows then move that end.
-                CaretIndex = currentIndex;
+                SetCaretIndexFromHit(currentIndex, isAtEndOfWrappedLine);
                 SetSelectionRange(minIndex, maxIndex - minIndex);
             }
         }
@@ -881,22 +882,41 @@ public abstract class TextBoxBase :
 
     private void UpdateCaretIndexFromCursor()
     {
-        int index = GetCaretIndexAtCursor();
+        int index = GetCaretIndexAtCursor(out bool isAtEndOfWrappedLine);
 
-        CaretIndex = index;
+        SetCaretIndexFromHit(index, isAtEndOfWrappedLine);
     }
 
-    private int GetCaretIndexAtCursor()
+    // A hit past the end of a row whose end is the next line's start keeps the caret drawn on the hit row.
+    private void SetCaretIndexFromHit(int index, bool isAtEndOfWrappedLine)
+    {
+        CaretIndex = index;
+        if (isAtEndOfWrappedLine)
+        {
+            _isCaretAtEndOfWrappedLine = true;
+            RefreshCaretAfterEdit();
+        }
+    }
+
+    private int GetCaretIndexAtCursor() => GetCaretIndexAtCursor(out _);
+
+    private int GetCaretIndexAtCursor(out bool isAtEndOfWrappedLine)
     {
         var cursorScreenX = MainCursor.XRespectingGumZoomAndBounds();
         var cursorScreenY = MainCursor.YRespectingGumZoomAndBounds();
-        return GetCaretIndexAtPosition(cursorScreenX, cursorScreenY);
+        return GetCaretIndexAtPosition(cursorScreenX, cursorScreenY, out isAtEndOfWrappedLine);
     }
 
     // Internal for tests; otherwise this would be private. Exposes the
     // screen-coordinates -> caret-index hit-test used by mouse clicks.
-    internal int GetCaretIndexAtPosition(float screenX, float screenY)
+    internal int GetCaretIndexAtPosition(float screenX, float screenY) =>
+        GetCaretIndexAtPosition(screenX, screenY, out _);
+
+    // isAtEndOfWrappedLine: the hit is past the end of a row whose end is the next line's start (see
+    // _isCaretAtEndOfWrappedLine).
+    private int GetCaretIndexAtPosition(float screenX, float screenY, out bool isAtEndOfWrappedLine)
     {
+        isAtEndOfWrappedLine = false;
         TextHitTesting.UnrotatePoint(coreTextObject, ref screenX, ref screenY);
 
         var cursorOffset = screenX - this.textComponent.GetAbsoluteLeft();
@@ -907,14 +927,35 @@ public abstract class TextBoxBase :
         }
 
         var topOfText = this.textComponent.GetAbsoluteTop() + VerticalAlignmentOffset;
+        float yOffset = screenY - topOfText;
 
-        return WrappedToTextIndex(DisplayedText, TextHitTesting.GetIndexInWrappedLines(
+        int wrappedIndex = TextHitTesting.GetIndexInWrappedLines(
             coreTextObject.WrappedText,
             cursorOffset,
-            screenY - topOfText,
+            yOffset,
             coreTextObject.GetDrawnLineTop,
             GetLineXOffsetForHorizontalAlignment,
-            GetIndex));
+            GetIndex);
+        isAtEndOfWrappedLine = IsHitAtEndOfWrappedLine(wrappedIndex, yOffset);
+        return WrappedToTextIndex(DisplayedText, wrappedIndex);
+    }
+
+    // Whether a hit at wrappedIndex, yOffset below the first line's top, is the end of a row whose end is the
+    // next line's start: the hit index is that start, but the hit is above the next row.
+    private bool IsHitAtEndOfWrappedLine(int wrappedIndex, float yOffset)
+    {
+        var lines = coreTextObject.WrappedText;
+        int startOfNextLine = 0;
+        for (int i = 0; i < lines.Count - 1; i++)
+        {
+            startOfNextLine += lines[i].Length;
+            if (startOfNextLine >= wrappedIndex)
+            {
+                return startOfNextLine == wrappedIndex && EndsAtNextLineStart(i)
+                    && yOffset < coreTextObject.GetDrawnLineTop(i + 1);
+            }
+        }
+        return false;
     }
 
     // The same hit test as TextExtensions.GetCharacterIndexAtPosition, in TextHitTesting.GetIndexInLine.
@@ -1161,14 +1202,9 @@ public abstract class TextBoxBase :
                 coreTextObject.GetDrawnLineTop,
                 GetLineXOffsetForHorizontalAlignment,
                 GetIndex);
-            CaretIndex = WrappedToTextIndex(DisplayedText, wrappedIndex);
-
             // Landing after the last character of the target line keeps the caret on that row, as End does.
-            if (EndsAtNextLineStart(targetLine) && wrappedIndex == GetWrappedStartOfLine(targetLine + 1))
-            {
-                _isCaretAtEndOfWrappedLine = true;
-                RefreshCaretAfterEdit();
-            }
+            SetCaretIndexFromHit(WrappedToTextIndex(DisplayedText, wrappedIndex),
+                IsHitAtEndOfWrappedLine(wrappedIndex, targetMiddle));
         }
     }
 
