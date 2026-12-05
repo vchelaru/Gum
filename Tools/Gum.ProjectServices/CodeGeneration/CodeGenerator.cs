@@ -5516,16 +5516,40 @@ public class CodeGenerator
                 thisOptionalVisual = "this.Visual";
             }
 
+            // A category without states has no name to apply (and a switch with only a throwing default
+            // would make the code after it unreachable, CS0162).
+            if (category.States.Count == 0)
+            {
+                tabCount--;
+                stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+                tabCount--;
+                stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+                return tabCount;
+            }
+
             stringBuilder.AppendLine(ToTabs(tabCount) + $"if(value != null)");
             stringBuilder.AppendLine(ToTabs(tabCount) + "{");
             tabCount++;
 
+            // A switch maps the enum to the state name without allocating (a lambda capturing value and a
+            // boxed ToString did, on every set). ApplyState(category, name) records the state for hot reload.
+            stringBuilder.AppendLine(ToTabs(tabCount) + "string stateName;");
+            stringBuilder.AppendLine(ToTabs(tabCount) + "switch (value.Value)");
+            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+            tabCount++;
+            foreach (var state in category.States)
+            {
+                stringBuilder.AppendLine(ToTabs(tabCount) +
+                    $"case {categoryName}.{_codeGenerationNameVerifier.ToCSharpName(state.Name)}: stateName = {ToStringLiteral(state.Name)}; break;");
+            }
+            stringBuilder.AppendLine(ToTabs(tabCount) + "default: throw new global::System.ArgumentOutOfRangeException(nameof(value));");
+            tabCount--;
+            stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+
             stringBuilder.AppendLine(ToTabs(tabCount) + $"if({categories}.ContainsKey(\"{category}\"))");
             stringBuilder.AppendLine(ToTabs(tabCount) + "{");
             tabCount++;
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"var category = {categories}[\"{category}\"];");
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"var state = category.States.Find(item => item.Name == value.ToString());");
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"{thisOptionalVisual}.ApplyState(state);");
+            stringBuilder.AppendLine(ToTabs(tabCount) + $"{thisOptionalVisual}.ApplyState(\"{category}\", stateName);");
             tabCount--;
             stringBuilder.AppendLine(ToTabs(tabCount) + "}");
             stringBuilder.AppendLine(ToTabs(tabCount) + $"else");
@@ -5539,8 +5563,19 @@ public class CodeGenerator
             }
 
             stringBuilder.AppendLine(ToTabs(tabCount) + $"var category = {tagCategories}.FirstOrDefault(item => item.Name == \"{category}\");");
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"var state = category.States.Find(item => item.Name == value.ToString());");
+            // A loop, not a lambda: a lambda capturing stateName would allocate its closure on every set.
+            stringBuilder.AppendLine(ToTabs(tabCount) + "foreach (var state in category.States)");
+            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+            tabCount++;
+            stringBuilder.AppendLine(ToTabs(tabCount) + "if (state.Name == stateName)");
+            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+            tabCount++;
             stringBuilder.AppendLine(ToTabs(tabCount) + $"{thisOptionalVisual}.ApplyState(state);");
+            stringBuilder.AppendLine(ToTabs(tabCount) + "break;");
+            tabCount--;
+            stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+            tabCount--;
+            stringBuilder.AppendLine(ToTabs(tabCount) + "}");
             tabCount--;
             stringBuilder.AppendLine(ToTabs(tabCount) + "}");
 

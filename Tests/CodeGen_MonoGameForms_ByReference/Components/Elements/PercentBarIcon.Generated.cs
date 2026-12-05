@@ -51,17 +51,29 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
             _barDecorCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case BarDecorCategory.None: stateName = @"None"; break;
+                    case BarDecorCategory.CautionLines: stateName = @"CautionLines"; break;
+                    case BarDecorCategory.VerticalLines: stateName = @"VerticalLines"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("BarDecorCategory"))
                 {
-                    var category = Visual.Categories["BarDecorCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("BarDecorCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "BarDecorCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

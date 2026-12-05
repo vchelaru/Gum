@@ -44,17 +44,33 @@ partial class ButtonIconRuntime : ContainerRuntime
             _buttonCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ButtonCategory.Enabled: stateName = @"Enabled"; break;
+                    case ButtonCategory.Disabled: stateName = @"Disabled"; break;
+                    case ButtonCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ButtonCategory.Pushed: stateName = @"Pushed"; break;
+                    case ButtonCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ButtonCategory.Focused: stateName = @"Focused"; break;
+                    case ButtonCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ButtonCategory"))
                 {
-                    var category = Categories["ButtonCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ButtonCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

@@ -58,17 +58,34 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
             _toggleCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ToggleCategory.EnabledOn: stateName = @"EnabledOn"; break;
+                    case ToggleCategory.EnabledOff: stateName = @"EnabledOff"; break;
+                    case ToggleCategory.DisabledOn: stateName = @"DisabledOn"; break;
+                    case ToggleCategory.DisabledOff: stateName = @"DisabledOff"; break;
+                    case ToggleCategory.HighlightedOn: stateName = @"HighlightedOn"; break;
+                    case ToggleCategory.HighlightedOff: stateName = @"HighlightedOff"; break;
+                    case ToggleCategory.PushedOn: stateName = @"PushedOn"; break;
+                    case ToggleCategory.PushedOff: stateName = @"PushedOff"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ToggleCategory"))
                 {
-                    var category = Visual.Categories["ToggleCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ToggleCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ToggleCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

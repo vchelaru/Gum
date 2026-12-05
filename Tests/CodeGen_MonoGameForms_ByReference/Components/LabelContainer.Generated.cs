@@ -49,17 +49,27 @@ partial class LabelContainer : global::Gum.Forms.Controls.FrameworkElement
             _category1State = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case Category1.SetState1: stateName = @"SetState1"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("Category1"))
                 {
-                    var category = Visual.Categories["Category1"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("Category1", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "Category1");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

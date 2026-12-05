@@ -53,17 +53,30 @@ partial class ItemsControl : global::Gum.Forms.Controls.ItemsControl
             _itemsControlCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ItemsControlCategory.Enabled: stateName = @"Enabled"; break;
+                    case ItemsControlCategory.Disabled: stateName = @"Disabled"; break;
+                    case ItemsControlCategory.Focused: stateName = @"Focused"; break;
+                    case ItemsControlCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ItemsControlCategory"))
                 {
-                    var category = Visual.Categories["ItemsControlCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ItemsControlCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ItemsControlCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

@@ -45,17 +45,28 @@ partial class ScrollViewerRuntime : ContainerRuntime
             _scrollBarVisibilityState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ScrollBarVisibility.NoScrollBar: stateName = @"NoScrollBar"; break;
+                    case ScrollBarVisibility.VerticalScrollVisible: stateName = @"VerticalScrollVisible"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ScrollBarVisibility"))
                 {
-                    var category = Categories["ScrollBarVisibility"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ScrollBarVisibility", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarVisibility");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -70,17 +81,28 @@ partial class ScrollViewerRuntime : ContainerRuntime
             _scrollViewerCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ScrollViewerCategory.Enabled: stateName = @"Enabled"; break;
+                    case ScrollViewerCategory.Focused: stateName = @"Focused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ScrollViewerCategory"))
                 {
-                    var category = Categories["ScrollViewerCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ScrollViewerCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollViewerCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

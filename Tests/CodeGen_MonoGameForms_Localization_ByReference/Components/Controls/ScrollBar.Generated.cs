@@ -52,21 +52,6 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         set
         {
             _scrollBarCategoryState = value;
-            if(value != null)
-            {
-                if(Visual.Categories.ContainsKey("ScrollBarCategory"))
-                {
-                    var category = Visual.Categories["ScrollBarCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
-                }
-                else
-                {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
-                }
-            }
         }
     }
 
@@ -79,17 +64,28 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
             _orientationCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case OrientationCategory.Vertical: stateName = @"Vertical"; break;
+                    case OrientationCategory.Horizontal: stateName = @"Horizontal"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("OrientationCategory"))
                 {
-                    var category = Visual.Categories["OrientationCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("OrientationCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "OrientationCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

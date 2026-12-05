@@ -45,17 +45,33 @@ partial class SliderRuntime : ContainerRuntime
             _sliderCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case SliderCategory.Enabled: stateName = @"Enabled"; break;
+                    case SliderCategory.Disabled: stateName = @"Disabled"; break;
+                    case SliderCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    case SliderCategory.Focused: stateName = @"Focused"; break;
+                    case SliderCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case SliderCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case SliderCategory.Pushed: stateName = @"Pushed"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("SliderCategory"))
                 {
-                    var category = Categories["SliderCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("SliderCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "SliderCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

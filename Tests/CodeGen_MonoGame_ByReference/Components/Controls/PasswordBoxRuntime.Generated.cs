@@ -41,17 +41,30 @@ partial class PasswordBoxRuntime : ContainerRuntime
             _passwordBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case PasswordBoxCategory.Enabled: stateName = @"Enabled"; break;
+                    case PasswordBoxCategory.Disabled: stateName = @"Disabled"; break;
+                    case PasswordBoxCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case PasswordBoxCategory.Selected: stateName = @"Selected"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("PasswordBoxCategory"))
                 {
-                    var category = Categories["PasswordBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("PasswordBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PasswordBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

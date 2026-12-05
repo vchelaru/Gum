@@ -52,17 +52,30 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
             _listBoxItemCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ListBoxItemCategory.Enabled: stateName = @"Enabled"; break;
+                    case ListBoxItemCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ListBoxItemCategory.Selected: stateName = @"Selected"; break;
+                    case ListBoxItemCategory.Focused: stateName = @"Focused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ListBoxItemCategory"))
                 {
-                    var category = Visual.Categories["ListBoxItemCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ListBoxItemCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ListBoxItemCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
