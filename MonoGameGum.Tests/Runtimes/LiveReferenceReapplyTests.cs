@@ -3,7 +3,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 using Shouldly;
 using Xunit;
 
@@ -56,7 +56,7 @@ public class LiveReferenceReapplyTests : BaseTestClass
 
         holder.Width = 250;
 
-        inner.GetAbsoluteWidth().ShouldBe(250f);
+        inner.AbsoluteWidth.ShouldBe(250f);
         target.Width.ShouldBe(250f);
     }
 
@@ -102,9 +102,9 @@ public class LiveReferenceReapplyTests : BaseTestClass
         service.CanvasHeight = 200;
         service.Root.UpdateLayout();
 
-        screen.GetAbsoluteHeight().ShouldBe(200f);
+        screen.AbsoluteHeight.ShouldBe(200f);
         window.MaxHeight.ShouldBe(150f);
-        window.GetAbsoluteHeight().ShouldBe(150f);
+        window.AbsoluteHeight.ShouldBe(150f);
         service.Root.Children.Remove(screen);
     }
 
@@ -127,11 +127,11 @@ public class LiveReferenceReapplyTests : BaseTestClass
     {
         GraphicalUiElement card = BuildCard();
         Gum.GueDeriving.TextRuntime title = (Gum.GueDeriving.TextRuntime)card.GetGraphicalUiElementByName("TitleText")!;
-        card.Width.ShouldBe(title.GetAbsoluteWidth() + 20);
+        card.Width.ShouldBe(title.AbsoluteWidth + 20);
 
         title.Text = "A much longer title here";
 
-        card.Width.ShouldBe(title.GetAbsoluteWidth() + 20);
+        card.Width.ShouldBe(title.AbsoluteWidth + 20);
     }
 
     // Grow: Target.Width = Target.AbsoluteWidth + 1, so each run of the row adds one.
@@ -280,14 +280,14 @@ public class LiveReferenceReapplyTests : BaseTestClass
         GraphicalUiElement window = screen.GetGraphicalUiElementByName(rowOnComponent ? "Dialog" : "Window")!;
         service.Root.Children.Add(screen);
         window.MaxHeight.ShouldBe(310f);
-        window.GetAbsoluteHeight().ShouldBe(310f);
+        window.AbsoluteHeight.ShouldBe(310f);
 
         // What GumService's window fit does on a resize.
         service.CanvasHeight = 200;
         service.Root.UpdateLayout();
 
         window.MaxHeight.ShouldBe(150f);
-        window.GetAbsoluteHeight().ShouldBe(150f);
+        window.AbsoluteHeight.ShouldBe(150f);
         service.Root.Children.Remove(screen);
     }
 }
