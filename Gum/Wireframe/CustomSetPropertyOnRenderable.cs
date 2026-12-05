@@ -2605,17 +2605,20 @@ public partial class CustomSetPropertyOnRenderable
 
         // Attempt to load from Embedded Resource, unless the project has its own font file for these
         // properties (#7604): the embedded fonts are Latin-1 only, so they would hide a generated font
-        // that holds more glyphs. The disk load below picks the project's file up.
-#if KNI
-        // KNI may run in a browser without File.Exists, so the embedded font keeps precedence there.
-        bool projectHasFontFile = false;
-#else
-        bool projectHasFontFile = FontFileExists(fullFileName);
-#endif
-
-        if (fontName != null && font == null && !projectHasFontFile)
+        // that holds more glyphs. The disk load below picks the project's file up. The file check runs
+        // only when the cache missed, because only then can the embedded font be picked.
+        if (fontName != null && font == null)
         {
-            font = GetFontDisposable(fontName);
+#if KNI
+            // KNI may run in a browser without File.Exists, so the embedded font keeps precedence there.
+            bool projectHasFontFile = false;
+#else
+            bool projectHasFontFile = FontFileExists(fullFileName);
+#endif
+            if (!projectHasFontFile)
+            {
+                font = GetFontDisposable(fontName);
+            }
         }
 
         // Try in-memory font creation first (no disk I/O)
