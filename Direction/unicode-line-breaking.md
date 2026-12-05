@@ -117,6 +117,18 @@ follow in lockstep.
   classes and a run of spaces counting as one opportunity. Latin text barely changes; the real gain is that
   CJK text without spaces, which never wraps today, would.
 
+Decided 2026-12-05: the 3.0 data is a hand-picked table of character ranges with flags, stored as a
+`ReadOnlySpan<byte>` (RVA data compiled into the DLL) with a Latin-1 lookup, not RichTextKit's lazily loaded
+trie. A's whole cost is fixed and countable: no load step, no allocation, no hitch. An ASCII-only game pays
+only about +2.2 ns/char on Latin wraps (breaker 0.99 to 3.2 ns/char, about 2% of a 97 ns/char wrap). A kana
+fast path or a page table could close the CJK gap (not measured). Numbers from a spike (LineBreak 12.0 data
+mapped to 3.0-style flags, net8 Release):
+
+| Shape | Data | DLL size | Memory | First non-Latin char | CJK |
+|---|---|---|---|---|---|
+| A: range table (chosen) | 803 runs, 3.2 KB | +6,144 B | 0 B | no cost | 32.8 ns/char |
+| B: trie (rejected) | 4.8 KB compressed | about +9 KB | 164 KB allocated, 93 KB kept | 6 to 8 ms hitch | 20.0 ns/char |
+
 ## Log
 
 - 2026-12-05: steps 1 and 2 (#8895).
