@@ -358,6 +358,19 @@ public partial class GumService : IGumService
     }
 
     /// <summary>
+    /// Stops all layout until <see cref="ResumeLayout"/> is called. Changes made in between record the
+    /// elements whose layout was skipped instead of laying them out, so a batch of changes is laid out once.
+    /// This is the recommended way to batch layout changes.
+    /// </summary>
+    public void SuspendLayout() => GraphicalUiElement.SuspendAllLayout();
+
+    /// <summary>
+    /// Ends a <see cref="SuspendLayout"/> and lays out the elements whose layout was skipped while it was
+    /// suspended, wherever they are, parents first. Elements that did not change are not laid out.
+    /// </summary>
+    public void ResumeLayout() => GraphicalUiElement.ResumeAllLayout();
+
+    /// <summary>
     /// Re-translates all live text on Root, PopupRoot, and ModalRoot using the
     /// current language on <see cref="LocalizationService"/>. Call this after
     /// changing <see cref="ILocalizationService.CurrentLanguage"/> if you have

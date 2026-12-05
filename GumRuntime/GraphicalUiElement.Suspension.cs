@@ -173,9 +173,11 @@ public partial class GraphicalUiElement
         }
     }
 
-    // While RunWithAllLayoutSuspended runs its change, every element given deferred layout or font work
+    // Between SuspendAllLayout and ResumeAllLayout, every element given deferred layout or font work
     // under IsAllLayoutSuspended is listed here, so that work runs afterwards even when it lies outside
     // the subtree the caller flushes, such as a ComboBox's text set by a selection change (#6736).
+    // Thread static like the flag it records for.
+    [ThreadStatic]
     private static List<GraphicalUiElement>? s_globallyDeferred;
     private bool isListedAsGloballyDeferred;
 
@@ -185,6 +187,35 @@ public partial class GraphicalUiElement
         {
             isListedAsGloballyDeferred = true;
             s_globallyDeferred.Add(this);
+        }
+    }
+
+    /// <summary>
+    /// Sets <see cref="IsAllLayoutSuspended"/> and starts recording the elements whose layout or font work
+    /// is deferred, for <see cref="ResumeAllLayout()"/>. Called by <c>GumService.SuspendLayout</c>.
+    /// </summary>
+    internal static void SuspendAllLayout()
+    {
+        IsAllLayoutSuspended = true;
+        s_globallyDeferred ??= new List<GraphicalUiElement>();
+    }
+
+    /// <summary>
+    /// Clears <see cref="IsAllLayoutSuspended"/> and runs the work deferred on every element recorded since
+    /// <see cref="SuspendAllLayout"/>, ancestors first. Called by <c>GumService.ResumeLayout</c>.
+    /// </summary>
+    internal static void ResumeAllLayout() => ResumeAllLayout(flushRoot: null);
+
+    private static void ResumeAllLayout(GraphicalUiElement? flushRoot)
+    {
+        List<GraphicalUiElement>? deferred = s_globallyDeferred;
+        s_globallyDeferred = null;
+        IsAllLayoutSuspended = false;
+
+        flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
+        if (deferred != null)
+        {
+            RunRecordedDeferredLayout(deferred);
         }
     }
 
@@ -202,9 +233,7 @@ public partial class GraphicalUiElement
             return;
         }
 
-        List<GraphicalUiElement> deferred = new List<GraphicalUiElement>();
-        IsAllLayoutSuspended = true;
-        s_globallyDeferred = deferred;
+        SuspendAllLayout();
         bool completed = false;
         try
         {
@@ -213,20 +242,19 @@ public partial class GraphicalUiElement
         }
         finally
         {
-            s_globallyDeferred = null;
-            IsAllLayoutSuspended = false;
             if (!completed)
             {
-                // The flush below won't run, so the elements must be recordable by the next change.
-                foreach (GraphicalUiElement element in deferred)
+                // No flush runs, so the elements must be recordable by the next change.
+                foreach (GraphicalUiElement element in s_globallyDeferred!)
                 {
                     element.isListedAsGloballyDeferred = false;
                 }
+                s_globallyDeferred = null;
+                IsAllLayoutSuspended = false;
             }
         }
 
-        flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
-        RunRecordedDeferredLayout(deferred);
+        ResumeAllLayout(flushRoot);
     }
 
     private static void RunRecordedDeferredLayout(List<GraphicalUiElement> deferred)

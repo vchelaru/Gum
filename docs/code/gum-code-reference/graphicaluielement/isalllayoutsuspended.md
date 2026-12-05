@@ -6,6 +6,12 @@ The static `IsAllLayoutSuspended` property skips layout for every `GraphicalUiEl
 
 This property is false by default, which means layout is not suspended. It applies only to the thread that sets it, so a screen built on a background thread does not stop layout on the main thread.
 
+To batch a layout change, call `GumService.SuspendLayout` and `ResumeLayout` instead of setting this property yourself. They set and clear it, and `ResumeLayout` lays out the skipped elements for you.
+
+{% hint style="info" %}
+**Shipping after December 2026:** `GumService.SuspendLayout` and `ResumeLayout` ship in the first release after December 5, 2026, or now if building Gum from source. Before this, use `IsAllLayoutSuspended` followed by `UpdateLayout` as shown below.
+{% endhint %}
+
 ## Common Usage
 
 By default changes to Gum immediately result in a layout. For example, consider the following code:
@@ -27,6 +33,30 @@ However, typically a layout is not needed until all objects have been added and 
 
 ```csharp
 // Initialize
+GumUI.SuspendLayout();
+
+var child = new ColoredRectangleRuntime();
+parent.Children.Add(child);
+
+child.X = 100;
+child.Y = 200;
+child.Width = 50;
+child.Height = 30;
+
+// Lays out every element whose layout was skipped while suspended
+GumUI.ResumeLayout();
+```
+
+`ResumeLayout` lays out only the elements that changed while layout was suspended, wherever they are, parents first. An element that did not change is laid out only when a changed element's layout reaches it, such as a sibling in the same stack, so the same calls also suit changing a few elements in a large existing tree.
+
+`GumUI` is the `GumService` property described on the [GumService](../gumservice-gumui/README.md) page. Code written against `IGumService` has the same two methods.
+
+## Setting IsAllLayoutSuspended Directly
+
+Setting the property yourself also suspends layout, but nothing is laid out when it is set back to false:
+
+```csharp
+// Initialize
 GraphicalUiElement.IsAllLayoutSuspended = true;
 
 var child = new ColoredRectangleRuntime();
@@ -42,24 +72,7 @@ GraphicalUiElement.IsAllLayoutSuspended = false;
 parent.UpdateLayout();
 ```
 
-Setting `IsAllLayoutSuspended` back to false does not lay anything out. Elements keep their old positions and sizes until you call `UpdateLayout`, which must come after the flag is false.
-
-## What the Final UpdateLayout Costs
-
-`parent.UpdateLayout()` lays out `parent` and every element below it, including elements that did not change. This suits building new UI, where every element needs a first layout anyway.
-
-To change a few elements in a large existing tree, use `SuspendLayout` and `ResumeLayout` on the element instead. `ResumeLayout` lays out only the elements that changed while suspended:
-
-```csharp
-// Update
-parent.SuspendLayout(recursive: true);
-
-child.Width = 60;
-child.Height = 40;
-
-// Lays out only child and what it affects, such as a parent sized by its children
-parent.ResumeLayout(recursive: true);
-```
+Elements keep their old positions and sizes until you call `UpdateLayout`, which must come after the flag is false. `parent.UpdateLayout()` lays out `parent` and every element below it, including elements that did not change, and misses elements outside `parent` that changed, which `GumService.ResumeLayout` lays out.
 
 ## Text While Layout Is Suspended
 
@@ -67,7 +80,7 @@ Changing a text's `Text` wraps the new text right away, using the width from the
 
 ## Code Example - Measuring Layout Calls
 
-The UpdateLayoutCallCount property can be used to measure the number of UpdateLayout calls. It can be used to compare the number of layout calls reduced by using IsAllLayoutSuspended.
+The UpdateLayoutCallCount property can be used to measure the number of UpdateLayout calls. It can be used to compare the number of layout calls reduced by suspending layout.
 
 For example, the following code can be used to display layout calls:
 
@@ -110,7 +123,7 @@ We can add additional code to suppress layouts until we are finished adding all 
 var layoutCountBefore = GraphicalUiElement.UpdateLayoutCallCount;
 var stackingContainer = new ContainerRuntime();
 
-GraphicalUiElement.IsAllLayoutSuspended = true;// <---------New
+GumUI.SuspendLayout(); // <---------New
 stackingContainer.Width = 200;
 stackingContainer.ChildrenLayout = Gum.Managers.ChildrenLayout.LeftToRightStack;
 stackingContainer.StackSpacing = 3;
@@ -128,8 +141,7 @@ for (int i = 0; i < 70; i++)
 }
 
 Root.Children.Add(stackingContainer);
-GraphicalUiElement.IsAllLayoutSuspended = false; // <---------New
-stackingContainer.UpdateLayout(); // <---------New
+GumUI.ResumeLayout(); // <---------New
 var layoutCountAfter = GraphicalUiElement.UpdateLayoutCallCount;
 System.Diagnostics.Debug.WriteLine($"Number of layout calls: {layoutCountAfter - layoutCountBefore}");
 ```

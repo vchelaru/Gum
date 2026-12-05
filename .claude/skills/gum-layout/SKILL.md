@@ -72,6 +72,7 @@ system, dirty tracking, and performance considerations.
 ### Key Properties
 - `IsLayoutSuspended` — instance-level pause
 - `IsAllLayoutSuspended` — thread-static global pause (background loading)
+- To batch a change in game code, `GumService.SuspendLayout()` / `ResumeLayout()` set and clear `IsAllLayoutSuspended` and lay out only the elements skipped meanwhile (see gum-service, "Batching Layout")
 - `GlobalFontScale` — multiplier for AbsoluteMultipliedByFontScale
 - `CanvasWidth` / `CanvasHeight` — root canvas size
 

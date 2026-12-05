@@ -51,6 +51,28 @@ If the Gum project is located outside of the Content folder, it can be loaded us
 2. Set `FileManager.RelativeDirectory = "resources/";` prior to loading, then pass `"GumProject/GumProject.gumj"`.
 3. Set an absolute path, such as `"c:/Gum/GumProject.gumj"`. Be careful specifying an absolute path as this may prevent your project from running on other machines.
 
+## Batching Layout Changes
+
+Every change to a visual, such as setting `Width` or adding a child, lays it out right away. To make many changes and lay them out once, call `SuspendLayout` before the changes and `ResumeLayout` after them:
+
+```csharp
+// Initialize
+GumUI.SuspendLayout();
+
+var child = new ColoredRectangleRuntime();
+parent.Children.Add(child);
+child.Width = 50;
+child.Height = 30;
+
+GumUI.ResumeLayout();
+```
+
+`ResumeLayout` lays out the elements whose layout was skipped while suspended, parents first, wherever they are in the UI. Elements that did not change are laid out only when a changed element's layout reaches them. See [IsAllLayoutSuspended](../graphicaluielement/isalllayoutsuspended.md) for details and layout call counts.
+
+{% hint style="info" %}
+**Shipping after December 2026:** `GumService.SuspendLayout` and `ResumeLayout` ship in the first release after December 5, 2026, or now if building Gum from source. Before this, use `IsAllLayoutSuspended` followed by `UpdateLayout`.
+{% endhint %}
+
 ## More Than One GumService
 
 Most games use one GumService. If you create a second one with `new GumService()`, `IGumService.Default` (and `GumService.Default`) is the service that code runs as. The first service to call `Initialize` becomes the default and a second `Initialize` leaves it alone. `Update` and `Draw` make their own service the default for the length of the call, so event handlers see the service that raised them.

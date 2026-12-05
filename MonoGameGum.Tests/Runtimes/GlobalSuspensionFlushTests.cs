@@ -2,14 +2,15 @@ using System;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Wireframe;
+using RenderingLibrary;
 using Shouldly;
 using Xunit;
 
 namespace MonoGameGum.Tests.Runtimes;
 
 /// <summary>
-/// GraphicalUiElement.RunWithAllLayoutSuspended runs the layout deferred on every element the change
-/// dirtied, not only under the flush root (#6736).
+/// GraphicalUiElement.RunWithAllLayoutSuspended and GumService.SuspendLayout/ResumeLayout run the layout
+/// deferred on every element the change dirtied, not only under the flush root (#6736, #8872).
 /// </summary>
 public class GlobalSuspensionFlushTests : BaseTestClass
 {
@@ -66,5 +67,58 @@ public class GlobalSuspensionFlushTests : BaseTestClass
         GraphicalUiElement.RunWithAllLayoutSuspended(() => root.Width = 80, flushRoot: null);
 
         root.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServiceResumeLayout_LaysOutElementChangedWhileSuspended()
+    {
+        ContainerRuntime child = CreateChildOf300WideParent();
+
+        Gum.GumService.Default.SuspendLayout();
+        child.Width = 80;
+        child.AbsoluteWidth.ShouldBe(10);
+        Gum.GumService.Default.ResumeLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended.ShouldBeFalse();
+        child.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServiceResumeLayout_DoesNotLayOutUnchangedElements()
+    {
+        ContainerRuntime unchangedParent = new();
+        unchangedParent.Children!.Add(new ContainerRuntime());
+        unchangedParent.Children.Add(new ContainerRuntime());
+        ContainerRuntime changed = new();
+        changed.WidthUnits = DimensionUnitType.Absolute;
+        changed.Width = 10;
+
+        IGumService service = Gum.GumService.Default;
+        service.SuspendLayout();
+        changed.Width = 80;
+        int countBeforeResume = GraphicalUiElement.UpdateLayoutCallCount;
+        service.ResumeLayout();
+
+        (GraphicalUiElement.UpdateLayoutCallCount - countBeforeResume).ShouldBe(1);
+        changed.AbsoluteWidth.ShouldBe(80);
+    }
+
+    [Fact]
+    public void GumServiceResumeLayout_UpdatesParentSizedByChildren()
+    {
+        ContainerRuntime parent = new();
+        parent.WidthUnits = DimensionUnitType.RelativeToChildren;
+        parent.Width = 0;
+        ContainerRuntime child = new();
+        child.WidthUnits = DimensionUnitType.Absolute;
+        child.Width = 10;
+        parent.Children!.Add(child);
+        parent.AbsoluteWidth.ShouldBe(10);
+
+        Gum.GumService.Default.SuspendLayout();
+        child.Width = 120;
+        Gum.GumService.Default.ResumeLayout();
+
+        parent.AbsoluteWidth.ShouldBe(120);
     }
 }

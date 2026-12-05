@@ -272,6 +272,19 @@ namespace RenderingLibrary
         }
 
         /// <summary>
+        /// Stops all layout until <see cref="ResumeLayout"/> is called. Changes made in between record the
+        /// elements whose layout was skipped instead of laying them out, so a batch of changes is laid out once.
+        /// This is the recommended way to batch layout changes.
+        /// </summary>
+        void SuspendLayout() => GraphicalUiElement.SuspendAllLayout();
+
+        /// <summary>
+        /// Ends a <see cref="SuspendLayout"/> and lays out the elements whose layout was skipped while it was
+        /// suspended, wherever they are, parents first. Elements that did not change are not laid out.
+        /// </summary>
+        void ResumeLayout() => GraphicalUiElement.ResumeAllLayout();
+
+        /// <summary>
         /// Re-translates all live text on <see cref="Root"/>, <see cref="PopupRoot"/> and
         /// <see cref="ModalRoot"/> using the current language of <see cref="LocalizationService"/>. Text
         /// assigned through the no-translate path is skipped.
