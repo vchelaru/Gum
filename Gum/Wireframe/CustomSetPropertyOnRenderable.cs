@@ -2451,9 +2451,7 @@ public partial class CustomSetPropertyOnRenderable
     }
 
     /// <summary>
-    /// Sets <paramref name="bmfcSave"/>'s ranges from the project: the entry for <paramref name="fontIdentity"/>
-    /// (a system family name, or the font file path as typed), else the project-wide range, else the
-    /// default ranges when no project is loaded.
+    /// Whether the loaded project names font cache files with a hash of the font file's path (#6007).
     /// </summary>
     internal static bool ProjectHashesFontCacheNames =>
         ObjectFinder.Self.GumProjectSave?.UsesPathHashedFontCacheNames == true;
@@ -2471,6 +2469,11 @@ public partial class CustomSetPropertyOnRenderable
         bmfcSave.FontFileAsReferenced = fontFilePathAsReferenced;
     }
 
+    /// <summary>
+    /// Sets <paramref name="bmfcSave"/>'s ranges from the project: the entry for <paramref name="fontIdentity"/>
+    /// (a system family name, or the font file path as typed), else the project-wide range, else the
+    /// default ranges when no project is loaded.
+    /// </summary>
     private static void ApplyProjectFontRanges(BmfcSave bmfcSave, GumProjectSave? gumProject, string? fontIdentity)
     {
         bool isFontSpecific = false;
@@ -2715,7 +2718,7 @@ public partial class CustomSetPropertyOnRenderable
         // FRB may dispose fonts, so let's check:
 
 #if FULL_DIAGNOSTICS
-        if (font?.Textures.Any(item => item?.IsDisposed == true) == true)
+        if (font != null && HasDisposedTexture(font))
         {
             throw new InvalidOperationException("The returned font has a disposed texture");
         }
@@ -2738,6 +2741,23 @@ public partial class CustomSetPropertyOnRenderable
         }
 
         return font;
+    }
+
+    /// <summary>
+    /// Whether any of <paramref name="font"/>'s texture pages has been disposed, which happens when another system
+    /// owns the textures (such as FlatRedBall).
+    /// </summary>
+    internal static bool HasDisposedTexture(BitmapFont font)
+    {
+        Texture2D?[] textures = font.Textures;
+        for (int i = 0; i < textures.Length; i++)
+        {
+            if (textures[i]?.IsDisposed == true)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 #endif
 
@@ -3003,7 +3023,7 @@ public partial class CustomSetPropertyOnRenderable
                     }
 #endif
                 }
-                else if (font.Textures.Any(item => item?.IsDisposed == true))
+                else if (HasDisposedTexture(font))
                 {
                     // The BitmapFont is cached by Gum, but the underlying Texture2D might be managed by something else (like FRB).
                     // This means that the Texture can be disposed without the BitmapFont being disposed. If this is the case we should
