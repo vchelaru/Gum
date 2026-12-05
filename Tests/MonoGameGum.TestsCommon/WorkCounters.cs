@@ -16,6 +16,7 @@ namespace MonoGameGum.TestsCommon;
 /// <param name="DeferredLayoutsRecorded">Elements recorded as having work deferred by RunWithAllLayoutSuspended.</param>
 /// <param name="DeferredLayoutFlushes">Times RunWithAllLayoutSuspended ran the work it deferred.</param>
 /// <param name="LayoutResumedRaises">Resumes that reached the point where LayoutResumed is raised.</param>
+/// <param name="DrawLineMeasures">Text draws that measured their lines for alignment or inline variables.</param>
 public readonly record struct WorkCounters(
     int UpdateLayoutCalls,
     int PlaceOnlyVisits,
@@ -25,7 +26,8 @@ public readonly record struct WorkCounters(
     int FontFileProbes,
     int DeferredLayoutsRecorded,
     int DeferredLayoutFlushes,
-    int LayoutResumedRaises)
+    int LayoutResumedRaises,
+    int DrawLineMeasures)
 {
     /// <summary>The counters' current totals.</summary>
     public static WorkCounters Read() => new(
@@ -37,7 +39,8 @@ public readonly record struct WorkCounters(
         CustomSetPropertyOnRenderable.FontFileExistsProbeCount,
         GraphicalUiElement.DeferredLayoutRecordedCount,
         GraphicalUiElement.DeferredLayoutFlushCount,
-        GraphicalUiElement.LayoutResumedRaiseCount);
+        GraphicalUiElement.LayoutResumedRaiseCount,
+        Text.DrawLineMeasureCount);
 
     /// <summary>The work <paramref name="action"/> did.</summary>
     public static WorkCounters Measure(Action action)
@@ -57,5 +60,6 @@ public readonly record struct WorkCounters(
         after.FontFileProbes - before.FontFileProbes,
         after.DeferredLayoutsRecorded - before.DeferredLayoutsRecorded,
         after.DeferredLayoutFlushes - before.DeferredLayoutFlushes,
-        after.LayoutResumedRaises - before.LayoutResumedRaises);
+        after.LayoutResumedRaises - before.LayoutResumedRaises,
+        after.DrawLineMeasures - before.DrawLineMeasures);
 }
