@@ -208,11 +208,20 @@ public partial class GraphicalUiElement
         unitType == DimensionUnitType.ScreenPixel ||
         unitType == DimensionUnitType.RelativeToMaxParentOrChildren;
 
+    /// <param name="childrenUpdateDepth">How many levels below this element are laid out.</param>
+    /// <param name="childrenUpdateType">Which children are laid out in full; the others are laid out on the axes they can be.</param>
+    /// <param name="skipIgnoreByParentSize">Whether children ignored by this element's size are left out.</param>
     /// <param name="trackChildVisits">Whether a child may be laid out more than once in this session, so its visits
     /// are recorded and a repeat can be cut down to placing it (see Repeated child layouts). False when this
     /// element is laid out once and visits each child once, where recording only costs.</param>
+    /// <param name="alreadyUpdated">Children already laid out in full, which this pass leaves alone.</param>
+    /// <param name="newlyUpdated">Collects the children this pass lays out in full.</param>
     private void UpdateChildren(int childrenUpdateDepth, ChildType childrenUpdateType, bool skipIgnoreByParentSize, bool trackChildVisits, HashSet<GraphicalUiElement>? alreadyUpdated = null, HashSet<GraphicalUiElement>? newlyUpdated = null)
     {
+        if (mContainedObjectAsIpso != null && _childrenWrapper.Count == 0)
+        {
+            return;
+        }
         bool isEveryChildTypePass = childrenUpdateType == ChildType.All || childrenUpdateType == ChildType.BothAbsoluteAndRelative;
 
         bool CanDoFullUpdate(ChildType thisChildUpdateType, GraphicalUiElement childGue)
@@ -359,21 +368,42 @@ public partial class GraphicalUiElement
             }
 
 
-            // do a normal one:
-            for (int i = 0; i < this.Children.Count; i++)
+            if (UseRowColumnPrefixPass && _childrenWrapper.Count > 1 &&
+                ChildrenLayout is ChildrenLayout.TopToBottomStack or ChildrenLayout.LeftToRightStack)
             {
-                var child = this.Children[i];
-                child._cachedSiblingIndex = i;
-
-                if ((alreadyUpdated == null || alreadyUpdated.Contains(child) == false))
+                BeginRowColumnPass();
+                try
                 {
-                    // now do all:
-                    UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+                    VisitChildren(carryRowSize: true);
                 }
+                finally
+                {
+                    EndRowColumnPass();
+                }
+            }
+            else
+            {
+                VisitChildren(carryRowSize: false);
             }
 
             RepositionChildrenAlignedInWrappedLines(this.Children, parentlessOnly: false);
 
+            void VisitChildren(bool carryRowSize)
+            {
+                for (int i = 0; i < _childrenWrapper.Count; i++)
+                {
+                    var child = _childrenWrapper[i];
+                    child._cachedSiblingIndex = i;
+                    if (alreadyUpdated == null || !alreadyUpdated.Contains(child))
+                    {
+                        if (carryRowSize)
+                        {
+                            _rowColumnPassChild = child;
+                        }
+                        UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+                    }
+                }
+            }
 
             // Every layout of a child from here goes through this, so a repeat visit can be cut down to placing it.
             void LayOutChild(GraphicalUiElement child, int depth, XOrY? xOrY)

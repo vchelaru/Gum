@@ -46,7 +46,12 @@ public partial class LayoutRandomTreeSweepTests
 
     private sealed record OracleStep(string Label, string All, string Visible, string Events, int LayoutResumed, string? Fresh);
 
-    /// <summary>Every node's layout output and the inputs it was laid out from, one line per node in depth-first order.</summary>
+    /// <summary>
+    /// Every node's layout output and the inputs it was laid out from, one line per node in depth-first order. With
+    /// <paramref name="includeHidden"/>, also each wrapping stack's line sizes, which a fresh build need not reproduce.
+    /// Only a wrapping stack reads them, so a stack that does not wrap leaves them out: a climb from one child
+    /// rescans only the line up to that child, so they hold history that no layout reads.
+    /// </summary>
     private static string NodeSnapshot(Node root, bool includeHidden)
     {
         StringBuilder builder = new();
@@ -62,8 +67,16 @@ public partial class LayoutRandomTreeSweepTests
                     .Append(Format(r.Width)).Append('x').Append(Format(r.Height)).Append(" abs ")
                     .Append(Format(r.AbsoluteLeft)).Append(',').Append(Format(r.AbsoluteTop)).Append(' ')
                     .Append(Format(r.AbsoluteWidth)).Append('x').Append(Format(r.AbsoluteHeight))
-                    .Append(" row ").Append(r.StackedRowOrColumnIndex.ToString(CultureInfo.InvariantCulture))
-                    .AppendLine();
+                    .Append(" row ").Append(r.StackedRowOrColumnIndex.ToString(CultureInfo.InvariantCulture));
+                if (includeHidden && r.WrapsChildren && r.StackedRowOrColumnDimensions != null)
+                {
+                    builder.Append(" lines");
+                    foreach (float dimension in r.StackedRowOrColumnDimensions)
+                    {
+                        builder.Append(' ').Append(Format(dimension));
+                    }
+                }
+                builder.AppendLine();
             }
             for (int i = 0; i < node.Children.Count; i++)
             {
@@ -180,7 +193,9 @@ public partial class LayoutRandomTreeSweepTests
         float canvasWidth = GraphicalUiElement.CanvasWidth;
         float canvasHeight = GraphicalUiElement.CanvasHeight;
         bool skip = GraphicalUiElement.SkipRepeatedChildLayouts;
+        bool usePrefixPass = GraphicalUiElement.UseRowColumnPrefixPass;
         GraphicalUiElement.SkipRepeatedChildLayouts = skipRepeated;
+        GraphicalUiElement.UseRowColumnPrefixPass = skipRepeated;
         s_nextNodeId = 0;
         StringBuilder log = new();
         List<OracleStep> steps = new();
@@ -244,6 +259,7 @@ public partial class LayoutRandomTreeSweepTests
             s_eventLog = null;
             GraphicalUiElement.IsAllLayoutSuspended = false;
             GraphicalUiElement.SkipRepeatedChildLayouts = skip;
+            GraphicalUiElement.UseRowColumnPrefixPass = usePrefixPass;
             GraphicalUiElement.GlobalFontScale = fontScale;
             GraphicalUiElement.CanvasWidth = canvasWidth;
             GraphicalUiElement.CanvasHeight = canvasHeight;
@@ -315,7 +331,8 @@ public partial class LayoutRandomTreeSweepTests
 
         _output.WriteLine($"{mutations} seeded mutations over {seeds} seeds ({(batched ? "batched" : "one at a time")}, " +
             $"wellFormed={wellFormed}); per node: X, Y, Width, Height, AbsoluteLeft, AbsoluteTop, AbsoluteWidth, " +
-            "AbsoluteHeight, Visible, StackedRowOrColumnIndex; events: SizeChanged/PositionChanged order, LayoutResumed count.");
+            "AbsoluteHeight, Visible, StackedRowOrColumnIndex, and each stack's line sizes against the unoptimized " +
+            "engine; events: SizeChanged/PositionChanged order, LayoutResumed count.");
         _output.WriteLine($"{divergences.Count} seeds where the engine diverges from a fresh build:");
         foreach (string divergence in divergences)
         {

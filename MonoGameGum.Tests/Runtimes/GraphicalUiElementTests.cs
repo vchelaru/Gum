@@ -2318,6 +2318,7 @@ public class GraphicalUiElementTests : BaseTestClass
     private static readonly HashSet<string> FieldsOwnedByEachElement = new()
     {
         "currentDirtyState",
+        "_rowColumnPassChild",
         "_spareDirtyState",
         "fullyUpdatedChildren",
         "statesInStack",

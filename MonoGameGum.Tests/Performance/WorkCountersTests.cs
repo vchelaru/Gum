@@ -36,26 +36,17 @@ public class WorkCountersTests : BaseTestClass
     }
 
     [Fact]
-    public void Measure_LayingOutAscendingWidths_ScansOnlyTheFirstChild()
-    {
-        ContainerRuntime stack = StackOfWidths(10, 20, 30, 40);
-
-        WorkCounters work = WorkCounters.Measure(() => stack.UpdateLayout());
-
-        work.UpdateLayoutCalls.ShouldBeGreaterThan(0);
-        // The column's stored max is left over from the layout AddChild ran, so the first child rescans itself.
-        work.RowColumnSiblingScans.ShouldBe(1);
-    }
-
-    [Fact]
-    public void Measure_LayingOutDescendingWidths_ScansEarlierSiblings()
+    public void Measure_LayingOutANarrowerChildOnItsOwn_ScansTheSiblingsUpToIt()
     {
         ContainerRuntime stack = StackOfWidths(40, 30, 20, 10);
+        stack.UpdateLayout();
+        GraphicalUiElement last = stack.Children[3];
 
-        WorkCounters work = WorkCounters.Measure(() => stack.UpdateLayout());
+        WorkCounters work = WorkCounters.Measure(() => last.UpdateLayout(GraphicalUiElement.ParentUpdateType.None, 0));
 
-        // Each child narrower than the column so far rescans the siblings up to itself: 2 + 3 + 4.
-        work.RowColumnSiblingScans.ShouldBe(9);
+        work.UpdateLayoutCalls.ShouldBeGreaterThan(0);
+        // Outside its parent's pass, a child narrower than its column walks the siblings up to itself.
+        work.RowColumnSiblingScans.ShouldBe(4);
     }
 
     [Fact]
