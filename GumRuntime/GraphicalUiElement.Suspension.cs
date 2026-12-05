@@ -192,7 +192,7 @@ public partial class GraphicalUiElement
 
     /// <summary>
     /// Sets <see cref="IsAllLayoutSuspended"/> and starts recording the elements whose layout or font work
-    /// is deferred, for <see cref="ResumeAllLayout"/>. Called by <c>GumService.SuspendLayout</c>.
+    /// is deferred, for <see cref="ResumeAllLayout()"/>. Called by <c>GumService.SuspendLayout</c>.
     /// </summary>
     internal static void SuspendAllLayout()
     {
