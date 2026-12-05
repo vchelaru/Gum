@@ -657,11 +657,16 @@ public sealed class VariableReferenceGraph
         IsAffectedByLive(instanceName, memberName, skipRowsNeedingExpressions: false);
 
     // skipRowsNeedingExpressions: as in FindAffectedRows, for a live update without Gum.Expressions.
-    internal bool IsAffectedByLive(string instanceName, string memberName, bool skipRowsNeedingExpressions)
+    internal bool IsAffectedByLive(string instanceName, string memberName, bool skipRowsNeedingExpressions) =>
+        FindReadName(instanceName, memberName, skipRowsNeedingExpressions) != null;
+
+    // The name instanceName.memberName as a row reads it, so a report can use that string instead of building one.
+    // Null when no live row reads it.
+    internal string? FindReadName(string instanceName, string memberName, bool skipRowsNeedingExpressions)
     {
         if (!_readMembers.Contains(memberName))
         {
-            return false;
+            return null;
         }
 
         for (int i = 0; i < _liveRows.Length; i++)
@@ -680,11 +685,11 @@ public sealed class VariableReferenceGraph
                     && string.CompareOrdinal(read, 0, instanceName, 0, instanceName.Length) == 0
                     && string.CompareOrdinal(read, instanceName.Length + 1, memberName, 0, memberName.Length) == 0)
                 {
-                    return true;
+                    return read;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     private void Select(List<ReferenceRow> results, bool all, bool includeLiveLayoutRows, bool skipRowsNeedingExpressions = false)

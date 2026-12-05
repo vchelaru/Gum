@@ -574,7 +574,7 @@ public partial class GraphicalUiElement
 
         for (int i = 0; i < changedVariables.Count; i++)
         {
-            RecordReferenceInput(changedVariables[i].Name, changedVariables[i].Value);
+            RecordReferenceInput(changedVariables[i]);
         }
 
 #if !FRB
@@ -993,6 +993,18 @@ public partial class GraphicalUiElement
     // that were reported, and the custom variables the element declares (a keyframe's rows read those).
     private Dictionary<string, object?>? _referenceInputs;
 
+    // Same as RecordReferenceInput(string, object?), using the parts of the name the change already split.
+    private void RecordReferenceInput(DataTypes.Variables.VariableSave change)
+    {
+        GraphicalUiElement? owner = change.SourceObject == null ? this : GetGraphicalUiElementByName(change.SourceObject);
+        if (owner == null)
+        {
+            return;
+        }
+        owner._referenceInputs ??= new Dictionary<string, object?>();
+        owner._referenceInputs[change.GetRootName()] = change.Value;
+    }
+
     // Keeps the value of a variable some row reads. For an instance-qualified name the instance holds it.
     internal void RecordReferenceInput(string name, object? value)
     {
@@ -1252,11 +1264,36 @@ public partial class GraphicalUiElement
             return;
         }
 
-        NotifyVariablesChanged(new[]
+        // The report is rented, so a typed setter a game calls every frame allocates no VariableSave. A report made while
+        // it is in use (a write inside the evaluation that changes another element) takes a new one. Setting the same
+        // name again is skipped, since the setter splits it.
+        DataTypes.Variables.VariableSave[] changed = s_singleChange ?? new[] { new DataTypes.Variables.VariableSave() };
+        s_singleChange = null;
+        DataTypes.Variables.VariableSave change = changed[0];
+        if (change.Name != variableName)
         {
-            new DataTypes.Variables.VariableSave { Name = variableName, Value = value, SetsValue = true }
-        });
+            change.Name = variableName;
+        }
+        change.Value = value;
+        change.SetsValue = true;
+        try
+        {
+            NotifyVariablesChanged(changed);
+        }
+        finally
+        {
+            change.Value = null;
+            // The general path can assign to the report through its state; one it changed is not reused.
+            if (change.Name == variableName && string.IsNullOrEmpty(change.Type) && !change.IsFile && !change.IsFont
+                && change.ShaderParameter == null && change.ExposedAsName == null)
+            {
+                s_singleChange = changed;
+            }
+        }
     }
+
+    // Rented by NotifyVariableChanged.
+    [ThreadStatic] private static DataTypes.Variables.VariableSave[]? s_singleChange;
 
     private struct PendingReferenceChange
     {
@@ -1467,7 +1504,12 @@ public partial class GraphicalUiElement
         }
         if ((audience & ReferenceAudience.Container) != 0)
         {
-            QueueReferenceChange(mWhatContainsThis!, ((InstanceSave)Tag!).Name + "." + propertyName, value);
+            // The name as the container's row reads it, so a setter called every frame builds no string.
+            GraphicalUiElement container = mWhatContainsThis!;
+            string instanceName = ((InstanceSave)Tag!).Name;
+            string qualifiedName = container.GetReferenceGraph()?.FindReadName(instanceName, propertyName,
+                ElementSaveExtensions.CustomEvaluateExpression == null) ?? instanceName + "." + propertyName;
+            QueueReferenceChange(container, qualifiedName, value);
         }
         if ((audience & ReferenceAudience.ExposedName) != 0)
         {

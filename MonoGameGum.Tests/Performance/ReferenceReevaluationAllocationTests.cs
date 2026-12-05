@@ -66,9 +66,9 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
     }
 
     // Bytes per frame the two valid rows below allocate on a live update, which reads and writes the live objects
-    // directly. A game runs this every time a read variable changes, so a change here must not grow it. What remains
-    // is the change report itself (a VariableSave), splitting its name to record it, and boxing the floats.
-    private const long ValidRowBytesPerFrame = 600;
+    // directly. A game runs this every time a read variable changes, so a change here must not grow it. The change
+    // report is rented and its name is the one the row reads, so what remains is boxing the float.
+    private const long ValidRowBytesPerFrame = 72;
 
     [Fact]
     public void SetProperty_VariableAValidPlainReferenceReads_AllocatesNoMoreThanTheRowsDid()
