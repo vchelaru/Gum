@@ -653,6 +653,8 @@ public partial class GraphicalUiElement
 
     private static readonly object BoxedTrue = true;
     private static readonly object BoxedFalse = false;
+    // Stands for a row that writes nothing this pass; a later row reading what it writes goes to the general path.
+    private static readonly object KeepsItsValue = new object();
 
     /// <summary>
     /// Applies <paramref name="rows"/> without the evaluation state: each row's value is read from the live objects
@@ -683,10 +685,19 @@ public partial class GraphicalUiElement
                     }
                     value = flag ? BoxedFalse : BoxedTrue;
                 }
+                // A NaN or infinity the target refuses is reported and that row keeps its value, as on the general path.
                 // The type check compares with the value the property holds now, so a base element changed in place,
-                // or a custom variable the object cannot be asked for, goes to the general path.
+                // or a custom variable the object cannot be asked for, goes to the general path. So does a value whose
+                // type is not what its source declares.
                 GraphicalUiElement? owner = string.IsNullOrEmpty(row.SourceObject) ? this : GetGraphicalUiElementByName(row.SourceObject!);
-                if (value == null || owner == null
+                if (value != null && element.DefaultState != null
+                    && ElementSaveExtensions.PlainRowRefusesNonFinite(row, element.DefaultState, this, value))
+                {
+                    values.Add(KeepsItsValue);
+                    continue;
+                }
+                if (value == null || owner == null || element.DefaultState == null
+                    || !ElementSaveExtensions.IsPlainValueWrittenAsIs(element.DefaultState, row.PlainReadName!, value)
                     || !owner.TryGetPropertyExact(row.Left, out object? current) || current == null
                     || current.GetType() != value.GetType())
                 {
@@ -704,6 +715,10 @@ public partial class GraphicalUiElement
                 {
                     ReferenceRow row = rows[i];
                     object value = values[i];
+                    if (value == KeepsItsValue)
+                    {
+                        continue;
+                    }
                     GraphicalUiElement owner = string.IsNullOrEmpty(row.SourceObject) ? this : GetGraphicalUiElementByName(row.SourceObject!)!;
                     owner.SetProperty(row.Left, value);
                     owner.RecordReferenceInput(row.Left, value);

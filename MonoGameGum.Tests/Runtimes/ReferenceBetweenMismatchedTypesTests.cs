@@ -141,6 +141,17 @@ public class ReferenceBetweenMismatchedTypesTests : BaseTestClass
         _errors.ShouldNotBeEmpty();
     }
 
+    // A fractional FontSize reads as a float, but FontSize is declared int, so it is still the refused int-into-float pair.
+    [Fact]
+    public void LiveUpdate_FractionalFontSizeIntoFloat_KeepsTheOldValue()
+    {
+        GraphicalUiElement target = CreatePair("Width = Source.FontSize", out GraphicalUiElement source, ("Width", 77f), ("FontSize", 24));
+
+        ((TextRuntime)source).FontSize = 30.5f;
+
+        Read(target, "Width").ShouldBe(77f);
+    }
+
     [Fact]
     public void LiveUpdate_IntIntoString_KeepsTheOldText()
     {

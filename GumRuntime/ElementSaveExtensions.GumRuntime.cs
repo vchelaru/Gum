@@ -2149,6 +2149,39 @@ namespace GumRuntime
             return false;
         }
 
+#nullable enable
+        // For the direct path of plain rows (GraphicalUiElement.TryApplyPlainRows): whether value, read for readName,
+        // has the type its source declares. One that does not (a fractional live FontSize, declared int) goes to the
+        // general path, which decides and reports.
+        internal static bool IsPlainValueWrittenAsIs(StateSave owner, string readName, object value)
+        {
+            string? declaredType = FindSourceType(owner, readName);
+            return declaredType == null || SameBaseType(declaredType, TypeNameOf(value));
+        }
+
+        // For the direct path of plain rows: true, after reporting once the same as the general path, when value is a NaN
+        // or infinity that the row's float or double target refuses (#6457). A nullable target (MaxWidth) takes it. The
+        // target's type is looked up on each call, nothing is kept.
+        internal static bool PlainRowRefusesNonFinite(ReferenceRow row, StateSave owner, GraphicalUiElement liveRoot, object value)
+        {
+            if (!IsNonFiniteNumber(value))
+            {
+                return false;
+            }
+            // An instance's variable is looked up on its own type by its short name, which splits no string.
+            ElementSave? instanceType = row.Instance == null ? null : ObjectFinder.Self.GetElementSave(row.Instance);
+            string? numberType = (instanceType == null ? null : ObjectFinder.Self.GetRootVariable(row.Left, instanceType)?.Type)
+                ?? GetRootVariableType(row.WrittenName, row.Instance, owner) ?? GetDeclaredType(row.WrittenName, row.Instance, owner);
+            if (numberType != "float" && numberType != "double")
+            {
+                return false;
+            }
+            string right = row.ResolvedRight ??= ResolveOwnerPrefix(row.Line.Substring(row.Line.IndexOf('=') + 1).Trim(),
+                row.Instance?.Name, GetReferencableInstanceNames(owner.ParentContainer));
+            return ReportedRejectedCast(row.Line, right, row.WrittenName, numberType, value, owner, liveRoot);
+        }
+#nullable restore
+
         private static bool IsNonFiniteNumber(object value)
         {
             if (value is float single)
