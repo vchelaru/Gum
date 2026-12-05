@@ -73,6 +73,10 @@ Both stay supported long term. `GumService` is strongly typed and the more conve
 
 `PopupRoot` and `ModalRoot` are `FrameworkElement` statics, not instance fields — they are shared across all `GumService` instances.
 
+## Batching Layout
+
+`SuspendLayout()` / `ResumeLayout()` (on `GumService` and as `IGumService` default members) are the documented way to batch a layout change. They forward to `GraphicalUiElement.SuspendAllLayout` / `ResumeAllLayout` (`GumRuntime/GraphicalUiElement.Suspension.cs`), the same recording that `RunWithAllLayoutSuspended` uses: resume lays out only the elements recorded while suspended. There is no nesting count; an inner `ResumeLayout` flushes.
+
 ## Multiple GumService Instances
 
 The constructor is public (`new GumService()`) and each XNA-like instance owns its project lookup, cursor, canvas and element registrations through a `GumContext` (`GumRuntime/GumContext.cs`). `IGumService.Default` is the current service: `Initialize` sets it only when none exists, `Update`/`Draw` set it for the call and restore it, and code that builds or changes another service's elements outside those calls must assign it first (a sample doing this: `Samples/MultiGumServiceSample/`). Raylib, Skia and Silk stay single-service. User docs: the "More Than One GumService" section of `docs/code/gum-code-reference/gumservice-gumui/README.md`; the remaining shared state is listed in `Direction/multi-gum-service-audit.md`.
