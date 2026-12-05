@@ -1,5 +1,17 @@
 # Showcase
 
+**Heroes from the Past: Joan of Arc**
+
+|                                                                                                          |                                                                                                          |
+| :------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------: |
+| <img src="../.gitbook/assets/JoanOfArc1.png" alt="Heroes from the Past: Joan of Arc" data-size="original"> | <img src="../.gitbook/assets/JoanOfArc2.png" alt="Heroes from the Past: Joan of Arc" data-size="original"> |
+
+**[King's Valley II Level Editor](https://wagenheimer.com/blog/kings-valley-ii-level-editor)**
+
+|                                                                                                                  |                                                                                                                  |
+| :--------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------: |
+| <img src="../.gitbook/assets/KingsValley2Editor1.png" alt="King's Valley II Level Editor" data-size="original"> | <img src="../.gitbook/assets/KingsValley2Editor2.png" alt="King's Valley II Level Editor" data-size="original"> |
+
 **Trials of Luna**
 
 |                                                                                                           |                                                          |
@@ -10,7 +22,7 @@
 
 |                                                                                                 |                                                                                                 |
 | :---------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------: |
-| <img src="../.gitbook/assets/ezgif-2da6988619819fda.gif" alt="Deadvivors" data-size="original"> | <img src="../.gitbook/assets/ezgif-84f8f778ccbc08ed.gif" alt="Deadvivors" data-size="original"> |
+| <img src="../.gitbook/assets/ezgif-2da6988619819fda.gif" alt="Austerity X" data-size="original"> | <img src="../.gitbook/assets/ezgif-84f8f778ccbc08ed.gif" alt="Austerity X" data-size="original"> |
 
 **Deadvivors**
 
