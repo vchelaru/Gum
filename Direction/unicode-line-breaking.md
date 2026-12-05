@@ -23,22 +23,59 @@ So the same text can wrap differently on SkiaGum and the other runtimes.
 - #8887 found SkiaGum does not have LB20a. It was closed as not planned: RichTextKit is pinned to
   Unicode 12, and adding LB20a alone would make it conform to no single Unicode version.
 
-## Unicode releases since RichTextKit's data
+## Unicode releases against both wrappers
 
-Source: https://www.unicode.org/history/publicationdates.html. Line-break changes are from each UAX #14
-revision's Modifications section.
+Dates: https://www.unicode.org/history/publicationdates.html. Line-break changes are from each UAX #14
+revision's Modifications section (linked per row). Gum column: Supported, Partial, Not supported, or
+Agrees by default (the rule only forbids breaks where Gum never breaks anyway).
 
-| Version | Released | UAX #14 line-break changes |
-|---|---|---|
-| 12.0.0 | 2019-03-05 | RichTextKit's version |
-| 12.1.0 | 2019-05-07 | none to the rules |
-| 13.0.0 | 2020-03-10 | LB30 excludes full-width brackets; LB22 forbids any break before an ellipsis |
-| 14.0.0 | 2021-09-14 | LB27 redundant rule removed; LB30b covers potential emoji |
-| 15.0.0 | 2022-09-13 | editorial |
-| 15.1.0 | 2023-09-12 | LB28a (orthographic syllables of Brahmic scripts); LB15 split into LB15a/LB15b (French quotes) |
-| 16.0.0 | 2024-09-10 | LB20a (word-initial hyphen); LB19/LB19a (Chinese quotes); LB13, LB15c, LB15d, LB25 (numbers); LB21a (Hebrew hyphens); also LB9, LB10, LB28a changed |
-| 17.0.0 | 2025-09-09 | LB12a, LB20a, LB21, LB21a changed |
-| 18.0.0 | 2026-09-16 | LB12a: no break between BA and GL (for example an en dash before a no-break space) |
+| Version | Released | UAX #14 line-break changes | Gum (XNA-like, raylib) | SkiaGum | Source |
+|---|---|---|---|---|---|
+| 1.0–2.1.x | 1991-10 to 1999-04 | No line-break property or data file | n/a (Gum's space/newline model is this level) | n/a | [1.1](https://www.unicode.org/Public/1.1-Update/UnicodeData-1.1.5.txt), [2.0](https://www.unicode.org/Public/2.0-Update/), [2.1](https://www.unicode.org/Public/2.1-Update/) |
+| 3.0.0 | 1999-09 | First UAX #14 (UTR #14 rev 6, LineBreak-5.txt): classes BK, CR, LF, SP, ZW, GL, BA, BB, HY, B2, ID, NU, OP/CL, QU, SA, CM; break after SP and HY, `HY × NU` | Partial: SP, HY (not before a digit), `\n`; no ID, ZW, BA, BB, B2 | Supported | [tr14-6](https://www.unicode.org/reports/tr14/tr14-6.html) |
+| 3.0.1 | 2000-08 | Editorial | No change | Supported | [tr14-9](https://www.unicode.org/reports/tr14/tr14-9.html) |
+| 3.1.0 | 2001-03 | LB7 restored; `B2 × B2`; `PR × ID`; class fixes | Agrees by default | Supported | [tr14-10](https://www.unicode.org/reports/tr14/tr14-10.html) |
+| 3.2.0 | 2002-03 | WORD JOINER U+2060 in GL | Agrees by default | Supported | [tr14-12](https://www.unicode.org/reports/tr14/tr14-12.html) |
+| 4.0.0 | 2003-04 | Classes NL (NEL), WJ, JL/JV/JT; soft hyphen clarified | Not supported: NEL, SHY | Supported | [tr14-14](https://www.unicode.org/reports/tr14/tr14-14.html) |
+| 4.0.1 | 2004-03 | Rule 19b; class changes | Agrees by default | Supported | [tr14-15](https://www.unicode.org/reports/tr14/tr14-15.html) |
+| 4.1.0 | 2005-03 | Hangul syllable rules (H2/H3) | Agrees by default | Supported | [tr14-17](https://www.unicode.org/reports/tr14/tr14-17.html) |
+| 5.0.0 | 2006-07 | Renumbered LB1–LB31; VT is BK | Not supported: VT | Supported | [tr14-19](https://www.unicode.org/reports/tr14/tr14-19.html) |
+| 5.1.0 | 2008-04 | LB12a (GL); test files added | Partial: Gum forbids HY ÷ GL (NBSP counts as whitespace) | Supported | [tr14-22](https://www.unicode.org/reports/tr14/tr14-22.html) |
+| 5.2.0 | 2009-10 | Class CP; LB30 back | Agrees by default | Supported | [tr14-24](https://www.unicode.org/reports/tr14/tr14-24.html) |
+| 6.0.0 | 2010-10 | LB8 `ZW SP* ÷` | Not supported: ZWSP only a fallback inside a too-long word | Supported | [tr14-26](https://www.unicode.org/reports/tr14/tr14-26.html) |
+| 6.1.0 | 2012-01 | Classes HL, CJ; LB21a (Hebrew + hyphen) | Not supported | Supported | [tr14-28](https://www.unicode.org/reports/tr14/tr14-28.html) |
+| 6.2.0 | 2012-09 | Class RI; LB30a | Agrees by default | Supported | [tr14-30](https://www.unicode.org/reports/tr14/tr14-30.html) |
+| 6.3.0 | 2013-09 | U+3000 ideographic space is BA | Not supported | Supported | [tr14-32](https://www.unicode.org/reports/tr14/tr14-32.html) |
+| 8.0.0 | 2015-06 | `EX × IN`; LB21b | Agrees by default | Supported | [tr14-35](https://www.unicode.org/reports/tr14/tr14-35.html) |
+| 9.0.0 | 2016-06 | Emoji classes EB, EM, ZWJ; LB8a, LB30b; RI pairs | Partial: emoji never split; no break between RI pairs | Supported | [tr14-37](https://www.unicode.org/reports/tr14/tr14-37.html) |
+| 11.0.0 | 2018-06 | `ZWJ ×` any | Agrees by default | Supported | [tr14-41](https://www.unicode.org/reports/tr14/tr14-41.html) |
+| 12.0.0 | 2019-03 | Editorial | No change | Supported (its data) | [tr14-43](https://www.unicode.org/reports/tr14/tr14-43.html) |
+| 13.0.0 | 2020-03 | LB30 excludes full-width brackets; LB22 forbids any break before an ellipsis | Agrees by default | Not supported | [tr14-45](https://www.unicode.org/reports/tr14/tr14-45.html) |
+| 14.0.0 | 2021-09 | LB27 redundant term removed; LB30b covers potential emoji | Agrees by default | Not supported | [tr14-47](https://www.unicode.org/reports/tr14/tr14-47.html) |
+| 15.0.0 | 2022-09 | Editorial | No change | Not supported | [tr14-49](https://www.unicode.org/reports/tr14/tr14-49.html) |
+| 15.1.0 | 2023-09 | LB28a (Brahmic orthographic syllables); LB15a/LB15b (French quotes) | Agrees by default | Not supported | [tr14-51](https://www.unicode.org/reports/tr14/tr14-51.html) |
+| 16.0.0 | 2024-09 | LB20a (word-initial hyphen); LB19/LB19a (Chinese quotes); LB13, LB15c, LB15d, LB25 (numbers); LB21a | Partial: LB20a for `-` only, applied before any character (spec: before AL) | Not supported (#8887) | [tr14-53](https://www.unicode.org/reports/tr14/tr14-53.html) |
+| 17.0.0 | 2025-09 | Class HH split from BA; LB12a, LB20a, LB21, LB21a use it | Partial: only `-`, not U+2010 | Not supported | [tr14-55](https://www.unicode.org/reports/tr14/tr14-55.html) |
+| 18.0.0 | 2026-09 | U+2012/U+2013 HH to BA, SHY BA to HH; LB12a forbids BA × GL | Not supported: no break after en dash or SHY | Not supported | [tr14-57](https://www.unicode.org/reports/tr14/tr14-57.html) |
+
+Versions 1.0.1, 3.1.1, 7.0.0, 10.0.0 and 12.1.0 changed no line-break rules. UTR #14 revisions 1–5
+(pre-3.0 drafts) could not be sourced, so the 1.x/2.x row rests only on the absence of any line-break data
+file.
+
+### Gum's gaps, oldest first
+
+- **3.0:** CJK ideographs (ID); ZWSP as a normal break; BA other than space and `-`; BB; em dash (B2);
+  mandatory breaks at lone CR, LS, PS, FF; SA scripts; a run of spaces as one break.
+- **4.0:** NEL as a mandatory break; break after SHY.
+- **5.0:** VT as a mandatory break.
+- **5.1:** allow a break between a hyphen and an NBSP (LB12a).
+- **6.0:** `ZW SP* ÷`.
+- **6.1:** no break after Hebrew letter + hyphen (LB21a); small kana (CJ).
+- **6.3:** break after U+3000.
+- **9.0:** break between regional-indicator pairs.
+- **16.0:** LB20a only before a letter, and for U+2010 too; LB21a limited to Hebrew.
+- **17.0:** HH class.
+- **18.0:** break after U+2012 and U+2013; SHY moves to HH.
 
 ## Plan
 
@@ -51,7 +88,7 @@ revision's Modifications section.
    (`PositionMeasure`, `PositionWrap`); the wrap loop does only fitting (measuring, mid-word fallback,
    ellipsis, line caps). Pinned by `TextWrapCharacterizationTests`, `TextBoxWrappingTests` and
    `SpaceHyphenLineBreakerTests`; `TextWrapAllocationTests` holds it to zero allocations.
-3. **Bring Gum to Unicode 12**, so both wrappers agree. A UAX #14 breaker replaces
+3. **Bring Gum to Unicode 12**, so both wrappers agree, starting at Unicode 3.0 (see below). A UAX #14 breaker replaces
    `SpaceHyphenLineBreaker` behind the seam, run against `LineBreakTest-12.0.0.txt`. Expect two kinds of
    work: newline handling moves from the wrap loop into the breaker (a `Required` flag), and RichTextKit
    counts positions in code points where Gum counts UTF-16 chars. PR #8888's LB20a hyphen rule is Unicode
@@ -61,6 +98,24 @@ revision's Modifications section.
    step.
 5. **Share one breaker if possible.** Either vendor RichTextKit's `LineBreaker` into Gum (Apache-2.0, keep
    its notice) or, with upstream's agreement, split it into a small dependency-free package both use.
+
+## Unicode 3.0 plan (not scheduled)
+
+Decided 2026-12-05: not implemented now. Demand is unknown, so it is done when someone needs it. If Gum's
+own wrapper moves toward Unicode, the first step is Unicode 3.0 (the first UAX #14), as one change: a small
+table of the characters Gum breaks on and whether each breaks before, after or both, matching Unicode 3.0
+classes, behind `SpaceHyphenLineBreaker` and shaped like RichTextKit's `LineBreaker` so later versions can
+follow in lockstep.
+
+- UAX #14's default algorithm is locale-independent: it uses character classes only. Locale matters only
+  for optional tailoring.
+- SA (Thai, Lao, Khmer, Burmese) needs a dictionary. LB1 allows resolving SA to AL without one, which is
+  what RichTextKit does (`mapClass` in `Topten.RichTextKit/LineBreakAlgorithm/LineBreaker.cs`) and in
+  effect what Gum does today. No dictionary is planned.
+- Gum today breaks after a space, after a hyphen (with the `IsBreakAfterHyphen` exceptions) and at `\n`.
+  3.0 mostly adds break points (CJK ideographs, ZWSP, em dash, BA/BB, CR/LS/PS/FF), plus break-before
+  classes and a run of spaces counting as one opportunity. Latin text barely changes; the real gain is that
+  CJK text without spaces, which never wraps today, would.
 
 ## Log
 
