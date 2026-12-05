@@ -10,6 +10,30 @@ Runtime variable references require Gum NuGet packages version 2026.4 or newer. 
 
 For information on setting up variable references in the Gum tool, see the [Variable References](../../gum-tool/gum-elements/general-properties/variable-references.md) page. For a semantic color palette (`Primary`, `Success`, `Danger`, and so on) that every instance in your project can share and that this API can recolor at runtime, see [Semantic Color Categories on Standard Elements](../../gum-tool/gum-elements/general-properties/variable-references.md#example-semantic-color-categories-on-standard-elements).
 
+## Plain References and Expressions
+
+Without the optional [Gum.Expressions](#expression-support-optional) package, the right side of a reference must be a variable name that holds the same type as the variable on the left. Everything else needs the package.
+
+| What you write | Without Gum.Expressions | With Gum.Expressions |
+| --- | --- | --- |
+| A variable of the same type: `Width = OtherInstance.Width` | Yes | Yes |
+| The row's own instance: `Height = @Width` | Yes | Yes |
+| Another element: `Red = Components/Styles.PrimaryColor.Red` | Yes | Yes |
+| `!` before a `bool` variable: `Visible = !OtherInstance.Visible` | Yes | Yes |
+| Live update within a component: `Y = Progress` | Yes | Yes |
+| A variable of another type: `Width = OtherInstance.FontSize` | No | Yes, converted |
+| Arithmetic, including `%`: `Width = OtherInstance.Width + 20` | No | Yes |
+| A number or text value: `Width = 100` | No | Yes |
+| Comparisons and logical operators: `Visible = A.Width > 100 && A.Visible` | No | Yes |
+| A conditional (ternary): `Width = OtherInstance.Visible ? 200 : 100` | No | Yes |
+| Math functions: `Width = Max(A.Width, B.Width)` | No | Yes |
+| Position among siblings: `X = @Index * 40` | No | Yes |
+| Absolute variables: `Width = OtherInstance.AbsoluteWidth` | No | Yes |
+| Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight - 50` | No | Yes |
+| Current language: `Width = global::Localization.CurrentLanguage == 2 ? 220 : 160` | No | Yes |
+
+Without the package, a row that needs it is not applied and the variable keeps its value. A row with an operator, a function call, a number or text value, or a type mismatch is also reported once with an error that names the reference. A few type pairs apply without the package; see [Casting and Type Considerations](#casting-and-type-considerations).
+
 ## Propagating Variable References
 
 `ApplyAllVariableReferences` operates at the project level, modifying values on `ElementSave` and `StateSave` objects rather than on live `GraphicalUiElement` visuals. When you change style values in code, call it before creating your UI, and any controls created afterward use the updated values. A project loaded through `Initialize` already applies its references before the first control is created, so style files edited outside the Gum tool show the same values as a [hot reload](../debugging/hot-reload.md) of that edit without any call. To update visuals which are already on screen, see [Live Updates Within a Component](#live-updates-within-a-component) and [Refreshing Live Visuals After Style Changes](#refreshing-live-visuals-after-style-changes).
@@ -219,7 +243,7 @@ Built-in controls like Label and Button already preserve text you set in code ac
 
 ## Expression Support (Optional)
 
-By default, variable references support simple dot-path lookups like `Width = OtherInstance.Width`. If your project uses arithmetic expressions in variable references (such as `Width = OtherInstance.Width + 20`), you need to add the `Gum.Expressions` NuGet package and initialize the expression evaluator.
+If your references use anything the [table above](#plain-references-and-expressions) marks as needing `Gum.Expressions`, add the package and initialize the expression evaluator.
 
 Add the NuGet package:
 
@@ -235,12 +259,10 @@ GumUI.UseExpressions();
 ```
 
 {% hint style="info" %}
-The `Gum.Expressions` package uses Microsoft Roslyn for expression parsing, which adds approximately 10 MB to your build output. If your variable references only use simple assignments between variables of the same type (no arithmetic), you do not need this package. See [Casting and Type Considerations](#casting-and-type-considerations).
+The `Gum.Expressions` package uses Microsoft Roslyn for expression parsing, which adds approximately 10 MB to your build output.
 {% endhint %}
 
-The same `Gum.Expressions` package also enables runtime evaluation of arithmetic (including modulo `%`), conditional (ternary), comparison (`==`, `!=`, `<`, `>`, `<=`, `>=`), and logical (`&&`, `||`, `!`) operators, plus math functions such as `Sin`, `Max`, and `Clamp`, in variable references. Position among siblings (`Index`) and the `Absolute` variables (such as `AbsoluteWidth`) also need the package. See the [Variable References](../../gum-tool/gum-elements/general-properties/variable-references.md) page for the full list of supported syntax.
-
-Live updates within a component work without the package for plain references such as `Y = Progress`. Rows with expressions need `UseExpressions()` to update live.
+See the [Variable References](../../gum-tool/gum-elements/general-properties/variable-references.md) page for the full list of supported syntax.
 
 A reference which reads `global::Localization.CurrentLanguage` re-evaluates on live visuals when `CurrentLanguage` changes, so a row such as `Width = global::Localization.CurrentLanguage == 2 ? 220 : 160` follows a language switch without extra code. See [Localization](../localization.md) for switching languages.
 

@@ -13,7 +13,7 @@ Variables which are assigned through `Variable References` cannot be directly se
 <figure><img src="../../../.gitbook/assets/01_07 20 13.png" alt=""><figcaption><p>Height is assigned to Width, so it is read only</p></figcaption></figure>
 
 {% hint style="info" %}
-Variable references can also be re-evaluated at runtime to support theming and dynamic styling. For details, see [Runtime Variable References](../../../code/styling/runtime-variable-references.md).
+Variable references can also be re-evaluated at runtime to support theming and dynamic styling. For details, see [Runtime Variable References](../../../code/styling/runtime-variable-references.md). To see which references need the `Gum.Expressions` package in a game, see [Plain References and Expressions](../../../code/styling/runtime-variable-references.md#plain-references-and-expressions).
 {% endhint %}
 
 {% hint style="info" %}
