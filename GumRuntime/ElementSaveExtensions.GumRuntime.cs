@@ -1585,11 +1585,22 @@ namespace GumRuntime
         /// <paramref name="instanceNames"/> are encoded.</param>
         public static string ResolveOwnerPrefix(string expression, string? ownerInstanceName, IEnumerable<string>? instanceNames = null, bool resolveOwner = true)
         {
-            List<string>? namesToEncode = instanceNames?
-                .Where(name => name.Length > 0 && EncodeOwnerName(name) != name)
-                .Distinct()
-                .OrderByDescending(name => name.Length)
-                .ToList();
+            List<string>? namesToEncode = null;
+            if (instanceNames != null)
+            {
+                foreach (string name in instanceNames)
+                {
+                    if (name.Length > 0 && !IsIdentifierName(name))
+                    {
+                        namesToEncode ??= new List<string>();
+                        if (!namesToEncode.Contains(name))
+                        {
+                            namesToEncode.Add(name);
+                        }
+                    }
+                }
+                namesToEncode?.Sort((a, b) => b.Length.CompareTo(a.Length));
+            }
             bool hasNamesToEncode = namesToEncode != null && namesToEncode.Count > 0;
 
             if ((!resolveOwner || expression.IndexOf('@') < 0) && !hasNamesToEncode)
@@ -1686,8 +1697,25 @@ namespace GumRuntime
 
         // The rewritten expression is parsed as C#, so an owner name such as "gum-logo-256" would read as
         // a subtraction. Characters that cannot appear in an identifier are written as _xHHHH_.
+        private static bool IsIdentifierName(string name)
+        {
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (!(c == '_' || (c < 128 && (char.IsLetter(c) || (i > 0 && char.IsDigit(c))))))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private static string EncodeOwnerName(string name)
         {
+            if (IsIdentifierName(name))
+            {
+                return name;
+            }
             var builder = new System.Text.StringBuilder(name.Length + 8);
             for (int i = 0; i < name.Length; i++)
             {

@@ -253,10 +253,11 @@ public class ApplyVariableReferencesRuntimeTests : BaseTestClass
     [InlineData("\"x-y.Width\"", "\"x-y.Width\"")]
     [InlineData("Other.x-y.Width", "Other.x-y.Width")]
     [InlineData("x-yy.Width", "x-yy.Width")]
+    [InlineData("x-y-z.Width + x-y.Width", "x_x002D_y_x002D_z.Width + x_x002D_y.Width")]
     public void ResolveOwnerPrefix_InstanceNamesNeedingEncoding_AreEncodedAtTokenBoundaries(string expression, string expected)
     {
-        // "a" is also an instance; the longer "a-b" must win where both match.
-        string[] instanceNames = { "a", "a-b", "x-y" };
+        // "a" and "x-y" are also instances; the longer name must win where both match. "a-b" is listed twice.
+        string[] instanceNames = { "a", "a-b", "x-y", "x-y-z", "a-b" };
 
         ElementSaveExtensions.ResolveOwnerPrefix(expression, null, instanceNames).ShouldBe(expected);
     }
@@ -265,6 +266,7 @@ public class ApplyVariableReferencesRuntimeTests : BaseTestClass
     [InlineData("@Index * 2", "Item1", "Item1.Index * 2")]
     [InlineData("@Child.Prop", "Item1", "Item1.Child.Prop")]
     [InlineData("@Height", null, "Height")]
+    [InlineData("@Height", "gum-logo", "gum_x002D_logo.Height")]
     [InlineData("Other.Width", "Item1", "Other.Width")]
     [InlineData("\"@Name\"", "Item1", "\"@Name\"")]
     public void ResolveOwnerPrefix_RewritesOutsideLiteralsOnly(string expression, string? owner, string expected)
