@@ -191,6 +191,10 @@ public sealed class VariableReferenceGraph
             if (row.RerunsAfterLayout)
             {
                 HasLiveLayoutRows = true;
+                if (!row.NeedsExpressions)
+                {
+                    HasPlainLiveLayoutRows = true;
+                }
             }
             if (row.ReadsSiblingIndex)
             {
@@ -207,6 +211,9 @@ public sealed class VariableReferenceGraph
     /// a laid-out value such as <c>AbsoluteWidth</c>, or <c>Index</c>.
     /// </summary>
     internal bool HasLiveLayoutRows { get; private set; }
+
+    /// <summary>True when one of the rows of <see cref="HasLiveLayoutRows"/> reads only names, so it applies without Gum.Expressions.</summary>
+    internal bool HasPlainLiveLayoutRows { get; private set; }
 
     /// <summary>True when a re-evaluable row reads <c>Index</c>, which changes when a sibling is added, removed or moved.</summary>
     internal bool HasSiblingIndexRows { get; private set; }
@@ -508,15 +515,19 @@ public sealed class VariableReferenceGraph
 
     /// <summary>
     /// The rows that read a laid-out value or <c>Index</c>, and the rows reading a result of one of those, in
-    /// evaluation order.
+    /// evaluation order. <paramref name="skipRowsNeedingExpressions"/> leaves out rows only Gum.Expressions evaluates.
     /// </summary>
-    internal void FindLiveLayoutRows(List<ReferenceRow> results)
+    internal void FindLiveLayoutRows(List<ReferenceRow> results, bool skipRowsNeedingExpressions = false)
     {
         results.Clear();
         _scratch.Clear();
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
+            if (skipRowsNeedingExpressions && row.NeedsExpressions)
+            {
+                continue;
+            }
             if (row.RerunsAfterLayout || ReadsAny(row, _scratch))
             {
                 results.Add(row);

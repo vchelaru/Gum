@@ -27,10 +27,11 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | Comparisons and logical operators: `Visible = A.Width > 100 && A.Visible` | No | Yes |
 | A conditional (ternary): `Width = OtherInstance.Visible ? 200 : 100` | No | Yes |
 | Math functions: `Width = Max(A.Width, B.Width)` | No | Yes |
-| Position among siblings: `X = @Index * 40` | No | Yes |
-| Absolute variables: `Width = OtherInstance.AbsoluteWidth` | No | Yes |
-| Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight - 50` | No | Yes |
-| Current language: `Width = global::Localization.CurrentLanguage == 2 ? 220 : 160` | No | Yes |
+| Absolute variables: `Width = OtherInstance.AbsoluteWidth` | Yes | Yes |
+| Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight` | Yes | Yes |
+| Position among siblings, an `int`: `AutoGridHorizontalCells = @Index` | Yes, into an `int` variable | Yes |
+| Current language, an `int`: `AutoGridHorizontalCells = global::Localization.CurrentLanguage` | Yes, into an `int` variable | Yes |
+| Arithmetic on any of these: `X = @Index * 40` | No | Yes |
 
 Without the package, a row that needs it is not applied and the variable keeps its value. A row with an operator, a function call, a number or text value, or a type mismatch is also reported once with an error that names the reference. A few type pairs apply without the package; see [Casting and Type Considerations](#casting-and-type-considerations).
 

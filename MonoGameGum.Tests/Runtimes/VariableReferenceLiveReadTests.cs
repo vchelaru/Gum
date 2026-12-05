@@ -360,7 +360,7 @@ public class VariableReferenceLiveReadTests : BaseTestClass
     }
 
     [Fact]
-    public void FirstApply_AbsoluteWidthWithoutExpressions_RowIsNotApplied()
+    public void FirstApply_AbsoluteWidthWithoutExpressions_ReadsTheLaidOutWidth()
     {
         GumProjectSave project = NewProject(false);
         ComponentSave component = NewComponent(project, "Panel", "Container", true, "Width = Source.AbsoluteWidth");
@@ -369,7 +369,6 @@ public class VariableReferenceLiveReadTests : BaseTestClass
 
         GraphicalUiElement panel = component.ToGraphicalUiElement();
 
-        // pins current behavior; see model doc, inconsistency 2
-        panel.GetGraphicalUiElementByName("Target")!.Width.ShouldBe(10f);
+        panel.GetGraphicalUiElementByName("Target")!.Width.ShouldBe(50f);
     }
 }

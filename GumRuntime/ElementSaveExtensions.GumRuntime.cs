@@ -2049,7 +2049,7 @@ namespace GumRuntime
             string? sourceType = null;
             if (CustomEvaluateExpression == null && !IsNegation(right))
             {
-                value = ReadPlainReference(readState, right, findSourceType: true, out sourceType);
+                value = ReadPlainReference(readState, right, liveRoot, findSourceType: true, out sourceType);
                 if (value == null && !IsPlainPath(right))
                 {
                     // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
@@ -2501,20 +2501,40 @@ namespace GumRuntime
             else
             {
                 // fallback (temporarily?)
-                return ReadPlainReference(stateSave, right, findSourceType: false, out _);
+                return ReadPlainReference(stateSave, right, liveRoot, findSourceType: false, out _);
             }
         }
 
-        // The lookup used without Gum.Expressions: the right side is a dotted variable name. sourceType, when asked
-        // for, is that variable's declared type (null when it cannot be found).
+        // The lookup used without Gum.Expressions: the right side is a dotted variable name, or a name read from the running
+        // game (LiveReferenceNames) through liveRoot, the live element of stateSave. sourceType, when asked for, is the
+        // declared type of what was read (null when it cannot be found).
 #nullable enable
-        private static object? ReadPlainReference(StateSave stateSave, string right, bool findSourceType, out string? sourceType)
+        private static object? ReadPlainReference(StateSave stateSave, string right, GraphicalUiElement? liveRoot, bool findSourceType, out string? sourceType)
         {
             sourceType = null;
 
             // assume the owner of the right-side is the StateSave that was passed in...
             var ownerOfRightSideVariable = stateSave;
             right = DecodeOwnerName(right);
+
+            // Read the same way, and in the same order, as Gum.Expressions reads them (EvaluatedSyntax).
+            if (LiveReferenceNames.TryResolveLocalizationValue(right, out object? liveValue))
+            {
+                sourceType = "int";
+                return liveValue;
+            }
+            if (LiveReferenceNames.TryResolveCanvasValue(right, out liveValue))
+            {
+                sourceType = "float";
+                return liveValue;
+            }
+            // An element path (Components/Other.AbsoluteX) names another element, which liveRoot does not show.
+            bool readsThisElement = right.IndexOf('/') < 0;
+            if (readsThisElement && LiveReferenceNames.TryResolveAbsoluteValue(liveRoot, right, out liveValue))
+            {
+                sourceType = "float";
+                return liveValue;
+            }
             // ...but call this to change that in case the right-side is a variable belonging to some other component
             GetRightSideAndState(ref right, ref ownerOfRightSideVariable);
 
@@ -2528,6 +2548,12 @@ namespace GumRuntime
 
             // What new RecursiveVariableFinder(state).GetValue reads, without the finder.
             var value = ownerOfRightSideVariable.GetValueRecursive(right);
+            // An authored Index variable wins over the position.
+            if (value == null && readsThisElement && LiveReferenceNames.TryResolveSiblingIndex(liveRoot, stateSave, right, out liveValue))
+            {
+                sourceType = "int";
+                return liveValue;
+            }
             if (findSourceType && value != null)
             {
                 sourceType = FindSourceType(ownerOfRightSideVariable, right);

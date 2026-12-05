@@ -33,6 +33,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Collections\GraphicalUiElementCollection.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\GueDeriving\RenderableRegistry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Localization\LocalizationRuntimeState.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\LiveReferenceNames.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\ReferenceDependencies.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\StateApplyOrder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\VariableReferenceGraph.cs" />
