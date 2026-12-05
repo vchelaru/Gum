@@ -109,6 +109,22 @@ public class VariableReferenceGraphTests : BaseTestClass
     }
 
     [Fact]
+    public void IsAffectedBy_ARowReadingAnAbsoluteValue_IsNotAffectedByAnUnreadName()
+    {
+        ComponentSave element = CreateElement("Alpha = AbsoluteWidth + Box.Width");
+        VariableReferenceGraph graph = VariableReferenceGraph.GetFor(element);
+
+        graph.IsAffectedBy("Rotation").ShouldBeFalse();
+        graph.IsAffectedBy("Box", "Rotation").ShouldBeFalse();
+        graph.IsAffectedBy("Box", "Width").ShouldBeTrue();
+#pragma warning disable CS0618 // The ignored includeLiveLayout overloads stay for compatibility.
+        graph.IsAffectedBy("Rotation", true).ShouldBeFalse();
+        graph.IsAffectedBy("Box", "Rotation", true).ShouldBeFalse();
+        graph.IsAffectedBy("Box", "Width", false).ShouldBeTrue();
+#pragma warning restore CS0618
+    }
+
+    [Fact]
     public void FindAffectedRows_ARowOnAnInstance_ReadsAndWritesNamesQualifiedByTheInstance()
     {
         ComponentSave element = CreateElement();

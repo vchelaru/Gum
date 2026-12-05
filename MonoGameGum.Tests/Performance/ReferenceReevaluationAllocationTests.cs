@@ -109,9 +109,9 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
     }
 
     // The re-run after layout of rows reading a laid-out value or Index (#8890) costs nothing on an element whose
-    // rows read neither, however often it lays out or its children move.
+    // rows read neither, however often it lays out.
     [Fact]
-    public void UpdateLayoutAndSiblingInsert_RowsReadNoLayoutValue_IsZeroAllocation()
+    public void UpdateLayout_RowsReadNoLayoutValue_IsZeroAllocation()
     {
         ComponentSave element = new ComponentSave { Name = "Wave", BaseType = "Container" };
         StateSave state = new StateSave { Name = "Default", ParentContainer = element };

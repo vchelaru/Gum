@@ -61,6 +61,29 @@ public class LiveReferenceReapplyTests : BaseTestClass
     }
 
     [Fact]
+    public void BuiltWhileAllLayoutSuspended_ParentResizedAfterResume_RowReapplies()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        service.SuspendLayout();
+        GraphicalUiElement inner;
+        ContainerRuntime holder = new ContainerRuntime { Width = 100, WidthUnits = DimensionUnitType.Absolute };
+        try
+        {
+            inner = BuildInner();
+            holder.Children.Add(inner);
+        }
+        finally
+        {
+            service.ResumeLayout();
+        }
+        holder.UpdateLayout();
+
+        holder.Width = 250;
+
+        inner.GetGraphicalUiElementByName("Target")!.Width.ShouldBe(250f);
+    }
+
+    [Fact]
     public void Reparented_RowReadingOwnerAbsoluteWidth_ReadsTheNewParent()
     {
         GraphicalUiElement inner = BuildInner();

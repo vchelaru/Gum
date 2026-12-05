@@ -567,6 +567,23 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>
+    /// Same as <see cref="IsAffectedBy(string)"/>. <paramref name="includeLiveLayout"/> is ignored: rows reading a
+    /// laid-out value used to count as affected by every name, and now re-run after a layout of their owner.
+    /// </summary>
+    // Obsoleted 2026-12-05 (#8890); keep until at least 2027-06-05.
+    [System.Obsolete("includeLiveLayout is ignored: rows reading a laid-out value re-run after layout, not on every set. Call the overload without it. Obsolete since December 2026.")]
+    public bool IsAffectedBy(string variableName, bool includeLiveLayout) => IsAffectedBy(variableName);
+
+    /// <summary>
+    /// Same as <see cref="IsAffectedBy(string, string)"/>. <paramref name="includeLiveLayout"/> is ignored, as in
+    /// <see cref="IsAffectedBy(string, bool)"/>.
+    /// </summary>
+    // Obsoleted 2026-12-05 (#8890); keep until at least 2027-06-05.
+    [System.Obsolete("includeLiveLayout is ignored: rows reading a laid-out value re-run after layout, not on every set. Call the overload without it. Obsolete since December 2026.")]
+    public bool IsAffectedBy(string instanceName, string memberName, bool includeLiveLayout) =>
+        IsAffectedBy(instanceName, memberName);
+
+    /// <summary>
     /// True when changing the variable can affect a row because a row reads it. A cheap check that avoids
     /// building anything for a change no row cares about. Rows reading a laid-out value or <c>Index</c> re-run
     /// after a layout of their owner instead, not on every set.
