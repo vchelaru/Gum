@@ -203,6 +203,8 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         return ObjectFinder.Self.GetRootVariable(name, element)?.Type;
     }
 
+    private const string CanvasOwnerName = "GraphicalUiElement";
+
     private void AddCandidates(ElementSave owner, string? owningInstanceName, string word, string leftType, List<VariableReferenceSuggestion> candidates)
     {
         // "@" names the instance that owns the row; only an instance row has one.
@@ -236,7 +238,21 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
             return;
         }
 
+        // The canvas size, read by the name game code uses.
+        if (word.StartsWith(CanvasOwnerName + ".", StringComparison.Ordinal))
+        {
+            foreach (string canvasName in new[] { VariableReferenceGraph.CanvasWidthReadName, VariableReferenceGraph.CanvasHeightReadName })
+            {
+                candidates.Add(new VariableReferenceSuggestion(canvasName, false, IsTypeMismatch: !IsAssignable(leftType, "float")));
+            }
+            return;
+        }
+
         AddMembers(owner, string.Empty, word, word, leftType, candidates);
+        if (word.Length > 0 && CanvasOwnerName.StartsWith(word, StringComparison.OrdinalIgnoreCase))
+        {
+            candidates.Add(new VariableReferenceSuggestion(CanvasOwnerName, true));
+        }
 
         // Element paths are offered once the word could still become one.
         if (word.Contains('/') || QualifiedPrefixes.Any(prefix => prefix.StartsWith(word, StringComparison.OrdinalIgnoreCase)) && word.Length > 0)

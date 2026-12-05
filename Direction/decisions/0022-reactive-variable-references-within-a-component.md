@@ -129,13 +129,26 @@ as `Color` to `Red`, and nullable variables follow a set back to null. Skia `Tex
 dropshadow and vertical overflow variables to the `TextRuntime`, so references read their live values. The
 decision is unchanged.
 
+### 2026-12-05: the line is live versus save data, not the component boundary (#8890)
+
+At runtime a row that reads live values re-applies by itself whenever one of them changes. A row that reads
+save data (an `ElementSave` with no live instance, such as a styling component) is refreshed explicitly with
+`ApplyAllVariableReferences()` and `RefreshStyles()`. The tool is unchanged: it re-applies every reference on
+every change, because users have no refresh command there and it bakes the results into the saved values.
+
+Live values that change with no variable being set now report too. Rows reading `Absolute*` or the canvas size
+(`GraphicalUiElement.CanvasWidth`, `GraphicalUiElement.CanvasHeight`) re-run after each outermost
+`UpdateLayout` that laid out their owner or one of its instances, once per layout, so a row that writes a size it
+reads cannot loop. Rows reading `Index` also re-run when a sibling is added, removed or moved. A set that lays
+nothing out no longer re-runs these rows. An element with no such row pays one field check per layout.
+
 ## Consequences
 
 - Animated variables drive dependent variables, including chains, in the tool preview and at runtime.
 - Code that sets a typed property (`element.X = 5`) updates same-component dependents with no further
   call. `RefreshReferences` is needed only after a change that does not report, such as a property
   `TypedSetterSweep` does not cover or one on a game's own subclass.
-- Cross-component and styling references stay explicit. A cross-component push model is a separate
+- References that read save data (styling, cross-component) stay explicit. A push model for them is a separate
   decision, if it is ever wanted.
 - Per-frame cost is bounded by the rows the animation touches, not by the component's total
   reference count. `ReferenceReevaluationAllocationTests` guards that a change no row reads allocates

@@ -2426,6 +2426,17 @@ public class HeadlessErrorCheckerTests : BaseTestClass
     }
 
     [Fact]
+    public void GetErrorsFor_ShouldNotReportAnything_WhenReferenceReadsCanvasSize()
+    {
+        ComponentSave component = AddComponentWithReferences("Label", sourceObject: null,
+            "MaxHeight = GraphicalUiElement.CanvasHeight - 50", "Width = GraphicalUiElement.CanvasWidth");
+
+        IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(component, Project);
+
+        errors.Select(item => item.Code + " " + item.Message).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void GetErrorsFor_ShouldReportGum0009_WhenIndexIsReadFromMissingInstance()
     {
         ComponentSave component = AddComponentWithReferences("Label", sourceObject: null, "Width = Ghost.Index");

@@ -107,4 +107,41 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         target.Width.ShouldBe(toggle ? 20f : 10f);
         result.BytesPerIteration.ShouldBeLessThanOrEqualTo(ValidRowBytesPerFrame, $"measured {result.BytesPerIteration} bytes per frame");
     }
+
+    // The re-run after layout of rows reading a laid-out value or Index (#8890) costs nothing on an element whose
+    // rows read neither, however often it lays out.
+    [Fact]
+    public void UpdateLayout_RowsReadNoLayoutValue_IsZeroAllocation()
+    {
+        ComponentSave element = new ComponentSave { Name = "Wave", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = element };
+        element.States.Add(state);
+        VariableListSave<string> list = new VariableListSave<string> { Type = "string", Name = "Child.VariableReferences" };
+        list.Value.Add("Y = Progress * 10");
+        state.VariableLists.Add(list);
+        element.Instances.Add(new InstanceSave { Name = "Child", BaseType = "Container", ParentContainer = element });
+        GumProjectSave project = new GumProjectSave();
+        project.Components.Add(element);
+        StandardElementSave container = new StandardElementSave { Name = "Container" };
+        container.States.Add(StandardElementsManager.Self.GetDefaultStateFor("Container")!);
+        container.DefaultState!.ParentContainer = container;
+        project.StandardElements.Add(container);
+        ObjectFinder.Self.GumProjectSave = project;
+        GraphicalUiElement gue = element.ToGraphicalUiElement();
+        GraphicalUiElement child = gue.GetGraphicalUiElementByName("Child")!;
+        bool toggle = false;
+
+        AllocationResult result = AllocationMeasurer.Measure(
+            () =>
+            {
+                gue.Width = toggle ? 10 : 20;
+                child.Height = toggle ? 10 : 20;
+                gue.UpdateLayout();
+                toggle = !toggle;
+            },
+            warmupIterations: 50,
+            measuredIterations: 500);
+
+        result.TotalBytes.ShouldBe(0);
+    }
 }

@@ -578,6 +578,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         "AbsoluteX", "AbsoluteY", "AbsoluteLeft", "AbsoluteTop",
         "AbsoluteRight", "AbsoluteBottom", "AbsoluteWidth", "AbsoluteHeight",
         "Index",
+        VariableReferenceGraph.CanvasWidthReadName, VariableReferenceGraph.CanvasHeightReadName,
     };
 
     /// <summary>
@@ -721,6 +722,12 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
     /// </summary>
     private static bool VariableExists(ElementSave element, string variablePath, bool readFromOwnInstance = false)
     {
+        // Computed from the layout; the canvas size (GraphicalUiElement.CanvasWidth) belongs to no instance.
+        if (RuntimeComputedVariableNames.Contains(variablePath))
+        {
+            return true;
+        }
+
         VariableSave? exposed = FindExposedVariable(element, variablePath);
         if (exposed != null)
         {
@@ -774,8 +781,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             return ObjectFinder.Self.GetShaderParameterDefinition(variablePath, element) != null;
         }
 
-        if (RuntimeComputedVariableNames.Contains(variablePath)
-            || ObjectFinder.Self.GetRootVariable(variablePath, element) != null
+        if (ObjectFinder.Self.GetRootVariable(variablePath, element) != null
             || ObjectFinder.Self.GetRootVariableList(variablePath, element) != null)
         {
             return true;

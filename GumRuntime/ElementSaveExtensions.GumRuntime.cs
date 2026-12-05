@@ -2721,14 +2721,17 @@ namespace GumRuntime
                 }
             }
 
+            // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read zero (8026).
+            // Tracked by the outermost build, suspended by the caller or not, they run after every later layout (8890).
+            if (GraphicalUiElement.BuildDepth == 0)
+            {
+                toReturn.TrackLiveLayoutReferences();
+            }
+
             if (!wasSuspended)
             {
                 toReturn.UpdateFontRecursive();
                 toReturn.UpdateLayout();
-
-                // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
-                // zero; now that the tree is laid out they read the real value (8026).
-                toReturn.ReevaluateLiveLayoutReferences();
             }
         }
 

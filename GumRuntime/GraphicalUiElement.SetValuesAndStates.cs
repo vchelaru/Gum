@@ -564,7 +564,8 @@ public partial class GraphicalUiElement
         }
 
         List<ReferenceRow> affected = _affectedRowsScratch ??= new List<ReferenceRow>();
-        graph.FindAffectedRows(changedVariables, affected);
+        // Rows reading a laid-out value re-run after the layout that changes it, not on every set.
+        graph.FindAffectedRows(changedVariables, affected, includeLiveLayoutRows: false);
         if (affected.Count == 0)
         {
             return;
@@ -601,6 +602,17 @@ public partial class GraphicalUiElement
     /// </remarks>
     public void ReevaluateLiveLayoutReferences()
     {
+        EvaluateLiveLayoutRows();
+
+        IList<GraphicalUiElement> contained = ContainedElements;
+        for (int i = 0; i < contained.Count; i++)
+        {
+            contained[i].ReevaluateLiveLayoutReferences();
+        }
+    }
+
+    private void EvaluateLiveLayoutRows()
+    {
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;
         if (graph != null && element != null && graph.HasLiveLayoutRows)
@@ -615,13 +627,139 @@ public partial class GraphicalUiElement
             AddLiveInputs(rows, evaluationState);
             VariableReferenceGraph.Evaluate(rows, evaluationState, this);
         }
+    }
+
+    // Reads the reference graph of this element and everything it contains, so the layouts that follow know
+    // which elements have rows reading a laid-out value (_hasLiveLayoutRows) without validating a graph per layout.
+    internal void TrackLiveLayoutReferences()
+    {
+        GetReferenceGraph();
 
         IList<GraphicalUiElement> contained = ContainedElements;
         for (int i = 0; i < contained.Count; i++)
         {
-            contained[i].ReevaluateLiveLayoutReferences();
+            contained[i].TrackLiveLayoutReferences();
         }
     }
+
+    #region Live layout rows after layout (#8890)
+
+    // A row reading a laid-out value (AbsoluteWidth) or Index re-runs after each outermost UpdateLayout that laid
+    // out its owner, or an instance of its owner. Set from the last graph read, so an element with no such row pays
+    // one field check per layout.
+    private bool _hasLiveLayoutRows;
+
+    // Whether a row of this element reads Index, which a sibling added, removed or moved before it changes with no
+    // layout of this element.
+    private bool _hasSiblingIndexRows;
+
+    // The pass this element was last queued in, so each owner runs its rows once per pass. A row that writes a size
+    // it reads lays its owner out again, which must not queue it again.
+    private int _liveLayoutQueuedPass;
+
+    [ThreadStatic] private static int s_layoutDepth;
+    [ThreadStatic] private static int s_liveLayoutPass;
+    [ThreadStatic] private static bool s_isReapplyingLiveLayout;
+    [ThreadStatic] private static List<GraphicalUiElement>? s_liveLayoutOwners;
+
+    private static void BeginOutermostLayoutIfNeeded()
+    {
+        if (s_layoutDepth == 0 && !s_isReapplyingLiveLayout)
+        {
+            s_liveLayoutPass++;
+        }
+        s_layoutDepth++;
+    }
+
+    private static void EndLayout()
+    {
+        s_layoutDepth--;
+        if (s_layoutDepth == 0 && !s_isReapplyingLiveLayout && s_liveLayoutOwners is { Count: > 0 } owners)
+        {
+            s_isReapplyingLiveLayout = true;
+            try
+            {
+                // Rows run in the order their owners were laid out, parents first. A layout one of them causes can
+                // queue an owner not yet run in this pass, which the loop reaches.
+                for (int i = 0; i < owners.Count; i++)
+                {
+                    owners[i].EvaluateLiveLayoutRows();
+                }
+            }
+            finally
+            {
+                owners.Clear();
+                s_isReapplyingLiveLayout = false;
+            }
+        }
+    }
+
+    // Called once per layout that got past its early outs.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private void QueueLiveLayoutOwnersOfThis()
+    {
+        if (_hasLiveLayoutRows)
+        {
+            QueueLiveLayoutOwner(this);
+        }
+        if (mWhatContainsThis is GraphicalUiElement container && container._hasLiveLayoutRows)
+        {
+            QueueLiveLayoutOwner(container);
+        }
+    }
+
+    // The children from startIndex on have a new Index: queue the owners of rows reading it, and run them now unless a
+    // layout is under way, which runs them when it ends. Costs a field check per moved child, like the move itself.
+    private void QueueSiblingIndexReaders(int startIndex)
+    {
+        IList<GraphicalUiElement> children = Children;
+        bool began = false;
+        try
+        {
+            for (int i = startIndex < 0 ? 0 : startIndex; i < children.Count; i++)
+            {
+                GraphicalUiElement child = children[i];
+                GraphicalUiElement? container = child.mWhatContainsThis;
+                bool ownerReads = child._hasSiblingIndexRows;
+                bool containerReads = container != null && container._hasSiblingIndexRows;
+                if (!ownerReads && !containerReads)
+                {
+                    continue;
+                }
+                if (!began)
+                {
+                    BeginOutermostLayoutIfNeeded();
+                    began = true;
+                }
+                if (ownerReads)
+                {
+                    QueueLiveLayoutOwner(child);
+                }
+                if (containerReads)
+                {
+                    QueueLiveLayoutOwner(container!);
+                }
+            }
+        }
+        finally
+        {
+            if (began)
+            {
+                EndLayout();
+            }
+        }
+    }
+
+    private static void QueueLiveLayoutOwner(GraphicalUiElement owner)
+    {
+        if (owner._liveLayoutQueuedPass != s_liveLayoutPass)
+        {
+            owner._liveLayoutQueuedPass = s_liveLayoutPass;
+            (s_liveLayoutOwners ??= new List<GraphicalUiElement>()).Add(owner);
+        }
+    }
+
+    #endregion
 
     // Variables that have no property on the visual (a component's custom variables) are not held
     // anywhere on the live object, so the last value reported for each is kept here. Read only when the
@@ -942,7 +1080,7 @@ public partial class GraphicalUiElement
         if (ElementSave != null && IsFullyCreated && propertyName.IndexOf('.') < 0)
         {
             VariableReferenceGraph? graph = GetReferenceGraph(forFormsProperty);
-            if (graph != null && graph.IsAffectedBy(propertyName, includeLiveLayout: !forFormsProperty))
+            if (graph != null && graph.IsAffectedBy(propertyName))
             {
                 audience |= ReferenceAudience.Self;
             }
@@ -953,7 +1091,7 @@ public partial class GraphicalUiElement
         if (container != null && container.IsFullyCreated && container._referenceLoadDepth == 0 && Tag is InstanceSave instance)
         {
             VariableReferenceGraph? containerGraph = container.GetReferenceGraph(forFormsProperty);
-            if (containerGraph != null && containerGraph.IsAffectedBy(instance.Name, propertyName, includeLiveLayout: !forFormsProperty))
+            if (containerGraph != null && containerGraph.IsAffectedBy(instance.Name, propertyName))
             {
                 audience |= ReferenceAudience.Container;
             }
@@ -1185,6 +1323,8 @@ public partial class GraphicalUiElement
         {
             graph = VariableReferenceGraph.GetFor(element);
             _referenceGraph = graph;
+            _hasLiveLayoutRows = graph.HasLiveLayoutRows;
+            _hasSiblingIndexRows = graph.HasSiblingIndexRows;
         }
         return graph;
     }

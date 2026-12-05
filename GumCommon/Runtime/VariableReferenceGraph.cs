@@ -26,6 +26,7 @@ public sealed class ReferenceRow
         ReadNames = reads;
         ElementReads = elementReads;
         ReadsLiveLayout = readsLiveLayout;
+        ReadsSiblingIndex = ReadsAnySiblingIndex(reads);
         IsLiveEvaluable = isLiveEvaluable;
         AuthoredIndex = authoredIndex;
     }
@@ -64,6 +65,26 @@ public sealed class ReferenceRow
 
     /// <summary>True when the right side reads a value that comes from the laid-out visual, such as <c>AbsoluteWidth</c>.</summary>
     public bool ReadsLiveLayout { get; }
+
+    // True when the right side reads Index, a position that changes when siblings are added, removed or moved.
+    internal bool ReadsSiblingIndex { get; }
+
+    // Whether the row re-runs after a layout of its owner: Absolute* and Index change without a variable being set.
+    internal bool RerunsAfterLayout => ReadsLiveLayout || ReadsSiblingIndex;
+
+    private static bool ReadsAnySiblingIndex(string[] reads)
+    {
+        for (int i = 0; i < reads.Length; i++)
+        {
+            string read = reads[i];
+            int start = read.LastIndexOf('.') + 1;
+            if (read.Length - start == 5 && string.CompareOrdinal(read, start, "Index", 0, 5) == 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     internal string[] ReadNames { get; }
 
@@ -151,10 +172,13 @@ public sealed class VariableReferenceGraph
         }
         foreach (ReferenceRow row in _liveRows)
         {
-            if (row.ReadsLiveLayout)
+            if (row.RerunsAfterLayout)
             {
                 HasLiveLayoutRows = true;
-                break;
+            }
+            if (row.ReadsSiblingIndex)
+            {
+                HasSiblingIndexRows = true;
             }
         }
     }
@@ -162,8 +186,14 @@ public sealed class VariableReferenceGraph
     /// <summary>True when the element has at least one reference row.</summary>
     public bool HasRows => _loadOrderRows.Length > 0 || _cyclicRows.Length > 0;
 
-    /// <summary>True when a re-evaluable row reads a laid-out value such as <c>AbsoluteWidth</c>.</summary>
+    /// <summary>
+    /// True when a re-evaluable row reads a value that changes with layout rather than through a variable:
+    /// a laid-out value such as <c>AbsoluteWidth</c>, or <c>Index</c>.
+    /// </summary>
     internal bool HasLiveLayoutRows { get; private set; }
+
+    /// <summary>True when a re-evaluable row reads <c>Index</c>, which changes when a sibling is added, removed or moved.</summary>
+    internal bool HasSiblingIndexRows { get; private set; }
 
     /// <summary>True when some row reads a variable another row writes.</summary>
     public bool HasChains => _hasChains;
@@ -455,13 +485,22 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>
-    /// The rows that read a laid-out value, and the rows reading a result of one of those, in evaluation order.
+    /// The rows that read a laid-out value or <c>Index</c>, and the rows reading a result of one of those, in
+    /// evaluation order.
     /// </summary>
     internal void FindLiveLayoutRows(List<ReferenceRow> results)
     {
         results.Clear();
         _scratch.Clear();
-        Select(results, false, true);
+        for (int i = 0; i < _liveRows.Length; i++)
+        {
+            ReferenceRow row = _liveRows[i];
+            if (row.RerunsAfterLayout || ReadsAny(row, _scratch))
+            {
+                results.Add(row);
+                _scratch.Add(row.WrittenName);
+            }
+        }
     }
 
     /// <summary>
@@ -528,12 +567,30 @@ public sealed class VariableReferenceGraph
     }
 
     /// <summary>
-    /// True when changing the variable can affect a row: a row reads it, or reads a laid-out value. A
-    /// cheap check that avoids building anything for a change no row cares about.
+    /// Same as <see cref="IsAffectedBy(string)"/>. <paramref name="includeLiveLayout"/> is ignored: rows reading a
+    /// laid-out value used to count as affected by every name, and now re-run after a layout of their owner.
     /// </summary>
-    public bool IsAffectedBy(string variableName, bool includeLiveLayout = true)
+    // Obsoleted 2026-12-05 (#8890); keep until at least 2027-06-05.
+    [System.Obsolete("includeLiveLayout is ignored: rows reading a laid-out value re-run after layout, not on every set. Call the overload without it. Obsolete since December 2026.")]
+    public bool IsAffectedBy(string variableName, bool includeLiveLayout) => IsAffectedBy(variableName);
+
+    /// <summary>
+    /// Same as <see cref="IsAffectedBy(string, string)"/>. <paramref name="includeLiveLayout"/> is ignored, as in
+    /// <see cref="IsAffectedBy(string, bool)"/>.
+    /// </summary>
+    // Obsoleted 2026-12-05 (#8890); keep until at least 2027-06-05.
+    [System.Obsolete("includeLiveLayout is ignored: rows reading a laid-out value re-run after layout, not on every set. Call the overload without it. Obsolete since December 2026.")]
+    public bool IsAffectedBy(string instanceName, string memberName, bool includeLiveLayout) =>
+        IsAffectedBy(instanceName, memberName);
+
+    /// <summary>
+    /// True when changing the variable can affect a row because a row reads it. A cheap check that avoids
+    /// building anything for a change no row cares about. Rows reading a laid-out value or <c>Index</c> re-run
+    /// after a layout of their owner instead, not on every set.
+    /// </summary>
+    public bool IsAffectedBy(string variableName)
     {
-        if (!includeLiveLayout && variableName.IndexOf('.') < 0 && !_readMembers.Contains(variableName))
+        if (variableName.IndexOf('.') < 0 && !_readMembers.Contains(variableName))
         {
             return false;
         }
@@ -541,10 +598,6 @@ public sealed class VariableReferenceGraph
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
-            if (includeLiveLayout && row.ReadsLiveLayout)
-            {
-                return true;
-            }
             string[] reads = row.ReadNames;
             for (int j = 0; j < reads.Length; j++)
             {
@@ -560,9 +613,9 @@ public sealed class VariableReferenceGraph
     /// <summary>
     /// <see cref="IsAffectedBy(string)"/> for the variable <c>instanceName.memberName</c>, without building the name.
     /// </summary>
-    public bool IsAffectedBy(string instanceName, string memberName, bool includeLiveLayout = true)
+    public bool IsAffectedBy(string instanceName, string memberName)
     {
-        if (!includeLiveLayout && !_readMembers.Contains(memberName))
+        if (!_readMembers.Contains(memberName))
         {
             return false;
         }
@@ -570,10 +623,6 @@ public sealed class VariableReferenceGraph
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
-            if (includeLiveLayout && row.ReadsLiveLayout)
-            {
-                return true;
-            }
             string[] reads = row.ReadNames;
             for (int j = 0; j < reads.Length; j++)
             {
@@ -1335,8 +1384,20 @@ public sealed class VariableReferenceGraph
         return path == "Components" || path == "Screens" || path == "Standards";
     }
 
+    /// <summary>The name a reference reads the canvas width by, as game code does.</summary>
+    public const string CanvasWidthReadName = "GraphicalUiElement.CanvasWidth";
+
+    /// <summary>The name a reference reads the canvas height by, as game code does.</summary>
+    public const string CanvasHeightReadName = "GraphicalUiElement.CanvasHeight";
+
     private static bool IsLiveLayoutPath(string path)
     {
+        // The canvas size changes with no variable set; a resize lays the tree out again.
+        if (path == CanvasWidthReadName || path == CanvasHeightReadName)
+        {
+            return true;
+        }
+
         int lastDot = path.LastIndexOf('.');
         string last = lastDot < 0 ? path : path.Substring(lastDot + 1);
         switch (last)
