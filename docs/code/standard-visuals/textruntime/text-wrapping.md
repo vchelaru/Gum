@@ -59,7 +59,7 @@ items
 
 The hyphen stays at the end of the first line. Breaking at a hyphen is tried before a word is broken mid-word.
 
-A line never breaks after a hyphen that starts a word, such as the minus sign in `-ish`, or after a hyphen followed by a digit, such as `-5`.
+A line never breaks after a hyphen that starts a word, such as the hyphen in `-ish`, or after a hyphen followed by a digit, such as `-5`. SkiaGum still breaks after a hyphen that starts a word ([#8887](https://github.com/vchelaru/Gum/issues/8887)).
 
 To keep a hyphenated word on one line, write it with a non-breaking hyphen (U+2011, `‑` in C#) instead of `-`. U+2011 is outside the default bitmap font character range, so add `8209` to the font's ranges (see [Character Ranges](../../../gum-tool/fonts.md#character-ranges)).
 
