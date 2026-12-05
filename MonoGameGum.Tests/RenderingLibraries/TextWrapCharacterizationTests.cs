@@ -86,7 +86,7 @@ public class TextWrapCharacterizationTests : IDisposable
         ["trailing-space-wrapped"] = "trail|ing |space | #4 w=42 h=80",
         ["leading-double-spaces"] = "  leading |and  |double  |spaces  #4 w=62 h=80",
         ["zero-width-space"] = "abcdefgh|ij|klmnopqr|stuvwxyz #4 w=60 h=80",
-        ["hyphens"] = "well-know|n |state-of-|the-art |thing #5 w=70 h=100",
+        ["hyphens"] = "well-|known |state-of-|the-art |thing #5 w=66 h=100",
         ["max-2-lines"] = "the |quick  #2 w=43 h=40",
         ["max-2-lines-ellipsis"] = "the |quic... #2 w=54 h=40",
         ["max-1-line-ellipsis-long-word"] = "supe... #1 w=53 h=20",
@@ -153,6 +153,79 @@ public class TextWrapCharacterizationTests : IDisposable
         previousLinesBuffer.ShouldBeEmpty();
     }
 
+    // A line may break after a hyphen-minus, following UAX #14 (#8874). In the test font "self-" is 37 wide,
+    // "delivering" 73 and "self-delivering" 110, so a width of 75 fits each part but not the whole word.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UpdateWrappedText_HyphenatedWordThatDoesNotFit_BreaksAfterTheHyphen(bool isMidWordLineBreakEnabled)
+    {
+        Text text = BuildText("self-delivering items", width: 75, isMidWordLineBreakEnabled);
+
+        text.WrappedText.ShouldBe(new[] { "self-", "delivering ", "items" });
+    }
+
+    [Fact]
+    public void UpdateWrappedText_HyphenatedWordThatFits_StaysOnOneLine()
+    {
+        Text text = BuildText("self-delivering items", width: 115, isMidWordLineBreakEnabled: true);
+
+        text.WrappedText.ShouldBe(new[] { "self-delivering ", "items" });
+    }
+
+    [Fact]
+    public void UpdateWrappedText_HyphenatedTextThatFits_IsOneLine()
+    {
+        Text text = BuildText("self-delivering items", width: 1000, isMidWordLineBreakEnabled: true);
+
+        text.WrappedText.ShouldBe(new[] { "self-delivering items" });
+    }
+
+    [Fact]
+    public void UpdateWrappedText_HyphenBeforeDigit_DoesNotBreak()
+    {
+        Text text = BuildText("abc-5678 x", width: 40, isMidWordLineBreakEnabled: false);
+
+        text.WrappedText.ShouldBe(new[] { "abc-5678 ", "x" });
+    }
+
+    [Theory]
+    [InlineData("x -abcdefg", new[] { "x ", "-abcdefg" })]
+    [InlineData("-abcdefg x", new[] { "-abcdefg ", "x" })]
+    [InlineData("x\n-abcdefg", new[] { "x\n", "-abcdefg" })]
+    public void UpdateWrappedText_HyphenStartingAWord_DoesNotBreak(string raw, string[] expected)
+    {
+        Text text = BuildText(raw, width: 40, isMidWordLineBreakEnabled: false);
+
+        text.WrappedText.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void UpdateWrappedText_NonBreakingHyphen_DoesNotBreak()
+    {
+        Text text = BuildText("self‑delivering items", width: 75, isMidWordLineBreakEnabled: false);
+
+        text.WrappedText.ShouldBe(new[] { "self‑delivering ", "items" });
+    }
+
+    [Fact]
+    public void UpdateWrappedText_HyphenatedWords_KeepEveryCharacterOfTheRawText()
+    {
+        const string raw = "well-known state-of-the-art self-delivering items";
+        Text text = BuildText(raw, width: 50, isMidWordLineBreakEnabled: true);
+
+        string.Concat(text.WrappedText).ShouldBe(raw);
+    }
+
+    static Text BuildText(string raw, float width, bool isMidWordLineBreakEnabled)
+    {
+        Text.IsMidWordLineBreakEnabled = isMidWordLineBreakEnabled;
+        Text text = new() { BitmapFont = CreateFont() };
+        text.Width = width;
+        text.RawText = raw;
+        return text;
+    }
+
     protected Text Build(Case testCase)
     {
         Text.IsMidWordLineBreakEnabled = testCase.MidWord;
@@ -196,13 +269,14 @@ public class TextWrapCharacterizationTests : IDisposable
         sb.AppendLine("common lineHeight=20 base=17 scaleW=256 scaleH=256 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4");
         sb.AppendLine("page id=0 file=\"x.png\"");
         string alphabet = " abcdefghijklmnopqrstuvwxyz0123456789-,.";
-        sb.AppendLine($"chars count={alphabet.Length + 1}");
+        sb.AppendLine($"chars count={alphabet.Length + 2}");
         foreach (char c in alphabet)
         {
             int advance = c == ' ' ? 4 : 6 + (c % 4);
             sb.AppendLine($"char id={(int)c} x=0 y=0 width={advance} height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15");
         }
         sb.AppendLine("char id=8203 x=0 y=0 width=0 height=13 xoffset=0 yoffset=4 xadvance=0 page=0 chnl=15");
+        sb.AppendLine("char id=8209 x=0 y=0 width=7 height=13 xoffset=0 yoffset=4 xadvance=7 page=0 chnl=15");
         BitmapFont font = new((Texture2D)null!, sb.ToString());
         font.SetFontPattern(256, 256);
         return font;

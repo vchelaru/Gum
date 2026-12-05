@@ -156,6 +156,54 @@ public class TextBoxWrappingTests : BaseTestClass
         }
     }
 
+    // Short hyphen-joined parts with no spaces: every wrapped line but the last can end at a hyphen (#8874).
+    const string HyphenatedText = "ab-cd-ef-gh-ij-kl-mn-op-qr-st-uv-wx-yz-ab-cd-ef-gh-ij-kl-mn-op-qr-st-uv-wx-yz";
+
+    [Fact]
+    public void HyphenatedText_ShouldWrapAfterHyphens_AndKeepEveryCharacter()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+
+        for (int i = 0; i < wrappedText.Count - 1; i++)
+        {
+            wrappedText[i].ShouldEndWith("-", customMessage: $"because line {i} should break after a hyphen, not mid-word");
+        }
+        string.Concat(wrappedText).ShouldBe(HyphenatedText,
+            "because the caret indexes into the wrapped lines, so they must hold every character of the text");
+    }
+
+    [Fact]
+    public void ClickRoundTrip_ShouldReturnSameIndex_OnEveryLineWrappedAtAHyphen()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+
+        int lineStart = 0;
+        foreach (string line in wrappedText)
+        {
+            for (int offsetIntoLine = 0; offsetIntoLine < line.Length; offsetIntoLine++)
+            {
+                int caretIndex = lineStart + offsetIntoLine;
+                textBox.CaretIndex = caretIndex;
+
+                float caretX = visual.CaretInstance.AbsoluteLeft;
+                float caretCenterY = visual.CaretInstance.AbsoluteTop + visual.CaretInstance.AbsoluteHeight / 2f;
+
+                textBox.GetCaretIndexAtPosition(caretX, caretCenterY).ShouldBe(caretIndex,
+                    $"because clicking exactly where the caret was drawn for index {caretIndex} should return that same index");
+            }
+            lineStart += line.Length;
+        }
+    }
+
 #if !SKIA_LINKED_TESTS // uses the MonoGame Gum.Clipboard seam
     [Fact]
     public void Paste_ShouldNotScrollHorizontally_WhenVisualWrapsAutomatically()
