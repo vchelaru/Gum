@@ -650,6 +650,8 @@ public class ApplyVariableReferencesRuntimeTests : BaseTestClass
         ObjectFinder.Self.GumProjectSave = project;
         StandardElementSave standard = new StandardElementSave { Name = "Container" };
         standard.States.Add(new StateSave { Name = "Default", ParentContainer = standard });
+        // Declares Y's type, as every real standard does, so the live re-run after layout casts Index (an int) to it.
+        standard.DefaultState!.Variables.Add(new VariableSave { Name = "Y", Type = "float", Value = 0f, SetsValue = true });
         project.StandardElements.Add(standard);
 
         ScreenSave screen = new ScreenSave { Name = "TestScreen" };

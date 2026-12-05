@@ -200,7 +200,16 @@ public partial class GraphicalUiElement
     {
         // Anything other than a parent laying out its child starts a new session (see Repeated child layouts).
         s_session = System.Threading.Interlocked.Increment(ref s_lastSession);
-        UpdateLayoutWithinSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange, mayBeLaidOutAgain: false);
+        BeginOutermostLayoutIfNeeded();
+        try
+        {
+            UpdateLayoutWithinSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange, mayBeLaidOutAgain: false);
+        }
+        finally
+        {
+            // Runs the rows reading a laid-out value once the outermost layout is done (#8890).
+            EndLayout();
+        }
     }
 
     /// <summary>
@@ -308,6 +317,7 @@ public partial class GraphicalUiElement
         // This should be *after* the return when updating the parent otherwise we double-count layouts
         UpdateLayoutCallCount++;
         int changesAtLayoutStart = s_layoutChangeCount;
+        QueueLiveLayoutOwnersOfThis();
 
         #endregion
 

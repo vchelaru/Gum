@@ -198,11 +198,14 @@ public partial class GraphicalUiElement
                     }
                 }
 
+                // The children after the inserted ones moved down one Index each (#8890).
+                QueueSiblingIndexReaders(e.NewStartingIndex + newItems.Count);
             }
         }
         else if (e.Action == NotifyCollectionChangedAction.Move)
         {
             // for now let's just do a layout on this and the children
+            // Lays out every child, which runs their rows reading Index (#8890).
             UpdateLayout();
         }
         else if (e.Action == NotifyCollectionChangedAction.Remove)
@@ -241,6 +244,8 @@ public partial class GraphicalUiElement
                 {
                     ResumeLayout();
                 }
+
+                QueueSiblingIndexReaders(e.OldStartingIndex);
             }
         }
         else if (e.Action == NotifyCollectionChangedAction.Reset)

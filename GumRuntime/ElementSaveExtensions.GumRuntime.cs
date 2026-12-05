@@ -2724,11 +2724,10 @@ namespace GumRuntime
             if (!wasSuspended)
             {
                 toReturn.UpdateFontRecursive();
-                toReturn.UpdateLayout();
-
                 // Rows reading AbsoluteWidth and the like were applied while layout was suspended and read
-                // zero; now that the tree is laid out they read the real value (8026).
-                toReturn.ReevaluateLiveLayoutReferences();
+                // zero (8026). Tracked now, they run after this layout and after every later one (8890).
+                toReturn.TrackLiveLayoutReferences();
+                toReturn.UpdateLayout();
             }
         }
 
