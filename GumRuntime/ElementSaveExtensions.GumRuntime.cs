@@ -2216,6 +2216,18 @@ namespace GumRuntime
             return true;
         }
 
+        // True when only Gum.Expressions can give the right side a value: after any leading negations it is not a plain
+        // path. Without the package such a row never applies (TryReadReference reports it), so live updates skip it.
+        internal static bool NeedsExpressions(string right)
+        {
+            int index = 0;
+            while (index < right.Length && (right[index] == '!' || char.IsWhiteSpace(right[index])))
+            {
+                index++;
+            }
+            return !IsPlainPath(index == 0 ? right : right.Substring(index));
+        }
+
         private static bool IsNegation(string right)
         {
             int index = 0;

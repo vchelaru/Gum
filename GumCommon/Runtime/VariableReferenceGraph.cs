@@ -16,7 +16,7 @@ namespace GumRuntime;
 public sealed class ReferenceRow
 {
     internal ReferenceRow(string? sourceObject, InstanceSave? instance, string left, string line,
-        string[] reads, string[] elementReads, bool readsLiveLayout, bool isLiveEvaluable, int authoredIndex)
+        string[] reads, string[] elementReads, bool readsLiveLayout, bool isLiveEvaluable, int authoredIndex, bool needsExpressions)
     {
         SourceObject = sourceObject;
         Instance = instance;
@@ -29,6 +29,7 @@ public sealed class ReferenceRow
         ReadsSiblingIndex = ReadsAnySiblingIndex(reads);
         IsLiveEvaluable = isLiveEvaluable;
         AuthoredIndex = authoredIndex;
+        NeedsExpressions = needsExpressions;
     }
 
     /// <summary>
@@ -89,6 +90,10 @@ public sealed class ReferenceRow
     internal string[] ReadNames { get; }
 
     internal int AuthoredIndex { get; }
+
+    // True when the right side is not a plain path, so only Gum.Expressions can evaluate it. Without the package the
+    // row never applies, so a change to what it reads skips it.
+    internal bool NeedsExpressions { get; }
 
     /// <summary>The element whose state holds the row: a base element for a row the element inherits.</summary>
     internal ElementSave? DeclaredIn { get; set; }
@@ -401,7 +406,7 @@ public sealed class VariableReferenceGraph
                         bool isLiveEvaluable = !(instance == null && (left == "Name" || left == "BaseType"));
 
                         rows.Add(new ReferenceRow(sourceObject, instance, left, line, reads.ToArray(),
-                            elementReads.ToArray(), readsLiveLayout, isLiveEvaluable, rows.Count)
+                            elementReads.ToArray(), readsLiveLayout, isLiveEvaluable, rows.Count, ElementSaveExtensions.NeedsExpressions(right))
                         {
                             DeclaredIn = states[stateIndex].ParentContainer
                         });
@@ -450,7 +455,13 @@ public sealed class VariableReferenceGraph
     /// <param name="includeLiveLayoutRows">When true, rows reading a laid-out value such as
     /// <c>AbsoluteWidth</c> are always affected, since any change can move the layout.</param>
     public void FindAffectedRows(IReadOnlyList<VariableSave> changed, List<ReferenceRow> results,
-        bool includeLiveLayoutRows = true)
+        bool includeLiveLayoutRows = true) =>
+        FindAffectedRows(changed, results, includeLiveLayoutRows, skipRowsNeedingExpressions: false);
+
+    // skipRowsNeedingExpressions: leave out the rows only Gum.Expressions can evaluate, and the rows reached only through them,
+    // for a live update without the package, where those rows never apply.
+    internal void FindAffectedRows(IReadOnlyList<VariableSave> changed, List<ReferenceRow> results,
+        bool includeLiveLayoutRows, bool skipRowsNeedingExpressions)
     {
         results.Clear();
         if (_liveRows.Length == 0)
@@ -463,7 +474,7 @@ public sealed class VariableReferenceGraph
         {
             _scratch.Add(changed[i].Name);
         }
-        Select(results, false, includeLiveLayoutRows);
+        Select(results, false, includeLiveLayoutRows, skipRowsNeedingExpressions);
     }
 
     /// <inheritdoc cref="FindAffectedRows(IReadOnlyList{VariableSave}, List{ReferenceRow}, bool)"/>
@@ -588,7 +599,10 @@ public sealed class VariableReferenceGraph
     /// building anything for a change no row cares about. Rows reading a laid-out value or <c>Index</c> re-run
     /// after a layout of their owner instead, not on every set.
     /// </summary>
-    public bool IsAffectedBy(string variableName)
+    public bool IsAffectedBy(string variableName) => IsAffectedByLive(variableName, skipRowsNeedingExpressions: false);
+
+    // skipRowsNeedingExpressions: as in FindAffectedRows, for a live update without Gum.Expressions.
+    internal bool IsAffectedByLive(string variableName, bool skipRowsNeedingExpressions)
     {
         if (variableName.IndexOf('.') < 0 && !_readMembers.Contains(variableName))
         {
@@ -598,6 +612,10 @@ public sealed class VariableReferenceGraph
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
+            if (skipRowsNeedingExpressions && row.NeedsExpressions)
+            {
+                continue;
+            }
             string[] reads = row.ReadNames;
             for (int j = 0; j < reads.Length; j++)
             {
@@ -613,7 +631,11 @@ public sealed class VariableReferenceGraph
     /// <summary>
     /// <see cref="IsAffectedBy(string)"/> for the variable <c>instanceName.memberName</c>, without building the name.
     /// </summary>
-    public bool IsAffectedBy(string instanceName, string memberName)
+    public bool IsAffectedBy(string instanceName, string memberName) =>
+        IsAffectedByLive(instanceName, memberName, skipRowsNeedingExpressions: false);
+
+    // skipRowsNeedingExpressions: as in FindAffectedRows, for a live update without Gum.Expressions.
+    internal bool IsAffectedByLive(string instanceName, string memberName, bool skipRowsNeedingExpressions)
     {
         if (!_readMembers.Contains(memberName))
         {
@@ -623,6 +645,10 @@ public sealed class VariableReferenceGraph
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
+            if (skipRowsNeedingExpressions && row.NeedsExpressions)
+            {
+                continue;
+            }
             string[] reads = row.ReadNames;
             for (int j = 0; j < reads.Length; j++)
             {
@@ -639,11 +665,15 @@ public sealed class VariableReferenceGraph
         return false;
     }
 
-    private void Select(List<ReferenceRow> results, bool all, bool includeLiveLayoutRows)
+    private void Select(List<ReferenceRow> results, bool all, bool includeLiveLayoutRows, bool skipRowsNeedingExpressions = false)
     {
         for (int i = 0; i < _liveRows.Length; i++)
         {
             ReferenceRow row = _liveRows[i];
+            if (skipRowsNeedingExpressions && row.NeedsExpressions)
+            {
+                continue;
+            }
             if (all || (includeLiveLayoutRows && row.ReadsLiveLayout) || ReadsAny(row, _scratch))
             {
                 results.Add(row);

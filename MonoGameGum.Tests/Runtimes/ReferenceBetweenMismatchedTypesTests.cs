@@ -676,6 +676,18 @@ public class ReferenceBetweenMismatchedTypesTests : BaseTestClass
         _errors.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void LiveUpdate_NegatedBoolIntoBool_Follows()
+    {
+        GraphicalUiElement target = CreatePair("Visible = !Source.Visible", out GraphicalUiElement source, ("Visible", true), ("FontSize", 24));
+        target.Visible.ShouldBe(false);
+
+        source.Visible = false;
+
+        target.Visible.ShouldBe(true);
+        _errors.ShouldBeEmpty();
+    }
+
     // A "/" made the plain lookup take the right side for an element path (Components/X.Y) and cut it at a dot it
     // does not have.
     [Theory]
@@ -695,6 +707,19 @@ public class ReferenceBetweenMismatchedTypesTests : BaseTestClass
             "Add the Gum.Expressions package and call GumExpressionService.Initialize() to evaluate it. " +
             "Target.Width keeps its current value."
         });
+    }
+
+    // A live change to what the expression reads keeps the value and adds no second report.
+    [Fact]
+    public void LiveUpdate_ExpressionWithoutGumExpressions_KeepsTheOldValueAndReportsOnlyAtCreation()
+    {
+        GraphicalUiElement target = CreatePair("Width = Source.FontSize * 2", out GraphicalUiElement source, ("Width", 77f), ("FontSize", 24));
+        _errors.Count.ShouldBe(1);
+
+        ((TextRuntime)source).FontSize = 30;
+
+        Read(target, "Width").ShouldBe(77f);
+        _errors.Count.ShouldBe(1);
     }
 
     private static object? Read(GraphicalUiElement element, string name)
