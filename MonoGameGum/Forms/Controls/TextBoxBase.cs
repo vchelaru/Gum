@@ -164,6 +164,11 @@ public abstract class TextBoxBase :
     bool _isNativeKeyboardShowing;
 
     protected int caretIndex;
+
+    // Set by End on a wrapped line that does not end in whitespace: the caret sits after the line's last
+    // character, which is the same index as the next line's start, and is drawn at the end of its own row
+    // instead of the start of the next (caret affinity, #8889). Any other caret move or text change clears it.
+    bool _isCaretAtEndOfWrappedLine;
     /// <summary>
     /// Gets or sets the zero-based character position of the caret. Setting this value
     /// updates the caret visual and scrolls the text to keep the caret in view.
@@ -178,6 +183,7 @@ public abstract class TextBoxBase :
             bool valueChanged = value != caretIndex;
 
             caretIndex = value;
+            _isCaretAtEndOfWrappedLine = false;
             UpdateCaretPositionFromCaretIndex();
 
             if (valueChanged)
@@ -945,6 +951,8 @@ public abstract class TextBoxBase :
             SnapCaretToCharacterStart();
         }
         var oldIndex = caretIndex;
+        bool wasAtEndOfWrappedLine = _isCaretAtEndOfWrappedLine;
+        bool isEndingAtEndOfWrappedLine = false;
 
         switch (key)
         {
@@ -970,8 +978,8 @@ public abstract class TextBoxBase :
                 break;
             case Keys.Home:
                 {
-                    this.GetLineNumber(caretIndex, out int lineNumber, out int absoluteStartOfLine, out int _);
-                    caretIndex = absoluteStartOfLine;
+                    GetWrappedLineNumber(caretIndex, out int _, out int wrappedStartOfLine, out int _, _isCaretAtEndOfWrappedLine);
+                    caretIndex = WrappedToTextIndex(DisplayedText, wrappedStartOfLine);
                 }
                 break;
             case Keys.End:
@@ -982,17 +990,20 @@ public abstract class TextBoxBase :
                     }
                     else
                     {
-                        GetWrappedLineNumber(caretIndex, out int lineNumber, out int _, out int _);
+                        GetWrappedLineNumber(caretIndex, out int lineNumber, out int _, out int _, _isCaretAtEndOfWrappedLine);
                         if(lineNumber == coreTextObject.WrappedText.Count-1)
                         {
                             caretIndex = (DisplayedText?.Length ?? 0);
                         }
                         else
                         {
-                            // The last position on the line is the one before its '\n', which in Text
-                            // is before the '\r' of a "\r\n" too.
+                            // A line ending in whitespace ends before it: before the space of a space-wrapped
+                            // line, and before the '\n' (in Text, before the '\r' of a "\r\n") of a hard break.
+                            // Any other line ends at the next line's start, drawn on this row through the flag.
                             var startOfNextLine = GetWrappedStartOfLine(lineNumber + 1);
-                            caretIndex = WrappedToTextIndex(DisplayedText, startOfNextLine - 1);
+                            isEndingAtEndOfWrappedLine = EndsAtNextLineStart(lineNumber);
+                            caretIndex = WrappedToTextIndex(DisplayedText,
+                                isEndingAtEndOfWrappedLine ? startOfNextLine : startOfNextLine - 1);
                         }
                     }
                 }
@@ -1085,11 +1096,26 @@ public abstract class TextBoxBase :
             SelectionLength = 0;
         }
 
+        if (key == Keys.End)
+        {
+            _isCaretAtEndOfWrappedLine = isEndingAtEndOfWrappedLine;
+        }
+        // Up and Down set or clear it themselves.
+        else if (oldIndex != caretIndex && key is not (Keys.Up or Keys.Down))
+        {
+            _isCaretAtEndOfWrappedLine = false;
+        }
+
         if (oldIndex != caretIndex)
         {
             UpdateToCaretChanged(oldIndex, caretIndex, isShiftDown);
             RefreshCaretAfterEdit();
             CaretIndexChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (wasAtEndOfWrappedLine != _isCaretAtEndOfWrappedLine)
+        {
+            // Same index, other row.
+            RefreshCaretAfterEdit();
         }
 
 #if !FRB
@@ -1105,7 +1131,7 @@ public abstract class TextBoxBase :
     // edge and moves to the middle of the adjacent line, so rotation never enters the math (#6607).
     private void MoveCaretToAdjacentLine(int direction)
     {
-        GetWrappedLineNumber(caretIndex, out int lineNumber, out _, out int relativeIndexOnLine);
+        GetWrappedLineNumber(caretIndex, out int lineNumber, out _, out int relativeIndexOnLine, _isCaretAtEndOfWrappedLine);
         var lines = coreTextObject.WrappedText;
         int targetLine = lineNumber + direction;
 
@@ -1128,14 +1154,36 @@ public abstract class TextBoxBase :
             }
             float targetTop = coreTextObject.GetDrawnLineTop(targetLine);
             float targetMiddle = (targetTop + coreTextObject.GetDrawnLineTop(targetLine + 1)) / 2.0f;
-            CaretIndex = WrappedToTextIndex(DisplayedText, TextHitTesting.GetIndexInWrappedLines(
+            int wrappedIndex = TextHitTesting.GetIndexInWrappedLines(
                 lines,
                 caretXOffset,
                 targetMiddle,
                 coreTextObject.GetDrawnLineTop,
                 GetLineXOffsetForHorizontalAlignment,
-                GetIndex));
+                GetIndex);
+            CaretIndex = WrappedToTextIndex(DisplayedText, wrappedIndex);
+
+            // Landing after the last character of the target line keeps the caret on that row, as End does.
+            if (EndsAtNextLineStart(targetLine) && wrappedIndex == GetWrappedStartOfLine(targetLine + 1))
+            {
+                _isCaretAtEndOfWrappedLine = true;
+                RefreshCaretAfterEdit();
+            }
         }
+    }
+
+    // Whether the end of a wrapped line is the next line's start, an index drawn on the next row unless
+    // _isCaretAtEndOfWrappedLine says otherwise. A line ending in whitespace (a space-wrapped line, a hard
+    // break) has its end before that whitespace instead.
+    private bool EndsAtNextLineStart(int lineNumber)
+    {
+        var lines = coreTextObject.WrappedText;
+        if (lineNumber < 0 || lineNumber >= lines.Count - 1)
+        {
+            return false;
+        }
+        string line = lines[lineNumber];
+        return line.Length > 0 && !char.IsWhiteSpace(line[line.Length - 1]);
     }
 
     protected virtual void HandleCopy()
@@ -1609,7 +1657,10 @@ public abstract class TextBoxBase :
 
     // As GetLineNumber, but absoluteStartOfLine is an index into the wrapped lines, which is what
     // relativeIndexOnLine and the line strings are measured in. A CRLF in Text is one character there.
-    private void GetWrappedLineNumber(int absoluteCharacterIndex, out int lineNumber, out int absoluteStartOfLine, out int relativeIndexOnLine)
+    // isAtEndOfWrappedLine keeps an index at the end of a line on that line instead of moving it to the start
+    // of the next one (see _isCaretAtEndOfWrappedLine).
+    private void GetWrappedLineNumber(int absoluteCharacterIndex, out int lineNumber, out int absoluteStartOfLine, out int relativeIndexOnLine,
+        bool isAtEndOfWrappedLine = false)
     {
         absoluteCharacterIndex = TextToWrappedIndex(DisplayedText, absoluteCharacterIndex);
 
@@ -1643,7 +1694,7 @@ public abstract class TextBoxBase :
                     shouldShowFirstOfNextLine = true;
                 }
 
-                if (shouldShowFirstOfNextLine)
+                if (shouldShowFirstOfNextLine && !isAtEndOfWrappedLine)
                 {
                     relativeIndexOnLine -= lineLength;
                     absoluteStartOfLine += lineLength;
@@ -1691,7 +1742,7 @@ public abstract class TextBoxBase :
         }
         else
         {
-            GetWrappedLineNumber(caretIndex, out int lineNumber, out int _, out int relativeIndexOnLine);
+            GetWrappedLineNumber(caretIndex, out int lineNumber, out int _, out int relativeIndexOnLine, _isCaretAtEndOfWrappedLine);
 
             // A wrapped line exists only once there is text on it, so in the moment after
             // typing the space that ends a line there is no next line for the caret to move
