@@ -155,6 +155,44 @@ public class VariableReferenceLogicTests : BaseTestClass
         varList.Value[0].ShouldBe("BackgroundColor = OtherInstance.BackgroundColor");
     }
 
+    // A typed row sets only its owner's variables: naming another instance on the left is refused (commented out,
+    // with the form to use), never retargeted at the element's own variable (#8882).
+    [Theory]
+    [InlineData("Box.X = Src.X")]
+    [InlineData("Box.Color = Src.Color")]
+    public void ReactIfChangedMemberIsVariableReference_NewRowNamingAnotherInstanceOnTheLeft_IsCommentedWithTheFormToUse(string line)
+    {
+        (StateSave defaultState, VariableListSave<string> varList) = BuildComponentWithBoxAndSource(line);
+        Action? postedAction = null;
+        _dispatcherMock.Setup(x => x.Post(It.IsAny<Action>())).Callback<Action>(action => postedAction = action);
+
+        _sut.ReactIfChangedMemberIsVariableReference(
+            instance: null, defaultState, changedMember: "VariableReferences", oldValue: null);
+
+        varList.Value.ShouldBe(new[] { "//" + line });
+        postedAction.ShouldNotBeNull();
+        postedAction!.Invoke();
+        _dialogServiceMock.Verify(x => x.ShowMessage(It.Is<string>(message => message.Contains("Box")),
+            It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
+    }
+
+    // Stored data is tolerated: a row already in the list with another instance on its left side is left as written
+    // when a different row is typed, and validating the list does not comment it out.
+    [Fact]
+    public void VariableReferenceEdit_StoredRowNamingAnotherInstanceOnTheLeft_IsKeptWhenAnotherRowIsTyped()
+    {
+        (StateSave defaultState, VariableListSave<string> varList) = BuildComponentWithBoxAndSource("Box.X = Src.X");
+        varList.Value.Add("Y = Src.Y");
+
+        _sut.ReactIfChangedMemberIsVariableReference(
+            instance: null, defaultState, changedMember: "VariableReferences", oldValue: new List<string> { "Box.X = Src.X" });
+        _sut.DoVariableReferenceReaction((ElementSave)defaultState.ParentContainer!, leftSideInstance: null,
+            "VariableReferences", defaultState, "VariableReferences", trySave: false);
+
+        varList.Value.ShouldBe(new[] { "Box.X = Src.X", "Y = Src.Y" });
+        _dispatcherMock.Verify(x => x.Post(It.IsAny<Action>()), Times.Never);
+    }
+
     [Fact]
     public void ReactIfChangedMemberIsVariableReference_StrokeColorAssignment_StaysCollapsed()
     {
@@ -267,8 +305,30 @@ public class VariableReferenceLogicTests : BaseTestClass
         _sut.ReactIfChangedMemberIsVariableReference(
             instance: null, stateSave, changedMember: "VariableReferences", oldValue: null);
 
-        var varList = (List<string>)stateSave.GetVariableListSave("VariableReferences").ValueAsIList;
+        var varList = (List<string>)stateSave.GetVariableListSave("VariableReferences")!.ValueAsIList;
         varList[0].ShouldBe("Width=OtherInstance.Width");
+    }
+
+    // The owner's own name on the left is dropped: the instance's name on its row, the element's name or "this" on
+    // the element's row. Only another instance's name is refused (see NewRowNamingAnotherInstanceOnTheLeft).
+    [Theory]
+    [InlineData("Box", "Box.X = Src.X")]
+    [InlineData("Box", "Hud.X = Src.X")]
+    [InlineData(null, "Hud.X = Src.X")]
+    [InlineData(null, "this.X = Src.X")]
+    public void ReactIfChangedMemberIsVariableReference_OwnersOwnNameOnTheLeft_IsStripped(string? ownerName, string line)
+    {
+        (StateSave defaultState, VariableListSave<string> varList) = BuildComponentWithBoxAndSource(line);
+        InstanceSave? owner = null;
+        if (ownerName != null)
+        {
+            owner = defaultState.ParentContainer!.GetInstance(ownerName);
+            varList.Name = ownerName + ".VariableReferences";
+        }
+
+        _sut.ReactIfChangedMemberIsVariableReference(owner, defaultState, changedMember: "VariableReferences", oldValue: null);
+
+        varList.Value.ShouldBe(new[] { "X=Src.X" });
     }
 
     [Fact]
@@ -1607,6 +1667,35 @@ public class VariableReferenceLogicTests : BaseTestClass
 
         GumProjectSave project = new();
         project.Components.Add(element);
+        ObjectFinder.Self.GumProjectSave = project;
+
+        return (defaultState, varList);
+    }
+
+    // Component "Hud" with ColoredRectangle instances Box and Src and one VariableReferences row on the component.
+    private static (StateSave defaultState, VariableListSave<string> varList) BuildComponentWithBoxAndSource(string referenceLine)
+    {
+        GumProjectSave project = new();
+        StandardElementSave rectangle = new() { Name = "ColoredRectangle" };
+        StateSave rectangleState = new() { Name = "Default", ParentContainer = rectangle };
+        foreach (string name in new[] { "X", "Y", "Red", "Green", "Blue" })
+        {
+            rectangleState.Variables.Add(new VariableSave { Name = name, Type = name.Length == 1 ? "float" : "int", Value = name.Length == 1 ? 0f : 255, SetsValue = true });
+        }
+        rectangle.States.Add(rectangleState);
+        project.StandardElements.Add(rectangle);
+
+        ComponentSave hud = new() { Name = "Hud", BaseType = "ColoredRectangle" };
+        StateSave defaultState = new() { Name = "Default", ParentContainer = hud };
+        hud.States.Add(defaultState);
+        foreach (string instanceName in new[] { "Box", "Src" })
+        {
+            hud.Instances.Add(new InstanceSave { Name = instanceName, BaseType = "ColoredRectangle", ParentContainer = hud });
+        }
+        VariableListSave<string> varList = new() { Type = "string", Name = "VariableReferences" };
+        varList.Value.Add(referenceLine);
+        defaultState.VariableLists.Add(varList);
+        project.Components.Add(hud);
         ObjectFinder.Self.GumProjectSave = project;
 
         return (defaultState, varList);

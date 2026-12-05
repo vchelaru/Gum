@@ -632,6 +632,69 @@ public class EditCommandTests : BaseTestClass
         state.GetVariableListSave("VariableReferences").ShouldNotBeNull();
     }
 
+    // A row sets only its owner's variables, so a new row naming another instance on its left side is refused with
+    // the form to use instead of being retargeted at the element's own variable (#8882).
+    [Theory]
+    [InlineData("Box.Color = Src.Color", "Color = Src.Color")]
+    [InlineData("Box.X = Src.X", "X = Src.X")]
+    public void Edit_SetVariableReferences_NewRowNamingAnotherInstanceOnTheLeft_IsRefusedWithTheFormToUse(string line, string suggested)
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Hud" },
+              { "op": "addInstance", "element": "Hud", "name": "Box", "type": "Text" },
+              { "op": "addInstance", "element": "Hud", "name": "Src", "type": "Text" }
+            ] }
+            """)).ExitCode.ShouldBe(0);
+        Dictionary<string, string> before = ReadProjectFiles(projectPath);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations($$"""
+            { "version": 1, "operations": [
+              { "op": "setVariableReferences", "element": "Hud", "lines": [ "{{line}}" ] }
+            ] }
+            """));
+
+        result.ExitCode.ShouldBe(1);
+        string output = result.StandardOutput + result.StandardError;
+        output.ShouldContain(suggested);
+        output.ShouldContain("\"instance\": \"Box\"");
+        ReadProjectFiles(projectPath).ShouldBe(before);
+    }
+
+    // Stored data is tolerated: a row already in the file with another instance on its left side stays as written
+    // when the list is rewritten with it, and the edit succeeds.
+    [Fact]
+    public void Edit_SetVariableReferences_StoredRowNamingAnotherInstanceOnTheLeft_IsKept()
+    {
+        string projectPath = CreateEmptyProject();
+        CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "addComponent", "name": "Hud" },
+              { "op": "addInstance", "element": "Hud", "name": "Box", "type": "Text" },
+              { "op": "addInstance", "element": "Hud", "name": "Src", "type": "Text" }
+            ] }
+            """)).ExitCode.ShouldBe(0);
+        GumProjectSave project = new ProjectLoader().Load(projectPath).Project!;
+        project.Components.Single(item => item.Name == "Hud").DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Box.X = Src.X" },
+        });
+        project.Save(projectPath, saveElements: true);
+
+        CliTestHelper result = CliTestHelper.Run("edit", projectPath, WriteOperations("""
+            { "version": 1, "operations": [
+              { "op": "setVariableReferences", "element": "Hud", "lines": [ "Box.X = Src.X", "Height = Src.Height" ] }
+            ] }
+            """));
+
+        result.ExitCode.ShouldBe(0, result.StandardOutput + result.StandardError);
+        new ProjectLoader().Load(projectPath).Project!.Components.Single(item => item.Name == "Hud").DefaultState!
+            .GetVariableListSave("VariableReferences")!.ValueAsIList.ShouldBe(new[] { "Box.X = Src.X", "Height = Src.Height" });
+    }
+
     [Fact]
     public void Edit_SetVariableReferences_UpdatesOtherStatesAndElementsThatReadTheChangedValue()
     {
