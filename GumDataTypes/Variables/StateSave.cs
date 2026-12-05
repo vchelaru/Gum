@@ -45,12 +45,6 @@ public class StateSave
     public Action? Apply;
 
 
-    public StateSave()
-    {
-        Variables = new List<VariableSave>();
-        VariableLists = new List<VariableListSave>();
-    }
-
     public void Clear()
     {
         Apply = null;
@@ -63,7 +57,6 @@ public class StateSave
         StateSave toReturn = new StateSave();
 
         toReturn.Name = this.Name;
-        toReturn.Variables = new List<VariableSave>();
         for (int i = 0; i < Variables.Count; i++ )
         {
             var variable = this.Variables[i];

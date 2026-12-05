@@ -2,6 +2,7 @@
 using Gum.DataTypes.Variables;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
+using System.Collections.Generic;
 
 
 #if XNALIKE
@@ -98,7 +99,11 @@ public class LabelVisual : TextRuntime
 
     private void AddTextStyleState(StateSave state, StateSave textStyle)
     {
-        state.Variables.AddRange(textStyle.Clone().Variables);
+        List<VariableSave> styleVariables = textStyle.Variables;
+        for (int i = 0; i < styleVariables.Count; i++)
+        {
+            state.Variables.Add(styleVariables[i].Clone());
+        }
         TextCategory.States.Add(state);
     }
 }
