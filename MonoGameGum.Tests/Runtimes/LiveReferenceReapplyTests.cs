@@ -234,4 +234,60 @@ public class LiveReferenceReapplyTests : BaseTestClass
 
         target.X.ShouldBe(20f);
     }
+
+    // A window sized to its 500-tall content, capped to the canvas: Window.MaxHeight = GraphicalUiElement.CanvasHeight - 50.
+    private static GraphicalUiElement BuildScreenWithWindowCappedToCanvas()
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(true);
+        ComponentSave screen = VariableReferenceLiveReadTests.NewComponent(project, "Screenish", "Container", false, null);
+        screen.Instances.Add(new InstanceSave { Name = "Window", BaseType = "Container", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Content", BaseType = "Container", ParentContainer = screen });
+        StateSave state = screen.DefaultState!;
+        state.Variables.Add(new VariableSave { Name = "Window.HeightUnits", Type = "DimensionUnitType", Value = DimensionUnitType.RelativeToChildren, SetsValue = true });
+        VariableReferenceLiveReadTests.Store(state, "Window.Height", 0f);
+        state.Variables.Add(new VariableSave { Name = "Content.Parent", Type = "string", Value = "Window", SetsValue = true });
+        VariableReferenceLiveReadTests.Store(state, "Content.Height", 500f);
+        AddRow(state, "Window.VariableReferences", "MaxHeight = GraphicalUiElement.CanvasHeight - 50");
+        return screen.ToGraphicalUiElement();
+    }
+
+    // The same cap on a component's own row, with the component placed in a screen.
+    private static GraphicalUiElement BuildScreenWithDialogCappedToCanvas()
+    {
+        GumProjectSave project = VariableReferenceLiveReadTests.NewProject(true);
+        ComponentSave dialog = VariableReferenceLiveReadTests.NewComponent(project, "Dialog", "Container", false, null);
+        dialog.Instances.Add(new InstanceSave { Name = "Content", BaseType = "Container", ParentContainer = dialog });
+        StateSave dialogState = dialog.DefaultState!;
+        dialogState.Variables.Add(new VariableSave { Name = "HeightUnits", Type = "DimensionUnitType", Value = DimensionUnitType.RelativeToChildren, SetsValue = true });
+        VariableReferenceLiveReadTests.Store(dialogState, "Height", 0f);
+        VariableReferenceLiveReadTests.Store(dialogState, "Content.Height", 500f);
+        AddRow(dialogState, "VariableReferences", "MaxHeight = GraphicalUiElement.CanvasHeight - 50");
+
+        ComponentSave screen = VariableReferenceLiveReadTests.NewComponent(project, "Screenish", "Container", false, null);
+        screen.Instances.Add(new InstanceSave { Name = "Dialog", BaseType = "Dialog", ParentContainer = screen });
+        return screen.ToGraphicalUiElement();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CanvasResized_ThroughGumServiceRoot_MaxHeightReadingCanvasHeightFollows(bool rowOnComponent)
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        service.CanvasHeight = 360;
+        service.Root.UpdateLayout();
+        GraphicalUiElement screen = rowOnComponent ? BuildScreenWithDialogCappedToCanvas() : BuildScreenWithWindowCappedToCanvas();
+        GraphicalUiElement window = screen.GetGraphicalUiElementByName(rowOnComponent ? "Dialog" : "Window")!;
+        service.Root.Children.Add(screen);
+        window.MaxHeight.ShouldBe(310f);
+        window.GetAbsoluteHeight().ShouldBe(310f);
+
+        // What GumService's window fit does on a resize.
+        service.CanvasHeight = 200;
+        service.Root.UpdateLayout();
+
+        window.MaxHeight.ShouldBe(150f);
+        window.GetAbsoluteHeight().ShouldBe(150f);
+        service.Root.Children.Remove(screen);
+    }
 }

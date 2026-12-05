@@ -278,6 +278,11 @@ public class EvaluatedSyntax
                 return FromSyntaxAndValue(syntaxNode, localizationValue);
             }
 
+            if (TryResolveCanvasValue(rightSideToEvaluate, out var canvasValue))
+            {
+                return FromSyntaxAndValue(syntaxNode, canvasValue);
+            }
+
             StateSave? stateForRfv = stateForUnqualifiedRightSide;
             var isCrossElement = rightSideToEvaluate.StartsWith("global::");
 
@@ -484,12 +489,34 @@ public class EvaluatedSyntax
     private const string SiblingIndexName = "Index";
 
     /// <summary>
+    /// Resolves <c>GraphicalUiElement.CanvasWidth</c> and <c>GraphicalUiElement.CanvasHeight</c>, the canvas size
+    /// game code reads by the same names. It needs no displayed element.
+    /// </summary>
+    private static bool TryResolveCanvasValue(string path, out object? value)
+    {
+        if (path == GumRuntime.VariableReferenceGraph.CanvasWidthReadName)
+        {
+            value = GraphicalUiElement.CanvasWidth;
+            return true;
+        }
+        if (path == GumRuntime.VariableReferenceGraph.CanvasHeightReadName)
+        {
+            value = GraphicalUiElement.CanvasHeight;
+            return true;
+        }
+        value = null;
+        return false;
+    }
+
+    /// <summary>
     /// Whether <paramref name="name"/> is read from the live layout rather than authored data:
-    /// <c>Index</c> or one of the Absolute* names. These are read-only, so assigning one in a
+    /// <c>Index</c>, one of the Absolute* names, or <c>CanvasWidth</c>/<c>CanvasHeight</c> (read as
+    /// <c>GraphicalUiElement.CanvasWidth</c>). These are read-only, so assigning one in a
     /// reference is a mistake worth explaining rather than a plain unknown variable.
     /// </summary>
     public static bool IsLiveLayoutName(string name) =>
-        name == SiblingIndexName || AbsoluteValueSelectors.ContainsKey(name);
+        name == SiblingIndexName || AbsoluteValueSelectors.ContainsKey(name)
+        || name == "CanvasWidth" || name == "CanvasHeight";
 
     /// <summary>
     /// Resolves <c>Index</c> (or <c>Instance.Index</c>): the position of the instance among the

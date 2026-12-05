@@ -1367,8 +1367,20 @@ public sealed class VariableReferenceGraph
         return path == "Components" || path == "Screens" || path == "Standards";
     }
 
+    /// <summary>The name a reference reads the canvas width by, as game code does.</summary>
+    public const string CanvasWidthReadName = "GraphicalUiElement.CanvasWidth";
+
+    /// <summary>The name a reference reads the canvas height by, as game code does.</summary>
+    public const string CanvasHeightReadName = "GraphicalUiElement.CanvasHeight";
+
     private static bool IsLiveLayoutPath(string path)
     {
+        // The canvas size changes with no variable set; a resize lays the tree out again.
+        if (path == CanvasWidthReadName || path == CanvasHeightReadName)
+        {
+            return true;
+        }
+
         int lastDot = path.LastIndexOf('.');
         string last = lastDot < 0 ? path : path.Substring(lastDot + 1);
         switch (last)
