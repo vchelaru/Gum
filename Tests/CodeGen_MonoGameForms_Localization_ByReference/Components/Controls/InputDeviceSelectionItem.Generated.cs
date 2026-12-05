@@ -51,17 +51,28 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
             _joinedCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case JoinedCategory.NoInputDevice: stateName = @"NoInputDevice"; break;
+                    case JoinedCategory.HasInputDevice: stateName = @"HasInputDevice"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("JoinedCategory"))
                 {
-                    var category = Visual.Categories["JoinedCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("JoinedCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "JoinedCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

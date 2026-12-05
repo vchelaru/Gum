@@ -48,17 +48,27 @@ partial class @interface : global::Gum.Forms.Controls.FrameworkElement
             _classState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case @class.@checked: stateName = @"checked"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("class"))
                 {
-                    var category = Visual.Categories["class"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("class", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "class");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

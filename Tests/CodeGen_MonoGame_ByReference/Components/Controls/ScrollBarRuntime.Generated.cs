@@ -36,21 +36,6 @@ partial class ScrollBarRuntime : ContainerRuntime
         set
         {
             _scrollBarCategoryState = value;
-            if(value != null)
-            {
-                if(Categories.ContainsKey("ScrollBarCategory"))
-                {
-                    var category = Categories["ScrollBarCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
-                }
-                else
-                {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
-                }
-            }
         }
     }
     public ButtonIconRuntime UpButtonInstance { get; protected set; }

@@ -52,17 +52,28 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
             _cursorMoveCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case CursorMoveCategory.LeftRightMoveSupported: stateName = @"LeftRightMoveSupported"; break;
+                    case CursorMoveCategory.NoMovement: stateName = @"NoMovement"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("CursorMoveCategory"))
                 {
-                    var category = Visual.Categories["CursorMoveCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("CursorMoveCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "CursorMoveCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

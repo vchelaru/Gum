@@ -53,17 +53,31 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
             _menuItemCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case MenuItemCategory.Enabled: stateName = @"Enabled"; break;
+                    case MenuItemCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case MenuItemCategory.Selected: stateName = @"Selected"; break;
+                    case MenuItemCategory.Focused: stateName = @"Focused"; break;
+                    case MenuItemCategory.Disabled: stateName = @"Disabled"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("MenuItemCategory"))
                 {
-                    var category = Visual.Categories["MenuItemCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("MenuItemCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "MenuItemCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

@@ -42,17 +42,30 @@ partial class ListBoxRuntime : ContainerRuntime
             _listBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ListBoxCategory.Enabled: stateName = @"Enabled"; break;
+                    case ListBoxCategory.Disabled: stateName = @"Disabled"; break;
+                    case ListBoxCategory.Focused: stateName = @"Focused"; break;
+                    case ListBoxCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ListBoxCategory"))
                 {
-                    var category = Categories["ListBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ListBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ListBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

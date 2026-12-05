@@ -50,6 +50,29 @@ public class GeneratedFormsConstructorTests : GeneratedFormsConstructionHarness
         constructed.ShouldBeGreaterThan(10);
     }
 
+    // #8873: the by-name state setter applies through ApplyState(category, state), so the visual records
+    // the state for hot reload to restore.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "ButtonStandard")]
+    [InlineData(OutputLibrary.MonoGame, "ButtonStandardRuntime")]
+    public void StateProperty_FindByName_RecordsAppliedCategoryState(OutputLibrary outputLibrary, string typeName)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, ObjectInstantiationType.FindByName);
+        LoadProjectForFindByName();
+        Type type = generated.GetTypes().Single(item => item.Name == typeName);
+        object built = outputLibrary == OutputLibrary.GumForms
+            ? Activator.CreateInstance(type)!
+            : Activator.CreateInstance(type, true, true)!;
+
+        SetGeneratedState(built, "ButtonCategory", "Highlighted").ShouldBeNull();
+
+        Gum.Wireframe.GraphicalUiElement visual = RootVisual(built);
+        Dictionary<string, string>? applied = (Dictionary<string, string>?)typeof(Gum.Wireframe.GraphicalUiElement)
+            .GetField("_appliedCategoryStates", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(visual);
+        applied.ShouldNotBeNull();
+        applied["ButtonCategory"].ShouldBe("Highlighted");
+    }
+
     // #6594: generated code uses no obsolete runtime member, so a game building it sees no CS0618.
     [Fact]
     public void Compile_GumForms_UsesNoObsoleteMember()

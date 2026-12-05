@@ -44,7 +44,8 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         string categoryName,
         string[] stateNames,
         ObjectInstantiationType instantiationType,
-        string? categoryColorName = null)
+        string? categoryColorName = null,
+        OutputLibrary outputLibrary = OutputLibrary.GumForms)
     {
         ComponentSave component = new ComponentSave { Name = "Controls/Thing", BaseType = "Container" };
         component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
@@ -60,7 +61,7 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
 
         CodeOutputProjectSettings settings = new CodeOutputProjectSettings
         {
-            OutputLibrary = OutputLibrary.GumForms,
+            OutputLibrary = outputLibrary,
             ObjectInstantiationType = instantiationType,
             RootNamespace = "MyGame",
         };
@@ -109,6 +110,24 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         code.ShouldContain("public EmptyCategory? EmptyCategoryState");
         code.ShouldNotContain("switch (value)");
         code.ShouldNotContain("appliedDynamically");
+    }
+
+    // #8873: the by-name setter maps the enum to its state name with a switch (no lambda, no boxed
+    // ToString) and applies through ApplyState(category, state), which records the state for hot reload.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "this.Visual.ApplyState(\"Size\", stateName);")]
+    [InlineData(OutputLibrary.MonoGame, "this.ApplyState(\"Size\", stateName);")]
+    public void GetGeneratedCodeForElement_FindByNameStateSetter_AppliesStateByNameWithoutAllocating(OutputLibrary outputLibrary, string expectedApply)
+    {
+        string code = Generate("ButtonBehavior", "Size", new[] { "Small", "Very Large" }, ObjectInstantiationType.FindByName,
+            outputLibrary: outputLibrary);
+
+        code.ShouldContain("switch (value.Value)");
+        code.ShouldContain("case Size.Small: stateName = @\"Small\"; break;");
+        code.ShouldContain("case Size.Very_Large: stateName = @\"Very Large\"; break;");
+        code.ShouldContain(expectedApply);
+        code.ShouldNotContain("value.ToString()");
+        code.ShouldNotContain("States.Find(");
     }
 
     [Theory]

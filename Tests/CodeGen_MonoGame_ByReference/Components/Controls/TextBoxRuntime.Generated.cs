@@ -47,17 +47,30 @@ partial class TextBoxRuntime : ContainerRuntime
             _textBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case TextBoxCategory.Enabled: stateName = @"Enabled"; break;
+                    case TextBoxCategory.Disabled: stateName = @"Disabled"; break;
+                    case TextBoxCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case TextBoxCategory.Focused: stateName = @"Focused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("TextBoxCategory"))
                 {
-                    var category = Categories["TextBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("TextBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "TextBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -72,17 +85,28 @@ partial class TextBoxRuntime : ContainerRuntime
             _lineModeCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case LineModeCategory.Single: stateName = @"Single"; break;
+                    case LineModeCategory.Multi: stateName = @"Multi"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("LineModeCategory"))
                 {
-                    var category = Categories["LineModeCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("LineModeCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "LineModeCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

@@ -47,21 +47,6 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         set
         {
             _scrollBarCategoryState = value;
-            if(value != null)
-            {
-                if(Visual.Categories.ContainsKey("ScrollBarCategory"))
-                {
-                    var category = Visual.Categories["ScrollBarCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
-                }
-                else
-                {
-                    var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
-                }
-            }
         }
     }
     public ButtonIcon UpButtonInstance { get; protected set; }

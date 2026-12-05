@@ -57,17 +57,33 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
             _comboBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ComboBoxCategory.Enabled: stateName = @"Enabled"; break;
+                    case ComboBoxCategory.Disabled: stateName = @"Disabled"; break;
+                    case ComboBoxCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ComboBoxCategory.Pushed: stateName = @"Pushed"; break;
+                    case ComboBoxCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ComboBoxCategory.Focused: stateName = @"Focused"; break;
+                    case ComboBoxCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ComboBoxCategory"))
                 {
-                    var category = Visual.Categories["ComboBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ComboBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ComboBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

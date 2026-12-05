@@ -70,17 +70,47 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
             _checkBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case CheckBoxCategory.EnabledOn: stateName = @"EnabledOn"; break;
+                    case CheckBoxCategory.EnabledOff: stateName = @"EnabledOff"; break;
+                    case CheckBoxCategory.EnabledIndeterminate: stateName = @"EnabledIndeterminate"; break;
+                    case CheckBoxCategory.DisabledOn: stateName = @"DisabledOn"; break;
+                    case CheckBoxCategory.DisabledOff: stateName = @"DisabledOff"; break;
+                    case CheckBoxCategory.DisabledIndeterminate: stateName = @"DisabledIndeterminate"; break;
+                    case CheckBoxCategory.HighlightedOn: stateName = @"HighlightedOn"; break;
+                    case CheckBoxCategory.HighlightedOff: stateName = @"HighlightedOff"; break;
+                    case CheckBoxCategory.HighlightedIndeterminate: stateName = @"HighlightedIndeterminate"; break;
+                    case CheckBoxCategory.PushedOn: stateName = @"PushedOn"; break;
+                    case CheckBoxCategory.PushedOff: stateName = @"PushedOff"; break;
+                    case CheckBoxCategory.PushedIndeterminate: stateName = @"PushedIndeterminate"; break;
+                    case CheckBoxCategory.FocusedOn: stateName = @"FocusedOn"; break;
+                    case CheckBoxCategory.FocusedOff: stateName = @"FocusedOff"; break;
+                    case CheckBoxCategory.FocusedIndeterminate: stateName = @"FocusedIndeterminate"; break;
+                    case CheckBoxCategory.HighlightedFocusedOn: stateName = @"HighlightedFocusedOn"; break;
+                    case CheckBoxCategory.HighlightedFocusedOff: stateName = @"HighlightedFocusedOff"; break;
+                    case CheckBoxCategory.HighlightedFocusedIndeterminate: stateName = @"HighlightedFocusedIndeterminate"; break;
+                    case CheckBoxCategory.DisabledFocusedOn: stateName = @"DisabledFocusedOn"; break;
+                    case CheckBoxCategory.DisabledFocusedOff: stateName = @"DisabledFocusedOff"; break;
+                    case CheckBoxCategory.DisabledFocusedIndeterminate: stateName = @"DisabledFocusedIndeterminate"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("CheckBoxCategory"))
                 {
-                    var category = Visual.Categories["CheckBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("CheckBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "CheckBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

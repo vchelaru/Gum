@@ -46,17 +46,33 @@ partial class ComboBoxRuntime : ContainerRuntime
             _comboBoxCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ComboBoxCategory.Enabled: stateName = @"Enabled"; break;
+                    case ComboBoxCategory.Disabled: stateName = @"Disabled"; break;
+                    case ComboBoxCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ComboBoxCategory.Pushed: stateName = @"Pushed"; break;
+                    case ComboBoxCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ComboBoxCategory.Focused: stateName = @"Focused"; break;
+                    case ComboBoxCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ComboBoxCategory"))
                 {
-                    var category = Categories["ComboBoxCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ComboBoxCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ComboBoxCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

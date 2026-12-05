@@ -56,17 +56,33 @@ partial class Slider : global::Gum.Forms.Controls.Slider
             _sliderCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case SliderCategory.Enabled: stateName = @"Enabled"; break;
+                    case SliderCategory.Disabled: stateName = @"Disabled"; break;
+                    case SliderCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    case SliderCategory.Focused: stateName = @"Focused"; break;
+                    case SliderCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case SliderCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case SliderCategory.Pushed: stateName = @"Pushed"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("SliderCategory"))
                 {
-                    var category = Visual.Categories["SliderCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("SliderCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "SliderCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

@@ -42,17 +42,31 @@ partial class MenuItemRuntime : ContainerRuntime
             _menuItemCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case MenuItemCategory.Enabled: stateName = @"Enabled"; break;
+                    case MenuItemCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case MenuItemCategory.Selected: stateName = @"Selected"; break;
+                    case MenuItemCategory.Focused: stateName = @"Focused"; break;
+                    case MenuItemCategory.Disabled: stateName = @"Disabled"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("MenuItemCategory"))
                 {
-                    var category = Categories["MenuItemCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("MenuItemCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "MenuItemCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

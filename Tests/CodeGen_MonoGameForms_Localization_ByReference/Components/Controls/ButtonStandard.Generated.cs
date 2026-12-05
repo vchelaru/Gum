@@ -55,17 +55,33 @@ partial class ButtonStandard : global::Gum.Forms.Controls.Button
             _buttonCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ButtonCategory.Enabled: stateName = @"Enabled"; break;
+                    case ButtonCategory.Disabled: stateName = @"Disabled"; break;
+                    case ButtonCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ButtonCategory.Pushed: stateName = @"Pushed"; break;
+                    case ButtonCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ButtonCategory.Focused: stateName = @"Focused"; break;
+                    case ButtonCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ButtonCategory"))
                 {
-                    var category = Visual.Categories["ButtonCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ButtonCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

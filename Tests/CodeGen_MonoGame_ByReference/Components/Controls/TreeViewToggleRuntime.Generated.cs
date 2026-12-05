@@ -47,17 +47,34 @@ partial class TreeViewToggleRuntime : ContainerRuntime
             _toggleCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ToggleCategory.EnabledOn: stateName = @"EnabledOn"; break;
+                    case ToggleCategory.EnabledOff: stateName = @"EnabledOff"; break;
+                    case ToggleCategory.DisabledOn: stateName = @"DisabledOn"; break;
+                    case ToggleCategory.DisabledOff: stateName = @"DisabledOff"; break;
+                    case ToggleCategory.HighlightedOn: stateName = @"HighlightedOn"; break;
+                    case ToggleCategory.HighlightedOff: stateName = @"HighlightedOff"; break;
+                    case ToggleCategory.PushedOn: stateName = @"PushedOn"; break;
+                    case ToggleCategory.PushedOff: stateName = @"PushedOff"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ToggleCategory"))
                 {
-                    var category = Categories["ToggleCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ToggleCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ToggleCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

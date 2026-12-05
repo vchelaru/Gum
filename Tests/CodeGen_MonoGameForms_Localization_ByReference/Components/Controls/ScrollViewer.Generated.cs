@@ -58,17 +58,30 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
             _scrollBarVisibilityState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ScrollBarVisibility.NoScrollBar: stateName = @"NoScrollBar"; break;
+                    case ScrollBarVisibility.VerticalScrollVisible: stateName = @"VerticalScrollVisible"; break;
+                    case ScrollBarVisibility.HorizontalScrollVisible: stateName = @"HorizontalScrollVisible"; break;
+                    case ScrollBarVisibility.BothScrollVisible: stateName = @"BothScrollVisible"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ScrollBarVisibility"))
                 {
-                    var category = Visual.Categories["ScrollBarVisibility"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ScrollBarVisibility", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarVisibility");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -83,17 +96,28 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
             _scrollViewerCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ScrollViewerCategory.Enabled: stateName = @"Enabled"; break;
+                    case ScrollViewerCategory.Focused: stateName = @"Focused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ScrollViewerCategory"))
                 {
-                    var category = Visual.Categories["ScrollViewerCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ScrollViewerCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollViewerCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
