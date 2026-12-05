@@ -65,8 +65,8 @@ public class SpriteTrimmedFrameRenderTests : BaseTestClass
         Gum.GumService.Default.Root.Children.Add(container);
         Gum.GumService.Default.Root.UpdateLayout();
 
-        sprite.GetAbsoluteWidth().ShouldBe(16);
-        sprite.GetAbsoluteHeight().ShouldBe(16);
+        sprite.AbsoluteWidth.ShouldBe(16);
+        sprite.AbsoluteHeight.ShouldBe(16);
 
         BeginDrawing();
         Gum.GumService.Default.Draw();

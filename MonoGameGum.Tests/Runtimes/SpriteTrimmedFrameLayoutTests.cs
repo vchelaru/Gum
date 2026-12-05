@@ -43,8 +43,8 @@ public class SpriteTrimmedFrameLayoutTests : BaseTestClass
         sprite.Width = 200;
         sprite.Height = 100;
 
-        sprite.GetAbsoluteWidth().ShouldBe(64);
-        sprite.GetAbsoluteHeight().ShouldBe(30);
+        sprite.AbsoluteWidth.ShouldBe(64);
+        sprite.AbsoluteHeight.ShouldBe(30);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class SpriteTrimmedFrameLayoutTests : BaseTestClass
         sprite.Width = 100;
         sprite.Height = 100;
 
-        sprite.GetAbsoluteWidth().ShouldBe(20);
-        sprite.GetAbsoluteHeight().ShouldBe(10);
+        sprite.AbsoluteWidth.ShouldBe(20);
+        sprite.AbsoluteHeight.ShouldBe(10);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class SpriteTrimmedFrameLayoutTests : BaseTestClass
         sprite.WidthUnits = DimensionUnitType.MaintainFileAspectRatio;
         sprite.Width = 100;
 
-        sprite.GetAbsoluteWidth().ShouldBe(60);
+        sprite.AbsoluteWidth.ShouldBe(60);
     }
 
     [Fact]
@@ -82,6 +82,6 @@ public class SpriteTrimmedFrameLayoutTests : BaseTestClass
         sprite.HeightUnits = DimensionUnitType.MaintainFileAspectRatio;
         sprite.Height = 100;
 
-        sprite.GetAbsoluteHeight().ShouldBe(20);
+        sprite.AbsoluteHeight.ShouldBe(20);
     }
 }
