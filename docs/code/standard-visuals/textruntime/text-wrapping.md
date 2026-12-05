@@ -43,9 +43,33 @@ mainPanel.AddChild(text);
 
 <figure><img src="../../../.gitbook/assets/30_05 36 27.png" alt=""><figcaption><p>Long text without wrapping</p></figcaption></figure>
 
+## Line Breaks After Hyphens
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A line can break after a hyphen (`-`) as well as at a space. If a hyphenated word doesn't fit on a line, the line ends after the hyphen and the rest of the word starts the next line. For example, `Self-delivering items` in a text too narrow for `Self-delivering` wraps as:
+
+```
+Self-
+delivering
+items
+```
+
+The hyphen stays at the end of the first line. Breaking at a hyphen is tried before a word is broken mid-word.
+
+A line never breaks after a hyphen that starts a word, such as the hyphen in `-ish`, or after a hyphen followed by a digit, such as `-5`. SkiaGum still breaks after a hyphen that starts a word ([#8887](https://github.com/vchelaru/Gum/issues/8887)).
+
+To keep a hyphenated word on one line, write it with a non-breaking hyphen (U+2011, `‑` in C#) instead of `-`. U+2011 is outside the default bitmap font character range, so add `8209` to the font's ranges (see [Character Ranges](../../../gum-tool/fonts.md#character-ranges)).
+
+```csharp
+text.Text = "Self‑delivering items";
+```
+
 ## Text.IsMidWordLineBreakEnabled (XNA-likes only)
 
-XNA-like environments (MonoGame, FNA, KNI, and FlatRedBall) control whether line wrapping takes place mid-word, or only on whitespace characters. By default a word too long to fit on one line is broken mid-word; setting the value to `false` wraps only on whitespace characters. For example, the following code shows a TextRuntime instance breaking apart a word when wrapping.
+XNA-like environments (MonoGame, FNA, KNI, and FlatRedBall) control whether line wrapping takes place mid-word, or only at spaces and hyphens. By default a word too long to fit on one line is broken mid-word; setting the value to `false` wraps only at spaces and hyphens. For example, the following code shows a TextRuntime instance breaking apart a word when wrapping.
 
 ```csharp
 // Initialize

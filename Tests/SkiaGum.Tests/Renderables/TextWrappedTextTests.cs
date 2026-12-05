@@ -87,6 +87,56 @@ public class TextWrappedTextTests : BaseTestClass
         text.WrappedText.ShouldBe(new[] { "Score: 22" });
     }
 
+    // Hyphen breaks follow UAX #14 like the shared wrap loop the other runtimes use (#8874). Each width fits
+    // the text before the break and the word after it, but not both on one line.
+    private static float WidthFitting(params string[] parts)
+    {
+        Text measurer = CreateText("", width: null);
+        return parts.Max(measurer.MeasureString) + 1;
+    }
+
+    [Fact]
+    public void WrappedText_HyphenatedWordThatDoesNotFit_BreaksAfterTheHyphen()
+    {
+        Text text = CreateText("Self-delivering items", WidthFitting("Self-", "delivering"));
+
+        text.WrappedText.ShouldBe(new[] { "Self-", "delivering ", "items" });
+    }
+
+    [Fact]
+    public void WrappedText_HyphenatedTextThatFits_IsOneLine()
+    {
+        Text text = CreateText("Self-delivering items", width: 1000);
+
+        text.WrappedText.ShouldBe(new[] { "Self-delivering items" });
+    }
+
+    [Fact]
+    public void WrappedText_HyphenBeforeDigit_DoesNotBreak()
+    {
+        Text text = CreateText("word abc-5678", WidthFitting("word abc-", "abc-5678"));
+
+        text.WrappedText.ShouldBe(new[] { "word ", "abc-5678" });
+    }
+
+    // RichTextKit has no UAX #14 rule LB20a, so Skia still breaks after a word-initial hyphen where the other
+    // runtimes don't (#8887). When that is fixed this should expect "x " | "-abcdefg".
+    [Fact]
+    public void WrappedText_HyphenStartingAWord_BreaksAfterTheHyphen_KnownDifference()
+    {
+        Text text = CreateText("x -abcdefg", WidthFitting("x -", "-abcdefg"));
+
+        text.WrappedText.ShouldBe(new[] { "x -", "abcdefg" });
+    }
+
+    [Fact]
+    public void WrappedText_NonBreakingHyphen_DoesNotBreak()
+    {
+        Text text = CreateText("word self‑delivering", WidthFitting("word self‑", "self‑delivering"));
+
+        text.WrappedText.ShouldBe(new[] { "word ", "self‑delivering" });
+    }
+
     [Fact]
     public void WrappedText_WidthChanged_MatchesFresh()
     {

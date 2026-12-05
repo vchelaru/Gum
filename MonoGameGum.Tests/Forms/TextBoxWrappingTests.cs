@@ -156,6 +156,96 @@ public class TextBoxWrappingTests : BaseTestClass
         }
     }
 
+    // Short hyphen-joined parts with no spaces: every wrapped line but the last can end at a hyphen (#8874).
+    const string HyphenatedText = "ab-cd-ef-gh-ij-kl-mn-op-qr-st-uv-wx-yz-ab-cd-ef-gh-ij-kl-mn-op-qr-st-uv-wx-yz";
+
+    [Fact]
+    public void HyphenatedText_ShouldWrapAfterHyphens_AndKeepEveryCharacter()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+
+        for (int i = 0; i < wrappedText.Count - 1; i++)
+        {
+            wrappedText[i].ShouldEndWith("-", customMessage: $"because line {i} should break after a hyphen, not mid-word");
+        }
+        string.Concat(wrappedText).ShouldBe(HyphenatedText,
+            "because the caret indexes into the wrapped lines, so they must hold every character of the text");
+    }
+
+    [Fact]
+    public void ClickRoundTrip_ShouldReturnSameIndex_OnEveryLineWrappedAtAHyphen()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+
+        int lineStart = 0;
+        foreach (string line in wrappedText)
+        {
+            for (int offsetIntoLine = 0; offsetIntoLine < line.Length; offsetIntoLine++)
+            {
+                int caretIndex = lineStart + offsetIntoLine;
+                textBox.CaretIndex = caretIndex;
+
+                float caretX = visual.CaretInstance.AbsoluteLeft;
+                float caretCenterY = visual.CaretInstance.AbsoluteTop + visual.CaretInstance.AbsoluteHeight / 2f;
+
+                textBox.GetCaretIndexAtPosition(caretX, caretCenterY).ShouldBe(caretIndex,
+                    $"because clicking exactly where the caret was drawn for index {caretIndex} should return that same index");
+            }
+            lineStart += line.Length;
+        }
+    }
+
+    // End, Home and Down on the first line of a wrapped text (#8874). End stops one character before the next
+    // line's start so the caret stays drawn on its row: on a space-wrapped line that is before the space, and on
+    // a hyphen-wrapped line, as on a mid-word one, it is before the last character. The index after the hyphen
+    // is the next line's start, which the caret draws at the start of the next row (TextBox has no caret
+    // affinity to tell the two apart).
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(WrappingText)]
+    public void End_OnFirstWrappedLine_PutsCaretBeforeTheNextLineStart_OnThatRow(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+        string firstLine = wrappedText[0];
+        textBox.CaretIndex = 0;
+        float firstRowTop = visual.CaretInstance.AbsoluteTop;
+        textBox.CaretIndex = 1;
+
+        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.End, false, false, false);
+
+        textBox.CaretIndex.ShouldBe(firstLine.Length - 1, $"because End on \"{firstLine}\" stops before the next line's start");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(firstRowTop, "because End keeps the caret on the row it was on");
+
+        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.Home, false, false, false);
+        textBox.CaretIndex.ShouldBe(0, "because Home from the end of the first line returns to its start");
+    }
+
+    [Fact]
+    public void Down_FromStartOfHyphenWrappedLine_GoesToStartOfNextLine()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        textBox.CaretIndex = 0;
+
+        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.Down, false, false, false);
+
+        textBox.CaretIndex.ShouldBe(wrappedText[0].Length);
+    }
+
 #if !SKIA_LINKED_TESTS // uses the MonoGame Gum.Clipboard seam
     [Fact]
     public void Paste_ShouldNotScrollHorizontally_WhenVisualWrapsAutomatically()

@@ -131,11 +131,13 @@ public static class IWrappedTextExtensions
         return letters > 1 ? letters - 1 : 0;
     }
 
-    // A word of the raw text as a range into it, so tokenizing makes no strings.
+    // A word of the raw text as a range into it, so tokenizing makes no strings. SeparatorLength is what
+    // follows the word before the next one: 1 for a space, 0 when the word ends at a hyphen break (#8874).
     private struct WordRange
     {
         public int Start;
         public int Length;
+        public int SeparatorLength;
     }
 
     // Reused word buffer for the wrapping path, avoiding a fresh List each layout frame.
@@ -519,7 +521,8 @@ public static class IWrappedTextExtensions
                                 words[firstWord] = new WordRange
                                 {
                                     Start = wordStart + lengthToSkip,
-                                    Length = wholeWord.Length - lengthToSkip
+                                    Length = wholeWord.Length - lengthToSkip,
+                                    SeparatorLength = wholeWord.SeparatorLength
                                 };
                                 break;
                             }
@@ -546,8 +549,8 @@ public static class IWrappedTextExtensions
                         // hit this branch via `currentWord == ""`, appending a phantom extra
                         // space. That made WrappedText longer than RawText and pushed TextBox
                         // caretIndex past Text.Length on click — see issue #2617.
-                        // The extra character is the space that separated this word from the next.
-                        currentLineLength = candidateLength + 1;
+                        // The separator is the space between this word and the next, or nothing after a hyphen break.
+                        currentLineLength = candidateLength + wholeWord.SeparatorLength;
                     }
                     else
                     {
@@ -585,7 +588,8 @@ public static class IWrappedTextExtensions
                     words[firstWord] = new WordRange
                     {
                         Start = afterNewline,
-                        Length = wholeWord.Start + wholeWord.Length - afterNewline
+                        Length = wholeWord.Start + wholeWord.Length - afterNewline,
+                        SeparatorLength = wholeWord.SeparatorLength
                     };
                 }
 
@@ -655,7 +659,8 @@ public static class IWrappedTextExtensions
     /// <summary>
     /// Splits on spaces into <paramref name="destination"/>, preserving empty entries exactly as
     /// string.Split(' ') does — the wrapping algorithm depends on them (a trailing space matters for
-    /// TextBox caret indexing, #2617).
+    /// TextBox caret indexing, #2617). A word also ends after a hyphen a line may break at
+    /// (<see cref="IsBreakAfterHyphen"/>), keeping the hyphen, with no separator before the next word.
     /// </summary>
     static void SplitOnSpaces(List<WordRange> destination, string value)
     {
@@ -664,11 +669,36 @@ public static class IWrappedTextExtensions
         {
             if (value[i] == ' ')
             {
-                destination.Add(new WordRange { Start = start, Length = i - start });
+                destination.Add(new WordRange { Start = start, Length = i - start, SeparatorLength = 1 });
+                start = i + 1;
+            }
+            else if (IsBreakAfterHyphen(value, i))
+            {
+                destination.Add(new WordRange { Start = start, Length = i + 1 - start, SeparatorLength = 0 });
                 start = i + 1;
             }
         }
         destination.Add(new WordRange { Start = start, Length = value.Length - start });
+    }
+
+    /// <summary>
+    /// Whether a line may break after the hyphen-minus at <paramref name="index"/>, following UAX #14: not
+    /// after a hyphen that starts a word (LB20a), not before a digit (LB25), and not before a space, newline
+    /// or another hyphen, which break or join on their own. U+2011 (non-breaking hyphen) is not '-', so it
+    /// never breaks.
+    /// </summary>
+    static bool IsBreakAfterHyphen(string value, int index)
+    {
+        if (value[index] != '-' || index == 0 || index == value.Length - 1)
+        {
+            return false;
+        }
+        char before = value[index - 1];
+        char after = value[index + 1];
+        return !char.IsWhiteSpace(before)
+            && !char.IsWhiteSpace(after)
+            && after != '-'
+            && !char.IsDigit(after);
     }
 
     /// <summary>Rents the per-thread word buffer (cleared for reuse); a reentrant call gets a fresh list.</summary>
