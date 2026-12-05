@@ -204,33 +204,147 @@ public class TextBoxWrappingTests : BaseTestClass
         }
     }
 
-    // End, Home and Down on the first line of a wrapped text (#8874). End stops one character before the next
-    // line's start so the caret stays drawn on its row: on a space-wrapped line that is before the space, and on
-    // a hyphen-wrapped line, as on a mid-word one, it is before the last character. The index after the hyphen
-    // is the next line's start, which the caret draws at the start of the next row (TextBox has no caret
-    // affinity to tell the two apart).
+    // One unbreakable run: every wrapped line but the last ends mid-word (#8889).
+    const string MidWordText = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
+
+    static void PressKey(TextBox textBox, global::Gum.Forms.Input.Keys key) =>
+        textBox.HandleKeyDown(key, false, false, false);
+
+    // The caret's top on each wrapped row, read from the index one past each row's first character.
+    static float[] GetRowTops(TextBox textBox)
+    {
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        float[] rowTops = new float[wrappedText.Count];
+        int lineStart = 0;
+        for (int i = 0; i < wrappedText.Count; i++)
+        {
+            textBox.CaretIndex = lineStart + 1;
+            rowTops[i] = visual.CaretInstance.AbsoluteTop;
+            lineStart += wrappedText[i].Length;
+        }
+        return rowTops;
+    }
+
+    // A line that does not end in whitespace ends at the index the next line starts at, so End puts the caret
+    // there and draws it at the end of its own row (caret affinity, #8889).
     [Theory]
     [InlineData(HyphenatedText)]
-    [InlineData(WrappingText)]
-    public void End_OnFirstWrappedLine_PutsCaretBeforeTheNextLineStart_OnThatRow(string text)
+    [InlineData(MidWordText)]
+    public void End_OnWrappedLineNotEndingInSpace_PutsCaretAfterLastCharacter_OnThatRow(string text)
     {
         TextBox textBox = CreateWrappingTextBox();
         textBox.Text = text;
         TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
         var wrappedText = GetCoreText(textBox).WrappedText;
-        wrappedText.Count.ShouldBeGreaterThan(1, "sanity: the text should wrap at this width");
+        wrappedText.Count.ShouldBeGreaterThan(2, "sanity: the text should wrap at least twice at this width");
         string firstLine = wrappedText[0];
-        textBox.CaretIndex = 0;
-        float firstRowTop = visual.CaretInstance.AbsoluteTop;
+        char.IsWhiteSpace(firstLine[^1]).ShouldBeFalse("sanity: the first line should not end in whitespace");
+        float[] rowTops = GetRowTops(textBox);
         textBox.CaretIndex = 1;
 
-        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.End, false, false, false);
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
 
-        textBox.CaretIndex.ShouldBe(firstLine.Length - 1, $"because End on \"{firstLine}\" stops before the next line's start");
-        visual.CaretInstance.AbsoluteTop.ShouldBe(firstRowTop, "because End keeps the caret on the row it was on");
+        textBox.CaretIndex.ShouldBe(firstLine.Length, $"because End on \"{firstLine}\" goes after its last character");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because End keeps the caret on the row it was on");
 
-        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.Home, false, false, false);
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+        textBox.CaretIndex.ShouldBe(firstLine.Length, "because End at the end of a line stays there");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because a second End stays on the same row");
+
+        PressKey(textBox, global::Gum.Forms.Input.Keys.Home);
         textBox.CaretIndex.ShouldBe(0, "because Home from the end of the first line returns to its start");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0]);
+    }
+
+    [Fact]
+    public void End_OnSpaceWrappedLine_PutsCaretBeforeTheSpace_OnThatRow()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = WrappingText;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        string firstLine = GetCoreText(textBox).WrappedText[0];
+        firstLine.ShouldEndWith(" ", customMessage: "sanity: the first line should break at a space");
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = 1;
+
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+
+        textBox.CaretIndex.ShouldBe(firstLine.Length - 1, "because End on a space-wrapped line stops before the space");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0]);
+
+        PressKey(textBox, global::Gum.Forms.Input.Keys.Home);
+        textBox.CaretIndex.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Typing_AfterEndOnWrappedLine_InsertsAfterTheLastCharacter(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        textBox.CaretIndex = 1;
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+
+        textBox.HandleCharEntered('#');
+
+        textBox.Text.ShouldBe(text.Insert(firstLineLength, "#"));
+        textBox.CaretIndex.ShouldBe(firstLineLength + 1);
+    }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Down_AfterEndOnFirstLine_MovesToSecondRow(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = 1;
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+
+        PressKey(textBox, global::Gum.Forms.Input.Keys.Down);
+
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[1], "because Down from the end of the first row goes to the second row");
+    }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Up_AfterEndOnSecondLine_MovesToFirstRow(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        var wrappedText = GetCoreText(textBox).WrappedText;
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = wrappedText[0].Length + 1;
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+        textBox.CaretIndex.ShouldBe(wrappedText[0].Length + wrappedText[1].Length);
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[1]);
+
+        PressKey(textBox, global::Gum.Forms.Input.Keys.Up);
+
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because Up from the end of the second row goes to the first row");
+    }
+
+    [Fact]
+    public void CaretIndexSetInCode_AfterEnd_DrawsAtStartOfNextRow()
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = HyphenatedText;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = 1;
+        PressKey(textBox, global::Gum.Forms.Input.Keys.End);
+
+        textBox.CaretIndex = firstLineLength;
+
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[1], "because only End draws a line-start index at the end of the previous row");
     }
 
     [Fact]
@@ -245,6 +359,88 @@ public class TextBoxWrappingTests : BaseTestClass
 
         textBox.CaretIndex.ShouldBe(wrappedText[0].Length);
     }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void ShiftEnd_OnWrappedLineNotEndingInSpace_SelectsToAfterLastCharacter_OnThatRow(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.Text = text;
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+        textBox.CaretIndex = 1;
+
+        textBox.HandleKeyDown(global::Gum.Forms.Input.Keys.End, true, false, false);
+
+        textBox.SelectionStart.ShouldBe(1);
+        textBox.SelectionLength.ShouldBe(firstLineLength - 1);
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the row the selection ends on");
+    }
+
+#if !SKIA_LINKED_TESTS // drives the real cursor through Gum.Automation's GumDriver
+    // A TextBox on the root with the cursor driven through the service, for clicks and drags.
+    static (TextBox TextBox, global::Gum.Automation.GumDriver Driver) CreateWrappingTextBoxOnRoot(string text)
+    {
+        TextBox textBox = CreateWrappingTextBox();
+        textBox.AddToRoot();
+        textBox.Text = text;
+        global::Gum.GumService.Default.Root.UpdateLayout();
+        global::Gum.Automation.GumDriver driver = global::Gum.Automation.GumDriver.ForGumService(global::Gum.GumService.Default);
+        driver.Install();
+        return (textBox, driver);
+    }
+
+    static int RowCenterY(TextBox textBox, float rowTop) =>
+        (int)(rowTop + ((TextBoxBaseVisual)textBox.Visual).CaretInstance.AbsoluteHeight / 2);
+
+    // Inside the box, right of every wrapped line's last character.
+    static int PastLineEndX(TextBox textBox) =>
+        (int)(textBox.Visual.AbsoluteLeft + textBox.Visual.AbsoluteWidth - 3);
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Click_PastEndOfWrappedLineNotEndingInSpace_PutsCaretAfterLastCharacter_OnThatRow(string text)
+    {
+        (TextBox textBox, global::Gum.Automation.GumDriver driver) = CreateWrappingTextBoxOnRoot(text);
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+
+        driver.Click(PastLineEndX(textBox), RowCenterY(textBox, rowTops[0]));
+
+        textBox.CaretIndex.ShouldBe(firstLineLength, "because a click past the end of the first row goes after its last character");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the clicked row");
+
+        driver.Click((int)visual.TextInstance.AbsoluteLeft, RowCenterY(textBox, rowTops[1]));
+
+        textBox.CaretIndex.ShouldBe(firstLineLength, "because a click left of the second row goes to its start");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[1], "because the caret is drawn on the clicked row");
+    }
+
+    [Theory]
+    [InlineData(HyphenatedText)]
+    [InlineData(MidWordText)]
+    public void Drag_ToPastEndOfWrappedLineNotEndingInSpace_SelectsToAfterLastCharacter_OnThatRow(string text)
+    {
+        (TextBox textBox, global::Gum.Automation.GumDriver driver) = CreateWrappingTextBoxOnRoot(text);
+        TextBoxBaseVisual visual = (TextBoxBaseVisual)textBox.Visual;
+        int firstLineLength = GetCoreText(textBox).WrappedText[0].Length;
+        float[] rowTops = GetRowTops(textBox);
+        int rowY = RowCenterY(textBox, rowTops[0]);
+
+        driver.MoveTo((int)visual.TextInstance.AbsoluteLeft, rowY);
+        driver.SetButton(global::Gum.Automation.MouseButton.Primary, held: true);
+        driver.MoveTo(PastLineEndX(textBox), rowY);
+        driver.SetButton(global::Gum.Automation.MouseButton.Primary, held: false);
+
+        textBox.SelectionStart.ShouldBe(0);
+        textBox.SelectionLength.ShouldBe(firstLineLength, "because dragging past the end of the first row selects all of it");
+        visual.CaretInstance.AbsoluteTop.ShouldBe(rowTops[0], "because the caret stays on the row the drag ended on");
+    }
+#endif
 
 #if !SKIA_LINKED_TESTS // uses the MonoGame Gum.Clipboard seam
     [Fact]
