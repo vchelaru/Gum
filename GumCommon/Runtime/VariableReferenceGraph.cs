@@ -95,6 +95,17 @@ public sealed class ReferenceRow
     // row never applies, so a change to what it reads skips it.
     internal bool NeedsExpressions { get; }
 
+    // The right side with @ and instance names rewritten, kept from its first evaluation without Gum.Expressions (see
+    // ElementSaveExtensions.TryReadReference). The type of the written variable is never kept: a base element can
+    // change in place.
+    internal string? ResolvedRight { get; set; }
+
+    // What the direct path for plain rows reads (GraphicalUiElement.TryApplyPlainRows): the name, decoded and without
+    // its leading !, and how many ! it had. PlainIneligible marks a row that path never takes (an element path).
+    internal string? PlainReadName { get; set; }
+    internal int PlainNegations { get; set; }
+    internal bool PlainIneligible { get; set; }
+
     /// <summary>The element whose state holds the row: a base element for a row the element inherits.</summary>
     internal ElementSave? DeclaredIn { get; set; }
 
@@ -714,7 +725,7 @@ public sealed class VariableReferenceGraph
                 ReferenceRow row = rows[i];
                 ElementSaveExtensions.VariableReferenceAssignmentResult result =
                     ElementSaveExtensions.ApplyVariableReferencesOnSpecificOwner(
-                        row.Instance, row.Line, evaluationState, liveRoot, propagateNull: true);
+                        row.Instance, row.Line, evaluationState, liveRoot, propagateNull: true, readFormsInputs: false, row);
 
                 if (liveRoot == null || (result.NewValue == null && !result.AssignsNull) || result.VariableName == null)
                 {

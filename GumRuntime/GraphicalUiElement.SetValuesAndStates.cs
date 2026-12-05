@@ -572,6 +572,20 @@ public partial class GraphicalUiElement
             return;
         }
 
+        for (int i = 0; i < changedVariables.Count; i++)
+        {
+            RecordReferenceInput(changedVariables[i].Name, changedVariables[i].Value);
+        }
+
+#if !FRB
+        // Without Gum.Expressions a plain row reads and writes the live objects directly. A row it cannot apply leaves
+        // every row to the general path below.
+        if (ElementSaveExtensions.CustomEvaluateExpression == null && TryApplyPlainRows(element, affected, changedVariables))
+        {
+            return;
+        }
+#endif
+
         // Rows read their inputs from a state, so the new values are put in one. It is owned by the
         // element only to resolve names; nothing else sees it.
         DataTypes.Variables.StateSave evaluationState = new DataTypes.Variables.StateSave
@@ -582,7 +596,6 @@ public partial class GraphicalUiElement
         for (int i = 0; i < changedVariables.Count; i++)
         {
             evaluationState.Variables.Add(changedVariables[i]);
-            RecordReferenceInput(changedVariables[i].Name, changedVariables[i].Value);
         }
 
         // Every other input a row reads is the value the object holds now, not the authored one (#6411).
@@ -631,6 +644,168 @@ public partial class GraphicalUiElement
             VariableReferenceGraph.Evaluate(rows, evaluationState, this);
         }
     }
+
+#if !FRB
+    #region Plain rows without Gum.Expressions
+
+    // Rented by TryApplyPlainRows; a write inside it that runs another element's rows takes a new list.
+    [ThreadStatic] private static List<object>? s_plainRowValues;
+
+    private static readonly object BoxedTrue = true;
+    private static readonly object BoxedFalse = false;
+    // Stands for a row that writes nothing this pass; a later row reading what it writes goes to the general path.
+    private static readonly object KeepsItsValue = new object();
+
+    /// <summary>
+    /// Applies <paramref name="rows"/> without the evaluation state: each row's value is read from the live objects
+    /// and written with <see cref="SetProperty(string, object?)"/>. All rows are read first; the writes happen only when every value
+    /// was found and has the type the written property holds now. Otherwise nothing is written and false leaves the
+    /// rows to the general path, which owns the conversions, null rules and every report.
+    /// </summary>
+    private bool TryApplyPlainRows(ElementSave element, List<ReferenceRow> rows,
+        IReadOnlyList<DataTypes.Variables.VariableSave>? changed)
+    {
+        List<object> values = s_plainRowValues ?? new List<object>();
+        s_plainRowValues = null;
+        try
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                ReferenceRow row = rows[i];
+                if (!PreparePlainRow(element, row))
+                {
+                    return false;
+                }
+                object? value = ReadPlainInput(element, row.PlainReadName!, rows, i, values, changed);
+                for (int n = 0; n < row.PlainNegations; n++)
+                {
+                    if (value is not bool flag)
+                    {
+                        return false;
+                    }
+                    value = flag ? BoxedFalse : BoxedTrue;
+                }
+                // A NaN or infinity the target refuses is reported and that row keeps its value, as on the general path.
+                // The type check compares with the value the property holds now, so a base element changed in place,
+                // or a custom variable the object cannot be asked for, goes to the general path. So does a value whose
+                // type is not what its source declares.
+                GraphicalUiElement? owner = string.IsNullOrEmpty(row.SourceObject) ? this : GetGraphicalUiElementByName(row.SourceObject!);
+                if (value != null && element.DefaultState != null
+                    && ElementSaveExtensions.PlainRowRefusesNonFinite(row, element.DefaultState, this, value))
+                {
+                    values.Add(KeepsItsValue);
+                    continue;
+                }
+                if (value == null || owner == null || element.DefaultState == null
+                    || !ElementSaveExtensions.IsPlainValueWrittenAsIs(element.DefaultState, row.PlainReadName!, value)
+                    || !owner.TryGetPropertyExact(row.Left, out object? current) || current == null
+                    || current.GetType() != value.GetType())
+                {
+                    return false;
+                }
+                values.Add(value);
+            }
+
+            // Same order as VariableReferenceGraph.Evaluate: writes report to nobody, and a child component hears
+            // what was written into it.
+            VariableReferenceGraph.BeginSuppression();
+            try
+            {
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    ReferenceRow row = rows[i];
+                    object value = values[i];
+                    if (value == KeepsItsValue)
+                    {
+                        continue;
+                    }
+                    GraphicalUiElement owner = string.IsNullOrEmpty(row.SourceObject) ? this : GetGraphicalUiElementByName(row.SourceObject!)!;
+                    owner.SetProperty(row.Left, value);
+                    owner.RecordReferenceInput(row.Left, value);
+                    if (owner != this)
+                    {
+                        owner.NotifyVariableChanged(row.Left, value);
+                    }
+                }
+            }
+            finally
+            {
+                VariableReferenceGraph.EndSuppression();
+            }
+            return true;
+        }
+        finally
+        {
+            values.Clear();
+            s_plainRowValues = values;
+        }
+    }
+
+    // Parses the row once: the name it reads, with @ and instance names resolved, and its leading negations.
+    private static bool PreparePlainRow(ElementSave element, ReferenceRow row)
+    {
+        if (row.PlainIneligible || row.NeedsExpressions)
+        {
+            return false;
+        }
+        if (row.PlainReadName == null)
+        {
+            string right = row.Line.Substring(row.Line.IndexOf('=') + 1).Trim();
+            right = ElementSaveExtensions.DecodeOwnerName(ElementSaveExtensions.ResolveOwnerPrefix(right, row.Instance?.Name,
+                ElementSaveExtensions.GetReferencableInstanceNames(element)));
+            int negations = 0;
+            int index = 0;
+            while (index < right.Length && (right[index] == '!' || char.IsWhiteSpace(right[index])))
+            {
+                if (right[index] == '!')
+                {
+                    negations++;
+                }
+                index++;
+            }
+            // An element path (Components/Styles.Width) reads another element's state.
+            if (right.IndexOf('/') >= 0)
+            {
+                row.PlainIneligible = true;
+                return false;
+            }
+            row.PlainNegations = negations;
+            row.PlainReadName = right.Substring(index);
+        }
+        return true;
+    }
+
+    // What the general path reads for name, in its order: a value an earlier row of this pass wrote, the changed value,
+    // what the live object holds, then the authored value.
+    private object? ReadPlainInput(ElementSave element, string name, List<ReferenceRow> rows, int rowIndex, List<object> values,
+        IReadOnlyList<DataTypes.Variables.VariableSave>? changed)
+    {
+        for (int i = rowIndex - 1; i >= 0; i--)
+        {
+            if (rows[i].WrittenName == name)
+            {
+                return values[i];
+            }
+        }
+        if (changed != null)
+        {
+            for (int i = 0; i < changed.Count; i++)
+            {
+                if (changed[i].Name == name)
+                {
+                    return changed[i].Value;
+                }
+            }
+        }
+        if (TryReadLiveInput(name, out object? value))
+        {
+            return value;
+        }
+        return element.DefaultState?.GetValueRecursive(name);
+    }
+
+    #endregion
+#endif
 
     // Reads the reference graph of this element and everything it contains, so the layouts that follow know
     // which elements have rows reading a laid-out value (_hasLiveLayoutRows) without validating a graph per layout.

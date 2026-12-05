@@ -1622,7 +1622,17 @@ public class ObjectFinder : IObjectFinder
     /// <returns>The root variable if found</returns>
     public VariableSave? GetRootVariable(string name, ElementSave element)
     {
-        var exposedVariable = element.DefaultState!.Variables.FirstOrDefault(item => item.ExposedAsName == name);
+        // Plain loops rather than FirstOrDefault lambdas: a live variable reference looks a type up through here.
+        List<VariableSave> variables = element.DefaultState!.Variables;
+        VariableSave? exposedVariable = null;
+        for (int i = 0; i < variables.Count; i++)
+        {
+            if (variables[i].ExposedAsName == name)
+            {
+                exposedVariable = variables[i];
+                break;
+            }
+        }
 
         var effectiveName = exposedVariable?.Name ?? name;
 
@@ -1649,7 +1659,15 @@ public class ObjectFinder : IObjectFinder
         else
         {
             // Is this a custom variable?
-            var customVariable = element.DefaultState.Variables.FirstOrDefault(item => item.Name == name && item.IsCustomVariable);
+            VariableSave? customVariable = null;
+            for (int i = 0; i < variables.Count; i++)
+            {
+                if (variables[i].Name == name && variables[i].IsCustomVariable)
+                {
+                    customVariable = variables[i];
+                    break;
+                }
+            }
 
             if(customVariable != null)
             {
@@ -1667,7 +1685,14 @@ public class ObjectFinder : IObjectFinder
                 
                 if(toReturn == null)
                 {
-                    toReturn = element.DefaultState.Variables.FirstOrDefault(item => item.Name == effectiveName);
+                    for (int i = 0; i < variables.Count; i++)
+                    {
+                        if (variables[i].Name == effectiveName)
+                        {
+                            toReturn = variables[i];
+                            break;
+                        }
+                    }
                 }
             }
         }

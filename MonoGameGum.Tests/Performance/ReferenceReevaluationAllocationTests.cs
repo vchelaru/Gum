@@ -65,10 +65,10 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
         result.TotalBytes.ShouldBe(0);
     }
 
-    // Bytes per frame the two valid rows below allocate on a live update, measured before the type check existed.
-    // The check must add nothing: a game runs this every time a read variable changes.
-    // Includes 24 bytes for VariableSave.ShaderParameter: three VariableSaves per frame, each 8 bytes larger.
-    private const long ValidRowBytesPerFrame = 8504;
+    // Bytes per frame the two valid rows below allocate on a live update, which reads and writes the live objects
+    // directly. A game runs this every time a read variable changes, so a change here must not grow it. What remains
+    // is the change report itself (a VariableSave), splitting its name to record it, and boxing the floats.
+    private const long ValidRowBytesPerFrame = 600;
 
     [Fact]
     public void SetProperty_VariableAValidPlainReferenceReads_AllocatesNoMoreThanTheRowsDid()

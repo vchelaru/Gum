@@ -121,6 +121,25 @@ public class VariableReferenceLiveReadTests : BaseTestClass
         pair.Target.Width.ShouldBe(77f);
     }
 
+    // A live update keeps what it parsed from a row; editing the row's text must not leave the old parse in use.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Live_RowTextEditedAfterAnUpdate_NextUpdateUsesTheNewText(bool useExpressions)
+    {
+        var pair = BuildPair(useExpressions);
+        pair.Source.Width = 77;
+        pair.Target.Width.ShouldBe(77f);
+        VariableListSave list = pair.Component.DefaultState!.GetVariableListSave("Target.VariableReferences")!;
+
+        list.ValueAsIList[0] = "Height = Source.Height";
+        pair.Source.Height = 33;
+        pair.Source.Width = 88;
+
+        pair.Target.Height.ShouldBe(33f);
+        pair.Target.Width.ShouldBe(77f);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
