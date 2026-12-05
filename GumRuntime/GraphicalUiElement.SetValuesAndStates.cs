@@ -630,20 +630,41 @@ public partial class GraphicalUiElement
         // Read first: it primes _hasLiveLayoutRows for code that builds an element itself.
         VariableReferenceGraph? graph = GetReferenceGraph();
         ElementSave? element = ElementSave;
-        // Only Gum.Expressions resolves a laid-out value, Index or the canvas size, so without it these rows never apply.
-        if (graph != null && element != null && graph.HasLiveLayoutRows && ElementSaveExtensions.CustomEvaluateExpression != null)
+        // Without Gum.Expressions only a row reading names applies (X = Source.AbsoluteX), so the others are skipped.
+        bool withoutExpressions = ElementSaveExtensions.CustomEvaluateExpression == null;
+        if (graph != null && element != null
+            && (withoutExpressions ? graph.HasPlainLiveLayoutRows : graph.HasLiveLayoutRows))
         {
-            List<ReferenceRow> rows = new List<ReferenceRow>();
-            graph.FindLiveLayoutRows(rows);
-            DataTypes.Variables.StateSave evaluationState = new DataTypes.Variables.StateSave
+            // Rented, so a layout that runs the direct path allocates nothing for the list. A write that lays out another
+            // owner takes a new one.
+            List<ReferenceRow> rows = s_liveLayoutRows ?? new List<ReferenceRow>();
+            s_liveLayoutRows = null;
+            try
             {
-                Name = "ReferenceLayout",
-                ParentContainer = element
-            };
-            AddLiveInputs(rows, evaluationState);
-            VariableReferenceGraph.Evaluate(rows, evaluationState, this);
+                graph.FindLiveLayoutRows(rows, skipRowsNeedingExpressions: withoutExpressions);
+#if !FRB
+                if (withoutExpressions && TryApplyPlainRows(element, rows, null))
+                {
+                    return;
+                }
+#endif
+                DataTypes.Variables.StateSave evaluationState = new DataTypes.Variables.StateSave
+                {
+                    Name = "ReferenceLayout",
+                    ParentContainer = element
+                };
+                AddLiveInputs(rows, evaluationState);
+                VariableReferenceGraph.Evaluate(rows, evaluationState, this);
+            }
+            finally
+            {
+                rows.Clear();
+                s_liveLayoutRows = rows;
+            }
         }
     }
+
+    [ThreadStatic] private static List<ReferenceRow>? s_liveLayoutRows;
 
 #if !FRB
     #region Plain rows without Gum.Expressions
@@ -653,7 +674,8 @@ public partial class GraphicalUiElement
 
     private static readonly object BoxedTrue = true;
     private static readonly object BoxedFalse = false;
-    // Stands for a row that writes nothing this pass; a later row reading what it writes goes to the general path.
+    // Stands for a row that writes nothing this pass (a refused NaN or infinity, or a live name with no value); a later
+    // row reading what it writes reads past it, as the general path does.
     private static readonly object KeepsItsValue = new object();
 
     /// <summary>
@@ -677,6 +699,13 @@ public partial class GraphicalUiElement
                     return false;
                 }
                 object? value = ReadPlainInput(element, row.PlainReadName!, rows, i, values, changed);
+                if (value == null && row.PlainNegations == 0 && LiveReferenceNames.IsLiveName(row.PlainReadName!))
+                {
+                    // A name from the running game that has no value (Index of an element with no siblings) is not a
+                    // variable, so the general path would write nothing either.
+                    values.Add(KeepsItsValue);
+                    continue;
+                }
                 for (int n = 0; n < row.PlainNegations; n++)
                 {
                     if (value is not bool flag)
@@ -775,14 +804,20 @@ public partial class GraphicalUiElement
         return true;
     }
 
-    // What the general path reads for name, in its order: a value an earlier row of this pass wrote, the changed value,
-    // what the live object holds, then the authored value.
+    // What the general path reads for name, in its order: a name from the running game (LiveReferenceNames), a value an
+    // earlier row of this pass wrote, the changed value, what the live object holds, the authored value, then Index.
     private object? ReadPlainInput(ElementSave element, string name, List<ReferenceRow> rows, int rowIndex, List<object> values,
         IReadOnlyList<DataTypes.Variables.VariableSave>? changed)
     {
+        if (LiveReferenceNames.TryResolveLocalizationValue(name, out object? value)
+            || LiveReferenceNames.TryResolveCanvasValue(name, out value)
+            || LiveReferenceNames.TryResolveAbsoluteValue(this, name, out value))
+        {
+            return value;
+        }
         for (int i = rowIndex - 1; i >= 0; i--)
         {
-            if (rows[i].WrittenName == name)
+            if (rows[i].WrittenName == name && values[i] != KeepsItsValue)
             {
                 return values[i];
             }
@@ -797,11 +832,24 @@ public partial class GraphicalUiElement
                 }
             }
         }
-        if (TryReadLiveInput(name, out object? value))
+        if (TryReadLiveInput(name, out value))
         {
             return value;
         }
-        return element.DefaultState?.GetValueRecursive(name);
+        StateSave? defaultState = element.DefaultState;
+        if (defaultState == null)
+        {
+            return null;
+        }
+        // An authored Index variable wins over the position. Without one nothing declares Index, so the lookup of the
+        // authored value, which walks the element's and the standard elements' states, is skipped.
+        bool isIndex = LiveReferenceNames.IsSiblingIndexPath(name);
+        value = isIndex && !ElementSaveExtensions.IsDeclared(defaultState, name) ? null : defaultState.GetValueRecursive(name);
+        if (value == null && isIndex)
+        {
+            LiveReferenceNames.TryResolveSiblingIndex(this, defaultState, name, out value);
+        }
+        return value;
     }
 
     #endregion
@@ -970,18 +1018,23 @@ public partial class GraphicalUiElement
         GraphicalUiElement? owner = this;
         string propertyName = name;
         int dot = name.IndexOf('.');
+
+        // Laid-out values, Index, the canvas size and the language are resolved by the reader of the row (LiveReferenceNames).
+        // Checked in place, before the name is split.
+        if (string.CompareOrdinal(name, dot + 1, "Absolute", 0, 8) == 0
+            || name == VariableReferenceGraph.CanvasWidthReadName || name == VariableReferenceGraph.CanvasHeightReadName
+            || name == VariableReferenceGraph.CurrentLanguageReadName
+            || LiveReferenceNames.IsSiblingIndexPath(name))
+        {
+            return false;
+        }
+
         if (dot >= 0)
         {
             owner = GetGraphicalUiElementByName(name.Substring(0, dot));
             propertyName = name.Substring(dot + 1);
         }
         if (owner == null)
-        {
-            return false;
-        }
-
-        // Laid-out values are resolved by the evaluator from the live tree.
-        if (propertyName.StartsWith("Absolute", StringComparison.Ordinal))
         {
             return false;
         }

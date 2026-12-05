@@ -1,6 +1,5 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
-using Gum.Localization;
 using Gum.Managers;
 using Gum.Wireframe;
 using Microsoft.CodeAnalysis;
@@ -252,7 +251,7 @@ public class EvaluatedSyntax
         {
             var identifierText = GumRuntime.ElementSaveExtensions.DecodeOwnerName(syntaxNode.ToString());
 
-            if (TryResolveAbsoluteValue(liveRoot, identifierText, out var absoluteValue))
+            if (GumRuntime.LiveReferenceNames.TryResolveAbsoluteValue(liveRoot, identifierText, out var absoluteValue))
             {
                 return FromSyntaxAndValue(syntaxNode, absoluteValue);
             }
@@ -261,7 +260,7 @@ public class EvaluatedSyntax
 
             var value = rfv.GetValue(identifierText);
 
-            if (value == null && TryResolveSiblingIndex(liveRoot, stateForUnqualifiedRightSide, identifierText, out var siblingIndex))
+            if (value == null && GumRuntime.LiveReferenceNames.TryResolveSiblingIndex(liveRoot, stateForUnqualifiedRightSide, identifierText, out var siblingIndex))
             {
                 value = siblingIndex;
             }
@@ -273,12 +272,12 @@ public class EvaluatedSyntax
             // we just need to evaluate the right-side
             var rightSideToEvaluate = GumRuntime.ElementSaveExtensions.DecodeOwnerName(memberAccess.ToString());
 
-            if (TryResolveLocalizationValue(rightSideToEvaluate, out var localizationValue))
+            if (GumRuntime.LiveReferenceNames.TryResolveLocalizationValue(rightSideToEvaluate, out var localizationValue))
             {
                 return FromSyntaxAndValue(syntaxNode, localizationValue);
             }
 
-            if (TryResolveCanvasValue(rightSideToEvaluate, out var canvasValue))
+            if (GumRuntime.LiveReferenceNames.TryResolveCanvasValue(rightSideToEvaluate, out var canvasValue))
             {
                 return FromSyntaxAndValue(syntaxNode, canvasValue);
             }
@@ -308,7 +307,7 @@ public class EvaluatedSyntax
             // liveRoot is scoped to stateForUnqualifiedRightSide's own element; a cross-element
             // reference (global::) targets a different element's live tree, which liveRoot doesn't
             // represent, so Absolute* resolution only applies to same-element references.
-            if (!isCrossElement && TryResolveAbsoluteValue(liveRoot, rightSideToEvaluate, out var absoluteValue))
+            if (!isCrossElement && GumRuntime.LiveReferenceNames.TryResolveAbsoluteValue(liveRoot, rightSideToEvaluate, out var absoluteValue))
             {
                 return FromSyntaxAndValue(syntaxNode, absoluteValue);
             }
@@ -323,7 +322,7 @@ public class EvaluatedSyntax
 
                 var value = rfv.GetValue(rightSideToEvaluate);
 
-                if (value == null && !isCrossElement && TryResolveSiblingIndex(liveRoot, stateForUnqualifiedRightSide, rightSideToEvaluate, out var siblingIndex))
+                if (value == null && !isCrossElement && GumRuntime.LiveReferenceNames.TryResolveSiblingIndex(liveRoot, stateForUnqualifiedRightSide, rightSideToEvaluate, out var siblingIndex))
                 {
                     value = siblingIndex;
                 }
@@ -436,253 +435,14 @@ public class EvaluatedSyntax
         return null;
     }
 
-    private static readonly Dictionary<string, Func<GraphicalUiElement, float>> AbsoluteValueSelectors = new()
-    {
-        ["AbsoluteX"] = gue => gue.AbsoluteX,
-        ["AbsoluteY"] = gue => gue.AbsoluteY,
-        ["AbsoluteLeft"] = gue => gue.AbsoluteLeft,
-        ["AbsoluteTop"] = gue => gue.AbsoluteTop,
-        ["AbsoluteRight"] = gue => gue.AbsoluteRight,
-        ["AbsoluteBottom"] = gue => gue.AbsoluteBottom,
-        ["AbsoluteWidth"] = gue => gue.AbsoluteWidth,
-        ["AbsoluteHeight"] = gue => gue.AbsoluteHeight,
-    };
-
-    /// <summary>
-    /// Resolves <paramref name="path"/> (e.g. <c>"AbsoluteWidth"</c> or <c>"Source.AbsoluteWidth"</c>)
-    /// against <paramref name="liveRoot"/> when its final segment names one of the runtime-computed
-    /// Absolute* properties. These exist only on an already-laid-out <see cref="GraphicalUiElement"/>,
-    /// never on authored <see cref="StateSave"/> data, so they must be resolved here rather than via
-    /// <see cref="RecursiveVariableFinder"/>. Everything before the last dot (if any) is the
-    /// unqualified instance name, looked up within <paramref name="liveRoot"/>'s own element via
-    /// <see cref="GraphicalUiElement.GetGraphicalUiElementByName(string)"/>; no dot means "liveRoot
-    /// itself". Returns false (path not an Absolute* reference, or unresolvable) rather than throwing,
-    /// so callers can fall through to the normal resolution path.
-    /// </summary>
-    private static bool TryResolveAbsoluteValue(GraphicalUiElement? liveRoot, string path, out object? value)
-    {
-        value = null;
-
-        if (liveRoot == null)
-        {
-            return false;
-        }
-
-        var lastDot = path.LastIndexOf('.');
-        var propertyName = lastDot < 0 ? path : path.Substring(lastDot + 1);
-
-        if (!AbsoluteValueSelectors.TryGetValue(propertyName, out var selector))
-        {
-            return false;
-        }
-
-        var target = FindLiveTarget(liveRoot, path);
-        if (target == null)
-        {
-            return false;
-        }
-
-        value = selector(target);
-        return true;
-    }
-
-    private const string SiblingIndexName = "Index";
-
-    /// <summary>
-    /// Resolves <c>GraphicalUiElement.CanvasWidth</c> and <c>GraphicalUiElement.CanvasHeight</c>, the canvas size
-    /// game code reads by the same names. It needs no displayed element.
-    /// </summary>
-    private static bool TryResolveCanvasValue(string path, out object? value)
-    {
-        if (path == GumRuntime.VariableReferenceGraph.CanvasWidthReadName)
-        {
-            value = GraphicalUiElement.CanvasWidth;
-            return true;
-        }
-        if (path == GumRuntime.VariableReferenceGraph.CanvasHeightReadName)
-        {
-            value = GraphicalUiElement.CanvasHeight;
-            return true;
-        }
-        value = null;
-        return false;
-    }
-
     /// <summary>
     /// Whether <paramref name="name"/> is read from the live layout rather than authored data:
     /// <c>Index</c>, one of the Absolute* names, or <c>CanvasWidth</c>/<c>CanvasHeight</c> (read as
     /// <c>GraphicalUiElement.CanvasWidth</c>). These are read-only, so assigning one in a
     /// reference is a mistake worth explaining rather than a plain unknown variable.
     /// </summary>
-    public static bool IsLiveLayoutName(string name) =>
-        name == SiblingIndexName || AbsoluteValueSelectors.ContainsKey(name)
-        || name == "CanvasWidth" || name == "CanvasHeight";
+    public static bool IsLiveLayoutName(string name) => GumRuntime.LiveReferenceNames.IsLiveLayoutName(name);
 
-    /// <summary>
-    /// Resolves <c>Index</c> (or <c>Instance.Index</c>): the position of the instance among the
-    /// instances that share its <c>Parent</c>, counted from zero. It is read from the live tree when one
-    /// is available (the order the displayed element actually holds) and otherwise from
-    /// <paramref name="state"/>'s element, so it also resolves when nothing is displayed. Callers try
-    /// authored variables first, so a component that defines its own <c>Index</c> variable keeps it.
-    /// Returns false (rather than throwing) when the instance cannot be found or the path is not an
-    /// <c>Index</c> path.
-    /// </summary>
-    private static bool TryResolveSiblingIndex(GraphicalUiElement? liveRoot, StateSave state, string path, out object? value)
-    {
-        value = null;
-
-        var lastDot = path.LastIndexOf('.');
-        var propertyName = lastDot < 0 ? path : path.Substring(lastDot + 1);
-
-        if (propertyName != SiblingIndexName)
-        {
-            return false;
-        }
-
-        var index = liveRoot != null ? GetLiveSiblingIndex(liveRoot, path) : -1;
-        if (index < 0)
-        {
-            index = GetSiblingIndexFromData(state, path);
-        }
-
-        if (index < 0)
-        {
-            return false;
-        }
-
-        value = index;
-        return true;
-    }
-
-    private static int GetLiveSiblingIndex(GraphicalUiElement liveRoot, string path)
-    {
-        var target = FindLiveTarget(liveRoot, path);
-        if (target == null)
-        {
-            return -1;
-        }
-
-        if (target.Parent is GraphicalUiElement parentGue)
-        {
-            return parentGue.Children.IndexOf(target);
-        }
-
-        if (target.Parent == null && target.ElementGueContainingThis is { } container)
-        {
-            // No Parent variable: the instance sits directly in its containing element. That
-            // element's list is flat (it also holds nested instances), so count only the
-            // instances that likewise have no Parent.
-            var index = 0;
-            foreach (var item in container.ContainedElements)
-            {
-                if (item == target)
-                {
-                    return index;
-                }
-                if (item.Parent == null)
-                {
-                    index++;
-                }
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    /// The sibling index of the instance named by <paramref name="path"/> (<c>Item.Index</c>) computed
-    /// from the element that owns <paramref name="state"/>: its instances in order, base element
-    /// instances first, grouped by each instance's <c>Parent</c> value. -1 when the path names no
-    /// instance of that element (a bare <c>Index</c> is the element itself, which has no siblings).
-    /// </summary>
-    private static int GetSiblingIndexFromData(StateSave state, string path)
-    {
-        var lastDot = path.LastIndexOf('.');
-        if (lastDot < 0 || state.ParentContainer is not { } element)
-        {
-            return -1;
-        }
-
-        var instanceName = path.Substring(0, lastDot);
-
-        // Most base first, matching the order the instances are created in.
-        var chain = new List<ElementSave>(ObjectFinder.Self.GetBaseElements(element));
-        chain.Remove(element);
-        chain.Reverse();
-        chain.Add(element);
-        var instances = chain.SelectMany(item => item.Instances).Distinct().ToList();
-
-        var target = instances.FirstOrDefault(instance => instance.Name == instanceName);
-        if (target == null)
-        {
-            return -1;
-        }
-
-        var finder = new RecursiveVariableFinder(state);
-        var targetParent = GetParentValue(finder, target.Name);
-        var index = 0;
-        foreach (var instance in instances)
-        {
-            if (instance == target)
-            {
-                return index;
-            }
-            if (GetParentValue(finder, instance.Name) == targetParent)
-            {
-                index++;
-            }
-        }
-
-        return -1;
-    }
-
-    private static string? GetParentValue(RecursiveVariableFinder finder, string instanceName)
-    {
-        var parent = finder.GetValue(instanceName + ".Parent") as string;
-        return string.IsNullOrEmpty(parent) ? null : parent;
-    }
-
-    /// <summary>
-    /// The live element a path like <c>Source.AbsoluteWidth</c> reads from: everything before the last
-    /// dot is the instance name within <paramref name="liveRoot"/>'s own element, and no dot means
-    /// <paramref name="liveRoot"/> itself. Null when no such instance exists.
-    /// </summary>
-    private static GraphicalUiElement? FindLiveTarget(GraphicalUiElement liveRoot, string path)
-    {
-        var lastDot = path.LastIndexOf('.');
-        return lastDot < 0 ? liveRoot : liveRoot.GetGraphicalUiElementByName(path.Substring(0, lastDot));
-    }
-
-    private const string LocalizationCurrentLanguagePath = "global::Localization.CurrentLanguage";
-
-    /// <summary>
-    /// Resolves the reserved <c>global::Localization.CurrentLanguage</c> identifier to the
-    /// current language index on <see cref="LocalizationRuntimeState.Current"/>.
-    /// This is project-wide runtime state, not data owned by any element, so it can't be resolved
-    /// through <see cref="RecursiveVariableFinder"/> (element-state lookup) or the normal
-    /// <c>global::</c> cross-element dispatch (which only knows Components/Screens/Standards
-    /// element paths). It uses the same <c>global::</c> qualifier as those for consistency, as a
-    /// distinct reserved category rather than a bare identifier, since it isn't scoped to the
-    /// current element the way every other unqualified reference is.
-    /// </summary>
-    private static bool TryResolveLocalizationValue(string path, out object? value)
-    {
-        value = null;
-
-        if (path != LocalizationCurrentLanguagePath)
-        {
-            return false;
-        }
-
-        var localizationService = LocalizationRuntimeState.Current;
-        if (localizationService == null)
-        {
-            return false;
-        }
-
-        value = localizationService.CurrentLanguage;
-        return true;
-    }
 
     // FixEnumerationsWithReflection promotes int-on-disk enum values to boxed enums in
     // memory, so the eval sees a boxed enum on one side. Reference RHS literals stay as

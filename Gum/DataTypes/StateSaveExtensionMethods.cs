@@ -142,7 +142,7 @@ public static class StateSaveExtensionMethods
                 // it hasn't been found on this state directly or recursively, but maybe there is a variable
                 // set on the instance which then sets the value, so we need to follow those
                 var sourceObjectName = VariableSave.GetSourceObject(variableName);
-                var instance = elementContainingState?.Instances.FirstOrDefault(item => item.Name == sourceObjectName);
+                InstanceSave? instance = elementContainingState == null ? null : FirstInstanceNamed(elementContainingState, sourceObjectName);
                 if (instance != null && elementContainingState != null)
                 {
 
@@ -203,7 +203,15 @@ public static class StateSaveExtensionMethods
                             // check this last since it's the slowest:
                             stateVariable.IsState(elementContainingState, out categoryOwner, out category) && category != null)
                         {
-                            var foundBaseDefinedState = category.States.FirstOrDefault(item => item.Name == stateName);
+                            StateSave? foundBaseDefinedState = null;
+                            foreach (StateSave categoryState in category.States)
+                            {
+                                if (categoryState.Name == stateName)
+                                {
+                                    foundBaseDefinedState = categoryState;
+                                    break;
+                                }
+                            }
                             value = foundBaseDefinedState?.GetValue(nameInBase);
                             wasFound = value != null;
                             if (wasFound)
@@ -438,8 +446,7 @@ public static class StateSaveExtensionMethods
             if (elementContainingState != null && variableName.Contains('.'))
             {
                 var sourceObjectName = VariableSave.GetSourceObject(variableName);
-                var instanceForStateWalk = elementContainingState.Instances
-                    .FirstOrDefault(item => item.Name == sourceObjectName);
+                InstanceSave? instanceForStateWalk = FirstInstanceNamed(elementContainingState, sourceObjectName);
                 if (instanceForStateWalk != null)
                 {
                     var instanceType = ObjectFinder.Self.GetElementSave(instanceForStateWalk);
