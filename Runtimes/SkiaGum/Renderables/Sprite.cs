@@ -303,6 +303,9 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
         {
             Texture = frame.Texture;
         }
+        // The flips stay off the source rectangle so layout always reads a positive source size (#8905).
+        FlipHorizontal = frame.FlipHorizontal;
+        FlipVertical = frame.FlipVertical;
         FlipDiagonal = frame.FlipDiagonal;
 
         if (IsUsable(frame.Texture))
@@ -312,10 +315,6 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
             var right = MathFunctions.RoundToInt(frame.RightCoordinate * tex.Width);
             var top = MathFunctions.RoundToInt(frame.TopCoordinate * tex.Height);
             var bottom = MathFunctions.RoundToInt(frame.BottomCoordinate * tex.Height);
-
-            // Skia encodes flips by swapping source rectangle edges (see DrawBound).
-            if (frame.FlipHorizontal) (left, right) = (right, left);
-            if (frame.FlipVertical) (top, bottom) = (bottom, top);
 
             SourceRectangle = new Rectangle(left, top, right - left, bottom - top);
         }
@@ -434,11 +433,8 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
         if (TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim))
         {
             Rectangle source = SourceRectangle!.Value;
-            // Skia encodes an animation frame's flip as swapped source edges (a negative size).
-            bool isFlippedHorizontal = global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this) != (source.Width < 0);
-            bool isFlippedVertical = FlipVertical != (source.Height < 0);
-            var drawn = trim.GetDrawRectangle(Math.Abs(source.Width), Math.Abs(source.Height),
-                boundingRect.Width, boundingRect.Height, isFlippedHorizontal, isFlippedVertical, FlipDiagonal);
+            var drawn = trim.GetDrawRectangle(source.Width, source.Height, boundingRect.Width, boundingRect.Height,
+                global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this), FlipVertical, FlipDiagonal);
             boundingRect = SKRect.Create(boundingRect.Left + drawn.X, boundingRect.Top + drawn.Y, drawn.Width, drawn.Height);
         }
 
@@ -689,7 +685,7 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
         }
 
         // A flip comes from FlipHorizontal/FlipVertical, as on MonoGame, or from a source rectangle
-        // whose edges are swapped (how an animation frame's flip was encoded). Either one mirrors.
+        // whose edges are swapped (a negative TextureWidth or TextureHeight). Either one mirrors.
         bool isSourceSwappedHorizontal = false;
         bool isSourceSwappedVertical = false;
         SKRect sourceRectangle = default;
