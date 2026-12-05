@@ -270,46 +270,60 @@ public abstract class TextBoxBaseVisual : InteractiveGue
         SelectionInstance.ApplyState(Styling.ActiveStyle.NineSlice.Solid);
         ClipContainer.AddChild(SelectionInstance);
 
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.X = 4f;
-        TextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
-        TextInstance.Y = 0f;
-        TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
-        TextInstance.XOrigin = HorizontalAlignment.Left;
-        TextInstance.YOrigin = VerticalAlignment.Center;
-        TextInstance.Width = 0f;
-        TextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
-        TextInstance.Height = -4f;
-        TextInstance.HeightUnits = DimensionUnitType.RelativeToParent;
-        TextInstance.HorizontalAlignment = HorizontalAlignment.Left;
-        TextInstance.VerticalAlignment = VerticalAlignment.Center;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        TextInstance.SetTextNoTranslate("");
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.X = 4f;
+            TextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
+            TextInstance.Y = 0f;
+            TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
+            TextInstance.XOrigin = HorizontalAlignment.Left;
+            TextInstance.YOrigin = VerticalAlignment.Center;
+            TextInstance.Width = 0f;
+            TextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
+            TextInstance.Height = -4f;
+            TextInstance.HeightUnits = DimensionUnitType.RelativeToParent;
+            TextInstance.HorizontalAlignment = HorizontalAlignment.Left;
+            TextInstance.VerticalAlignment = VerticalAlignment.Center;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            TextInstance.SetTextNoTranslate("");
 
-        ClipContainer.AddChild(TextInstance);
+            ClipContainer.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
-        PlaceholderTextInstance = new TextRuntime();
-        PlaceholderTextInstance.Name = "PlaceholderTextInstance";
-        PlaceholderTextInstance.X = 4f;
-        PlaceholderTextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
-        PlaceholderTextInstance.Y = 0f;
-        PlaceholderTextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
-        PlaceholderTextInstance.XOrigin = HorizontalAlignment.Left;
-        PlaceholderTextInstance.YOrigin = VerticalAlignment.Center;
-        // Update January 6, 2026
-        // By default placeholder text
-        // should extend off the edge unless
-        // in multi-line mode
-        //PlaceholderTextInstance.Width = -8f;
-        //PlaceholderTextInstance.WidthUnits = DimensionUnitType.RelativeToParent;
-        PlaceholderTextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
-        PlaceholderTextInstance.Height = -4f;
-        PlaceholderTextInstance.HeightUnits = DimensionUnitType.RelativeToParent;
-        PlaceholderTextInstance.Text = "Text Placeholder";
-        PlaceholderTextInstance.VerticalAlignment = VerticalAlignment.Center;
-        PlaceholderTextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        ClipContainer.AddChild(PlaceholderTextInstance);
+        PlaceholderTextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            PlaceholderTextInstance.Name = "PlaceholderTextInstance";
+            PlaceholderTextInstance.X = 4f;
+            PlaceholderTextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
+            PlaceholderTextInstance.Y = 0f;
+            PlaceholderTextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
+            PlaceholderTextInstance.XOrigin = HorizontalAlignment.Left;
+            PlaceholderTextInstance.YOrigin = VerticalAlignment.Center;
+            // Update January 6, 2026
+            // By default placeholder text
+            // should extend off the edge unless
+            // in multi-line mode
+            //PlaceholderTextInstance.Width = -8f;
+            //PlaceholderTextInstance.WidthUnits = DimensionUnitType.RelativeToParent;
+            PlaceholderTextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
+            PlaceholderTextInstance.Height = -4f;
+            PlaceholderTextInstance.HeightUnits = DimensionUnitType.RelativeToParent;
+            PlaceholderTextInstance.Text = "Text Placeholder";
+            PlaceholderTextInstance.VerticalAlignment = VerticalAlignment.Center;
+            PlaceholderTextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            ClipContainer.AddChild(PlaceholderTextInstance);
+        }
+        finally
+        {
+            PlaceholderTextInstance.ResumeLayout();
+        }
 
         CaretInstance = new SpriteRuntime();
         CaretInstance.Name = "CaretInstance";

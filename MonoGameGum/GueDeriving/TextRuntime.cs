@@ -2012,6 +2012,20 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     #endregion
 
     public TextRuntime(bool fullInstantiation = true, SystemManagers? systemManagers = null)
+        : this(fullInstantiation, systemManagers, leaveLayoutSuspended: false)
+    {
+    }
+
+    /// <summary>
+    /// Creates the text, leaving its layout suspended when <paramref name="leaveLayoutSuspended"/> is true so the
+    /// caller can apply a style and add it to its parent before its single font load and layout. The caller must
+    /// call <see cref="GraphicalUiElement.ResumeLayout(bool)"/>, after adding it to its parent so sizes relative
+    /// to the parent are not first laid out against the canvas.
+    /// </summary>
+    /// <param name="fullInstantiation">Whether to create the renderable. Without it nothing is suspended.</param>
+    /// <param name="systemManagers">The managers the renderable is created for, or the default ones when null.</param>
+    /// <param name="leaveLayoutSuspended">Whether to skip the resume at the end of construction.</param>
+    internal TextRuntime(bool fullInstantiation, SystemManagers? systemManagers, bool leaveLayoutSuspended)
     {
         if (fullInstantiation)
         {
@@ -2069,7 +2083,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             HasEvents = false;
 
             textRenderable.RawText = "Hello World";
-            this.ResumeLayout();
+            if (!leaveLayoutSuspended)
+            {
+                this.ResumeLayout();
+            }
         }
     }
 

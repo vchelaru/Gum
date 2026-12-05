@@ -18,5 +18,11 @@ public class TextRuntime : Gum.GueDeriving.TextRuntime
         : base(fullInstantiation, systemManagers)
     {
     }
+
+    /// <inheritdoc/>
+    internal TextRuntime(bool fullInstantiation, SystemManagers? systemManagers, bool leaveLayoutSuspended)
+        : base(fullInstantiation, systemManagers, leaveLayoutSuspended)
+    {
+    }
 }
 #endif

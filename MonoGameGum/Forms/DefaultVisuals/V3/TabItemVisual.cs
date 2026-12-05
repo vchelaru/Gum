@@ -113,21 +113,28 @@ public class TabItemVisual : InteractiveGue
         Background.ApplyState(Styling.ActiveStyle.NineSlice.Solid);
         AddChild(Background);
 
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "Tab";
-        TextInstance.X = 0;
-        TextInstance.XUnits = GeneralUnitType.PixelsFromMiddle;
-        TextInstance.XOrigin = HorizontalAlignment.Center;
-        TextInstance.Y = 0;
-        TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
-        TextInstance.YOrigin = VerticalAlignment.Center;
-        TextInstance.Width = 0;
-        TextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
-        TextInstance.Height = 0;
-        TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "Tab";
+            TextInstance.X = 0;
+            TextInstance.XUnits = GeneralUnitType.PixelsFromMiddle;
+            TextInstance.XOrigin = HorizontalAlignment.Center;
+            TextInstance.Y = 0;
+            TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
+            TextInstance.YOrigin = VerticalAlignment.Center;
+            TextInstance.Width = 0;
+            TextInstance.WidthUnits = DimensionUnitType.RelativeToChildren;
+            TextInstance.Height = 0;
+            TextInstance.HeightUnits = DimensionUnitType.RelativeToChildren;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         FocusedIndicator = new NineSliceRuntime();
         FocusedIndicator.Name = "FocusedIndicator";

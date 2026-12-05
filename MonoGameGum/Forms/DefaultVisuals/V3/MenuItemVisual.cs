@@ -195,18 +195,25 @@ public class MenuItemVisual : InteractiveGue
         ContainerInstance.HasEvents = false;
         this.AddChild(ContainerInstance);
 
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "Menu Item";
-        TextInstance.Dock(Gum.Wireframe.Dock.Left);
-        TextInstance.X = 0;
-        TextInstance.Y = 0;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        TextInstance.Width = 2;
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.Height = 0;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        ContainerInstance.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "Menu Item";
+            TextInstance.Dock(Gum.Wireframe.Dock.Left);
+            TextInstance.X = 0;
+            TextInstance.Y = 0;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            TextInstance.Width = 2;
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.Height = 0;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            ContainerInstance.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         SubmenuIndicatorInstance = new ContainerRuntime();
         SubmenuIndicatorInstance.Name = "SubmenuIndicatorInstance";
