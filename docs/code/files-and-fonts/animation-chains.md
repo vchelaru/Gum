@@ -14,7 +14,7 @@ An `.achx` file deserializes into an `AnimationChainListSave` (namespace `Gum.Co
 
 * `AnimationChainList` (namespace `Gum.Graphics.Animation`) — a `List<AnimationChain>`.
 * `AnimationChain` — a `List<AnimationFrame>`, one per named animation (for example `"Walk"` or `"Explode"`).
-* `AnimationFrame` — one frame: its `Texture`, a source rectangle (`LeftCoordinate`/`RightCoordinate`/`TopCoordinate`/`BottomCoordinate`, stored as UV), `FrameLength`, `FlipHorizontal`/`FlipVertical`, and optional `RelativeX`/`RelativeY` offsets.
+* `AnimationFrame` — one frame: its `Texture`, a source rectangle (`LeftCoordinate`/`RightCoordinate`/`TopCoordinate`/`BottomCoordinate`, stored as UV), `FrameLength`, `FlipHorizontal`/`FlipVertical`, and optional `RelativeX`/`RelativeY` offsets and [trim](#trimmed-atlas-frames-sprite-only) values.
 
 You can index an `AnimationChainList` by chain name (`chains["Walk"]`) to get the `AnimationChain` directly.
 
@@ -119,7 +119,7 @@ sprite.Animate = true;
 
 * `AnimationFrame.LeftCoordinate`/`RightCoordinate`/`TopCoordinate`/`BottomCoordinate` are UV coordinates, the same representation described above under [TextureCoordinateType: Pixel vs. UV](#texturecoordinatetype-pixel-vs-uv). If you're working from a pixel-space rectangle instead — for example a grid cell from a sprite sheet — divide by the texture's width/height to convert, as the loop above does.
 * `AnimationChainList` indexes by chain name (`chains["Walk"]`), which is why `AnimationChain.Name` must be set if you rely on that lookup.
-* `AnimationFrame` also supports `FlipHorizontal`/`FlipVertical`, and the same optional `RelativeX`/`RelativeY` offsets described under [Per-Frame Position Offsets (Sprite Only)](#per-frame-position-offsets-sprite-only).
+* `AnimationFrame` also supports `FlipHorizontal`/`FlipVertical`, and the same optional `RelativeX`/`RelativeY` offsets described under [Per-Frame Position Offsets](#per-frame-position-offsets).
 
 Texture loading works the same as anywhere else in Gum — see [File Loading](file-loading.md) for `LoaderManager`, caching, and the `RelativeDirectory` rules that apply here too.
 
@@ -153,11 +153,35 @@ sprite.Animate = true;
 sprite.AnimationChainFinished += () => sprite.RemoveFromRoot();
 ```
 
-## Per-Frame Position Offsets (Sprite Only)
+## Per-Frame Position Offsets
 
-Each `AnimationFrame` carries optional `RelativeX`/`RelativeY` values, and `Sprite` applies them as a position offset on every render while an animation with those values is playing. `NineSlice` does not apply `RelativeX`/`RelativeY` at all — a `NineSliceRuntime` ignores them even if the source `.achx` sets them.
+Each `AnimationFrame` carries optional `RelativeX`/`RelativeY` values, and `Sprite` and `NineSlice` apply them as a position offset on every render while an animation with those values is playing.
 
 These offsets are authored against FlatRedBall's center-anchored `Sprite`, while Gum positions from a configurable origin (top-left by default). For a `SpriteRuntime` with a fixed size this difference doesn't matter, but on a sprite whose size tracks its source rectangle (for example `HeightUnits = PercentageOfSourceFile`), the offset can visibly drift from what the [AnimationEditor](https://github.com/vchelaru/FlatRedBall2/releases/tag/animationeditor-latest) previewed.
+
+## Trimmed Atlas Frames (Sprite Only)
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Atlas packers such as TexturePacker, Aseprite and libGDX trim the transparent border off each frame. A frame can record its untrimmed size and where the packed pixels sat in it with four whole-texel values, top-left origin:
+
+```xml
+<Frame>
+  <!-- texture and coordinates of the packed pixels as usual -->
+  <OriginalWidth>32</OriginalWidth>
+  <OriginalHeight>32</OriginalHeight>
+  <TrimX>3</TrimX>
+  <TrimY>7</TrimY>
+</Frame>
+```
+
+In `.achj` the keys are `originalWidth`, `originalHeight`, `trimX` and `trimY`. Set all four or none; a frame with only some of them draws untrimmed.
+
+A `Sprite` showing a trimmed frame lays out at the original size, so `PercentageOfSourceFile` at 100% is 32x32 above, and `MaintainFileAspectRatio` uses the original aspect ratio. The packed pixels draw at their trim offset inside the sprite, scale with it, and mirror within the frame when flipped. For a single trimmed image, use a chain with one frame.
+
+`NineSlice` ignores the trim, since its corners and edges are cut from the packed pixels. A `Sprite` with `Wrap` also ignores it.
 
 ## Related Pages
 
