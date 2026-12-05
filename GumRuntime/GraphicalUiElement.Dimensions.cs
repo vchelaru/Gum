@@ -477,7 +477,7 @@ public partial class GraphicalUiElement
                         // can't make dimension based on texture coords as that would cause a circular reference
                         if (iTextureCoordinate.SourceRectangle.HasValue && mTextureAddress != TextureAddress.DimensionsBased)
                         {
-                            pixelHeightToSet = iTextureCoordinate.SourceRectangle.Value.Height * mHeight / 100.0f;
+                            pixelHeightToSet = GetLayoutSourceSize(iTextureCoordinate, iTextureCoordinate.SourceRectangle.Value).Height * mHeight / 100.0f;
                             wasSet = true;
                         }
                     }
@@ -508,12 +508,13 @@ public partial class GraphicalUiElement
                             // can't make dimension based on texture coords as that would cause a circular reference
                             if (textureCoordinate.SourceRectangle.HasValue && mTextureAddress != TextureAddress.DimensionsBased)
                             {
+                                var sourceSize = GetLayoutSourceSize(textureCoordinate, textureCoordinate.SourceRectangle.Value);
                                 var scale = 1f;
-                                if (textureCoordinate.SourceRectangle.Value.Width != 0)
+                                if (sourceSize.Width != 0)
                                 {
-                                    scale = AbsoluteWidth / textureCoordinate.SourceRectangle.Value.Width;
+                                    scale = AbsoluteWidth / sourceSize.Width;
                                 }
-                                pixelHeightToSet = textureCoordinate.SourceRectangle.Value.Height * scale * mHeight / 100.0f;
+                                pixelHeightToSet = sourceSize.Height * scale * mHeight / 100.0f;
                             }
                         }
                     }
@@ -805,6 +806,17 @@ public partial class GraphicalUiElement
     // other axis, so MaintainFileAspectRatio falls back as if the renderable had no aspect ratio.
     static bool IsUsableAspectRatio(float aspectRatio) => aspectRatio > 0 && !float.IsInfinity(aspectRatio);
 
+    // The source size PercentageOfSourceFile and MaintainFileAspectRatio read from a source rectangle: the
+    // rectangle itself, or the original (untrimmed) size when the renderable shows a trimmed atlas frame.
+    static (float Width, float Height) GetLayoutSourceSize(ITextureCoordinate textureCoordinate, Rectangle sourceRectangle)
+    {
+        if (textureCoordinate is ITrimmedFrameSource trimmed && trimmed.TryGetFrameTrim(out FrameTrim trim))
+        {
+            return (trim.OriginalWidth, trim.OriginalHeight);
+        }
+        return (sourceRectangle.Width, sourceRectangle.Height);
+    }
+
     // The height needed by the counted children this stack skips (IgnoredByParentLayout), for the fixed-size measure,
     // which reads only one stacked child. Visits the flagged children only, so a long list costs a flag check per child.
     private float GetIgnoredByParentLayoutHeight()
@@ -1035,7 +1047,7 @@ public partial class GraphicalUiElement
                         // can't make dimension based on texture coords as that would cause a circular reference
                         if (iTextureCoordinate.SourceRectangle.HasValue && mTextureAddress != TextureAddress.DimensionsBased)
                         {
-                            pixelWidthToSet = iTextureCoordinate.SourceRectangle.Value.Width * mWidth / 100.0f;
+                            pixelWidthToSet = GetLayoutSourceSize(iTextureCoordinate, iTextureCoordinate.SourceRectangle.Value).Width * mWidth / 100.0f;
                             wasSet = true;
                         }
                     }
@@ -1064,12 +1076,13 @@ public partial class GraphicalUiElement
                         {
                             if (iTextureCoordinate.SourceRectangle.HasValue && mTextureAddress != TextureAddress.DimensionsBased)
                             {
+                                var sourceSize = GetLayoutSourceSize(iTextureCoordinate, iTextureCoordinate.SourceRectangle.Value);
                                 var scale = 1f;
-                                if (iTextureCoordinate.SourceRectangle.Value.Height != 0)
+                                if (sourceSize.Height != 0)
                                 {
-                                    scale = AbsoluteHeight / iTextureCoordinate.SourceRectangle.Value.Height;
+                                    scale = AbsoluteHeight / sourceSize.Height;
                                 }
-                                pixelWidthToSet = iTextureCoordinate.SourceRectangle.Value.Width * scale * mWidth / 100.0f;
+                                pixelWidthToSet = sourceSize.Width * scale * mWidth / 100.0f;
                             }
                         }
                     }

@@ -27,7 +27,8 @@ public class Sprite : SpriteBatchRenderableBase,
     IAnimatingRenderable,
     ICloneable,
     IRenderTargetTextureReferencer,
-    IDrawnFlip
+    IDrawnFlip,
+    ITrimmedFrameSource
 {
     #region Fields / Properties
 
@@ -526,6 +527,9 @@ public class Sprite : SpriteBatchRenderableBase,
 
                 var absoluteRotationDegrees = this.GetAbsoluteRotation();
 
+                var oldWidth = _width;
+                var oldHeight = _height;
+
                 if (this.CurrentFrameIndex < CurrentChain?.Count)
                 {
 
@@ -534,6 +538,18 @@ public class Sprite : SpriteBatchRenderableBase,
 
                     this.X += renderOffset.X;
                     this.Y += renderOffset.Y;
+
+                    // A trimmed frame draws its packed pixels in the part of the box they came from.
+                    if (sourceRectangle.HasValue && TryGetFrameTrim(out FrameTrim trim))
+                    {
+                        var drawn = trim.GetDrawRectangle(sourceRectangle.Value.Width, sourceRectangle.Value.Height,
+                            _width, _height, this.GetAbsoluteFlipHorizontal(), FlipVertical, FlipDiagonal);
+                        var shift = FrameTrim.RotateLocalOffset(drawn.X, drawn.Y, absoluteRotationDegrees);
+                        this.X += shift.X;
+                        this.Y += shift.Y;
+                        _width = drawn.Width;
+                        _height = drawn.Height;
+                    }
                 }
 
                 // Add draws the texture untinted and then adds Color in a second pass, so Color
@@ -551,9 +567,25 @@ public class Sprite : SpriteBatchRenderableBase,
 
                 this.X = oldX;
                 this.Y = oldY;
+                _width = oldWidth;
+                _height = oldHeight;
             }
         }
     }
+
+    // The trim applies to a frame's own source rectangle drawn once into the box; a tiled (Wrap) or
+    // render-target sprite draws untrimmed and lays out from its source rectangle as before.
+    bool TryGetFrameTrim(out FrameTrim trim)
+    {
+        if (Wrap || RenderTargetTextureSource != null || SourceRectangle == null)
+        {
+            trim = default;
+            return false;
+        }
+        return AnimationLogic.TryGetCurrentFrameTrim(out trim);
+    }
+
+    bool ITrimmedFrameSource.TryGetFrameTrim(out FrameTrim trim) => TryGetFrameTrim(out trim);
 
     /// <summary>
     /// The layout box (texture regions, tiling and flips all land inside it), moved by the current

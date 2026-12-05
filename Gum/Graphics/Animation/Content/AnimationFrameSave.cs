@@ -187,6 +187,44 @@ namespace Gum.Content.AnimationChain
             return RelativeY != 0;
         }
 
+        // Trimmed-atlas data (TexturePacker, Aseprite, libGDX), the format FlatRedBall2 defined
+        // (vchelaru/FlatRedBall2#2266). Whole texels in the unrotated original frame: top-left origin, Y down.
+        // Set all four or none: a partial set is ignored. Written only when set, so existing files stay
+        // byte-identical.
+
+        /// <summary>
+        /// The untrimmed frame's width in texels, or null when the frame is not trimmed. The packed region
+        /// (the frame's coordinates) is what was left after the transparent border was cut off; a Sprite lays
+        /// out at <see cref="OriginalWidth"/> x <see cref="OriginalHeight"/> and draws the packed pixels at
+        /// <see cref="TrimX"/>, <see cref="TrimY"/> inside it.
+        /// </summary>
+        public int? OriginalWidth;
+        public bool ShouldSerializeOriginalWidth()
+        {
+            return OriginalWidth.HasValue;
+        }
+
+        /// <summary>The untrimmed frame's height in texels, or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? OriginalHeight;
+        public bool ShouldSerializeOriginalHeight()
+        {
+            return OriginalHeight.HasValue;
+        }
+
+        /// <summary>Texels from the original frame's left edge to the packed pixels' left edge, or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? TrimX;
+        public bool ShouldSerializeTrimX()
+        {
+            return TrimX.HasValue;
+        }
+
+        /// <summary>Texels from the original frame's top edge to the packed pixels' top edge (Y down), or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? TrimY;
+        public bool ShouldSerializeTrimY()
+        {
+            return TrimY.HasValue;
+        }
+
         // Keyframe interpolation (FlatRedBall2 #1478). Every frame is a keyframe; a keyframe's curve
         // runs to the next keyframe of the same group (Offset: RelativeX/Y, Color: Red/Green/Blue/Alpha).
         // The curve names are stored as the raw strings read from the file, never as the library enums

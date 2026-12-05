@@ -260,6 +260,11 @@ namespace Gum.Content.AnimationChain
                 FlipDiagonal = BoolProperty(frameObj, "flipDiagonal"),
                 RelativeX = FloatProperty(frameObj, "relativeX"),
                 RelativeY = FloatProperty(frameObj, "relativeY"),
+                // Trimmed-atlas data (FlatRedBall2 #2266); a partial set is ignored where it is used.
+                OriginalWidth = IntProperty(frameObj, "originalWidth"),
+                OriginalHeight = IntProperty(frameObj, "originalHeight"),
+                TrimX = IntProperty(frameObj, "trimX"),
+                TrimY = IntProperty(frameObj, "trimY"),
                 Alpha = IntProperty(frameObj, "alpha"),
                 Red = IntProperty(frameObj, "red"),
                 Green = IntProperty(frameObj, "green"),

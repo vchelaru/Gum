@@ -168,6 +168,30 @@ namespace Gum.Graphics.Animation
         public float RelativeY;
 
         /// <summary>
+        /// Trimmed-atlas data: the untrimmed frame's width in texels, or null when the frame is not trimmed.
+        /// Set all four of <see cref="OriginalWidth"/>, <see cref="OriginalHeight"/>, <see cref="TrimX"/> and
+        /// <see cref="TrimY"/> or none; a partial set is ignored. A Sprite showing a trimmed frame lays out at
+        /// the original size and draws the packed pixels (the frame's coordinates) at the trim offset inside it,
+        /// scaled with the Sprite. NineSlice ignores the trim.
+        /// </summary>
+        public int? OriginalWidth;
+
+        /// <summary>The untrimmed frame's height in texels, or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? OriginalHeight;
+
+        /// <summary>Texels from the original frame's left edge to the packed pixels' left edge, or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? TrimX;
+
+        /// <summary>Texels from the original frame's top edge to the packed pixels' top edge (Y down), or null. See <see cref="OriginalWidth"/>.</summary>
+        public int? TrimY;
+
+        /// <summary>
+        /// The frame's trim, when all four trim fields are set and the original size is positive.
+        /// </summary>
+        internal bool TryGetTrim(out global::RenderingLibrary.Graphics.FrameTrim trim) =>
+            global::RenderingLibrary.Graphics.FrameTrim.TryCreate(OriginalWidth, OriginalHeight, TrimX, TrimY, out trim);
+
+        /// <summary>
         /// When true the frame is not an offset keyframe: its own <see cref="RelativeX"/>/
         /// <see cref="RelativeY"/> and offset curve are ignored. See <see cref="KeyframeEvaluator"/>.
         /// </summary>
@@ -458,6 +482,10 @@ namespace Gum.Graphics.Animation
             frame.Blue = animationFrameSave.Blue;
             frame.ColorOperation = animationFrameSave.ColorOperation;
             frame.RenderColorOperation = animationFrameSave.RenderColorOperation;
+            frame.OriginalWidth = animationFrameSave.OriginalWidth;
+            frame.OriginalHeight = animationFrameSave.OriginalHeight;
+            frame.TrimX = animationFrameSave.TrimX;
+            frame.TrimY = animationFrameSave.TrimY;
 
             if (coordinateType == TextureCoordinateType.UV)
             {

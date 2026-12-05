@@ -10,7 +10,7 @@ using System;
 
 namespace SkiaGum.Renderables;
 
-public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IDrawnFlip, Gum.Forms.IRadialImageFillRenderer
+public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAnimatable, IAnimationChainRenderable, IRenderTargetTextureReferencer, IDrawnFlip, Gum.Forms.IRadialImageFillRenderer, global::RenderingLibrary.Graphics.ITrimmedFrameSource
 {
     /// <summary>
     /// The bitmap this sprite draws. Setting it builds a new <see cref="Image"/> that the sprite owns
@@ -428,6 +428,20 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
 
     public override void DrawBound(SKRect boundingRect, SKCanvas canvas, float absoluteRotation)
     {
+        // A trimmed frame draws its packed pixels in the part of the box they came from. The canvas is
+        // already rotated with the sprite, so the sub-rectangle needs no rotation, and the flips and the
+        // diagonal transpose below then apply within it.
+        if (TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim))
+        {
+            Rectangle source = SourceRectangle!.Value;
+            // Skia encodes an animation frame's flip as swapped source edges (a negative size).
+            bool isFlippedHorizontal = global::RenderingLibrary.IPositionedSizedObjectExtensionMethods.GetAbsoluteFlipHorizontal(this) != (source.Width < 0);
+            bool isFlippedVertical = FlipVertical != (source.Height < 0);
+            var drawn = trim.GetDrawRectangle(Math.Abs(source.Width), Math.Abs(source.Height),
+                boundingRect.Width, boundingRect.Height, isFlippedHorizontal, isFlippedVertical, FlipDiagonal);
+            boundingRect = SKRect.Create(boundingRect.Left + drawn.X, boundingRect.Top + drawn.Y, drawn.Width, drawn.Height);
+        }
+
         // The canvas is already rotated with the sprite when it has a rotation, so the offset is
         // applied in the sprite's own axes with no rotation here. Translating the canvas, rather
         // than moving boundingRect, keeps the cached paint valid while an offset glides.
@@ -455,6 +469,21 @@ public class Sprite : RenderableShapeBase, IAspectRatio, ITextureCoordinate, IAn
             DrawBoundAtOrigin(boundingRect, canvas, absoluteRotation);
         }
     }
+
+    // The trim applies to a frame's own source rectangle drawn once into the box; a tiled (Wrap) or
+    // render-target sprite draws untrimmed and lays out from its source rectangle as before.
+    private bool TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim)
+    {
+        if (Wrap || RenderTargetTextureSource != null || SourceRectangle == null)
+        {
+            trim = default;
+            return false;
+        }
+        return AnimationLogic.TryGetCurrentFrameTrim(out trim);
+    }
+
+    bool global::RenderingLibrary.Graphics.ITrimmedFrameSource.TryGetFrameTrim(out global::RenderingLibrary.Graphics.FrameTrim trim) =>
+        TryGetFrameTrim(out trim);
 
     /// <summary>
     /// A matrix mapping <paramref name="boundingRect"/> onto itself with its x and y axes swapped, so
