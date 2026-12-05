@@ -52,6 +52,11 @@ internal readonly struct FrameTrim
     /// </summary>
     /// <param name="packedWidth">The packed region's width in texels (the frame's source rectangle).</param>
     /// <param name="packedHeight">The packed region's height in texels.</param>
+    /// <param name="boxWidth">The sprite's width, laid out from the original size.</param>
+    /// <param name="boxHeight">The sprite's height, laid out from the original size.</param>
+    /// <param name="flipHorizontal">Whether the texture is drawn mirrored horizontally.</param>
+    /// <param name="flipVertical">Whether the texture is drawn mirrored vertically.</param>
+    /// <param name="flipDiagonal">Whether the texture is drawn transposed, after the other flips.</param>
     public (float X, float Y, float Width, float Height) GetDrawRectangle(float packedWidth, float packedHeight,
         float boxWidth, float boxHeight, bool flipHorizontal, bool flipVertical, bool flipDiagonal)
     {
