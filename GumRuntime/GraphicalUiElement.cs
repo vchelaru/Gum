@@ -199,6 +199,21 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     // Elements checked for a deferred font load. Tests read it to prove a recursive resume checks each element once (#7732).
     internal static int FontCheckCount;
 
+    // Work counters for tests and the layout benchmarks. Each counts a unit of work that UpdateLayoutCallCount
+    // does not see.
+    // Children placed again instead of laid out, because their earlier layout in the session changed nothing.
+    internal static int PlaceOnlyVisitCount;
+    // Siblings visited while a stack finds a row or column's size again after a child came in under it.
+    internal static int RowColumnSiblingScanCount;
+    // Siblings visited while a Ratio size works out the space and the ratios its siblings take.
+    internal static int RatioSiblingVisitCount;
+    // Elements RunWithAllLayoutSuspended recorded as having deferred work.
+    internal static int DeferredLayoutRecordedCount;
+    // Times RunWithAllLayoutSuspended ran the work it deferred.
+    internal static int DeferredLayoutFlushCount;
+    // Times a resume reached the point where LayoutResumed is raised, subscribed or not.
+    internal static int LayoutResumedRaiseCount;
+
     // This used to be true until Jan 26, 2024, but it's
     // confusing for new users. Let's keep this off and document
     // how to use it (eventually).

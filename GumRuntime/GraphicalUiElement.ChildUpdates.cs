@@ -613,6 +613,7 @@ public partial class GraphicalUiElement
             PositionChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        PlaceOnlyVisitCount++;
         return true;
     }
 

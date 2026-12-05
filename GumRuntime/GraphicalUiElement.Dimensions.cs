@@ -631,6 +631,7 @@ public partial class GraphicalUiElement
             {
                 for (int i = 0; i < ratioSiblings.Count; i++)
                 {
+                    RatioSiblingVisitCount++;
                     var child = ratioSiblings[i];
                     if (child != this && IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
                     {
@@ -683,6 +684,7 @@ public partial class GraphicalUiElement
             {
                 for (int i = 0; i < ratioSiblings.Count; i++)
                 {
+                    RatioSiblingVisitCount++;
                     var child = ratioSiblings[i];
                     if (IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.WidthUnits == DimensionUnitType.Ratio && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
                     {
@@ -730,6 +732,7 @@ public partial class GraphicalUiElement
             {
                 for (int i = 0; i < ratioSiblings.Count; i++)
                 {
+                    RatioSiblingVisitCount++;
                     var child = ratioSiblings[i];
                     if (child != this && IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
                     {
@@ -781,6 +784,7 @@ public partial class GraphicalUiElement
             {
                 for (int i = 0; i < ratioSiblings.Count; i++)
                 {
+                    RatioSiblingVisitCount++;
                     var child = ratioSiblings[i];
                     if (IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.HeightUnits == DimensionUnitType.Ratio && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
                     {

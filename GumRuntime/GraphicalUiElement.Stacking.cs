@@ -88,6 +88,7 @@ public partial class GraphicalUiElement
                 var siblings = parentGue.Children;
                 for (int i = 0; i < siblings.Count; i++)
                 {
+                    RowColumnSiblingScanCount++;
                     GraphicalUiElement child = siblings[i];
                     if (child.IsPlacedByParentLayout)
                     {

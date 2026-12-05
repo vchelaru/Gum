@@ -25,6 +25,13 @@ public enum DimensionSnapping
     DimensionSnapping
 }
 
+/// <summary>
+/// One texture draw as <see cref="SpriteRenderer"/> would hand it to the SpriteBatch. A draw given a
+/// destination rectangle has <see cref="DestinationRectangle"/> set and no position or scale.
+/// </summary>
+internal readonly record struct SpriteDrawCommand(Texture2D Texture, Vector2 Position, Rectangle? DestinationRectangle,
+    Rectangle? SourceRectangle, Color Color, float Rotation, Vector2 Origin, Vector2 Scale, SpriteEffects Effects, float Depth);
+
 public class SpriteRenderer
 {
     #region Fields
@@ -753,6 +760,12 @@ public class SpriteRenderer
 
     internal void Draw(Texture2D texture2D, Rectangle destinationRectangle, Rectangle sourceRectangle, Color color, object objectRequestingChange)
     {
+        if (DrawCommandObserver != null)
+        {
+            DrawCommandObserver(new SpriteDrawCommand(texture2D, default, destinationRectangle, sourceRectangle, color,
+                0, default, default, SpriteEffects.None, 0));
+            return;
+        }
         mSpriteBatch.Draw(texture2D, destinationRectangle, sourceRectangle, color, objectRequestingChange);
     }
 
@@ -763,6 +776,12 @@ public class SpriteRenderer
 
     internal void Draw(Texture2D textureToUse, Rectangle destinationRectangle, Rectangle? sourceRectangle, Color color, float rotation, Vector2 origin, SpriteEffects effects, int layerDepth, object objectRequestingChange)
     {
+        if (DrawCommandObserver != null)
+        {
+            DrawCommandObserver(new SpriteDrawCommand(textureToUse, default, destinationRectangle, sourceRectangle, color,
+                rotation, origin, default, effects, layerDepth));
+            return;
+        }
         mSpriteBatch.Draw(textureToUse, destinationRectangle, sourceRectangle, color, rotation, origin, effects, layerDepth, objectRequestingChange);
     }
 
@@ -926,10 +945,12 @@ public class SpriteRenderer
             position.Y = y;
         }
 
-        if (DrawObserver != null)
+        if (DrawCommandObserver != null || DrawObserver != null)
         {
+            DrawCommandObserver?.Invoke(new SpriteDrawCommand(textureToUse, position, null, sourceRectangle, color,
+                rotation, origin, scale, effects, depth));
             DrawColorObserver?.Invoke(color);
-            DrawObserver(position, scale, sourceRectangle);
+            DrawObserver?.Invoke(position, scale, sourceRectangle);
             return;
         }
 
@@ -951,6 +972,12 @@ public class SpriteRenderer
 
     /// <summary>Tests set this alongside <see cref="DrawObserver"/> to receive each observed draw's color.</summary>
     internal Action<Color>? DrawColorObserver { get; set; }
+
+    /// <summary>
+    /// Tests set this to receive every texture draw, in submission order and with every argument the SpriteBatch
+    /// would get, instead of sending it to the SpriteBatch, which needs a GraphicsDevice.
+    /// </summary>
+    internal Action<SpriteDrawCommand>? DrawCommandObserver { get; set; }
 
 
     internal void ClearPerformanceRecordingVariables()

@@ -99,10 +99,12 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         public bool Visible = true;
         public bool Ignored;
         public bool SnapsToWholePixels;
+        public float Rotation;
         public List<Node> Children = new();
         public GraphicalUiElement Runtime = null!;
         public int SizeEvents;
         public int PositionEvents;
+        public int Id = -1;
     }
 
     private static readonly DimensionUnitType[] WidthChoices =
@@ -287,6 +289,10 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         runtime.YOrigin = node.YOrigin;
         runtime.Visible = node.Visible;
         runtime.IgnoredByParentSize = node.Ignored;
+        if (node.Rotation != 0)
+        {
+            runtime.Rotation = node.Rotation;
+        }
         if (!node.IsText)
         {
             runtime.ChildrenLayout = node.Layout;
@@ -324,8 +330,20 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         {
             node.Runtime = new ContainerRuntime();
         }
-        node.Runtime.SizeChanged += (_, _) => node.SizeEvents++;
-        node.Runtime.PositionChanged += (_, _) => node.PositionEvents++;
+        if (node.Id < 0)
+        {
+            node.Id = s_nextNodeId++;
+        }
+        node.Runtime.SizeChanged += (_, _) =>
+        {
+            node.SizeEvents++;
+            s_eventLog?.Append(node.Id).Append("S ");
+        };
+        node.Runtime.PositionChanged += (_, _) =>
+        {
+            node.PositionEvents++;
+            s_eventLog?.Append(node.Id).Append("P ");
+        };
         Apply(node);
     }
 
@@ -624,7 +642,9 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
             UseFixedSize = source.UseFixedSize,
             Visible = source.Visible,
             Ignored = source.Ignored,
-            SnapsToWholePixels = source.SnapsToWholePixels
+            SnapsToWholePixels = source.SnapsToWholePixels,
+            Rotation = source.Rotation,
+            Id = source.Id
         };
         foreach (Node child in source.Children)
         {

@@ -2529,6 +2529,16 @@ public partial class CustomSetPropertyOnRenderable
     // default font is a .fnt bitmap font, not the far more common SpriteFont/"hudFont" default).
     private static readonly HashSet<string> _knownUnresolvableFontKeys = new();
 
+    // Disk probes GetOrCreateBakedFont makes for a font file. Tests and benchmarks read it to see what a font
+    // request costs in file checks.
+    internal static int FontFileExistsProbeCount;
+
+    private static bool FontFileExists(string fullFileName)
+    {
+        FontFileExistsProbeCount++;
+        return ToolsUtilities.FileManager.FileExists(fullFileName);
+    }
+
     // True while every tier has failed for this signature and its file is still missing. The font may have been
     // generated since (the tool saves the project before it writes the .fnt, and hot reload copies it in later), so
     // a file that exists now gets a fresh attempt.
@@ -2539,7 +2549,7 @@ public partial class CustomSetPropertyOnRenderable
             return false;
         }
 
-        if (!ToolsUtilities.FileManager.FileExists(fullFileName))
+        if (!FontFileExists(fullFileName))
         {
             return true;
         }
@@ -2600,7 +2610,7 @@ public partial class CustomSetPropertyOnRenderable
         // KNI may run in a browser without File.Exists, so the embedded font keeps precedence there.
         bool projectHasFontFile = false;
 #else
-        bool projectHasFontFile = ToolsUtilities.FileManager.FileExists(fullFileName);
+        bool projectHasFontFile = FontFileExists(fullFileName);
 #endif
 
         if (fontName != null && font == null && !projectHasFontFile)
@@ -2678,7 +2688,7 @@ public partial class CustomSetPropertyOnRenderable
 #else
             // so normally we would just let the content loader check if the file exists but since we're not going to
             // use the content loader for BitmapFont, we're going to protect this with a file.exists.
-            if (ToolsUtilities.FileManager.FileExists(fullFileName))
+            if (FontFileExists(fullFileName))
             {
                 // kill the old font:
                 if(font?.Texture?.IsDisposed == true)

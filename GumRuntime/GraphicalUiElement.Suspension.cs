@@ -168,6 +168,7 @@ public partial class GraphicalUiElement
 
             if (!IsAllLayoutSuspended)
             {
+                LayoutResumedRaiseCount++;
                 LayoutResumed?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -186,6 +187,7 @@ public partial class GraphicalUiElement
         if (s_globallyDeferred != null && IsAllLayoutSuspended && !isListedAsGloballyDeferred)
         {
             isListedAsGloballyDeferred = true;
+            DeferredLayoutRecordedCount++;
             s_globallyDeferred.Add(this);
         }
     }
@@ -212,6 +214,7 @@ public partial class GraphicalUiElement
         s_globallyDeferred = null;
         IsAllLayoutSuspended = false;
 
+        DeferredLayoutFlushCount++;
         flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
         if (deferred != null)
         {
@@ -382,6 +385,7 @@ public partial class GraphicalUiElement
 
         ResumeChildrenIfDirty(skipSuspendedChildren);
 
+        LayoutResumedRaiseCount++;
         LayoutResumed?.Invoke(this, EventArgs.Empty);
 
         return didCallUpdateLayout;
