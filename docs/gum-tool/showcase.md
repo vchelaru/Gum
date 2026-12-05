@@ -1,5 +1,11 @@
 # Showcase
 
+**Heroes from the Past: Joan of Arc**
+
+|                                                                                                          |                                                                                                          |
+| :------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------: |
+| <img src="../.gitbook/assets/JoanOfArc1.png" alt="Heroes from the Past: Joan of Arc" data-size="original"> | <img src="../.gitbook/assets/JoanOfArc2.png" alt="Heroes from the Past: Joan of Arc" data-size="original"> |
+
 **[King's Valley II Level Editor](https://wagenheimer.com/blog/kings-valley-ii-level-editor)**
 
 |                                                                                                                  |                                                                                                                  |
