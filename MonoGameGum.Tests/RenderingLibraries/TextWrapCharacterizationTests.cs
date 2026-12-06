@@ -225,6 +225,23 @@ public class TextWrapCharacterizationTests : IDisposable
         text.WrappedText.ShouldBe(expected);
     }
 
+    // A mandatory break (LB 3a) starts a new line even when the whole text fits on one, as '\n' does, and adds no width.
+    [Theory]
+    [InlineData(0x0A)]
+    [InlineData(0x0D)]
+    [InlineData(0x0C)]
+    [InlineData(0x2028)]
+    [InlineData(0x2029)]
+    public void UpdateWrappedText_ShortTextWithAMandatoryBreak_StartsANewLine(int hardBreak)
+    {
+        string breakText = ((char)hardBreak).ToString();
+
+        Text text = BuildText("abc" + breakText + "def", width: 1000, isMidWordLineBreakEnabled: true);
+
+        text.WrappedText.ShouldBe(new[] { "abc" + breakText, "def" });
+        text.WrappedTextWidth.ShouldBe(BuildText("abc\ndef", width: 1000, isMidWordLineBreakEnabled: true).WrappedTextWidth);
+    }
+
     [Fact]
     public void UpdateWrappedText_NonBreakingHyphen_DoesNotBreak()
     {

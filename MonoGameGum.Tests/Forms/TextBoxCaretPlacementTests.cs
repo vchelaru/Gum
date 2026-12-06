@@ -461,6 +461,27 @@ public class TextBoxCaretPlacementTests : BaseTestClass
         selection.AbsoluteHeight.ShouldBe(36, tolerance: 0.01f);
     }
 
+    // Every mandatory break (CR, FF, LS, PS) ends its line without width, as '\n' does.
+    [Theory]
+    [InlineData(0x0D)]
+    [InlineData(0x0C)]
+    [InlineData(0x2028)]
+    [InlineData(0x2029)]
+    public void SelectionWidth_LineEndingInAMandatoryBreak_MatchesALineEndingInNewline(int hardBreak)
+    {
+        TextBox expected = CreateTextBox(VerticalAlignment.Top, multiLine: true);
+        expected.Text = "abc\ndef";
+        expected.SelectionStart = 0;
+        expected.SelectionLength = 7;
+        TextBox sut = CreateTextBox(VerticalAlignment.Top, multiLine: true);
+        sut.Text = "abc" + (char)hardBreak + "def";
+        sut.SelectionStart = 0;
+        sut.SelectionLength = 7;
+
+        GetCoreText(sut).WrappedText.Count.ShouldBe(2);
+        GetVisibleSelections(sut)[0].AbsoluteWidth.ShouldBe(GetVisibleSelections(expected)[0].AbsoluteWidth, tolerance: 0.01f);
+    }
+
     // Moves an instance into a container, offset from the text's parent, inside the visual.
     static ContainerRuntime MoveToOtherParent(TextBoxBaseVisual visual, GraphicalUiElement instance,
         float parentWidth = 100)

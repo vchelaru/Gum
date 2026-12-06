@@ -116,14 +116,14 @@ public static class IWrappedTextExtensions
 
     /// <summary>
     /// The number of letter-spacing gaps in <paramref name="text"/>: one between each pair of adjacent letters,
-    /// none after the last one (#8587). Newlines are not letters.
+    /// none after the last one (#8587). Mandatory line breaks are not letters.
     /// </summary>
     public static int GetLetterSpacingGapCount(ReadOnlySpan<char> text)
     {
         int letters = 0;
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] != '\n')
+            if (!MandatoryLineBreak.IsBreak(text[i]))
             {
                 letters++;
             }
@@ -294,7 +294,7 @@ public static class IWrappedTextExtensions
 
         wrappingWidth = System.Math.Max(0, wrappingWidth);
 
-        // FAST PATH (issue #1934): a string with no explicit newline that already fits within the wrap
+        // FAST PATH (issue #1934): a string with no mandatory line break that already fits within the wrap
         // width wraps to exactly one line equal to itself, so short-circuit the word-by-word algorithm
         // below and add it directly with zero managed allocation. The general algorithm reproduces
         // stringToUse verbatim in this case — interior/leading/trailing spaces included (see #2617) — so
@@ -305,7 +305,7 @@ public static class IWrappedTextExtensions
         // inline runs (it sums glyph advances); inline-BBCode text still measures correctly, just not for
         // free. Ellipsis/truncation only engages on a word that overflows, so it never applies when the
         // whole string fits — safe to skip.
-        if (!ToolsUtilities.StringFunctions.ContainsNoAlloc(stringToUse, '\n')
+        if (!MandatoryLineBreak.Contains(stringToUse)
             && textInstance.MeasureString(stringToUse, 0) <= wrappingWidth)
         {
             lines.Add(stringToUse);
@@ -571,7 +571,7 @@ public static class IWrappedTextExtensions
     static int AddLineWithEllipsis(IWrappedText textInstance, List<string> lines, string source, int start, int length,
         int absoluteStartIndex, int wrappingWidth, float ellipsisWidth)
     {
-        while (length > 0 && (source[start + length - 1] == '\n' || source[start + length - 1] == ' '))
+        while (length > 0 && (MandatoryLineBreak.IsBreak(source[start + length - 1]) || source[start + length - 1] == ' '))
         {
             length--;
         }

@@ -27,6 +27,32 @@ internal readonly struct LineBreakOpportunity
 }
 
 /// <summary>
+/// The characters that force a new line (UAX #14 classes BK, CR and LF in Unicode 3.0): LF, CR, FF, LS and PS.
+/// A line ending in one keeps it, but it has no width.
+/// </summary>
+public static class MandatoryLineBreak
+{
+    private const char LineSeparator = (char)0x2028;
+    private const char ParagraphSeparator = (char)0x2029;
+
+    public static bool IsBreak(char character) =>
+        character == '\n' || character == '\r' || character == '\f' || character == LineSeparator || character == ParagraphSeparator;
+
+    /// <summary>Whether <paramref name="text"/> holds any mandatory break. Allocates nothing.</summary>
+    public static bool Contains(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (IsBreak(text[i]))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+/// <summary>
 /// Finds where a line may break following UAX #14 as published with Unicode 3.0 (tr14-6): its classes and pair
 /// table (<see cref="UnicodeLineBreakData"/>), with spaces and hard breaks handled in the loop as its sample code
 /// does. A run of spaces is one break, after the run. SA resolves to AL (LB 1), so there is no dictionary.

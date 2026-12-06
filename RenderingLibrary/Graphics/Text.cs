@@ -2536,12 +2536,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         return lineWidthAtScale;
     }
 
-    // Whether text has a letter LetterSpacing counts; a newline is not one.
+    // Whether text has a letter LetterSpacing counts; a mandatory line break is not one.
     private static bool ContainsLetter(string text)
     {
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] != '\n')
+            if (!MandatoryLineBreak.IsBreak(text[i]))
             {
                 return true;
             }

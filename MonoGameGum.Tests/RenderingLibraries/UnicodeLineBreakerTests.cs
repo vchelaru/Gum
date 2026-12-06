@@ -32,6 +32,18 @@ public class UnicodeLineBreakerTests
         breaker.NextBreak(out _).ShouldBeFalse();
     }
 
+    // Wrapping, measuring and the TextBox treat these characters as line ends, so they must be the data's hard breaks.
+    [Fact]
+    public void MandatoryLineBreak_IsBreak_MatchesTheHardBreakClasses()
+    {
+        for (int c = 0; c <= char.MaxValue; c++)
+        {
+            LineBreakClass lineBreakClass = UnicodeLineBreakData.GetClass((char)c);
+            bool isHardBreak = lineBreakClass == LineBreakClass.BK || lineBreakClass == LineBreakClass.CR || lineBreakClass == LineBreakClass.LF;
+            MandatoryLineBreak.IsBreak((char)c).ShouldBe(isHardBreak, $"U+{c:X4}");
+        }
+    }
+
     // Conformance to UAX #14 for Unicode 3.0 (tr14-6), which shipped no LineBreakTest.txt: one case per rule of
     // its pair table. '÷' marks a break opportunity and '¶' a mandatory one; neither is part of the text, and the
     // break at the end of the text is not marked.
