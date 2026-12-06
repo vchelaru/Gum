@@ -73,6 +73,104 @@ internal static class LiveReferenceNames
         return true;
     }
 
+    internal const string ParentName = "Parent";
+
+    /// <summary>
+    /// Resolves a bare <c>Parent.Member</c>: <paramref name="liveRoot"/>'s own parent, which is the element that lays it
+    /// out (<see cref="GraphicalUiElement.EffectiveParentGue"/>). With no parent, or no live element, the parent is the
+    /// canvas, as layout treats it: its size is the canvas size, its position 0 and its name empty. False for any other
+    /// path, and for a member the parent does not have.
+    /// </summary>
+    internal static bool TryResolveParentValue(GraphicalUiElement? liveRoot, string path, out object? value)
+    {
+        value = null;
+        if (path.Length <= ParentName.Length + 1 || path[ParentName.Length] != '.'
+            || string.CompareOrdinal(path, 0, ParentName, 0, ParentName.Length) != 0
+            || path.IndexOf('.', ParentName.Length + 1) >= 0)
+        {
+            return false;
+        }
+
+        string member = path.Substring(ParentName.Length + 1);
+        GraphicalUiElement? parent = liveRoot?.EffectiveParentGue;
+        if (member == "Name")
+        {
+            value = parent?.Name ?? string.Empty;
+            return true;
+        }
+        if (parent == null)
+        {
+            return TryGetCanvasMember(member, out value);
+        }
+        if (TryGetAbsoluteSelector(member, 0, out var selector))
+        {
+            value = selector(parent);
+            return true;
+        }
+#if FRB
+        // The FlatRedBall build does not compile the property reader.
+        return false;
+#else
+        return parent.TryGetPropertyExact(member, out value) && value != null;
+#endif
+    }
+
+    // The canvas read as a parent: the size layout gives a parentless element, at the origin.
+    private static bool TryGetCanvasMember(string member, out object? value)
+    {
+        switch (member)
+        {
+            case "Width":
+            case "AbsoluteWidth":
+            case "AbsoluteRight":
+                value = GraphicalUiElement.CanvasWidth;
+                return true;
+            case "Height":
+            case "AbsoluteHeight":
+            case "AbsoluteBottom":
+                value = GraphicalUiElement.CanvasHeight;
+                return true;
+            case "X":
+            case "Y":
+            case "AbsoluteX":
+            case "AbsoluteY":
+            case "AbsoluteLeft":
+            case "AbsoluteTop":
+                value = 0f;
+                return true;
+            default:
+                value = null;
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Resolves <c>Instance.Name</c> to the instance's name when the path before <c>.Name</c> names an instance of the
+    /// element that owns <paramref name="state"/> (or a part inside one, such as <c>Slot.InnerPanel</c>).
+    /// </summary>
+    internal static bool TryResolveInstanceName(StateSave state, string path, out object? value)
+    {
+        value = null;
+        const string suffix = ".Name";
+        if (!path.EndsWith(suffix, StringComparison.Ordinal) || state.ParentContainer is not { } element)
+        {
+            return false;
+        }
+
+        string instancePath = path.Substring(0, path.Length - suffix.Length);
+        int firstDot = instancePath.IndexOf('.');
+        string first = firstDot < 0 ? instancePath : instancePath.Substring(0, firstDot);
+        foreach (string name in ElementSaveExtensions.GetReferencableInstanceNames(element))
+        {
+            if (name == first)
+            {
+                value = instancePath.Substring(instancePath.LastIndexOf('.') + 1);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>
     /// Resolves <c>GraphicalUiElement.CanvasWidth</c> and <c>GraphicalUiElement.CanvasHeight</c>, the canvas size
     /// game code reads by the same names. It needs no displayed element.

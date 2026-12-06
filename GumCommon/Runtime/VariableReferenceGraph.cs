@@ -422,6 +422,13 @@ public sealed class VariableReferenceGraph
                         List<string> reads = new List<string>();
                         List<string> elementReads = new List<string>();
                         bool readsLiveLayout = ScanReads(right, reads, elementReads);
+                        if (ElementSaveExtensions.ReadsParent(right))
+                        {
+                            // A parent changes with no variable set (AddChild, Parent = ...), and its layout follows,
+                            // so the row re-runs after each layout of its owner like an Absolute* row.
+                            readsLiveLayout = true;
+                            AddParentReads(right, states[stateIndex], reads);
+                        }
 
                         // Assigning these through a state renames the element itself, which a live
                         // re-evaluation must never do.
@@ -1357,6 +1364,32 @@ public sealed class VariableReferenceGraph
     /// This is a scan rather than a parse so it works without the optional Roslyn package. It may list
     /// a path that is not a variable, which only costs an unneeded re-evaluation, and never misses one.
     /// </remarks>
+    // Instance.Parent.X also reads Instance.Parent (a new parent) and, through the saved parent, Holder.X, so a set of
+    // either re-runs the row and the row runs after the one writing Holder.X.
+    private static void AddParentReads(string right, StateSave state, List<string> reads)
+    {
+        string resolved = ElementSaveExtensions.ResolveParentPaths(right, state, null, out _);
+        if (!ReferenceEquals(resolved, right))
+        {
+            ScanReads(resolved, reads, null);
+        }
+        for (int i = reads.Count - 1; i >= 0; i--)
+        {
+            string read = reads[i];
+            int firstDot = read.IndexOf('.');
+            const string parentSegment = ".Parent";
+            if (firstDot > 0 && string.CompareOrdinal(read, firstDot, parentSegment, 0, parentSegment.Length) == 0
+                && read.Length > firstDot + parentSegment.Length && read[firstDot + parentSegment.Length] == '.')
+            {
+                string parentRead = read.Substring(0, firstDot + parentSegment.Length);
+                if (!reads.Contains(parentRead))
+                {
+                    reads.Add(parentRead);
+                }
+            }
+        }
+    }
+
     internal static bool ScanReads(string expression, List<string> reads) => ScanReads(expression, reads, null);
 
     /// <summary>

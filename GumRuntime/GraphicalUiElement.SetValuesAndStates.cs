@@ -810,8 +810,9 @@ public partial class GraphicalUiElement
             {
                 readName = constantRead;
             }
-            // An element path (Components/Styles.Width) reads another element's state.
-            if (readName.IndexOf('/') >= 0)
+            // An element path (Components/Styles.Width) reads another element's state, and a Parent path reads whatever
+            // the parent is now, which the general path resolves on each evaluation.
+            if (readName.IndexOf('/') >= 0 || ElementSaveExtensions.ReadsParent(readName))
             {
                 row.PlainIneligible = true;
                 return false;

@@ -312,6 +312,13 @@ public class EvaluatedSyntax
                 return FromSyntaxAndValue(syntaxNode, absoluteValue);
             }
 
+            // Parent.X reads the element's own parent (the canvas when it has none); Instance.Name is the instance's name.
+            if (!isCrossElement && (GumRuntime.LiveReferenceNames.TryResolveParentValue(liveRoot, rightSideToEvaluate, out var parentValue)
+                || GumRuntime.LiveReferenceNames.TryResolveInstanceName(stateForUnqualifiedRightSide, rightSideToEvaluate, out parentValue)))
+            {
+                return FromSyntaxAndValue(syntaxNode, parentValue);
+            }
+
             if (stateForRfv == null)
             {
                 return null;
