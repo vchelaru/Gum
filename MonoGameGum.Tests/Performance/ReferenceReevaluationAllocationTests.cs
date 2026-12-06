@@ -212,7 +212,7 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
         ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
-        ComponentSave element = NewPair("Lay", "X = Source.AbsoluteX + 1");
+        ComponentSave element = NewPair("Lay", "X = Source.AbsoluteX * 2 + 1");
         GraphicalUiElement gue = element.ToGraphicalUiElement();
         GraphicalUiElement source = gue.GetGraphicalUiElementByName("Source")!;
         bool toggle = false;
@@ -238,9 +238,9 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
         ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
-        ComponentSave element = NewPair("Expr", "Height = Source.Height * 2");
+        ComponentSave element = NewPair("Expr", "Height = Source.Height * 2 + 1");
         VariableListSave<string> ownRows = new VariableListSave<string> { Type = "string", Name = "VariableReferences" };
-        ownRows.Value.Add("Y = Width * 2");
+        ownRows.Value.Add("Y = Width * 2 + 1");
         element.DefaultState!.VariableLists.Add(ownRows);
         GraphicalUiElement gue = element.ToGraphicalUiElement();
         GraphicalUiElement source = gue.GetGraphicalUiElementByName("Source")!;

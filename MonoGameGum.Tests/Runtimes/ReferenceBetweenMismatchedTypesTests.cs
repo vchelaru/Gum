@@ -756,7 +756,7 @@ public class ReferenceBetweenMismatchedTypesTests : BaseTestClass
     // does not have.
     [Theory]
     [InlineData("Width = 10 / 2")]
-    [InlineData("Width = Source.FontSize * 2")]
+    [InlineData("Width = Source.FontSize * 2 + 1")]
     public void Create_ExpressionWithoutGumExpressions_KeepsTheOldValueAndReportsOnce(string row)
     {
         GraphicalUiElement target = null!;

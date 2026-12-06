@@ -714,6 +714,15 @@ public partial class GraphicalUiElement
                     }
                     value = flag ? BoxedFalse : BoxedTrue;
                 }
+                if (row.HasPlainConstant && value != null)
+                {
+                    // A division by zero leaves the row to the general path, which reports it.
+                    value = ElementSaveExtensions.ApplyPlainConstant(value, row.PlainConstant, out _);
+                    if (value == null)
+                    {
+                        return false;
+                    }
+                }
                 // A NaN or infinity the target refuses is reported and that row keeps its value, as on the general path.
                 // The type check compares with the value the property holds now, so a base element changed in place,
                 // or a custom variable the object cannot be asked for, goes to the general path. So does a value whose
@@ -792,14 +801,28 @@ public partial class GraphicalUiElement
                 }
                 index++;
             }
+            string readName = right.Substring(index);
+            ElementSaveExtensions.PlainArithmetic arithmetic = default;
+            string constantRead = readName;
+            bool hasConstant = negations == 0 && ElementSaveExtensions.TryParsePlainConstant(readName, out constantRead,
+                out arithmetic);
+            if (hasConstant)
+            {
+                readName = constantRead;
+            }
             // An element path (Components/Styles.Width) reads another element's state.
-            if (right.IndexOf('/') >= 0)
+            if (readName.IndexOf('/') >= 0)
             {
                 row.PlainIneligible = true;
                 return false;
             }
             row.PlainNegations = negations;
-            row.PlainReadName = right.Substring(index);
+            row.PlainReadName = readName;
+            if (hasConstant)
+            {
+                row.HasPlainConstant = true;
+                row.PlainConstant = arithmetic;
+            }
         }
         return true;
     }

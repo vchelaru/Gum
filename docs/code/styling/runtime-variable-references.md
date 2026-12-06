@@ -12,7 +12,7 @@ For information on setting up variable references in the Gum tool, see the [Vari
 
 ## Plain References and Expressions
 
-Without the optional [Gum.Expressions](#expression-support-optional) package, the right side of a reference must be a variable name that holds the same type as the variable on the left. Everything else needs the package.
+Without the optional [Gum.Expressions](#expression-support-optional) package, the right side of a reference must be a variable name that holds the same type as the variable on the left, optionally followed by one operator and one number. Everything else needs the package.
 
 | What you write | Without Gum.Expressions | With Gum.Expressions |
 | --- | --- | --- |
@@ -22,7 +22,8 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | `!` before a `bool` variable: `Visible = !OtherInstance.Visible` | Yes | Yes |
 | Live update within a component: `Y = Progress` | Yes | Yes |
 | A variable of another type: `Width = OtherInstance.FontSize` | No | Yes, converted |
-| Arithmetic, including `%`: `Width = OtherInstance.Width + 20` | No | Yes |
+| One operator and one number: `MaxHeight = GraphicalUiElement.CanvasHeight - 50` | Yes | Yes |
+| Other arithmetic, including `%`: `Width = OtherInstance.Width * 2 + 20` | No | Yes |
 | A number or text value: `Width = 100` | No | Yes |
 | Comparisons and logical operators: `Visible = A.Width > 100 && A.Visible` | No | Yes |
 | A conditional (ternary): `Width = OtherInstance.Visible ? 200 : 100` | No | Yes |
@@ -31,9 +32,13 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight` | Yes | Yes |
 | Position among siblings, an `int`: `AutoGridHorizontalCells = @Index` | Yes, into an `int` variable | Yes |
 | Current language, an `int`: `AutoGridHorizontalCells = global::Localization.CurrentLanguage` | Yes, into an `int` variable | Yes |
-| Arithmetic on any of these: `X = @Index * 40` | No | Yes |
+| Other arithmetic on any of these: `X = @Index * 40 + 10` | No | Yes |
 
-Without the package, a row that needs it is not applied and the variable keeps its value. A row with an operator, a function call, a number or text value, or a type mismatch is also reported once with an error that names the reference. A few type pairs apply without the package; see [Casting and Type Considerations](#casting-and-type-considerations).
+{% hint style="info" %}
+One operator and one number without Gum.Expressions is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+Without the package, a row that needs it is not applied and the variable keeps its value. A row with other arithmetic, a function call, a number or text value, or a type mismatch is also reported once with an error that names the reference. A few type pairs apply without the package; see [Casting and Type Considerations](#casting-and-type-considerations).
 
 ## Propagating Variable References
 
@@ -114,7 +119,7 @@ component.PlayAnimation("Show");
 Changing `OffsetX` while the animation plays takes effect on the next update.
 
 * A keyframe variable with a stored value and no reference behaves as it always has. A keyframe can mix both.
-* A plain reference such as `X = OffsetX` works without extra packages. Arithmetic such as `X = 100 + OffsetX` needs [Gum.Expressions](#expression-support-optional).
+* A plain reference such as `X = OffsetX`, or one with one operator and one number such as `X = OffsetX + 100`, works without extra packages. Other arithmetic such as `X = 100 + OffsetX` needs [Gum.Expressions](#expression-support-optional).
 * A reference that cannot be evaluated leaves the variable at its stored value and is reported once, like any other broken reference.
 * Only the keyframe states of the animation that is playing on the component are resolved. Animations of child instances are not.
 

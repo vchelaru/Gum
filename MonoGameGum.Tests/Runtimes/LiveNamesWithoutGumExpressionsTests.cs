@@ -134,7 +134,7 @@ public class LiveNamesWithoutGumExpressionsTests : BaseTestClass
     [Fact]
     public void ExpressionOnALiveName_KeepsTheStoredValue()
     {
-        var lay = Build("X = Source.AbsoluteX + 1", ("Target.X", 7f));
+        var lay = Build("X = Source.AbsoluteX * 2 + 1", ("Target.X", 7f));
         lay.Source.X = 40;
         lay.Root.UpdateLayout();
 

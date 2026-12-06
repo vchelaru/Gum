@@ -423,7 +423,7 @@ Width = Max(@AbsoluteHeight, 100)
 Absolute variables are read-only, so they can appear only on the right side. They also read only instances inside the same component or screen as the row. A fully qualified path such as `Components/Other.Instance.AbsoluteWidth` is not supported.
 
 {% hint style="info" %}
-At runtime, a plain read such as `Width = Holder.AbsoluteWidth` works without extra packages. Arithmetic or functions around it need the `Gum.Expressions` package. See [Plain References and Expressions](../../../code/styling/runtime-variable-references.md#plain-references-and-expressions).
+At runtime, a plain read such as `Width = Holder.AbsoluteWidth`, or one with one operator and one number such as `Width = Holder.AbsoluteWidth * 2`, works without extra packages. Other arithmetic or functions around it need the `Gum.Expressions` package. See [Plain References and Expressions](../../../code/styling/runtime-variable-references.md#plain-references-and-expressions).
 {% endhint %}
 
 ### Canvas Size
@@ -434,7 +434,7 @@ At runtime, a plain read such as `Width = Holder.AbsoluteWidth` works without ex
 MaxHeight = GraphicalUiElement.CanvasHeight - 50
 ```
 
-The canvas size is read-only, so it can appear only on the right side. Like Absolute variables, a plain read works at runtime without extra packages, and arithmetic such as `- 50` needs the `Gum.Expressions` package.
+The canvas size is read-only, so it can appear only on the right side. Like Absolute variables, a plain read or one operator and one number such as `- 50` works at runtime without extra packages, and other arithmetic needs the `Gum.Expressions` package.
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.
@@ -453,7 +453,7 @@ The `global::` prefix is required, and the name is case sensitive. Because the v
 Changing the **Language** on the **Localization** page of the Settings window updates the preview in the tool. See [Localization](../../localization.md) for adding a localization file and selecting a language.
 
 {% hint style="info" %}
-At runtime, a plain read of the current language into an `int` variable works without extra packages, and a comparison or ternary needs `Gum.Expressions`. It updates when the language changes. See [Runtime Variable References](../../../code/styling/runtime-variable-references.md).
+At runtime, a plain read of the current language into an `int` variable, or one with one operator and a whole number such as `+ 1`, works without extra packages, and a comparison or ternary needs `Gum.Expressions`. It updates when the language changes. See [Runtime Variable References](../../../code/styling/runtime-variable-references.md).
 {% endhint %}
 
 ### Color Expansion

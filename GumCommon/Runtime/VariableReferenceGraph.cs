@@ -105,6 +105,10 @@ public sealed class ReferenceRow
     internal string? PlainReadName { get; set; }
     internal int PlainNegations { get; set; }
     internal bool PlainIneligible { get; set; }
+    // One operator and number applied to the read (Height = GraphicalUiElement.CanvasHeight - 50), see
+    // ElementSaveExtensions.TryParsePlainConstant.
+    internal bool HasPlainConstant { get; set; }
+    internal ElementSaveExtensions.PlainArithmetic PlainConstant { get; set; }
 
     /// <summary>The element whose state holds the row: a base element for a row the element inherits.</summary>
     internal ElementSave? DeclaredIn { get; set; }
