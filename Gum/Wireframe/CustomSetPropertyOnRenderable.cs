@@ -3156,13 +3156,7 @@ public partial class CustomSetPropertyOnRenderable
 
         if (propertyName == "Alpha")
         {
-            int valueAsInt = (int)value;
-
-            var color =
-                ((LineRectangle)mContainedObjectAsIpso).Color;
-            color = color.WithAlpha((byte)valueAsInt);
-
-            ((LineRectangle)mContainedObjectAsIpso).Color = color;
+            ((LineRectangle)mContainedObjectAsIpso).Alpha = (int)value;
             handled = true;
         }
 

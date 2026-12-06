@@ -342,7 +342,7 @@ public class RoundedRectangle : RenderableShapeBase,
             }
             else
             {
-                var color = forcedColor ?? Color;
+                var color = forcedColor ?? ApplyContainerAlpha(Color);
                 if (hasCustomCorners)
                     sb.DrawRectangle(fillPosition, fillSize, color, color, thickness, fillCorners, rotationRadians, antiAliasSize);
                 else

@@ -337,7 +337,7 @@ public class LineCircle : GradientShapeRenderable
                 DropshadowColor.R,
                 DropshadowColor.G,
                 DropshadowColor.B,
-                (byte)(DropshadowColor.A * bodyAlpha / 255));
+                (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(DropshadowColor.A * bodyAlpha / 255));
 
             if (blur > 0f)
             {
@@ -400,7 +400,7 @@ public class LineCircle : GradientShapeRenderable
         bool runStroke = WillRenderStroke;
         if (runFill)
         {
-            Color fillColor = FillColor ?? Color;
+            Color fillColor = (FillColor ?? Color).WithContainerAlpha();
             if (UseGradient)
             {
                 // #2757 follow-ups #8 (linear) and #9 (offset/inner-radius radial). Both go
@@ -443,7 +443,7 @@ public class LineCircle : GradientShapeRenderable
         // "inscribed in 64x64 frame" row treats as the visual acceptance.
         if (runStroke)
         {
-            Color strokeColor = StrokeColor ?? Color;
+            Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
             // Segment count scales with radius to keep the ring smooth at larger sizes; 36
             // is the floor for small circles to avoid visible faceting. DrawRing is used for
             // every stroke width (including 1 px) so the inset behavior stays uniform — the
@@ -581,7 +581,7 @@ public class LineCircle : GradientShapeRenderable
             float lenSq = dx * dx + dy * dy;
             if (lenSq <= 0f)
             {
-                Rlgl.Color4ub(Color2.R, Color2.G, Color2.B, Color2.A);
+                Rlgl.Color4ub(Color2.R, Color2.G, Color2.B, (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(Color2.A));
                 Rlgl.Vertex2f(worldX, worldY);
                 return;
             }
@@ -601,7 +601,7 @@ public class LineCircle : GradientShapeRenderable
             float span = outer - effectiveInner;
             if (span <= 0f)
             {
-                Rlgl.Color4ub(Color2.R, Color2.G, Color2.B, Color2.A);
+                Rlgl.Color4ub(Color2.R, Color2.G, Color2.B, (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(Color2.A));
                 Rlgl.Vertex2f(worldX, worldY);
                 return;
             }
@@ -613,7 +613,7 @@ public class LineCircle : GradientShapeRenderable
         byte r = (byte)(Color1.R + (Color2.R - Color1.R) * t);
         byte g = (byte)(Color1.G + (Color2.G - Color1.G) * t);
         byte b = (byte)(Color1.B + (Color2.B - Color1.B) * t);
-        byte a = (byte)(Color1.A + (Color2.A - Color1.A) * t);
+        byte a = (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply((int)(Color1.A + (Color2.A - Color1.A) * t));
         Rlgl.Color4ub(r, g, b, a);
         Rlgl.Vertex2f(worldX, worldY);
     }

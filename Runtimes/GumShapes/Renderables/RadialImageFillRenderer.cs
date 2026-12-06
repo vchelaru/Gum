@@ -59,7 +59,7 @@ internal sealed class RadialImageFillRenderer : IRadialImageFillRenderer
         double radians = sprite.GetAbsoluteRotation() * Math.PI / 180;
         Vector2 axisX = new Vector2((float)Math.Cos(radians), -(float)Math.Sin(radians));
         Vector2 axisY = new Vector2((float)Math.Sin(radians), (float)Math.Cos(radians));
-        Color tint = gumSprite.Color.ToXNA();
+        Color tint = ContainerAlpha.ApplyTo(gumSprite.Color).ToXNA();
 
         ShapeBatch sb = ShapeRenderer.Self.ShapeBatch;
         Span<RadialFillPiece> pieces = stackalloc RadialFillPiece[4];

@@ -268,7 +268,7 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
                     GetDiagonalFlipDraw(destinationRectangle, drawRotation, srcRect);
             }
 
-            DrawTexturePro(textureToDraw, srcRect, drawDestination, Vector2.Zero, drawRotation, Color);
+            DrawTexturePro(textureToDraw, srcRect, drawDestination, Vector2.Zero, drawRotation, Color.WithContainerAlpha());
         }
 
         renderer.BatchDrawCallCounter.EndBlendMode();
@@ -414,7 +414,7 @@ public class Sprite : InvisibleRenderable, IAspectRatio, ITextureCoordinate, IAn
                 GetDiagonalFlipDraw(tileDestinationRect, drawRotation, tileSourceRect);
         }
 
-        DrawTexturePro(texture, tileSourceRect, tileDestinationRect, Vector2.Zero, drawRotation, Color);
+        DrawTexturePro(texture, tileSourceRect, tileDestinationRect, Vector2.Zero, drawRotation, Color.WithContainerAlpha());
     }
 
     private static bool IsOutOfTextureBounds(Rectangle sourceRectangle, Texture2D texture)

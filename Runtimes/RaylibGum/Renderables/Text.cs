@@ -525,7 +525,7 @@ public class Text : IVisible, IRenderableIpso,
 
     private static void DrawBlankedText(Font font, string text, Vector2 position, Vector2 origin, float rotation,
         float fontSize, float spacing, Color tint) =>
-        DrawTextPro(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font)), position, origin, rotation, fontSize, spacing, tint);
+        DrawTextPro(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font)), position, origin, rotation, fontSize, spacing, tint.WithContainerAlpha());
 
     /// <summary>
     /// Sums the pixel width of the widest of <paramref name="lines"/> when measured with

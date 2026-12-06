@@ -304,7 +304,7 @@ public class LineRectangle : GradientShapeRenderable
                 DropshadowColor.R,
                 DropshadowColor.G,
                 DropshadowColor.B,
-                (byte)(DropshadowColor.A * bodyAlpha / 255));
+                (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(DropshadowColor.A * bodyAlpha / 255));
 
             if (blur > 0f)
             {
@@ -388,7 +388,7 @@ public class LineRectangle : GradientShapeRenderable
         bool runFill = FillColor.HasValue || IsFilled;
         if (runFill)
         {
-            Color fillColor = FillColor ?? Color;
+            Color fillColor = (FillColor ?? Color).WithContainerAlpha();
             if (UseGradient)
             {
                 // #2757 follow-up — rectangle gradient via rlgl. Linear uses 2 triangles over
@@ -463,7 +463,7 @@ public class LineRectangle : GradientShapeRenderable
         bool runStroke = WillRenderStroke;
         if (runStroke)
         {
-            Color strokeColor = StrokeColor ?? Color;
+            Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
             bool dashed =
                 (StrokeDashLength > 0f && StrokeGapLength > 0f) ||
                 IsDotted;
@@ -619,7 +619,7 @@ public class LineRectangle : GradientShapeRenderable
         // Degenerate band (inner >= outer): whole shape reads as Color2.
         if (span <= 0f)
         {
-            return (x, y) => Color2;
+            return (x, y) => Color2.WithContainerAlpha();
         }
 
         return (x, y) =>
@@ -746,7 +746,7 @@ public class LineRectangle : GradientShapeRenderable
         byte r = (byte)(Color1.R + (Color2.R - Color1.R) * t);
         byte g = (byte)(Color1.G + (Color2.G - Color1.G) * t);
         byte b = (byte)(Color1.B + (Color2.B - Color1.B) * t);
-        byte a = (byte)(Color1.A + (Color2.A - Color1.A) * t);
+        byte a = (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply((int)(Color1.A + (Color2.A - Color1.A) * t));
         return new Color(r, g, b, a);
     }
 

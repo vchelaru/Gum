@@ -991,6 +991,9 @@ public class Sprite : SpriteBatchRenderableBase,
             effects |= SpriteEffects.FlipVertically;
         }
 
+        // A Container ancestor's alpha fades this draw (see ContainerAlpha).
+        color = ContainerAlpha.ApplyTo(color);
+
         var modifiedColor = color;
 
         // Custom effect already does premultiply alpha on the shader so we skip that in this case, and

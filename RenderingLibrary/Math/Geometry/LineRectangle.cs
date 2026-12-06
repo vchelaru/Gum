@@ -9,7 +9,7 @@ using Matrix = System.Numerics.Matrix4x4;
 
 namespace RenderingLibrary.Math.Geometry;
 
-public class LineRectangle : SpriteBatchRenderableBase, IVisible, IRenderableIpso, ISetClipsChildren, IRenderTargetRenderable, System.ICloneable
+public class LineRectangle : SpriteBatchRenderableBase, IVisible, IRenderableIpso, ISetClipsChildren, IRenderTargetRenderable, IFadesChildrenRenderable, System.ICloneable
 {
     #region Fields
 
@@ -217,8 +217,33 @@ public class LineRectangle : SpriteBatchRenderableBase, IVisible, IRenderableIps
     /// <inheritdoc/>
     public int RenderTargetRefreshVersion { get; set; }
 
+    /// <summary>
+    /// True when this outline backs a Container in the Gum editor, so its Alpha fades the Container's
+    /// children like <see cref="InvisibleRenderable"/> does at runtime. False for a plain rectangle outline.
+    /// </summary>
+    public bool FadesChildren { get; set; }
 
-    public int Alpha => Color.A;
+    private int _fadeAlpha = 255;
+
+    /// <summary>
+    /// The outline color's alpha, or, when <see cref="FadesChildren"/> is true, the alpha passed to the
+    /// Container's children while the outline itself stays opaque.
+    /// </summary>
+    public int Alpha
+    {
+        get => FadesChildren ? _fadeAlpha : Color.A;
+        set
+        {
+            if (FadesChildren)
+            {
+                _fadeAlpha = value;
+            }
+            else
+            {
+                Color = System.Drawing.Color.FromArgb(value, Color.R, Color.G, Color.B);
+            }
+        }
+    }
 
 
 

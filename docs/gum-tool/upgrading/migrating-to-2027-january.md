@@ -98,6 +98,29 @@ GumUI.Renderer.OffscreenCullMarginInPixels = 15;
 
 At 0, a clip container whose children all fit inside it draws without a scissor, which saves draw calls. See [Drawn Bounds and the Cull Margin](../../code/performance-and-optimization/culling-offscreen-renderables.md#drawn-bounds-and-the-cull-margin).
 
+### A Container's Alpha Now Fades Its Children
+
+A Container's `Alpha` now fades all of its children, also when `Is Render Target` is false. Before, it changed nothing unless `Is Render Target` was true.
+
+If a Container has an `Alpha` below 255 that was meant to do nothing, set it back to 255 in the Gum tool or in code.
+
+❌ Old:
+
+```csharp
+// Initialize
+// Alpha was ignored, so the children drew fully opaque
+container.Alpha = 0;
+```
+
+✅ New:
+
+```csharp
+// Initialize
+container.Alpha = 255;
+```
+
+This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
+
 ## States
 
 ### Empty Nullable Variables Set Null

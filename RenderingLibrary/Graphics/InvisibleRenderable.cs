@@ -7,7 +7,7 @@ using BlendState = Gum.BlendState;
 
 namespace RenderingLibrary.Graphics;
 
-public class InvisibleRenderable : RenderableBase, ICloneable, IRenderableIpso
+public class InvisibleRenderable : RenderableBase, ICloneable, IRenderableIpso, IFadesChildrenRenderable
 {
 
     // Is this actually needed publicly?
@@ -15,6 +15,13 @@ public class InvisibleRenderable : RenderableBase, ICloneable, IRenderableIpso
     public virtual int Alpha { get; set; } = 255;
 
     int IRenderableIpso.Alpha => (int)this.Alpha;
+
+    /// <summary>
+    /// A Container fades its children by its <see cref="Alpha"/>. Only a plain InvisibleRenderable is a
+    /// Container: renderables derived from it (raylib's Sprite and shapes, for example) draw themselves
+    /// and keep their alpha to themselves.
+    /// </summary>
+    public virtual bool FadesChildren => GetType() == typeof(InvisibleRenderable);
 
     /// <summary>
     /// Normalizes an alpha value arriving from the string-based property dispatch, which is an

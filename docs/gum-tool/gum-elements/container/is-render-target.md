@@ -8,7 +8,7 @@
 
 `Is Render Target` enables a number of graphical effects including:
 
-* Container [Alpha](../general-properties/alpha.md) (transparency)
+* Container [Alpha](../general-properties/alpha.md) applied once to the drawn contents, so overlapping children do not show through each other
 * Container [Blend](../general-properties/blend.md)
 * Alpha-only [Blend](../general-properties/blend.md#alpha-only-blends) modes on instances contained in the Container
 

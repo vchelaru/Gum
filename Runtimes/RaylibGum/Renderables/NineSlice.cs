@@ -488,7 +488,7 @@ public class NineSlice : RenderableBase, IAnimatable, IAnimationChainRenderable,
             destinationRectangle,
             Vector2.Zero,
             -absoluteRotation,
-            Color);
+            Color.WithContainerAlpha());
     }
 
     private void RenderSections(Texture2D texture, float absoluteRotation, (float X, float Y) animationOffset)
@@ -550,7 +550,7 @@ public class NineSlice : RenderableBase, IAnimatable, IAnimationChainRenderable,
                 worldDest,
                 Vector2.Zero,
                 drawRotation,
-                Color);
+                Color.WithContainerAlpha());
         }
     }
 

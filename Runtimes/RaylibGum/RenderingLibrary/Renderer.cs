@@ -525,7 +525,9 @@ public class Renderer : IRenderer
             {
                 if (command.Kind == DrawCommandKind.DrawRenderable)
                 {
+                    ContainerAlpha.Current = command.InheritedAlpha;
                     CompositeRenderTarget(command.Target);
+                    ContainerAlpha.Current = 1;
                 }
                 continue;
             }
@@ -536,7 +538,9 @@ public class Renderer : IRenderer
                     BeginClipScope(layer, command.Target, command.EnclosingBoundsClip);
                     break;
                 case DrawCommandKind.DrawRenderable:
+                    ContainerAlpha.Current = command.InheritedAlpha;
                     command.Target.Render(managers);
+                    ContainerAlpha.Current = 1;
                     break;
                 case DrawCommandKind.EndClip:
                     EndClipScope();
@@ -793,7 +797,8 @@ public class Renderer : IRenderer
             return;
         }
 
-        byte alpha = (byte)container.Alpha;
+        // Its own alpha times its Container ancestors' (ContainerAlpha); the tint is premultiplied, so every channel.
+        byte alpha = (byte)ContainerAlpha.Apply(container.Alpha);
         Color tint = new Color(alpha, alpha, alpha, alpha);
 
         BatchDrawCallCounter counter = BatchDrawCallCounter;

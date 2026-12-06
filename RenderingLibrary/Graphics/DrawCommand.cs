@@ -30,10 +30,17 @@ public readonly struct DrawCommand
 
     /// <summary>Initializes a new draw command whose clip is bounded by an enclosing ClipMode.Bounds clip.</summary>
     public DrawCommand(DrawCommandKind kind, IRenderableIpso target, System.Drawing.Rectangle? enclosingBoundsClip)
+        : this(kind, target, enclosingBoundsClip, 1)
+    {
+    }
+
+    /// <summary>Initializes a new draw command that draws at <paramref name="inheritedAlpha"/> times its own alpha.</summary>
+    public DrawCommand(DrawCommandKind kind, IRenderableIpso target, System.Drawing.Rectangle? enclosingBoundsClip, float inheritedAlpha)
     {
         Kind = kind;
         Target = target;
         EnclosingBoundsClip = enclosingBoundsClip;
+        InheritedAlpha = inheritedAlpha;
     }
 
     /// <summary>The kind of operation to perform.</summary>
@@ -48,4 +55,10 @@ public readonly struct DrawCommand
     /// keep the nested clip inside the Bounds container. Null otherwise.
     /// </summary>
     public System.Drawing.Rectangle? EnclosingBoundsClip { get; }
+
+    /// <summary>
+    /// For a <see cref="DrawCommandKind.DrawRenderable"/>, the product (0 to 1) of the alpha of the Container
+    /// ancestors of <see cref="Target"/>, computed by <see cref="ContainerAlpha.ForChildren"/>. 1 otherwise.
+    /// </summary>
+    public float InheritedAlpha { get; }
 }

@@ -272,7 +272,7 @@ public class Circle : RenderableShapeBase,
             }
             else
             {
-                var color = forcedColor ?? this.Color;
+                var color = forcedColor ?? ApplyContainerAlpha(this.Color);
 
                 sb.DrawCircle(center,
                     fillRadius,

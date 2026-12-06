@@ -97,7 +97,7 @@ internal class FilledPolygon : RenderableShapeBase, Gum.GueDeriving.IFilledPolyg
             _document,
             origin,
             _document.Height,
-            (Gradient)Color,
+            (Gradient)ApplyContainerAlpha(Color),
             rotation: rotationRadians,
             origin: -_documentCorner,
             aaSize: IsAntialiased ? 1 : 0);

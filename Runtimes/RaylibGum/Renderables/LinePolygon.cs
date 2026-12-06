@@ -246,7 +246,7 @@ public class LinePolygon : InvisibleRenderable
             DrawEvenOddFill(world, fillColor);
         }
 
-        Color strokeColor = StrokeColor ?? Color;
+        Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
 
         bool perSegmentDash = StrokeDashLength > 0f && StrokeGapLength > 0f;
         bool dashed = perSegmentDash || IsDotted;

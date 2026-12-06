@@ -81,6 +81,7 @@ namespace Gum.Wireframe
                         // itself (EditorRenderableFactory); the runtime keeps a plain white one.
                         LineRectangle lineRectangle = new LineRectangle(systemManagers);
                         lineRectangle.Color = System.Drawing.Color.FromArgb(255, 255, 255, 255);
+                        lineRectangle.FadesChildren = true;
                         containedObject = lineRectangle;
                     }
                     else

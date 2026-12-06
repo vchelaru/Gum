@@ -1018,7 +1018,9 @@ public class Renderer : IRenderer
         }
         else
         {
+            ContainerAlpha.Current = ContainerAlpha.ForRoot(renderable);
             Draw(OwnManagers, _layers[0], renderable);
+            ContainerAlpha.Current = 1;
         }
     }
 
@@ -1868,7 +1870,10 @@ public class Renderer : IRenderer
 
                     if (RenderUsingHierarchy)
                     {
+                        float ownAlpha = ContainerAlpha.Current;
+                        ContainerAlpha.Current = ContainerAlpha.ForChildren(renderable, ownAlpha);
                         Render(renderable.Children, managers, layer);
+                        ContainerAlpha.Current = ownAlpha;
                     }
                 }
             }
@@ -1921,7 +1926,9 @@ public class Renderer : IRenderer
                     BeginClipScope(layer, command.Target, managers, command.EnclosingBoundsClip);
                     break;
                 case DrawCommandKind.DrawRenderable:
+                    ContainerAlpha.Current = command.InheritedAlpha;
                     SubmitDrawRenderable(command.Target, managers, layer);
+                    ContainerAlpha.Current = 1;
                     break;
                 case DrawCommandKind.EndClip:
                     EndClipScope(layer, command.Target, managers);
@@ -2014,7 +2021,11 @@ public class Renderer : IRenderer
         Rectangle? sourceRectangle, float x, float y, int alpha, float rotation, Effect? renderTargetEffect,
         BlendState? compositeBlendState, SystemManagers managers, Layer layer)
     {
-        var renderableAlpha = alpha;
+        // The container composites at its own alpha times its Container ancestors' (ContainerAlpha). Folded in
+        // here because the tint below may be premultiplied, so Sprite.Render must not scale it again.
+        var renderableAlpha = ContainerAlpha.Apply(alpha);
+        float inheritedAlpha = ContainerAlpha.Current;
+        ContainerAlpha.Current = 1;
         renderableAlpha = System.Math.Min(255, renderableAlpha);
         renderableAlpha = System.Math.Max(0, renderableAlpha);
 
@@ -2078,6 +2089,8 @@ public class Renderer : IRenderer
             mRenderStateVariables.BlendState = previousBlendState;
             spriteRenderer.BeginSpriteBatch(mRenderStateVariables, layer, BeginType.Begin, mCamera, renderable);
         }
+
+        ContainerAlpha.Current = inheritedAlpha;
     }
 
     /// <summary>

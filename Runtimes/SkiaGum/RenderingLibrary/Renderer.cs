@@ -693,7 +693,9 @@ namespace RenderingLibrary.Graphics
                         if (command.Kind == DrawCommandKind.DrawRenderable)
                         {
                             FlushBatches();
+                            ContainerAlpha.Current = command.InheritedAlpha;
                             CompositeRenderTarget(target, managers);
+                            ContainerAlpha.Current = 1;
                         }
                         continue;
                     }
@@ -715,7 +717,9 @@ namespace RenderingLibrary.Graphics
                             ClipAppliedByWalk = target;
                             break;
                         case DrawCommandKind.DrawRenderable:
+                            ContainerAlpha.Current = command.InheritedAlpha;
                             RenderOne(target, managers);
+                            ContainerAlpha.Current = 1;
                             break;
                         case DrawCommandKind.EndClip:
                             ClipAppliedByWalk = _outerClippers.Pop();
@@ -1268,7 +1272,8 @@ namespace RenderingLibrary.Graphics
             // straight-vs-premultiplied correction unlike the XNA/raylib bake blend handling). An
             // unconfigured or unrecognized BlendState composites as Normal. Group alpha tints the
             // whole texture via the paint's alpha channel either way.
-            byte alpha = (byte)System.Math.Clamp(container.Alpha, 0, 255);
+            // Its own alpha times its Container ancestors' (ContainerAlpha).
+            byte alpha = (byte)System.Math.Clamp(ContainerAlpha.Apply(container.Alpha), 0, 255);
             // The paint is shared across composites, so clear what the last one set that this one may not.
             SKPaint paint = _compositePaint;
             paint.Shader = null;
