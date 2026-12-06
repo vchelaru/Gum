@@ -2385,7 +2385,7 @@ namespace GumRuntime
                 pathEnd++;
             }
             int index = pathEnd;
-            while (index < right.Length && right[index] == ' ')
+            while (index < right.Length && (right[index] == ' ' || right[index] == '\t'))
             {
                 index++;
             }
@@ -2396,7 +2396,7 @@ namespace GumRuntime
             }
             char op = right[index];
             index++;
-            while (index < right.Length && right[index] == ' ')
+            while (index < right.Length && (right[index] == ' ' || right[index] == '\t'))
             {
                 index++;
             }

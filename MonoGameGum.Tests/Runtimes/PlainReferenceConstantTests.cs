@@ -235,6 +235,59 @@ public class PlainReferenceConstantTests : BaseTestClass
         _errors.Count.ShouldBe(1);
     }
 
+    // A '/' followed by a name continues an element path; followed by a number or a space it divides.
+    [Theory]
+    [InlineData("Components/Folder/Styles.X", false, null, '\0')]
+    [InlineData("Components/Folder/Styles.X / 2", true, "Components/Folder/Styles.X", '/')]
+    [InlineData("Screens/Main/Folder.Inst.X/3", true, "Screens/Main/Folder.Inst.X", '/')]
+    [InlineData("Source.X\t-\t50", true, "Source.X", '-')]
+    public void TryParsePlainConstant_SlashAndWhitespace_SplitsTheReadFromTheOperator(string right, bool parses,
+        string? expectedRead, char expectedOperator)
+    {
+        bool result = ElementSaveExtensions.TryParsePlainConstant(right, out string read, out ElementSaveExtensions.PlainArithmetic arithmetic);
+
+        result.ShouldBe(parses);
+        if (parses)
+        {
+            read.ShouldBe(expectedRead);
+            arithmetic.Operator.ShouldBe(expectedOperator);
+        }
+    }
+
+    // A tab around the operator applies like a space, with the package's value.
+    [Fact]
+    public void Create_TabAroundTheOperator_MatchesGumExpressions()
+    {
+        string row = "X = Source.X\t- 50";
+        var without = Build(false, row, ("Source.X", 120f), ("Target.X", 7f));
+        var with = Build(true, row, ("Source.X", 120f), ("Target.X", 7f));
+
+        _errors.ShouldBeEmpty();
+        without.Target.X.ShouldBe(70f);
+        with.Target.X.ShouldBe(70f);
+    }
+
+    // An int read into a float variable is a type mismatch without the package, as for a plain read; the package
+    // converts it.
+    [Fact]
+    public void Create_IntReadWithAConstantIntoAFloat_ReportsTheMismatchWithoutThePackage()
+    {
+        string row = "Width = Source.AutoGridHorizontalCells * 2";
+        var with = Build(true, row, ("Source.AutoGridHorizontalCells", 3), ("Target.Width", 7f));
+        with.Target.Width.ShouldBe(6f);
+        _errors.ShouldBeEmpty();
+
+        var without = Build(false, row, ("Source.AutoGridHorizontalCells", 3), ("Target.Width", 7f));
+
+        without.Target.Width.ShouldBe(7f);
+        _errors.ShouldBe(new[]
+        {
+            "Variable reference 'Width = Source.AutoGridHorizontalCells * 2' was not applied in Lay (Container): " +
+            "Source.AutoGridHorizontalCells * 2 is an int and Target.Width is a float. Add the Gum.Expressions package " +
+            "and call GumExpressionService.Initialize() to convert between them. Target.Width keeps its current value."
+        });
+    }
+
     // Every other shape needs the package, exactly as before: the value is kept and one report says so.
     [Theory]
     [InlineData("X = 50 + Source.X")]
