@@ -727,6 +727,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._settledParentFlipHorizontal = false;
         newClone._rowColumnPassSession = -1;
         newClone._rowColumnPassChild = null;
+        newClone._ratioSiblingTotals = null;
         newClone._pendingCustomVariables = _pendingCustomVariables == null
             ? null
             : new Dictionary<string, object?>(_pendingCustomVariables);

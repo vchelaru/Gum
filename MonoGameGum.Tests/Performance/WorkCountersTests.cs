@@ -66,7 +66,8 @@ public class WorkCountersTests : BaseTestClass
 
         WorkCounters work = WorkCounters.Measure(() => parent.UpdateLayout());
 
-        work.RatioSiblingVisits.ShouldBeGreaterThanOrEqualTo(9);
+        // The three Ratio children share one walk over their three siblings.
+        work.RatioSiblingVisits.ShouldBe(3);
         work.RowColumnSiblingScans.ShouldBe(0);
     }
 

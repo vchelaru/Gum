@@ -2330,6 +2330,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "_appliedCategoryStates",
         "_buildTimeCategoryStates",
         "<StackedRowOrColumnDimensions>k__BackingField",
+        "_ratioSiblingTotals",
         "<Animations>k__BackingField",
         "_animationController",
         "_invalidateSubtreeCachesAction",
@@ -2407,6 +2408,8 @@ public class GraphicalUiElementTests : BaseTestClass
         parent.AddChild(source);
         source.ElementGueContainingThis = parent;
         source.AddChild(new ContainerRuntime());
+        // A Ratio child leaves the source with totals for its Ratio children.
+        source.AddChild(new ContainerRuntime { HeightUnits = Gum.DataTypes.DimensionUnitType.Ratio });
         source.UpdateLayout();
         source.AddStates(new List<StateSave> { new StateSave { Name = "State" } });
         source.AddCategory(new StateSaveCategory { Name = "Category" });

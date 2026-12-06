@@ -47,6 +47,12 @@ public partial class GraphicalUiElement
     /// </summary>
     internal static bool UseRowColumnPrefixPass = true;
 
+    /// <summary>
+    /// Test hook. When false every Ratio size walks its siblings for the space they leave and their ratios, which is
+    /// the result sharing those totals through a pass has to reproduce exactly.
+    /// </summary>
+    internal static bool CacheRatioSiblingTotals = true;
+
     // A child that comes in under its row's size may be the one that set it, so the size is found again from the
     // children before it. Through one ordered pass of a stack's children the stack carries that size instead: the
     // last child the pass took in, its row and size, and the size of the row's children up to it. A child the pass

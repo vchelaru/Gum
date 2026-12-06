@@ -905,6 +905,7 @@ public partial class GraphicalUiElement
                 heightBeforeLayout != mContainedObjectAsIpso.Height)
             {
                 s_layoutChangeCount++;
+                NoteSizeChangeForRatioSiblings(widthBeforeLayout, heightBeforeLayout);
                 if (!isInSizeChange)
                 {
                     isInSizeChange = true;

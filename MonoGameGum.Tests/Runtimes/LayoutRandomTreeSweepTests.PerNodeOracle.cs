@@ -213,8 +213,10 @@ public partial class LayoutRandomTreeSweepTests
         float canvasHeight = GraphicalUiElement.CanvasHeight;
         bool skip = GraphicalUiElement.SkipRepeatedChildLayouts;
         bool usePrefixPass = GraphicalUiElement.UseRowColumnPrefixPass;
+        bool cacheRatioTotals = GraphicalUiElement.CacheRatioSiblingTotals;
         GraphicalUiElement.SkipRepeatedChildLayouts = skipRepeated;
         GraphicalUiElement.UseRowColumnPrefixPass = skipRepeated;
+        GraphicalUiElement.CacheRatioSiblingTotals = skipRepeated;
         s_nextNodeId = 0;
         StringBuilder log = new();
         List<OracleStep> steps = new();
@@ -288,6 +290,7 @@ public partial class LayoutRandomTreeSweepTests
             GraphicalUiElement.IsAllLayoutSuspended = false;
             GraphicalUiElement.SkipRepeatedChildLayouts = skip;
             GraphicalUiElement.UseRowColumnPrefixPass = usePrefixPass;
+            GraphicalUiElement.CacheRatioSiblingTotals = cacheRatioTotals;
             GraphicalUiElement.GlobalFontScale = fontScale;
             GraphicalUiElement.CanvasWidth = canvasWidth;
             GraphicalUiElement.CanvasHeight = canvasHeight;
