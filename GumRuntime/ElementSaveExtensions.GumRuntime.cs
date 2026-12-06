@@ -1655,7 +1655,7 @@ namespace GumRuntime
             int index = expression.IndexOf(LiveReferenceNames.ParentName, StringComparison.Ordinal);
             while (index >= 0)
             {
-                if (IsParentSegment(expression, index))
+                if (IsParentSegment(expression, index) && !IsInsideLiteral(expression, index))
                 {
                     return true;
                 }

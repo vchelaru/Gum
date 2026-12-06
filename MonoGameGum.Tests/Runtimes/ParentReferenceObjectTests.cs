@@ -345,6 +345,21 @@ public class ParentReferenceObjectTests : BaseTestClass
         built.State.GetValue("Lbl.Text").ShouldBe("");
     }
 
+    [Theory]
+    [InlineData("Text = \"Parent.X\"")]
+    [InlineData("Text = \"Parent\"")]
+    public void ParentInsideStringLiteral_IsNotAParentRead(string row)
+    {
+        Built built = Build(useExpressions: true, "Lbl", row);
+
+        ReferenceRow referenceRow = VariableReferenceGraph.Create(built.Component, new[] { built.State }).OrderedRows[0];
+
+        referenceRow.ReadsLiveLayout.ShouldBeFalse();
+        GraphicalUiElement root = built.Component.ToGraphicalUiElement();
+        ((TextRuntime)Child(root, "Lbl")).Text.ShouldBe(row.Substring(row.IndexOf('"') + 1).TrimEnd('"'));
+        _errors.ShouldNotContain(message => message.Contains("parent object"));
+    }
+
     // FullyInCode generated code builds visuals with no ElementSave and applies each instance's rows once, through
     // ElementSaveExtensions.ApplyVariableReferences(instance, ComponentSave.DefaultState).
     [Theory]
