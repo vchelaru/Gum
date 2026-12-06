@@ -45,6 +45,10 @@ public class LooseFileGumFileProvider : IGumFileProvider
             throw new ArgumentNullException(nameof(relativePath));
         }
         string fullPath = Path.Combine(_rootDirectory, relativePath);
+        if (FileManager.IsRefusedPath(fullPath, _rootDirectory))
+        {
+            return false;
+        }
         using (Stream? hookStream = FileManager.TryOpenFromHook(fullPath))
         {
             if (hookStream != null)
@@ -63,6 +67,10 @@ public class LooseFileGumFileProvider : IGumFileProvider
             throw new ArgumentNullException(nameof(relativePath));
         }
         string fullPath = Path.Combine(_rootDirectory, relativePath);
+        if (FileManager.IsRefusedPath(fullPath, _rootDirectory))
+        {
+            throw new FileNotFoundException($"File '{relativePath}' is a network or device path and was not opened.", relativePath);
+        }
         Stream? hookStream = FileManager.TryOpenFromHook(fullPath);
         if (hookStream != null)
         {

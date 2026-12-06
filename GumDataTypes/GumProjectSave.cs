@@ -817,6 +817,10 @@ public class GumProjectSave
             fileName = FileManager.RemoveDotDotSlash(FileManager.MakeAbsolute(fileName));
         }
 
+        // The user chose this project, so files on its own network share load: its references are
+        // checked against its folder, not a RelativeDirectory not yet pointed at it (#8909).
+        using IDisposable loadRoot = FileManager.UseLoadRootDirectory(FileManager.GetDirectory(fileName));
+
         // No content-sniffing between XML and JSON - the extension alone determines the format,
         // for both this project file and every element/behavior file it references.
         bool isJsonFormat = IsJsonFormat(fileName);

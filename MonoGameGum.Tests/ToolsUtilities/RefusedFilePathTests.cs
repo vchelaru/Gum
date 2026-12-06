@@ -47,6 +47,59 @@ public class RefusedFilePathTests : BaseTestClass
         FileManager.IsRefusedPath(path).ShouldBeFalse();
     }
 
+    // A project on a network share loads its own files; anything naming another server or share is refused.
+    [Theory]
+    [InlineData(@"\\nas\team\proj\Art\x.png", @"\\nas\team\proj\", false)]
+    [InlineData(@"\\NAS\Team\other\x.png", @"\\nas\team\proj\", false)]
+    [InlineData("//nas/team/proj/x.png", @"\\nas\team\proj\", false)]
+    [InlineData(@"\\evil\team\proj\x.png", @"\\nas\team\proj\", true)]
+    [InlineData(@"\\nas\other\x.png", @"\\nas\team\proj\", true)]
+    [InlineData(@"\\nas\team\proj\x.png", @"C:\proj\", true)]
+    [InlineData(@"\\nas\team\proj\x.png", "/home/user/proj/", true)]
+    [InlineData(@"\\?\C:\x.png", @"\\nas\team\proj\", true)]
+    [InlineData(@"\\.\pipe\x", @"\\.\pipe\", true)]
+    [InlineData(@"..\..\x.png", @"\\nas\team\proj\", false)]
+    public void IsRefusedPath_UncPath_IsAllowedOnlyOnTheRootsShare(string path, string root, bool expected)
+    {
+        FileManager.IsRefusedPath(path, root).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void IsRefusedPath_UsesTheLoadRootWhileItIsSet()
+    {
+        string unc = @"\\nas\team\proj\x.png";
+        FileManager.IsRefusedPath(unc).ShouldBeTrue();
+
+        using (FileManager.UseLoadRootDirectory(@"\\nas\team\proj\"))
+        {
+            FileManager.IsRefusedPath(unc).ShouldBeFalse();
+            FileManager.IsRefusedPath(@"\\evil\share\x.png").ShouldBeTrue();
+        }
+
+        FileManager.IsRefusedPath(unc).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AnimationChainListSave_FromFile_OnNetworkPath_ThrowsWithoutAskingTheHook()
+    {
+        InstallRecordingHook();
+
+        Should.Throw<IOException>(() =>
+            global::Gum.Content.AnimationChain.AnimationChainListSave.FromFile(@"\\gum-8909.invalid\share\x.achx"));
+
+        _hookRequests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void FromFileText_FntOnNetworkPath_ThrowsWithoutAskingTheHook()
+    {
+        InstallRecordingHook();
+
+        Should.Throw<IOException>(() => FileManager.FromFileText(@"\\gum-8909.invalid\share\x.fnt"));
+
+        _hookRequests.ShouldBeEmpty();
+    }
+
     [Fact]
     public void FileExists_RefusedPath_IsFalseWithoutAskingTheHook()
     {
