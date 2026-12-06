@@ -170,6 +170,39 @@ public class ParentReferenceObjectTests : BaseTestClass
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void AtParentX_AfterLiveReparent_FollowsNewParentOnly(bool useExpressions)
+    {
+        Built built = Build(useExpressions, "InTxt", "X = @Parent.X");
+        GraphicalUiElement root = built.Component.ToGraphicalUiElement();
+        root.SetProperty("InTxt.Parent", "Holder2");
+
+        Child(root, "Holder2").X = 80f;
+        Child(root, "InTxt").X.ShouldBe(80f);
+
+        Child(root, "Holder").X = 5f;
+        Child(root, "InTxt").X.ShouldBe(80f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AtParentXMinusNumber_OwnerWithParent_AppliesTheArithmetic(bool useExpressions)
+    {
+        Built built = Build(useExpressions, "InTxt", "X = @Parent.X - 10");
+
+        GraphicalUiElement root = built.Component.ToGraphicalUiElement();
+        Child(root, "InTxt").X.ShouldBe(20f);
+
+        Child(root, "Holder").X = 45f;
+        Child(root, "InTxt").X.ShouldBe(35f);
+
+        built.Component.ApplyVariableReferences(built.State);
+        built.State.GetValue("InTxt.X").ShouldBe(20f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void AtParentX_OwnerWithoutParent_ReadsContainingComponent(bool useExpressions)
     {
         Built built = Build(useExpressions, "Lbl", "X = @Parent.X");
@@ -310,6 +343,23 @@ public class ParentReferenceObjectTests : BaseTestClass
         built.Component.ApplyVariableReferences(built.State);
         built.State.GetValue("Lbl.Width").ShouldBe(GraphicalUiElement.CanvasWidth);
         built.State.GetValue("Lbl.Text").ShouldBe("");
+    }
+
+    // FullyInCode generated code builds visuals with no ElementSave and applies each instance's rows once, through
+    // ElementSaveExtensions.ApplyVariableReferences(instance, ComponentSave.DefaultState).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AtParentX_FullyInCodeInstanceApply_ReadsSavedParent(bool useExpressions)
+    {
+        Built built = Build(useExpressions, "InTxt", "X = @Parent.X");
+        ContainerRuntime holder = new ContainerRuntime { Name = "Holder", X = 30 };
+        TextRuntime inTxt = new TextRuntime { Name = "InTxt", Tag = built.Component.GetInstance("InTxt") };
+        holder.AddChild(inTxt);
+
+        ElementSaveExtensions.ApplyVariableReferences(inTxt, built.State);
+
+        inTxt.X.ShouldBe(30f);
     }
 
     [Theory]

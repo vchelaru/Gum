@@ -130,3 +130,27 @@ Applying a state, in a game or in generated code, now sets a nullable variable s
 If a component or screen state leaves one of these variables empty and relies on an earlier value carrying through, set that value explicitly in the state.
 
 This makes games and generated code match what the Gum tool already showed.
+
+## Variable References
+
+### Parent Is the Parent Object
+
+`Parent` on the right side of a variable reference is now the parent object, so a row reading `@Parent` or `Parent` with no variable after it is reported and not applied. Before, it gave the parent's name.
+
+If a row reads the parent's name, add `.Name`.
+
+❌ Old:
+
+```csharp
+Text = @Parent
+Text = Parent
+```
+
+✅ New:
+
+```csharp
+Text = @Parent.Name
+Text = Parent.Name
+```
+
+Reading `Parent` as an object lets a row use any of the parent's variables, such as `X = @Parent.X`. See [Reading the Parent](../gum-elements/general-properties/variable-references.md#reading-the-parent).

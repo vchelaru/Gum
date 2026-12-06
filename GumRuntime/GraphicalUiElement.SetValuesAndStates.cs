@@ -1206,20 +1206,45 @@ public partial class GraphicalUiElement
     {
         for (int i = 0; i < rows.Count; i++)
         {
-            string[] reads = rows[i].ReadNames;
-            for (int j = 0; j < reads.Length; j++)
+            AddLiveInputs(rows[i].ReadNames, rows, state);
+            if (rows[i].ParentMembers.Length > 0)
             {
-                string read = reads[j];
-                if (StateHasVariable(state, read) || WrittenByAny(rows, read))
-                {
-                    continue;
-                }
-                if (TryReadLiveInput(read, out object? value))
-                {
-                    state.Variables.Add(new DataTypes.Variables.VariableSave { Name = read, Value = value, SetsValue = true });
-                }
+                AddLiveParentInputs(rows[i], rows, state);
             }
         }
+    }
+
+    private void AddLiveInputs(IReadOnlyList<string> reads, IReadOnlyList<ReferenceRow> rows, DataTypes.Variables.StateSave state)
+    {
+        for (int j = 0; j < reads.Count; j++)
+        {
+            string read = reads[j];
+            if (StateHasVariable(state, read) || WrittenByAny(rows, read))
+            {
+                continue;
+            }
+            if (TryReadLiveInput(read, out object? value))
+            {
+                state.Variables.Add(new DataTypes.Variables.VariableSave { Name = read, Value = value, SetsValue = true });
+            }
+        }
+    }
+
+    // A row reading Instance.Parent.X reads X on whatever the parent is now, which the graph's reads (built from the
+    // saved parent) do not name after a live reparent.
+    private void AddLiveParentInputs(ReferenceRow row, IReadOnlyList<ReferenceRow> rows, DataTypes.Variables.StateSave state)
+    {
+        ElementSave? element = ElementSave;
+        if (element == null)
+        {
+            return;
+        }
+        string right = ElementSaveExtensions.ResolveOwnerPrefix(row.Line.Substring(row.Line.IndexOf('=') + 1).Trim(),
+            row.Instance?.Name, ElementSaveExtensions.GetReferencableInstanceNames(element));
+        string resolved = ElementSaveExtensions.ResolveParentPaths(right, state, this, out _);
+        List<string> reads = new List<string>();
+        VariableReferenceGraph.ScanReads(resolved, reads);
+        AddLiveInputs(reads, rows, state);
     }
 
     /// <summary>
