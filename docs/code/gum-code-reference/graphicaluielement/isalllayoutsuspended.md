@@ -74,6 +74,8 @@ parent.UpdateLayout();
 
 Elements keep their old positions and sizes until you call `UpdateLayout`, which must come after the flag is false. `parent.UpdateLayout()` lays out `parent` and every element below it, including elements that did not change, and misses elements outside `parent` that changed, which `GumService.ResumeLayout` lays out.
 
+Without any suspension, each change also lays out only what it affects, so a few changes are often cheaper with layout left running. [Updating UI Every Frame](../../performance-and-optimization/updating-ui-every-frame.md#batch-changes-that-resize-elements) compares the two.
+
 ## Text While Layout Is Suspended
 
 Changing a text's `Text` wraps the new text right away, using the width from the last layout. A change to the text's width is part of layout, so the text wraps again for its new width when layout runs.
@@ -113,7 +115,7 @@ System.Diagnostics.Debug.WriteLine($"Number of layout calls: {layoutCountAfter -
 This produces a large number of layouts:
 
 ```
-Number of layout calls: 5749
+Number of layout calls: 919
 ```
 
 We can add additional code to suppress layouts until we are finished adding all children:

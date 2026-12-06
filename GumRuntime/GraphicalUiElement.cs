@@ -164,7 +164,14 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     public bool IsFontDirty
     {
         get => isFontDirty;
-        internal set => isFontDirty = value;
+        internal set
+        {
+            isFontDirty = value;
+            if (value)
+            {
+                MarkLayoutInputChanged();
+            }
+        }
     }
 
     // Set true while UpdateLayout realizes a deferred font (see the isFontDirty flush in
@@ -203,6 +210,8 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     // does not see.
     // Children placed again instead of laid out, because their earlier layout in the session changed nothing.
     internal static int PlaceOnlyVisitCount;
+    // Children placed instead of laid out because nothing in them changed since their last layout.
+    internal static int SubtreeReuseCount;
     // Siblings visited while a stack finds a row or column's size again after a child came in under it.
     internal static int RowColumnSiblingScanCount;
     // Siblings visited while a Ratio size works out the space and the ratios its siblings take.
@@ -711,6 +720,11 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._firstAppendedIndex = -1;
         newClone._lastLaidOutSession = 0;
         newClone._lastLayoutChangedNothing = false;
+        newClone._settledSession = -1;
+        newClone._subtreeLayoutClean = false;
+        newClone._cleanEpoch = 0;
+        newClone._settledParentRotation = 0;
+        newClone._settledParentFlipHorizontal = false;
         newClone._rowColumnPassSession = -1;
         newClone._rowColumnPassChild = null;
         newClone._pendingCustomVariables = _pendingCustomVariables == null

@@ -112,6 +112,8 @@ public partial class GraphicalUiElement
         currentDirtyState = null;
         isFontDirty = false;
         resumeDescendantsOnResume = false;
+        // The layout it records is dropped, not done, so this element is not as its last layout left it.
+        MarkLayoutInputChanged();
     }
 
     public void ResumeLayout(bool recursive = false)
@@ -320,7 +322,12 @@ public partial class GraphicalUiElement
 
     private void ClearLayoutSuspensionRecursive()
     {
-        mIsLayoutSuspended = false;
+        if (mIsLayoutSuspended)
+        {
+            mIsLayoutSuspended = false;
+            // Layouts it skipped while suspended may be left to a flush that never reaches it.
+            MarkLayoutInputChanged();
+        }
 
         if (this.Children?.Count > 0)
         {

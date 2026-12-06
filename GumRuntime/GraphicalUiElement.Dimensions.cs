@@ -163,6 +163,8 @@ public partial class GraphicalUiElement
     private void SetEffectiveSnapRecursive(bool resolved)
     {
         _effectiveSnapLayoutToWholePixels = resolved;
+        // Layout rounds with it, so what this element's last layout found no longer holds.
+        _subtreeLayoutClean = false;
         var children = _childrenWrapper;
         for (int i = 0; i < children.Count; i++)
         {

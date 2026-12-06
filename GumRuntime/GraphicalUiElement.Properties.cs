@@ -144,6 +144,8 @@ public partial class GraphicalUiElement
             if (mContainedObjectAsIVisible != null && value != mContainedObjectAsIVisible.Visible)
             {
                 mContainedObjectAsIVisible.Visible = value;
+                // Hidden children are not part of their parent's convergence, so showing one changes it.
+                MarkLayoutInputChanged();
                 if (value)
                 {
                     // The element may have been given work while it was hidden and skipped.
@@ -508,6 +510,10 @@ public partial class GraphicalUiElement
                         _parent.Children.Remove(this);
                     }
                     _parent = value;
+                    if (_referenceGraph?.ReadsOwnParent == true)
+                    {
+                        ChangeReferenceParent(oldParent, value);
+                    }
 
                     // In case the object was added explicitly
                     if (_parent?.Children != null && _parent.Children.Contains(this) == false)
@@ -531,6 +537,7 @@ public partial class GraphicalUiElement
 
                 // Runs for every removal path (Parent = null, RemoveChild, Children.Remove/Clear).
                 // A suspended parent only records the layout as dirty.
+                oldParent?.MarkLayoutInputChanged();
                 oldParent?.UpdateLayoutAfterChildRemoved();
 
                 // An append to a stack cannot change the children before it (#6702).
@@ -602,6 +609,8 @@ public partial class GraphicalUiElement
             {
                 if (mWhatContainsThis != null)
                 {
+                    // A container with no renderable lays out what it contains, which this no longer is.
+                    mWhatContainsThis.MarkLayoutInputChanged();
                     mWhatContainsThis.mWhatThisContains.Remove(this); ;
                 }
 
@@ -611,6 +620,7 @@ public partial class GraphicalUiElement
                 {
                     mWhatContainsThis.mWhatThisContains.Add(this);
                 }
+                MarkLayoutInputChanged();
                 RefreshEffectiveSnap();
             }
         }

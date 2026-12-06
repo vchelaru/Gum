@@ -223,6 +223,10 @@ public sealed class VariableReferenceGraph
             foreach (string read in row.ReadNames)
             {
                 _readMembers.Add(read.Substring(read.LastIndexOf('.') + 1));
+                if (read.StartsWith("Parent.", StringComparison.Ordinal))
+                {
+                    ReadsOwnParent = true;
+                }
             }
             foreach (string member in row.ParentMembers)
             {
@@ -254,6 +258,8 @@ public sealed class VariableReferenceGraph
     /// a laid-out value such as <c>AbsoluteWidth</c>, or <c>Index</c>.
     /// </summary>
     internal bool HasLiveLayoutRows { get; private set; }
+
+    internal bool ReadsOwnParent { get; private set; }
 
     /// <summary>True when one of the rows of <see cref="HasLiveLayoutRows"/> reads only names, so it applies without Gum.Expressions.</summary>
     internal bool HasPlainLiveLayoutRows { get; private set; }

@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.GueDeriving;
+using Gum.Managers;
 using Gum.Wireframe;
 using Shouldly;
 using System;
@@ -39,10 +40,14 @@ public partial class LayoutRandomTreeSweepTests
         FontScaledWidth,
         ToggleSnap,
         GlobalFontScale,
-        Canvas
+        Canvas,
+        ToggleReverses
     }
 
-    private static readonly OracleEdit[] OracleEdits = (OracleEdit[])Enum.GetValues(typeof(OracleEdit));
+    // ToggleReverses is left out of the default edits so the existing seeds keep their edit streams.
+    private static readonly OracleEdit[] OracleEdits =
+        ((OracleEdit[])Enum.GetValues(typeof(OracleEdit))).Where(e => e != OracleEdit.ToggleReverses).ToArray();
+    private static readonly OracleEdit[] OracleEditsWithReverses = (OracleEdit[])Enum.GetValues(typeof(OracleEdit));
 
     private sealed record OracleStep(string Label, string All, string Visible, string Events, int LayoutResumed, string? Fresh);
 
@@ -162,6 +167,18 @@ public partial class LayoutRandomTreeSweepTests
                 root.Runtime.UpdateLayout();
                 return "canvas";
             }
+            case OracleEdit.ToggleReverses:
+            {
+                List<Node> arranged = all.Where(n => !n.IsText && n.Layout != ChildrenLayout.Regular).ToList();
+                if (arranged.Count == 0)
+                {
+                    return "none";
+                }
+                Node target = arranged[rng.Int(0, arranged.Count)];
+                target.Reverses = !target.Reverses;
+                target.Runtime.ReversesChildren = target.Reverses;
+                return $"toggle reverses #{target.Id}";
+            }
             default:
                 return "none";
         }
@@ -186,8 +203,10 @@ public partial class LayoutRandomTreeSweepTests
     /// <summary>
     /// Runs one seed's edits, one at a time (<paramref name="batched"/> false) or in suspended batches alternating
     /// between <see cref="GraphicalUiElement.SuspendLayout"/> and the deferred-layout scope, and records every step.
+    /// With <paramref name="reverses"/>, about half the stacks and grids start reversed and edits can toggle that.
     /// </summary>
-    private static List<OracleStep> RunOracle(int seed, bool wellFormed, bool batched, bool skipRepeated, bool withFresh)
+    private static List<OracleStep> RunOracle(int seed, bool wellFormed, bool batched, bool skipRepeated, bool withFresh,
+        bool reverses = false)
     {
         float fontScale = GraphicalUiElement.GlobalFontScale;
         float canvasWidth = GraphicalUiElement.CanvasWidth;
@@ -202,6 +221,15 @@ public partial class LayoutRandomTreeSweepTests
         try
         {
             Node root = GenerateTree(seed, wellFormed);
+            if (reverses)
+            {
+                Rng reverseRng = new Rng(seed + 300000);
+                foreach (Node node in Walk(root).Where(n => !n.IsText && n.Layout != ChildrenLayout.Regular))
+                {
+                    node.Reverses = reverseRng.Chance(50);
+                }
+            }
+            OracleEdit[] edits = reverses ? OracleEditsWithReverses : OracleEdits;
             BuildSuspended(root);
             s_eventLog = log;
             Rng rng = new Rng(seed + 200000);
@@ -214,7 +242,7 @@ public partial class LayoutRandomTreeSweepTests
                 {
                     for (int i = start; i < System.Math.Min(start + stepSize, OracleMutationsPerSeed); i++)
                     {
-                        labels.Add(ApplyOracleEdit(root, rng, OracleEdits[rng.Int(0, OracleEdits.Length)]));
+                        labels.Add(ApplyOracleEdit(root, rng, edits[rng.Int(0, edits.Length)]));
                     }
                 }
 
@@ -267,7 +295,8 @@ public partial class LayoutRandomTreeSweepTests
         return steps;
     }
 
-    private List<string> CompareOracleRuns(bool wellFormed, bool batched, IReadOnlyCollection<int> knownFreshDivergentSeeds)
+    private List<string> CompareOracleRuns(bool wellFormed, bool batched, IReadOnlyCollection<int> knownFreshDivergentSeeds,
+        bool reverses = false)
     {
         List<string> failures = new();
         List<string> divergences = new();
@@ -275,8 +304,8 @@ public partial class LayoutRandomTreeSweepTests
         int mutations = 0;
         for (int seed = OracleFirstSeed; seed < OracleFirstSeed + seeds; seed++)
         {
-            List<OracleStep> optimized = RunOracle(seed, wellFormed, batched, skipRepeated: true, withFresh: wellFormed);
-            List<OracleStep> unoptimized = RunOracle(seed, wellFormed, batched, skipRepeated: false, withFresh: wellFormed);
+            List<OracleStep> optimized = RunOracle(seed, wellFormed, batched, skipRepeated: true, withFresh: wellFormed, reverses);
+            List<OracleStep> unoptimized = RunOracle(seed, wellFormed, batched, skipRepeated: false, withFresh: wellFormed, reverses);
             mutations += OracleMutationsPerSeed;
 
             if (optimized.Count != unoptimized.Count)
@@ -366,6 +395,24 @@ public partial class LayoutRandomTreeSweepTests
     public void PerNodeOracle_EditsInSuspendedBatches_ShouldMatchAFreshBuildAndTheUnoptimizedEngine(bool wellFormed)
     {
         List<string> failures = CompareOracleRuns(wellFormed, batched: true, KnownFreshDivergentSeedsBatched);
+
+        failures.Count.ShouldBe(0, string.Join("\n", failures.Take(5)));
+    }
+
+    // Seeds where both engines diverge from a fresh build with reversed stacks and grids (full 200-seed run). The
+    // same pre-existing gaps as above: mostly GlobalFontScale, plus a few live moves and resizes.
+    private static readonly HashSet<int> KnownFreshDivergentSeedsReversedOneAtATime =
+        new() { 5009, 5010, 5032, 5070, 5075, 5081, 5088, 5109, 5140, 5147, 5152, 5172, 5178, 5181 };
+    private static readonly HashSet<int> KnownFreshDivergentSeedsReversedBatched =
+        new() { 5070, 5075, 5109, 5140, 5152, 5172, 5181 };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PerNodeOracle_WithReversedStacksAndGrids_ShouldMatchAFreshBuildAndTheUnoptimizedEngine(bool batched)
+    {
+        List<string> failures = CompareOracleRuns(wellFormed: true, batched,
+            batched ? KnownFreshDivergentSeedsReversedBatched : KnownFreshDivergentSeedsReversedOneAtATime, reverses: true);
 
         failures.Count.ShouldBe(0, string.Join("\n", failures.Take(5)));
     }

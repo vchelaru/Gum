@@ -298,7 +298,7 @@ public class LayoutShallowUpdateWrapTests : BaseTestClass
     }
 
     [Fact]
-    public void ShallowUpdateLayout_OnWrappingStackOfFixedChildren_ShouldLayOutEachChildOnce()
+    public void ShallowUpdateLayout_OnWrappingStackOfFixedChildren_ShouldOnlyPlaceEachChild()
     {
         ContainerRuntime stack = Stack(vertical: true, width: 37, height: 29);
         stack.MaxWidth = 42;
@@ -308,16 +308,19 @@ public class LayoutShallowUpdateWrapTests : BaseTestClass
         stack.AddChild(Fixed(20, 20));
         stack.UpdateLayout();
 
-        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        int callsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+        int placesBefore = GraphicalUiElement.PlaceOnlyVisitCount;
         stack.UpdateLayout(true, 0);
-        int calls = GraphicalUiElement.UpdateLayoutCallCount - before;
+        int calls = GraphicalUiElement.UpdateLayoutCallCount - callsBefore;
+        int places = GraphicalUiElement.PlaceOnlyVisitCount - placesBefore;
 
-        // The stack, and each of its children once.
-        calls.ShouldBe(4);
+        // Only the stack lays out. Each child keeps its earlier layout and is placed in both of the stack's passes.
+        calls.ShouldBe(1);
+        places.ShouldBe(6);
     }
 
     [Fact]
-    public void ShallowUpdateLayout_OnWrappingStackWithRatioChild_ShouldLayOutOnlyTheRatioChildAgainAndNotItsDescendants()
+    public void ShallowUpdateLayout_OnWrappingStackWithRatioChild_ShouldOnlyPlaceItsChildrenAndNotVisitTheGrandchild()
     {
         ContainerRuntime stack = Stack(vertical: true, width: 37, height: 29);
         stack.MaxWidth = 42;
@@ -333,11 +336,15 @@ public class LayoutShallowUpdateWrapTests : BaseTestClass
         ratio.AddChild(Fixed(5, 5));
         stack.UpdateLayout();
 
-        int before = GraphicalUiElement.UpdateLayoutCallCount;
+        int callsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+        int placesBefore = GraphicalUiElement.PlaceOnlyVisitCount;
         stack.UpdateLayout(true, 0);
-        int calls = GraphicalUiElement.UpdateLayoutCallCount - before;
+        int calls = GraphicalUiElement.UpdateLayoutCallCount - callsBefore;
+        int places = GraphicalUiElement.PlaceOnlyVisitCount - placesBefore;
 
-        // The stack, the fixed child, and the Ratio child twice (its x in the wrap pass, then in full). Not the grandchild.
-        calls.ShouldBe(4);
+        // Only the stack lays out. Both children keep their earlier layouts and are placed in both of the stack's
+        // passes (the Ratio child's x in the wrap pass, then in full). Not the grandchild.
+        calls.ShouldBe(1);
+        places.ShouldBe(4);
     }
 }

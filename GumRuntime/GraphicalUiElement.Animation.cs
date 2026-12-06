@@ -96,6 +96,14 @@ public partial class GraphicalUiElement
         isSelfIdle = _animationController?.IsPlaying != true;
 #endif
 
+        var trimmedSource = asSprite as ITrimmedFrameSource;
+        bool wasTrimmed = false;
+        FrameTrim trimBefore = default;
+        if (trimmedSource != null)
+        {
+            wasTrimmed = trimmedSource.TryGetFrameTrim(out trimBefore);
+        }
+
         var didSpriteUpdate = asAnimatable?.AnimateSelf(secondDifference) ?? false;
 
         if (didSpriteUpdate)
@@ -103,6 +111,13 @@ public partial class GraphicalUiElement
             // update this texture coordinates:
 
             UpdateTextureValuesFrom(asSprite!);
+
+            // Layout reads a trimmed frame's original size, which no texture setter reports when two frames share
+            // a packed region, so the next layout above must not place this subtree as clean.
+            if (trimmedSource != null && HasFrameTrimChanged(trimmedSource, wasTrimmed, trimBefore))
+            {
+                MarkLayoutInputChanged();
+            }
         }
 
         // Only a renderable that reports its AnimationChain playback flag can be skipped. Any other
@@ -219,6 +234,17 @@ public partial class GraphicalUiElement
             }
         }
         return -1;
+    }
+
+    static bool HasFrameTrimChanged(ITrimmedFrameSource source, bool wasTrimmed, FrameTrim before)
+    {
+        bool isTrimmed = source.TryGetFrameTrim(out FrameTrim after);
+        if (isTrimmed != wasTrimmed)
+        {
+            return true;
+        }
+        return isTrimmed &&
+            (after.OriginalWidth != before.OriginalWidth || after.OriginalHeight != before.OriginalHeight);
     }
 
     public void UpdateTextureValuesFrom(ITextureCoordinate asSprite)

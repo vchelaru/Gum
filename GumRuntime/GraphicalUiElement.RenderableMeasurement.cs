@@ -147,6 +147,11 @@ public partial class GraphicalUiElement
         {
             UpdateLayout();
         }
+        else
+        {
+            // Layout reads more of the renderable than its size, such as texture coordinates from the texture.
+            MarkLayoutInputChanged();
+        }
     }
 
     bool DoesLayoutReadChangedMeasurement(in RenderableMeasurement before)

@@ -958,6 +958,36 @@ public partial class GraphicalUiElement
         }
     }
 
+    // Whether a layout of this element queues live-layout rows, so it is never placed instead of laid out.
+    private bool QueuesLiveLayoutRows() =>
+        _hasLiveLayoutRows || (mWhatContainsThis is GraphicalUiElement container && container._hasLiveLayoutRows);
+
+    // A move can place the parent directly, without laying out its children.
+    private void HandleReferenceParentPositionChanged(object? sender, EventArgs args)
+    {
+        BeginOutermostLayoutIfNeeded();
+        try
+        {
+            QueueLiveLayoutOwner(this);
+        }
+        finally
+        {
+            EndLayout();
+        }
+    }
+
+    private void ChangeReferenceParent(GraphicalUiElement? previous, GraphicalUiElement? current)
+    {
+        if (previous != null)
+        {
+            previous.PositionChanged -= HandleReferenceParentPositionChanged;
+        }
+        if (current != null)
+        {
+            current.PositionChanged += HandleReferenceParentPositionChanged;
+        }
+    }
+
     // The children from startIndex on have a new Index: queue the owners of rows reading it, and run them now unless a
     // layout is under way, which runs them when it ends. Costs a field check per moved child, like the move itself.
     private void QueueSiblingIndexReaders(int startIndex)
@@ -1643,10 +1673,23 @@ public partial class GraphicalUiElement
         }
         if (graph == null || !graph.IsCurrent(element))
         {
+            bool readParent = graph?.ReadsOwnParent == true;
             graph = VariableReferenceGraph.GetFor(element);
             _referenceGraph = graph;
+            if (readParent != graph.ReadsOwnParent)
+            {
+                ChangeReferenceParent(readParent ? _parent : null, graph.ReadsOwnParent ? _parent : null);
+            }
+            bool hadLiveLayoutRows = _hasLiveLayoutRows;
             _hasLiveLayoutRows = graph.HasLiveLayoutRows;
             _hasSiblingIndexRows = graph.HasSiblingIndexRows;
+            if (_hasLiveLayoutRows && !hadLiveLayoutRows)
+            {
+                // A layout of this element or of anything it contains queues these rows now, which placing a
+                // converged subtree instead of laying it out would skip.
+                MarkLayoutInputChanged();
+                ClearSubtreeLayoutCleanDownward(UnlimitedDepth);
+            }
         }
         return graph;
     }

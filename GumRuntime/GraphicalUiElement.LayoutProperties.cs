@@ -247,6 +247,8 @@ public partial class GraphicalUiElement
                     text.TextOverflowVerticalMode = value;
                 }
                 textOverflowVerticalMode = value;
+                // Layout reads it (a text sized from its lines always spills over), without laying out on its own.
+                MarkLayoutInputChanged();
                 ReportTypedPropertyChanged("TextOverflowVerticalMode");
             }
         }

@@ -29,6 +29,12 @@ Rounding helps the comparison skip more frames: show whole numbers or one decima
 
 A `Label` whose text has many lines separated by `\n` creates a new string for each line that changed whenever its text changes. Splitting it into one `Label` per line avoids those strings, but each `Label` adds about 13 KB of memory plus its own layout and drawing, so split only when separate lines change independently and a measurement shows a gain.
 
+## Let Gum Lay Out Only What Changed
+
+When a property such as `Text` or `Width` changes, Gum lays out that element and whatever its size affects, such as a parent sized by its children, and moves the elements after it in a stack. Everything else keeps its last layout. In the measured panel, one label changing to a value of a different width took 4 layout calls.
+
+Calling `UpdateLayout` yourself lays out the element and everything in it, whether it changed or not, so do not call it every frame.
+
 ## Give Changing Values a Fixed Width
 
 ```csharp
@@ -39,9 +45,9 @@ valueLabel.Visual.Width = 80;
 row.AddChild(valueLabel);
 ```
 
-By default a `Label` is as wide as its text. A value whose width changes, such as `99` becoming `100`, resizes the label, and inside a `StackPanel` that makes Gum lay out the rest of the panel too. Values with the same number of digits can still differ by a pixel, because of kerning or because a minus sign or decimal point appears.
+By default a `Label` is as wide as its text. A value whose width changes, such as `99` becoming `100`, resizes the label, and inside a `StackPanel` that moves every element after it. Values with the same number of digits can still differ by a pixel, because of kerning or because a minus sign or decimal point appears.
 
-A fixed width keeps the label the same size, so a new value lays out only that label. In the measured panel, 20 value changes went from 10,000 layout calls to 60. Pick a width that fits the longest value, because text that does not fit wraps to a new line and changes the label's height.
+A fixed width keeps the label the same size, so a new value lays out only that label. In the measured panel, 20 value changes took about 0.6 milliseconds when the labels resized and 0.07 milliseconds with fixed widths. Pick a width that fits the longest value, because text that does not fit wraps to a new line and changes the label's height.
 
 ## Batch Changes That Resize Elements
 
@@ -69,7 +75,7 @@ if (fpsChanged || enemiesChanged)
 }
 ```
 
-`GumUI.SuspendLayout()` stops all layout, and the changes made until `GumUI.ResumeLayout()` only record which elements need it. `ResumeLayout` then lays out just those elements, parents first, so each change is laid out once. Elements that did not change are laid out only when a changed element's layout reaches them, for example the elements after a resized label in a stack. In the measured panel, 20 changes that resized labels ran 10,000 layout calls (about 11 milliseconds) on their own, and 553 calls (about 0.6 milliseconds) inside the pair.
+`GumUI.SuspendLayout()` stops all layout, and the changes made until `GumUI.ResumeLayout()` only record which elements need it. `ResumeLayout` then lays out just those elements, parents first, so each change is laid out once. Elements that did not change are laid out only when a changed element's layout reaches them, for example the elements after a resized label in a stack. In the measured panel, 20 changes that resized labels took about 0.7 milliseconds on their own and 0.14 milliseconds inside the pair.
 
 The pair stops layout for all UI, not only the panel, so call `ResumeLayout` in the same frame and keep only the changes between the two calls.
 
@@ -77,7 +83,7 @@ The pair stops layout for all UI, not only the panel, so call `ResumeLayout` in 
 **Shipping after December 2026:** `GumService.SuspendLayout` and `ResumeLayout` ship in the first release after December 5, 2026, or now if building Gum from source. Before this, use the `SuspendLayout(recursive: true)` pair on one visual described below.
 {% endhint %}
 
-`SuspendLayout(recursive: true)` and `ResumeLayout(recursive: true)` on one visual, such as `debugPanel.Visual`, also batch changes and ran the same 553 layout calls here, but resuming visits every element in the panel even when nothing changed, and it ends the suspension of every element in the panel, including elements that other code suspended on purpose. Prefer `GumUI.SuspendLayout()` and `GumUI.ResumeLayout()`, and keep the `if` around either pair so frames without changes skip it.
+`SuspendLayout(recursive: true)` and `ResumeLayout(recursive: true)` on one visual, such as `debugPanel.Visual`, also batch changes, but resuming lays out most of the panel (544 layout calls in the measured panel for those 20 changes), so the same 20 changes still took about 0.7 milliseconds. That pair also ends the suspension of every element in the panel, including elements that other code suspended on purpose. Prefer `GumUI.SuspendLayout()` and `GumUI.ResumeLayout()`, and keep the `if` around either pair so frames without changes skip it.
 
 Setting `GraphicalUiElement.IsAllLayoutSuspended` and then calling `UpdateLayout` on the panel is not a replacement for the pair. `UpdateLayout` lays out every element in the panel, whether it changed or not, which was 497 layout calls per frame in the measured panel even when no size changed. That approach suits building new UI, as [IsAllLayoutSuspended](../gum-code-reference/graphicaluielement/isalllayoutsuspended.md#what-the-final-updatelayout-costs) describes.
 

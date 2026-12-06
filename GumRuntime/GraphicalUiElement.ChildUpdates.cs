@@ -288,12 +288,12 @@ public partial class GraphicalUiElement
             {
                 float widthBefore = child.mContainedObjectAsIpso?.Width ?? 0;
                 float heightBefore = child.mContainedObjectAsIpso?.Height ?? 0;
-                child.UpdateLayout(ParentUpdateType.None, childrenUpdateDepth - 1);
+                child.UpdateLayoutInNewSession(ParentUpdateType.None, childrenUpdateDepth - 1, xOrY: null);
 
                 // UpdateLayout starts a session of its own, so the visits it recorded are already void for this one.
                 if (child.NeedsFullDepthLayoutAfterSiblingsResizedIt(childrenUpdateDepth - 1, widthBefore, heightBefore))
                 {
-                    child.UpdateLayout(ParentUpdateType.None, FullUpdateDepth);
+                    child.UpdateLayoutInNewSession(ParentUpdateType.None, FullUpdateDepth, xOrY: null);
                 }
             }
         }
@@ -408,14 +408,26 @@ public partial class GraphicalUiElement
             // Every layout of a child from here goes through this, so a repeat visit can be cut down to placing it.
             void LayOutChild(GraphicalUiElement child, int depth, XOrY? xOrY)
             {
-                if (IsBeforeAppendedChildren(child) && child.IsUnchangedSinceItsLastLayout())
+                if ((child._subtreeLayoutClean || IsBeforeAppendedChildren(child)) &&
+                    child.WasLaidOutInAnEarlierSessionWithNothingPending())
                 {
-                    // Its last layout is as good as one in this session: nothing changed in it since.
-                    child._settledSession = s_session;
-                    child._settledAxis = GetAxisCode(null);
-                    if (child.TryPlaceInsteadOfLayingOutAgain(xOrY))
+                    // Its last layout is as good as one in this session if nothing in it changed since: it was
+                    // found converged then, or only children appended after it changed.
+                    bool isConverged = child.IsConvergedAcrossSessions();
+                    if (isConverged ||
+                        (IsBeforeAppendedChildren(child) && child._lastLayoutChangedNothing && child._placedAtFinalSize))
                     {
-                        return;
+                        child._settledSession = s_session;
+                        child._settledAxis = GetAxisCode(null);
+                        if (child.TryPlaceInsteadOfLayingOutAgain(xOrY))
+                        {
+                            if (isConverged)
+                            {
+                                SubtreeReuseCount++;
+                            }
+                            return;
+                        }
+                        child._settledSession = -1;
                     }
                 }
 
@@ -551,20 +563,24 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
-    /// Whether this element's last layout, in an earlier session, still holds: it ran, changed nothing, placed
-    /// this at its final size, and nothing has been skipped and recorded as dirty since. A change to this element
-    /// or below lays it out (or records it dirty), so an element with no record is as its last layout left it.
+    /// Whether this element was laid out in an earlier session and nothing has left work recorded on it since
+    /// (dirty, suspended, hidden, or a font to load), and whether a layout from its parent now would run rather
+    /// than leave it for when it is shown. That alone does not make that layout still hold: a change
+    /// below this element can lay out only the part that changed, so the caller also needs this element found
+    /// converged (<see cref="IsConvergedAcrossSessions"/>), or to know that only children after it changed.
     /// </summary>
-    private bool IsUnchangedSinceItsLastLayout() =>
-        _lastLaidOutSession != 0 && _lastLaidOutSession != s_session && _lastLayoutChangedNothing && _placedAtFinalSize &&
-        currentDirtyState == null && !mIsLayoutSuspended && Visible && mContainedObjectAsIpso != null;
+    private bool WasLaidOutInAnEarlierSessionWithNothingPending() =>
+        _lastLaidOutSession != 0 && _lastLaidOutSession != s_session &&
+        currentDirtyState == null && !mIsLayoutSuspended && !isFontDirty && Visible && mContainedObjectAsIpso != null &&
+        // The same skip as a layout from the parent, which records the layout for when an ancestor is shown.
+        (AreUpdatesAppliedWhenInvisible || mContainedObjectAsIVisible == null || !this.IsHiddenWithinRenderTarget());
 
     private static int GetAxisCode(XOrY? xOrY) => xOrY.HasValue ? (int)xOrY.Value : -1;
 
     /// <summary>
-    /// Called by the parent after it laid this element out. If nothing inside changed, remembers the visit so
-    /// the parent can skip laying this out again with the same inputs. The element itself moving does not
-    /// count: where it goes is the parent's doing, not part of laying out what is inside it.
+    /// Called by the parent after it laid this element out. If the visit moved or resized nothing, this element
+    /// included, remembers it so the parent can place this element instead of laying it out again with the same
+    /// inputs later in the session.
     /// </summary>
     private void RecordVisit(XOrY? xOrY, int changesDuringVisit)
     {
@@ -614,6 +630,12 @@ public partial class GraphicalUiElement
             (heightDependency == HierarchyDependencyType.DependsOnSiblings &&
                 ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight) !=
                     (_effectiveSnapLayoutToWholePixels ? _unsnappedHeight : mContainedObjectAsIpso.Height)))
+        {
+            return false;
+        }
+
+        // A child's position turns and mirrors with its parent's.
+        if (parentAbsoluteRotation != _settledParentRotation || isParentFlippedHorizontally != _settledParentFlipHorizontal)
         {
             return false;
         }

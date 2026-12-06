@@ -100,6 +100,7 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
         public bool Ignored;
         public bool SnapsToWholePixels;
         public float Rotation;
+        public bool Reverses;
         public List<Node> Children = new();
         public GraphicalUiElement Runtime = null!;
         public int SizeEvents;
@@ -298,6 +299,10 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
             runtime.ChildrenLayout = node.Layout;
             runtime.StackSpacing = node.Spacing;
             runtime.WrapsChildren = node.Wraps;
+            if (node.Reverses)
+            {
+                runtime.ReversesChildren = true;
+            }
             runtime.MaxWidth = node.MaxWidth;
             runtime.MaxHeight = node.MaxHeight;
             runtime.UseFixedStackChildrenSize = node.UseFixedSize;
@@ -644,6 +649,7 @@ public partial class LayoutRandomTreeSweepTests : BaseTestClass
             Ignored = source.Ignored,
             SnapsToWholePixels = source.SnapsToWholePixels,
             Rotation = source.Rotation,
+            Reverses = source.Reverses,
             Id = source.Id
         };
         foreach (Node child in source.Children)
