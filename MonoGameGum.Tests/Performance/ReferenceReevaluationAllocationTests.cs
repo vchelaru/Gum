@@ -212,7 +212,7 @@ public class ReferenceReevaluationAllocationTests : BaseTestClass
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
         ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
-        ComponentSave element = NewPair("Lay", "X = Source.AbsoluteX + 1");
+        ComponentSave element = NewPair("Lay", "X = Source.AbsoluteX * 2");
         GraphicalUiElement gue = element.ToGraphicalUiElement();
         GraphicalUiElement source = gue.GetGraphicalUiElementByName("Source")!;
         bool toggle = false;

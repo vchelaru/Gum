@@ -714,6 +714,14 @@ public partial class GraphicalUiElement
                     }
                     value = flag ? BoxedFalse : BoxedTrue;
                 }
+                if (row.HasPlainConstant && value != null)
+                {
+                    value = ElementSaveExtensions.ApplyPlainConstant(value, row.PlainConstant, row.PlainConstantKind);
+                    if (value == null)
+                    {
+                        return false;
+                    }
+                }
                 // A NaN or infinity the target refuses is reported and that row keeps its value, as on the general path.
                 // The type check compares with the value the property holds now, so a base element changed in place,
                 // or a custom variable the object cannot be asked for, goes to the general path. So does a value whose
@@ -800,6 +808,14 @@ public partial class GraphicalUiElement
             }
             row.PlainNegations = negations;
             row.PlainReadName = right.Substring(index);
+            if (negations == 0 && ElementSaveExtensions.TryParsePlainConstant(row.PlainReadName, out string read,
+                out double offset, out ElementSaveExtensions.PlainConstantKind kind))
+            {
+                row.HasPlainConstant = true;
+                row.PlainConstant = offset;
+                row.PlainConstantKind = kind;
+                row.PlainReadName = read;
+            }
         }
         return true;
     }

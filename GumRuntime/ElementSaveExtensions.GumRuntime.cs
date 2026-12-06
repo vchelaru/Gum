@@ -2049,8 +2049,15 @@ namespace GumRuntime
             string? sourceType = null;
             if (CustomEvaluateExpression == null && !IsNegation(right))
             {
-                value = ReadPlainReference(readState, right, liveRoot, findSourceType: true, out sourceType);
-                if (value == null && !IsPlainPath(right))
+                bool hasConstant = TryParsePlainConstant(right, out string constantRead, out double offset, out PlainConstantKind kind);
+                value = ReadPlainReference(readState, hasConstant ? constantRead : right, liveRoot, findSourceType: true, out sourceType);
+                if (hasConstant && value != null)
+                {
+                    // Null for a read the constant does not apply to, which then needs the package like any expression.
+                    value = ApplyPlainConstant(value, offset, kind);
+                    hasConstant = value != null;
+                }
+                if (value == null && !IsPlainPath(right) && !hasConstant)
                 {
                     // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
                     if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
@@ -2317,7 +2324,8 @@ namespace GumRuntime
         }
 
         // True when only Gum.Expressions can give the right side a value: after any leading negations it is not a plain
-        // path. Without the package such a row never applies (TryReadReference reports it), so live updates skip it.
+        // path, and without negations it is not a plain path plus or minus a number either. Without the package such a
+        // row never applies (TryReadReference reports it), so live updates skip it.
         internal static bool NeedsExpressions(string right)
         {
             int index = 0;
@@ -2325,7 +2333,119 @@ namespace GumRuntime
             {
                 index++;
             }
-            return !IsPlainPath(index == 0 ? right : right.Substring(index));
+            // The plain path first, so a row without a constant pays nothing for the constant's parse.
+            return !IsPlainPath(index == 0 ? right : right.Substring(index))
+                && !(index == 0 && TryParsePlainConstant(right, out _, out _, out _));
+        }
+
+        internal enum PlainConstantKind { Int, Float, Double }
+
+        // The one arithmetic Gum applies without Gum.Expressions: a plain path, + or -, then an unsigned number written
+        // as an int (50), a decimal with digits on both sides of a '.' (0.5, a double in C#), or either ending in f (a
+        // float), as in "GraphicalUiElement.CanvasHeight - 50". offset carries the sign. Called once per row (graph build
+        // and the first live apply), never per update.
+        internal static bool TryParsePlainConstant(string right, out string read, out double offset, out PlainConstantKind kind)
+        {
+            read = string.Empty;
+            offset = 0;
+            kind = PlainConstantKind.Int;
+            int pathEnd = 0;
+            while (pathEnd < right.Length && (char.IsLetterOrDigit(right[pathEnd]) || right[pathEnd] == '_'
+                || right[pathEnd] == '.' || right[pathEnd] == '/' || right[pathEnd] == ':'))
+            {
+                pathEnd++;
+            }
+            int index = pathEnd;
+            while (index < right.Length && right[index] == ' ')
+            {
+                index++;
+            }
+            if (pathEnd == 0 || index >= right.Length || (right[index] != '+' && right[index] != '-'))
+            {
+                return false;
+            }
+            bool subtract = right[index] == '-';
+            index++;
+            while (index < right.Length && right[index] == ' ')
+            {
+                index++;
+            }
+            int numberStart = index;
+            int end = right.Length;
+            bool isFloatLiteral = end > numberStart && (right[end - 1] == 'f' || right[end - 1] == 'F');
+            if (isFloatLiteral)
+            {
+                end--;
+            }
+            if (end == numberStart)
+            {
+                return false;
+            }
+            int dot = -1;
+            for (int i = numberStart; i < end; i++)
+            {
+                if (right[i] == '.' && dot < 0 && i > numberStart && i < end - 1)
+                {
+                    dot = i;
+                }
+                else if (right[i] < '0' || right[i] > '9')
+                {
+                    return false;
+                }
+            }
+            string path = right.Substring(0, pathEnd);
+            if (!IsPlainPath(path))
+            {
+                return false;
+            }
+            string number = right.Substring(numberStart, end - numberStart);
+            var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            if (isFloatLiteral)
+            {
+                offset = float.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
+                kind = PlainConstantKind.Float;
+            }
+            else if (dot < 0)
+            {
+                // An int literal beyond int is a uint or long in C#; only Gum.Expressions follows that.
+                if (!int.TryParse(number, System.Globalization.NumberStyles.None, invariant, out int whole))
+                {
+                    return false;
+                }
+                offset = whole;
+            }
+            else
+            {
+                offset = double.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
+                kind = PlainConstantKind.Double;
+            }
+            if (subtract)
+            {
+                offset = -offset;
+            }
+            read = path;
+            return true;
+        }
+
+        // What Gum.Expressions (C#) gives for read + offset, in the read's own type, or null when only the package can
+        // compute it: a read that is no number, or an int read with a float or double constant (a float or double in C#).
+        // A float read with an int or float constant is float arithmetic, which equals rounding the exact double sum of
+        // two floats once; with a double constant C# adds in double and the tool casts the result back to float.
+        internal static object? ApplyPlainConstant(object value, double offset, PlainConstantKind kind)
+        {
+            switch (value)
+            {
+                case float single:
+                    return kind == PlainConstantKind.Double
+                        ? (float)(single + offset)
+                        : (float)(single + (double)(float)offset);
+                case double precise:
+                    return precise + offset;
+                case int whole when kind == PlainConstantKind.Int:
+                    return unchecked(whole + (int)offset);
+                default:
+                    return null;
+            }
         }
 
         private static bool IsNegation(string right)
@@ -2504,7 +2624,11 @@ namespace GumRuntime
             }
             else
             {
-                // fallback (temporarily?)
+                if (TryParsePlainConstant(right, out string constantRead, out double offset, out PlainConstantKind kind))
+                {
+                    object? read = ReadPlainReference(stateSave, constantRead, liveRoot, findSourceType: false, out _);
+                    return read == null ? null : ApplyPlainConstant(read, offset, kind);
+                }
                 return ReadPlainReference(stateSave, right, liveRoot, findSourceType: false, out _);
             }
         }
