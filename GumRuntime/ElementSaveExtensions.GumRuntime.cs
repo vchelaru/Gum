@@ -1795,7 +1795,7 @@ namespace GumRuntime
             if (ownerGue?.Parent is GraphicalUiElement parent && parent != liveRoot)
             {
                 // The parent's own name, then the instances it sits in, up to liveRoot's own instance.
-                string path = parent.Name;
+                string path = parent.Name ?? string.Empty;
                 GraphicalUiElement current = parent;
                 while (current.ElementGueContainingThis is GraphicalUiElement container && container != liveRoot)
                 {
