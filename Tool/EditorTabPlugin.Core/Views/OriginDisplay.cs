@@ -220,6 +220,10 @@ namespace Gum.Wireframe
 
             parentFlips = false;
 
+            // Offset of the child's row or column in a wrapping stack, in the parent's unrotated space.
+            float rowOffsetX = 0;
+            float rowOffsetY = 0;
+
             if (parent != null)
             {
                 parentAbsoluteX = parent.GetAbsoluteX();
@@ -247,17 +251,33 @@ namespace Gum.Wireframe
                     {
                         for (int i = 0; i < asGue.StackedRowOrColumnIndex; i++)
                         {
-                            parentAbsoluteY += stackedDimensions[i] + parent.StackSpacing;
+                            rowOffsetY += stackedDimensions[i] + parent.StackSpacing;
                         }
                     }
                     if (parent.ChildrenLayout == Managers.ChildrenLayout.TopToBottomStack)
                     {
                         for (int i = 0; i < asGue.StackedRowOrColumnIndex; i++)
                         {
-                            parentAbsoluteX += stackedDimensions[i] + parent.StackSpacing;
+                            rowOffsetX += stackedDimensions[i] + parent.StackSpacing;
                         }
                     }
                 }
+
+                // A reversing parent mirrors the child across itself, so the spot its offset is measured
+                // from mirrors too.
+                if (asGue.IsReversedByParentOn(Gum.Converters.XOrY.X))
+                {
+                    parentOriginOffsetX = asGue.GetReverseMirrorSize(Gum.Converters.XOrY.X) - parentOriginOffsetX - rowOffsetX;
+                    rowOffsetX = 0;
+                }
+                if (asGue.IsReversedByParentOn(Gum.Converters.XOrY.Y))
+                {
+                    parentOriginOffsetY = asGue.GetReverseMirrorSize(Gum.Converters.XOrY.Y) - parentOriginOffsetY - rowOffsetY;
+                    rowOffsetY = 0;
+                }
+
+                parentAbsoluteX += rowOffsetX;
+                parentAbsoluteY += rowOffsetY;
             }
 
             var parentAbsoluteRotation = 0.0f;
@@ -295,10 +315,17 @@ namespace Gum.Wireframe
             selectedObjectX = asGue.AbsoluteX;
             selectedObjectY = asGue.AbsoluteY;
 
-            if (parentFlips)
+            // A flipping or reversing parent measures the child's offset to its opposite edge.
+            bool usesRightEdge = parentFlips != asGue.IsReversedByParentOn(Gum.Converters.XOrY.X);
+            bool usesBottomEdge = asGue.IsReversedByParentOn(Gum.Converters.XOrY.Y);
+
+            if (usesRightEdge || usesBottomEdge)
             {
                 var rotationMatrix = asGue.GetAbsoluteRotationMatrix();
-                Vector3 offset = new Vector3(asGue.AbsoluteWidth, 0, 0);
+                Vector3 offset = new Vector3(
+                    usesRightEdge ? asGue.AbsoluteWidth : 0,
+                    usesBottomEdge ? asGue.AbsoluteHeight : 0,
+                    0);
                 offset = Vector3.Transform(offset, rotationMatrix);
                 selectedObjectX += offset.X;
                 selectedObjectY += offset.Y;

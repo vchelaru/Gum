@@ -213,7 +213,8 @@ public class GumProjectSave
         /// Each element lists the animation files it owns in <see cref="ElementSave.AnimationFiles"/> (#7981), and the
         /// runtime loader follows that list instead of searching. Projects below this version have no list, so they
         /// keep finding animation files by the <c>{ElementName}Animations.ganx</c> naming convention.
-        /// See <see cref="GumProjectSave.UsesExplicitAnimationFileReferences"/>.
+        /// See <see cref="GumProjectSave.UsesExplicitAnimationFileReferences"/>. The Container standard element's
+        /// <c>ReversesChildren</c> variable shares this slot.
         /// </summary>
         ExplicitAnimationFileReferences = 11,
     }

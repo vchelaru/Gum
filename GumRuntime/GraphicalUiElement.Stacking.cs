@@ -281,6 +281,76 @@ public partial class GraphicalUiElement
             this.EffectiveParentGue.ChildrenLayout == ChildrenLayout.AutoGridVertical);
     }
 
+    /// <summary>
+    /// Whether this element's <see cref="ReversesChildren"/> mirrors where its layout places children on
+    /// <paramref name="axis"/>: the stacking axis of a stack, both axes of a wrapping stack or an auto-grid.
+    /// </summary>
+    private bool GetIfReversesChildrenOn(XOrY axis)
+    {
+        if (!mReversesChildren)
+        {
+            return false;
+        }
+        switch (ChildrenLayout)
+        {
+            case ChildrenLayout.TopToBottomStack:
+                return axis == XOrY.Y || mWrapsChildren;
+            case ChildrenLayout.LeftToRightStack:
+                return axis == XOrY.X || mWrapsChildren;
+            case ChildrenLayout.AutoGridHorizontal:
+            case ChildrenLayout.AutoGridVertical:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether this element's parent places it mirrored on <paramref name="axis"/> (see <see cref="ReversesChildren"/>).
+    /// </summary>
+    public bool IsReversedByParentOn(XOrY axis) =>
+        !ignoredByParentLayout && EffectiveParentGue?.GetIfReversesChildrenOn(axis) == true;
+
+    /// <summary>
+    /// The size a reversing parent mirrors this element's position across on <paramref name="axis"/>: the parent's
+    /// size, which for a grid child is the whole grid rather than its cell.
+    /// </summary>
+    public float GetReverseMirrorSize(XOrY axis)
+    {
+        if (GetIfParentIsAutoGrid())
+        {
+            var gridParent = EffectiveParentGue!;
+            return axis == XOrY.X ? gridParent.AbsoluteWidth : gridParent.AbsoluteHeight;
+        }
+        GetParentDimensions(out float parentWidth, out float parentHeight);
+        return axis == XOrY.X ? parentWidth : parentHeight;
+    }
+
+    // This element's X as its parent's layout computed it, before any reversing mirror.
+    private static float GetUnreversedX(GraphicalUiElement element)
+    {
+        var ipso = (IPositionedSizedObject)element;
+        return element.IsReversedByParentOn(XOrY.X)
+            ? element.GetReverseMirrorSize(XOrY.X) - ipso.X - ipso.Width
+            : ipso.X;
+    }
+
+    /// <summary>
+    /// Mirrors a position the parent layout computed for this element across the parent on each axis the parent
+    /// reverses. The same call turns a mirrored position back into the one the layout computed.
+    /// </summary>
+    private void MirrorIfReversedByParent(ref float x, ref float y)
+    {
+        if (IsReversedByParentOn(XOrY.X))
+        {
+            x = GetReverseMirrorSize(XOrY.X) - x - RequiredContainedObject.Width;
+        }
+        if (IsReversedByParentOn(XOrY.Y))
+        {
+            y = GetReverseMirrorSize(XOrY.Y) - y - RequiredContainedObject.Height;
+        }
+    }
+
     private bool GetIfParentWidthHeightDependOnChildren()
     {
         return (this.EffectiveParentGue as GraphicalUiElement)?.GetIfDimensionsDependOnChildren() == true;
@@ -532,7 +602,7 @@ public partial class GraphicalUiElement
                         // Offsets are in unflipped space. Under a flipped parent the previous sibling's X is its
                         // mirrored left edge, so its unflipped right edge is the parent width minus that X.
                         var previousRight = parentGue.GetAbsoluteFlipHorizontal()
-                            ? parentGue.AbsoluteWidth - whatToStackAfter.X
+                            ? parentGue.AbsoluteWidth - GetUnreversedX((GraphicalUiElement)whatToStackAfter)
                             : GetStackedEnd((GraphicalUiElement)whatToStackAfter, XOrY.X);
                         whatToStackAfterX = previousRight + parentGue.StackSpacing;
 

@@ -67,6 +67,8 @@ public class ExclusionsLogic
                 return GetIfStackSpacingIsExcluded(finder);
             case "WrapsChildren":
                 return GetIfWrapsChildrenIsExcluded(finder);
+            case "ReversesChildren":
+                return GetIfReversesChildrenIsExcluded(finder);
             case "TextOverflowHorizontalMode":
                 return GetIfOverflowHorizontalModeExcluded(finder);
             case "Wrap":
@@ -204,6 +206,12 @@ public class ExclusionsLogic
                 childrenLayout == ChildrenLayout.AutoGridVertical;
         }
         return !showSpacing;
+    }
+
+    private bool GetIfReversesChildrenIsExcluded(RecursiveVariableFinder finder)
+    {
+        var childrenLayoutVariable = finder.GetVariable("ChildrenLayout");
+        return !(childrenLayoutVariable?.Value is ChildrenLayout childrenLayout) || childrenLayout == ChildrenLayout.Regular;
     }
 
     private bool GetIfWrapsChildrenIsExcluded(RecursiveVariableFinder finder)

@@ -237,6 +237,10 @@ public static class GraphicalUiElementPropertyReadExtensions
             case "Wraps Children":
                 value = element.WrapsChildren;
                 return true;
+            case "ReversesChildren":
+            case "Reverses Children":
+                value = element.ReversesChildren;
+                return true;
         }
 
         // Not in the base set: fall through to reflection on the concrete runtime type. The caller

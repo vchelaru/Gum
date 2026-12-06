@@ -220,9 +220,17 @@ public partial class GraphicalUiElement
             return size;
         }
         float start = GetUnsnappedStackStart(axis);
-        return float.IsNaN(start)
-            ? RoundToWholePixel(size)
-            : RoundToWholePixel(start + size) - RoundToWholePixel(start);
+        if (float.IsNaN(start))
+        {
+            return RoundToWholePixel(size);
+        }
+        if (IsReversedByParentOn(axis))
+        {
+            // A reversed stack mirrors the edges, so round them where they are drawn.
+            float mirrorSize = GetReverseMirrorSize(axis);
+            return RoundToWholePixel(mirrorSize - start) - RoundToWholePixel(mirrorSize - start - size);
+        }
+        return RoundToWholePixel(start + size) - RoundToWholePixel(start);
     }
 
     /// <summary>
@@ -286,13 +294,24 @@ public partial class GraphicalUiElement
     private static float GetStackedEnd(GraphicalUiElement previous, XOrY axis)
     {
         var ipso = (IPositionedSizedObject)previous;
+        float start;
+        float size;
         if (previous._effectiveSnapLayoutToWholePixels && !previous._isSnapSkippedForRotation)
         {
-            return axis == XOrY.X
-                ? previous._unsnappedX + previous._unsnappedWidth
-                : previous._unsnappedY + previous._unsnappedHeight;
+            start = axis == XOrY.X ? previous._unsnappedX : previous._unsnappedY;
+            size = axis == XOrY.X ? previous._unsnappedWidth : previous._unsnappedHeight;
         }
-        return axis == XOrY.X ? ipso.X + ipso.Width : ipso.Y + ipso.Height;
+        else
+        {
+            start = axis == XOrY.X ? ipso.X : ipso.Y;
+            size = axis == XOrY.X ? ipso.Width : ipso.Height;
+        }
+        if (previous.IsReversedByParentOn(axis))
+        {
+            // Undo the mirror, which used the laid-out size (see MirrorIfReversedByParent).
+            start = previous.GetReverseMirrorSize(axis) - start - (axis == XOrY.X ? ipso.Width : ipso.Height);
+        }
+        return start + size;
     }
 
     #endregion

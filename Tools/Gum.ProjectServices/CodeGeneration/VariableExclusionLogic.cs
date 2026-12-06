@@ -34,6 +34,7 @@ namespace Gum.ProjectServices.CodeGeneration
                         case "Guide":
                         case "Rotation":
                         case "TextureAddress":
+                        case "ReversesChildren":
                         case "WrapsChildren":
                         case "SourceFile":
                             return true;

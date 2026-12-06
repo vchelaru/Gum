@@ -1044,6 +1044,25 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
+    /// Whether children fill in the opposite order on every axis the <see cref="ChildrenLayout"/> fills. A
+    /// TopToBottomStack places its first child at the bottom and each next one above it, a LeftToRightStack places
+    /// its first child at the right, and a wrapping stack or an auto-grid starts at the bottom-right corner. A child's
+    /// offset on a reversed axis is still the gap after the previous child. Has no effect on a Regular layout.
+    /// </summary>
+    public bool ReversesChildren
+    {
+        get { return mReversesChildren; }
+        set
+        {
+            if (mReversesChildren != value)
+            {
+                mReversesChildren = value; UpdateLayout();
+                ReportTypedPropertyChanged("ReversesChildren");
+            }
+        }
+    }
+
+    /// <summary>
     /// Whether the rendering of this object's children should be clipped to the bounds of this object. If false
     /// then children can render outside of the bounds of this object.
     /// </summary>

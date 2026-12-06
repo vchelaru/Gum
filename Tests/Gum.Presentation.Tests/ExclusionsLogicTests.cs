@@ -180,6 +180,20 @@ public class ExclusionsLogicTests : BaseTestClass
         _logic.GetIfVariableIsExcluded(variable, finder).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(ChildrenLayout.Regular, true)]
+    [InlineData(ChildrenLayout.TopToBottomStack, false)]
+    [InlineData(ChildrenLayout.LeftToRightStack, false)]
+    [InlineData(ChildrenLayout.AutoGridHorizontal, false)]
+    [InlineData(ChildrenLayout.AutoGridVertical, false)]
+    public void ReversesChildren_ShownOnlyWhenChildrenLayoutPlacesChildren(ChildrenLayout layout, bool isExcluded)
+    {
+        RecursiveVariableFinder finder = MakeFinder(("ChildrenLayout", layout));
+        VariableSave variable = new() { Name = "ReversesChildren" };
+
+        _logic.GetIfVariableIsExcluded(variable, finder).ShouldBe(isExcluded);
+    }
+
     [Fact]
     public void StackSpacing_HiddenWhenChildrenLayoutIsRegular()
     {

@@ -294,13 +294,16 @@ public partial class GraphicalUiElement
             effectiveParent.WrapsChildren &&
 
             // * And the object is outside of parent's bounds plus any overhang its negative padding allows
-            // (a flipped LeftToRightStack runs leftward, so it overflows its left edge)
+            // (a flipped or reversed LeftToRightStack runs leftward, so it overflows its left edge, and a
+            // reversed TopToBottomStack runs upward)
             ((effectiveParent.ChildrenLayout == Gum.Managers.ChildrenLayout.LeftToRightStack &&
-                (isParentFlippedHorizontally
+                (isParentFlippedHorizontally != effectiveParent.ReversesChildren
                     ? this.GetAbsoluteLeft() < effectiveParent.GetAbsoluteLeft() - effectiveParent.GetNegativePaddingOverhang(XOrY.X)
                     : this.GetAbsoluteRight() > effectiveParent.GetAbsoluteRight() + effectiveParent.GetNegativePaddingOverhang(XOrY.X))) ||
             (effectiveParent.ChildrenLayout == Gum.Managers.ChildrenLayout.TopToBottomStack &&
-                this.GetAbsoluteBottom() > effectiveParent.GetAbsoluteBottom() + effectiveParent.GetNegativePaddingOverhang(XOrY.Y)));
+                (effectiveParent.ReversesChildren
+                    ? this.GetAbsoluteTop() < effectiveParent.GetAbsoluteTop() - effectiveParent.GetNegativePaddingOverhang(XOrY.Y)
+                    : this.GetAbsoluteBottom() > effectiveParent.GetAbsoluteBottom() + effectiveParent.GetNegativePaddingOverhang(XOrY.Y))));
 
         if (shouldWrap)
         {
@@ -377,6 +380,8 @@ public partial class GraphicalUiElement
 
         unitOffsetX += parentOriginOffsetX;
         unitOffsetY += parentOriginOffsetY;
+
+        MirrorIfReversedByParent(ref unitOffsetX, ref unitOffsetY);
 
         if (parentRotation != 0)
         {
@@ -611,6 +616,11 @@ public partial class GraphicalUiElement
                     var firstChild = effectiveParent.GetFirstPlacedChild()!;
                     // Stack after the first child's laid-out top, which includes its own Y offset.
                     var firstChildTop = ((IPositionedSizedObject)firstChild).Y;
+                    if (firstChild.IsReversedByParentOn(XOrY.Y))
+                    {
+                        float unusedX = 0;
+                        firstChild.MirrorIfReversedByParent(ref unusedX, ref firstChildTop);
+                    }
                     unitOffsetY += firstChildTop + visibleIndex * (firstChild.AbsoluteHeight + effectiveParent.StackSpacing);
                 }
                 this.StackedRowOrColumnIndex = 0;
