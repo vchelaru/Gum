@@ -43,7 +43,7 @@ public partial class GraphicalUiElement
 {
 
     // Records the type of update needed when layout resumes
-    private void MakeDirty(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY)
+    private void MakeDirty(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY, bool invalidateLayout = false)
     {
         RecordGlobalDeferral();
         if (currentDirtyState == null)
@@ -54,6 +54,21 @@ public partial class GraphicalUiElement
             currentDirtyState.ParentUpdateType = ParentUpdateType.None;
             currentDirtyState.ChildrenUpdateDepth = 0;
             currentDirtyState.XOrY = xOrY;
+            currentDirtyState.LastDeferredInvalidationSession = 0;
+        }
+
+        if (invalidateLayout)
+        {
+            // Consecutive top-level deferrals on this element leave the same ancestors dirty. Any
+            // intervening layout gets another session; reparenting also discards the previous proof.
+            bool nested = s_layoutDepth > 1;
+            if (nested || currentDirtyState.LastDeferredInvalidationSession == 0 ||
+                currentDirtyState.LastDeferredInvalidationSession != s_session - 1)
+            {
+                // An interrupted layout can still visit these descendants before returning to its caller.
+                InvalidateLayoutPath(markInput: true, flushPending: nested);
+            }
+            currentDirtyState.LastDeferredInvalidationSession = nested ? 0 : s_session;
         }
 
         currentDirtyState.ParentUpdateType = currentDirtyState.ParentUpdateType | parentUpdateType;

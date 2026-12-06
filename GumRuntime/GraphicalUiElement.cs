@@ -108,6 +108,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         public ParentUpdateType ParentUpdateType;
         public int ChildrenUpdateDepth;
         public XOrY? XOrY;
+        public long LastDeferredInvalidationSession;
     }
 
     public enum ParentUpdateType

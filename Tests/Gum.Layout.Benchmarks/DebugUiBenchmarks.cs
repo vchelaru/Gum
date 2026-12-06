@@ -41,6 +41,24 @@ public class DebugUiBenchmarks : LayoutBenchmarkTestBase
     }
 
     [Fact]
+    public void Stack_SuspendedWidthAssignments()
+    {
+        const string mutation = "50 suspended width sets";
+        List<BenchmarkSample> samples = _runner.RunSeries("Stack-SuspendedWidthSets", new[] { 1, 100, 1000 },
+            size => LayoutTreeShapes.VaryingWidthStack(CrossAxisDistribution.Equal, size), mutation,
+            (tree, _) =>
+            {
+                tree.Root.SuspendLayout();
+                for (int i = 0; i < 50; i++)
+                {
+                    tree.Root.Width = 400 + i % 2;
+                }
+            });
+        samples.Where(sample => sample.Scenario == mutation)
+            .ShouldAllBe(sample => !sample.Abandoned && sample.CallsPerRun == 0);
+    }
+
+    [Fact]
     public void MixedDebugPanel_SameSizeValues()
     {
         AssertWrapsText(_runner.RunSeries("MixedDebugPanel-SameSizeValues", PanelRows, LayoutTreeShapes.MixedDebugPanel,

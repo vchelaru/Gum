@@ -510,6 +510,10 @@ public partial class GraphicalUiElement
                         _parent.Children.Remove(this);
                     }
                     _parent = value;
+                    if (currentDirtyState != null)
+                    {
+                        currentDirtyState.LastDeferredInvalidationSession = 0;
+                    }
                     if (_referenceGraph?.ReadsOwnParent == true)
                     {
                         ChangeReferenceParent(oldParent, value);
@@ -610,7 +614,7 @@ public partial class GraphicalUiElement
                 if (mWhatContainsThis != null)
                 {
                     // A container with no renderable lays out what it contains, which this no longer is.
-                    mWhatContainsThis.MarkLayoutInputChanged();
+                    mWhatContainsThis.InvalidateLayoutPath(markInput: true, flushPending: true);
                     mWhatContainsThis.mWhatThisContains.Remove(this); ;
                 }
 

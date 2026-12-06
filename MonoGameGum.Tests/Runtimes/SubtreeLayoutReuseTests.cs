@@ -693,6 +693,49 @@ public class SubtreeLayoutReuseTests : BaseTestClass
     }
 
     [Fact]
+    public void ReparentWhileSuspended_InvalidatesTheNewAncestorsEvenOnConsecutiveRequests()
+    {
+        ContainerRuntime root = Box(200, 100);
+        ContainerRuntime parent = Box(40, 30);
+        ContainerRuntime child = Box(10, 10);
+        root.AddChild(parent);
+        root.UpdateLayout();
+        root.UpdateLayout();
+        root.IsSubtreeLayoutClean.ShouldBeTrue();
+
+        child.SuspendLayout();
+        child.Width = 20;
+        child.Parent = parent;
+
+        root.IsSubtreeLayoutClean.ShouldBeFalse();
+        child.ResumeLayout();
+        child.AbsoluteWidth.ShouldBe(20);
+    }
+
+    [Fact]
+    public void MovingBetweenScreens_KeepsThePreviousScreensDeferredInvalidation()
+    {
+        GraphicalUiElement oldScreen = new();
+        GraphicalUiElement newScreen = new();
+        ContainerRuntime panel = Box(200, 100);
+        ContainerRuntime row = Box(40, 30);
+        ContainerRuntime leaf = Box(10, 10);
+        panel.ElementGueContainingThis = oldScreen;
+        panel.AddChild(row);
+        row.AddChild(leaf);
+        oldScreen.UpdateLayout();
+        oldScreen.UpdateLayout();
+
+        oldScreen.SuspendLayout();
+        ((IRenderableIpso)leaf.RenderableComponent!).Width = 73;
+        oldScreen.UpdateLayout();
+        panel.ElementGueContainingThis = newScreen;
+        panel.UpdateLayout(GraphicalUiElement.ParentUpdateType.None, int.MaxValue / 2, gateClimbOnSizeChange: true);
+
+        leaf.AbsoluteWidth.ShouldBe(10);
+    }
+
+    [Fact]
     public void Edit_ClearsTheEditedElementAndEveryAncestor_AndNotTheSiblings()
     {
         List<Row> rows = new();
@@ -730,6 +773,118 @@ public class SubtreeLayoutReuseTests : BaseTestClass
 
         box.UpdateLayout();
         box.IsSubtreeLayoutClean.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeferredLayout_ClearsDescendantsOnlyWhenTheLayoutRuns(bool hide)
+    {
+        ContainerRuntime root = Box(200, 200);
+        ContainerRuntime row = Box(30, 20);
+        ContainerRuntime leaf = Box(10, 10);
+        root.AddChild(row);
+        row.AddChild(leaf);
+        root.UpdateLayout();
+        root.UpdateLayout();
+        if (hide)
+        {
+            root.Visible = false;
+        }
+        else
+        {
+            root.SuspendLayout();
+        }
+
+        // A raw renderable change is only corrected by a layout that reaches it.
+        ((IRenderableIpso)leaf.RenderableComponent!).Width = 73;
+        root.UpdateLayout(false, 2);
+        root.UpdateLayout(false, 1);
+        leaf.IsSubtreeLayoutClean.ShouldBeTrue();
+        leaf.AbsoluteWidth.ShouldBe(73);
+
+        if (hide)
+        {
+            root.Visible = true;
+        }
+        else
+        {
+            root.ResumeLayout();
+        }
+        leaf.AbsoluteWidth.ShouldBe(10);
+    }
+
+    [Fact]
+    public void GloballyDeferredLayout_ParentVisitHonorsTheDeepestRequestBeforeReusingChildren()
+    {
+        ContainerRuntime panel = Box(300, 200);
+        panel.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        ContainerRuntime changedSibling = Box(20, 20);
+        ContainerRuntime row = Box(40, 20);
+        ContainerRuntime group = Box(30, 20);
+        ContainerRuntime leaf = Box(10, 10);
+        panel.AddChild(changedSibling);
+        panel.AddChild(row);
+        row.AddChild(group);
+        group.AddChild(leaf);
+        panel.UpdateLayout();
+        panel.UpdateLayout();
+
+        GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            ((IRenderableIpso)leaf.RenderableComponent!).Width = 73;
+            row.UpdateLayout(false, 2);
+            row.UpdateLayout(false, 1);
+            leaf.IsSubtreeLayoutClean.ShouldBeTrue();
+        }
+        finally
+        {
+            GraphicalUiElement.IsAllLayoutSuspended = false;
+        }
+
+        // No ResumeLayout on the row: a sibling's edit visits it from above.
+        changedSibling.Height = 25;
+        row.AbsoluteTop.ShouldBe(25);
+        leaf.AbsoluteWidth.ShouldBe(10);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NonRecursiveSuspension_LayoutInsideTheSuspendedSubtreeSeesRawChangesBeforeResume(bool gatedClimb)
+    {
+        ContainerRuntime root = Box(300, 200);
+        ContainerRuntime row = Box(100, 40);
+        row.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        ContainerRuntime sibling = Box(20, 20);
+        ContainerRuntime group = Box(30, 20);
+        ContainerRuntime leaf = Box(10, 10);
+        root.AddChild(row);
+        row.AddChild(sibling);
+        row.AddChild(group);
+        group.AddChild(leaf);
+        root.UpdateLayout();
+        root.UpdateLayout();
+
+        root.SuspendLayout();
+        ((IRenderableIpso)leaf.RenderableComponent!).Width = 73;
+        root.UpdateLayout();
+        if (gatedClimb)
+        {
+            // Even a gated request from another tree's layout callback starts a layout here.
+            ContainerRuntime trigger = Box(20, 20);
+            trigger.SizeChanged += (_, _) => row.UpdateLayout(GraphicalUiElement.ParentUpdateType.None,
+                int.MaxValue / 2, gateClimbOnSizeChange: true);
+            trigger.Width = 25;
+        }
+        else
+        {
+            sibling.Height = 25;
+            group.AbsoluteTop.ShouldBe(25);
+        }
+        leaf.AbsoluteWidth.ShouldBe(10);
+        root.ResumeLayout();
     }
 
     [Fact]
