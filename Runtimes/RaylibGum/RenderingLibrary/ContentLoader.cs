@@ -166,6 +166,12 @@ public sealed class ContentLoader : IContentLoader
     /// </summary>
     private static FontFileFace? ResolveTtfFontFace(string contentName, bool isBold = false, bool isItalic = false)
     {
+        // A network or device path is treated as a missing font (#8909); a rooted name would also pass
+        // through Path.Combine below unchanged.
+        if (FileManager.IsRefusedPath(contentName))
+        {
+            return null;
+        }
         string? path = FileManager.ResolveExistingFilePath(contentName)
             ?? FileManager.ResolveExistingFilePath(contentName + ".ttf");
         if (path != null)

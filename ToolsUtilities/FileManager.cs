@@ -207,6 +207,10 @@ namespace ToolsUtilities
         public static bool FileExists(string fileName, bool ignoreExtensions)
         {
             fileName = Standardize(fileName, preserveCase: true, makeAbsolute: true);
+            if (IsRefusedPath(fileName))
+            {
+                return false;
+            }
             if (!ignoreExtensions)
             {
                 if (IsMobile)
@@ -977,6 +981,11 @@ namespace ToolsUtilities
                     fileName = Standardize(fileName, preserveCase: true, makeAbsolute: true);
                 }
 
+                if (IsRefusedPath(fileName))
+                {
+                    throw new FileNotFoundException($"Refused to open a network or device path: {fileName}", fileName);
+                }
+
                 if (CustomGetStreamFromFile == null)
                 {
                     // Let OpenRead throw its FileNotFound/DirectoryNotFound for a missing file.
@@ -1061,6 +1070,10 @@ namespace ToolsUtilities
 
         private static string? ResolveExisting(string path, Func<string, bool> exists)
         {
+            if (IsRefusedPath(path))
+            {
+                return null;
+            }
             if (exists(path))
             {
                 return path;
@@ -1864,6 +1877,97 @@ namespace ToolsUtilities
             }
 
             return objectToReturn;
+        }
+
+        /// <summary>
+        /// The folder of the project last loaded, which <see cref="IsRefusedPath(string?)"/> trusts as
+        /// well as <see cref="RelativeDirectory"/>. <c>GumProjectSave.Load</c> sets it when a load starts
+        /// and it stays until the next load replaces it, so a project on a network share reads its own
+        /// files during the load and after it, before and after <see cref="RelativeDirectory"/> points at it.
+        /// </summary>
+        public static string? ProjectRootDirectory { get; set; }
+
+        /// <summary>
+        /// Whether Gum refuses to open <paramref name="path"/>: refused against both
+        /// <see cref="ProjectRootDirectory"/> and <see cref="RelativeDirectory"/>. See
+        /// <see cref="IsRefusedPath(string?, string?)"/>.
+        /// </summary>
+        public static bool IsRefusedPath(string? path) =>
+            IsRefusedPath(path, RelativeDirectory)
+            && (string.IsNullOrEmpty(ProjectRootDirectory) || IsRefusedPath(path, ProjectRootDirectory));
+
+        /// <summary>
+        /// Whether Gum refuses to open <paramref name="path"/>. A project file can name any path for a
+        /// file it references, and opening a network path can send the user's credentials to that server,
+        /// so Gum treats a refused path as a missing file (#8909). Refused: a device path (<c>\\.\</c>,
+        /// <c>\\?\</c>, <c>\??\</c>), a path with characters that are invalid in a Windows path, and a
+        /// network (UNC) path on a different server or share than <paramref name="rootDirectory"/>, the
+        /// project root the path resolves against. Relative paths, including <c>..</c>, and local
+        /// absolute paths on any drive are allowed. The check is on the strings alone and gives the same
+        /// answer on every OS.
+        /// </summary>
+        public static bool IsRefusedPath(string? path, string? rootDirectory)
+        {
+            if (string.IsNullOrEmpty(path) || IsUrl(path!))
+            {
+                return false;
+            }
+
+            foreach (char c in path!)
+            {
+                if (c < 32 || c == '"' || c == '<' || c == '>' || c == '|')
+                {
+                    return true;
+                }
+            }
+
+            UncKind kind = GetUncKind(path, out string? server, out string? share);
+            if (kind == UncKind.None)
+            {
+                return false;
+            }
+            if (kind == UncKind.Device)
+            {
+                return true;
+            }
+
+            string? trustedServer = null;
+            string? trustedShare = null;
+            if (string.IsNullOrEmpty(rootDirectory)
+                || GetUncKind(rootDirectory!, out trustedServer, out trustedShare) != UncKind.Share)
+            {
+                return true;
+            }
+            return !string.Equals(server, trustedServer, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(share, trustedShare, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private enum UncKind { None, Device, Share }
+
+        private static UncKind GetUncKind(string path, out string? server, out string? share)
+        {
+            server = null;
+            share = null;
+            bool IsSeparator(char c) => c == '\\' || c == '/';
+
+            if (path.Length >= 4 && IsSeparator(path[0]) && path[1] == '?' && path[2] == '?' && IsSeparator(path[3]))
+            {
+                return UncKind.Device;
+            }
+            if (path.Length < 2 || !IsSeparator(path[0]) || !IsSeparator(path[1]))
+            {
+                return UncKind.None;
+            }
+
+            string[] parts = path.Substring(2).Split(new[] { '\\', '/' });
+            if (parts[0] == "." || parts[0] == "?" || parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
+            {
+                // \\.\ and \\?\ are device paths; a UNC path without a server and share is malformed.
+                return UncKind.Device;
+            }
+            server = parts[0];
+            share = parts[1];
+            return UncKind.Share;
         }
 
         public static bool IsUrl(string fileName)

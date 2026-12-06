@@ -136,6 +136,10 @@ namespace ToolsUtilities
         public bool Exists()
         {
             var standardized = this.StandardizedCaseSensitive;
+            if (FileManager.IsRefusedPath(standardized))
+            {
+                return false;
+            }
             if (standardized.EndsWith("/"))
             {
                 return System.IO.Directory.Exists(this.StandardizedCaseSensitive);

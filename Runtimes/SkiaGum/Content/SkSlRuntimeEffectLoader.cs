@@ -18,7 +18,9 @@ public static class SkSlRuntimeEffectLoader
     /// <exception cref="NotSupportedException">The file is not an SkSL file.</exception>
     /// <exception cref="InvalidOperationException">The SkSL does not compile. The message holds the compiler errors.</exception>
     public static SKRuntimeEffect Load(string path) =>
-        Load(new ShaderSource(path, () => File.OpenRead(path)));
+        Load(new ShaderSource(path, () => ToolsUtilities.FileManager.IsRefusedPath(path)
+            ? throw new FileNotFoundException($"Refused to open a network or device path: {path}", path)
+            : File.OpenRead(path)));
 
     /// <summary>
     /// Reads <paramref name="source"/> and compiles it as an SkSL shader.

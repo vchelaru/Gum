@@ -279,7 +279,7 @@ public class GumProjectDependencyWalker
             {
                 core.Add(relative);
                 string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(fullPath))
+                if (!ExistsUnder(projectRootDirectory, fullPath))
                 {
                     missing.Add(new DependencyWarning(relative, behaviorName,
                         $"Behavior file '{relative}' was not found on disk."));
@@ -317,7 +317,7 @@ public class GumProjectDependencyWalker
                 defer(() =>
                 {
                     core.Add(listedRelative);
-                    if (!File.Exists(ToFullPath(projectRootDirectory, listedRelative)))
+                    if (!ExistsUnder(projectRootDirectory, ToFullPath(projectRootDirectory, listedRelative)))
                     {
                         missing.Add(new DependencyWarning(listedRelative, elementName,
                             $"Animation file '{listedRelative}' was not found on disk."));
@@ -332,7 +332,7 @@ public class GumProjectDependencyWalker
             + ElementAnimationsSave.GetFileNameSuffix(isJsonFormat));
         defer(() =>
         {
-            if (File.Exists(ToFullPath(projectRootDirectory, relative)))
+            if (ExistsUnder(projectRootDirectory, ToFullPath(projectRootDirectory, relative)))
             {
                 core.Add(relative);
             }
@@ -361,7 +361,7 @@ public class GumProjectDependencyWalker
             string relative = NormalizeRelative(localizationFile);
             core.Add(relative);
             string fullPath = ToFullPath(projectRootDirectory, relative);
-            if (!File.Exists(fullPath))
+            if (!ExistsUnder(projectRootDirectory, fullPath))
             {
                 missing.Add(new DependencyWarning(relative, "(project)",
                     $"Localization file '{relative}' was not found on disk."));
@@ -396,7 +396,7 @@ public class GumProjectDependencyWalker
         {
             core.Add(relative);
             string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
-            if (!File.Exists(fullPath))
+            if (!ExistsUnder(projectRootDirectory, fullPath))
             {
                 missing.Add(new DependencyWarning(relative, referenceName,
                     $"Element file '{relative}' was not found on disk."));
@@ -835,7 +835,7 @@ public class GumProjectDependencyWalker
         }
 
         string fullPath = Path.Combine(projectRootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(fullPath))
+        if (!ExistsUnder(projectRootDirectory, fullPath))
         {
             missing.Add(new DependencyWarning(relative, ownerName,
                 $"Referenced file '{relative}' was not found on disk."));
@@ -857,7 +857,7 @@ public class GumProjectDependencyWalker
         foreach (string referencingFile in fontCache.Concat(external).ToList())
         {
             string fullPath = ToFullPath(projectRootDirectory, referencingFile);
-            if (!File.Exists(fullPath))
+            if (!ExistsUnder(projectRootDirectory, fullPath))
             {
                 continue;
             }
@@ -977,6 +977,11 @@ public class GumProjectDependencyWalker
     private static string ToFullPath(string projectRootDirectory, string relativePath) =>
         Path.Combine(projectRootDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
+    // Every read of a project-named file is gated on this, so a refused path (a network or device
+    // path the project names, #8909) is reported as missing and never opened.
+    private static bool ExistsUnder(string projectRootDirectory, string fullPath) =>
+        !ToolsUtilities.FileManager.IsRefusedPath(fullPath, projectRootDirectory) && File.Exists(fullPath);
+
     private static void AddFontCacheFntAndPages(
         string fntRelative,
         string projectRootDirectory,
@@ -987,7 +992,7 @@ public class GumProjectDependencyWalker
         string fntFullDir = Path.Combine(projectRootDirectory, fntDirectoryRelative.Replace('/', Path.DirectorySeparatorChar));
         string fntFullPath = Path.Combine(projectRootDirectory, normalizedFnt.Replace('/', Path.DirectorySeparatorChar));
 
-        if (!File.Exists(fntFullPath))
+        if (!ExistsUnder(projectRootDirectory, fntFullPath))
         {
             return;
         }
