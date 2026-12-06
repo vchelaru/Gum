@@ -207,6 +207,10 @@ namespace ToolsUtilities
         public static bool FileExists(string fileName, bool ignoreExtensions)
         {
             fileName = Standardize(fileName, preserveCase: true, makeAbsolute: true);
+            if (IsRefusedPath(fileName))
+            {
+                return false;
+            }
             if (!ignoreExtensions)
             {
                 if (IsMobile)
@@ -977,6 +981,11 @@ namespace ToolsUtilities
                     fileName = Standardize(fileName, preserveCase: true, makeAbsolute: true);
                 }
 
+                if (IsRefusedPath(fileName))
+                {
+                    throw new FileNotFoundException($"Refused to open a network or device path: {fileName}", fileName);
+                }
+
                 if (CustomGetStreamFromFile == null)
                 {
                     // Let OpenRead throw its FileNotFound/DirectoryNotFound for a missing file.
@@ -1061,6 +1070,10 @@ namespace ToolsUtilities
 
         private static string? ResolveExisting(string path, Func<string, bool> exists)
         {
+            if (IsRefusedPath(path))
+            {
+                return null;
+            }
             if (exists(path))
             {
                 return path;
@@ -1864,6 +1877,42 @@ namespace ToolsUtilities
             }
 
             return objectToReturn;
+        }
+
+        /// <summary>
+        /// Whether Gum refuses to open <paramref name="path"/>: a network (UNC) path, a device path
+        /// (<c>\\.\</c>, <c>\\?\</c>, <c>\??\</c>) or a path with characters that are invalid in a Windows
+        /// path. A project file can name any path for a file it references, and opening a network path
+        /// can send the user's credentials to that server, so every disk read in this class treats a
+        /// refused path as a missing file (#8909). Relative paths, including <c>..</c>, and local
+        /// absolute paths on any drive are allowed. The check is on the string alone and gives the same
+        /// answer on every OS.
+        /// </summary>
+        public static bool IsRefusedPath(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || IsUrl(path!))
+            {
+                return false;
+            }
+
+            bool IsSeparator(char c) => c == '\\' || c == '/';
+
+            if (path!.Length >= 2 && IsSeparator(path[0]) && IsSeparator(path[1]))
+            {
+                return true;
+            }
+            if (path.Length >= 4 && IsSeparator(path[0]) && path[1] == '?' && path[2] == '?' && IsSeparator(path[3]))
+            {
+                return true;
+            }
+            foreach (char c in path)
+            {
+                if (c < 32 || c == '"' || c == '<' || c == '>' || c == '|')
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static bool IsUrl(string fileName)
