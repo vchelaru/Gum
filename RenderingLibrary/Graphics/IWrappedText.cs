@@ -131,13 +131,15 @@ public static class IWrappedTextExtensions
         return letters > 1 ? letters - 1 : 0;
     }
 
-    // A word of the raw text as a range into it, so tokenizing makes no strings. SeparatorLength is what
-    // follows the word before the next one: 1 for a space, 0 when the word ends at a hyphen break (#8874).
+    // A word of the raw text as a range into it, so tokenizing makes no strings. SeparatorLength is the run of
+    // spaces between the word and the next one, 0 when the break is not at a space. EndsWithHardBreak means the
+    // word's last character (LF, CR, FF, LS or PS; CRLF ends at its LF) forces a new line.
     private struct WordRange
     {
         public int Start;
         public int Length;
         public int SeparatorLength;
+        public bool EndsWithHardBreak;
     }
 
     // Reused word buffer for the wrapping path, avoiding a fresh List each layout frame.
@@ -345,24 +347,14 @@ public static class IWrappedTextExtensions
             }
             isLastLine = effectiveMaxNumberOfLines != null && lines.Count == effectiveMaxNumberOfLines - 1;
 
-            // The current word, cut after a newline if one exists. words[firstWord] continues to hold the
-            // unmodified word.
+            // The current word. A hard break can only be its last character, which stays in the line: the user
+            // might have typed it in a TextBox, and it can be deleted.
             WordRange wholeWord = words[firstWord];
             int wordStart = wholeWord.Start;
             int wordLength = wholeWord.Length;
             var isLastWord = firstWord == words.Count - 1;
 
-            bool containsNewline = false;
-
-            int newlineIndex = stringToUse.IndexOf('\n', wordStart, wholeWord.Length);
-            if (newlineIndex >= 0)
-            {
-                // Newline is an explicit character that the user might
-                // enter in a textbox. We don't want to lose this character
-                // becuse it can be deleted.
-                wordLength = newlineIndex - wordStart + 1;
-                containsNewline = true;
-            }
+            bool containsNewline = wholeWord.EndsWithHardBreak;
 
             if (currentLineLength == 0)
             {
@@ -471,58 +463,28 @@ public static class IWrappedTextExtensions
                     }
                     else
                     {
-                        // Track zero-width space positions as preferred break points for mid-word wrapping.
-                        // When a line needs to wrap mid-word, we prefer breaking at zero-width space (\u200B)
-                        // positions if they exist, as they indicate logical break points in the text.
-                        int? preferredBreakIndex = null;
-
+                        // A zero-width space is a break opportunity of its own (UAX #14 LB 5), so a word never
+                        // holds one to prefer here.
                         for (int i = 1; i < wordLength; i++)
                         {
                             // currentLine is empty in this mid-word-break branch, so the substring begins at
                             // the current line's absolute start.
                             float substringLength = textInstance.MeasureString(stringToUse.AsSpan(wordStart, i + 1), absoluteLineStartIndex);
 
-                            // Check if there's a zero-width space at this position that could be a preferred break point
-                            if (stringToUse[wordStart + i] == '\u200B' && substringLength < wrappingWidth)
-                            {
-                                preferredBreakIndex = i;
-                            }
-
                             if (substringLength >= wrappingWidth)
                             {
                                 // The first part of the word goes on its own line; the rest stays in
-                                // words[firstWord] (which still holds everything before it was broken up
-                                // by newlines) for the next line.
-                                int lengthToAdd;
-                                int lengthToSkip;
-
-                                // If we have a preferred break point (zero-width space) before this position, use it
-                                if (preferredBreakIndex.HasValue)
-                                {
-                                    // Break at the zero-width space position; the zero-width space itself
-                                    // is skipped (the next line starts one past it), so advance past it too.
-                                    lengthToAdd = preferredBreakIndex.Value;
-                                    lengthToSkip = lengthToAdd + 1;
-                                }
-                                // word fits perfectly in the line, so add the substring
-                                else if (substringLength == wrappingWidth)
-                                {
-                                    lengthToAdd = i + 1;
-                                    lengthToSkip = lengthToAdd;
-                                }
-                                else
-                                {
-                                    lengthToAdd = i;
-                                    lengthToSkip = lengthToAdd;
-                                }
+                                // words[firstWord] for the next line. When the word fits perfectly, add it whole.
+                                int lengthToAdd = substringLength == wrappingWidth ? i + 1 : i;
 
                                 AddLine(lines, previousLines, stringToUse, wordStart, lengthToAdd);
-                                absoluteLineStartIndex += lengthToSkip;
+                                absoluteLineStartIndex += lengthToAdd;
                                 words[firstWord] = new WordRange
                                 {
-                                    Start = wordStart + lengthToSkip,
-                                    Length = wholeWord.Length - lengthToSkip,
-                                    SeparatorLength = wholeWord.SeparatorLength
+                                    Start = wordStart + lengthToAdd,
+                                    Length = wholeWord.Length - lengthToAdd,
+                                    SeparatorLength = wholeWord.SeparatorLength,
+                                    EndsWithHardBreak = wholeWord.EndsWithHardBreak
                                 };
                                 break;
                             }
@@ -562,7 +524,7 @@ public static class IWrappedTextExtensions
 
                 if (containsNewline)
                 {
-                    int afterNewline = newlineIndex + 1;
+                    int afterNewline = wholeWord.Start + wholeWord.Length;
                     if (lines.Count == effectiveMaxNumberOfLines - 1
                         && textInstance.IsTruncatingWithEllipsisOnLastLine
                         && afterNewline < stringToUse.Length)
@@ -582,15 +544,6 @@ public static class IWrappedTextExtensions
                         break;
                     }
                     currentLineLength = 0;
-
-                    // What follows the newline in the word is processed next, as its own word.
-                    firstWord--;
-                    words[firstWord] = new WordRange
-                    {
-                        Start = afterNewline,
-                        Length = wholeWord.Start + wholeWord.Length - afterNewline,
-                        SeparatorLength = wholeWord.SeparatorLength
-                    };
                 }
 
             }
@@ -657,13 +610,13 @@ public static class IWrappedTextExtensions
     }
 
     /// <summary>
-    /// Fills <paramref name="destination"/> with the words between consecutive break opportunities. Each space
-    /// ends a word, so a run of spaces gives empty words, as string.Split(' ') does; the wrapping algorithm
-    /// depends on them (a trailing space matters for TextBox caret indexing, #2617).
+    /// Fills <paramref name="destination"/> with the words between consecutive break opportunities. Trailing
+    /// spaces end in an empty last word, which the wrapping algorithm depends on (a trailing space matters for
+    /// TextBox caret indexing, #2617).
     /// </summary>
     static void SplitIntoWords(List<WordRange> destination, string value)
     {
-        SpaceHyphenLineBreaker breaker = new(value);
+        UnicodeLineBreaker breaker = new(value);
         int start = 0;
         while (breaker.NextBreak(out LineBreakOpportunity lineBreak))
         {
@@ -671,7 +624,8 @@ public static class IWrappedTextExtensions
             {
                 Start = start,
                 Length = lineBreak.PositionMeasure - start,
-                SeparatorLength = lineBreak.PositionWrap - lineBreak.PositionMeasure
+                SeparatorLength = lineBreak.PositionWrap - lineBreak.PositionMeasure,
+                EndsWithHardBreak = lineBreak.Required
             });
             start = lineBreak.PositionWrap;
         }
