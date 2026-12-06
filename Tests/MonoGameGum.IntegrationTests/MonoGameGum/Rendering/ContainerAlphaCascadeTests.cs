@@ -92,6 +92,40 @@ public class ContainerAlphaCascadeTests : BaseTestClass
 
         AssertGray(pixels, 30, 30, 64);
     }
+
+    [Fact]
+    public void SiblingAfterFadedContainer_StaysOpaque()
+    {
+        ContainerRuntime root = new() { Width = Size, Height = Size };
+        ContainerRuntime faded = new() { Width = 50, Height = Size, Alpha = 128 };
+        ContainerRuntime nested = new() { Width = 50, Height = Size, Alpha = 128 };
+        faded.AddChild(nested);
+        nested.AddChild(new ColoredRectangleRuntime { X = 10, Y = 20, Width = 30, Height = 60, Color = XnaColor.White });
+        root.AddChild(faded);
+        root.AddChild(new ColoredRectangleRuntime { X = 60, Y = 20, Width = 30, Height = 60, Color = XnaColor.White });
+
+        XnaColor[] pixels = Capture(root);
+
+        AssertGray(pixels, 20, 50, 64);
+        AssertGray(pixels, 70, 50, 255);
+    }
+
+    [Fact]
+    public void FadedContainerInsideRenderTarget_FadesOnceRelativeToTarget()
+    {
+        ContainerRuntime outer = new() { Width = Size, Height = Size, Alpha = 128 };
+        ContainerRuntime renderTarget = new() { Width = Size, Height = Size, IsRenderTarget = true };
+        ContainerRuntime inner = new() { Width = Size, Height = Size, Alpha = 128 };
+        outer.AddChild(renderTarget);
+        renderTarget.AddChild(inner);
+        inner.AddChild(new ColoredRectangleRuntime { X = 20, Y = 20, Width = 30, Height = 60, Color = XnaColor.White });
+        renderTarget.AddChild(new ColoredRectangleRuntime { X = 60, Y = 20, Width = 30, Height = 60, Color = XnaColor.White });
+
+        XnaColor[] pixels = Capture(outer);
+
+        AssertGray(pixels, 30, 50, 64);
+        AssertGray(pixels, 70, 50, 128);
+    }
 #pragma warning restore CS0618
 
     [Fact]
