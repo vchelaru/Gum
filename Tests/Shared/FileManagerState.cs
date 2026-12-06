@@ -14,12 +14,14 @@ public sealed class FileManagerState
     private readonly string _relativeDirectory;
     private readonly bool? _isMobileOverride;
     private readonly string? _userApplicationDataFolderOverride;
+    private readonly string? _projectRootDirectory;
 
     private FileManagerState()
     {
         _relativeDirectory = FileManager.RelativeDirectory;
         _isMobileOverride = FileManager.IsMobileOverride;
         _userApplicationDataFolderOverride = FileManager.UserApplicationDataFolderOverride;
+        _projectRootDirectory = FileManager.ProjectRootDirectory;
     }
 
     public static FileManagerState Capture() => new FileManagerState();
@@ -34,6 +36,7 @@ public sealed class FileManagerState
         FileManager.IsMobileOverride = _isMobileOverride;
         FileManager.RelativeDirectory = _relativeDirectory;
         FileManager.UserApplicationDataFolderOverride = _userApplicationDataFolderOverride;
+        FileManager.ProjectRootDirectory = _projectRootDirectory;
         FileManager.CustomGetStreamFromFile = null;
     }
 }

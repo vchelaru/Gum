@@ -64,19 +64,52 @@ public class RefusedFilePathTests : BaseTestClass
         FileManager.IsRefusedPath(path, root).ShouldBe(expected);
     }
 
+    // The trusted share outlives the load: callers read the project's localization files, sidecars and
+    // the .gumx itself after Load returns and before RelativeDirectory points at the project.
     [Fact]
-    public void IsRefusedPath_UsesTheLoadRootWhileItIsSet()
+    public void Load_TrustsTheProjectFolderUntilTheNextLoad()
     {
-        string unc = @"\\nas\team\proj\x.png";
-        FileManager.IsRefusedPath(unc).ShouldBeTrue();
+        string first = Path.Combine(Path.GetTempPath(), "RefusedFilePath8909_missing_a", "Project.gumx");
+        string second = Path.Combine(Path.GetTempPath(), "RefusedFilePath8909_missing_b", "Project.gumx");
 
-        using (FileManager.UseLoadRootDirectory(@"\\nas\team\proj\"))
-        {
-            FileManager.IsRefusedPath(unc).ShouldBeFalse();
-            FileManager.IsRefusedPath(@"\\evil\share\x.png").ShouldBeTrue();
-        }
+        global::Gum.DataTypes.GumProjectSave.Load(first, out _);
+        FileManager.ProjectRootDirectory.ShouldBe(FileManager.GetDirectory(first));
 
-        FileManager.IsRefusedPath(unc).ShouldBeTrue();
+        global::Gum.DataTypes.GumProjectSave.Load(second, out _);
+        FileManager.ProjectRootDirectory.ShouldBe(FileManager.GetDirectory(second));
+    }
+
+    [Fact]
+    public void ProjectOnShare_LocalizationFile_IsAllowedAfterTheLoad()
+    {
+        FileManager.ProjectRootDirectory = @"\\nas\team\proj\";
+
+        // What ProjectLocalizationLoader passes to FileManager.FileExists and GetStreamForFile.
+        string localizationFile = FileManager.Standardize(@"\\nas\team\proj\" + @"Loc\Strings.csv", preserveCase: true);
+
+        FileManager.IsRefusedPath(localizationFile).ShouldBeFalse();
+        FileManager.IsRefusedPath(@"\\nas\team\other\..\proj\Loc\Strings.csv").ShouldBeFalse();
+        FileManager.IsRefusedPath(@"\\evil\team\proj\Loc\Strings.csv").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ProjectOnShare_TheGumxAndItsSidecars_AreNotRefused()
+    {
+        FileManager.ProjectRootDirectory = @"\\nas\team\proj\";
+
+        // The tool's "errors loading, don't let it save" guard checks FilePath.Exists on the .gumx, and
+        // the .ganx sidecar listing goes through the same check; neither may be short-circuited to false.
+        FileManager.IsRefusedPath(new FilePath(@"\\nas\team\proj\Project.gumx").StandardizedCaseSensitive).ShouldBeFalse();
+        FileManager.IsRefusedPath(new FilePath(@"\\nas\team\proj\Animations\ButtonAnimations.ganx").StandardizedCaseSensitive).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ProjectOnShare_DevicePathsAndInvalidCharacters_AreStillRefused()
+    {
+        FileManager.ProjectRootDirectory = @"\\nas\team\proj\";
+
+        FileManager.IsRefusedPath(@"\\?\C:\x.png").ShouldBeTrue();
+        FileManager.IsRefusedPath(@"\\nas\team\proj\a|b.png").ShouldBeTrue();
     }
 
     [Fact]

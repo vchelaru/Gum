@@ -1879,35 +1879,22 @@ namespace ToolsUtilities
             return objectToReturn;
         }
 
-        [ThreadStatic]
-        private static string? loadRootDirectory;
-
         /// <summary>
-        /// Makes <paramref name="directory"/> the root that <see cref="IsRefusedPath(string?)"/> checks
-        /// against, in place of <see cref="RelativeDirectory"/>, on this thread until the result is
-        /// disposed. A project load uses it so a project on a network share loads its own files before
-        /// <see cref="RelativeDirectory"/> points at it.
+        /// The folder of the project last loaded, which <see cref="IsRefusedPath(string?)"/> trusts as
+        /// well as <see cref="RelativeDirectory"/>. <c>GumProjectSave.Load</c> sets it when a load starts
+        /// and it stays until the next load replaces it, so a project on a network share reads its own
+        /// files during the load and after it, before and after <see cref="RelativeDirectory"/> points at it.
         /// </summary>
-        public static IDisposable UseLoadRootDirectory(string? directory)
-        {
-            string? previous = loadRootDirectory;
-            loadRootDirectory = directory;
-            return new LoadRootScope(previous);
-        }
-
-        private sealed class LoadRootScope : IDisposable
-        {
-            private readonly string? previous;
-            public LoadRootScope(string? previous) => this.previous = previous;
-            public void Dispose() => loadRootDirectory = previous;
-        }
+        public static string? ProjectRootDirectory { get; set; }
 
         /// <summary>
-        /// Whether Gum refuses to open <paramref name="path"/>, checked against the current load root
-        /// (<see cref="UseLoadRootDirectory"/>) or else <see cref="RelativeDirectory"/>. See
+        /// Whether Gum refuses to open <paramref name="path"/>: refused against both
+        /// <see cref="ProjectRootDirectory"/> and <see cref="RelativeDirectory"/>. See
         /// <see cref="IsRefusedPath(string?, string?)"/>.
         /// </summary>
-        public static bool IsRefusedPath(string? path) => IsRefusedPath(path, loadRootDirectory ?? RelativeDirectory);
+        public static bool IsRefusedPath(string? path) =>
+            IsRefusedPath(path, RelativeDirectory)
+            && (string.IsNullOrEmpty(ProjectRootDirectory) || IsRefusedPath(path, ProjectRootDirectory));
 
         /// <summary>
         /// Whether Gum refuses to open <paramref name="path"/>. A project file can name any path for a
