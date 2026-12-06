@@ -383,6 +383,26 @@ Text = @Child.Text
 
 On a component or screen row, `@` refers to the element itself, so `Width = @Height` is the same as `Width = Height`.
 
+### Reading the Parent
+
+`Parent` on the right side is the parent object, so a variable follows it. `@Parent` is the parent of the instance which owns the row:
+
+```csharp
+X = @Parent.X
+Width = @Parent.AbsoluteWidth
+Text = @Parent.Name
+```
+
+If the owning instance's `Parent` is empty, `@Parent` reads the containing component or screen. If `Parent` names a part inside another instance, such as `Holder.InnerPanel`, `@Parent` reads that part. The row updates when the parent's value changes or the instance moves to another parent.
+
+A bare `Parent` is the parent of the containing component or screen. In a component edited by itself, `Parent` is the canvas: its width and height are the canvas size, its position is `0`, and its `Name` is empty. Where the component is placed in a screen or added to a container in a game, `Parent` reads that container, and the row runs again each time the component moves to a new parent.
+
+`Text = @Parent` with no variable after it is not applied and is reported as an error. `@Parent.Name` gives the parent's name, and any instance's name reads the same way, such as `Text = Holder.Name`.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ### Position Among Siblings with Index
 
 `Index` is the position of an instance among the instances that share its parent, counting from zero. The first instance is `0`, the next is `1`, and so on. Combined with `@`, a single row gives every copy of an instance a value based on where it sits:

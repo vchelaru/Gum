@@ -1646,6 +1646,171 @@ namespace GumRuntime
             return builder.ToString();
         }
 
+        /// <summary>
+        /// Whether <paramref name="expression"/> (with <c>@</c> already resolved) reads a <c>Parent</c>: a bare
+        /// <c>Parent</c> or <c>Instance.Parent</c>, with or without a member after it.
+        /// </summary>
+        internal static bool ReadsParent(string expression)
+        {
+            int index = expression.IndexOf(LiveReferenceNames.ParentName, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                if (IsParentSegment(expression, index) && !IsInsideLiteral(expression, index))
+                {
+                    return true;
+                }
+                index = expression.IndexOf(LiveReferenceNames.ParentName, index + 1, StringComparison.Ordinal);
+            }
+            return false;
+        }
+
+        // Whether the Parent at index is a whole path segment that is the first or second of its path.
+        private static bool IsParentSegment(string expression, int index)
+        {
+            int end = index + LiveReferenceNames.ParentName.Length;
+            if (end < expression.Length && (char.IsLetterOrDigit(expression[end]) || expression[end] == '_'))
+            {
+                return false;
+            }
+            if (index == 0 || !IsPathChar(expression[index - 1]))
+            {
+                return true;
+            }
+            if (expression[index - 1] != '.')
+            {
+                return false;
+            }
+            int start = index - 1;
+            while (start > 0 && (char.IsLetterOrDigit(expression[start - 1]) || expression[start - 1] == '_'))
+            {
+                start--;
+            }
+            return start == index - 1 ? false : start == 0 || !IsPathChar(expression[start - 1]);
+        }
+
+        private static bool IsPathChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '.' || c == ':' || c == '/';
+
+        /// <summary>
+        /// Rewrites each <c>Instance.Parent.</c> in <paramref name="expression"/> (as <see cref="ResolveOwnerPrefix"/>
+        /// writes <c>@Parent.</c>) to the path of that instance's parent, so <c>InTxt.Parent.X</c> reads <c>Holder.X</c>.
+        /// The parent is the live one when <paramref name="liveRoot"/> shows the instance in another instance, else the
+        /// instance's saved <c>Parent</c> value; with neither, the parent is the element itself and the member is read
+        /// from it (<c>X</c>). A bare <c>Parent.</c> is left for <see cref="LiveReferenceNames.TryResolveParentValue"/>.
+        /// <paramref name="readsParentObject"/> is set when a <c>Parent</c> has no member after it: that is an object,
+        /// not a value.
+        /// </summary>
+        internal static string ResolveParentPaths(string expression, StateSave state, GraphicalUiElement? liveRoot, out bool readsParentObject)
+        {
+            readsParentObject = false;
+            if (expression.IndexOf(LiveReferenceNames.ParentName, StringComparison.Ordinal) < 0)
+            {
+                return expression;
+            }
+
+            System.Text.StringBuilder? builder = null;
+            int copiedTo = 0;
+            int index = expression.IndexOf(LiveReferenceNames.ParentName, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                int end = index + LiveReferenceNames.ParentName.Length;
+                if (!IsInsideLiteral(expression, index) && IsParentSegment(expression, index))
+                {
+                    bool hasMember = end < expression.Length && expression[end] == '.';
+                    if (!hasMember)
+                    {
+                        // A call such as Parent(...) is not a read.
+                        int next = end;
+                        while (next < expression.Length && expression[next] == ' ')
+                        {
+                            next++;
+                        }
+                        if (next >= expression.Length || expression[next] != '(')
+                        {
+                            readsParentObject = true;
+                        }
+                    }
+                    else if (index > 0 && expression[index - 1] == '.')
+                    {
+                        int start = index - 1;
+                        while (start > 0 && (char.IsLetterOrDigit(expression[start - 1]) || expression[start - 1] == '_'))
+                        {
+                            start--;
+                        }
+                        string owner = DecodeOwnerName(expression.Substring(start, index - 1 - start));
+                        if (state.ParentContainer != null && GetReferencableInstanceNames(state.ParentContainer).Contains(owner))
+                        {
+                            string parentPath = GetInstanceParentPath(owner, state, liveRoot);
+                            builder ??= new System.Text.StringBuilder(expression.Length + 16);
+                            builder.Append(expression, copiedTo, start - copiedTo);
+                            if (parentPath.Length > 0)
+                            {
+                                builder.Append(string.Join(".", parentPath.Split('.').Select(EncodeOwnerName))).Append('.');
+                            }
+                            copiedTo = end + 1;
+                        }
+                    }
+                }
+                index = expression.IndexOf(LiveReferenceNames.ParentName, end, StringComparison.Ordinal);
+            }
+
+            if (builder == null)
+            {
+                return expression;
+            }
+            builder.Append(expression, copiedTo, expression.Length - copiedTo);
+            return builder.ToString();
+        }
+
+        private static bool IsInsideLiteral(string expression, int index)
+        {
+            bool inside = false;
+            char quote = '\0';
+            for (int i = 0; i < index; i++)
+            {
+                char c = expression[i];
+                if (inside)
+                {
+                    if (c == '\\')
+                    {
+                        i++;
+                    }
+                    else if (c == quote)
+                    {
+                        inside = false;
+                    }
+                }
+                else if (c == '"' || c == '\'')
+                {
+                    inside = true;
+                    quote = c;
+                }
+            }
+            return inside;
+        }
+
+        // The path, relative to the element, of the instance that is owner's parent; empty for the element itself.
+        private static string GetInstanceParentPath(string owner, StateSave state, GraphicalUiElement? liveRoot)
+        {
+            GraphicalUiElement? ownerGue = liveRoot?.GetGraphicalUiElementByName(owner);
+            if (ownerGue?.Parent is GraphicalUiElement parent && parent != liveRoot)
+            {
+                // The parent's own name, then the instances it sits in, up to liveRoot's own instance.
+                string path = parent.Name ?? string.Empty;
+                GraphicalUiElement current = parent;
+                while (current.ElementGueContainingThis is GraphicalUiElement container && container != liveRoot)
+                {
+                    path = container.Name + "." + path;
+                    current = container;
+                }
+                if (current.ElementGueContainingThis == liveRoot)
+                {
+                    return path;
+                }
+            }
+
+            return state.GetValueRecursive(owner + "." + LiveReferenceNames.ParentName) as string ?? string.Empty;
+        }
+
         private static bool TryMatchInstanceName(string expression, int index, List<string> namesLongestFirst, out string? matchedName)
         {
             matchedName = null;
@@ -2039,6 +2204,20 @@ namespace GumRuntime
             else
             {
                 right = ResolveOwnerPrefix(right, instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
+            }
+
+            // Instance.Parent.X reads the parent's X. Resolved on every evaluation, since the parent can change.
+            right = ResolveParentPaths(right, stateSave, liveRoot, out bool readsParentObject);
+            if (readsParentObject)
+            {
+                // Parent is an object. Reading it as a value (the parent's name, before) is never done silently.
+                if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
+                {
+                    ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
+                        "Parent is the parent object, not a value. Read one of its variables, such as Parent.Name or Parent.X.");
+                }
+                mismatchReported = true;
+                return true;
             }
 
             // The state the right side reads. A Forms-only property the state does not hold, or that a live Forms
@@ -2730,6 +2909,16 @@ namespace GumRuntime
             if (readsThisElement && LiveReferenceNames.TryResolveAbsoluteValue(liveRoot, right, out liveValue))
             {
                 sourceType = "float";
+                return liveValue;
+            }
+            if (readsThisElement && LiveReferenceNames.TryResolveParentValue(liveRoot, right, out liveValue))
+            {
+                // Judged by the value's own type (ReportedMismatch).
+                return liveValue;
+            }
+            if (readsThisElement && LiveReferenceNames.TryResolveInstanceName(stateSave, right, out liveValue))
+            {
+                sourceType = "string";
                 return liveValue;
             }
             // ...but call this to change that in case the right-side is a variable belonging to some other component

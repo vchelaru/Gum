@@ -89,6 +89,41 @@ public sealed class ReferenceRow
 
     internal string[] ReadNames { get; }
 
+    // What the row reads through Instance.Parent (X for InTxt.Parent.X). The parent can change at runtime, so a change
+    // of that member on any instance re-runs the row. Kept out of ReadNames, which order rows and find loops.
+    internal string[] ParentMembers { get; set; } = Array.Empty<string>();
+
+    // Whether a change of variableName (Holder2.X) is one of ParentMembers read on some instance.
+    internal bool ReadsParentMember(string variableName)
+    {
+        string[] members = ParentMembers;
+        for (int i = 0; i < members.Length; i++)
+        {
+            string member = members[i];
+            int start = variableName.Length - member.Length;
+            if (start > 0 && variableName[start - 1] == '.'
+                && string.CompareOrdinal(variableName, start, member, 0, member.Length) == 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Same as ReadsParentMember(instanceName + "." + memberName), without building the name.
+    internal bool ReadsParentMember(string instanceName, string memberName)
+    {
+        string[] members = ParentMembers;
+        for (int i = 0; i < members.Length; i++)
+        {
+            if (members[i] == memberName)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     internal int AuthoredIndex { get; }
 
     // True when the right side is not a plain path, so only Gum.Expressions can evaluate it. Without the package the
@@ -188,6 +223,10 @@ public sealed class VariableReferenceGraph
             foreach (string read in row.ReadNames)
             {
                 _readMembers.Add(read.Substring(read.LastIndexOf('.') + 1));
+            }
+            foreach (string member in row.ParentMembers)
+            {
+                _readMembers.Add(member.Substring(member.LastIndexOf('.') + 1));
             }
         }
         foreach (ReferenceRow row in _liveRows)
@@ -422,6 +461,14 @@ public sealed class VariableReferenceGraph
                         List<string> reads = new List<string>();
                         List<string> elementReads = new List<string>();
                         bool readsLiveLayout = ScanReads(right, reads, elementReads);
+                        string[] parentMembers = Array.Empty<string>();
+                        if (ElementSaveExtensions.ReadsParent(right))
+                        {
+                            // A parent changes with no variable set (AddChild, Parent = ...), and its layout follows,
+                            // so the row re-runs after each layout of its owner like an Absolute* row.
+                            readsLiveLayout = true;
+                            parentMembers = AddParentReads(right, states[stateIndex], reads);
+                        }
 
                         // Assigning these through a state renames the element itself, which a live
                         // re-evaluation must never do.
@@ -430,7 +477,8 @@ public sealed class VariableReferenceGraph
                         rows.Add(new ReferenceRow(sourceObject, instance, left, line, reads.ToArray(),
                             elementReads.ToArray(), readsLiveLayout, isLiveEvaluable, rows.Count, ElementSaveExtensions.NeedsExpressions(right))
                         {
-                            DeclaredIn = states[stateIndex].ParentContainer
+                            DeclaredIn = states[stateIndex].ParentContainer,
+                            ParentMembers = parentMembers
                         });
                     }
                 }
@@ -650,6 +698,10 @@ public sealed class VariableReferenceGraph
                     return true;
                 }
             }
+            if (row.ReadsParentMember(variableName))
+            {
+                return true;
+            }
         }
         return false;
     }
@@ -662,7 +714,26 @@ public sealed class VariableReferenceGraph
 
     // skipRowsNeedingExpressions: as in FindAffectedRows, for a live update without Gum.Expressions.
     internal bool IsAffectedByLive(string instanceName, string memberName, bool skipRowsNeedingExpressions) =>
-        FindReadName(instanceName, memberName, skipRowsNeedingExpressions) != null;
+        FindReadName(instanceName, memberName, skipRowsNeedingExpressions) != null
+        || ReadsParentMember(instanceName, memberName, skipRowsNeedingExpressions);
+
+    // Whether a row reads memberName through Instance.Parent, so a change on any instance can be its parent's.
+    private bool ReadsParentMember(string instanceName, string memberName, bool skipRowsNeedingExpressions)
+    {
+        if (!_readMembers.Contains(memberName))
+        {
+            return false;
+        }
+        for (int i = 0; i < _liveRows.Length; i++)
+        {
+            ReferenceRow row = _liveRows[i];
+            if ((!skipRowsNeedingExpressions || !row.NeedsExpressions) && row.ReadsParentMember(instanceName, memberName))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     // The name instanceName.memberName as a row reads it, so a report can use that string instead of building one.
     // Null when no live row reads it.
@@ -721,6 +792,16 @@ public sealed class VariableReferenceGraph
             if (names.Contains(reads[i]))
             {
                 return true;
+            }
+        }
+        if (row.ParentMembers.Length > 0)
+        {
+            foreach (string name in names)
+            {
+                if (row.ReadsParentMember(name))
+                {
+                    return true;
+                }
             }
         }
         return false;
@@ -1346,6 +1427,37 @@ public sealed class VariableReferenceGraph
             right = right.Replace(folder + element.Name + ".", string.Empty);
         }
         return right;
+    }
+
+    // Instance.Parent.X also reads Instance.Parent (a new parent) and, through the saved parent, Holder.X, so a set of
+    // either re-runs the row and the row runs after the one writing Holder.X. Returns what is read through each
+    // Instance.Parent (X), which a change on whatever instance is the parent at runtime also re-runs.
+    private static string[] AddParentReads(string right, StateSave state, List<string> reads)
+    {
+        string resolved = ElementSaveExtensions.ResolveParentPaths(right, state, null, out _);
+        if (!ReferenceEquals(resolved, right))
+        {
+            ScanReads(resolved, reads, null);
+        }
+        List<string>? members = null;
+        const string parentSegment = ".Parent";
+        for (int i = reads.Count - 1; i >= 0; i--)
+        {
+            string read = reads[i];
+            int firstDot = read.IndexOf('.');
+            int afterParent = firstDot + parentSegment.Length;
+            if (firstDot > 0 && string.CompareOrdinal(read, firstDot, parentSegment, 0, parentSegment.Length) == 0
+                && read.Length > afterParent + 1 && read[afterParent] == '.')
+            {
+                string parentRead = read.Substring(0, afterParent);
+                if (!reads.Contains(parentRead))
+                {
+                    reads.Add(parentRead);
+                }
+                (members ??= new List<string>()).Add(read.Substring(afterParent + 1));
+            }
+        }
+        return members?.ToArray() ?? Array.Empty<string>();
     }
 
     /// <summary>

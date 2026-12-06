@@ -567,6 +567,15 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         @"(?<![\w.:])(?:" + string.Join("|", Gum.Expressions.ExpressionFunctions.Names) + @")(?=\s*\()",
         RegexOptions.Compiled);
 
+    // A bare Parent.X reads the element's own parent, which is known only where the element is placed (the canvas
+    // when nowhere).
+    private static readonly Regex BareParentPathRegex = new Regex(@"(?<![\w.:])Parent\.\w+", RegexOptions.Compiled);
+
+    // Instance.Name is the instance's name, which every instance has.
+    private static bool IsInstanceNameRead(ElementSave owner, string path) =>
+        path.EndsWith(".Name", StringComparison.Ordinal)
+        && FindInstanceInInheritance(owner, path.Substring(0, path.IndexOf('.'))) != null;
+
     private static readonly HashSet<string> ReferenceKeywords = new HashSet<string>(StringComparer.Ordinal)
     {
         "true", "false", "null",
@@ -671,6 +680,12 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         }
 
         string rightSide = ElementSaveExtensions.ResolveOwnerPrefix(line.Substring(equalsIndex + 1), ownerInstanceName, ElementSaveExtensions.GetReferencableInstanceNames(owner));
+        // Instance.Parent.X reads the saved parent's X; a bare Parent.X reads whatever the element is placed in.
+        if (owner.DefaultState != null)
+        {
+            rightSide = ElementSaveExtensions.ResolveParentPaths(rightSide, owner.DefaultState, null, out _);
+        }
+        rightSide = BareParentPathRegex.Replace(rightSide, " ");
         rightSide = NonReferenceTextRegex.Replace(rightSide, " ");
         rightSide = FunctionCalleeRegex.Replace(rightSide, " ");
 
@@ -704,7 +719,8 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         foreach (Match match in LocalReferencePathRegex.Matches(rightSide))
         {
             string referencedName = ElementSaveExtensions.DecodeOwnerName(match.Value);
-            if (!ReferenceKeywords.Contains(referencedName) && !VariableExists(owner, referencedName, readFromOwnInstance: true))
+            if (!ReferenceKeywords.Contains(referencedName) && !IsInstanceNameRead(owner, referencedName)
+                && !VariableExists(owner, referencedName, readFromOwnInstance: true))
             {
                 string? brokenCause = DescribeBrokenExposedVariable(owner, referencedName);
                 return brokenCause != null
