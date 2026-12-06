@@ -106,16 +106,13 @@ Notice that since the `StackPanel` has had `Anchor(Anchor.Center)` called, it re
 
 ## Bottom-Up and Right-to-Left Stacking
 
-A `StackPanel's` `Visual` only provides two possible stacking modes:
+{% hint style="info" %}
+`ReversesChildren` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
-* `ChildrenLayout.TopToBottomStack` (default)
-* `ChildrenLayout.LeftToRightStack`&#x20;
+Setting `ReversesChildren` to `true` makes a stack fill from its far edge. A `TopToBottomStack` places its first child at the bottom and each next child above it. A `LeftToRightStack` places its first child at the right and each next child to its left.
 
-There is no dedicated "bottom-up" or "right-to-left" mode, but you can create either by combining `Anchor` (or `Dock`) with `ChildrenLayout`. In both cases the `StackPanel` is anchored to one edge, so it stays pinned to that edge and grows in the opposite direction as children are added.
-
-### Bottom-Up Stacking
-
-The following code creates a bottom-up stack similar to a chat room or command line. The `StackPanel` is anchored to the bottom, so newly-added children appear at the bottom and older children are pushed up:
+The following code creates a bottom-up stack similar to a chat room or command line. Each new `Label` is inserted at the start of the children, so the newest item appears at the bottom and older items are pushed up:
 
 ```csharp
 // Class scope
@@ -124,7 +121,8 @@ StackPanel stackPanel;
 // Initialize
 stackPanel = new StackPanel();
 stackPanel.AddToRoot();
-stackPanel.Anchor(Gum.Wireframe.Anchor.Bottom);
+stackPanel.Dock(Gum.Wireframe.Dock.Fill);
+stackPanel.Visual.ReversesChildren = true;
 
 // Update
 GumUI.Update(gameTime);
@@ -132,44 +130,27 @@ GumUI.Update(gameTime);
 if(GumUI.Keyboard.KeyPushed(Gum.Forms.Input.Keys.Enter))
 {
     var label = new Label();
-    stackPanel.AddChild(label);
-    int index = stackPanel.Children.Count;
+    stackPanel.Visual.Children.Insert(0, label.Visual);
+    int index = stackPanel.Visual.Children.Count;
     label.Text = $"{index}: Added at {System.DateTime.Now}";
 }
 ```
 
-<figure><img src="../../.gitbook/assets/17_19 12 47.gif" alt=""><figcaption><p>Bottom-up stack</p></figcaption></figure>
+<figure><img src="../../.gitbook/assets/06_15 12 40.png" alt=""><figcaption><p>Bottom-up stack</p></figcaption></figure>
 
-### Right-to-Left Stacking
-
-Right-to-left stacking uses the same approach horizontally: set `ChildrenLayout` to `LeftToRightStack` and anchor the `StackPanel` to the right. The stack stays pinned to the right edge and grows toward the left as children are added, so the newest item appears on the right:
+Right-to-left stacking uses the same property with a `LeftToRightStack`:
 
 ```csharp
-// Class scope
-StackPanel stackPanel;
-
 // Initialize
-stackPanel = new StackPanel();
+var stackPanel = new StackPanel();
 stackPanel.AddToRoot();
-stackPanel.Anchor(Gum.Wireframe.Anchor.Right);
+stackPanel.Dock(Gum.Wireframe.Dock.Fill);
 stackPanel.Visual.ChildrenLayout =
     Gum.Managers.ChildrenLayout.LeftToRightStack;
-
-// Update
-GumUI.Update(gameTime);
-
-if(GumUI.Keyboard.KeyPushed(Gum.Forms.Input.Keys.Enter))
-{
-    var label = new Label();
-    stackPanel.AddChild(label);
-    int index = stackPanel.Children.Count;
-    label.Text = $"Item {index}";
-}
+stackPanel.Visual.ReversesChildren = true;
 ```
 
-{% hint style="warning" %}
-TODO: Add a gif showing right-to-left stacking (newest item appearing on the right, older items pushed to the left).
-{% endhint %}
+A wrapping stack with `ReversesChildren` starts at the bottom-right corner.
 
 ## Evenly-Sized Stacked Children
 

@@ -199,3 +199,15 @@ The following shows a grid with children which fill their cells. Changing the `S
 ### Auto Grid and Width/Height Units
 
 If a container's `Children Layout` is set to `Auto Grid Horizontal` or `Auto Grid Vertical`, it can size itself according to the largest cell by using `Width Units` or `Height Units` of `Relative To Children`. For more information see the [Width Units](../general-properties/width-units.md#relative-to-children-and-auto-grid-horizontal) and [Height Units](../general-properties/height-units.md#relative-to-children-and-auto-grid-vertical) pages.
+
+## Reverses Children
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+`Reverses Children` fills the children from the opposite end. A `Top to Bottom Stack` places its first child at the bottom and each next child above it. A `Left to Right Stack` places its first child at the right and each next child to its left. A wrapping stack, `Auto Grid Horizontal`, and `Auto Grid Vertical` start at the bottom-right corner.
+
+<figure><img src="../../../.gitbook/assets/06_06 50 12.png" alt=""><figcaption><p>Text Instances in a reversed Top to Bottom Stack</p></figcaption></figure>
+
+A child's `X` or `Y` value still adds space between the child and its previous sibling, and `Stack Spacing` still separates the children. The first child measures its `Y` from the bottom edge (or its `X` from the right edge).

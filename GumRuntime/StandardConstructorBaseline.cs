@@ -44,7 +44,7 @@ internal static class StandardConstructorBaseline
         {
             "Alpha", "AutoGridHorizontalCells", "AutoGridVerticalCells", "Blend", "ChildrenLayout", "ClipMode", "ClipsChildren",
             "ExposeChildrenEvents", "FlipHorizontal", "HasEvents", "RaiseChildrenEventsOutsideOfBounds", "StackSpacing",
-            "WrapsChildren",
+            "ReversesChildren", "WrapsChildren",
         }),
         ["Circle"] = Names(Layout, Size, Shape),
         ["Rectangle"] = Names(Layout, Size, Shape, new[] { "Blend", "CornerRadius" }),

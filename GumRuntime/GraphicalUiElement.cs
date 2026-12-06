@@ -246,6 +246,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     bool mWrap;
 
     bool mWrapsChildren = false;
+    bool mReversesChildren = false;
     // The longest stacked line the last children-based measure found, before padding.
     float _measuredLineWidth;
     float _measuredLineHeight;

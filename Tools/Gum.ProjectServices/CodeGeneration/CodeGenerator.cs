@@ -5715,6 +5715,8 @@ public class CodeGenerator
         ["LetterSpacing"] = 10,
         // #8797: older GraphicalUiElement lacks ClipMode.
         ["ClipMode"] = 10,
+        // Older GraphicalUiElement lacks ReversesChildren.
+        ["ReversesChildren"] = 10,
     };
 
     // #8263: Blend.Subtract exists only from runtime syntax version 8 on. Older runtimes get a comment
@@ -6586,6 +6588,7 @@ public class CodeGenerator
             rootVariableName == "IsXamarinFormsControl" ||
             rootVariableName == "IsOverrideInCodeGen" ||
             rootVariableName == "Name" ||
+            rootVariableName == "ReversesChildren" ||
             rootVariableName == "WrapsChildren" ||
             rootVariableName == "XOrigin" ||
             rootVariableName == "YOrigin"

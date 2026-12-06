@@ -1840,6 +1840,11 @@ public partial class GraphicalUiElement
                     this.WrapsChildren = (bool)value!;
                     toReturn = true;
                     break;
+                case "ReversesChildren":
+                case "Reverses Children":
+                    this.ReversesChildren = (bool)value!;
+                    toReturn = true;
+                    break;
 
                 // No Font/FontSize/CustomFontFile/UseCustomFont cases here by design: those properties
                 // exist on GraphicalUiElement only under #if FRB (see the Font/Text region below). Every
@@ -2294,6 +2299,7 @@ public partial class GraphicalUiElement
 
         this.ChildrenLayout = rvf.GetValue<ChildrenLayout>("ChildrenLayout");
         this.WrapsChildren = rvf.GetValue<bool>("WrapsChildren");
+        this.ReversesChildren = rvf.GetValue<bool>("ReversesChildren");
         this.ClipsChildren = rvf.GetValue<bool>("ClipsChildren");
         this.ClipModeCore = rvf.GetValue<global::RenderingLibrary.ClipMode>("ClipMode");
 

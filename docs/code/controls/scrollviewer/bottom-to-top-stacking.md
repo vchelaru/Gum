@@ -2,22 +2,19 @@
 
 ## Introduction
 
-By default a ScrollViewer stacks its top-to-bottom. We can modify stack panel to support bottom-up stacking, such as if used for a chat display or console-style output.
+By default a ScrollViewer stacks its children top-to-bottom. A bottom-up ScrollViewer, such as a chat display or console-style output, keeps its newest item at the bottom.
+
+{% hint style="info" %}
+`ReversesChildren` is available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Creating the Layout
 
-The ScrollViewer's inner pane, obtained through the name "InnerPanelInstance" stacks its children top-to-bottom by default. Furthermore, then panel expands in response to its children.
+The ScrollViewer's `InnerPanel` stacks its children and grows with them. The following changes make it stack from the bottom:
 
-The following visualization shows the size of a panel as children are added with a red rectangle:
-
-<figure><img src="../../../.gitbook/assets/24_05 58 25.gif" alt=""><figcaption><p>Red rectangle shows the size of the inner panel</p></figcaption></figure>
-
-We want to make the following modifications to our panel:
-
-1. If the inner panel is smaller than the entire ScrollViewer, then the inner panel should fill the entire ScrollViewer vertically
-2. All children in the inner panel should be bottom-aligned rather than top-aligned
-
-We will follow a similar pattern to the Bottom-Up Stack example. Specifically we will create another panel that we can place inside the inner panel, and this bottom-up panel will be docked to the bottom.
+1. `HeightUnits` of `RelativeToMaxParentOrChildren` makes the inner panel fill the ScrollViewer until its children outgrow it.
+2. `ReversesChildren` places the first child at the bottom of the inner panel.
+3. Each new item is inserted at the start of the children, so the newest item is at the bottom.
 
 The following code shows how to achieve this:
 
@@ -30,18 +27,13 @@ var panel = new StackPanel();
 panel.AddToRoot();
 panel.Anchor(Anchor.Center);
 
-// wrapped ScrollViewer
 scrollViewer = new ScrollViewer();
 panel.AddChild(scrollViewer);
 scrollViewer.Width = 400;
-var innerPanel = scrollViewer.GetVisual("InnerPanelInstance");
-
-var bottomAlignedContainer = new ContainerRuntime();
-innerPanel.AddChild(bottomAlignedContainer);
-bottomAlignedContainer.Dock(Dock.Bottom);
-bottomAlignedContainer.Height = 0;
-bottomAlignedContainer.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-bottomAlignedContainer.ChildrenLayout = Gum.Managers.ChildrenLayout.TopToBottomStack;
+var innerPanel = scrollViewer.InnerPanel;
+innerPanel.Height = 0;
+innerPanel.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToMaxParentOrChildren;
+innerPanel.ReversesChildren = true;
 
 var button = new Button();
 panel.AddChild(button);
@@ -49,28 +41,10 @@ button.Text = "Add Label";
 button.Click += (sender, args) =>
 {
     var label = new Label();
-    bottomAlignedContainer.AddChild(label);
-    label.Text = $"Added at " + DateTime.Now.ToString("hh:mm:ss.ff");
-    FillAndExpandVertically(innerPanel);
+    label.Text = "Added at " + System.DateTime.Now.ToString("hh:mm:ss.ff");
+    innerPanel.Children.Insert(0, label.Visual);
     scrollViewer.ScrollToBottom();
 };
-
-// Class scope
-void FillAndExpandVertically(GraphicalUiElement visual)
-{
-    // let it expand...
-    visual.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-
-    // then measure:
-    if(visual.AbsoluteHeight > visual.Parent.AbsoluteHeight)
-    {
-        visual.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-    }
-    else
-    {
-        visual.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-    }
-}
 ```
 
 <figure><img src="../../../.gitbook/assets/24_06 06 37.gif" alt=""><figcaption><p>Labels added to a bottom-up stack</p></figcaption></figure>
