@@ -68,6 +68,20 @@ public class AnimationKeyframeReferenceWithoutExpressionsTests : BaseTestClass
     }
 
     [Fact]
+    public void ApplyAtTimeTo_RowWithOneOperatorAndNumber_ResolvesWithoutGumExpressions()
+    {
+        ComponentSave element = KeyframeReferenceHelper.CreateElement();
+        AnimationRuntime animation = KeyframeReferenceHelper.CreateAnimation(element,
+            startRow: "X = OffsetX * 2", startStoredX: 0f, endRow: null, endStoredX: 200f);
+        GraphicalUiElement gue = element.ToGraphicalUiElement();
+        gue.SetProperty("OffsetX", 30f);
+
+        animation.ApplyAtTimeTo(0, gue);
+
+        gue.X.ShouldBe(60f);
+    }
+
+    [Fact]
     public void ApplyAtTimeTo_OffsetNeverSet_UsesTheDefaultOfTheVariable()
     {
         ComponentSave element = KeyframeReferenceHelper.CreateElement();
