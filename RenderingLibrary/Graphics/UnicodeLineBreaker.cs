@@ -6,7 +6,7 @@ namespace RenderingLibrary.Graphics;
 /// </summary>
 internal readonly struct LineBreakOpportunity
 {
-    /// <summary>Where the text before the break ends when measuring it, before the spaces the break consumes.</summary>
+    /// <summary>Where the text before the break ends when measuring it, before the spaces and zero-width spaces the break consumes.</summary>
     public readonly int PositionMeasure;
 
     /// <summary>Where the next line starts, after the spaces the break consumes.</summary>
@@ -105,6 +105,9 @@ internal struct UnicodeLineBreaker
             before = LineBreakClass.ID;
             spaceStart = start;
         }
+        // Where a run of zero-width spaces before the break starts. Like spaces, they are not measured, so a
+        // line that breaks after one does not end in it.
+        int zeroWidthStart = before == LineBreakClass.ZW ? start : -1;
 
         for (int i = start + 1; i < length; i++)
         {
@@ -129,8 +132,20 @@ internal struct UnicodeLineBreaker
             if (pair == UnicodeLineBreakData.Direct || (pair == UnicodeLineBreakData.Indirect && spaceStart >= 0))
             {
                 _position = i;
-                lineBreak = new LineBreakOpportunity(spaceStart >= 0 ? spaceStart : i, i);
+                int measureEnd = zeroWidthStart >= 0 ? zeroWidthStart : spaceStart >= 0 ? spaceStart : i;
+                lineBreak = new LineBreakOpportunity(measureEnd, i);
                 return true;
+            }
+            if (after == LineBreakClass.ZW)
+            {
+                if (zeroWidthStart < 0 || spaceStart >= 0)
+                {
+                    zeroWidthStart = i;
+                }
+            }
+            else
+            {
+                zeroWidthStart = -1;
             }
             before = after;
             spaceStart = -1;

@@ -9,16 +9,15 @@ namespace RaylibGum.Tests.Rendering;
 /// <summary>Gaps not pinned by TextControlCharacterTests (#6835): wrapping, CRLF, hit testing, styled runs.</summary>
 public class TextControlCharacterGapTests : BaseTestClass
 {
-    // The shared wrapper (IWrappedTextExtensions) only breaks at ' ', so a tab glues its neighbors into one
-    // word that is then cut mid-word; MonoGame runs the same wrapper over a tab that advances four spaces.
+    // The shared wrapper breaks after a tab (UAX #14 LB 15: tab is BA), as on MonoGame, where it advances four spaces.
     [Fact]
-    public void Wrap_Tab_IsNotABreakOpportunity()
+    public void Wrap_Tab_IsABreakOpportunity()
     {
         (TextRuntime runtime, Text text) = Make("aaa\tbbb ccc ddd", width: 60);
         List<string> lines = text.WrappedText.ToList();
         Remove(runtime);
 
-        lines.ShouldBe(new List<string> { "aaa\tb", "bb ccc ", "ddd" });
+        lines.ShouldBe(new List<string> { "aaa\t", "bbb ccc ", "ddd" });
     }
 
     [Fact]

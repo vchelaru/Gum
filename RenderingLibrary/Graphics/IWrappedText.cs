@@ -113,6 +113,7 @@ public interface IWrappedText : IText
 public static class IWrappedTextExtensions
 {
     const string ellipsis = "...";
+    const char ZeroWidthSpace = (char)0x200B;
 
     /// <summary>
     /// The number of letter-spacing gaps in <paramref name="text"/>: one between each pair of adjacent letters,
@@ -352,9 +353,10 @@ public static class IWrappedTextExtensions
             WordRange wholeWord = words[firstWord];
             int wordStart = wholeWord.Start;
             int wordLength = wholeWord.Length;
-            var isLastWord = firstWord == words.Count - 1;
-
             bool containsNewline = wholeWord.EndsWithHardBreak;
+            // A word ending in a hard break ends its line, so like the last word it only has to fit; when text
+            // follows the break, the newline branch below adds the ellipsis.
+            var isLastWord = firstWord == words.Count - 1 || containsNewline;
 
             if (currentLineLength == 0)
             {
@@ -438,9 +440,15 @@ public static class IWrappedTextExtensions
                 if (currentLineLength > 0)
                 {
                     handledByLineTooLong = true;
-                    // We already have a line started, so let's add it
-                    // and start the next line
-                    AddLine(lines, previousLines, stringToUse, currentLineStart, currentLineLength);
+                    // We already have a line started, so let's add it and start the next line. Zero-width
+                    // spaces at the break are dropped from the line (they still count toward the next
+                    // line's start index).
+                    int keptLength = currentLineLength;
+                    while (keptLength > 0 && stringToUse[currentLineStart + keptLength - 1] == ZeroWidthSpace)
+                    {
+                        keptLength--;
+                    }
+                    AddLine(lines, previousLines, stringToUse, currentLineStart, keptLength);
                     absoluteLineStartIndex += currentLineLength;
                     if (lines.Count == effectiveMaxNumberOfLines)
                     {
@@ -659,16 +667,17 @@ public static class IWrappedTextExtensions
 /// whose native text engine would draw a missing-glyph box or '?' (raylib) or break a line (RichTextKit)
 /// agrees with it: a control character becomes a space, '\t' becomes four spaces unless the caller keeps it
 /// (a backend with its own tab stops, or a font with a tab glyph), '\n' is left alone, and '\r' directly
-/// before '\n' stays part of that break.
+/// before '\n' stays part of that break. With <c>mapLineBreaks</c>, every other mandatory line break (a lone
+/// '\r', FF, LS, PS) becomes '\n', which is how Gum's own wrapper treats them.
 /// </summary>
 public static class ControlCharacterBlanker
 {
-    public static string Blank(string text, bool expandTabs)
+    public static string Blank(string text, bool expandTabs, bool mapLineBreaks = false)
     {
         int first = -1;
         for (int i = 0; i < text.Length; i++)
         {
-            if (NeedsBlanking(text, i, expandTabs))
+            if (NeedsBlanking(text, i, expandTabs, mapLineBreaks))
             {
                 first = i;
                 break;
@@ -683,13 +692,17 @@ public static class ControlCharacterBlanker
         builder.Append(text, 0, first);
         for (int i = first; i < text.Length; i++)
         {
-            if (!NeedsBlanking(text, i, expandTabs))
+            if (!NeedsBlanking(text, i, expandTabs, mapLineBreaks))
             {
                 builder.Append(text[i]);
             }
             else if (text[i] == '\t')
             {
                 builder.Append("    ");
+            }
+            else if (mapLineBreaks && MandatoryLineBreak.IsBreak(text[i]))
+            {
+                builder.Append('\n');
             }
             else
             {
@@ -699,10 +712,18 @@ public static class ControlCharacterBlanker
         return builder.ToString();
     }
 
-    private static bool NeedsBlanking(string text, int index, bool expandTabs)
+    private static bool NeedsBlanking(string text, int index, bool expandTabs, bool mapLineBreaks)
     {
         char c = text[index];
-        if (c >= ' ' || c == '\n')
+        if (c == '\n')
+        {
+            return false;
+        }
+        if (mapLineBreaks && MandatoryLineBreak.IsBreak(c))
+        {
+            return !(c == '\r' && index + 1 < text.Length && text[index + 1] == '\n');
+        }
+        if (c >= ' ')
         {
             return false;
         }

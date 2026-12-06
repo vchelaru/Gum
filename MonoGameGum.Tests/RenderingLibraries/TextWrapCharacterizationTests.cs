@@ -97,7 +97,7 @@ public class TextWrapCharacterizationTests : IDisposable
         ["trailing-space-fits"] = "trailing space  #1 w=104 h=20",
         ["trailing-space-wrapped"] = "trail|ing |space | #4 w=42 h=80",
         ["leading-double-spaces"] = "  leading |and  |double  |spaces  #4 w=62 h=80",
-        ["zero-width-space"] = "abcdefgh|ij\\u200B|klmnopqr|stuvwxyz #4 w=60 h=80",
+        ["zero-width-space"] = "abcdefgh|ij|klmnopqr|stuvwxyz #4 w=60 h=80",
         ["hyphens"] = "well-|known |state-of-|the-art |thing #5 w=66 h=100",
         ["max-2-lines"] = "the |quick  #2 w=43 h=40",
         ["max-2-lines-ellipsis"] = "the |quic... #2 w=54 h=40",

@@ -521,11 +521,11 @@ public class Text : IVisible, IRenderableIpso,
     // raylib's text functions take no kerning input, so .fnt kerning pairs are not applied on raylib by design.
     // See https://github.com/vchelaru/Gum/issues/8210.
     private static Vector2 MeasureBlankedText(Font font, string text, float fontSize, float spacing) =>
-        MeasureTextEx(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font)), fontSize, spacing);
+        MeasureTextEx(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font), mapLineBreaks: true), fontSize, spacing);
 
     private static void DrawBlankedText(Font font, string text, Vector2 position, Vector2 origin, float rotation,
         float fontSize, float spacing, Color tint) =>
-        DrawTextPro(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font)), position, origin, rotation, fontSize, spacing, tint.WithContainerAlpha());
+        DrawTextPro(font, ControlCharacterBlanker.Blank(text, expandTabs: !RaylibFontMetricsRegistry.HasTabGlyph(font), mapLineBreaks: true), position, origin, rotation, fontSize, spacing, tint.WithContainerAlpha());
 
     /// <summary>
     /// Sums the pixel width of the widest of <paramref name="lines"/> when measured with
