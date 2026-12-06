@@ -295,3 +295,13 @@ public class ObservableCollectionNoReset<T> : ObservableCollection<T>
         OnItemsChangedWithoutNotification();
     }
 }
+/// <summary>
+/// Implemented by a renderable whose <see cref="IRenderableIpso.Alpha"/> fades its children: a Container
+/// (<see cref="InvisibleRenderable"/>, or the Gum editor's container outline). Other parents, such as a
+/// half-transparent rectangle behind opaque text, keep their alpha to themselves.
+/// </summary>
+public interface IFadesChildrenRenderable
+{
+    /// <summary>True when this renderable's alpha multiplies into every descendant's drawn alpha.</summary>
+    bool FadesChildren { get; }
+}

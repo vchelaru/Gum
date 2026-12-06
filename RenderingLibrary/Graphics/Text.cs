@@ -2289,7 +2289,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
                 offset.X = (int)offset.X; // so we don't have half-pixels that render weird
 
-                spriteRenderer.DrawString(font, line, offset, Color, this);
+                spriteRenderer.DrawString(font, line, offset, ContainerAlpha.ApplyTo(Color), this);
                 offsetY += font.LineSpacing;
             }
         }

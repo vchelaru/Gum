@@ -1109,6 +1109,8 @@ public class BitmapFont : IDisposable
         float xOffsetRoundedToZoom = MathFunctions.RoundFloat(xOffset, scaleX);
         float yOffsetRoundedToZoom = MathFunctions.RoundFloat(yOffset, scaleY);
 
+        color = ContainerAlpha.ApplyTo(color);
+
         // Custom effect already does premultiply alpha on the shader so we skip that in this case
         if (Renderer.ShouldPremultiplyColor(objectRequestingChange))
         {

@@ -263,7 +263,7 @@ public class LineArc : GradientShapeRenderable
         int segments = ComputeSegments(System.MathF.Max(halfW, halfH), System.MathF.Abs(SweepAngle));
         bool hasCaps = IsEndRounded && System.MathF.Abs(SweepAngle) < 360f && thickness > 0f;
 
-        Color strokeColor = StrokeColor ?? Color;
+        Color strokeColor = (StrokeColor ?? Color).WithContainerAlpha();
         BandGeometry band = new BandGeometry(cx, cy, rotationDegrees, halfW, halfH, thickness);
 
         if (HasDropshadow)
@@ -775,7 +775,7 @@ public class LineArc : GradientShapeRenderable
             float lenSq = dx * dx + dy * dy;
             if (lenSq <= 0f)
             {
-                return Color2;
+                return Color2.WithContainerAlpha();
             }
             t = ((localX - gx1) * dx + (localY - gy1) * dy) / lenSq;
         }
@@ -790,7 +790,7 @@ public class LineArc : GradientShapeRenderable
             float span = outer - effectiveInner;
             if (span <= 0f)
             {
-                return Color2;
+                return Color2.WithContainerAlpha();
             }
             t = (dist - effectiveInner) / span;
         }
@@ -800,7 +800,7 @@ public class LineArc : GradientShapeRenderable
         byte r = (byte)(Color1.R + (Color2.R - Color1.R) * t);
         byte g = (byte)(Color1.G + (Color2.G - Color1.G) * t);
         byte b = (byte)(Color1.B + (Color2.B - Color1.B) * t);
-        byte a = (byte)(Color1.A + (Color2.A - Color1.A) * t);
+        byte a = (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply((int)(Color1.A + (Color2.A - Color1.A) * t));
         return new Color(r, g, b, a);
     }
 
@@ -826,7 +826,7 @@ public class LineArc : GradientShapeRenderable
             DropshadowColor.R,
             DropshadowColor.G,
             DropshadowColor.B,
-            (byte)(DropshadowColor.A * bodyAlpha / 255));
+            (byte)global::RenderingLibrary.Graphics.ContainerAlpha.Apply(DropshadowColor.A * bodyAlpha / 255));
 
         if (blur <= 0f)
         {

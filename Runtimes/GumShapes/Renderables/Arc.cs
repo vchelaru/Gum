@@ -293,7 +293,7 @@ internal class Arc : RenderableShapeBase
         }
         else
         {
-            Color color = forcedColor ?? this.Color;
+            Color color = forcedColor ?? ApplyContainerAlpha(this.Color);
             DrawBand(color, color);
         }
 

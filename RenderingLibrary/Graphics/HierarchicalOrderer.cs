@@ -182,7 +182,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
         destination.Clear();
 
 
-        AppendRenderables(layer.Renderables, clipBounds, null, false, null, 0, 0, 0, destination, null);
+        AppendRenderables(layer.Renderables, clipBounds, null, false, null, 0, 0, 0, destination, null, float.NaN);
     }
 
     /// <inheritdoc/>
@@ -192,7 +192,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
         ClipBoundsSource clipBounds = default)
     {
         destination.Clear();
-        AppendRenderables(roots, clipBounds, null, false, null, 0, 0, 0, destination, null);
+        AppendRenderables(roots, clipBounds, null, false, null, 0, 0, 0, destination, null, float.NaN);
     }
 
     /// <summary>
@@ -222,7 +222,8 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
         float parentTop,
         float parentRotation,
         List<DrawCommand> destination,
-        System.Drawing.Rectangle? skipTestInner)
+        System.Drawing.Rectangle? skipTestInner,
+        float inheritedAlpha)
     {
         bool allInside = true;
         int count = renderables.Count;
@@ -233,6 +234,9 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
             {
                 continue;
             }
+
+            // NaN marks a root of the walk, which may still sit under a Container that is not on the layer.
+            float alpha = float.IsNaN(inheritedAlpha) ? ContainerAlpha.ForRoot(renderable) : inheritedAlpha;
 
             // A camera or placed mapping reads the absolute position (and a placed one the absolute
             // rotation), which walks the parent chain. Inside a clip (and on a clipper, which maps its
@@ -318,7 +322,7 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
 
             if (drawsSelf && !DrawsNothing(renderable))
             {
-                destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable));
+                destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, renderable, null, alpha));
             }
 
             bool childrenInside = true;
@@ -347,7 +351,8 @@ public sealed class HierarchicalOrderer : IRenderableOrderer, ILayerClipBoundsOr
                         }
                     }
                     childrenInside = AppendRenderables(children, clipBounds, childClip, ChildrenInsideBoundsClip(renderable, insideBoundsClip),
-                        tracksPosition ? renderable : null, left, top, rotation, destination, childSkipTestInner);
+                        tracksPosition ? renderable : null, left, top, rotation, destination, childSkipTestInner,
+                        ContainerAlpha.ForChildren(renderable, alpha));
                 }
             }
 

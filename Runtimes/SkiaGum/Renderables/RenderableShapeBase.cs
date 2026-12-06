@@ -1226,7 +1226,34 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
     /// The paint for the blurred shadow draw, or null when the shadow is not drawn this way (no dropshadow,
     /// or <see cref="DrawsBlurredShadow"/> is false). Call after <see cref="GetCachedPaint"/>.
     /// </summary>
-    protected SKPaint? GetShadowPaint() => _shadowPaint;
+    protected SKPaint? GetShadowPaint()
+    {
+        if (_shadowPaint != null)
+        {
+            ApplyContainerAlpha(_shadowPaint, ref _shadowPaintAlpha);
+        }
+        return _shadowPaint;
+    }
+
+    // The alpha each paint was built with, so the Container alpha scales it without compounding. -1 until read.
+    int _cachedPaintAlpha = -1;
+    int _shadowPaintAlpha = -1;
+
+    // Sets the paint's alpha to its built alpha times ContainerAlpha.Current. GetCachedPaint resets builtAlpha to -1
+    // when it rebuilds the paints.
+    private static void ApplyContainerAlpha(SKPaint paint, ref int builtAlpha)
+    {
+        SKColor color = paint.Color;
+        if (builtAlpha < 0)
+        {
+            builtAlpha = color.Alpha;
+        }
+        byte wanted = (byte)ContainerAlpha.Apply(builtAlpha);
+        if (color.Alpha != wanted)
+        {
+            paint.Color = color.WithAlpha(wanted);
+        }
+    }
 
     /// <summary>Moves the canvas by the dropshadow offset; undo with <see cref="SKCanvas.Restore"/>.</summary>
     protected void SaveAtShadowOffset(SKCanvas canvas)
@@ -1261,8 +1288,13 @@ public class RenderableShapeBase : IRenderableIpso, IVisible, IDisposable, IClon
             _cachedPaint = GetPaint(boundingRect, absoluteRotation);
             _paintToReuse = null;
             RefreshShadowPaint(_cachedPaint);
+            _cachedPaintAlpha = -1;
+            _shadowPaintAlpha = -1;
             _isCachedPaintStale = false;
         }
+        // The paint keeps its own alpha; the alpha Container ancestors pass down (ContainerAlpha) is applied per draw,
+        // so a cached paint shared across fades rebuilds nothing. A batch reads the alpha when the draw is added.
+        ApplyContainerAlpha(_cachedPaint, ref _cachedPaintAlpha);
         return _cachedPaint;
     }
 

@@ -327,6 +327,9 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
         public string BatchKey;
         public object? BatchSortKey;
 
+        /// <summary>The product of the alpha of the Container ancestors, see <see cref="ContainerAlpha"/>.</summary>
+        public float InheritedAlpha;
+
         /// <summary>
         /// True for a plain wrapper (empty <see cref="IRenderable.BatchKey"/>, not a render target,
         /// not a clip) — the shape a Gum component instance's root takes.
@@ -574,7 +577,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
                 List<Entry> window = RentWindow();
                 for (int i = runStart; i < runEnd; i++)
                 {
-                    ProcessRenderable(top[i], clipBounds, null, false, window, destination);
+                    ProcessRenderable(top[i], clipBounds, null, false, window, destination, float.NaN);
                 }
                 FlushWindow(window, destination);
                 ReturnWindow(window);
@@ -602,7 +605,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
         List<Entry> window = RentWindow();
         for (int i = 0; i < count; i++)
         {
-            ProcessRenderable(renderables[i], clipBounds, null, false, window, destination);
+            ProcessRenderable(renderables[i], clipBounds, null, false, window, destination, float.NaN);
         }
         FlushWindow(window, destination);
         ReturnWindow(window);
@@ -614,7 +617,8 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
         System.Drawing.Rectangle? activeClip,
         bool insideBoundsClip,
         List<Entry> currentWindow,
-        List<DrawCommand> destination)
+        List<DrawCommand> destination,
+        float inheritedAlpha)
     {
         if (!renderable.Visible)
         {
@@ -648,6 +652,10 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
         }
         bool childrenInsideBoundsClip = HierarchicalOrderer.ChildrenInsideBoundsClip(renderable, insideBoundsClip);
 
+        // NaN marks a root of the walk, which may still sit under a Container that is not on the layer.
+        float alpha = float.IsNaN(inheritedAlpha) ? ContainerAlpha.ForRoot(renderable) : inheritedAlpha;
+        float childAlpha = ContainerAlpha.ForChildren(renderable, alpha);
+
         // A Bounds clipper (#8797) stays in the current window like a plain container: no scissor, so
         // no hard boundary.
         bool clips = renderable.ClipsChildren && !CameraScissorExtensions.ClipsByBounds(renderable);
@@ -673,7 +681,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
             List<Entry> innerWindow = RentWindow();
             if (drawsSelf)
             {
-                AddEntry(renderable, innerWindow);
+                AddEntry(renderable, innerWindow, alpha);
             }
 
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
@@ -684,7 +692,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
                     int childCount = children.Count;
                     for (int i = 0; i < childCount; i++)
                     {
-                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, innerWindow, destination);
+                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, innerWindow, destination, childAlpha);
                     }
                 }
             }
@@ -704,7 +712,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
             // box would add over everything it overlaps.
             if (drawsSelf && !HierarchicalOrderer.DrawsNothing(renderable))
             {
-                AddEntry(renderable, currentWindow);
+                AddEntry(renderable, currentWindow, alpha);
             }
 
             if (Renderer.RenderUsingHierarchy && !renderable.IsRenderTarget)
@@ -715,14 +723,14 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
                     int childCount = children.Count;
                     for (int i = 0; i < childCount; i++)
                     {
-                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, currentWindow, destination);
+                        ProcessRenderable(children[i], clipBounds, childClip, childrenInsideBoundsClip, currentWindow, destination, childAlpha);
                     }
                 }
             }
         }
     }
 
-    private static void AddEntry(IRenderableIpso renderable, List<Entry> window)
+    private static void AddEntry(IRenderableIpso renderable, List<Entry> window, float inheritedAlpha)
     {
         string batchKey = renderable.BatchKey ?? string.Empty;
         bool isRenderTarget = renderable.IsRenderTarget;
@@ -736,6 +744,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
             BatchSortKey = renderable.BatchSortKey,
             IsFreeContainer = batchKey.Length == 0 && !isRenderTarget && !renderable.ClipsChildren,
             IsRenderTarget = isRenderTarget,
+            InheritedAlpha = inheritedAlpha,
         });
     }
 
@@ -1287,7 +1296,7 @@ public sealed class BatchKeyGroupedOrderer : IRenderableOrderer, ILayerClipBound
                 }
             }
 
-            destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, window[chosen].Item));
+            destination.Add(new DrawCommand(DrawCommandKind.DrawRenderable, window[chosen].Item, null, window[chosen].InheritedAlpha));
             _undrawnInBucket[_bucketOfEntry[chosen]]--;
             if (!chosenIsFreeContainer)
             {

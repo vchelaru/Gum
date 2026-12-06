@@ -50,8 +50,15 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// </summary>
     public float StrokeAlphaScale { get; set; } = 1f;
 
-    /// <summary>The color with its alpha multiplied by <see cref="StrokeAlphaScale"/>.</summary>
-    protected Color ScaleStrokeAlpha(Color color)
+    /// <summary>A color with its alpha multiplied by the alpha its Container ancestors pass down (<see cref="ContainerAlpha"/>).</summary>
+    protected static Color ApplyContainerAlpha(Color color) =>
+        ContainerAlpha.Current >= 1f ? color : new Color(color.R, color.G, color.B, (byte)ContainerAlpha.Apply(color.A));
+
+    /// <summary>The color with its alpha multiplied by <see cref="StrokeAlphaScale"/> and the Container ancestors' alpha.</summary>
+    protected Color ScaleStrokeAlpha(Color color) => ApplyContainerAlpha(ScaleStrokeAlphaOnly(color));
+
+    // StrokeAlphaScale alone: GetGradient already applied the Container alpha to gradient stops.
+    private Color ScaleStrokeAlphaOnly(Color color)
     {
         return StrokeAlphaScale >= 1f
             ? color
@@ -61,8 +68,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
     /// <summary>The gradient with both stop colors' alpha multiplied by <see cref="StrokeAlphaScale"/>.</summary>
     protected Gradient ScaleStrokeAlpha(Gradient gradient)
     {
-        gradient.AC = ScaleStrokeAlpha(gradient.AC);
-        gradient.BC = ScaleStrokeAlpha(gradient.BC);
+        gradient.AC = ScaleStrokeAlphaOnly(gradient.AC);
+        gradient.BC = ScaleStrokeAlphaOnly(gradient.BC);
         return gradient;
     }
     public int Alpha
@@ -399,7 +406,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
             _dropshadowColor.R,
             _dropshadowColor.G,
             _dropshadowColor.B,
-            (byte)(_dropshadowColor.A * Color.A / 255));
+            (byte)ContainerAlpha.Apply(_dropshadowColor.A * Color.A / 255));
 
     public int DropshadowAlpha
     {
@@ -877,10 +884,10 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
 
     protected Gradient GetGradient(float absoluteLeft, float absoluteTop, float rotationRadians = 0f)
     {
-        var firstColor = new Microsoft.Xna.Framework.Color(
-                (byte)Red1, (byte)Green1, (byte)Blue1, (byte)Alpha1);
-        var secondColor = new Microsoft.Xna.Framework.Color(
-            (byte)Red2, (byte)Green2, (byte)Blue2, (byte)Alpha2);
+        var firstColor = ApplyContainerAlpha(new Microsoft.Xna.Framework.Color(
+                (byte)Red1, (byte)Green1, (byte)Blue1, (byte)Alpha1));
+        var secondColor = ApplyContainerAlpha(new Microsoft.Xna.Framework.Color(
+            (byte)Red2, (byte)Green2, (byte)Blue2, (byte)Alpha2));
 
         var effectiveGradientX1 = absoluteLeft + GradientX1;
         switch (this.GradientX1Units)
@@ -1140,7 +1147,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         RenderableShapeBase? fill = forcedColor == null ? mergedFill : null;
         // A shadow pass (forcedColor) keeps its own color; the authored stroke's thin-width alpha is not its.
         Color border = forcedColor ?? ScaleStrokeAlpha(Color);
-        Color interior = fill != null ? fill.Color : new Color(border.R, border.G, border.B, (byte)0);
+        Color interior = fill != null ? ApplyContainerAlpha(fill.Color) : new Color(border.R, border.G, border.B, (byte)0);
         bool borderIsGradient = ShouldPaintGradient(forcedColor);
         bool interiorIsGradient = fill != null && fill.ShouldPaintGradient(null);
 

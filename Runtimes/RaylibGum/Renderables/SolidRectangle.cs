@@ -41,6 +41,6 @@ public class SolidRectangle : InvisibleRenderable
         var destination = new Raylib_cs.Rectangle(
             this.GetAbsoluteLeft(), this.GetAbsoluteTop(), this.Width, this.Height);
 
-        DrawRectanglePro(destination, System.Numerics.Vector2.Zero, -this.GetAbsoluteRotation(), Color);
+        DrawRectanglePro(destination, System.Numerics.Vector2.Zero, -this.GetAbsoluteRotation(), Color.WithContainerAlpha());
     }
 }

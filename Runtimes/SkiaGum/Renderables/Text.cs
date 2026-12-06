@@ -1198,6 +1198,41 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
     public void Render(ISystemManagers managers)
     {
+        // A faded Container ancestor (ContainerAlpha) fades the text as a whole: its fill, halo, shadow and inline
+        // colors draw into a layer composited at that alpha. The layer cannot join the deferred batches, so they
+        // flush first and this text draws on its own.
+        float containerAlpha = ContainerAlpha.Current;
+        if (containerAlpha < 1 && Visible)
+        {
+            SystemManagers systemManagers = (SystemManagers)managers;
+            systemManagers.ActiveSpriteBatch?.Flush();
+            systemManagers.ActiveNineSliceBatch?.Flush();
+            systemManagers.ActiveTextBatch?.Flush();
+            SKPaint fadePaint = _fadeLayerPaint ??= new SKPaint();
+            fadePaint.Color = SKColors.White.WithAlpha((byte)ContainerAlpha.Apply(255));
+            systemManagers.Canvas.SaveLayer(fadePaint);
+            ContainerAlpha.Current = 1;
+            _drawsInFadeLayer = true;
+            try
+            {
+                RenderUnfaded(managers);
+            }
+            finally
+            {
+                _drawsInFadeLayer = false;
+                ContainerAlpha.Current = containerAlpha;
+                systemManagers.Canvas.Restore();
+            }
+            return;
+        }
+        RenderUnfaded(managers);
+    }
+
+    SKPaint? _fadeLayerPaint;
+    bool _drawsInFadeLayer;
+
+    private void RenderUnfaded(ISystemManagers managers)
+    {
         var canvas = ((SystemManagers)managers).Canvas;
         var statistics = ((SystemManagers)managers).RenderStatisticsIfInitialized;
 
@@ -1287,7 +1322,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             // Plain text joins the renderer's text batch, which draws consecutive plain texts as one merged blob
             // (#8156). Any other text flushes the batch first.
             RenderingLibrary.Graphics.TextBlobBatch? textBatch = ((SystemManagers)managers).ActiveTextBatch;
-            if (textBatch != null)
+            if (textBatch != null && !_drawsInFadeLayer)
             {
                 if (isSimple && isClipOnCanvas && renderPaint == null
                     && _blobCache.TryAddTo(textBatch, canvas, paintBlock, absoluteX, absoluteY, canvasMatrix))
