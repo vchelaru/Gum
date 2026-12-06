@@ -105,9 +105,9 @@ public class TextWrapCharacterizationTests : IDisposable
         ["max-lines-newline"] = "a\\n|b\\n #2 w=8 h=40",
         ["truncate-by-height"] = "the |quick  #2 w=43 h=40",
         ["font-scale-run"] = "the |quick |brow|n fox |jumps over #5 w=86 h=160",
-        ["tabs"] = "tab\ther|e |and\tthe|re #4 w=58 h=80",
-        ["many-spaces-at-wrap"] = "abcdef  |   |ghijkl #3 w=53 h=60",
-        ["only-spaces"] = "   |   #2 w=12 h=40",
+        ["tabs"] = "tab\t|here and\t|there #3 w=57 h=60",
+        ["many-spaces-at-wrap"] = "abcdef     |ghijkl #2 w=65 h=40",
+        ["only-spaces"] = "     | #2 w=20 h=40",
         ["crlf-wrapped"] = "line |one |is |long\\n|\\n|line |two #7 w=32 h=140",
         ["crlf-ellipsis"] = "one\\n|two... #2 w=48 h=40",
         ["hyphen-before-newline"] = "abc|-\\n|def-|ghi #4 w=28 h=80",
@@ -213,15 +213,33 @@ public class TextWrapCharacterizationTests : IDisposable
         text.WrappedText.ShouldBe(new[] { "abc-5678 ", "x" });
     }
 
+    // Unicode 3.0 breaks after any hyphen before a letter (LB 15b); the word-initial exception (LB 20a) is Unicode 16.
     [Theory]
-    [InlineData("x -abcdefg", new[] { "x ", "-abcdefg" })]
-    [InlineData("-abcdefg x", new[] { "-abcdefg ", "x" })]
-    [InlineData("x\n-abcdefg", new[] { "x\n", "-abcdefg" })]
-    public void UpdateWrappedText_HyphenStartingAWord_DoesNotBreak(string raw, string[] expected)
+    [InlineData("x -abcdefg", new[] { "x -", "abcdefg" })]
+    [InlineData("-abcdefg x", new[] { "-", "abcdefg ", "x" })]
+    [InlineData("x\n-abcdefg", new[] { "x\n", "-", "abcdefg" })]
+    public void UpdateWrappedText_HyphenStartingAWord_BreaksAfterTheHyphen(string raw, string[] expected)
     {
         Text text = BuildText(raw, width: 40, isMidWordLineBreakEnabled: false);
 
         text.WrappedText.ShouldBe(expected);
+    }
+
+    // A mandatory break (LB 3a) starts a new line even when the whole text fits on one, as '\n' does, and adds no width.
+    [Theory]
+    [InlineData(0x0A)]
+    [InlineData(0x0D)]
+    [InlineData(0x0C)]
+    [InlineData(0x2028)]
+    [InlineData(0x2029)]
+    public void UpdateWrappedText_ShortTextWithAMandatoryBreak_StartsANewLine(int hardBreak)
+    {
+        string breakText = ((char)hardBreak).ToString();
+
+        Text text = BuildText("abc" + breakText + "def", width: 1000, isMidWordLineBreakEnabled: true);
+
+        text.WrappedText.ShouldBe(new[] { "abc" + breakText, "def" });
+        text.WrappedTextWidth.ShouldBe(BuildText("abc\ndef", width: 1000, isMidWordLineBreakEnabled: true).WrappedTextWidth);
     }
 
     [Fact]

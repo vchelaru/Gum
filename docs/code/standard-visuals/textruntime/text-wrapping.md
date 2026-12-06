@@ -43,13 +43,24 @@ mainPanel.AddChild(text);
 
 <figure><img src="../../../.gitbook/assets/30_05 36 27.png" alt=""><figcaption><p>Long text without wrapping</p></figcaption></figure>
 
-## Line Breaks After Hyphens
+## Where Lines Break
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
-A line can break after a hyphen (`-`) as well as at a space. If a hyphenated word doesn't fit on a line, the line ends after the hyphen and the rest of the word starts the next line. For example, `Self-delivering items` in a text too narrow for `Self-delivering` wraps as:
+Gum breaks lines where the Unicode line breaking rules (Unicode 3.0) allow a break:
+
+* After a space, or after a run of spaces as a whole. A space never starts a line.
+* After a hyphen (`-`), a tab, `|`, an en dash (`–`), and before and after an em dash (`—`).
+* After `/`, `!`, `?`, `,` and `)` when a letter follows, but not inside a number such as `1/2` or `1,000`.
+* Between Chinese and Japanese characters, so text without spaces wraps too. A line never starts with a small kana or with `。`.
+* After a zero-width space (U+200B).
+* Always after a newline, and after U+2028, U+2029, a form feed or a lone `\r`.
+
+A line never breaks before `!`, `?`, `,`, `.` or `)`, even after a space.
+
+If a hyphenated word doesn't fit on a line, the line ends after the hyphen and the rest of the word starts the next line. For example, `Self-delivering items` in a text too narrow for `Self-delivering` wraps as:
 
 ```
 Self-
@@ -59,7 +70,7 @@ items
 
 The hyphen stays at the end of the first line. Breaking at a hyphen is tried before a word is broken mid-word.
 
-A line never breaks after a hyphen that starts a word, such as the hyphen in `-ish`, or after a hyphen followed by a digit, such as `-5`. SkiaGum still breaks after a hyphen that starts a word ([#8887](https://github.com/vchelaru/Gum/issues/8887)).
+A line never breaks after a hyphen followed by a digit, such as `-5`.
 
 To keep a hyphenated word on one line, write it with a non-breaking hyphen (U+2011, `‑` in C#) instead of `-`. U+2011 is outside the default bitmap font character range, so add `8209` to the font's ranges (see [Character Ranges](../../../gum-tool/fonts.md#character-ranges)).
 

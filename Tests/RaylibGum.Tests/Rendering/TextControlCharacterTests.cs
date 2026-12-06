@@ -19,12 +19,13 @@ public class TextControlCharacterTests : BaseTestClass
     private const int CanvasWidth = 200;
     private const int CanvasHeight = 60;
 
+    // A lone '\r' is a mandatory line break (UAX #14 LB 3a), so it measures and draws like '\n'.
     [Theory]
-    [InlineData("a\rb", "a b")]
+    [InlineData("a\rb", "a\nb")]
     [InlineData("a\u0001b", "a b")]
     [InlineData("a\u001fb", "a b")]
     [InlineData("a\tb", "a    b")]
-    [InlineData("a\r", "a ")]
+    [InlineData("a\r", "a\n")]
     public void Measure_ControlCharacter_MatchesTheBlankMonoGameUses(string withControl, string blank)
     {
         (float Direct, float Layout) actual = MeasuredWidth(withControl);
@@ -35,10 +36,10 @@ public class TextControlCharacterTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData("a\rb", "a b")]
+    [InlineData("a\rb", "a\nb")]
     [InlineData("a\u0001b", "a b")]
     [InlineData("a\tb", "a    b")]
-    [InlineData("[Color=Red]a\rb[/Color]", "[Color=Red]a b[/Color]")]
+    [InlineData("[Color=Red]a\rb[/Color]", "[Color=Red]a\nb[/Color]")]
     public void Draw_ControlCharacter_DrawsLikeTheBlank(string withControl, string blank)
     {
         Color[] actual = Render(withControl);

@@ -485,7 +485,8 @@ public class BitmapFont : IDisposable
     /// <inheritdoc cref="GetCharacterInfo(int)"/>
     public BitmapCharacterInfo? GetCharacterInfo(char character)
     {
-        int asciiNumber = (int)character;
+        // Every mandatory line break draws as the empty newline glyph, not as a missing character.
+        int asciiNumber = MandatoryLineBreak.IsBreak(character) ? '\n' : character;
         return GetCharacterInfo(asciiNumber);
     }
 
@@ -1225,7 +1226,7 @@ public class BitmapFont : IDisposable
                     char c = line[charIndex];
                     if (charIndex > 0)
                     {
-                        currentLetterOrigin.X += (GetKerning(line[charIndex - 1], c) + (c == '\n' ? 0 : letterSpacing)) * scaleX;
+                        currentLetterOrigin.X += (GetKerning(line[charIndex - 1], c) + (MandatoryLineBreak.IsBreak(c) ? 0 : letterSpacing)) * scaleX;
                     }
                     var sourceRect =
                         GetCharacterRect(c, lineNumber, ref currentLetterOrigin, out destRect, out pageIndex, scaleX, scaleY, lineHeightMultiplier);
@@ -1572,7 +1573,7 @@ public class BitmapFont : IDisposable
             if (characterInfo != null)
             {
                 bool isLast = i == line.Length - 1 ||
-                    i == line.Length - 2 && line[i + 1] == '\n';
+                    i == line.Length - 2 && MandatoryLineBreak.IsBreak(line[i + 1]);
 
                 // April 14, 2025
                 // It looks like the
@@ -1595,28 +1596,18 @@ public class BitmapFont : IDisposable
                     // whitespace has no glyph pixels, so it is trimmed whether or not a texture is present.
                     (Texture != null || char.IsWhiteSpace(character));
 
+                // A mandatory line break has no width, otherwise a line ending in one would be wider.
+                if (MandatoryLineBreak.IsBreak(character))
+                {
+                    continue;
+                }
                 if (trimLastGlyph)
                 {
-                    if (character == '\n')
-                    {
-                        // do nothing
-                    }
-                    else
-                    {
-                        toReturn += (characterInfo.PixelRight - characterInfo.PixelLeft) + characterInfo.XOffsetInPixels;
-                    }
+                    toReturn += (characterInfo.PixelRight - characterInfo.PixelLeft) + characterInfo.XOffsetInPixels;
                 }
                 else
                 {
-                    // ignore the on newlines, otherwise trailing newlines make text wider which is weird:
-                    if(character == '\n')
-                    {
-                        // do nothing
-                    }
-                    else
-                    {
-                        toReturn += characterInfo.XAdvance;
-                    }
+                    toReturn += characterInfo.XAdvance;
                 }
             }
         }

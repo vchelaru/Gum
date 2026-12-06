@@ -98,7 +98,7 @@ public static class TextExtensions
                     // and the first letter on the next line is not whitespace
                     textInstance.WrappedText[lineNumber + 1].Length > 0 && !char.IsWhiteSpace(textInstance.WrappedText[lineNumber + 1][0]);
 
-                if (!shouldShowFirstOfNextLine && lineLength > 0 && relativeIndexOnLine == lineLength && currentLine[lineLength - 1] == '\n')
+                if (!shouldShowFirstOfNextLine && lineLength > 0 && relativeIndexOnLine == lineLength && MandatoryLineBreak.IsBreak(currentLine[lineLength - 1]))
                 {
                     shouldShowFirstOfNextLine = true;
                 }

@@ -119,10 +119,9 @@ public class TextWrappedTextTests : BaseTestClass
         text.WrappedText.ShouldBe(new[] { "word ", "abc-5678" });
     }
 
-    // RichTextKit has no UAX #14 rule LB20a, so Skia still breaks after a word-initial hyphen where the other
-    // runtimes don't (#8887). When that is fixed this should expect "x " | "-abcdefg".
+    // Before Unicode 16 (LB 20a) a word-initial hyphen breaks too, in RichTextKit and in Gum's own wrapper alike.
     [Fact]
-    public void WrappedText_HyphenStartingAWord_BreaksAfterTheHyphen_KnownDifference()
+    public void WrappedText_HyphenStartingAWord_BreaksAfterTheHyphen()
     {
         Text text = CreateText("x -abcdefg", WidthFitting("x -", "-abcdefg"));
 
