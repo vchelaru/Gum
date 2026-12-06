@@ -51,7 +51,8 @@ public class VariableReferenceFormsPropertyReadTests : BaseTestClass
     }
 
     // Owner "Custom/PropertySlider": a DarkPro Slider instance and a Container Target, with one row on Target.
-    private static Built Build(bool useExpressions, double? storedMinimum, string row, (string Name, double Value)? extra = null)
+    private static Built Build(bool useExpressions, double? storedMinimum, string row, (string Name, double Value)? extra = null,
+        string listOwner = "Target")
     {
         ElementSaveExtensions.CustomEvaluateExpression = null;
         ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
@@ -77,7 +78,7 @@ public class VariableReferenceFormsPropertyReadTests : BaseTestClass
         {
             state.Variables.Add(new VariableSave { Name = extra.Value.Name, Type = "System.Double", Value = extra.Value.Value, SetsValue = true });
         }
-        VariableListSave<string> list = new VariableListSave<string> { Name = "Target.VariableReferences", Type = "string" };
+        VariableListSave<string> list = new VariableListSave<string> { Name = listOwner + ".VariableReferences", Type = "string" };
         list.Value.Add(row);
         state.VariableLists.Add(list);
         project.Components.Add(owner);
@@ -189,6 +190,21 @@ public class VariableReferenceFormsPropertyReadTests : BaseTestClass
 
         // The documented refusal of a double into a float without Gum.Expressions is unchanged.
         built.Target.Width.ShouldBe(150f);
+    }
+
+    // One operator and one number on a Forms-only property applies without the package, at creation and live, with the
+    // value the package gives.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneOperatorAndNumberOnAFormsProperty_MatchesGumExpressions(bool useExpressions)
+    {
+        Built built = Build(useExpressions, 12.0, "Maximum = Slider.Minimum + 10", listOwner: "Slider");
+        built.SliderControl.Maximum.ShouldBe(22.0);
+
+        built.SliderControl.Minimum = 5.0;
+
+        built.SliderControl.Maximum.ShouldBe(15.0);
     }
 
     [Fact]

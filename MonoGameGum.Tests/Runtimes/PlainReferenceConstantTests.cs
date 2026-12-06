@@ -11,8 +11,9 @@ using Xunit;
 namespace MonoGameGum.Tests.Runtimes;
 
 /// <summary>
-/// Without Gum.Expressions a row may add or subtract one number to a plain read (<c>MaxHeight = CanvasHeight - 50</c>).
-/// It must give exactly what Gum.Expressions (and so the tool) gives; any other shape still needs the package.
+/// Without Gum.Expressions a row may apply one operator (+, -, * or /) and one number to a plain read
+/// (<c>MaxHeight = CanvasHeight - 50</c>). It must give exactly what Gum.Expressions (and so the tool) gives; any other
+/// shape still needs the package.
 /// </summary>
 public class PlainReferenceConstantTests : BaseTestClass
 {
@@ -73,7 +74,17 @@ public class PlainReferenceConstantTests : BaseTestClass
     [InlineData("X = Source.X + 16777219", "X", 3f)]
     [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells + 2", "AutoGridHorizontalCells", 3)]
     [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells - 1", "AutoGridHorizontalCells", 3)]
-    public void Create_ReadPlusOrMinusNumber_MatchesGumExpressions(string row, string variable, object sourceValue)
+    [InlineData("X = Source.X * 2", "X", 120f)]
+    [InlineData("X = Source.X*0.1", "X", 0.7f)]
+    [InlineData("X = Source.X * 0.3f", "X", 0.7f)]
+    [InlineData("X = Source.X / 3", "X", 10f)]
+    [InlineData("X = Source.X/3", "X", 10f)]
+    [InlineData("X = Source.X / 0.1", "X", 0.9f)]
+    [InlineData("X = Source.X / 0.3f", "X", 1f)]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells * 2", "AutoGridHorizontalCells", 3)]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells * 2147483647", "AutoGridHorizontalCells", 3)]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells / 2", "AutoGridHorizontalCells", 7)]
+    public void Create_ReadWithOneOperatorAndNumber_MatchesGumExpressions(string row, string variable, object sourceValue)
     {
         object stored = sourceValue is int ? 9 : (object)7f;
         var without = Build(false, row, ("Source." + variable, sourceValue), ("Target." + variable, stored));
@@ -87,15 +98,71 @@ public class PlainReferenceConstantTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void LiveUpdate_SourceChanged_TargetFollowsWithTheConstant(bool useExpressions)
+    [InlineData(false, "X = Source.X - 50", 250f)]
+    [InlineData(true, "X = Source.X - 50", 250f)]
+    [InlineData(false, "X = Source.X * 2", 600f)]
+    [InlineData(true, "X = Source.X * 2", 600f)]
+    [InlineData(false, "X = Source.X / 4", 75f)]
+    [InlineData(true, "X = Source.X / 4", 75f)]
+    public void LiveUpdate_SourceChanged_TargetFollowsWithTheConstant(bool useExpressions, string row, float expected)
     {
-        var lay = Build(useExpressions, "X = Source.X - 50", ("Source.X", 120f), ("Target.X", 7f));
+        var lay = Build(useExpressions, row, ("Source.X", 120f), ("Target.X", 7f));
 
         lay.Source.X = 300;
 
-        lay.Target.X.ShouldBe(250f);
+        lay.Target.X.ShouldBe(expected);
+    }
+
+    // A division by zero keeps the value and is reported once, in the package's words, at creation and after a live update.
+    [Theory]
+    [InlineData("X = Source.X / 0")]
+    [InlineData("X = Source.X / 0.0")]
+    [InlineData("X = Source.X / 0f")]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells / 0")]
+    public void DivideByZero_KeepsTheValueAndReportsLikeGumExpressions(string row)
+    {
+        (string Name, object Value)[] stored = { ("Source.X", 120f), ("Target.X", 7f),
+            ("Source.AutoGridHorizontalCells", 3), ("Target.AutoGridHorizontalCells", 9) };
+        var with = Build(true, row, stored);
+        with.Source.X = 300;
+        with.Source.AutoGridHorizontalCells = 4;
+        string[] evaluatedErrors = _errors.ToArray();
+        _errors.Clear();
+
+        var without = Build(false, row, stored);
+        without.Source.X = 300;
+        without.Source.AutoGridHorizontalCells = 4;
+
+        without.Target.X.ShouldBe(7f);
+        without.Target.AutoGridHorizontalCells.ShouldBe(9);
+        _errors.Count.ShouldBe(1);
+        _errors[0].ShouldContain("divides by zero");
+        _errors.ShouldBe(evaluatedErrors);
+    }
+
+    // The data overload (the one the tool runs, with the package) writes the same value into the state.
+    [Theory]
+    [InlineData("X = Source.X / 3")]
+    [InlineData("X = Source.X * 0.1")]
+    [InlineData("X = Source.X - 50")]
+    public void ApplyToState_OneOperatorAndNumber_MatchesGumExpressions(string row)
+    {
+        object? Apply(bool useExpressions)
+        {
+            GumProjectSave project = VariableReferenceLiveReadTests.NewProject(useExpressions);
+            ComponentSave component = VariableReferenceLiveReadTests.NewComponent(project, "Lay", "Container", true, row);
+            VariableReferenceLiveReadTests.Store(component.DefaultState!, "Source.X", 10f);
+            VariableReferenceLiveReadTests.Store(component.DefaultState!, "Target.X", 7f);
+            component.ApplyVariableReferences(component.DefaultState!);
+            return VariableReferenceLiveReadTests.StoredValue(component, "Target.X");
+        }
+
+        object? plain = Apply(false);
+        object? evaluated = Apply(true);
+
+        _errors.ShouldBeEmpty();
+        plain.ShouldNotBe(7f);
+        plain.ShouldBe(evaluated);
     }
 
     [Fact]
@@ -176,14 +243,18 @@ public class PlainReferenceConstantTests : BaseTestClass
     [InlineData("X = Source.X + +50")]
     [InlineData("X = Source.X - 50 - 10")]
     [InlineData("X = (Source.X - 50)")]
-    [InlineData("X = Source.X * 2")]
-    [InlineData("X = Source.X / 2")]
+    [InlineData("X = Source.X * 2 + 1")]
+    [InlineData("X = Source.X / -2")]
+    [InlineData("X = Source.X % 2")]
+    [InlineData("X = Source.X ** 2")]
     [InlineData("X = Source.X - 1e3")]
     [InlineData("X = Source.X - 50,5")]
     [InlineData("X = Source.X - .5")]
     [InlineData("X = Source.X - 5.")]
     [InlineData("X = Source.X - 50d")]
     [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells + 0.5")]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells * 0.5")]
+    [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells / 2f")]
     [InlineData("AutoGridHorizontalCells = Source.AutoGridHorizontalCells + 2147483648")]
     public void Create_OtherShapes_StillNeedGumExpressions(string row)
     {

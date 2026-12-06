@@ -2049,15 +2049,26 @@ namespace GumRuntime
             string? sourceType = null;
             if (CustomEvaluateExpression == null && !IsNegation(right))
             {
-                bool hasConstant = TryParsePlainConstant(right, out string constantRead, out double offset, out PlainConstantKind kind);
+                bool hasConstant = TryParsePlainConstant(right, out string constantRead, out PlainArithmetic arithmetic);
                 value = ReadPlainReference(readState, hasConstant ? constantRead : right, liveRoot, findSourceType: true, out sourceType);
+                bool dividesByZero = false;
                 if (hasConstant && value != null)
                 {
                     // Null for a read the constant does not apply to, which then needs the package like any expression.
-                    value = ApplyPlainConstant(value, offset, kind);
-                    hasConstant = value != null;
+                    value = ApplyPlainConstant(value, arithmetic, out dividesByZero);
+                    hasConstant = value != null || dividesByZero;
                 }
-                if (value == null && !IsPlainPath(right) && !hasConstant)
+                if (dividesByZero)
+                {
+                    // Reported in the words Gum.Expressions uses for the same row.
+                    if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
+                    {
+                        ReportNotApplied(referenceString, leftVariableName, stateSave, liveRoot,
+                            $"{DecodeOwnerName(right)} divides by zero.");
+                    }
+                    mismatchReported = true;
+                }
+                else if (value == null && !IsPlainPath(right) && !hasConstant)
                 {
                     // Arithmetic, a comparison or a literal: only Gum.Expressions evaluates it. Never silent.
                     if (IsFirstReport(liveRoot, stateSave, referenceString, leftVariableName))
@@ -2335,23 +2346,41 @@ namespace GumRuntime
             }
             // The plain path first, so a row without a constant pays nothing for the constant's parse.
             return !IsPlainPath(index == 0 ? right : right.Substring(index))
-                && !(index == 0 && TryParsePlainConstant(right, out _, out _, out _));
+                && !(index == 0 && TryParsePlainConstant(right, out _, out _));
         }
 
         internal enum PlainConstantKind { Int, Float, Double }
 
-        // The one arithmetic Gum applies without Gum.Expressions: a plain path, + or -, then an unsigned number written
-        // as an int (50), a decimal with digits on both sides of a '.' (0.5, a double in C#), or either ending in f (a
-        // float), as in "GraphicalUiElement.CanvasHeight - 50". offset carries the sign. Called once per row (graph build
-        // and the first live apply), never per update.
-        internal static bool TryParsePlainConstant(string right, out string read, out double offset, out PlainConstantKind kind)
+        // The operator and number of a row that applies one of them to a plain read, see TryParsePlainConstant.
+        internal readonly struct PlainArithmetic
+        {
+            public PlainArithmetic(char op, double number, PlainConstantKind kind)
+            {
+                Operator = op;
+                Number = number;
+                Kind = kind;
+            }
+
+            /// <summary>'+', '-', '*' or '/'.</summary>
+            public char Operator { get; }
+            /// <summary>The unsigned number the row writes, as parsed.</summary>
+            public double Number { get; }
+            public PlainConstantKind Kind { get; }
+        }
+
+        // The one arithmetic Gum applies without Gum.Expressions: a plain path, one of + - * /, then an unsigned number
+        // written as an int (50), a decimal with digits on both sides of a '.' (0.5, a double in C#), or either ending in
+        // f (a float), as in "GraphicalUiElement.CanvasHeight - 50". Called once per row (graph build and the first live
+        // apply), never per update.
+        internal static bool TryParsePlainConstant(string right, out string read, out PlainArithmetic arithmetic)
         {
             read = string.Empty;
-            offset = 0;
-            kind = PlainConstantKind.Int;
+            arithmetic = default;
             int pathEnd = 0;
+            // A '/' followed by a name is an element path (Components/Styles.Width); followed by anything else it divides.
             while (pathEnd < right.Length && (char.IsLetterOrDigit(right[pathEnd]) || right[pathEnd] == '_'
-                || right[pathEnd] == '.' || right[pathEnd] == '/' || right[pathEnd] == ':'))
+                || right[pathEnd] == '.' || right[pathEnd] == ':'
+                || (right[pathEnd] == '/' && pathEnd + 1 < right.Length && (char.IsLetter(right[pathEnd + 1]) || right[pathEnd + 1] == '_'))))
             {
                 pathEnd++;
             }
@@ -2360,11 +2389,12 @@ namespace GumRuntime
             {
                 index++;
             }
-            if (pathEnd == 0 || index >= right.Length || (right[index] != '+' && right[index] != '-'))
+            if (pathEnd == 0 || index >= right.Length
+                || (right[index] != '+' && right[index] != '-' && right[index] != '*' && right[index] != '/'))
             {
                 return false;
             }
-            bool subtract = right[index] == '-';
+            char op = right[index];
             index++;
             while (index < right.Length && right[index] == ' ')
             {
@@ -2400,9 +2430,11 @@ namespace GumRuntime
             }
             string number = right.Substring(numberStart, end - numberStart);
             var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            double parsed;
+            PlainConstantKind kind;
             if (isFloatLiteral)
             {
-                offset = float.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
+                parsed = float.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
                 kind = PlainConstantKind.Float;
             }
             else if (dot < 0)
@@ -2412,41 +2444,78 @@ namespace GumRuntime
                 {
                     return false;
                 }
-                offset = whole;
+                parsed = whole;
+                kind = PlainConstantKind.Int;
             }
             else
             {
-                offset = double.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
+                parsed = double.Parse(number, System.Globalization.NumberStyles.AllowDecimalPoint, invariant);
                 kind = PlainConstantKind.Double;
             }
-            if (subtract)
-            {
-                offset = -offset;
-            }
             read = path;
+            arithmetic = new PlainArithmetic(op, parsed, kind);
             return true;
         }
 
-        // What Gum.Expressions (C#) gives for read + offset, in the read's own type, or null when only the package can
-        // compute it: a read that is no number, or an int read with a float or double constant (a float or double in C#).
-        // A float read with an int or float constant is float arithmetic, which equals rounding the exact double sum of
-        // two floats once; with a double constant C# adds in double and the tool casts the result back to float.
-        internal static object? ApplyPlainConstant(object value, double offset, PlainConstantKind kind)
+        // What Gum.Expressions (C#) gives for value (op) number, in the value's own type, or null when only the package
+        // can compute it: a read that is no number, or an int read with a float or double number (a float or double in
+        // C#). dividesByZero is set for what the package reports as dividing by zero: an int divided by 0, or a float or
+        // double division whose result is NaN or infinite. A float read with an int or float number is float arithmetic;
+        // with a double number C# computes in double and the package casts the result back to float.
+        internal static object? ApplyPlainConstant(object value, PlainArithmetic arithmetic, out bool dividesByZero)
         {
+            dividesByZero = false;
+            double number = arithmetic.Number;
             switch (value)
             {
                 case float single:
-                    return kind == PlainConstantKind.Double
-                        ? (float)(single + offset)
-                        : (float)(single + (double)(float)offset);
+                    if (arithmetic.Kind == PlainConstantKind.Double)
+                    {
+                        double wide = Compute(single, number, arithmetic.Operator);
+                        dividesByZero = arithmetic.Operator == '/' && !double.IsFinite(wide);
+                        return dividesByZero ? null : (float)wide;
+                    }
+                    float narrow = Compute(single, (float)number, arithmetic.Operator);
+                    dividesByZero = arithmetic.Operator == '/' && !float.IsFinite(narrow);
+                    return dividesByZero ? null : narrow;
                 case double precise:
-                    return precise + offset;
-                case int whole when kind == PlainConstantKind.Int:
-                    return unchecked(whole + (int)offset);
+                    double result = Compute(precise, number, arithmetic.Operator);
+                    dividesByZero = arithmetic.Operator == '/' && !double.IsFinite(result);
+                    return dividesByZero ? null : result;
+                case int whole when arithmetic.Kind == PlainConstantKind.Int:
+                    int divisor = (int)number;
+                    if (arithmetic.Operator == '/' && divisor == 0)
+                    {
+                        dividesByZero = true;
+                        return null;
+                    }
+                    return arithmetic.Operator switch
+                    {
+                        '+' => unchecked(whole + divisor),
+                        '-' => unchecked(whole - divisor),
+                        '*' => unchecked(whole * divisor),
+                        _ => whole / divisor
+                    };
                 default:
                     return null;
             }
         }
+
+        private static float Compute(float left, float right, char op) => op switch
+        {
+            '+' => left + right,
+            '-' => left - right,
+            '*' => left * right,
+            _ => left / right
+        };
+
+        private static double Compute(double left, double right, char op) => op switch
+        {
+            '+' => left + right,
+            '-' => left - right,
+            '*' => left * right,
+            _ => left / right
+        };
 
         private static bool IsNegation(string right)
         {
@@ -2624,10 +2693,10 @@ namespace GumRuntime
             }
             else
             {
-                if (TryParsePlainConstant(right, out string constantRead, out double offset, out PlainConstantKind kind))
+                if (TryParsePlainConstant(right, out string constantRead, out PlainArithmetic arithmetic))
                 {
                     object? read = ReadPlainReference(stateSave, constantRead, liveRoot, findSourceType: false, out _);
-                    return read == null ? null : ApplyPlainConstant(read, offset, kind);
+                    return read == null ? null : ApplyPlainConstant(read, arithmetic, out _);
                 }
                 return ReadPlainReference(stateSave, right, liveRoot, findSourceType: false, out _);
             }

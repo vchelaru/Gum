@@ -716,7 +716,8 @@ public partial class GraphicalUiElement
                 }
                 if (row.HasPlainConstant && value != null)
                 {
-                    value = ElementSaveExtensions.ApplyPlainConstant(value, row.PlainConstant, row.PlainConstantKind);
+                    // A division by zero leaves the row to the general path, which reports it.
+                    value = ElementSaveExtensions.ApplyPlainConstant(value, row.PlainConstant, out _);
                     if (value == null)
                     {
                         return false;
@@ -800,21 +801,27 @@ public partial class GraphicalUiElement
                 }
                 index++;
             }
+            string readName = right.Substring(index);
+            ElementSaveExtensions.PlainArithmetic arithmetic = default;
+            string constantRead = readName;
+            bool hasConstant = negations == 0 && ElementSaveExtensions.TryParsePlainConstant(readName, out constantRead,
+                out arithmetic);
+            if (hasConstant)
+            {
+                readName = constantRead;
+            }
             // An element path (Components/Styles.Width) reads another element's state.
-            if (right.IndexOf('/') >= 0)
+            if (readName.IndexOf('/') >= 0)
             {
                 row.PlainIneligible = true;
                 return false;
             }
             row.PlainNegations = negations;
-            row.PlainReadName = right.Substring(index);
-            if (negations == 0 && ElementSaveExtensions.TryParsePlainConstant(row.PlainReadName, out string read,
-                out double offset, out ElementSaveExtensions.PlainConstantKind kind))
+            row.PlainReadName = readName;
+            if (hasConstant)
             {
                 row.HasPlainConstant = true;
-                row.PlainConstant = offset;
-                row.PlainConstantKind = kind;
-                row.PlainReadName = read;
+                row.PlainConstant = arithmetic;
             }
         }
         return true;
