@@ -30,6 +30,7 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | Math functions: `Width = Max(A.Width, B.Width)` | No | Yes |
 | Absolute variables: `Width = OtherInstance.AbsoluteWidth` | Yes | Yes |
 | Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight` | Yes | Yes |
+| A variable of the parent: `Width = Parent.Width`, `X = @Parent.X` | Yes | Yes |
 | Position among siblings, an `int`: `AutoGridHorizontalCells = @Index` | Yes, into an `int` variable | Yes |
 | Current language, an `int`: `AutoGridHorizontalCells = global::Localization.CurrentLanguage` | Yes, into an `int` variable | Yes |
 | Other arithmetic on any of these: `X = @Index * 40 + 10` | No | Yes |
@@ -87,6 +88,18 @@ References between variables in the same screen or component are live. When a va
 References which form a circle are skipped.
 
 References which read a value computed by layout follow it too. A row which reads an `Absolute` variable or the canvas size, such as `MaxHeight = GraphicalUiElement.CanvasHeight - 50`, updates after each layout of its component, including the layout that follows a window resize. A row which reads `Index` updates when a sibling is added, removed, or moved.
+
+A row which reads `Parent` updates when the element gets a new parent, such as through `AddChild`, setting `Parent`, or removing it from its parent. A component whose row is `Width = Parent.Width` reads the canvas width until it is added to a container, then the container's width. See [Reading the Parent](../../gum-tool/gum-elements/general-properties/variable-references.md#reading-the-parent) for what `Parent` means.
+
+```csharp
+// Initialize
+// The component has the row: Width = Parent.Width
+var container = new ContainerRuntime();
+container.Width = 50;
+container.WidthUnits = DimensionUnitType.Absolute;
+container.AddChild(component);
+// component's row now gives 50
+```
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.

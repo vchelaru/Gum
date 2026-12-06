@@ -78,6 +78,8 @@ Rows on a component or screen that read a variable re-evaluate when it changes: 
 
 All three work in a game that calls `GumExpressionService.Initialize()`. The `GraphicalUiElement` overload of `ApplyVariableReferencesOnSpecificOwner` rewrites `@` through `ResolveOwnerPrefix`, and `Index` reads the element's own instance order when no live tree is passed. Without Gum.Expressions, `@Width` and a bare `@Index` still resolve as plain lookups, and one operator with one number (`@Index * 40`) applies too, but `%` and other arithmetic need it (see `gum-tool-variable-references`).
 
+A row reading `Parent` (`@Parent.X`, `Parent.Width`) is a live-layout row (`VariableReferenceGraph.Create` sets `readsLiveLayout` through `ElementSaveExtensions.ReadsParent`), so the post-layout re-run that the `Parent` setter's own `UpdateLayout` triggers handles `AddChild`, `Parent =`, `Children.Add` and removal with no extra hook. Such rows skip the direct plain-row path (`PreparePlainRow`), because the parent is resolved on each evaluation. The graph also lists `Owner.Parent` and the saved parent's member (`AddParentReads`) as reads, so a set of either re-runs the row. Tests: `ParentReferenceObjectTests`.
+
 ## Where a row reads its inputs
 
 - A live instance wins: visual properties come from the visual, a Forms-only property (a behavior FormsProperty such as `Slider.Minimum`) from the live Forms control, which already holds the behavior default, what code set and its clamping. Saved data is read only when no live instance exists, such as a reference into another element.
