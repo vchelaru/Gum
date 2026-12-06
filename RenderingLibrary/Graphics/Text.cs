@@ -95,7 +95,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
-    IAnimatingRenderable
+    IAnimatingRenderable, IRestorableWrapWidth
 {
     #region Fields
 
@@ -589,6 +589,31 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             }
 
         }
+    }
+
+    // One unwrapped line takes the wrap's single-line fast path at any width that is at least its measured
+    // width, because that path measures exactly as mPreRenderWidth does. A mandatory break, even at the
+    // end, sends the wrap through the word loop, which measures a trailing space at full advance.
+    bool IRestorableWrapWidth.TryRestoreWidthWithoutWrapping(float? width)
+    {
+        bool isOneUnwrappedLine = mWrappedText.Count == 1 && mWrappedText[0] == mRawText;
+        bool linesDependOnHeight = TextOverflowVerticalMode != TextOverflowVerticalMode.SpillOver && !IsHeightDependentOnLines;
+
+        // mPreRenderWidth is null with no mBitmapFont (a DefaultBitmapFont still wraps) and in render-target mode.
+        if (width == null || width == mWidth || mPreRenderWidth == null || InlineVariables.Count != 0
+            || linesDependOnHeight || !isOneUnwrappedLine
+            || MandatoryLineBreak.Contains(mRawText!)
+            || width.Value < WrappedTextWidth)
+        {
+            return false;
+        }
+
+        global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(width, "Width");
+        mWidth = width;
+        mNeedsBitmapFontRefresh = true;
+        UpdateLinePrimitive();
+        UpdatePreRenderDimensions();
+        return true;
     }
 
     public float Height
