@@ -47,4 +47,5 @@ All controls can be tested on [XnaFiddle](https://xnafiddle.net/), so feel free 
 * [Splitter](splitter.md)
 * [TabControl](tabcontrol.md)
 * [TextBox](textbox.md)
+* [ToggleButton](togglebutton.md)
 * [Window](window.md)

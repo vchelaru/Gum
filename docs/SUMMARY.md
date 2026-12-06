@@ -294,6 +294,7 @@
   * [Splitter](code/controls/splitter.md)
   * [TabControl](code/controls/tabcontrol.md)
   * [TextBox](code/controls/textbox.md)
+  * [ToggleButton](code/controls/togglebutton.md)
   * [Tooltip](code/controls/tooltip.md)
   * [Window](code/controls/window.md)
 * [Layout](code/layout/README.md)
