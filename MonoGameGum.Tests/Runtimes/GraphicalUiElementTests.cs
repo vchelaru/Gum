@@ -2334,6 +2334,7 @@ public class GraphicalUiElementTests : BaseTestClass
         "<Animations>k__BackingField",
         "_animationController",
         "_invalidateSubtreeCachesAction",
+        "_markLayoutInputChangedAction",
         "mContainedObjectAsIpso",
         "mContainedObjectAsIVisible",
         "_childrenWrapper",
