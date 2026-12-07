@@ -179,10 +179,10 @@ public class MenuItem : ItemsControl
     /// <summary>
     /// Activates this item from keyboard or gamepad input: selects it and raises <see cref="Clicked"/>.
     /// </summary>
-    internal void ActivateFromNavigation()
+    internal void ActivateFromNavigation(object? inputDevice = null)
     {
         IsSelected = true;
-        Clicked?.Invoke(this, EventArgs.Empty);
+        Clicked?.Invoke(this, new InputEventArgs { InputDevice = inputDevice });
     }
 
     MenuItem? _parentMenuItem;
@@ -524,7 +524,7 @@ public class MenuItem : ItemsControl
             if (!_clickRaisedDuringPush)
             {
                 _clickRaisedDuringPush = true;
-                Clicked?.Invoke(this, EventArgs.Empty);
+                Clicked?.Invoke(this, args);
             }
         }
     }
@@ -543,7 +543,7 @@ public class MenuItem : ItemsControl
         {
             IsSelected = true;
 
-            Clicked?.Invoke(this, EventArgs.Empty);
+            Clicked?.Invoke(this, args);
         }
     }
     #endregion

@@ -2117,7 +2117,7 @@ public class ListBox : ItemsControl, IInputReceiver
             }
             else
             {
-                DoListItemFocusUpdate(direction, pressedButton);
+                DoListItemFocusUpdate(direction, pressedButton, gamepad);
             }
 
             void RaiseIfPushedAndEnabled(GamepadButton button)
@@ -2236,7 +2236,7 @@ public class ListBox : ItemsControl, IInputReceiver
                 }
             }
 
-            DoListItemFocusUpdate(direction, pressedButton);
+            DoListItemFocusUpdate(direction, pressedButton, keyboard);
         }
 
         base.HandleKeyboardFocusUpdate();
@@ -2392,7 +2392,9 @@ public class ListBox : ItemsControl, IInputReceiver
         // Whether a button was pushed to consider this a selection.
         // Currently we don't differentiate between A and B on combo
         // box. Should we in the future?
-        bool pressedButton)
+        bool pressedButton,
+        // The device that pushed the button, passed in the pushed event's args.
+        object? inputDevice = null)
     {
         var wraps = InnerPanel.WrapsChildren;
         var handledByWrapping = false;
@@ -2458,11 +2460,11 @@ public class ListBox : ItemsControl, IInputReceiver
             var selectedRow = ListBoxItemsInternal.FindIndex(r => r.IsFocused);
             if(selectedRow != -1)
             {
-                HandleListBoxItemPushed(this.ListBoxItemsInternal[selectedRow], EventArgs.Empty);
+                HandleListBoxItemPushed(this.ListBoxItemsInternal[selectedRow], new InputEventArgs { InputDevice = inputDevice });
             }
             else
             {
-                ConfirmedWithoutFocusedRow?.Invoke(this, EventArgs.Empty);
+                ConfirmedWithoutFocusedRow?.Invoke(this, new InputEventArgs { InputDevice = inputDevice });
             }
             if (CanListItemsLoseFocus)
             {

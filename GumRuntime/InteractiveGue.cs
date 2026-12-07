@@ -494,9 +494,9 @@ public partial class InteractiveGue : GraphicalUiElement
     public event Action<object, RoutedEventArgs>? RollOverBubbling;
 
 
-    // Raised from code, so the args name no input device.
-    public void CallClick() => RaiseInput(Click, this, inputDevice: null);
-    public void CallRightClick() => RaiseInput(RightClick, this, inputDevice: null);
+    // Raised from code: inputDevice is the device that caused it, or null for none.
+    public void CallClick(object? inputDevice = null) => RaiseInput(Click, this, inputDevice);
+    public void CallRightClick(object? inputDevice = null) => RaiseInput(RightClick, this, inputDevice);
 
     // RollOff is determined outside of the individual InteractiveGue so we need to have this callable externally..
     public void TryCallRollOff(ICursor? cursor = null) => RaiseInput(RollOff, this, cursor);

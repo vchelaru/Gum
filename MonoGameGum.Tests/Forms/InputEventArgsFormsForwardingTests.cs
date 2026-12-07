@@ -118,6 +118,23 @@ public class InputEventArgsFormsForwardingTests : BaseTestClass
     }
 
     [Fact]
+    public void MenuItemClicked_ShouldPassTheCursor()
+    {
+        InstallCursor();
+        Menu menu = new Menu();
+        menu.AddToRoot();
+        MenuItem item = new MenuItem { Header = "Item" };
+        menu.Items!.Add(item);
+        menu.Visual.UpdateLayout();
+        object? device = NotInputEventArgs;
+        item.Clicked += (_, args) => device = DeviceOf(args);
+
+        PushAndReleaseOn(item.Visual);
+
+        device.ShouldBe(_cursor.Object);
+    }
+
+    [Fact]
     public void TabItemPushed_ShouldPassTheCursor()
     {
         InstallCursor();

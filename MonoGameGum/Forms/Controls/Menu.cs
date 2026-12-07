@@ -331,7 +331,8 @@ public class Menu : ItemsControl
                 confirm: gamepad.ButtonPushed(GamepadButton.A),
                 back: gamepad.ButtonPushed(GamepadButton.B),
                 home: false,
-                end: false);
+                end: false,
+                inputDevice: gamepad);
         }
 
 #if !FRB
@@ -376,7 +377,8 @@ public class Menu : ItemsControl
                 }
             }
 
-            HandleNavigation(direction, confirm, back, home, end);
+            // ClickCombos read every keyboard, so the first one stands for them.
+            HandleNavigation(direction, confirm, back, home, end, KeyboardsForUiControl[0]);
         }
 
         if (IsFocused)
@@ -388,7 +390,7 @@ public class Menu : ItemsControl
         RaiseFocusUpdate();
     }
 
-    private void HandleNavigation(RepositionDirections? direction, bool confirm, bool back, bool home, bool end)
+    private void HandleNavigation(RepositionDirections? direction, bool confirm, bool back, bool home, bool end, object? inputDevice)
     {
         MenuItem? open = GetDeepestOpenItem();
 
@@ -411,7 +413,7 @@ public class Menu : ItemsControl
                 }
                 else if (confirm)
                 {
-                    Activate(current);
+                    Activate(current, inputDevice);
                 }
             }
             return;
@@ -471,7 +473,7 @@ public class Menu : ItemsControl
             }
             else
             {
-                Activate(highlighted);
+                Activate(highlighted, inputDevice);
             }
         }
     }
@@ -574,11 +576,11 @@ public class Menu : ItemsControl
     }
 
     // Activates a leaf, then closes the whole menu with its top-level item highlighted and focus on the Menu.
-    private void Activate(MenuItem item)
+    private void Activate(MenuItem item, object? inputDevice)
     {
         MenuItem? topLevelItem = GetCurrentTopLevelItem();
 
-        item.ActivateFromNavigation();
+        item.ActivateFromNavigation(inputDevice);
 
         CloseAllSubmenus();
         topLevelItem?.SetHighlightFromNavigation(true);
