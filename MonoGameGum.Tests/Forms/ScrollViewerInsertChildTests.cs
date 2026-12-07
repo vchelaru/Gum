@@ -54,6 +54,34 @@ public class ScrollViewerInsertChildTests : BaseTestClass
     }
 
     [Fact]
+    public void InsertChild_ChildAlreadyInInnerPanel_ShouldMoveWithoutDuplicating()
+    {
+        ScrollViewer scrollViewer = new();
+        Button first = new();
+        Button second = new();
+        Button third = new();
+        scrollViewer.AddChild(first);
+        scrollViewer.AddChild(second);
+        scrollViewer.AddChild(third);
+
+        scrollViewer.InsertChild(0, third);
+
+        scrollViewer.InnerPanel.Children.ShouldBe(new[] { third.Visual, first.Visual, second.Visual });
+        third.AbsoluteTop.ShouldBeLessThan(first.AbsoluteTop);
+    }
+
+    [Fact]
+    public void InsertChild_FrameworkElementWithNullVisual_ShouldThrow()
+    {
+        ScrollViewer scrollViewer = new();
+        Button button = new();
+        button.Visual = null!;
+
+        Should.Throw<InvalidOperationException>(() => scrollViewer.InsertChild(0, button));
+        scrollViewer.InnerPanel.Children.Count.ShouldBe(0);
+    }
+
+    [Fact]
     public void InsertChild_IndexOutOfRange_ShouldThrow()
     {
         ScrollViewer scrollViewer = new();
