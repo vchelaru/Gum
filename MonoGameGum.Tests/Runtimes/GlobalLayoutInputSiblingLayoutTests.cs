@@ -26,7 +26,7 @@ public class GlobalLayoutInputSiblingLayoutTests : BaseTestClass
         return textRuntime;
     }
 
-    [Fact(Skip = "Existing Text keeps its old wrapping, #8933")]
+    [Fact]
     public void MidWordLineBreakDisabled_ShouldRewrapText_WhenSiblingLaysOutStack()
     {
         try
