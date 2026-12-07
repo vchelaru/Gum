@@ -125,7 +125,7 @@ Two `.codsj` files (JSON despite the extension) drive everything.
 | `CommonUsingStatements` | Usings prepended to every file, generated and custom. |
 | `BaseTypesNotCodeGenerated` | Base types to skip. |
 | `AdjustPixelValuesForDensity` | Scale emitted pixel values by display density. |
-| `GenerateGumDataTypes` | Emit Gum data types alongside the UI classes. |
+| `GenerateGumDataTypes` | Removed (#8971). Still read so old files load, ignored by codegen, never written. |
 | `SyntaxVersion` | `"*"` auto-detects the referenced runtime's syntax version. A number pins it. |
 | `Version` | Schema version of the file itself, used for migrations on load. |
 

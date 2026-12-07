@@ -50,20 +50,16 @@ partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _cursorMoveCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case CursorMoveCategory.LeftRightMoveSupported:
-                        this.KeyLeft.Visual.Visible = true;
-                        this.KeyRight.Visual.Visible = true;
-                        break;
-                    case CursorMoveCategory.NoMovement:
-                        this.KeyLeft.Visual.Visible = false;
-                        this.KeyRight.Visual.Visible = false;
-                        break;
-                }
+                case CursorMoveCategory.LeftRightMoveSupported:
+                    this.KeyLeft.Visual.Visible = true;
+                    this.KeyRight.Visual.Visible = true;
+                    break;
+                case CursorMoveCategory.NoMovement:
+                    this.KeyLeft.Visual.Visible = false;
+                    this.KeyRight.Visual.Visible = false;
+                    break;
             }
         }
     }

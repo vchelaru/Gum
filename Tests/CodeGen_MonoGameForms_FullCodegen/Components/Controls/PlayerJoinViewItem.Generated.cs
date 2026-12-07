@@ -69,24 +69,20 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _playerJoinCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case PlayerJoinCategory.NotConnected:
-                        this.Background.SetProperty("ColorCategoryState", "Gray");
-                        this.ControllerDisplayNameTextInstance.Visible = false;
-                        break;
-                    case PlayerJoinCategory.Connected:
-                        this.Background.SetProperty("ColorCategoryState", "Primary");
-                        this.ControllerDisplayNameTextInstance.Visible = true;
-                        break;
-                    case PlayerJoinCategory.ConnectedAndJoined:
-                        this.Background.SetProperty("ColorCategoryState", "Success");
-                        this.ControllerDisplayNameTextInstance.Visible = true;
-                        break;
-                }
+                case PlayerJoinCategory.NotConnected:
+                    this.Background.SetProperty("ColorCategoryState", "Gray");
+                    this.ControllerDisplayNameTextInstance.Visible = false;
+                    break;
+                case PlayerJoinCategory.Connected:
+                    this.Background.SetProperty("ColorCategoryState", "Primary");
+                    this.ControllerDisplayNameTextInstance.Visible = true;
+                    break;
+                case PlayerJoinCategory.ConnectedAndJoined:
+                    this.Background.SetProperty("ColorCategoryState", "Success");
+                    this.ControllerDisplayNameTextInstance.Visible = true;
+                    break;
             }
         }
     }
@@ -98,20 +94,16 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _playerIndexCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case PlayerIndexCategory.Player1:
-                        break;
-                    case PlayerIndexCategory.Player2:
-                        break;
-                    case PlayerIndexCategory.Player3:
-                        break;
-                    case PlayerIndexCategory.Player4:
-                        break;
-                }
+                case PlayerIndexCategory.Player1:
+                    break;
+                case PlayerIndexCategory.Player2:
+                    break;
+                case PlayerIndexCategory.Player3:
+                    break;
+                case PlayerIndexCategory.Player4:
+                    break;
             }
         }
     }
@@ -123,52 +115,48 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _gamepadLayoutCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case GamepadLayoutCategory.Unknown:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
-                        this.InputDeviceIcon.Visual.Visible = false;
-                        break;
-                    case GamepadLayoutCategory.Keyboard:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Keyboard;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.NES:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNES;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.SuperNintendo:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSNES;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.Nintendo64:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNintendo64;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.GameCube:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadGamecube;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.SwitchPro:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSwitchPro;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.Genesis:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSegaGenesis;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.Xbox360:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                    case GamepadLayoutCategory.PlayStationDualShock:
-                        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadPlaystationDualShock;
-                        this.InputDeviceIcon.Visual.Visible = true;
-                        break;
-                }
+                case GamepadLayoutCategory.Unknown:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
+                    this.InputDeviceIcon.Visual.Visible = false;
+                    break;
+                case GamepadLayoutCategory.Keyboard:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Keyboard;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.NES:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNES;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.SuperNintendo:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSNES;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.Nintendo64:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNintendo64;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.GameCube:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadGamecube;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.SwitchPro:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSwitchPro;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.Genesis:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSegaGenesis;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.Xbox360:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
+                case GamepadLayoutCategory.PlayStationDualShock:
+                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadPlaystationDualShock;
+                    this.InputDeviceIcon.Visual.Visible = true;
+                    break;
             }
         }
     }

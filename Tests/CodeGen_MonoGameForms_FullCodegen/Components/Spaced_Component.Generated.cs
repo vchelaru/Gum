@@ -46,14 +46,10 @@ partial class Spaced_Component : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _categoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case Category.Spaced_State:
-                        break;
-                }
+                case Category.Spaced_State:
+                    break;
             }
         }
     }

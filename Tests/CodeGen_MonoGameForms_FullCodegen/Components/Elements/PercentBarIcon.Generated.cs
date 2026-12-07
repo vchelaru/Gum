@@ -49,24 +49,20 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _barDecorCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case BarDecorCategory.None:
-                        this.CautionLinesInstance.Visual.Visible = false;
-                        this.VerticalLinesInstance.Visual.Visible = false;
-                        break;
-                    case BarDecorCategory.CautionLines:
-                        this.CautionLinesInstance.Visual.Visible = true;
-                        this.VerticalLinesInstance.Visual.Visible = false;
-                        break;
-                    case BarDecorCategory.VerticalLines:
-                        this.CautionLinesInstance.Visual.Visible = false;
-                        this.VerticalLinesInstance.Visual.Visible = true;
-                        break;
-                }
+                case BarDecorCategory.None:
+                    this.CautionLinesInstance.Visual.Visible = false;
+                    this.VerticalLinesInstance.Visual.Visible = false;
+                    break;
+                case BarDecorCategory.CautionLines:
+                    this.CautionLinesInstance.Visual.Visible = true;
+                    this.VerticalLinesInstance.Visual.Visible = false;
+                    break;
+                case BarDecorCategory.VerticalLines:
+                    this.CautionLinesInstance.Visual.Visible = false;
+                    this.VerticalLinesInstance.Visual.Visible = true;
+                    break;
             }
         }
     }

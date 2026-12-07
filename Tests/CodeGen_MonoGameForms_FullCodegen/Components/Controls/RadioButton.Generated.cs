@@ -61,110 +61,106 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         set
         {
             _radioButtonCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case RadioButtonCategory.EnabledOn:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.EnabledOff:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.DisabledOn:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "Gray");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case RadioButtonCategory.DisabledOff:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "Gray");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case RadioButtonCategory.HighlightedOn:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.HighlightedOff:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.PushedOn:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryDark");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.PushedOff:
-                        this.FocusedIndicator.Visible = false;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryDark");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.FocusedOn:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.FocusedOff:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.HighlightedFocusedOn:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.HighlightedFocusedOff:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "White");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case RadioButtonCategory.DisabledFocusedOn:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "Gray");
-                        this.Radio.Visual.Visible = true;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case RadioButtonCategory.DisabledFocusedOff:
-                        this.FocusedIndicator.Visible = true;
-                        this.Radio.Visual.SetProperty("IconColor", "Gray");
-                        this.Radio.Visual.Visible = false;
-                        this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                }
+                case RadioButtonCategory.EnabledOn:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.EnabledOff:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.DisabledOn:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "Gray");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case RadioButtonCategory.DisabledOff:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "Gray");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case RadioButtonCategory.HighlightedOn:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.HighlightedOff:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.PushedOn:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.PushedOff:
+                    this.FocusedIndicator.Visible = false;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.FocusedOn:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.FocusedOff:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.HighlightedFocusedOn:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.HighlightedFocusedOff:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "White");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case RadioButtonCategory.DisabledFocusedOn:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "Gray");
+                    this.Radio.Visual.Visible = true;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case RadioButtonCategory.DisabledFocusedOff:
+                    this.FocusedIndicator.Visible = true;
+                    this.Radio.Visual.SetProperty("IconColor", "Gray");
+                    this.Radio.Visual.Visible = false;
+                    this.RadioBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
             }
         }
     }

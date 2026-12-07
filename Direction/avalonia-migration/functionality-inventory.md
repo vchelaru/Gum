@@ -330,7 +330,7 @@
 - CODE-009 Default Screen Base. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests
 - CODE-010 Adjust pixel values for density. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests
 - CODE-011 Base types ignored. tested: CodeGenScenarioTests
-- CODE-012 Generate DataTypes code. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests
+- CODE-012 Generate DataTypes code. removed (#8971); old .codsj files still load: RemovedGenerateGumDataTypesSettingTests
 - CODE-013 Element: Generation Behavior. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests
 - CODE-014 Element: Using statements / Namespace. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests
 - CODE-015 Element: Generated File Name. tested: CodeOutputSettingsMembersTests, CodeGenScenarioTests

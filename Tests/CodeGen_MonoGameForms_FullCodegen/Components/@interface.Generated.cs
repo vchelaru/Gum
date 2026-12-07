@@ -46,14 +46,10 @@ partial class @interface : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _classState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case @class.@checked:
-                        break;
-                }
+                case @class.@checked:
+                    break;
             }
         }
     }

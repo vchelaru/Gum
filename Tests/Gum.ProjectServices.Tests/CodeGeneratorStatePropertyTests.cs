@@ -98,6 +98,7 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         code.ShouldContain("switch (value)");
         code.ShouldContain("case OtherCategory.Enabled:");
         code.ShouldContain("case OtherCategory.Disabled:");
+        code.ShouldNotContain("appliedDynamically");
     }
 
     [Theory]

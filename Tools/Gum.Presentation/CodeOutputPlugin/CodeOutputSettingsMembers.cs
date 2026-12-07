@@ -175,8 +175,6 @@ public class CodeOutputSettingsMembers
             MemberCategory legacy = new MemberCategory("Legacy output (Xamarin, WPF, Maui)") { IsExpanded = false };
             legacy.Members.Add(CreateAdjustPixelValuesForDensityMember());
             legacy.Members.Add(CreateBaseTypesNotCodeGeneratedMember());
-            // Not sure if this should be here or not...
-            legacy.Members.Add(CreateGenerateGumDataTypesCodeMember());
             sections.Add(legacy);
         }
 
@@ -523,26 +521,6 @@ public class CodeOutputSettingsMembers
 
         member.PreferredDisplayer = typeof(StandardDisplayers.MultiLineTextBox);
         member.CustomGetEvent += (owner) => ProjectSettings?.BaseTypesNotCodeGenerated;
-        member.CustomGetTypeEvent += (owner) => typeof(string);
-
-        return member;
-    }
-
-    private InstanceMember CreateGenerateGumDataTypesCodeMember()
-    {
-        InstanceMember member = new InstanceMember("Generate Gum DataTypes Code", this);
-        member.DetailText = "Also emits Gum data types next to the UI classes";
-        member.CustomSetPropertyEvent += (owner, args) =>
-        {
-            if (ProjectSettings != null)
-            {
-                ProjectSettings.GenerateGumDataTypes = (bool)args.Value!;
-                SettingsChanged?.Invoke(this, EventArgs.Empty);
-            }
-        };
-
-        member.PreferredDisplayer = typeof(StandardDisplayers.CheckBox);
-        member.CustomGetEvent += (owner) => ProjectSettings?.GenerateGumDataTypes ?? false;
         member.CustomGetTypeEvent += (owner) => typeof(string);
 
         return member;

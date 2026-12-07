@@ -51,32 +51,28 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         set
         {
             _menuItemCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case MenuItemCategory.Enabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case MenuItemCategory.Highlighted:
-                        this.Background.SetProperty("ColorCategoryState", "LightGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case MenuItemCategory.Selected:
-                        this.Background.SetProperty("ColorCategoryState", "Primary");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case MenuItemCategory.Focused:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case MenuItemCategory.Disabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                }
+                case MenuItemCategory.Enabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case MenuItemCategory.Highlighted:
+                    this.Background.SetProperty("ColorCategoryState", "LightGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case MenuItemCategory.Selected:
+                    this.Background.SetProperty("ColorCategoryState", "Primary");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case MenuItemCategory.Focused:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case MenuItemCategory.Disabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
             }
         }
     }

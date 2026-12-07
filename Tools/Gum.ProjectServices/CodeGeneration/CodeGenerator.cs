@@ -4593,11 +4593,6 @@ public class CodeGenerator
             {
                 stringBuilder.AppendLine(context.Tabs + "InitializeInstances();");
             }
-
-            if (context.CodeOutputProjectSettings.GenerateGumDataTypes)
-            {
-                stringBuilder.AppendLine(context.Tabs + "AssignGumReferences();");
-            }
         }
 
         stringBuilder.AppendLine();
@@ -4867,11 +4862,6 @@ public class CodeGenerator
 
         #endregion
 
-        if (projectSettings.GenerateGumDataTypes)
-        {
-            GenerateGumSaveObjects(context, stringBuilder);
-        }
-
         #region Variables (Exposed and "new")
 
         FillWithNewVariables(context);
@@ -4894,12 +4884,6 @@ public class CodeGenerator
         else
         {
             context.StringBuilder.AppendLine(context.Tabs + "//Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code");
-        }
-
-
-        if (projectSettings.GenerateGumDataTypes)
-        {
-            GenerateAssignGumReferences(context);
         }
 
         GenerateApplyLocalizationMethod(element, context.TabCount, stringBuilder);
@@ -5064,7 +5048,7 @@ public class CodeGenerator
     private static readonly string[] GeneratedMethodNames =
     {
         "CustomInitialize", "InitializeInstances", "InitializeInstancesFromVisual", "AssignParents",
-        "AssignGumReferences", "ApplyDefaultVariables", "ApplyLocalization", "ApplyState", "AfterFullCreation",
+        "ApplyDefaultVariables", "ApplyLocalization", "ApplyState", "AfterFullCreation",
         "ReactToVisualChanged", "ReactToGeneratedVisual", "RegisterRuntimeType", GumElementSaveMethodName,
         CreateRootVisualMethodName,
     };
@@ -5144,61 +5128,6 @@ public class CodeGenerator
         return code;
     }
 
-
-    #endregion
-
-    #region Assign Gum References (this.ComponentSave = ...)
-
-    private void GenerateAssignGumReferences(CodeGenerationContext context)
-    {
-
-        var stringBuilder = context.StringBuilder;
-        var tabCount = context.TabCount;
-        var element = context.Element;
-
-        var line = "private void AssignGumReferences()";
-
-        stringBuilder.AppendLine(ToTabs(tabCount) + line);
-        stringBuilder.AppendLine(ToTabs(tabCount) + "{");
-        tabCount++;
-
-        stringBuilder.AppendLine(ToTabs(tabCount) + "var gumProjectSave = ObjectFinder.Self.GumProjectSave;");
-
-        stringBuilder.AppendLine(ToTabs(tabCount) + "//////////////Early Out/////////////");
-        stringBuilder.AppendLine(ToTabs(tabCount) + "if (gumProjectSave == null) return;");
-        stringBuilder.AppendLine(ToTabs(tabCount) + "////////////End Early Out///////////");
-
-        string screenOrComponent = "UNKNOWN";
-        if (element is ScreenSave)
-        {
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"ScreenSave = gumProjectSave.Screens.Find(item => item.Name == \"{element.Name}\");");
-            screenOrComponent = "ScreenSave";
-        }
-        else if (element is ComponentSave)
-        {
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"ComponentSave = gumProjectSave.Components.Find(item => item.Name == \"{element.Name}\");");
-            screenOrComponent = "ComponentSave";
-        }
-
-        if(context.Instance != null)
-        {
-            foreach (var instance in element.Instances)
-            {
-                var instanceVisualApi = GetVisualApiForInstance(instance, element);
-                if (instanceVisualApi == VisualApi.Gum)
-                {
-                    // todo - will need Forms too, but we'll do this for now:
-                    using (GuardIfDebugOnly(stringBuilder, context.Instance))
-                    {
-                        stringBuilder.AppendLine(ToTabs(tabCount) + $"{_codeGenerationNameVerifier.ToCSharpMemberName(context.Instance.Name)}.Tag = {screenOrComponent}.Instances.Find(item => item.Name == \"{instance.Name}\");");
-                    }
-                }
-            }
-        }
-
-        tabCount--;
-        stringBuilder.AppendLine(ToTabs(tabCount) + "}");
-    }
 
     #endregion
 
@@ -5596,85 +5525,13 @@ public class CodeGenerator
 
     /// <summary>
     /// Writes the body of a state property setter that applies the state's variables. A category
-    /// without states has nothing to switch on (an empty switch is CS1522), so only the dynamic
-    /// state lookup is written, and only when it applies.
+    /// without states has nothing to switch on (an empty switch is CS1522), so it writes nothing.
     /// </summary>
     private void AddStateApplication(CodeGenerationContext context, StringBuilder stringBuilder, StateSaveCategory category)
     {
-        bool hasStates = category.States.Count > 0;
-        if (!hasStates && !context.CodeOutputProjectSettings.GenerateGumDataTypes)
+        if (category.States.Count > 0)
         {
-            return;
-        }
-
-        AddAssignFromElement(context, stringBuilder);
-
-        if (!hasStates)
-        {
-            return;
-        }
-
-        stringBuilder.AppendLine(context.Tabs + "if(!appliedDynamically)");
-        stringBuilder.AppendLine(context.Tabs + "{");
-        context.TabCount++;
-
-        CreateStateVariableAssignmentSwitch(stringBuilder, category, context);
-
-        context.TabCount--;
-        stringBuilder.AppendLine(context.Tabs + "}");
-    }
-
-    private static void AddAssignFromElement(CodeGenerationContext context, StringBuilder stringBuilder)
-    {
-
-        stringBuilder.AppendLine(context.Tabs + "var appliedDynamically = false;");
-
-        if (context.CodeOutputProjectSettings.GenerateGumDataTypes &&
-            // todo - do we care about this? Maybe eventually?
-            context.VisualApi == VisualApi.Gum)
-        {
-            stringBuilder.AppendLine(context.Tabs + "if (BindableGraphicalUiElement.ShouldApplyDynamicStates)");
-            stringBuilder.AppendLine(context.Tabs + "{");
-            context.TabCount++;
-
-            var elementPropertyName = "ElementSave";
-            if (context.VisualApi == VisualApi.XamarinForms)
-            {
-                elementPropertyName =
-                    context.Element is ScreenSave ? "casted.ScreenSave"
-                    : context.Element is ComponentSave ? "casted.ComponentSave"
-                    : null;
-            }
-
-
-            stringBuilder.AppendLine(context.Tabs + "var qualifiedValueName = value.ToString();");
-            stringBuilder.AppendLine(context.Tabs + "var name = qualifiedValueName;");
-            stringBuilder.AppendLine(context.Tabs + "if (qualifiedValueName.Contains(\".\"))");
-            stringBuilder.AppendLine(context.Tabs + "{");
-            context.TabCount++;
-            stringBuilder.AppendLine(context.Tabs + "var lastIndex = qualifiedValueName.LastIndexOf('.');");
-            stringBuilder.AppendLine(context.Tabs + "name = qualifiedValueName.Substring(lastIndex + 1);");
-            context.TabCount--;
-            stringBuilder.AppendLine(context.Tabs + "}");
-            stringBuilder.AppendLine(context.Tabs + "var foundState = ElementSave?.GetStateSaveRecursively(name);");
-
-            //stringBuilder.AppendLine(context.Tabs + $"var foundState = {elementPropertyName}?.GetStateSaveRecursively(value.ToString());");
-            stringBuilder.AppendLine(context.Tabs + "if (foundState != null)");
-            stringBuilder.AppendLine(context.Tabs + "{");
-            context.TabCount++;
-            if (context.VisualApi == VisualApi.XamarinForms)
-            {
-                stringBuilder.AppendLine(context.Tabs + "// Need to apply the variables in the state");
-            }
-            else
-            {
-                stringBuilder.AppendLine(context.Tabs + "this.ApplyState(foundState);");
-            }
-            stringBuilder.AppendLine(context.Tabs + "appliedDynamically = true;");
-            context.TabCount--;
-            stringBuilder.AppendLine(context.Tabs + "}");
-            context.TabCount--;
-            stringBuilder.AppendLine(context.Tabs + "}");
+            CreateStateVariableAssignmentSwitch(stringBuilder, category, context);
         }
     }
 
@@ -5886,35 +5743,6 @@ public class CodeGenerator
         }
     }
 
-
-    #endregion
-
-    #region Gum Save Objects - generate Component or Screen instance
-    private void GenerateGumSaveObjects(CodeGenerationContext context, StringBuilder stringBuilder)
-    {
-        var element = context.Element;
-        if (element is ScreenSave)
-        {
-            stringBuilder.AppendLine(context.Tabs + "global::Gum.DataTypes.ScreenSave ScreenSave { get; set; }");
-        }
-        else if (element is ComponentSave)
-        {
-            if (context.VisualApi == VisualApi.XamarinForms)
-            {
-                stringBuilder.AppendLine(context.Tabs + "global::Gum.DataTypes.ComponentSave ComponentSave { get; set; }");
-            }
-            else
-            {
-                stringBuilder.AppendLine(context.Tabs + "global::Gum.DataTypes.ComponentSave ComponentSave");
-                stringBuilder.AppendLine(context.Tabs + "{");
-                context.TabCount++;
-                stringBuilder.AppendLine(context.Tabs + "get => ElementSave as global::Gum.DataTypes.ComponentSave;");
-                stringBuilder.AppendLine(context.Tabs + "set => ElementSave = value;");
-                context.TabCount--;
-                stringBuilder.AppendLine(context.Tabs + "}");
-            }
-        }
-    }
 
     #endregion
 
@@ -6968,20 +6796,6 @@ public class CodeGenerator
             FillWithNonParentVariableAssignments(context);
 
             TryGenerateApplyLocalizationForInstance(context, context.StringBuilder);
-
-            var instanceApi = GetVisualApiForInstance(instance, context.Element);
-            var screenOrComponent = context.Element is ScreenSave
-                ? "ScreenSave"
-                : "ComponentSave";
-            if (instanceApi == VisualApi.Gum && context.CodeOutputProjectSettings.GenerateGumDataTypes)
-            {
-                context.StringBuilder.AppendLine(context.Tabs + $"if({screenOrComponent}?.DefaultState != null)");
-                context.TabCount++;
-                context.StringBuilder.AppendLine(context.Tabs +
-                    $"global::GumRuntime.ElementSaveExtensions.ApplyVariableReferences({_codeGenerationNameVerifier.ToCSharpMemberName(context.Instance.Name)}, {screenOrComponent}.DefaultState);");
-                context.TabCount--;
-
-            }
             }
 
             context.StringBuilder.AppendLine();

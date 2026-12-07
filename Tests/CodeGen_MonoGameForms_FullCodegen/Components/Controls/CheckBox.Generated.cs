@@ -68,180 +68,176 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         set
         {
             _checkBoxCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case CheckBoxCategory.EnabledOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.EnabledOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.EnabledIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.DisabledOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "Gray");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case CheckBoxCategory.DisabledOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case CheckBoxCategory.DisabledIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "Gray");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case CheckBoxCategory.HighlightedOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.HighlightedOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.HighlightedIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.PushedOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.PushedOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.PushedIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.FocusedOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.FocusedOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.FocusedIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.HighlightedFocusedOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.HighlightedFocusedOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.HighlightedFocusedIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case CheckBoxCategory.DisabledFocusedOn:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "Gray");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case CheckBoxCategory.DisabledFocusedOff:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
-                        this.Check.Visual.SetProperty("IconColor", "White");
-                        this.Check.Visual.Visible = false;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case CheckBoxCategory.DisabledFocusedIndeterminate:
-                        this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
-                        this.Check.Visual.SetProperty("IconColor", "Gray");
-                        this.Check.Visual.Visible = true;
-                        this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                }
+                case CheckBoxCategory.EnabledOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.EnabledOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.EnabledIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.DisabledOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "Gray");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case CheckBoxCategory.DisabledOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case CheckBoxCategory.DisabledIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "Gray");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case CheckBoxCategory.HighlightedOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.HighlightedOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.HighlightedIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.PushedOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.PushedOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.PushedIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.FocusedOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.FocusedOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.FocusedIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.HighlightedFocusedOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.HighlightedFocusedOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.HighlightedFocusedIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case CheckBoxCategory.DisabledFocusedOn:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "Gray");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case CheckBoxCategory.DisabledFocusedOff:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
+                    this.Check.Visual.SetProperty("IconColor", "White");
+                    this.Check.Visual.Visible = false;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case CheckBoxCategory.DisabledFocusedIndeterminate:
+                    this.Check.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
+                    this.Check.Visual.SetProperty("IconColor", "Gray");
+                    this.Check.Visual.Visible = true;
+                    this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
             }
         }
     }
