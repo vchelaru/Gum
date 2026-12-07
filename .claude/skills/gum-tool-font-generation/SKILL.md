@@ -32,6 +32,8 @@ FontManager (tool facade)
 
 **Texture-size estimation is bmfont.exe-specific and does not run for KernSmith.** `EstimateBlocksNeeded`'s heuristic (and the dropshadow blindness that falls out of it) only matters for `BmFontExeFileGenerator`. `IFontFileGenerator.RequiresSizeEstimation` (false on `KernSmithFileGenerator`, true on `BmFontExeFileGenerator`) gates the whole `AssignEstimatedNeededSizeOn` call in `HeadlessFontGenerationService` — KernSmith instead sizes its own atlas via `FontGeneratorOptions.AutofitTexture`.
 
+**Tool and gumcli KernSmith fonts are always hinted.** KernSmith turns FreeType hinting on by default, and `KernSmithFileGenerator.BuildOptions` never sets `FontGeneratorOptions.EnableHinting`, so no `BmfcSave` field, Text variable or CLI flag can turn it off. Only runtime in-memory generation can, through `EnableHinting` (`docs/code/files-and-fonts/advanced-font-effects.md`, "Hinting").
+
 **BmfcSave** holds the six font properties (FontName, FontSize, OutlineThickness, UseSmoothing, IsItalic, IsBold) plus ranges, spacing, and output dimensions. Its `Save()` method loads `BmfcTemplate.bmfc` and does string replacement to produce the `.bmfc` file that bmfont.exe consumes. It also owns `FontCacheFileName` which determines the output path.
 
 ## Generation Flow
