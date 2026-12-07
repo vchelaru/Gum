@@ -102,6 +102,45 @@ public class TextureReferenceTests : BaseTestClass
     private static GraphicalUiElement Child(GraphicalUiElement root, string name) => root.GetGraphicalUiElementByName(name)!;
 
     [Fact]
+    public void AtTextureWidth_WithoutGumExpressions_ReadsLoadedTextureWidthIntoAnInt()
+    {
+        ComponentSave component = Build("Spr", "TextureWidth = @Texture.Width");
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+
+        GraphicalUiElement root = component.ToGraphicalUiElement();
+
+        ((Gum.GueDeriving.SpriteRuntime)Child(root, "Spr")).TextureWidth.ShouldBe(30);
+        _errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AtTextureWidth_WithoutGumExpressions_IntoAFloat_IsReported()
+    {
+        ComponentSave component = Build("Spr", "Width = @Texture.Width");
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+
+        GraphicalUiElement root = component.ToGraphicalUiElement();
+
+        // Like any int read into a float without Gum.Expressions (Width = @TextureWidth).
+        Child(root, "Spr").Width.ShouldBe(1f);
+        _errors.ShouldContain(error => error.Contains("Gum.Expressions"));
+    }
+
+    [Fact]
+    public void EnumTypeName_ShadowedByAnInstance_IsNotReadAsTheEnum()
+    {
+        ComponentSave component = Build("Spr", "Width = @TextureAddress == TextureAddress.EntireTexture ? 5 : 6");
+        component.Instances.Add(new InstanceSave { Name = "TextureAddress", BaseType = "Container", ParentContainer = component });
+
+        GraphicalUiElement root = component.ToGraphicalUiElement();
+
+        // TextureAddress.EntireTexture reads the instance, which has no such variable, so the row has no value.
+        Child(root, "Spr").Width.ShouldBe(1f);
+    }
+
+    [Fact]
     public void AtTextureWidth_Sprite_ReadsLoadedTextureWidth()
     {
         ComponentSave component = Build("Spr", "Width = @Texture.Width");

@@ -405,7 +405,7 @@ Available in January 2027, or now if building Gum from source.
 
 ### Reading a Sprite's Texture
 
-On a Sprite or NineSlice, `Texture` is the loaded texture, as `sprite.Texture` is in code. `@Texture.Width` and `@Texture.Height` are its size in pixels and `@Texture.Name` is the file it was loaded from. `TextureWidth`, `TextureHeight`, `TextureLeft` and `TextureTop` stay the source rectangle. The row updates when `SourceFile` changes.
+On a Sprite or NineSlice, `Texture` is the loaded texture. `@Texture.Width` and `@Texture.Height` are its size in pixels and `@Texture.Name` is the file it was loaded from. `TextureWidth`, `TextureHeight`, `TextureLeft` and `TextureTop` stay the source rectangle. The row updates when `SourceFile` changes.
 
 A pixel-art Sprite can be sized to the largest whole multiple of its texture (or of its source rectangle when `TextureAddress` is `Custom`) that fits its parent. Set the Sprite's `Width Units` to `Absolute` and add this row:
 

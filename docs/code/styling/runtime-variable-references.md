@@ -31,7 +31,7 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | Absolute variables: `Width = OtherInstance.AbsoluteWidth` | Yes | Yes |
 | Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight` | Yes | Yes |
 | A variable of the parent: `Width = Parent.Width`, `X = @Parent.X` | Yes | Yes |
-| The texture of a Sprite or NineSlice: `Width = @Texture.Width` | Yes | Yes |
+| The texture of a Sprite or NineSlice, an `int` for `Width` and `Height`: `TextureWidth = @Texture.Width` | Yes, into a variable of the same type | Yes |
 | An enum value: `Width = @TextureAddress == TextureAddress.Custom ? 10 : 20` | No | Yes |
 | Position among siblings, an `int`: `AutoGridHorizontalCells = @Index` | Yes, into an `int` variable | Yes |
 | Current language, an `int`: `AutoGridHorizontalCells = global::Localization.CurrentLanguage` | Yes, into an `int` variable | Yes |
@@ -39,6 +39,10 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 
 {% hint style="info" %}
 One operator and one number without Gum.Expressions is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+{% hint style="info" %}
+Reading `@Texture` and writing an enum value such as `TextureAddress.Custom` are available in January 2027, or now if building Gum from source.
 {% endhint %}
 
 Without the package, a row that needs it is not applied and the variable keeps its value. A row with other arithmetic, a function call, a number or text value, or a type mismatch is also reported once with an error that names the reference. A few type pairs apply without the package; see [Casting and Type Considerations](#casting-and-type-considerations).

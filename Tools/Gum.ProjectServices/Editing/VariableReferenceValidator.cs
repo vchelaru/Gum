@@ -135,9 +135,11 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         }
 
         // Failures are reported against the original line (so CommentFailures can find it), but the
-        // expression is validated with "@" already resolved to the owning instance.
-        var assignmentSyntax = ParseAssignment(
-            ElementSaveExtensions.ResolveOwnerPrefix(line, leftSideInstance?.Name, ElementSaveExtensions.GetReferencableInstanceNames(parentElement)));
+        // expression is validated with "@" already resolved to the owning instance, and Owner.Parent. to the parent,
+        // as the apply resolves them, so a Parent read is valid with nothing displayed.
+        string resolvedLine = ElementSaveExtensions.ResolveOwnerPrefix(line, leftSideInstance?.Name, ElementSaveExtensions.GetReferencableInstanceNames(parentElement));
+        resolvedLine = ElementSaveExtensions.ResolveParentPaths(resolvedLine, parentElement.GetDefaultStateOrThrow(), liveRoot, out _);
+        var assignmentSyntax = ParseAssignment(resolvedLine);
 
         if (assignmentSyntax == null)
         {
@@ -178,12 +180,17 @@ public class VariableReferenceValidator : IVariableReferenceValidator
 
         EvaluatedSyntax? evaluatedSyntax = EvaluatedSyntax.FromSyntaxNode(assignmentSyntax.Right, ElementSaveExtensions.WithFormsPropertyInputs(parentElement.GetDefaultStateOrThrow(), assignmentSyntax.Right.ToString(), liveRoot), liveRoot: liveRoot);
 
-        // A texture has no value until the Sprite is displayed with one loaded, so a row reading it is kept, like the
-        // runtime keeps the target's value, as long as every name it reads exists.
-        if (evaluatedSyntax?.EvaluatedType == null && ReadsSavedTexture(assignmentSyntax.Right, parentElement)
-            && DescribeMissingReference(parentElement, leftSideInstance?.Name, line) == null)
+        // A texture has no value until the Sprite is displayed with one loaded, so its reads are checked with a stand-in
+        // of the member's type (1 for Width and Height, "" for Name); the rest of the checks then run as usual.
+        if (evaluatedSyntax?.EvaluatedType == null && ReadsSavedTexture(assignmentSyntax.Right, parentElement))
         {
-            return;
+            ExpressionSyntax withStandIns = assignmentSyntax.Right.ReplaceNodes(
+                assignmentSyntax.Right.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>()
+                    .Where(access => LiveReferenceNames.IsSavedTextureRead(parentElement, ElementSaveExtensions.DecodeOwnerName(access.ToString()))),
+                (access, _) => access.Name.Identifier.Text == "Name"
+                    ? SyntaxFactory.LiteralExpression(SyntaxKind.StringLiteralExpression, SyntaxFactory.Literal(""))
+                    : SyntaxFactory.LiteralExpression(SyntaxKind.NumericLiteralExpression, SyntaxFactory.Literal(1)));
+            evaluatedSyntax = EvaluatedSyntax.FromSyntaxNode(withStandIns, ElementSaveExtensions.WithFormsPropertyInputs(parentElement.GetDefaultStateOrThrow(), withStandIns.ToString(), liveRoot), liveRoot: liveRoot);
         }
 
         if (evaluatedSyntax == null)

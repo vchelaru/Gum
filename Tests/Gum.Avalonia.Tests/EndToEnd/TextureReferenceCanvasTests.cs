@@ -1,5 +1,3 @@
-using Avalonia;
-using Avalonia.Media.Imaging;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -64,9 +62,54 @@ public class TextureReferenceCanvasTests
             .PropertyValueChanged("SourceFile", oldValue, sprite, state);
     }
 
+    // A blank RGBA PNG of the given size, written by hand so the test needs no image library.
     private static void SavePng(string path, int width, int height)
     {
-        using RenderTargetBitmap bitmap = new RenderTargetBitmap(new PixelSize(width, height));
-        bitmap.Save(path);
+        using MemoryStream pixels = new MemoryStream();
+        using (System.IO.Compression.ZLibStream zlib = new System.IO.Compression.ZLibStream(pixels, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+        {
+            byte[] row = new byte[1 + width * 4];
+            for (int y = 0; y < height; y++)
+            {
+                zlib.Write(row);
+            }
+        }
+
+        using FileStream file = File.Create(path);
+        file.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        byte[] header = new byte[13];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header, width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8; // bit depth
+        header[9] = 6; // RGBA
+        WriteChunk(file, "IHDR", header);
+        WriteChunk(file, "IDAT", pixels.ToArray());
+        WriteChunk(file, "IEND", []);
+    }
+
+    private static void WriteChunk(Stream stream, string type, byte[] data)
+    {
+        byte[] length = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(length, data.Length);
+        stream.Write(length);
+        byte[] typeAndData = [.. System.Text.Encoding.ASCII.GetBytes(type), .. data];
+        stream.Write(typeAndData);
+        byte[] crc = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(crc, Crc32(typeAndData));
+        stream.Write(crc);
+    }
+
+    private static uint Crc32(byte[] bytes)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (byte value in bytes)
+        {
+            crc ^= value;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+            }
+        }
+        return ~crc;
     }
 }

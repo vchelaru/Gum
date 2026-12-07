@@ -48,6 +48,9 @@ public class TextureReferenceResolutionTests : BaseTestClass
 
     [Theory]
     [InlineData("Width = @Texture.Width")]
+    [InlineData("Width = @Parent.Width")]
+    [InlineData("Width = Floor(@Parent.Width / @Texture.Width)")]
+    [InlineData("Width = @TextureAddress == TextureAddress.Custom ? @TextureWidth : @Texture.Width")]
     [InlineData(PixelArtRow)]
     public void Validator_TextureRowWithNothingDisplayed_IsNotAFailure(string line)
     {
@@ -57,6 +60,25 @@ public class TextureReferenceResolutionTests : BaseTestClass
             .GetFailures(_component, sprite, new[] { line }, liveRoot: null);
 
         failures.Select(failure => failure.Response.Message).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Validator_TextureNameIntoFloatWithNothingDisplayed_IsAFailure()
+    {
+        InstanceSave sprite = _component.GetInstance("Spr")!;
+
+        var failures = new Gum.ProjectServices.Editing.VariableReferenceValidator()
+            .GetFailures(_component, sprite, new[] { "Width = @Texture.Name" }, liveRoot: null);
+
+        failures.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void EnumTypeName_ShadowedByAnInstance_IsReadAsTheInstance()
+    {
+        _component.Instances.Add(new InstanceSave { Name = "TextureAddress", BaseType = "Container", ParentContainer = _component });
+
+        HeadlessErrorChecker.FindUnresolvableReference(_component, "Spr", "Width = TextureAddress.Custom").ShouldNotBeNull();
     }
 
     [Fact]
