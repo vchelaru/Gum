@@ -136,6 +136,19 @@ public partial class Cursor : ICursor
     /// on a render target, or in a modified viewport.</remarks>
     public Matrix TransformMatrix { get; set; } = Matrix.Identity;
 
+    /// <summary>
+    /// Maps the device position (the mouse, or the first touch, in window pixels) to the position Gum
+    /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host.
+    /// Return null when the pointer is not over the UI (for example a ray that misses a 3D quad showing
+    /// the UI); <see cref="X"/> and <see cref="Y"/> then move off the canvas so nothing is hovered or pushed.
+    /// <see cref="PrimaryPush"/> and <see cref="PrimaryDown"/> already hold this frame's values when it
+    /// runs, so a mapper can clamp a drag that started on the UI instead of returning null.
+    /// </summary>
+    public Func<Vector2, Vector2?>? PositionMapper { get; set; }
+
+    // Where X and Y go when PositionMapper reports the pointer is not over the UI.
+    const int OffUiCoordinate = -1_000_000;
+
 #if XNALIKE
     // ICursor is platform-neutral, so it exposes the 2D part of the XNA matrix.
     System.Numerics.Matrix3x2 ICursor.TransformMatrix => new System.Numerics.Matrix3x2(
@@ -596,10 +609,23 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
 
         if(x != null && y != null)
         {
-            var vector = new Vector2(x.Value, y.Value);
-            vector = Vector2.Transform(vector, TransformMatrix);
-            X = (int)vector.X;
-            Y = (int)vector.Y;
+            Vector2? mapped = new Vector2(x.Value, y.Value);
+            if (PositionMapper != null)
+            {
+                mapped = PositionMapper(mapped.Value);
+            }
+
+            if (mapped != null)
+            {
+                var vector = Vector2.Transform(mapped.Value, TransformMatrix);
+                X = (int)vector.X;
+                Y = (int)vector.Y;
+            }
+            else
+            {
+                X = OffUiCoordinate;
+                Y = OffUiCoordinate;
+            }
         }
         else
         {
