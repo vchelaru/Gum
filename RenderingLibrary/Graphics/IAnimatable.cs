@@ -12,6 +12,15 @@ namespace RenderingLibrary.Graphics
     }
 
     /// <summary>
+    /// A renderable that tells its owning element when a write made straight to it changes what layout reads
+    /// from it (measured text size, texture size), so the next layout that reaches the owner measures it again.
+    /// </summary>
+    internal interface ILayoutInputRenderable
+    {
+        System.Action? LayoutInputChanged { get; set; }
+    }
+
+    /// <summary>
     /// An <see cref="IAnimatable"/> whose per-frame work is gated by an AnimationChain playback flag,
     /// so GraphicalUiElement.AnimateSelf can skip it while the flag is off. An IAnimatable that does
     /// not implement this is ticked every frame.

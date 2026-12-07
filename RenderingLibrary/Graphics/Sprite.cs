@@ -17,7 +17,7 @@ using RenderingLibrary.Math;
 namespace RenderingLibrary.Graphics;
 
 
-public class Sprite : SpriteBatchRenderableBase, 
+public class Sprite : SpriteBatchRenderableBase, ILayoutInputRenderable,
     IRenderableIpso, 
     IVisible, 
     IAspectRatio, 
@@ -239,12 +239,19 @@ public class Sprite : SpriteBatchRenderableBase,
     }
 
     bool IRenderableIpso.IsRenderTarget => false;
+    internal Action? LayoutInputChanged;
+    Action? ILayoutInputRenderable.LayoutInputChanged { get => LayoutInputChanged; set => LayoutInputChanged = value; }
+
     public Texture2D? Texture
     {
         get { return mTexture; }
         set
         {
-            mTexture = value;
+            if (mTexture != value)
+            {
+                mTexture = value;
+                LayoutInputChanged?.Invoke();
+            }
         }
     }
 
@@ -1176,6 +1183,7 @@ public class Sprite : SpriteBatchRenderableBase,
         var newInstance = (Sprite)this.MemberwiseClone();
         newInstance.mParent = null;
         newInstance.mChildren = new ();
+        newInstance.LayoutInputChanged = null;
         newInstance.AnimationLogic = AnimationLogic.Clone(newInstance.ApplyAnimationFrame, newInstance.ApplyKeyframeColor);
         // IAnimation has no clone contract: copy an implementation that opts in through
         // ICloneable, and share any other one, since it may hold state that cannot be copied safely.

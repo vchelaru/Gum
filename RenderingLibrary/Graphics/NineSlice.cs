@@ -26,7 +26,7 @@ public class NineSlice : SpriteBatchRenderableBase,
     IVisible, 
     IAspectRatio,
     ITextureCoordinate, 
-    IAnimatable, IAnimationChainRenderable, IAnimatingRenderable, ICloneable
+    IAnimatable, IAnimationChainRenderable, IAnimatingRenderable, ICloneable, ILayoutInputRenderable
 {
     #region Fields
 
@@ -76,16 +76,6 @@ public class NineSlice : SpriteBatchRenderableBase,
 
     IRenderableIpso? mParent;
 
-//      Sprite mTopLeftSprite = new Sprite(null);
-//      Sprite mTopSprite = new Sprite(null);
-//      Sprite mTopRightSprite = new Sprite(null);
-//      Sprite mRightSprite = new Sprite(null);
-//      Sprite mBottomRightSprite = new Sprite(null);
-//      Sprite mBottomSprite = new Sprite(null);
-//      Sprite mBottomLeftSprite = new Sprite(null);
-//      Sprite mLeftSprite = new Sprite(null);
-//      Sprite mCenterSprite = new Sprite(null);
-
     // Where the single texture is cut, set by RefreshSourceRectangles and read by RefreshSpriteDimensions.
     NineSliceSourceCut _sourceCut;
 
@@ -101,6 +91,13 @@ public class NineSlice : SpriteBatchRenderableBase,
 
     public float? TextureWidth => this.mSprites[0].Texture?.Width;
     public float? TextureHeight => this.mSprites[0].Texture?.Height;
+
+    // The reported texture size is the first section sprite's, so that sprite reports its texture changes.
+    Action? ILayoutInputRenderable.LayoutInputChanged
+    {
+        get => mSprites[0].LayoutInputChanged;
+        set => mSprites[0].LayoutInputChanged = value;
+    }
 
     Rectangle? ITextureCoordinate.SourceRectangle
     {
