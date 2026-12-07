@@ -18,7 +18,7 @@ namespace KernSmith.Gum;
 /// shared KernSmith <see cref="IncrementalAtlas"/>, and glyphs are added when text needs a character
 /// a font does not have yet. No disk I/O is performed.
 /// </summary>
-public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, IPremultipliableFontCreator
+public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, IPremultipliableFontCreator, IGlyphQueryFontCreator<BitmapFont>
 {
     /// <summary>The page-size cap of the atlas a creator makes when none is passed in.</summary>
     public const int DefaultAtlasSize = 4096;
@@ -36,14 +36,17 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
     // session's glyphs; all of them draw from the creator's shared pages.
     private sealed class FontEntry
     {
-        public FontEntry(BmFontIncrementalSession session, bool hasShadow)
+        public FontEntry(BmFontIncrementalSession session, bool hasShadow, FontCodepoints codepoints)
         {
             Session = session;
             HasShadow = hasShadow;
+            Codepoints = codepoints;
             Fonts = new List<WeakReference<BitmapFont>>();
         }
 
         public BmFontIncrementalSession Session { get; }
+
+        public FontCodepoints Codepoints { get; }
 
         public bool HasShadow { get; }
 
@@ -219,7 +222,8 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
         string key = GetFontKey(bmfcSave);
         if (!_entries.TryGetValue(key, out FontEntry? entry))
         {
-            entry = new FontEntry(GumFontGenerator.BeginIncremental(bmfcSave, Atlas, _backend), bmfcSave.HasDropshadow);
+            entry = new FontEntry(GumFontGenerator.BeginIncremental(bmfcSave, Atlas, _backend), bmfcSave.HasDropshadow,
+                new FontCodepoints(bmfcSave));
             _entries.Add(key, entry);
         }
 
@@ -281,6 +285,14 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
 
         return result.FailedCodepoints.Select(cp => (char)cp).ToArray();
     }
+
+    /// <summary>
+    /// Whether the font file behind <paramref name="font"/> has a glyph for <paramref name="codepoint"/>,
+    /// whether or not it is in the atlas yet. Reads the font file's character map once per font.
+    /// </summary>
+    /// <returns>Null when <paramref name="font"/> was not created by this creator.</returns>
+    public bool? ContainsGlyph(BitmapFont font, int codepoint) =>
+        _entriesByFont.TryGetValue(font, out FontEntry? entry) ? entry.Codepoints.Contains(codepoint) : null;
 
     private void Apply(FontEntry entry, GlyphAdditionResult result)
     {

@@ -96,3 +96,53 @@ stackPanel.AddChild(text);
 ```
 
 <figure><img src="../../../.gitbook/assets/22_14 00 30.png" alt=""><figcaption><p>Text wrapping mid-word </p></figcaption></figure>
+
+## Bulleted Lists with Hanging Indents
+
+`TextRuntime` has no indent setting, so a bulleted list where wrapped lines start under the first word is built from layout. Each item is a row that stacks a fixed-width bullet next to a `TextRuntime` filling the rest of the row, and the rows stack vertically.
+
+```csharp
+// Initialize
+string[] items =
+{
+    "Short item",
+    "A longer item that wraps onto more lines, which line up under the first word",
+    "Another short item",
+};
+
+var list = new ContainerRuntime();
+list.ChildrenLayout = Gum.Managers.ChildrenLayout.TopToBottomStack;
+list.StackSpacing = 4;
+list.Width = 300;
+list.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+list.Height = 0;
+list.AddToRoot();
+
+foreach (var item in items)
+{
+    var row = new ContainerRuntime();
+    row.ChildrenLayout = Gum.Managers.ChildrenLayout.LeftToRightStack;
+    row.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+    row.Width = 0;
+    row.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+    row.Height = 0;
+    list.AddChild(row);
+
+    var bullet = new TextRuntime();
+    bullet.Text = "-";
+    bullet.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+    bullet.Width = 20;
+    row.AddChild(bullet);
+
+    var text = new TextRuntime();
+    text.Text = item;
+    // Fills the rest of the row, so wrapped lines start under the first word
+    text.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+    text.Width = -20;
+    row.AddChild(text);
+}
+```
+
+<figure><img src="../../../.gitbook/assets/07_07 11 01.png" alt=""><figcaption><p>Wrapped lines line up under the first word of each item</p></figcaption></figure>
+
+The bullet can also be a `SpriteRuntime` with the same width. A `•` bullet draws only if the font has that character, which [Automatic Glyph Growth](../../files-and-fonts/font-automatic-growth.md) adds at runtime.

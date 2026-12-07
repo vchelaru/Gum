@@ -115,24 +115,31 @@ public class TooltipVisual : InteractiveGue
         }
         this.AddChild(Background);
 
-        TextInstance = new TextRuntime();
-        TextInstance.X = 4;
-        TextInstance.Y = 2;
-        TextInstance.Width = 0;
-        TextInstance.Height = 0;
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "";
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.XOrigin = HorizontalAlignment.Left;
-        TextInstance.YOrigin = VerticalAlignment.Top;
-        TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        if (Styling.ActiveStyle != null)
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
         {
-            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            TextInstance.X = 4;
+            TextInstance.Y = 2;
+            TextInstance.Width = 0;
+            TextInstance.Height = 0;
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "";
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.XOrigin = HorizontalAlignment.Left;
+            TextInstance.YOrigin = VerticalAlignment.Top;
+            TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            if (Styling.ActiveStyle != null)
+            {
+                TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            }
+            this.AddChild(TextInstance);
         }
-        this.AddChild(TextInstance);
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         TooltipCategory = new StateSaveCategory();
         TooltipCategory.Name = "TooltipCategory";

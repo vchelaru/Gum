@@ -43,7 +43,7 @@ public partial class GraphicalUiElement
 {
 
     // Records the type of update needed when layout resumes
-    private void MakeDirty(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY)
+    private void MakeDirty(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY, bool invalidateLayout = false)
     {
         RecordGlobalDeferral();
         if (currentDirtyState == null)
@@ -54,6 +54,21 @@ public partial class GraphicalUiElement
             currentDirtyState.ParentUpdateType = ParentUpdateType.None;
             currentDirtyState.ChildrenUpdateDepth = 0;
             currentDirtyState.XOrY = xOrY;
+            currentDirtyState.LastDeferredInvalidationSession = 0;
+        }
+
+        if (invalidateLayout)
+        {
+            // Consecutive top-level deferrals on this element leave the same ancestors dirty. Any
+            // intervening layout gets another session; reparenting also discards the previous proof.
+            bool nested = s_layoutDepth > 1;
+            if (nested || currentDirtyState.LastDeferredInvalidationSession == 0 ||
+                currentDirtyState.LastDeferredInvalidationSession != s_session - 1)
+            {
+                // An interrupted layout can still visit these descendants before returning to its caller.
+                InvalidateLayoutPath(markInput: true, flushPending: nested);
+            }
+            currentDirtyState.LastDeferredInvalidationSession = nested ? 0 : s_session;
         }
 
         currentDirtyState.ParentUpdateType = currentDirtyState.ParentUpdateType | parentUpdateType;
@@ -112,6 +127,8 @@ public partial class GraphicalUiElement
         currentDirtyState = null;
         isFontDirty = false;
         resumeDescendantsOnResume = false;
+        // The layout it records is dropped, not done, so this element is not as its last layout left it.
+        MarkLayoutInputChanged();
     }
 
     public void ResumeLayout(bool recursive = false)
@@ -168,6 +185,7 @@ public partial class GraphicalUiElement
 
             if (!IsAllLayoutSuspended)
             {
+                LayoutResumedRaiseCount++;
                 LayoutResumed?.Invoke(this, EventArgs.Empty);
             }
         }
@@ -186,6 +204,7 @@ public partial class GraphicalUiElement
         if (s_globallyDeferred != null && IsAllLayoutSuspended && !isListedAsGloballyDeferred)
         {
             isListedAsGloballyDeferred = true;
+            DeferredLayoutRecordedCount++;
             s_globallyDeferred.Add(this);
         }
     }
@@ -212,6 +231,7 @@ public partial class GraphicalUiElement
         s_globallyDeferred = null;
         IsAllLayoutSuspended = false;
 
+        DeferredLayoutFlushCount++;
         flushRoot?.ResumeDeferredLayoutKeepingSuspensions();
         if (deferred != null)
         {
@@ -317,7 +337,12 @@ public partial class GraphicalUiElement
 
     private void ClearLayoutSuspensionRecursive()
     {
-        mIsLayoutSuspended = false;
+        if (mIsLayoutSuspended)
+        {
+            mIsLayoutSuspended = false;
+            // Layouts it skipped while suspended may be left to a flush that never reaches it.
+            MarkLayoutInputChanged();
+        }
 
         if (this.Children?.Count > 0)
         {
@@ -382,6 +407,7 @@ public partial class GraphicalUiElement
 
         ResumeChildrenIfDirty(skipSuspendedChildren);
 
+        LayoutResumedRaiseCount++;
         LayoutResumed?.Invoke(this, EventArgs.Empty);
 
         return didCallUpdateLayout;

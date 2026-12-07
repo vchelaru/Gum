@@ -328,19 +328,27 @@ public class VariableReferenceLogic : IVariableReferenceLogic
     }
 
     /// <inheritdoc/>
-    public void ReapplySiblingDependentReferences(ElementSave element)
+    public void ReapplySiblingDependentReferences(ElementSave element) =>
+        // A behavior line (a tab reading @Index) goes stale the same way as a typed row.
+        ReapplyRowsReadingTheWireframe(element, SiblingDependentName,
+            BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, SiblingDependentName));
+
+    /// <inheritdoc/>
+    public void ReapplyTextureDependentReferences(ElementSave element) =>
+        ReapplyRowsReadingTheWireframe(element, TextureDependentName, behaviorLinesMatch: false);
+
+    // Re-applies the rows matching rowPattern against a freshly refreshed wireframe, which holds what they read.
+    private void ReapplyRowsReadingTheWireframe(ElementSave element, System.Text.RegularExpressions.Regex rowPattern, bool behaviorLinesMatch)
     {
         List<StateSave> states = element.AllStates
-            .Where(state => state.VariableLists.Any(IsSiblingDependentRow))
+            .Where(state => state.VariableLists.Any(list => IsRowMatching(list, rowPattern)))
             .ToList();
-        // A behavior line (a tab reading @Index) goes stale the same way as a typed row.
-        bool behaviorLinesReadIndex = BehaviorToolOnlyReferencesApplier.AnyInstanceLineMatches(element, SiblingDependentName);
-        if (states.Count == 0 && !behaviorLinesReadIndex)
+        if (states.Count == 0 && !behaviorLinesMatch)
         {
             return;
         }
 
-        // Index reads the live layout, so the wireframe must already reflect the new structure.
+        // Index and Texture read the live tree, so the wireframe must already reflect the change.
         _wireframeObjectManager.RefreshAll(forceLayout: true);
         GraphicalUiElement? liveRoot = _wireframeObjectManager.GetRepresentation(element);
         foreach (StateSave state in states)
@@ -348,7 +356,7 @@ public class VariableReferenceLogic : IVariableReferenceLogic
             ElementSaveExtensions.ApplyVariableReferences(element, state, liveRoot);
         }
 
-        if (behaviorLinesReadIndex && element.DefaultState != null)
+        if (behaviorLinesMatch && element.DefaultState != null)
         {
             BehaviorToolOnlyReferencesApplier.Apply(element, element.DefaultState);
         }
@@ -358,12 +366,15 @@ public class VariableReferenceLogic : IVariableReferenceLogic
         _fileCommands.TryAutoSaveElement(element);
     }
 
-    private static bool IsSiblingDependentRow(VariableListSave list) =>
+    private static bool IsRowMatching(VariableListSave list, System.Text.RegularExpressions.Regex rowPattern) =>
         list.GetRootName() == "VariableReferences" &&
-        list.ValueAsIList.OfType<string>().Any(row => SiblingDependentName.IsMatch(row));
+        list.ValueAsIList.OfType<string>().Any(row => rowPattern.IsMatch(row));
 
     private static readonly System.Text.RegularExpressions.Regex SiblingDependentName =
         new System.Text.RegularExpressions.Regex(@"\bIndex\b");
+
+    private static readonly System.Text.RegularExpressions.Regex TextureDependentName =
+        new System.Text.RegularExpressions.Regex(@"\bTexture\.(Width|Height|Name)\b");
 
     /// <inheritdoc/>
     public StoredValueChange[] ReapplyReferences(ElementSave element, ElementSave before, ElementSave? otherSide)

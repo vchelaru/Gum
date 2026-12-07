@@ -206,20 +206,27 @@ public class RadioButtonVisual : InteractiveGue
 
         float textOffset = 28;
 
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.X = textOffset;
-        TextInstance.Y = 0;
-        TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        TextInstance.Width = -textOffset;
-        TextInstance.Height = 0;
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.Text = "Radio Label";
-        TextInstance.VerticalAlignment = VerticalAlignment.Center;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        this.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.X = textOffset;
+            TextInstance.Y = 0;
+            TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            TextInstance.Width = -textOffset;
+            TextInstance.Height = 0;
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.Text = "Radio Label";
+            TextInstance.VerticalAlignment = VerticalAlignment.Center;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            this.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         FocusedIndicator = new NineSliceRuntime();
         FocusedIndicator.Name = "FocusedIndicator";

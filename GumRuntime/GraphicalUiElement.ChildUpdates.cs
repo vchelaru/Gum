@@ -208,11 +208,20 @@ public partial class GraphicalUiElement
         unitType == DimensionUnitType.ScreenPixel ||
         unitType == DimensionUnitType.RelativeToMaxParentOrChildren;
 
+    /// <param name="childrenUpdateDepth">How many levels below this element are laid out.</param>
+    /// <param name="childrenUpdateType">Which children are laid out in full; the others are laid out on the axes they can be.</param>
+    /// <param name="skipIgnoreByParentSize">Whether children ignored by this element's size are left out.</param>
     /// <param name="trackChildVisits">Whether a child may be laid out more than once in this session, so its visits
     /// are recorded and a repeat can be cut down to placing it (see Repeated child layouts). False when this
     /// element is laid out once and visits each child once, where recording only costs.</param>
+    /// <param name="alreadyUpdated">Children already laid out in full, which this pass leaves alone.</param>
+    /// <param name="newlyUpdated">Collects the children this pass lays out in full.</param>
     private void UpdateChildren(int childrenUpdateDepth, ChildType childrenUpdateType, bool skipIgnoreByParentSize, bool trackChildVisits, HashSet<GraphicalUiElement>? alreadyUpdated = null, HashSet<GraphicalUiElement>? newlyUpdated = null)
     {
+        if (mContainedObjectAsIpso != null && _childrenWrapper.Count == 0)
+        {
+            return;
+        }
         bool isEveryChildTypePass = childrenUpdateType == ChildType.All || childrenUpdateType == ChildType.BothAbsoluteAndRelative;
 
         bool CanDoFullUpdate(ChildType thisChildUpdateType, GraphicalUiElement childGue)
@@ -243,33 +252,45 @@ public partial class GraphicalUiElement
                     doesAnyChildNeedUpdateFirst |= DoesDimensionNeedUpdateFirstForRatio(child.WidthUnits) || DoesDimensionNeedUpdateFirstForRatio(child.HeightUnits);
                 }
             }
-            if (doesAnyChildUseRatio && doesAnyChildNeedUpdateFirst)
+            long previousRatioPass = doesAnyChildUseRatio ? BeginRatioSiblingPass() : 0;
+            try
             {
+                if (doesAnyChildUseRatio && doesAnyChildNeedUpdateFirst)
+                {
+                    for (int i = 0; i < mWhatThisContains.Count; i++)
+                    {
+                        var child = mWhatThisContains[i];
+                        child._cachedSiblingIndex = i;
+                        if ((child.Parent == null || child.Parent == this) &&
+                            (DoesDimensionNeedUpdateFirstForRatio(child.WidthUnits) || DoesDimensionNeedUpdateFirstForRatio(child.HeightUnits)))
+                        {
+                            LayOutScreenChild(child);
+                        }
+                    }
+                }
+
                 for (int i = 0; i < mWhatThisContains.Count; i++)
                 {
                     var child = mWhatThisContains[i];
-                    if ((child.Parent == null || child.Parent == this) &&
-                        (DoesDimensionNeedUpdateFirstForRatio(child.WidthUnits) || DoesDimensionNeedUpdateFirstForRatio(child.HeightUnits)))
+                    child._cachedSiblingIndex = i;
+                    // Victor Chelaru
+                    // January 10, 2017
+                    // I think we may not want to update any children which
+                    // have parents, because they'll get updated through their
+                    // parents...
+                    if (child.Parent == null || child.Parent == this)
                     {
+                        // Without a renderable, children are only updated with ChildType.All, which always allows a full update.
                         LayOutScreenChild(child);
+                        newlyUpdated?.Add(child);
                     }
                 }
             }
-
-            for (int i = 0; i < mWhatThisContains.Count; i++)
+            finally
             {
-                var child = mWhatThisContains[i];
-                child._cachedSiblingIndex = i;
-                // Victor Chelaru
-                // January 10, 2017
-                // I think we may not want to update any children which
-                // have parents, because they'll get updated through their
-                // parents...
-                if (child.Parent == null || child.Parent == this)
+                if (doesAnyChildUseRatio)
                 {
-                    // Without a renderable, children are only updated with ChildType.All, which always allows a full update.
-                    LayOutScreenChild(child);
-                    newlyUpdated?.Add(child);
+                    EndRatioSiblingPass(previousRatioPass);
                 }
             }
 
@@ -279,12 +300,12 @@ public partial class GraphicalUiElement
             {
                 float widthBefore = child.mContainedObjectAsIpso?.Width ?? 0;
                 float heightBefore = child.mContainedObjectAsIpso?.Height ?? 0;
-                child.UpdateLayout(ParentUpdateType.None, childrenUpdateDepth - 1);
+                child.UpdateLayoutInNewSession(ParentUpdateType.None, childrenUpdateDepth - 1, xOrY: null);
 
                 // UpdateLayout starts a session of its own, so the visits it recorded are already void for this one.
                 if (child.NeedsFullDepthLayoutAfterSiblingsResizedIt(childrenUpdateDepth - 1, widthBefore, heightBefore))
                 {
-                    child.UpdateLayout(ParentUpdateType.None, FullUpdateDepth);
+                    child.UpdateLayoutInNewSession(ParentUpdateType.None, FullUpdateDepth, xOrY: null);
                 }
             }
         }
@@ -342,50 +363,96 @@ public partial class GraphicalUiElement
             // https://github.com/vchelaru/Gum/issues/141
             var shouldFlagAsUpdated = this.ChildrenLayout == ChildrenLayout.Regular;
 
-            if (shouldUpdateRelativeFirst)
+            bool doesAnyChildUseRatio = doesAnyChildUseRatioWidth || doesAnyChildUseRatioHeight;
+            long previousRatioPass = doesAnyChildUseRatio ? BeginRatioSiblingPass() : 0;
+            try
             {
-                for (int i = 0; i < this.Children.Count; i++)
+                if (shouldUpdateRelativeFirst)
                 {
-                    var child = this.Children[i];
-
-                    if ((alreadyUpdated == null || alreadyUpdated.Contains(child) == false))
+                    for (int i = 0; i < this.Children.Count; i++)
                     {
-                        if (DoesDimensionNeedUpdateFirstForRatio(child.WidthUnits) || DoesDimensionNeedUpdateFirstForRatio(child.HeightUnits))
+                        var child = this.Children[i];
+                        child._cachedSiblingIndex = i;
+
+                        if ((alreadyUpdated == null || alreadyUpdated.Contains(child) == false))
                         {
-                            UpdateChild(child, flagAsUpdated: false);
+                            if (DoesDimensionNeedUpdateFirstForRatio(child.WidthUnits) || DoesDimensionNeedUpdateFirstForRatio(child.HeightUnits))
+                            {
+                                UpdateChild(child, flagAsUpdated: false);
+                            }
                         }
                     }
                 }
-            }
 
 
-            // do a normal one:
-            for (int i = 0; i < this.Children.Count; i++)
-            {
-                var child = this.Children[i];
-                child._cachedSiblingIndex = i;
-
-                if ((alreadyUpdated == null || alreadyUpdated.Contains(child) == false))
+                if (UseRowColumnPrefixPass && _childrenWrapper.Count > 1 &&
+                    ChildrenLayout is ChildrenLayout.TopToBottomStack or ChildrenLayout.LeftToRightStack)
                 {
-                    // now do all:
-                    UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+                    BeginRowColumnPass();
+                    try
+                    {
+                        VisitChildren(carryRowSize: true);
+                    }
+                    finally
+                    {
+                        EndRowColumnPass();
+                    }
+                }
+                else
+                {
+                    VisitChildren(carryRowSize: false);
+                }
+            }
+            finally
+            {
+                if (doesAnyChildUseRatio)
+                {
+                    EndRatioSiblingPass(previousRatioPass);
                 }
             }
 
             RepositionChildrenAlignedInWrappedLines(this.Children, parentlessOnly: false);
 
+            void VisitChildren(bool carryRowSize)
+            {
+                for (int i = 0; i < _childrenWrapper.Count; i++)
+                {
+                    var child = _childrenWrapper[i];
+                    child._cachedSiblingIndex = i;
+                    if (alreadyUpdated == null || !alreadyUpdated.Contains(child))
+                    {
+                        if (carryRowSize)
+                        {
+                            _rowColumnPassChild = child;
+                        }
+                        UpdateChild(child, flagAsUpdated: shouldFlagAsUpdated);
+                    }
+                }
+            }
 
             // Every layout of a child from here goes through this, so a repeat visit can be cut down to placing it.
             void LayOutChild(GraphicalUiElement child, int depth, XOrY? xOrY)
             {
-                if (IsBeforeAppendedChildren(child) && child.IsUnchangedSinceItsLastLayout())
+                if ((child._subtreeLayoutClean || IsBeforeAppendedChildren(child)) &&
+                    child.WasLaidOutInAnEarlierSessionWithNothingPending())
                 {
-                    // Its last layout is as good as one in this session: nothing changed in it since.
-                    child._settledSession = s_session;
-                    child._settledAxis = GetAxisCode(null);
-                    if (child.TryPlaceInsteadOfLayingOutAgain(xOrY))
+                    // Its last layout is as good as one in this session if nothing in it changed since: it was
+                    // found converged then, or only children appended after it changed.
+                    bool isConverged = child.IsConvergedAcrossSessions();
+                    if (isConverged ||
+                        (IsBeforeAppendedChildren(child) && child._lastLayoutChangedNothing && child._placedAtFinalSize))
                     {
-                        return;
+                        child._settledSession = s_session;
+                        child._settledAxis = GetAxisCode(null);
+                        if (child.TryPlaceInsteadOfLayingOutAgain(xOrY))
+                        {
+                            if (isConverged)
+                            {
+                                SubtreeReuseCount++;
+                            }
+                            return;
+                        }
+                        child._settledSession = -1;
                     }
                 }
 
@@ -521,20 +588,24 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
-    /// Whether this element's last layout, in an earlier session, still holds: it ran, changed nothing, placed
-    /// this at its final size, and nothing has been skipped and recorded as dirty since. A change to this element
-    /// or below lays it out (or records it dirty), so an element with no record is as its last layout left it.
+    /// Whether this element was laid out in an earlier session and nothing has left work recorded on it since
+    /// (dirty, suspended, hidden, or a font to load), and whether a layout from its parent now would run rather
+    /// than leave it for when it is shown. That alone does not make that layout still hold: a change
+    /// below this element can lay out only the part that changed, so the caller also needs this element found
+    /// converged (<see cref="IsConvergedAcrossSessions"/>), or to know that only children after it changed.
     /// </summary>
-    private bool IsUnchangedSinceItsLastLayout() =>
-        _lastLaidOutSession != 0 && _lastLaidOutSession != s_session && _lastLayoutChangedNothing && _placedAtFinalSize &&
-        currentDirtyState == null && !mIsLayoutSuspended && Visible && mContainedObjectAsIpso != null;
+    private bool WasLaidOutInAnEarlierSessionWithNothingPending() =>
+        _lastLaidOutSession != 0 && _lastLaidOutSession != s_session &&
+        currentDirtyState == null && !mIsLayoutSuspended && !isFontDirty && Visible && mContainedObjectAsIpso != null &&
+        // The same skip as a layout from the parent, which records the layout for when an ancestor is shown.
+        (AreUpdatesAppliedWhenInvisible || mContainedObjectAsIVisible == null || !this.IsHiddenWithinRenderTarget());
 
     private static int GetAxisCode(XOrY? xOrY) => xOrY.HasValue ? (int)xOrY.Value : -1;
 
     /// <summary>
-    /// Called by the parent after it laid this element out. If nothing inside changed, remembers the visit so
-    /// the parent can skip laying this out again with the same inputs. The element itself moving does not
-    /// count: where it goes is the parent's doing, not part of laying out what is inside it.
+    /// Called by the parent after it laid this element out. If the visit moved or resized nothing, this element
+    /// included, remembers it so the parent can place this element instead of laying it out again with the same
+    /// inputs later in the session.
     /// </summary>
     private void RecordVisit(XOrY? xOrY, int changesDuringVisit)
     {
@@ -579,11 +650,17 @@ public partial class GraphicalUiElement
         // layout that is the size before rounding: a stack continues from it, so a change that rounds the same still
         // moves the siblings after this one.
         if ((widthDependency == HierarchyDependencyType.DependsOnSiblings &&
-                ClampToMinMax(GetRatioWidth(parentWidth), _minWidth, _maxWidth) !=
+                ClampToMinMax(GetRatioSize(parentWidth, isWidth: true), _minWidth, _maxWidth) !=
                     (_effectiveSnapLayoutToWholePixels ? _unsnappedWidth : mContainedObjectAsIpso.Width)) ||
             (heightDependency == HierarchyDependencyType.DependsOnSiblings &&
-                ClampToMinMax(GetRatioHeight(parentHeight), _minHeight, _maxHeight) !=
+                ClampToMinMax(GetRatioSize(parentHeight, isWidth: false), _minHeight, _maxHeight) !=
                     (_effectiveSnapLayoutToWholePixels ? _unsnappedHeight : mContainedObjectAsIpso.Height)))
+        {
+            return false;
+        }
+
+        // A child's position turns and mirrors with its parent's.
+        if (parentAbsoluteRotation != _settledParentRotation || isParentFlippedHorizontally != _settledParentFlipHorizontal)
         {
             return false;
         }
@@ -613,6 +690,7 @@ public partial class GraphicalUiElement
             PositionChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        PlaceOnlyVisitCount++;
         return true;
     }
 

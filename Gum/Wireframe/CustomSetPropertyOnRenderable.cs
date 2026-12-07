@@ -2451,9 +2451,7 @@ public partial class CustomSetPropertyOnRenderable
     }
 
     /// <summary>
-    /// Sets <paramref name="bmfcSave"/>'s ranges from the project: the entry for <paramref name="fontIdentity"/>
-    /// (a system family name, or the font file path as typed), else the project-wide range, else the
-    /// default ranges when no project is loaded.
+    /// Whether the loaded project names font cache files with a hash of the font file's path (#6007).
     /// </summary>
     internal static bool ProjectHashesFontCacheNames =>
         ObjectFinder.Self.GumProjectSave?.UsesPathHashedFontCacheNames == true;
@@ -2471,6 +2469,11 @@ public partial class CustomSetPropertyOnRenderable
         bmfcSave.FontFileAsReferenced = fontFilePathAsReferenced;
     }
 
+    /// <summary>
+    /// Sets <paramref name="bmfcSave"/>'s ranges from the project: the entry for <paramref name="fontIdentity"/>
+    /// (a system family name, or the font file path as typed), else the project-wide range, else the
+    /// default ranges when no project is loaded.
+    /// </summary>
     private static void ApplyProjectFontRanges(BmfcSave bmfcSave, GumProjectSave? gumProject, string? fontIdentity)
     {
         bool isFontSpecific = false;
@@ -2529,6 +2532,16 @@ public partial class CustomSetPropertyOnRenderable
     // default font is a .fnt bitmap font, not the far more common SpriteFont/"hudFont" default).
     private static readonly HashSet<string> _knownUnresolvableFontKeys = new();
 
+    // Disk probes GetOrCreateBakedFont makes for a font file. Tests and benchmarks read it to see what a font
+    // request costs in file checks.
+    internal static int FontFileExistsProbeCount;
+
+    private static bool FontFileExists(string fullFileName)
+    {
+        FontFileExistsProbeCount++;
+        return ToolsUtilities.FileManager.FileExists(fullFileName);
+    }
+
     // True while every tier has failed for this signature and its file is still missing. The font may have been
     // generated since (the tool saves the project before it writes the .fnt, and hot reload copies it in later), so
     // a file that exists now gets a fresh attempt.
@@ -2539,7 +2552,7 @@ public partial class CustomSetPropertyOnRenderable
             return false;
         }
 
-        if (!ToolsUtilities.FileManager.FileExists(fullFileName))
+        if (!FontFileExists(fullFileName))
         {
             return true;
         }
@@ -2595,17 +2608,20 @@ public partial class CustomSetPropertyOnRenderable
 
         // Attempt to load from Embedded Resource, unless the project has its own font file for these
         // properties (#7604): the embedded fonts are Latin-1 only, so they would hide a generated font
-        // that holds more glyphs. The disk load below picks the project's file up.
-#if KNI
-        // KNI may run in a browser without File.Exists, so the embedded font keeps precedence there.
-        bool projectHasFontFile = false;
-#else
-        bool projectHasFontFile = ToolsUtilities.FileManager.FileExists(fullFileName);
-#endif
-
-        if (fontName != null && font == null && !projectHasFontFile)
+        // that holds more glyphs. The disk load below picks the project's file up. The file check runs
+        // only when the cache missed, because only then can the embedded font be picked.
+        if (fontName != null && font == null)
         {
-            font = GetFontDisposable(fontName);
+#if KNI
+            // KNI may run in a browser without File.Exists, so the embedded font keeps precedence there.
+            bool projectHasFontFile = false;
+#else
+            bool projectHasFontFile = FontFileExists(fullFileName);
+#endif
+            if (!projectHasFontFile)
+            {
+                font = GetFontDisposable(fontName);
+            }
         }
 
         // Try in-memory font creation first (no disk I/O)
@@ -2678,7 +2694,7 @@ public partial class CustomSetPropertyOnRenderable
 #else
             // so normally we would just let the content loader check if the file exists but since we're not going to
             // use the content loader for BitmapFont, we're going to protect this with a file.exists.
-            if (ToolsUtilities.FileManager.FileExists(fullFileName))
+            if (FontFileExists(fullFileName))
             {
                 // kill the old font:
                 if(font?.Texture?.IsDisposed == true)
@@ -2702,7 +2718,7 @@ public partial class CustomSetPropertyOnRenderable
         // FRB may dispose fonts, so let's check:
 
 #if FULL_DIAGNOSTICS
-        if (font?.Textures.Any(item => item?.IsDisposed == true) == true)
+        if (font != null && HasDisposedTexture(font))
         {
             throw new InvalidOperationException("The returned font has a disposed texture");
         }
@@ -2725,6 +2741,23 @@ public partial class CustomSetPropertyOnRenderable
         }
 
         return font;
+    }
+
+    /// <summary>
+    /// Whether any of <paramref name="font"/>'s texture pages has been disposed, which happens when another system
+    /// owns the textures (such as FlatRedBall).
+    /// </summary>
+    internal static bool HasDisposedTexture(BitmapFont font)
+    {
+        Texture2D?[] textures = font.Textures;
+        for (int i = 0; i < textures.Length; i++)
+        {
+            if (textures[i]?.IsDisposed == true)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 #endif
 
@@ -2990,7 +3023,7 @@ public partial class CustomSetPropertyOnRenderable
                     }
 #endif
                 }
-                else if (font.Textures.Any(item => item?.IsDisposed == true))
+                else if (HasDisposedTexture(font))
                 {
                     // The BitmapFont is cached by Gum, but the underlying Texture2D might be managed by something else (like FRB).
                     // This means that the Texture can be disposed without the BitmapFont being disposed. If this is the case we should

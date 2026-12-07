@@ -46,7 +46,7 @@ checkbox.Click += (_, _) =>
 
 ## ComboBox
 
-SelectionChanged is raised whenever the selection is changed through a click or selection using keyboard/gamepad.
+SelectionChanged is raised whenever the selection changes, either through input hardware or programmatically. SelectionChangedByUi is raised only for changes from input hardware.
 
 ```csharp
 // Initialize
@@ -56,7 +56,7 @@ comboBox.SelectionChanged += (_, _) =>
 
 ## ListBox
 
-SelectionChanged is raised whenever the selection is changed through a click or selection using keyboard/gamepad.
+SelectionChanged is raised whenever the selection changes, either through input hardware or programmatically. SelectionChangedByUi is raised only for changes from input hardware.
 
 ```csharp
 // Initialize

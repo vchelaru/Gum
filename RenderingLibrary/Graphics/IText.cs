@@ -37,6 +37,20 @@ namespace RenderingLibrary.Graphics
     }
 
     /// <summary>
+    /// A text that can put back the width its last layout gave it without wrapping again, when that cannot
+    /// change its lines. <see cref="Gum.Wireframe.GraphicalUiElement"/> uses it after measuring a
+    /// RelativeToChildren text unwrapped; a text without it gets its <see cref="IText.Width"/> set instead.
+    /// </summary>
+    internal interface IRestorableWrapWidth
+    {
+        /// <summary>
+        /// Sets the width to <paramref name="width"/> and returns <c>true</c> if wrapping at that width would
+        /// keep the current lines; otherwise changes nothing and returns <c>false</c>.
+        /// </summary>
+        bool TryRestoreWidthWithoutWrapping(float? width);
+    }
+
+    /// <summary>
     /// The one formula for how tall a text line is when it may hold a size run ([FontScale]/[FontSize]),
     /// shared by every runtime (MonoGame/KNI/FNA, Raylib, Skia) so the drawn advance and the reported
     /// Height cannot disagree between them (#6459).

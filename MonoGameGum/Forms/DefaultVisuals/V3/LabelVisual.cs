@@ -2,6 +2,7 @@
 using Gum.DataTypes.Variables;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
+using System.Collections.Generic;
 
 
 #if XNALIKE
@@ -53,37 +54,47 @@ public class LabelVisual : TextRuntime
     /// </summary>
     public StateSaveCategory TextCategory { get; private set; }
 
-    public LabelVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true) : base(fullInstantiation)
+    public LabelVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
+        : base(fullInstantiation, systemManagers: null, leaveLayoutSuspended: true)
     {
-        States = new TextCategoryStates();
-        var styles = Styling.ActiveStyle.Text;
-        TextCategory = new StateSaveCategory { Name = "TextCategory" };
-        AddTextStyleState(States.Tiny, styles.Tiny);
-        AddTextStyleState(States.Small, styles.Small);
-        AddTextStyleState(States.Normal, styles.Normal);
-        AddTextStyleState(States.Emphasis, styles.Emphasis);
-        AddTextStyleState(States.Strong, styles.Strong);
-        AddTextStyleState(States.H3, styles.H3);
-        AddTextStyleState(States.H2, styles.H2);
-        AddTextStyleState(States.H1, styles.H1);
-        AddTextStyleState(States.Title, styles.Title);
-        this.AddCategory(TextCategory);
-
-        if (fullInstantiation)
+        try
         {
-            this.SuspendLayout();
-            Name = "TextInstance";
-            Text = "Label";
-            X = 0;
-            Y = 0;
-            Width = 0;
-            WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-            Height = 0;
-            HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-            this.Color = Styling.ActiveStyle.Colors.TextPrimary;
+            States = new TextCategoryStates();
+            var styles = Styling.ActiveStyle.Text;
+            TextCategory = new StateSaveCategory { Name = "TextCategory" };
+            AddTextStyleState(States.Tiny, styles.Tiny);
+            AddTextStyleState(States.Small, styles.Small);
+            AddTextStyleState(States.Normal, styles.Normal);
+            AddTextStyleState(States.Emphasis, styles.Emphasis);
+            AddTextStyleState(States.Strong, styles.Strong);
+            AddTextStyleState(States.H3, styles.H3);
+            AddTextStyleState(States.H2, styles.H2);
+            AddTextStyleState(States.H1, styles.H1);
+            AddTextStyleState(States.Title, styles.Title);
+            this.AddCategory(TextCategory);
 
-            this.ApplyState(Styling.ActiveStyle.Text.Normal);
-            this.ResumeLayout();
+            if (fullInstantiation)
+            {
+                Name = "TextInstance";
+                Text = "Label";
+                X = 0;
+                Y = 0;
+                Width = 0;
+                WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+                Height = 0;
+                HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+                this.Color = Styling.ActiveStyle.Colors.TextPrimary;
+
+                this.ApplyState(Styling.ActiveStyle.Text.Normal);
+            }
+        }
+        finally
+        {
+            // The base constructor suspends only a full instantiation.
+            if (fullInstantiation)
+            {
+                this.ResumeLayout();
+            }
         }
         if (tryCreateFormsObject)
         {
@@ -98,7 +109,11 @@ public class LabelVisual : TextRuntime
 
     private void AddTextStyleState(StateSave state, StateSave textStyle)
     {
-        state.Variables.AddRange(textStyle.Clone().Variables);
+        List<VariableSave> styleVariables = textStyle.Variables;
+        for (int i = 0; i < styleVariables.Count; i++)
+        {
+            state.Variables.Add(styleVariables[i].Clone());
+        }
         TextCategory.States.Add(state);
     }
 }

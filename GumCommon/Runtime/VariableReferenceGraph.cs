@@ -223,6 +223,10 @@ public sealed class VariableReferenceGraph
             foreach (string read in row.ReadNames)
             {
                 _readMembers.Add(read.Substring(read.LastIndexOf('.') + 1));
+                if (read.StartsWith("Parent.", StringComparison.Ordinal))
+                {
+                    ReadsOwnParent = true;
+                }
             }
             foreach (string member in row.ParentMembers)
             {
@@ -254,6 +258,8 @@ public sealed class VariableReferenceGraph
     /// a laid-out value such as <c>AbsoluteWidth</c>, or <c>Index</c>.
     /// </summary>
     internal bool HasLiveLayoutRows { get; private set; }
+
+    internal bool ReadsOwnParent { get; private set; }
 
     /// <summary>True when one of the rows of <see cref="HasLiveLayoutRows"/> reads only names, so it applies without Gum.Expressions.</summary>
     internal bool HasPlainLiveLayoutRows { get; private set; }
@@ -1529,6 +1535,11 @@ public sealed class VariableReferenceGraph
 
                 string decoded = ElementSaveExtensions.DecodeOwnerName(path);
                 reads.Add(decoded);
+                // Sprite.Texture.Width changes when Sprite.SourceFile does.
+                if (LiveReferenceNames.IsTexturePath(decoded, out int ownerLength, out _))
+                {
+                    reads.Add(ownerLength == 0 ? SourceFileName : decoded.Substring(0, ownerLength + 1) + SourceFileName);
+                }
                 if (IsLiveLayoutPath(decoded))
                 {
                     readsLiveLayout = true;
@@ -1541,6 +1552,8 @@ public sealed class VariableReferenceGraph
         }
         return readsLiveLayout;
     }
+
+    private const string SourceFileName = "SourceFile";
 
     private const string CurrentLanguagePath = "Localization.CurrentLanguage";
 

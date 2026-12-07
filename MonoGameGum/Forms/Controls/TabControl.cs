@@ -162,6 +162,14 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     /// </summary>
     public event Action<object, SelectionChangedEventArgs>? SelectionChanged;
 
+    /// <summary>
+    /// Raised when the selected tab changes because of user input: pushing a tab, the keyboard
+    /// (Left/Right, Ctrl+Tab), or the next and previous tab gamepad buttons. Not raised when the
+    /// selection is changed in code, such as by assigning <see cref="SelectedIndex"/>. It is raised
+    /// right after <see cref="SelectionChanged"/>, with the same arguments.
+    /// </summary>
+    public event Action<object, SelectionChangedEventArgs>? SelectionChangedByUi;
+
     // Initialized here rather than in the constructor, which runs after ReactToVisualChanged and would
     // overwrite a value generated code set there.
     private bool _isTabStripFocusable = true;
@@ -346,7 +354,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             {
                 SelectionChangedEventArgs args = new SelectionChangedEventArgs();
                 args.RemovedItems.Add(selectedData);
-                RaiseSelectionChanged(args);
+                RaiseSelectionChanged(args, byUi: false);
             }
         }
         PushSelectionIfChanged();
@@ -678,7 +686,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         SelectionChangedEventArgs args = new SelectionChangedEventArgs();
         _selection.TakeRemovedSelection(args.RemovedItems);
         SyncSelection(args);
-        RaiseSelectionChanged(args);
+        RaiseSelectionChanged(args, byUi: false);
     }
 
     protected override void HandleCollectionReset()
@@ -700,7 +708,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
 
         if (hadSelection && !_isReactingToVisual)
         {
-            RaiseSelectionChanged(args);
+            RaiseSelectionChanged(args, byUi: false);
         }
     }
 
@@ -980,7 +988,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             _selection.SelectOnly(tab);
         }
         SyncSelection(args);
-        RaiseSelectionChanged(args);
+        RaiseSelectionChanged(args, byUi: _isUiSelectionChange);
     }
 
     private void HandleTabIsSelectedChanged(TabItem tab)
@@ -1008,7 +1016,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             return;
         }
         SyncSelection(args);
-        RaiseSelectionChanged(args);
+        RaiseSelectionChanged(args, byUi: _isUiSelectionChange || tab.IsSelectingFromUi);
     }
 
     private void SyncSelection(SelectionChangedEventArgs args)
@@ -1033,8 +1041,14 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         UpdateTabFocusStates();
     }
 
-    private void RaiseSelectionChanged(SelectionChangedEventArgs args)
+    // True from keyboard or gamepad input until its selection change is raised. A push is marked on the
+    // tab instead (TabItem.IsSelectingFromUi).
+    private bool _isUiSelectionChange;
+
+    private void RaiseSelectionChanged(SelectionChangedEventArgs args, bool byUi)
     {
+        // The input made only this change; one a handler makes in code is not UI-driven.
+        _isUiSelectionChange = false;
         if (args.AddedItems.Count > 0 || args.RemovedItems.Count > 0)
         {
             // Every selection change lands here, the setter, a tab pushed by the user, and the default selection
@@ -1042,6 +1056,10 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
             _lastReportedSelectedIndex = SelectedIndex;
             ReportFormsPropertyChanged(nameof(SelectedIndex));
             SelectionChanged?.Invoke(this, args);
+            if (byUi)
+            {
+                SelectionChangedByUi?.Invoke(this, args);
+            }
         }
         PushSelectionIfChanged();
     }
@@ -1226,7 +1244,7 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
     {
         if (SelectedTabTogglesOff)
         {
-            SelectTab(null);
+            SelectTabFromUi(null);
         }
     }
 
@@ -1271,7 +1289,21 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         }
         if (target > -1)
         {
-            SelectTab(_tabItems[target]);
+            SelectTabFromUi(_tabItems[target]);
+        }
+    }
+
+    /// <summary>Selects the tab as keyboard or gamepad input does, raising SelectionChangedByUi.</summary>
+    private void SelectTabFromUi(TabItem? tab)
+    {
+        _isUiSelectionChange = true;
+        try
+        {
+            SelectTab(tab);
+        }
+        finally
+        {
+            _isUiSelectionChange = false;
         }
     }
 

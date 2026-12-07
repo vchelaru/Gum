@@ -200,6 +200,7 @@ public partial class GraphicalUiElement
             if (mContainedObjectAsIpso is IText)
             {
                 isFontDirty = true;
+                MarkLayoutInputChanged();
                 RecordGlobalDeferral();
             }
             return;

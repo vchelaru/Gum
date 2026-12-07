@@ -95,7 +95,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
-    IAnimatingRenderable
+    IAnimatingRenderable, IRestorableWrapWidth, ILayoutInputRenderable
 {
     #region Fields
 
@@ -258,6 +258,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// wraps immediately, before returning, so growth can't be deferred to next frame.
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
+
+    Action? _layoutInputChanged;
+    Action? ILayoutInputRenderable.LayoutInputChanged { get => _layoutInputChanged; set => _layoutInputChanged = value; }
 
     private float ComposeFontScale(float baseFontScale) =>
         baseFontScale * SystemManagers.GlobalFontScale * mOversampleCompensationScale;
@@ -585,10 +588,35 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 mWidth = value;
                 UpdateWrappedText();
                 UpdateLinePrimitive();
-                UpdatePreRenderDimensions();
+                MeasurePreRenderDimensions();
             }
 
         }
+    }
+
+    // One unwrapped line takes the wrap's single-line fast path at any width that is at least its measured
+    // width, because that path measures exactly as mPreRenderWidth does. A mandatory break, even at the
+    // end, sends the wrap through the word loop, which measures a trailing space at full advance.
+    bool IRestorableWrapWidth.TryRestoreWidthWithoutWrapping(float? width)
+    {
+        bool isOneUnwrappedLine = mWrappedText.Count == 1 && mWrappedText[0] == mRawText;
+        bool linesDependOnHeight = TextOverflowVerticalMode != TextOverflowVerticalMode.SpillOver && !IsHeightDependentOnLines;
+
+        // mPreRenderWidth is null with no mBitmapFont (a DefaultBitmapFont still wraps) and in render-target mode.
+        if (width == null || width == mWidth || mPreRenderWidth == null || InlineVariables.Count != 0
+            || linesDependOnHeight || !isOneUnwrappedLine
+            || MandatoryLineBreak.Contains(mRawText!)
+            || width.Value < WrappedTextWidth)
+        {
+            return false;
+        }
+
+        global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(width, "Width");
+        mWidth = width;
+        mNeedsBitmapFontRefresh = true;
+        UpdateLinePrimitive();
+        MeasurePreRenderDimensions();
+        return true;
     }
 
     public float Height
@@ -613,7 +641,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
                 if (TextOverflowVerticalMode != TextOverflowVerticalMode.SpillOver)
                 {
-                    UpdatePreRenderDimensions();
+                    MeasurePreRenderDimensions();
                 }
 
             }
@@ -1099,6 +1127,9 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     static char[] preservedNewlinableCharacters = new char[] { ',', '-', ':', '.', '?', '!', '&', 
         // 
         ')' };
+    // Calls to UpdateWrappedText that went on to wrap. Tests and benchmarks read it to count wrap passes.
+    internal static int UpdateWrappedTextCount;
+
     /// <summary>
     /// Re-runs line wrapping and rebuilds <see cref="WrappedText"/>. Normally invoked by the property
     /// setters that affect wrapping (RawText, Width, FontScale, ...), but also callable after the inline
@@ -1116,6 +1147,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             return;
         }
 
+        UpdateWrappedTextCount++;
         ((IWrappedText)this).RebuildLines(mWrappedText, mPreviousWrappedText);
         mNeedsBitmapFontRefresh = true;
     }
@@ -1422,7 +1454,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
     /// <summary>
     /// The layout box joined with the block the lines draw in, placed by the alignment the way
-    /// <see cref="UpdateIpsoForRendering"/> places it, so lines past <see cref="Height"/> or wider than
+    /// <see cref="UpdateIpsoForRendering()"/> places it, so lines past <see cref="Height"/> or wider than
     /// the box count. Padded by 2 pixels for glyphs that overhang their cell, plus the drop shadow
     /// offset, plus a twentieth of the width when a pinned measurement font lets the drawn width
     /// differ from the measured one.
@@ -1511,30 +1543,41 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     // todo: reduce allocs by using a static here (static is prob okay since it can't be multithreaded)
     static List<int> widths = new List<int>();
 
+    /// <summary>
+    /// Counts the times a character-by-character draw measured its lines for alignment or inline variables.
+    /// </summary>
+    internal static int DrawLineMeasureCount;
+
     // visibleSpan is the world rows the active clip can show, or null to draw every line (#8503).
     private void RenderCharacterByCharacter(SpriteRenderer spriteRenderer, (float Top, float Bottom)? visibleSpan)
     {
         BitmapFont? fontToUse = DrawnFont;
 
-        // The span is in screen-aligned world rows, which says nothing simple about the lines of turned text.
-        if (visibleSpan != null && this.GetAbsoluteRotation() != 0)
-        {
-            visibleSpan = null;
-        }
-
-
         if (fontToUse != null)
         {
+            float absoluteRotation = this.GetAbsoluteRotation();
+
+            // The span is in screen-aligned world rows, which says nothing simple about the lines of turned text.
+            if (visibleSpan != null && absoluteRotation != 0)
+            {
+                visibleSpan = null;
+            }
+
             widths.Clear();
-            int requiredWidth;
-            fontToUse.GetRequiredWidthAndHeight(WrappedText, out requiredWidth, out int _, widths);
-            AddLetterSpacing(WrappedText, widths, DrawnLetterSpacing, ref requiredWidth);
-            UpdateIpsoForRendering();
+            int requiredWidth = 0;
+            // Only Center and Right alignment and inline variables read the line widths; left-aligned lines start at the left edge.
+            if (InlineVariables.Count > 0 || HorizontalAlignment != HorizontalAlignment.Left)
+            {
+                DrawLineMeasureCount++;
+                fontToUse.GetRequiredWidthAndHeight(WrappedText, out requiredWidth, out int _, widths);
+                AddLetterSpacing(WrappedText, widths, DrawnLetterSpacing, ref requiredWidth);
+            }
+            UpdateIpsoForRendering(absoluteRotation);
 
 
             if (InlineVariables.Count > 0)
             {
-                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer, visibleSpan);
+                DrawWithInlineVariables(fontToUse, requiredWidth, spriteRenderer, visibleSpan, absoluteRotation);
             }
             else
             {
@@ -1571,7 +1614,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                             requiredWidth, widths, spriteRenderer, DropshadowColor,
                             absoluteLeft + DropshadowOffsetX * EffectiveFontScale,
                             shadowTop,
-                            this.GetAbsoluteRotation(),
+                            absoluteRotation,
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                             OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
                             shiftForOutline: true, OverlapDirection, DrawnLetterSpacing);
@@ -1584,7 +1627,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         requiredWidth, widths, spriteRenderer, Color,
                         absoluteLeft,
                         absoluteTop,
-                        this.GetAbsoluteRotation(),
+                        absoluteRotation,
                         EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
                         OverrideTextRenderingPositionMode, DrawLineHeightMultiplier,
                         shiftForOutline: true, OverlapDirection, DrawnLetterSpacing);
@@ -1675,14 +1718,13 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     // When drawing line-by-line, we only pass a single 
     List<int> individualLineWidth = new List<int>() { 0 };
     private void DrawWithInlineVariables(BitmapFont fontToUse, int requiredWidth, SpriteRenderer spriteRenderer,
-        (float Top, float Bottom)? visibleSpan)
+        (float Top, float Bottom)? visibleSpan, float rotation)
     {
         // The caller runs UpdateIpsoForRendering first.
         var tempForRendering = mTempForRendering!;
 
         int startOfLineIndex = 0;
 
-        var rotation = this.GetAbsoluteRotation();
         // Runs advance along the text's x axis and lines along its y axis, so a rotated block stays on
         // its rotated baseline (#6549). At zero rotation the axes are exact units, so the sums below
         // equal the unrotated ones bit for bit.
@@ -2093,7 +2135,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     /// <summary>
-    /// Test-only access to <see cref="UpdateIpsoForRendering"/>'s resulting temp renderable, so unit
+    /// Test-only access to <see cref="UpdateIpsoForRendering()"/>'s resulting temp renderable, so unit
     /// tests can assert on the alignment offset it computes without a real SpriteRenderer/draw pass.
     /// </summary>
     internal IRenderableIpso UpdateIpsoForRenderingForTests()
@@ -2157,7 +2199,14 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     }
 
     [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(mTempForRendering))]
-    private void UpdateIpsoForRendering()
+    private void UpdateIpsoForRendering() => UpdateIpsoForRendering(this.GetAbsoluteRotation());
+
+    /// <summary>
+    /// Places <see cref="mTempForRendering"/> where the text draws, turning its alignment offset by
+    /// <paramref name="absoluteRotation"/>, the text's rotation in degrees including its parents'.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(mTempForRendering))]
+    private void UpdateIpsoForRendering(float absoluteRotation)
     {
         if (mTempForRendering == null)
         {
@@ -2211,7 +2260,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         alignmentOffset.Y = TextHitTesting.GetVerticalAlignmentOffset(
             this.VerticalAlignment, this.EffectiveHeight, mTempForRendering.Height);
 
-        var absoluteRotation = this.GetAbsoluteRotation();
         if (absoluteRotation != 0)
         {
             var matrix = Matrix.CreateRotationZ(-MathHelper.ToRadians(absoluteRotation));
@@ -2344,7 +2392,18 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         requiredWidth = requiredWidth == 0 ? spacedMax : requiredWidth - unspacedMax + spacedMax;
     }
 
+    /// <summary>
+    /// Measures the text again and tells the owning element, since anything that changes the measured size is an
+    /// input to its layout. Every setter that affects measurement calls this, except <see cref="Width"/> and
+    /// <see cref="Height"/>: layout writes those, so they measure without telling.
+    /// </summary>
     public void UpdatePreRenderDimensions()
+    {
+        MeasurePreRenderDimensions();
+        _layoutInputChanged?.Invoke();
+    }
+
+    private void MeasurePreRenderDimensions()
     {
 
         if (this.mBitmapFont != null)
@@ -2680,10 +2739,11 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // then, since the source may have measured from that render target.
         newInstance.mTextureToRender = null;
         newInstance.mNeedsBitmapFontRefresh = true;
-        newInstance.UpdatePreRenderDimensions();
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
         newInstance.OnGlyphGrowthCheck = null;
+        newInstance._layoutInputChanged = null;
+        newInstance.UpdatePreRenderDimensions();
 
         return newInstance;
     }

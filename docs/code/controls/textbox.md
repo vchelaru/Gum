@@ -81,6 +81,32 @@ panel.AddChild(textBox);
 
 <figure><img src="../../.gitbook/assets/13_09 58 12.gif" alt=""><figcaption><p>TextBox only allowing numbers</p></figcaption></figure>
 
+### Refusing Characters the Font Can't Show
+
+`TextRuntime.CanShowCharacters` returns whether the Text's font can draw every character in a string. A font created at runtime (such as with KernSmith) can draw any character its font file has, even one it has not drawn yet. A pre-generated `.fnt` font can draw only the characters it was generated with.
+
+The following code refuses typed or pasted text that the TextBox's font can't show:
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+var textInstance = (TextRuntime)textBox.Visual.GetGraphicalUiElementByName("TextInstance");
+textBox.PreviewTextInput += (sender, args) =>
+{
+    if (!textInstance.CanShowCharacters(args.Text))
+    {
+        args.Handled = true;
+    }
+};
+panel.AddChild(textBox);
+```
+
+To check a single character, pass its code point to `CanShowCharacter`.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## IsReadOnly
 
 If `IsReadOnly` is set to true, then the user cannot modify a `TextBox`'s `Text`. Setting `IsReadOnly` to true results in the following TextBox behavior:
@@ -368,6 +394,53 @@ if (InteractiveGue.CurrentInputReceiver == null &&
 ```
 
 A `ScrollViewer` that contains a focused `TextBox` does not take focus on Escape. The `TextBox` raises `EditCancelled` instead.
+
+## Clicking Off and Suggestion Lists
+
+A focused `TextBox` loses focus when the user pushes anywhere outside of it. A push on one of its own children keeps focus, so a suggestion list added as a child of the `TextBox` can be clicked while the user types. `RaiseChildrenEventsOutsideOfBounds` lets the list sit below the `TextBox`, outside its bounds.
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+textBox.AddToRoot();
+textBox.Visual.RaiseChildrenEventsOutsideOfBounds = true;
+
+var suggestions = new ListBox();
+suggestions.Y = 40;
+suggestions.Items.Add("apple");
+suggestions.Items.Add("apricot");
+textBox.Visual.AddChild(suggestions);
+
+suggestions.SelectionChangedByUi += (_, _) =>
+{
+    textBox.Text = suggestions.SelectedObject as string;
+};
+```
+
+{% hint style="info" %}
+Keeping focus on a push on a child is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A suggestion list placed elsewhere, such as in a popup, is not a child of the `TextBox`. Setting `LosesFocusWhenClickedOff` to `false` keeps the `TextBox` focused on any push, and the game removes focus itself when the user is done:
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+textBox.AddToRoot();
+textBox.LosesFocusWhenClickedOff = false;
+
+var suggestions = new ListBox();
+suggestions.Y = 40;
+suggestions.Items.Add("apple");
+suggestions.Items.Add("apricot");
+suggestions.AddToRoot();
+
+suggestions.SelectionChangedByUi += (_, _) =>
+{
+    textBox.Text = suggestions.SelectedObject as string;
+    textBox.IsFocused = false;
+};
+```
 
 ## Binding to Numeric Properties
 

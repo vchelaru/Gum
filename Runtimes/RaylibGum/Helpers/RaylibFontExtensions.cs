@@ -15,11 +15,14 @@ public static class RaylibFontExtensions
     /// Whether <paramref name="font"/> has real glyph data for <paramref name="character"/>, as
     /// opposed to falling back to raylib's own default-glyph behavior for an unknown codepoint.
     /// </summary>
-    public static unsafe bool HasCharacter(this Raylib_cs.Font font, char character)
+    public static bool HasCharacter(this Raylib_cs.Font font, char character) => font.HasCharacter((int)character);
+
+    /// <inheritdoc cref="HasCharacter(Raylib_cs.Font, char)"/>
+    public static unsafe bool HasCharacter(this Raylib_cs.Font font, int codepoint)
     {
         for (int i = 0; i < font.GlyphCount; i++)
         {
-            if (font.Glyphs[i].Value == character)
+            if (font.Glyphs[i].Value == codepoint)
             {
                 return true;
             }

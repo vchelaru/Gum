@@ -693,6 +693,31 @@ public class ScrollViewer :
         }
     }
 
+    /// <summary>Inserts <paramref name="child"/> into <see cref="InnerPanel"/> at <paramref name="index"/>; throws like <see cref="System.Collections.Generic.List{T}.Insert"/> if the index is out of range.</summary>
+    public void InsertChild(int index, FrameworkElement child)
+    {
+        if (child.Visual == null)
+        {
+            throw new InvalidOperationException($"The child of type {child.GetType()} must have a Visual before being added to the parent");
+        }
+        InsertChild(index, child.Visual);
+    }
+
+    /// <summary>Inserts <paramref name="child"/> into <see cref="InnerPanel"/> at <paramref name="index"/>, moving it if it is already there; throws like <see cref="System.Collections.Generic.List{T}.Insert"/> if the index is out of range.</summary>
+    public void InsertChild(int index, GraphicalUiElement child)
+    {
+        var children = (InnerPanel ?? Visual).Children;
+        var existingIndex = children.IndexOf(child);
+        if (existingIndex >= 0)
+        {
+            children.Move(existingIndex, index);
+        }
+        else
+        {
+            children.Insert(index, child);
+        }
+    }
+
     public override void RemoveChild(FrameworkElement child)
     {
         if (InnerPanel != null)

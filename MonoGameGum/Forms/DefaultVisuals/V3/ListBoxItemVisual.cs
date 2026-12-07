@@ -194,23 +194,30 @@ public class ListBoxItemVisual : InteractiveGue
         Background.ApplyState(Styling.ActiveStyle.NineSlice.Bordered);
         this.AddChild(Background);
 
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "ListBox Item";
-        TextInstance.X = 0f;
-        TextInstance.XUnits = GeneralUnitType.PixelsFromMiddle;
-        TextInstance.Y = 0f;
-        TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
-        TextInstance.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
-        TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        TextInstance.Width = -8f;
-        TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.Height = 0f;
-        TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.HorizontalAlignment = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
-        TextInstance.VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        this.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "ListBox Item";
+            TextInstance.X = 0f;
+            TextInstance.XUnits = GeneralUnitType.PixelsFromMiddle;
+            TextInstance.Y = 0f;
+            TextInstance.YUnits = GeneralUnitType.PixelsFromMiddle;
+            TextInstance.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            TextInstance.Width = -8f;
+            TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.Height = 0f;
+            TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.HorizontalAlignment = global::RenderingLibrary.Graphics.HorizontalAlignment.Left;
+            TextInstance.VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            this.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         FocusedIndicator = new NineSliceRuntime();
         FocusedIndicator.Name = "FocusedIndicator";

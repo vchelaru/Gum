@@ -56,4 +56,18 @@ public class LabelVisualTests
         sut.FontSize.ShouldBe(expectedSize);
         sut.IsBold.ShouldBe(expectedBold);
     }
+
+    [Fact]
+    public void TextCategoryStates_ShouldHoldCopiesOfTheTextStyleVariables()
+    {
+        StateSave h1Style = Styling.ActiveStyle.Text.H1;
+        int styleFontSize = (int)h1Style.GetValue("FontSize")!;
+
+        LabelVisual sut = new();
+        StateSave h1 = sut.States.H1;
+
+        h1.Variables.Select(v => (v.Name, v.Value)).ShouldBe(h1Style.Variables.Select(v => (v.Name, v.Value)));
+        h1.SetValue("FontSize", styleFontSize + 10);
+        h1Style.GetValue("FontSize").ShouldBe(styleFontSize);
+    }
 }

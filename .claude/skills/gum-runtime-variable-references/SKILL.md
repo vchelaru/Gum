@@ -80,6 +80,8 @@ All three work in a game that calls `GumExpressionService.Initialize()`. The `Gr
 
 A row reading `Parent` (`@Parent.X`, `Parent.Width`) is a live-layout row (`VariableReferenceGraph.Create` sets `readsLiveLayout` through `ElementSaveExtensions.ReadsParent`), so the post-layout re-run that the `Parent` setter's own `UpdateLayout` triggers handles `AddChild`, `Parent =`, `Children.Add` and removal with no extra hook. Such rows skip the direct plain-row path (`PreparePlainRow`), because the parent is resolved on each evaluation. The graph also lists `Owner.Parent` and the saved parent's member (`AddParentReads`) as reads, so a set of either re-runs the row. The member read through `Owner.Parent` is kept apart in `ReferenceRow.ParentMembers`, never in `ReadNames`, which order rows and would make false loops. A change of that member on any instance re-runs the row, and `AddLiveParentInputs` seeds the live parent's value, so the row follows a live reparent. Tests: `ParentReferenceObjectTests`.
 
+A row reading `@Texture.Width` (a Sprite or NineSlice's loaded texture) reads it through `LiveReferenceNames.TryResolveTextureValue` with or without Gum.Expressions; the graph also lists the owner's `SourceFile` as a read, so `SetProperty("SourceFile", ...)` or `SourceFileName` re-runs the row. Tests: `TextureReferenceTests`.
+
 ## Where a row reads its inputs
 
 - A live instance wins: visual properties come from the visual, a Forms-only property (a behavior FormsProperty such as `Slider.Minimum`) from the live Forms control, which already holds the behavior default, what code set and its clamping. Saved data is read only when no live instance exists, such as a reference into another element.

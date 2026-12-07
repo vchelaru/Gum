@@ -95,27 +95,34 @@ public class DialogBoxVisual : InteractiveGue
         // Padded text area. Fixed-relative size so MaxLettersToShow truncation
         // and DialogBox pagination both behave predictably (DialogBox.ConvertToPages
         // skips pagination when the text component is RelativeToChildren on height).
-        TextInstance = new TextRuntime();
-        TextInstance.Name = "TextInstance";
-        TextInstance.X = 12;
-        TextInstance.Y = 12;
-        TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        TextInstance.XOrigin = HorizontalAlignment.Left;
-        TextInstance.YOrigin = VerticalAlignment.Top;
-        TextInstance.Width = -24;
-        TextInstance.Height = -32;
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.HorizontalAlignment = HorizontalAlignment.Left;
-        TextInstance.VerticalAlignment = VerticalAlignment.Top;
-        // TruncateLine (rather than the default SpillOver) is required for
-        // DialogBox.ConvertToPages to detect that this control limits its
-        // visible line count and split long text into multiple pages.
-        TextInstance.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
-        TextInstance.Text = string.Empty;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        this.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.Name = "TextInstance";
+            TextInstance.X = 12;
+            TextInstance.Y = 12;
+            TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            TextInstance.XOrigin = HorizontalAlignment.Left;
+            TextInstance.YOrigin = VerticalAlignment.Top;
+            TextInstance.Width = -24;
+            TextInstance.Height = -32;
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.HorizontalAlignment = HorizontalAlignment.Left;
+            TextInstance.VerticalAlignment = VerticalAlignment.Top;
+            // TruncateLine (rather than the default SpillOver) is required for
+            // DialogBox.ConvertToPages to detect that this control limits its
+            // visible line count and split long text into multiple pages.
+            TextInstance.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
+            TextInstance.Text = string.Empty;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            this.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         // Solid square placeholder. Game projects typically replace this with
         // an animated arrow sprite, but a small solid block renders reliably

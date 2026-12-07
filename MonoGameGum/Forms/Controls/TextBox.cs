@@ -102,8 +102,8 @@ public class TextBox : TextBoxBase
             ? new LocalizedTextProperty(_textSetInCode, textComponent, SetTextNoTranslate)
             : base.GetLocalizedTextProperty(propertyName);
 
-    // True only while a user-initiated edit (typing, paste, backspace, delete, cut, or
-    // native-keyboard entry) is being applied. OnTextChanged reads it to decide whether to
+    // True from a user-initiated edit (typing, paste, backspace, delete, cut, or native-keyboard
+    // entry) until its text change is raised. OnTextChanged reads it to decide whether to
     // raise TextChangedByUi, so programmatic Text/SetTextNoTranslate assignments stay UI-silent.
     private bool _isUiTextChange;
 
@@ -506,9 +506,13 @@ public class TextBox : TextBoxBase
         CaretIndex = System.Math.Min(CaretIndex, value?.Length ?? 0);
         ClearSelectionAfterTextChange(value?.Length ?? 0);
 
+        // The edit made only this change; one a TextChanged handler makes in code is not UI-driven.
+        bool isUiTextChange = _isUiTextChange;
+        _isUiTextChange = false;
+
         TextChanged?.Invoke(this, EventArgs.Empty);
 
-        if (_isUiTextChange)
+        if (isUiTextChange)
         {
             TextChangedByUi?.Invoke(this, EventArgs.Empty);
         }

@@ -31,11 +31,6 @@ public class StateSaveCategory
 
     public bool ShouldSerializeColorName() => !string.IsNullOrEmpty(ColorName);
 
-    public StateSaveCategory()
-    {
-        States = new List<StateSave>();
-    }
-
     public override string ToString()
     {
         return Name;

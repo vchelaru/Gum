@@ -120,6 +120,12 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
     private void HandleVariableSet(ElementSave? element, InstanceSave? instance, string strippedName, object? oldValue,
         bool isFullCommit)
     {
+        // A new SourceFile reaches @Texture.Width only once the wireframe has loaded it.
+        if (strippedName == "SourceFile" && isFullCommit && element != null)
+        {
+            _variableReferenceLogic.ReapplyTextureDependentReferences(element);
+        }
+
         if (strippedName == "Parent" && isFullCommit && element != null)
         {
             _variableReferenceLogic.ReapplySiblingDependentReferences(element);

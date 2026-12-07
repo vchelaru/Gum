@@ -195,22 +195,29 @@ public class CheckBoxVisual : InteractiveGue
         InnerCheck.ApplyState(Styling.ActiveStyle.Icons.Check);
         CheckBoxBackground.Children?.Add(InnerCheck);
 
-        TextInstance = new TextRuntime();
-        TextInstance.X = 0;
-        TextInstance.Y = 0;
-        TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromLarge;
-        TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        TextInstance.XOrigin = HorizontalAlignment.Right;
-        TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        TextInstance.Width = -28;
-        TextInstance.Height = 0;
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "Label";
-        TextInstance.Color = ForegroundColor;
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
-        this.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.X = 0;
+            TextInstance.Y = 0;
+            TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromLarge;
+            TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            TextInstance.XOrigin = HorizontalAlignment.Right;
+            TextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            TextInstance.Width = -28;
+            TextInstance.Height = 0;
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "Label";
+            TextInstance.Color = ForegroundColor;
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Normal);
+            this.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         FocusedIndicator = new NineSliceRuntime();
         FocusedIndicator.Name = "FocusedIndicator";

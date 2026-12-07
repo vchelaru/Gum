@@ -108,6 +108,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         public ParentUpdateType ParentUpdateType;
         public int ChildrenUpdateDepth;
         public XOrY? XOrY;
+        public long LastDeferredInvalidationSession;
     }
 
     public enum ParentUpdateType
@@ -164,7 +165,14 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     public bool IsFontDirty
     {
         get => isFontDirty;
-        internal set => isFontDirty = value;
+        internal set
+        {
+            isFontDirty = value;
+            if (value)
+            {
+                MarkLayoutInputChanged();
+            }
+        }
     }
 
     // Set true while UpdateLayout realizes a deferred font (see the isFontDirty flush in
@@ -198,6 +206,23 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
 
     // Elements checked for a deferred font load. Tests read it to prove a recursive resume checks each element once (#7732).
     internal static int FontCheckCount;
+
+    // Work counters for tests and the layout benchmarks. Each counts a unit of work that UpdateLayoutCallCount
+    // does not see.
+    // Children placed again instead of laid out, because their earlier layout in the session changed nothing.
+    internal static int PlaceOnlyVisitCount;
+    // Children placed instead of laid out because nothing in them changed since their last layout.
+    internal static int SubtreeReuseCount;
+    // Siblings visited while a stack finds a row or column's size again after a child came in under it.
+    internal static int RowColumnSiblingScanCount;
+    // Siblings visited while a Ratio size works out the space and the ratios its siblings take.
+    internal static int RatioSiblingVisitCount;
+    // Elements RunWithAllLayoutSuspended recorded as having deferred work.
+    internal static int DeferredLayoutRecordedCount;
+    // Times RunWithAllLayoutSuspended ran the work it deferred.
+    internal static int DeferredLayoutFlushCount;
+    // Times a resume reached the point where LayoutResumed is raised, subscribed or not.
+    internal static int LayoutResumedRaiseCount;
 
     // This used to be true until Jan 26, 2024, but it's
     // confusing for new users. Let's keep this off and document
@@ -562,7 +587,17 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         }
 
         InvalidateSubtreeCaches();
+        // Only a link to this element is cut: a clone starts with its source's renderable here, still linked to the source.
+        if (mContainedObjectAsIpso is ILayoutInputRenderable previousLayoutInput && previousLayoutInput != containedObject
+            && previousLayoutInput.LayoutInputChanged?.Target == this)
+        {
+            previousLayoutInput.LayoutInputChanged = null;
+        }
         mContainedObjectAsIpso = containedObject as IRenderableIpso;
+        if (containedObject is ILayoutInputRenderable layoutInput)
+        {
+            layoutInput.LayoutInputChanged = _markLayoutInputChangedAction ??= MarkLayoutInputChanged;
+        }
 
         if (containedObject is IAnimationChainRenderable chainRenderable)
         {
@@ -675,6 +710,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone.isListedAsGloballyDeferred = false;
         newClone._subtreeEventsState = 0;
         newClone._invalidateSubtreeCachesAction = null;
+        newClone._markLayoutInputChangedAction = null;
 #if !FRB
         newClone._animationController = null;
 #endif
@@ -696,6 +732,14 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone._firstAppendedIndex = -1;
         newClone._lastLaidOutSession = 0;
         newClone._lastLayoutChangedNothing = false;
+        newClone._settledSession = -1;
+        newClone._subtreeLayoutClean = false;
+        newClone._cleanEpoch = 0;
+        newClone._settledParentRotation = 0;
+        newClone._settledParentFlipHorizontal = false;
+        newClone._rowColumnPassSession = -1;
+        newClone._rowColumnPassChild = null;
+        newClone._ratioSiblingTotals = null;
         newClone._pendingCustomVariables = _pendingCustomVariables == null
             ? null
             : new Dictionary<string, object?>(_pendingCustomVariables);

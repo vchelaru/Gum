@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using Microsoft.Xna.Framework.Graphics;
 using Moq;
+using RenderingLibrary;
 using RenderingLibrary.Graphics;
+using RenderingLibrary.Math.Geometry;
 using Shouldly;
 using Xunit;
 
@@ -163,6 +166,184 @@ public class TextWrapCharacterizationTests : IDisposable
         }
     }
 
+    [Theory]
+    [MemberData(nameof(CaseNames))]
+    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth(string name)
+    {
+        Case unwrapped = Cases.Single(c => c.Name == name) with { Width = null };
+        float measured = Build(unwrapped).WrappedTextWidth;
+        List<float?> restoredWidths = new() { measured - 1, measured, measured + 1 };
+        if (Cases.Single(c => c.Name == name).Width is float caseWidth)
+        {
+            restoredWidths.Add(caseWidth);
+        }
+
+        foreach (float? restoredWidth in restoredWidths)
+        {
+            Text restored = Build(unwrapped);
+            Text set = Build(unwrapped);
+
+            RestoreWidth(restored, restoredWidth);
+            set.Width = restoredWidth;
+
+            Describe(restored).ShouldBe(Describe(set), $"width {restoredWidth}");
+            restored.Width.ShouldBe(set.Width);
+        }
+    }
+
+    [Fact]
+    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_ForAHyphenatedWord()
+    {
+        BitmapFont font = CreateFont();
+        float measured = new Text { BitmapFont = font, Width = null, RawText = "aaa-bbb" }.WrappedTextWidth;
+        float upToTheHyphen = new Text { BitmapFont = font, Width = null, RawText = "aaa-" }.WrappedTextWidth;
+
+        foreach (float restoredWidth in new[] { measured + 1, measured, measured - 1, upToTheHyphen })
+        {
+            Text restored = new() { BitmapFont = font, Width = null, RawText = "aaa-bbb" };
+            Text set = new() { BitmapFont = font, Width = null, RawText = "aaa-bbb" };
+
+            RestoreWidth(restored, restoredWidth);
+            set.Width = restoredWidth;
+
+            Describe(restored).ShouldBe(Describe(set), $"width {restoredWidth}");
+        }
+    }
+
+    [Fact]
+    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_WhenASpaceBeforeANewlineIsTrimmed()
+    {
+        // The space draws nothing, so the first line measures 24 trimmed but 29 at full advance.
+        BitmapFont font = CreateFont(spacePixelWidth: 0, spaceAdvance: 5);
+        Text restored = new() { BitmapFont = font, Width = null, RawText = "aaaa \nbb" };
+        Text set = new() { BitmapFont = font, Width = null, RawText = "aaaa \nbb" };
+        float measured = restored.WrappedTextWidth;
+
+        RestoreWidth(restored, measured);
+        set.Width = measured;
+
+        Describe(restored).ShouldBe(Describe(set));
+    }
+
+    [Fact]
+    public void TryRestoreWidthWithoutWrapping_MatchesSettingWidth_WhenOnlyTheDefaultFontMeasures()
+    {
+        BitmapFont? originalDefault = Text.DefaultBitmapFont;
+        Text.DefaultBitmapFont = CreateFont();
+        try
+        {
+            Text restored = new() { BitmapFont = null, Width = null, RawText = "the quick brown fox" };
+            Text set = new() { BitmapFont = null, Width = null, RawText = "the quick brown fox" };
+
+            RestoreWidth(restored, 60);
+            set.Width = 60;
+
+            restored.WrappedText.ShouldBe(set.WrappedText);
+        }
+        finally
+        {
+            Text.DefaultBitmapFont = originalDefault;
+        }
+    }
+
+    [Theory]
+    [InlineData("fits", true)]
+    [InlineData("same-width", false)]
+    [InlineData("null-width", false)]
+    [InlineData("narrower", false)]
+    [InlineData("newline", false)]
+    [InlineData("several-lines", false)]
+    [InlineData("one-truncated-line", false)]
+    [InlineData("no-lines", false)]
+    [InlineData("inline-variable", false)]
+    [InlineData("truncate-line", false)]
+    [InlineData("truncate-line-height-from-lines", true)]
+    public void TryRestoreWidthWithoutWrapping_SkipsTheWrapOnlyWhenTheLinesCannotChange(string setup, bool expectedSkip)
+    {
+        Text text = new() { BitmapFont = CreateFont() };
+        text.Width = setup switch
+        {
+            "several-lines" => 60,
+            "one-truncated-line" => 40,
+            "same-width" or "null-width" => 1000,
+            _ => null
+        };
+        text.MaxNumberOfLines = setup switch
+        {
+            "one-truncated-line" => 1,
+            "no-lines" => 0,
+            _ => null
+        };
+        text.RawText = setup == "newline" ? "short\ntext" : "short text and more";
+        float? restoredWidth = setup switch
+        {
+            "null-width" => null,
+            "narrower" => text.WrappedTextWidth - 1,
+            "same-width" => text.Width,
+            _ => text.WrappedTextWidth + 10
+        };
+        if (setup == "inline-variable")
+        {
+            text.InlineVariables.Add(new InlineVariable { VariableName = "Color", Value = "Red", StartIndex = 0, CharacterCount = 5 });
+        }
+        if (setup.StartsWith("truncate-line"))
+        {
+            text.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
+            text.IsHeightDependentOnLines = setup == "truncate-line-height-from-lines";
+        }
+
+        bool skipped = ((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(restoredWidth);
+
+        skipped.ShouldBe(expectedSkip);
+    }
+
+    [Theory]
+    [InlineData("AAAA \n", 1, false)]
+    [InlineData("AAAA \r", null, false)]
+    [InlineData("AAAA \u2028", null, false)]
+    [InlineData("AAAA \r", 1, true)]
+    [InlineData("aaaa \r", 1, false)]
+    [InlineData("aaaa \u2028", 1, false)]
+    public void TryRestoreWidthWithoutWrapping_TrailingMandatoryBreak_MatchesWidthSetter(
+        string rawText, int? maxLines, bool ellipsis)
+    {
+        BitmapFont font = CreateFont(spacePixelWidth: 0, spaceAdvance: 5);
+        Text MakeText() => new() { BitmapFont = font, Width = null, MaxNumberOfLines = maxLines,
+            IsTruncatingWithEllipsisOnLastLine = ellipsis, RawText = rawText };
+        Text restored = MakeText();
+        Text set = MakeText();
+        float measured = restored.WrappedTextWidth;
+
+        bool skipped = ((IRestorableWrapWidth)restored).TryRestoreWidthWithoutWrapping(measured);
+        skipped.ShouldBeFalse();
+        restored.Width = measured;
+        set.Width = measured;
+
+        Describe(restored).ShouldBe(Describe(set));
+    }
+
+    [Fact]
+    public void TryRestoreWidthWithoutWrapping_ResizesTheBoundaryRectangle()
+    {
+        Text text = new(new SystemManagers()) { BitmapFont = CreateFont(), RenderBoundary = true, Width = null, RawText = "short text" };
+        float restoredWidth = text.WrappedTextWidth + 10;
+
+        bool skipped = ((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(restoredWidth);
+
+        skipped.ShouldBeTrue();
+        LinePrimitive bounds = (LinePrimitive)typeof(Text).GetField("mBounds", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(text)!;
+        bounds.PointAt(1).X.ShouldBe(restoredWidth);
+    }
+
+    // What AssignTextAndUpdateLayout does to put back a RelativeToChildren text's laid-out width.
+    private static void RestoreWidth(Text text, float? width)
+    {
+        if (!((IRestorableWrapWidth)text).TryRestoreWidthWithoutWrapping(width))
+        {
+            text.Width = width;
+        }
+    }
+
     [Fact]
     public void RebuildLines_WhenWrappingThrows_ClearsThePreviousLinesScratch()
     {
@@ -304,7 +485,11 @@ public class TextWrapCharacterizationTests : IDisposable
         return $"{lines} #{text.WrappedText.Count} w={text.WrappedTextWidth} h={text.WrappedTextHeight}";
     }
 
-    public static BitmapFont CreateFont()
+    public static BitmapFont CreateFont() => CreateFont(spacePixelWidth: 4, spaceAdvance: 4);
+
+    /// <param name="spacePixelWidth">How wide the space glyph draws; a trimmed measurement ends a line there.</param>
+    /// <param name="spaceAdvance">How far the space glyph moves the next one.</param>
+    public static BitmapFont CreateFont(int spacePixelWidth, int spaceAdvance)
     {
         StringBuilder sb = new();
         sb.AppendLine("info face=\"Arial\" size=-18 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0");
@@ -314,8 +499,9 @@ public class TextWrapCharacterizationTests : IDisposable
         sb.AppendLine($"chars count={alphabet.Length + 2}");
         foreach (char c in alphabet)
         {
-            int advance = c == ' ' ? 4 : 6 + (c % 4);
-            sb.AppendLine($"char id={(int)c} x=0 y=0 width={advance} height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15");
+            int width = c == ' ' ? spacePixelWidth : 6 + (c % 4);
+            int advance = c == ' ' ? spaceAdvance : width;
+            sb.AppendLine($"char id={(int)c} x=0 y=0 width={width} height=13 xoffset=0 yoffset=4 xadvance={advance} page=0 chnl=15");
         }
         sb.AppendLine("char id=8203 x=0 y=0 width=0 height=13 xoffset=0 yoffset=4 xadvance=0 page=0 chnl=15");
         sb.AppendLine("char id=8209 x=0 y=0 width=7 height=13 xoffset=0 yoffset=4 xadvance=7 page=0 chnl=15");

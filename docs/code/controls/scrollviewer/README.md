@@ -34,6 +34,21 @@ for (int i = 0; i < 30; i++)
 
 <figure><img src="../../../.gitbook/assets/13_09 43 23.gif" alt=""><figcaption><p>Children in a ScrollViewer</p></figcaption></figure>
 
+### Inserting a Child at an Index
+
+`InsertChild` places a child at a position in the ScrollViewer's list of children instead of at the end. It accepts the same Forms controls and visuals as `AddChild`, and throws if the index is past the end of the list.
+
+```csharp
+// Initialize
+var header = new Button();
+header.Text = "Inserted first";
+scrollViewer.InsertChild(0, header);
+```
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Scrolling a ScrollViewer
 
 ScrollViewers can be scrolled by the user using by performing any of the following actions:
