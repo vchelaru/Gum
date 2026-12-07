@@ -385,7 +385,7 @@ suggestions.Items.Add("apple");
 suggestions.Items.Add("apricot");
 textBox.Visual.AddChild(suggestions);
 
-suggestions.SelectionChanged += (_, _) =>
+suggestions.SelectionChangedByUi += (_, _) =>
 {
     textBox.Text = suggestions.SelectedObject as string;
 };
@@ -409,7 +409,7 @@ suggestions.Items.Add("apple");
 suggestions.Items.Add("apricot");
 suggestions.AddToRoot();
 
-suggestions.SelectionChanged += (_, _) =>
+suggestions.SelectionChangedByUi += (_, _) =>
 {
     textBox.Text = suggestions.SelectedObject as string;
     textBox.IsFocused = false;
