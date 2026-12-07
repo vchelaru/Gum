@@ -52,6 +52,7 @@ public class TextBox : TextBoxBase
         get => coreTextObject?.RawText;
         set
         {
+            ClearPendingTypedCharacter();
             bool isChange = value != Text;
             if (isChange)
             {
@@ -81,6 +82,7 @@ public class TextBox : TextBoxBase
     /// </remarks>
     public void SetTextNoTranslate(string? value)
     {
+        ClearPendingTypedCharacter();
         bool isChange = value != Text;
         if (isChange)
         {
@@ -250,7 +252,7 @@ public class TextBox : TextBoxBase
         // not sure why we require this to be focused. It blocks things like the
         // OnScreenKeyboard from adding characters
         //if(IsFocused)
-        if(!IsReadOnly)
+        if(!IsReadOnly && TryCombineTypedCharacter(character, out string typedText))
         {
             if (selectionLength != 0 && CharacterAddsText(character))
             {
@@ -286,7 +288,7 @@ public class TextBox : TextBoxBase
             }
             else
             {
-                newlyAddedText = "" + character;
+                newlyAddedText = typedText;
                 textAfterAdd = textAfterAdd.Insert(caretIndex, newlyAddedText);
                 // could be limited by MaxLength:
             }
@@ -304,7 +306,7 @@ public class TextBox : TextBoxBase
                 {
                     // set caretIndex before assigning Text so that the events are
                     // raised with the new caretIndex value
-                    caretIndex = System.Math.Min(caretIndex + 1, textAfterAdd.Length);
+                    caretIndex = System.Math.Min(caretIndex + newlyAddedText.Length, textAfterAdd.Length);
                     // Use SetTextFromUi because this is user-typed input
                     SetTextFromUi(textAfterAdd);
                 }

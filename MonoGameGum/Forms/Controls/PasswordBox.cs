@@ -60,6 +60,7 @@ public class PasswordBox : TextBoxBase
         }
         set
         {
+            ClearPendingTypedCharacter();
             // The same value is not a change, so it keeps the selection like TextBox.Text does.
             keepSelectionOnTextChange = value == Password;
             SecurePassword.Clear();
@@ -179,7 +180,7 @@ public class PasswordBox : TextBoxBase
     public override void HandleCharEntered(char character)
     {
         //if (HasFocus) // See TextBox on why we don't check IsFocused
-        if (!IsReadOnly)
+        if (!IsReadOnly && TryCombineTypedCharacter(character, out string typedText))
         {
             if (selectionLength != 0 && CharacterAddsText(character))
             {
@@ -202,25 +203,24 @@ public class PasswordBox : TextBoxBase
                 var passwordBinding = PropertyRegistry.GetBindingExpression(nameof(Password));
                 passwordBinding?.UpdateSource();
             }
-            else if (caretIndex >= MaxLength && !CompletesSurrogatePair(character))
+            else if (caretIndex >= MaxLength)
             {
-                // The second half of an emoji is let through so TruncateTextToMaxLength drops the pair whole,
-                // as TextBox does, instead of leaving the first half stored alone.
+                // An emoji arrives whole (TryCombineTypedCharacter), so one that overflows MaxLength is dropped whole by TruncateTextToMaxLength.
                 // If they enter more than the allowed characters, SecrueString.InsertAt will thow an error, so prevent that
                 // throw new ArgumentOutOfRangeException(nameof(index), SR.ArgumentOutOfRange_IndexString);
             }
             else
             {
-                InsertCharacterAtIndex(character, caretIndex);
-                caretIndex++;
+                for (int i = 0; i < typedText.Length; i++)
+                {
+                    InsertCharacterAtIndex(typedText[i], caretIndex + i);
+                }
+                caretIndex += typedText.Length;
 
                 CallMethodsInResponseToPasswordChanged();
             }
         }
     }
-
-    private bool CompletesSurrogatePair(char character) =>
-        char.IsLowSurrogate(character) && caretIndex > 0 && caretIndex <= SecurePassword.Length && char.IsHighSurrogate(Password[caretIndex - 1]);
 
     private void CallMethodsInResponseToPasswordChanged()
     {

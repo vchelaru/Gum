@@ -70,6 +70,10 @@ public abstract class TextBoxBase :
             // focus-loss transition apart from a redundant false->false call.
             bool wasFocused = isFocused;
             base.IsFocused = value;
+            if (!value)
+            {
+                ClearPendingTypedCharacter();
+            }
             UpdateToIsFocused(wasFocused);
         }
     }
@@ -1290,6 +1294,41 @@ public abstract class TextBoxBase :
             return false;
         }
         return !((character == '\r' || character == '\n') && EnterEndsEdit);
+    }
+
+    // Typed input arrives one char at a time, so an emoji comes as its two surrogate halves (#8948).
+    private char? pendingHighSurrogate;
+
+    // A half held across focus loss or a text set from code would pair with an unrelated low half later.
+    private protected void ClearPendingTypedCharacter() => pendingHighSurrogate = null;
+
+    /// <summary>
+    /// Combines a typed char with the one before it so that a surrogate pair is entered once, as one character.
+    /// Returns false while a high surrogate waits for its low half, and for a half without its partner, which
+    /// is dropped: it is not a character, and stored alone it would make the text invalid UTF-16.
+    /// </summary>
+    private protected bool TryCombineTypedCharacter(char character, out string typedText)
+    {
+        char? highSurrogate = pendingHighSurrogate;
+        pendingHighSurrogate = null;
+        typedText = "";
+
+        if (char.IsHighSurrogate(character))
+        {
+            pendingHighSurrogate = character;
+            return false;
+        }
+        if (char.IsLowSurrogate(character))
+        {
+            if (highSurrogate == null)
+            {
+                return false;
+            }
+            typedText = new string(new[] { highSurrogate.Value, character });
+            return true;
+        }
+        typedText = character.ToString();
+        return true;
     }
 
     public void OnFocusUpdatePreview(RoutedEventArgs args)
