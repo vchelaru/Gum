@@ -794,24 +794,11 @@ public abstract class TextBoxBase :
         InteractiveGue.CurrentInputReceiver = this;
     }
 
-    private void TryLoseFocusFromPush()
-    {
-        var cursor = MainCursor;
-
-
-        var clickedOnThisOrChild =
-            cursor.VisualOver == this.Visual ||
-            (cursor.VisualOver != null && cursor.VisualOver.IsInParentChain(this.Visual));
-
-        if (clickedOnThisOrChild == false && IsFocused && cursor.WindowPushed != this.Visual)
-        {
-            this.IsFocused = false;
-        }
-    }
-
     private void HandlePushOff()
     {
-        if (MainCursor.VisualOver != Visual &&
+        // A push on a descendant (a suggestion list placed inside the TextBox, even outside its
+        // bounds with RaiseChildrenEventsOutsideOfBounds) keeps focus.
+        if (!GetIfIsOnThisOrChildVisual(MainCursor) &&
             timeFocused != InteractiveGue.CurrentGameTime &&
             LosesFocusWhenClickedOff)
         {
