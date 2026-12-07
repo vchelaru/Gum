@@ -2,7 +2,7 @@
 
 ### Introduction
 
-A Gum project usually points each Sprite at its own image file, such as `Icons/Sword.png`. A game that packs those images into one atlas for shipping can keep the project as it is and redirect each Sprite to the atlas when the project loads. Each Sprite then draws its file's region of the atlas.
+Each Sprite in a Gum project points at an image file, such as `Icons/Sword.png`. A game that packs those images into one atlas for shipping can keep the project as it is and redirect each Sprite to the atlas when the project loads. Each Sprite then draws its file's region of the atlas.
 
 This is an advanced sample. It replaces the object Gum creates for every Sprite and intercepts every `SourceFile` assignment, so read the limits below before using it.
 
@@ -73,7 +73,7 @@ public class AtlasSprite : Sprite, ITextureCoordinate, IAspectRatio
 
 ### Redirecting Source Files
 
-The following code runs after `GumUI.Initialize` and before any screen or component is created. It makes every Sprite from the project an `AtlasSprite`, and swaps each packed `SourceFile` for the atlas file. Files missing from the dictionary load as usual.
+The following code runs after `GumUI.Initialize` and before any screen or component is created. It makes every Sprite from the project an `AtlasSprite`, and swaps each packed `SourceFile` for the atlas file. Files missing from the dictionary load from their own file.
 
 ```csharp
 // Initialize
