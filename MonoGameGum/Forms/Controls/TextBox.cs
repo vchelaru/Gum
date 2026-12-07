@@ -52,6 +52,7 @@ public class TextBox : TextBoxBase
         get => coreTextObject?.RawText;
         set
         {
+            ClearPendingTypedCharacter();
             bool isChange = value != Text;
             if (isChange)
             {
@@ -81,6 +82,7 @@ public class TextBox : TextBoxBase
     /// </remarks>
     public void SetTextNoTranslate(string? value)
     {
+        ClearPendingTypedCharacter();
         bool isChange = value != Text;
         if (isChange)
         {

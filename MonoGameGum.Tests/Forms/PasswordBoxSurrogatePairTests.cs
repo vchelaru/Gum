@@ -263,6 +263,33 @@ public class PasswordBoxSurrogatePairTests : BaseTestClass
         passwordBox.Password.ShouldBe(expectedPassword);
     }
 
+    [Fact]
+    public void TypedHighSurrogate_ThenFocusLost_ShouldNotPairWithALaterLowSurrogate()
+    {
+        PasswordBox passwordBox = CreatePasswordBox("ab");
+        passwordBox.CaretIndex = 1;
+
+        passwordBox.HandleCharEntered(Emoji[0]);
+        passwordBox.IsFocused = false;
+        passwordBox.IsFocused = true;
+        passwordBox.HandleCharEntered(Emoji[1]);
+
+        passwordBox.Password.ShouldBe("ab");
+    }
+
+    [Fact]
+    public void TypedHighSurrogate_ThenPasswordSetInCode_ShouldNotPairWithALaterLowSurrogate()
+    {
+        PasswordBox passwordBox = CreatePasswordBox("ab");
+        passwordBox.CaretIndex = 1;
+
+        passwordBox.HandleCharEntered(Emoji[0]);
+        passwordBox.Password = "";
+        passwordBox.HandleCharEntered(Emoji[1]);
+
+        passwordBox.Password.ShouldBe("");
+    }
+
     static IInputReceiverKeyboard CreateKeyboard(string stringTyped)
     {
         Mock<IInputReceiverKeyboardMonoGame> keyboard = new();

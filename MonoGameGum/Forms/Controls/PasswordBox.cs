@@ -60,6 +60,7 @@ public class PasswordBox : TextBoxBase
         }
         set
         {
+            ClearPendingTypedCharacter();
             // The same value is not a change, so it keeps the selection like TextBox.Text does.
             keepSelectionOnTextChange = value == Password;
             SecurePassword.Clear();

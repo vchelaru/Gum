@@ -656,6 +656,47 @@ public class TextBoxSurrogatePairTests : BaseTestClass
         string.Join("|", previewTexts).ShouldBe(expectedPreviews);
     }
 
+    [Fact]
+    public void TypedEmoji_HandledByPreviewTextInput_ShouldInsertNeitherHalf()
+    {
+        TextBox textBox = CreateTextBox("ab");
+        textBox.CaretIndex = 1;
+        textBox.PreviewTextInput += (_, args) => args.Handled = true;
+
+        textBox.HandleCharEntered(Emoji[0]);
+        textBox.HandleCharEntered(Emoji[1]);
+
+        textBox.Text.ShouldBe("ab");
+        textBox.CaretIndex.ShouldBe(1);
+    }
+
+    [Fact]
+    public void TypedHighSurrogate_ThenFocusLost_ShouldNotPairWithALaterLowSurrogate()
+    {
+        TextBox textBox = CreateTextBox("ab");
+        textBox.CaretIndex = 1;
+
+        textBox.HandleCharEntered(Emoji[0]);
+        textBox.IsFocused = false;
+        textBox.IsFocused = true;
+        textBox.HandleCharEntered(Emoji[1]);
+
+        textBox.Text.ShouldBe("ab");
+    }
+
+    [Fact]
+    public void TypedHighSurrogate_ThenTextSetInCode_ShouldNotPairWithALaterLowSurrogate()
+    {
+        TextBox textBox = CreateTextBox("ab");
+        textBox.CaretIndex = 1;
+
+        textBox.HandleCharEntered(Emoji[0]);
+        textBox.Text = "";
+        textBox.HandleCharEntered(Emoji[1]);
+
+        textBox.Text.ShouldBe("");
+    }
+
     static IInputReceiverKeyboard CreateKeyboard(string stringTyped)
     {
         Mock<IInputReceiverKeyboardMonoGame> keyboard = new();
