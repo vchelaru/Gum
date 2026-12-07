@@ -18,8 +18,8 @@ namespace MonoGameGum.TestsCommon;
 public static class RetainedMemoryMeasurer
 {
     /// <summary>
-    /// Builds <paramref name="create"/>'s instances once per count in <paramref name="counts"/>, each batch rooted
-    /// together, and returns the estimated bytes per instance for each count.
+    /// Builds <paramref name="create"/>'s instances three times per count in <paramref name="counts"/>, each batch
+    /// rooted together, and returns the median estimated bytes per instance for each count.
     /// </summary>
     public static RetainedMemoryResult Measure(Func<object> create, params int[] counts)
     {
@@ -36,28 +36,58 @@ public static class RetainedMemoryMeasurer
         GC.KeepAlive(create());
 
         List<RetainedMemorySample> samples = new();
+        List<RetainedMemoryRun> runs = new();
         foreach (int count in counts)
         {
-            samples.Add(MeasureBatch(create, count));
+            // The heap reading is process-wide, so memory another part of the process frees during one batch
+            // skews that batch alone. The median of three batches drops one such outlier.
+            List<RetainedMemoryRun> batchRuns = new();
+            for (int attempt = 0; attempt < BatchesPerCount; attempt++)
+            {
+                batchRuns.Add(MeasureBatch(create, count));
+            }
+            runs.AddRange(batchRuns);
+            RetainedMemoryRun median = batchRuns.OrderBy(run => run.BytesPerInstance).ElementAt(BatchesPerCount / 2);
+            samples.Add(new RetainedMemorySample(count, median.BytesPerInstance));
         }
 
-        return new RetainedMemoryResult(samples);
+        return new RetainedMemoryResult(samples, runs);
     }
+
+    private const int BatchesPerCount = 3;
+    private const int MaxBaselineReadings = 10;
 
     // Its own frame, so a Debug build's extended local lifetimes cannot keep the previous batch alive into the next
     // batch's first reading.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static RetainedMemorySample MeasureBatch(Func<object> create, int count)
+    private static RetainedMemoryRun MeasureBatch(Func<object> create, int count)
     {
         object[] holder = new object[count];
-        long before = ReadLiveHeapBytes();
+        long before = ReadStableLiveHeapBytes();
         for (int i = 0; i < count; i++)
         {
             holder[i] = create();
         }
         long after = ReadLiveHeapBytes();
         GC.KeepAlive(holder);
-        return new RetainedMemorySample(count, (double)(after - before) / count);
+        return new RetainedMemoryRun(count, before, after);
+    }
+
+    // Memory left by earlier work (finalizer chains, other threads) can still be released after one full
+    // collection, so the baseline is read until two readings agree.
+    private static long ReadStableLiveHeapBytes()
+    {
+        long previous = ReadLiveHeapBytes();
+        for (int i = 1; i < MaxBaselineReadings; i++)
+        {
+            long current = ReadLiveHeapBytes();
+            if (current == previous)
+            {
+                break;
+            }
+            previous = current;
+        }
+        return previous;
     }
 
     // GC.GetTotalMemory drifts by hundreds of bytes per instance once the heap spans several regions; the heap
@@ -77,17 +107,31 @@ public static class RetainedMemoryMeasurer
 /// <param name="BytesPerInstance">Heap growth across the batch, divided by <paramref name="Count"/>.</param>
 public readonly record struct RetainedMemorySample(int Count, double BytesPerInstance);
 
+/// <summary>The raw heap readings of one measured batch.</summary>
+/// <param name="Count">Instances in the batch.</param>
+/// <param name="BaselineBytes">Live heap bytes before the batch was built.</param>
+/// <param name="AfterBytes">Live heap bytes with the batch rooted.</param>
+public readonly record struct RetainedMemoryRun(int Count, long BaselineBytes, long AfterBytes)
+{
+    /// <summary>Heap growth across the batch, divided by <see cref="Count"/>.</summary>
+    public double BytesPerInstance => (double)(AfterBytes - BaselineBytes) / Count;
+}
+
 /// <summary>The outcome of a <see cref="RetainedMemoryMeasurer.Measure"/> call, one sample per batch size.</summary>
 public sealed class RetainedMemoryResult
 {
     /// <summary>Initializes a new <see cref="RetainedMemoryResult"/>.</summary>
-    public RetainedMemoryResult(IReadOnlyList<RetainedMemorySample> samples)
+    public RetainedMemoryResult(IReadOnlyList<RetainedMemorySample> samples, IReadOnlyList<RetainedMemoryRun> runs)
     {
         Samples = samples;
+        Runs = runs;
     }
 
-    /// <summary>One sample per batch size, in the order measured.</summary>
+    /// <summary>One sample per batch size (the median of its batches), in the order measured.</summary>
     public IReadOnlyList<RetainedMemorySample> Samples { get; }
+
+    /// <summary>Every measured batch with its raw heap readings, in the order measured.</summary>
+    public IReadOnlyList<RetainedMemoryRun> Runs { get; }
 
     /// <summary>The largest batch's figure, which spreads anything shared most thinly.</summary>
     public double BytesPerInstance => Samples.OrderBy(sample => sample.Count).Last().BytesPerInstance;
@@ -98,5 +142,8 @@ public sealed class RetainedMemoryResult
     /// <inheritdoc/>
     public override string ToString() =>
         "approx. rooted-batch bytes/instance: " +
-        string.Join(", ", Samples.Select(sample => $"N={sample.Count}: {sample.BytesPerInstance:0.0} B"));
+        string.Join(", ", Samples.Select(sample => $"N={sample.Count}: {sample.BytesPerInstance:0.0} B")) +
+        "; runs (N: baseline -> after = per instance): " +
+        string.Join(", ", Runs.Select(run =>
+            $"{run.Count}: {run.BaselineBytes} -> {run.AfterBytes} = {run.BytesPerInstance:0.0} B"));
 }
