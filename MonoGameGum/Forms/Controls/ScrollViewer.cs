@@ -693,6 +693,13 @@ public class ScrollViewer :
         }
     }
 
+    /// <summary>Inserts <paramref name="child"/> into <see cref="InnerPanel"/> at <paramref name="index"/>; throws like <see cref="System.Collections.Generic.List{T}.Insert"/> if the index is out of range.</summary>
+    public void InsertChild(int index, FrameworkElement child) => InsertChild(index, child.Visual);
+
+    /// <summary>Inserts <paramref name="child"/> into <see cref="InnerPanel"/> at <paramref name="index"/>; throws like <see cref="System.Collections.Generic.List{T}.Insert"/> if the index is out of range.</summary>
+    public void InsertChild(int index, GraphicalUiElement child) =>
+        (InnerPanel ?? Visual).Children.Insert(index, child);
+
     public override void RemoveChild(FrameworkElement child)
     {
         if (InnerPanel != null)
