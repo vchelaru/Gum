@@ -50,37 +50,33 @@ partial class BallGum : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             _ballColorCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case BallColorCategory.Pink:
-                        this.Circle.FillBlue = 200;
-                        this.Circle.FillGreen = 182;
-                        this.Circle.FillRed = 247;
-                        break;
-                    case BallColorCategory.Cranberry:
-                        this.Circle.FillBlue = 74;
-                        this.Circle.FillGreen = 38;
-                        this.Circle.FillRed = 184;
-                        break;
-                    case BallColorCategory.SkyBlue:
-                        this.Circle.FillBlue = 248;
-                        this.Circle.FillGreen = 192;
-                        this.Circle.FillRed = 91;
-                        break;
-                    case BallColorCategory.Orange:
-                        this.Circle.FillBlue = 61;
-                        this.Circle.FillGreen = 154;
-                        this.Circle.FillRed = 255;
-                        break;
-                    case BallColorCategory.Butter:
-                        this.Circle.FillBlue = 122;
-                        this.Circle.FillGreen = 226;
-                        this.Circle.FillRed = 255;
-                        break;
-                }
+                case BallColorCategory.Pink:
+                    this.Circle.FillBlue = 200;
+                    this.Circle.FillGreen = 182;
+                    this.Circle.FillRed = 247;
+                    break;
+                case BallColorCategory.Cranberry:
+                    this.Circle.FillBlue = 74;
+                    this.Circle.FillGreen = 38;
+                    this.Circle.FillRed = 184;
+                    break;
+                case BallColorCategory.SkyBlue:
+                    this.Circle.FillBlue = 248;
+                    this.Circle.FillGreen = 192;
+                    this.Circle.FillRed = 91;
+                    break;
+                case BallColorCategory.Orange:
+                    this.Circle.FillBlue = 61;
+                    this.Circle.FillGreen = 154;
+                    this.Circle.FillRed = 255;
+                    break;
+                case BallColorCategory.Butter:
+                    this.Circle.FillBlue = 122;
+                    this.Circle.FillGreen = 226;
+                    this.Circle.FillRed = 255;
+                    break;
             }
         }
     }

@@ -53,47 +53,43 @@ partial class ButtonStandard : global::Gum.Forms.Controls.Button
         set
         {
             _buttonCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case ButtonCategory.Enabled:
-                        this.Background.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case ButtonCategory.Disabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case ButtonCategory.Highlighted:
-                        this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case ButtonCategory.Pushed:
-                        this.Background.SetProperty("ColorCategoryState", "PrimaryDark");
-                        this.FocusedIndicator.Visible = false;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case ButtonCategory.HighlightedFocused:
-                        this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case ButtonCategory.Focused:
-                        this.Background.SetProperty("ColorCategoryState", "Primary");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "White");
-                        break;
-                    case ButtonCategory.DisabledFocused:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = true;
-                        this.TextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                }
+                case ButtonCategory.Enabled:
+                    this.Background.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case ButtonCategory.Disabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case ButtonCategory.Highlighted:
+                    this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case ButtonCategory.Pushed:
+                    this.Background.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.FocusedIndicator.Visible = false;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case ButtonCategory.HighlightedFocused:
+                    this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case ButtonCategory.Focused:
+                    this.Background.SetProperty("ColorCategoryState", "Primary");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    break;
+                case ButtonCategory.DisabledFocused:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = true;
+                    this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
             }
         }
     }

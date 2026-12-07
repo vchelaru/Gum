@@ -50,32 +50,28 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
         set
         {
             _passwordBoxCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case PasswordBoxCategory.Enabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case PasswordBoxCategory.Disabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = false;
-                        this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                    case PasswordBoxCategory.Highlighted:
-                        this.Background.SetProperty("ColorCategoryState", "Gray");
-                        this.FocusedIndicator.Visible = false;
-                        this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "DarkGray");
-                        break;
-                    case PasswordBoxCategory.Selected:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.FocusedIndicator.Visible = true;
-                        this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
-                        break;
-                }
+                case PasswordBoxCategory.Enabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case PasswordBoxCategory.Disabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = false;
+                    this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
+                case PasswordBoxCategory.Highlighted:
+                    this.Background.SetProperty("ColorCategoryState", "Gray");
+                    this.FocusedIndicator.Visible = false;
+                    this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "DarkGray");
+                    break;
+                case PasswordBoxCategory.Selected:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.FocusedIndicator.Visible = true;
+                    this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
+                    break;
             }
         }
     }

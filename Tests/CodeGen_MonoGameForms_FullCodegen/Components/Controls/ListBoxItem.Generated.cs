@@ -50,32 +50,28 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
         set
         {
             _listBoxItemCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case ListBoxItemCategory.Enabled:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.Background.Visible = false;
-                        this.FocusedIndicator.Visible = false;
-                        break;
-                    case ListBoxItemCategory.Highlighted:
-                        this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
-                        this.Background.Visible = true;
-                        this.FocusedIndicator.Visible = false;
-                        break;
-                    case ListBoxItemCategory.Selected:
-                        this.Background.SetProperty("ColorCategoryState", "Accent");
-                        this.Background.Visible = true;
-                        this.FocusedIndicator.Visible = false;
-                        break;
-                    case ListBoxItemCategory.Focused:
-                        this.Background.SetProperty("ColorCategoryState", "DarkGray");
-                        this.Background.Visible = false;
-                        this.FocusedIndicator.Visible = true;
-                        break;
-                }
+                case ListBoxItemCategory.Enabled:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.Background.Visible = false;
+                    this.FocusedIndicator.Visible = false;
+                    break;
+                case ListBoxItemCategory.Highlighted:
+                    this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.Background.Visible = true;
+                    this.FocusedIndicator.Visible = false;
+                    break;
+                case ListBoxItemCategory.Selected:
+                    this.Background.SetProperty("ColorCategoryState", "Accent");
+                    this.Background.Visible = true;
+                    this.FocusedIndicator.Visible = false;
+                    break;
+                case ListBoxItemCategory.Focused:
+                    this.Background.SetProperty("ColorCategoryState", "DarkGray");
+                    this.Background.Visible = false;
+                    this.FocusedIndicator.Visible = true;
+                    break;
             }
         }
     }

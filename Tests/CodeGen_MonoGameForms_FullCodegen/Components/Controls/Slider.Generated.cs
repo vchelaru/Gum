@@ -54,40 +54,36 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         set
         {
             _sliderCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case SliderCategory.Enabled:
-                        this.FocusedIndicator.Visible = false;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
-                        break;
-                    case SliderCategory.Disabled:
-                        this.FocusedIndicator.Visible = false;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Disabled;
-                        break;
-                    case SliderCategory.DisabledFocused:
-                        this.FocusedIndicator.Visible = true;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Disabled;
-                        break;
-                    case SliderCategory.Focused:
-                        this.FocusedIndicator.Visible = true;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
-                        break;
-                    case SliderCategory.Highlighted:
-                        this.FocusedIndicator.Visible = false;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Highlighted;
-                        break;
-                    case SliderCategory.HighlightedFocused:
-                        this.FocusedIndicator.Visible = true;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Highlighted;
-                        break;
-                    case SliderCategory.Pushed:
-                        this.FocusedIndicator.Visible = false;
-                        this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
-                        break;
-                }
+                case SliderCategory.Enabled:
+                    this.FocusedIndicator.Visible = false;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
+                    break;
+                case SliderCategory.Disabled:
+                    this.FocusedIndicator.Visible = false;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Disabled;
+                    break;
+                case SliderCategory.DisabledFocused:
+                    this.FocusedIndicator.Visible = true;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Disabled;
+                    break;
+                case SliderCategory.Focused:
+                    this.FocusedIndicator.Visible = true;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
+                    break;
+                case SliderCategory.Highlighted:
+                    this.FocusedIndicator.Visible = false;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Highlighted;
+                    break;
+                case SliderCategory.HighlightedFocused:
+                    this.FocusedIndicator.Visible = true;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Highlighted;
+                    break;
+                case SliderCategory.Pushed:
+                    this.FocusedIndicator.Visible = false;
+                    this.ThumbInstance.ButtonCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard.ButtonCategory.Enabled;
+                    break;
             }
         }
     }

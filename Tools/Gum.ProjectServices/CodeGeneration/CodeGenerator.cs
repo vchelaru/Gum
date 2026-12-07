@@ -5525,32 +5525,14 @@ public class CodeGenerator
 
     /// <summary>
     /// Writes the body of a state property setter that applies the state's variables. A category
-    /// without states has nothing to switch on (an empty switch is CS1522), so only the dynamic
-    /// state lookup is written, and only when it applies.
+    /// without states has nothing to switch on (an empty switch is CS1522), so it writes nothing.
     /// </summary>
     private void AddStateApplication(CodeGenerationContext context, StringBuilder stringBuilder, StateSaveCategory category)
     {
-        bool hasStates = category.States.Count > 0;
-        if (!hasStates)
+        if (category.States.Count > 0)
         {
-            return;
+            CreateStateVariableAssignmentSwitch(stringBuilder, category, context);
         }
-
-        stringBuilder.AppendLine(context.Tabs + "var appliedDynamically = false;");
-
-        if (!hasStates)
-        {
-            return;
-        }
-
-        stringBuilder.AppendLine(context.Tabs + "if(!appliedDynamically)");
-        stringBuilder.AppendLine(context.Tabs + "{");
-        context.TabCount++;
-
-        CreateStateVariableAssignmentSwitch(stringBuilder, category, context);
-
-        context.TabCount--;
-        stringBuilder.AppendLine(context.Tabs + "}");
     }
 
     private void CreateStateVariableAssignmentSwitch(StringBuilder stringBuilder, StateSaveCategory category, CodeGenerationContext context)

@@ -49,22 +49,18 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         set
         {
             _joinedCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case JoinedCategory.NoInputDevice:
-                        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.None;
-                        this.RemoveDeviceButtonInstance.Visual.Visible = false;
-                        this.TextInstance.Visible = false;
-                        break;
-                    case JoinedCategory.HasInputDevice:
-                        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
-                        this.RemoveDeviceButtonInstance.Visual.Visible = true;
-                        this.TextInstance.Visible = true;
-                        break;
-                }
+                case JoinedCategory.NoInputDevice:
+                    this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.None;
+                    this.RemoveDeviceButtonInstance.Visual.Visible = false;
+                    this.TextInstance.Visible = false;
+                    break;
+                case JoinedCategory.HasInputDevice:
+                    this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
+                    this.RemoveDeviceButtonInstance.Visual.Visible = true;
+                    this.TextInstance.Visible = true;
+                    break;
             }
         }
     }

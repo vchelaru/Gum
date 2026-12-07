@@ -46,14 +46,10 @@ partial class _123Component : global::Gum.Forms.Controls.FrameworkElement
         set
         {
             __123CategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case _123Category._123State:
-                        break;
-                }
+                case _123Category._123State:
+                    break;
             }
         }
     }
