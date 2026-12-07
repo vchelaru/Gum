@@ -13,9 +13,9 @@ namespace Gum.Cli.Tests;
 
 /// <summary>
 /// Pins how often each generated Gum Forms class's CustomInitialize runs, and which Forms object ends up on the
-/// visual, for every way a codegen control is created (#8954). 877ede23a made the template skip its own Forms object
-/// when the caller is the Forms object (one Forms object per visual); 0fa496f2f registered the default component's
-/// template under its Forms base type, so <c>new Button()</c> gets the project's visual.
+/// visual, for every way a codegen control is created. CustomInitialize is an instance method on the generated Forms
+/// class, so it runs only when that class is the visual's Forms object. A base-type constructor such as
+/// <c>new Button()</c> uses the project's visual but never runs it, by design.
 /// </summary>
 [Collection(GeneratedFormsConstructionHarness.CollectionName)]
 public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHarness
@@ -27,7 +27,7 @@ public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHar
     private static readonly string[] RecordedClasses =
         { "ButtonStandard", "ButtonClose", "ButtonCloseDerived", "CheckBox", "ListBox", "ListBoxItem" };
 
-    // Every path except the base-type constructors (BaseTypeConstructor_*), which encode #8954.
+    // Every path except the base-type constructors (BaseTypeConstructor_*).
     [Theory]
     [InlineData(ObjectInstantiationType.FullyInCode)]
     [InlineData(ObjectInstantiationType.FindByName)]
@@ -82,13 +82,14 @@ public class GeneratedFormsCustomInitializeTests : GeneratedFormsConstructionHar
         Records(generated).Clear();
     }
 
-    // #8954: the base-type constructor gets the project's visual (0fa496f2f) but the Forms object is the base type,
-    // so no generated CustomInitialize runs. Same for every behavior's default component, not only Button.
-    // ENCODES THE BUG: the empty records below are what #8954 reports.
+    // By design (#8954): CustomInitialize is an instance method on the generated derived Forms class
+    // (ButtonStandard : Button). new Button() creates a plain Button that only uses the project's visual
+    // (is ButtonStandard is false), so there is nothing to run it on; running it would need a second Forms object on
+    // the visual, and a visual has one Forms object. Use new ButtonStandard() for custom code.
     [Theory]
     [InlineData(ObjectInstantiationType.FullyInCode)]
     [InlineData(ObjectInstantiationType.FindByName)]
-    public void BaseTypeConstructor_GetsProjectVisual_RunsNoGeneratedCustomInitialize(ObjectInstantiationType instantiationType)
+    public void BaseTypeConstructor_ShouldNotRunGeneratedCustomInitialize(ObjectInstantiationType instantiationType)
     {
         Assembly generated = Build(instantiationType);
 
