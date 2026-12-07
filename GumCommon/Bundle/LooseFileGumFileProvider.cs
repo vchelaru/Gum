@@ -44,7 +44,7 @@ public class LooseFileGumFileProvider : IGumFileProvider
         {
             throw new ArgumentNullException(nameof(relativePath));
         }
-        string fullPath = Path.Combine(_rootDirectory, relativePath);
+        string fullPath = ToFullPath(relativePath);
         if (FileManager.IsRefusedPath(fullPath, _rootDirectory))
         {
             return false;
@@ -66,7 +66,7 @@ public class LooseFileGumFileProvider : IGumFileProvider
         {
             throw new ArgumentNullException(nameof(relativePath));
         }
-        string fullPath = Path.Combine(_rootDirectory, relativePath);
+        string fullPath = ToFullPath(relativePath);
         if (FileManager.IsRefusedPath(fullPath, _rootDirectory))
         {
             throw new FileNotFoundException($"File '{relativePath}' is a network or device path and was not opened.", relativePath);
@@ -110,6 +110,11 @@ public class LooseFileGumFileProvider : IGumFileProvider
             }
         }
     }
+
+    // FileManager.IsRelative, not Path.Combine alone: on macOS and Linux .NET sees a Windows network
+    // path (\\server\share) as relative and would bury it under the root, past IsRefusedPath (#8949).
+    private string ToFullPath(string relativePath) =>
+        FileManager.IsRelative(relativePath) ? Path.Combine(_rootDirectory, relativePath) : relativePath;
 
     private string ToRelativeForwardSlash(string fullPath)
     {
