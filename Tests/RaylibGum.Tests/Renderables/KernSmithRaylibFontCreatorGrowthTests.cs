@@ -114,7 +114,7 @@ public class KernSmithRaylibFontCreatorGrowthTests : BaseTestClass
         var failed = growable.TryAddGlyphs(ref font, bmfcSave, "B→");
 
         failed.ShouldNotBeNull();
-        failed.ShouldBe(new[] { '→' });
+        failed.ShouldBe(new[] { (int)'→' });
         font.HasCharacter('B').ShouldBeTrue("because a failure for one requested character must not block the others in the same batch");
         font.HasCharacter('→').ShouldBeFalse();
     }

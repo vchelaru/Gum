@@ -1312,7 +1312,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // Raylib_cs.Font is a value type, not a shared object, so this ledger additionally carries growth
     // across the per-instance struct copies GrowIfNeeded/CheckAndGrowFont reassign below -- see
     // IGrowableRaylibFontCreator's own remarks.
-    readonly HashSet<char> _grownCharacters = new();
+    readonly HashSet<int> _grownCharacters = new();
 
     // Characters already reported as unrenderable for this Text (design decision #4's warning fired at
     // least once for them). A single property assignment (e.g. Text = "...") can trigger several
@@ -1320,7 +1320,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     // then the actual RawText assignment) -- without this, a persistently-unrenderable character would
     // re-attempt growth and re-raise the same warning on every single pass, and again on every later
     // property change that forces a re-wrap.
-    readonly HashSet<char> _failedGrowthCharacters = new();
+    readonly HashSet<int> _failedGrowthCharacters = new();
 
     /// <summary>
     /// Issue #4542 (#4546 for Raylib): when <see cref="UseAutomaticFontGrowth"/> is on, checks this
@@ -1370,7 +1370,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 
     // Font identity (as the report names it) mapped to the characters already reported for it, shared
     // by every Text so a missing character is reported once per font rather than once per Text.
-    static readonly Dictionary<string, HashSet<char>> _reportedMissingCharacters = new();
+    static readonly Dictionary<string, HashSet<int>> _reportedMissingCharacters = new();
 
     void HandleMissingCharacters(string missing)
     {
@@ -1382,25 +1382,25 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         string? fontFilePath = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font);
         string fontIdentity = (UseCustomFont ? CustomFontFile : fontFilePath ?? Font) ?? "(default)";
         string key = $"{fontIdentity}|{FontSize}|{IsBold}|{IsItalic}|{OutlineThickness}|{UseFontSmoothing}";
-        if (!_reportedMissingCharacters.TryGetValue(key, out HashSet<char>? reported))
+        if (!_reportedMissingCharacters.TryGetValue(key, out HashSet<int>? reported))
         {
-            reported = new HashSet<char>();
+            reported = new HashSet<int>();
             _reportedMissingCharacters[key] = reported;
         }
 
         bool shouldThrow = MissingCharacterBehavior == MissingCharacterBehavior.ThrowException;
-        List<char> toReport = new();
-        foreach (char c in missing)
+        List<int> toReport = new();
+        foreach (int codepoint in TextCodepoints.Enumerate(missing))
         {
             // Line breaks and tabs are layout, not glyphs.
-            if (char.IsControl(c))
+            if (TextCodepoints.IsControl(codepoint))
             {
                 continue;
             }
             // Throwing happens every time. A report happens once, and a failed growth was already reported.
-            if (shouldThrow || (!_failedGrowthCharacters.Contains(c) && reported.Add(c)))
+            if (shouldThrow || (!_failedGrowthCharacters.Contains(codepoint) && reported.Add(codepoint)))
             {
-                toReport.Add(c);
+                toReport.Add(codepoint);
             }
         }
         if (toReport.Count == 0)
@@ -1408,8 +1408,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        string characters = string.Join(", ", toReport.Select(c => $"'{c}' (U+{(int)c:X4})"));
-        string codes = string.Join(",", toReport.Select(c => ((int)c).ToString()));
+        string characters = string.Join(", ", toReport.Select(codepoint => $"'{TextCodepoints.ToText(new[] { codepoint })}' (U+{codepoint:X4})"));
+        string codes = string.Join(",", toReport.Select(codepoint => codepoint.ToString()));
         bool isPregeneratedFile = UseCustomFont && CustomFontFile?.EndsWith(".fnt", StringComparison.OrdinalIgnoreCase) == true;
         string fix = isPregeneratedFile
             ? $"Regenerate '{CustomFontFile}' with code point(s) {codes}."
@@ -1493,6 +1493,60 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 #endif
 
+    // Drops the characters an earlier growth attempt already failed on, so they are not retried and re-warned.
+    string WithoutFailedGrowthCharacters(string missing) =>
+        _failedGrowthCharacters.Count == 0
+            ? missing
+            : TextCodepoints.ToText(TextCodepoints.Enumerate(missing).Where(codepoint => !_failedGrowthCharacters.Contains(codepoint)));
+
+    // Records the outcome of growing missing (UTF-16 text) into the font; failed holds the code points
+    // the font file has no glyph for.
+    void RecordGrowthResult(string missing, IReadOnlyList<int> failed)
+    {
+        if (failed.Count > 0)
+        {
+            // Design decision #4: a glyph the font genuinely cannot render (no glyph in the source
+            // font file) surfaces as a warning, matching PropertyAssignmentError's existing
+            // pattern -- never a silent fallback to the space glyph. Remembered so it isn't
+            // re-attempted (and re-warned) on every subsequent wrap.
+            foreach (int codepoint in failed)
+            {
+                _failedGrowthCharacters.Add(codepoint);
+            }
+            // fontFilePath is null for a family-name-resolved system font (UseCustomFont false);
+            // Font is the only identity that applies there. When UseCustomFont is true, Font
+            // still holds whatever unrelated default/last value it was constructed or last set
+            // to (e.g. "Arial") -- CustomFontFile/fontFilePath is the actual font in that case.
+            string? fontIdentity = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font) ?? Font;
+            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+                $"Font '{fontIdentity}' cannot render character(s) \"{TextCodepoints.ToText(failed)}\" -- " +
+                "no glyph for them exists in the font file.");
+        }
+
+        foreach (int codepoint in TextCodepoints.Enumerate(missing))
+        {
+            if (!failed.Contains(codepoint))
+            {
+                _grownCharacters.Add(codepoint);
+            }
+        }
+    }
+
+    // Mirrors the try/catch around InMemoryFontCreator.TryCreateFont elsewhere in this file -- growth
+    // can run synchronously from inside a property setter (Text=), so an uncaught exception would
+    // escape into arbitrary game code instead of a render-time hook. The whole batch is remembered as
+    // failed too (can't tell which characters caused it, e.g. the atlas hit its max size), so it isn't
+    // retried (and re-warned) on every subsequent wrap.
+    void RecordGrowthException(string missing, object growCreator, Exception ex)
+    {
+        foreach (int codepoint in TextCodepoints.Enumerate(missing))
+        {
+            _failedGrowthCharacters.Add(codepoint);
+        }
+        CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
+            $"Error growing font via {growCreator.GetType().Name}:\n{ex}");
+    }
+
 #if XNALIKE
     void GrowIfNeeded(IGrowableFontCreator growCreator, BitmapFont font, float fontSize, string text)
     {
@@ -1502,61 +1556,22 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        if (_failedGrowthCharacters.Count > 0)
+        missing = WithoutFailedGrowthCharacters(missing);
+        if (missing.Length == 0)
         {
-            missing = new string(missing.Where(c => !_failedGrowthCharacters.Contains(c)).ToArray());
-            if (missing.Length == 0)
-            {
-                return;
-            }
+            return;
         }
 
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(fontSize);
 
         try
         {
-            IReadOnlyList<char>? failed = growCreator.TryAddGlyphs(font, bmfcSave, missing);
-            if (failed is { Count: > 0 })
-            {
-                // Design decision #4: a glyph the font genuinely cannot render (no glyph in the source
-                // font file) surfaces as a warning, matching PropertyAssignmentError's existing
-                // pattern -- never a silent fallback to the space glyph. Remembered so it isn't
-                // re-attempted (and re-warned) on every subsequent wrap.
-                foreach (char c in failed)
-                {
-                    _failedGrowthCharacters.Add(c);
-                }
-                // fontFilePath is null for a family-name-resolved system font (UseCustomFont false);
-                // Font is the only identity that applies there. When UseCustomFont is true, Font
-                // still holds whatever unrelated default/last value it was constructed or last set
-                // to (e.g. "Arial") -- CustomFontFile/fontFilePath is the actual font in that case.
-                string? fontIdentity = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font) ?? Font;
-                CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                    $"Font '{fontIdentity}' cannot render character(s) \"{new string(failed.ToArray())}\" -- " +
-                    "no glyph for them exists in the font file.");
-            }
-
-            foreach (char c in missing)
-            {
-                if (failed == null || !failed.Contains(c))
-                {
-                    _grownCharacters.Add(c);
-                }
-            }
+            IReadOnlyList<int>? failed = growCreator.TryAddGlyphs(font, bmfcSave, missing);
+            RecordGrowthResult(missing, failed ?? Array.Empty<int>());
         }
         catch (Exception ex)
         {
-            // Mirrors the try/catch around InMemoryFontCreator.TryCreateFont elsewhere in this file --
-            // this can run synchronously from inside a property setter (Text=), so an uncaught
-            // exception here would escape into arbitrary game code instead of a render-time hook. The
-            // whole batch is remembered as failed too (can't tell which characters caused it, e.g. the
-            // atlas hit its max size), so it isn't retried (and re-warned) on every subsequent wrap.
-            foreach (char c in missing)
-            {
-                _failedGrowthCharacters.Add(c);
-            }
-            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                $"Error growing font via {growCreator.GetType().Name}:\n{ex}");
+            RecordGrowthException(missing, growCreator, ex);
         }
     }
 #else
@@ -1574,20 +1589,17 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        if (_failedGrowthCharacters.Count > 0)
+        missing = WithoutFailedGrowthCharacters(missing);
+        if (missing.Length == 0)
         {
-            missing = new string(missing.Where(c => !_failedGrowthCharacters.Contains(c)).ToArray());
-            if (missing.Length == 0)
-            {
-                return false;
-            }
+            return false;
         }
 
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(fontSize);
 
         try
         {
-            IReadOnlyList<char>? failed = growCreator.TryAddGlyphs(ref font, bmfcSave, missing);
+            IReadOnlyList<int>? failed = growCreator.TryAddGlyphs(ref font, bmfcSave, missing);
             if (failed == null)
             {
                 // Not created by this creator (or growth otherwise unsupported for it, e.g. a system
@@ -1595,49 +1607,12 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
                 return false;
             }
 
-            if (failed.Count > 0)
-            {
-                // Design decision #4: a glyph the font genuinely cannot render (no glyph in the source
-                // font file) surfaces as a warning, matching PropertyAssignmentError's existing
-                // pattern -- never a silent fallback to the space glyph. Remembered so it isn't
-                // re-attempted (and re-warned) on every subsequent wrap.
-                foreach (char c in failed)
-                {
-                    _failedGrowthCharacters.Add(c);
-                }
-                // fontFilePath is null for a family-name-resolved system font (UseCustomFont false);
-                // Font is the only identity that applies there. When UseCustomFont is true, Font
-                // still holds whatever unrelated default/last value it was constructed or last set
-                // to (e.g. "Arial") -- CustomFontFile/fontFilePath is the actual font in that case.
-                string? fontIdentity = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font) ?? Font;
-                CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                    $"Font '{fontIdentity}' cannot render character(s) \"{new string(failed.ToArray())}\" -- " +
-                    "no glyph for them exists in the font file.");
-            }
-
-            foreach (char c in missing)
-            {
-                if (!failed.Contains(c))
-                {
-                    _grownCharacters.Add(c);
-                }
-            }
-
+            RecordGrowthResult(missing, failed);
             return true;
         }
         catch (Exception ex)
         {
-            // Mirrors the try/catch around InMemoryFontCreator.TryCreateFont elsewhere in this file --
-            // this can run synchronously from inside a property setter (Text=), so an uncaught
-            // exception here would escape into arbitrary game code instead of a render-time hook. The
-            // whole batch is remembered as failed too (can't tell which characters caused it, e.g. the
-            // atlas hit its max size), so it isn't retried (and re-warned) on every subsequent wrap.
-            foreach (char c in missing)
-            {
-                _failedGrowthCharacters.Add(c);
-            }
-            CustomSetPropertyOnRenderableType.RaisePropertyAssignmentError(
-                $"Error growing font via {growCreator.GetType().Name}:\n{ex}");
+            RecordGrowthException(missing, growCreator, ex);
             return false;
         }
     }
@@ -1661,7 +1636,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        string replay = new string(_grownCharacters.ToArray());
+        string replay = TextCodepoints.ToText(_grownCharacters);
         try
         {
             growCreator.TryAddGlyphs(font, bmfcSave, replay);
@@ -1690,7 +1665,7 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return;
         }
 
-        string replay = new string(_grownCharacters.ToArray());
+        string replay = TextCodepoints.ToText(_grownCharacters);
         try
         {
             growCreator.TryAddGlyphs(ref font, bmfcSave, replay);

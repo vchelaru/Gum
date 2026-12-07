@@ -108,6 +108,44 @@ public class TextRuntimeAutomaticFontGrowthRealFontTests : BaseTestClass
         }
     }
 
+    // #8940: an emoji is a UTF-16 surrogate pair. Growth must ask for, and report, the whole code point
+    // U+1F600, which Orbitron-Black.ttf has no glyph for; narrowing it to a char reported U+F600.
+    [Fact]
+    public void AutomaticFontGrowth_RealFont_CharacterOutsideTheBmpWithNoGlyph_ReportsTheWholeCodePoint()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        bool savedFlag = TextRuntime.UseAutomaticFontGrowth;
+        List<string> reportedMessages = new();
+        System.Action<string> handler = reportedMessages.Add;
+        try
+        {
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithFontCreator(game.GraphicsDevice);
+            TextRuntime.UseAutomaticFontGrowth = true;
+
+            TextRuntime textRuntime = new();
+            textRuntime.UseCustomFont = true;
+            textRuntime.CustomFontFile = OrbitronPath;
+            textRuntime.FontSize = 24;
+            game.GumService.Root.Children.Add(textRuntime);
+
+            CustomSetPropertyOnRenderable.PropertyAssignmentError += handler;
+            reportedMessages.Clear();
+            textRuntime.Text = "Go\U0001F600";
+
+            reportedMessages.ShouldHaveSingleItem();
+            reportedMessages[0].ShouldContain("\"\U0001F600\"");
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= handler;
+            TextRuntime.UseAutomaticFontGrowth = savedFlag;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     // Issue #4542 design decision #3: a full RegenerateOversampledFont builds a brand-new BitmapFont
     // from BmfcSave.Ranges alone -- through the real KernSmith incremental-session machinery (not a
     // fake), previously-grown characters must still be replayed into it.

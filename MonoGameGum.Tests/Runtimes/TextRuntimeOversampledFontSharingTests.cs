@@ -173,14 +173,14 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
             return font;
         }
 
-        public IReadOnlyList<char>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
         {
             foreach (char c in characters.Where(c => !font.HasCharacter(c)))
             {
                 font.AddOrUpdateCharacter(
                     new FontFileCharLine { Id = c, Width = 10, Height = 10, XAdvance = 10 }, 256, 256);
             }
-            return new List<char>();
+            return new List<int>();
         }
     }
 }

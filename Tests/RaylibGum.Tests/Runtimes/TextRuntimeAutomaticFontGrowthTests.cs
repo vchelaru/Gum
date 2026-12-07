@@ -142,6 +142,39 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
         }
     }
 
+    // #8940: an emoji is a UTF-16 surrogate pair. Growth must ask for, and report, the whole code point
+    // U+1F600, which Orbitron-Black.ttf has no glyph for; narrowing it to a char reported U+F600.
+    [Fact]
+    public void Text_WhenACharacterOutsideTheBmpCannotBeRendered_ReportsTheWholeCodePoint()
+    {
+        bool savedFlag = TextRuntime.UseAutomaticFontGrowth;
+        IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        List<string> reportedMessages = new();
+        Action<string> handler = reportedMessages.Add;
+        try
+        {
+            TextRuntime.UseAutomaticFontGrowth = true;
+            SpyGrowableRaylibFontCreator creator = new();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+            CustomSetPropertyOnRenderable.PropertyAssignmentError += handler;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = FixtureFontPath;
+            reportedMessages.Clear();
+
+            textRuntime.Text = "\U0001F600";
+
+            reportedMessages.ShouldHaveSingleItem();
+            reportedMessages[0].ShouldContain("\"\U0001F600\"");
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= handler;
+            TextRuntime.UseAutomaticFontGrowth = savedFlag;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     // BmfcSave.OutputWidth/OutputHeight default to 512x256 -- sized for a small, disk-persisted
     // .fnt/.png cache file. Reused verbatim as a growth ceiling, that fills after only a handful of
     // glyphs at any real FontSize and throws a KernSmith atlas-packing exception. Growth must raise
@@ -285,7 +318,7 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
 
         public Raylib_cs.Font? TryCreateFont(BmfcSave bmfcSave) => _inner.TryCreateFont(bmfcSave);
 
-        public IReadOnlyList<char>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
+        public IReadOnlyList<int>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
         {
             LastBmfcSave = bmfcSave;
             TryAddGlyphsCalls.Add(characters);

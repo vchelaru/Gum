@@ -272,10 +272,10 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
 
     /// <summary>
     /// <see cref="IGrowableFontCreator"/> adapter over <see cref="TryAddGlyphs(BitmapFont, BmfcSave, string)"/>
-    /// (issue #4542): returns the characters the font cannot render, so TextRuntime's automatic growth
+    /// (issue #4542): returns the code points the font cannot render, so TextRuntime's automatic growth
     /// can call it without depending on KernSmith's types.
     /// </summary>
-    IReadOnlyList<char>? IGrowableFontCreator.TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+    IReadOnlyList<int>? IGrowableFontCreator.TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
     {
         GlyphAdditionResult? result = TryAddGlyphs(font, bmfcSave, characters);
         if (result == null)
@@ -283,7 +283,7 @@ public class KernSmithFontCreator : IInMemoryFontCreator, IGrowableFontCreator, 
             return null;
         }
 
-        return result.FailedCodepoints.Select(cp => (char)cp).ToArray();
+        return result.FailedCodepoints.ToArray();
     }
 
     /// <summary>

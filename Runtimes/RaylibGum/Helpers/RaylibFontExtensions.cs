@@ -1,5 +1,4 @@
-using System.Collections.Generic;
-using System.Text;
+using RenderingLibrary.Graphics;
 
 namespace RaylibGum.Helpers;
 
@@ -49,32 +48,11 @@ public static class RaylibFontExtensions
 
     /// <summary>
     /// Returns the distinct characters in <paramref name="text"/> that <paramref name="font"/> has no
-    /// real glyph data for (see <see cref="HasCharacter"/>), in first-encounter order, or an empty
-    /// string when every character is already present. A one-shot pre-pass over the whole string, not
-    /// a per-character check in the hot wrap/measure loop.
+    /// real glyph data for (see <see cref="HasCharacter(Raylib_cs.Font, int)"/>), in first-encounter
+    /// order, or an empty string when every character is already present. A character outside the Basic
+    /// Multilingual Plane is checked and returned as one code point (a whole surrogate pair). A one-shot
+    /// pre-pass over the whole string, not a per-character check in the hot wrap/measure loop.
     /// </summary>
-    public static string GetMissingCharacters(this Raylib_cs.Font font, string? text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return string.Empty;
-        }
-
-        StringBuilder? missing = null;
-        HashSet<char>? seen = null;
-        foreach (char c in text)
-        {
-            if (!font.HasCharacter(c))
-            {
-                seen ??= new HashSet<char>();
-                if (seen.Add(c))
-                {
-                    missing ??= new StringBuilder();
-                    missing.Append(c);
-                }
-            }
-        }
-
-        return missing?.ToString() ?? string.Empty;
-    }
+    public static string GetMissingCharacters(this Raylib_cs.Font font, string? text) =>
+        TextCodepoints.GetMissing(text, font, (f, codepoint) => f.HasCharacter(codepoint));
 }

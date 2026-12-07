@@ -83,6 +83,37 @@ char id=66   x=10    y=0     width=10    height=10    xoffset=0     yoffset=0   
         missing.ShouldBe("ZY");
     }
 
+    // #8940: a character outside the Basic Multilingual Plane (an emoji) is a UTF-16 surrogate pair.
+    // Walking chars split it, so two emoji sharing a high surrogate came back as one broken pair.
+    [Fact]
+    public void GetMissingCharacters_ReturnsEachCodepointOutsideTheBmpWhole()
+    {
+        string missing = NewFont().GetMissingCharacters("A\U0001F600\U0001F601\U0001F600");
+
+        missing.ShouldBe("\U0001F600\U0001F601");
+    }
+
+    [Fact]
+    public void GetMissingCharacters_ReturnsEmptyString_ForACodepointOutsideTheBmpTheFontHas()
+    {
+        BitmapFont font = NewFont();
+        font.AddOrUpdateCharacter(new FontFileCharLine { Id = 0x1F600, Width = 10, Height = 10, XAdvance = 10 }, 256, 256);
+
+        font.GetMissingCharacters("\U0001F600").ShouldBe(string.Empty);
+    }
+
+    // U+1000A narrowed to a char is '\n', a control character, which draws blank instead of as '?'.
+    [Fact]
+    public void AddOrUpdateCharacter_OutsideTheBmp_LeavesSkippedCodepointsDrawingAsQuestionMark()
+    {
+        BitmapFont font = NewFont();
+        font.AddOrUpdateCharacter(new FontFileCharLine { Id = '?', Width = 7, Height = 10, XAdvance = 8 }, 256, 256);
+
+        font.AddOrUpdateCharacter(new FontFileCharLine { Id = 0x1F600, Width = 10, Height = 10, XAdvance = 10 }, 256, 256);
+
+        font.GetCharacterInfo(0x1000A).ShouldBeSameAs(font.GetCharacterInfo('?'));
+    }
+
     [Fact]
     public void GetMissingCharacters_ReturnsEmptyString_ForNullOrEmptyInput()
     {
