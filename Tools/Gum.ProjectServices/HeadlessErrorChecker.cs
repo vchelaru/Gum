@@ -198,6 +198,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         errors.AddRange(GetCrossElementCircularVariableReferenceErrorsFor(element));
         errors.AddRange(GetSelfReferentialCategoryStateErrorsFor(element));
         errors.AddRange(GetTextOutsideFontRangeErrorsFor(element, project));
+        errors.AddRange(GetMissingTextureErrorsFor(element));
 
         foreach (var source in _additionalErrorSources)
         {

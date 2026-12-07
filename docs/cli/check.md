@@ -1,7 +1,7 @@
 # check
 
 ```
-gumcli check <project.gumj> [--json]
+gumcli check <project.gumj> [--json] [--warn-missing-textures]
 ```
 
 Loads a Gum project and reports all errors, including malformed XML in element files, missing referenced files, and semantic errors such as invalid base types and missing behavior instances. Code files left behind by deleted elements are reported as `GUM0005` warnings (see [Orphaned Code Files](../gum-tool/code-tab/orphaned-code-files.md)).
@@ -10,6 +10,7 @@ Loads a Gum project and reports all errors, including malformed XML in element f
 
 - `<project.gumj>` — Path to the `.gumj` or `.gumx` project file. An element file (such as `.gucj` or `.gusx`) is rejected with exit code 2 and a message naming the project file.
 - `--json` — Output errors as a JSON array instead of human-readable text
+- `--warn-missing-textures` — Also warn about visible Sprites and NineSlices with no `Source File` ([GUM0050](../gum-tool/project-files/README.md#visible-sprite-or-nineslice-with-no-texture-gum0050)). Off by default, since textures are often assigned in code.
 
 ## Examples
 

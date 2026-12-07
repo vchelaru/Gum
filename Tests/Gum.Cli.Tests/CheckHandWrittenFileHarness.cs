@@ -78,9 +78,9 @@ public class CheckHandWrittenFileHarness : BaseTestClass
         File.WriteAllText(gumxPath, content);
     }
 
-    protected CheckRun Check(string gumxPath)
+    protected CheckRun Check(string gumxPath, params string[] extraArguments)
     {
-        CliTestHelper result = CliTestHelper.Run("check", gumxPath, "--json");
+        CliTestHelper result = CliTestHelper.Run(["check", gumxPath, "--json", .. extraArguments]);
 
         List<CheckEntry> entries = new List<CheckEntry>();
         if (result.StandardOutput.StartsWith("["))
