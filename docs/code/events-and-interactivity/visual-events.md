@@ -47,6 +47,14 @@ visual.Push += (_, args) =>
 };
 ```
 
+### Events on a Disabled Visual
+
+A visual is disabled when its `IsEnabled` or the `IsEnabled` of any parent is false. Setting `IsEnabled` on a Forms control sets it on the control's visual.
+
+A disabled visual still raises `RollOn`, `RollOff`, `HoverOver` and `RollOver`, so a disabled control still shows its [tooltip](../controls/tooltip.md). A handler reads the cursor from these events' args the same way as the `Push` example above.
+
+A disabled visual does not raise `Push`, `PushPreview`, `Click`, `ClickPreview`, `DoubleClick`, `RightClick`, `ClickBubbling`, `RollOverBubbling` or `MouseWheelScroll`. It still takes the cursor, so an enabled parent behind it does not get `Push` or `Click` either.
+
 ### RollOff and RollOn Order
 
 When the cursor moves directly from one element to another, Gum raises `RollOff` on the element the cursor left, then `RollOn` on the element it entered. A handler that sets state on `RollOn` and clears it on `RollOff` therefore works when the cursor crosses from one control to the next.
