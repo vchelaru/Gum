@@ -37,7 +37,7 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
     {
         SiblingRows.ShouldMatchFreshLayoutAfterSiblingChange(
             rows => AddText(rows.Subject, "Label", "Short"),
-            rows => ((IText)rows.Get("Label").RenderableComponent).RawText = "A much longer label");
+            rows => ((IText)rows.Get("Label").RenderableComponent!).RawText = "A much longer label");
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
                 AddText(middle, "Label", "Short");
                 AddText(middle, "After", "After");
             },
-            rows => ((IText)rows.Get("Label").RenderableComponent).RawText = "A much longer label");
+            rows => ((IText)rows.Get("Label").RenderableComponent!).RawText = "A much longer label");
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
     {
         SiblingRows.ShouldMatchFreshLayoutAfterSiblingChange(
             rows => AddText(rows.Subject, "Label", "Label"),
-            rows => ((Text)rows.Get("Label").RenderableComponent).FontScale = 2);
+            rows => ((Text)rows.Get("Label").RenderableComponent!).FontScale = 2);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
                 // a custom renderable's size change, so the code that changes it lays the element out, as the
                 // custom renderables docs page says.
                 GraphicalUiElement image = rows.Get("Image");
-                TexturedRenderable renderable = (TexturedRenderable)image.RenderableComponent;
+                TexturedRenderable renderable = (TexturedRenderable)image.RenderableComponent!;
                 renderable.TextureWidth = 64;
                 renderable.TextureHeight = 48;
                 image.UpdateLayout();
@@ -100,14 +100,14 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
             rows =>
             {
                 SpriteRuntime sprite = new() { Name = "Image" };
-                ((Sprite)sprite.RenderableComponent).Texture = MakeTexture(20, 10);
+                ((Sprite)sprite.RenderableComponent!).Texture = MakeTexture(20, 10);
                 sprite.WidthUnits = DimensionUnitType.PercentageOfSourceFile;
                 sprite.HeightUnits = DimensionUnitType.PercentageOfSourceFile;
                 sprite.Width = 100;
                 sprite.Height = 100;
                 rows.Subject.AddChild(sprite);
             },
-            rows => ((Sprite)rows.Get("Image").RenderableComponent).Texture = MakeTexture(64, 48));
+            rows => ((Sprite)rows.Get("Image").RenderableComponent!).Texture = MakeTexture(64, 48));
     }
 
     [Fact]
@@ -117,14 +117,14 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
             rows =>
             {
                 NineSliceRuntime nineSlice = new() { Name = "Image" };
-                ((NineSlice)nineSlice.RenderableComponent).SetSingleTexture(MakeTexture(20, 10));
+                ((NineSlice)nineSlice.RenderableComponent!).SetSingleTexture(MakeTexture(20, 10));
                 nineSlice.WidthUnits = DimensionUnitType.PercentageOfSourceFile;
                 nineSlice.HeightUnits = DimensionUnitType.PercentageOfSourceFile;
                 nineSlice.Width = 100;
                 nineSlice.Height = 100;
                 rows.Subject.AddChild(nineSlice);
             },
-            rows => ((NineSlice)rows.Get("Image").RenderableComponent).SetSingleTexture(MakeTexture(64, 48)));
+            rows => ((NineSlice)rows.Get("Image").RenderableComponent!).SetSingleTexture(MakeTexture(64, 48)));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
                 clone.Name = "Label";
                 rows.Subject.AddChild(clone);
             },
-            rows => ((IText)rows.Get("Label").RenderableComponent).RawText = "A much longer label");
+            rows => ((IText)rows.Get("Label").RenderableComponent!).RawText = "A much longer label");
     }
 
     // Fabricates a Texture2D (its constructor needs a GraphicsDevice) and sets the size fields Width/Height read.
