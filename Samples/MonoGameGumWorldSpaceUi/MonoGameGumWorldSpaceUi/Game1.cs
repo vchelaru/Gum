@@ -47,6 +47,8 @@ public class Game1 : Game
     protected override void Initialize()
     {
         GumUI.Initialize(this);
+        GumUI.UseKeyboardDefaults();
+        GumUI.UseGamepadDefaults();
 
         // Gum lays out and hit-tests in render-target pixels, not window pixels.
         GumUI.CanvasWidth = CanvasWidth;

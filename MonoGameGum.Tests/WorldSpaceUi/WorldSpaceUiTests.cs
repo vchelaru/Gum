@@ -10,7 +10,7 @@ using MonoGameGumWorldSpaceUi;
 using Shouldly;
 using Xunit;
 
-namespace MonoGameGum.Tests.Samples;
+namespace MonoGameGum.Tests.WorldSpaceUi;
 
 /// <summary>
 /// Guards the recipe in Samples/MonoGameGumWorldSpaceUi: Gum drawn into a render target on a
