@@ -379,7 +379,23 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     // Updating to true on August 3, 2025 for:
     // https://github.com/vchelaru/Gum/issues/1254
     // It's now turned on, and we have more unit tests to cover this.
-    public static bool IsMidWordLineBreakEnabled = true;
+    // Changing it wraps existing text again on its next layout (#8933).
+    public static bool IsMidWordLineBreakEnabled
+    {
+        get => s_isMidWordLineBreakEnabled;
+        set
+        {
+            if (s_isMidWordLineBreakEnabled != value)
+            {
+                s_isMidWordLineBreakEnabled = value;
+                TextWrapSettings.NotifyChanged();
+            }
+        }
+    }
+    static bool s_isMidWordLineBreakEnabled = true;
+
+    // The TextWrapSettings.Version that mWrappedText was built under.
+    int mWrapSettingsVersion = TextWrapSettings.Version;
 
     SystemManagers? mManagers;
 
@@ -583,14 +599,14 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         set
         {
             global::RenderingLibrary.Graphics.NonFiniteCheck.ThrowIfNotFinite(value, "Width");
-            if (mWidth != value)
+            // Layout sets the width on every pass, so a same-width set is where a wrap setting change is picked up.
+            if (mWidth != value || mWrapSettingsVersion != TextWrapSettings.Version)
             {
                 mWidth = value;
                 UpdateWrappedText();
                 UpdateLinePrimitive();
                 MeasurePreRenderDimensions();
             }
-
         }
     }
 
@@ -1140,6 +1156,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     public void UpdateWrappedText()
     {
         OnGlyphGrowthCheck?.Invoke();
+        mWrapSettingsVersion = TextWrapSettings.Version;
 
         ///////////EARLY OUT/////////////
         if (this.BitmapFont == null && DefaultBitmapFont == null)

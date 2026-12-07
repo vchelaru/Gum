@@ -219,6 +219,7 @@ public partial class GraphicalUiElement
     [ThreadStatic] private static float s_canvasWidthAtEpoch;
     [ThreadStatic] private static float s_canvasHeightAtEpoch;
     [ThreadStatic] private static bool s_areUpdatesAppliedWhenInvisibleAtEpoch;
+    [ThreadStatic] private static int s_textWrapSettingsVersionAtEpoch;
     [ThreadStatic] private static int s_globalLayoutInputsEpoch;
     private static int s_lastGlobalLayoutInputsEpoch;
 
@@ -228,13 +229,15 @@ public partial class GraphicalUiElement
             s_globalFontScaleAtEpoch != GlobalFontScale ||
             s_canvasWidthAtEpoch != CanvasWidth ||
             s_canvasHeightAtEpoch != CanvasHeight ||
-            s_areUpdatesAppliedWhenInvisibleAtEpoch != AreUpdatesAppliedWhenInvisible)
+            s_areUpdatesAppliedWhenInvisibleAtEpoch != AreUpdatesAppliedWhenInvisible ||
+            s_textWrapSettingsVersionAtEpoch != TextWrapSettings.Version)
         {
             s_hasGlobalLayoutInputs = true;
             s_globalFontScaleAtEpoch = GlobalFontScale;
             s_canvasWidthAtEpoch = CanvasWidth;
             s_canvasHeightAtEpoch = CanvasHeight;
             s_areUpdatesAppliedWhenInvisibleAtEpoch = AreUpdatesAppliedWhenInvisible;
+            s_textWrapSettingsVersionAtEpoch = TextWrapSettings.Version;
             s_globalLayoutInputsEpoch = System.Threading.Interlocked.Increment(ref s_lastGlobalLayoutInputsEpoch);
         }
         return s_globalLayoutInputsEpoch;
