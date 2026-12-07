@@ -499,6 +499,14 @@ namespace ToolsUtilities
                 throw new System.ArgumentException("Cannot check if a null file name is relative.");
             }
 
+            // Gum treats '\' as a separator on every OS, so a network path written on Windows
+            // (\\server\share) stays rooted on macOS and Linux too, where .NET sees it as relative.
+            // Resolving it against RelativeDirectory would hide it from IsRefusedPath (#8949).
+            if (fileName.Length >= 2 && (fileName[0] == '\\' || fileName[0] == '/') && (fileName[1] == '\\' || fileName[1] == '/'))
+            {
+                return false;
+            }
+
             if (IsMobile)
             {
                 // Justin Johnson 6/6/2017: this compiler flagged code might be eliminated now that 

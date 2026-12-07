@@ -47,6 +47,17 @@ public class RefusedFilePathTests : BaseTestClass
         FileManager.IsRefusedPath(path).ShouldBeFalse();
     }
 
+    // .NET on macOS and Linux sees a backslash network path as relative; Gum must not, or resolving it
+    // against a root hides it from IsRefusedPath (#8949). Passes on Windows either way.
+    [Theory]
+    [InlineData(@"\\server\share\x.png")]
+    [InlineData(@"\/server/share/x.png")]
+    [InlineData("//server/share/x.png")]
+    public void IsRelative_NetworkPath_IsFalseOnEveryOS(string path)
+    {
+        FileManager.IsRelative(path).ShouldBeFalse();
+    }
+
     // A project on a network share loads its own files; anything naming another server or share is refused.
     [Theory]
     [InlineData(@"\\nas\team\proj\Art\x.png", @"\\nas\team\proj\", false)]
