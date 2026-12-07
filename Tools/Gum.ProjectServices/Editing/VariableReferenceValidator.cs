@@ -178,6 +178,14 @@ public class VariableReferenceValidator : IVariableReferenceValidator
 
         EvaluatedSyntax? evaluatedSyntax = EvaluatedSyntax.FromSyntaxNode(assignmentSyntax.Right, ElementSaveExtensions.WithFormsPropertyInputs(parentElement.GetDefaultStateOrThrow(), assignmentSyntax.Right.ToString(), liveRoot), liveRoot: liveRoot);
 
+        // A texture has no value until the Sprite is displayed with one loaded, so a row reading it is kept, like the
+        // runtime keeps the target's value, as long as every name it reads exists.
+        if (evaluatedSyntax?.EvaluatedType == null && ReadsSavedTexture(assignmentSyntax.Right, parentElement)
+            && DescribeMissingReference(parentElement, leftSideInstance?.Name, line) == null)
+        {
+            return;
+        }
+
         if (evaluatedSyntax == null)
         {
             // An unknown element ("Components/Nope.Width") fails before any type is known; name it instead of echoing the parsed syntax.
@@ -220,6 +228,10 @@ public class VariableReferenceValidator : IVariableReferenceValidator
             failures.Add((line, typeMatchResponse));
         }
     }
+
+    private static bool ReadsSavedTexture(SyntaxNode right, ElementSave parentElement) =>
+        right.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>()
+            .Any(access => LiveReferenceNames.IsSavedTextureRead(parentElement, ElementSaveExtensions.DecodeOwnerName(access.ToString())));
 
     /// <summary>Why a right side has no value: the edit-time dialog's message and a short reason for the Variables tab note.</summary>
     public sealed record RightSideFailure(string EditMessage, string NoteReason);

@@ -577,27 +577,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         && FindInstanceInInheritance(owner, path.Substring(0, path.IndexOf('.'))) != null;
 
     // Spr.Texture.Width (or Texture.Width on a Sprite element) reads the texture a Sprite or NineSlice shows.
-    private static bool IsTextureRead(ElementSave owner, string path)
-    {
-        if (!path.EndsWith(".Texture.Width", StringComparison.Ordinal) && !path.EndsWith(".Texture.Height", StringComparison.Ordinal)
-            && !path.EndsWith(".Texture.Name", StringComparison.Ordinal)
-            && path != "Texture.Width" && path != "Texture.Height" && path != "Texture.Name")
-        {
-            return false;
-        }
-        int textureStart = path.LastIndexOf(".Texture.", StringComparison.Ordinal);
-        StandardElementSave? standard;
-        if (textureStart < 0)
-        {
-            standard = ObjectFinder.Self.GetRootStandardElementSave(owner);
-        }
-        else
-        {
-            InstanceSave? instance = FindInstanceInInheritance(owner, path.Substring(0, textureStart));
-            standard = instance == null ? null : ObjectFinder.Self.GetRootStandardElementSave(instance);
-        }
-        return standard?.Name is "Sprite" or "NineSlice";
-    }
+    private static bool IsTextureRead(ElementSave owner, string path) => LiveReferenceNames.IsSavedTextureRead(owner, path);
 
     private static readonly HashSet<string> ReferenceKeywords =new HashSet<string>(StringComparer.Ordinal)
     {

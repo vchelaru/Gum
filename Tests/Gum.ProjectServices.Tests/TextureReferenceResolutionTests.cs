@@ -19,6 +19,12 @@ public class TextureReferenceResolutionTests : BaseTestClass
     public TextureReferenceResolutionTests()
     {
         ObjectFinder.Self.GumProjectSave = Project;
+        List<VariableSave> spriteVariables = Project.StandardElements.Single(item => item.Name == "Sprite").DefaultState!.Variables;
+        spriteVariables.Add(new VariableSave { Name = "Width", Type = "float", Value = 10f, SetsValue = true });
+        spriteVariables.Add(new VariableSave { Name = "TextureWidth", Type = "int", Value = 0, SetsValue = true });
+        spriteVariables.Add(new VariableSave { Name = "TextureAddress", Type = "TextureAddress", Value = TextureAddress.EntireTexture, SetsValue = true });
+        Project.StandardElements.Single(item => item.Name == "Container").DefaultState!.Variables
+            .Add(new VariableSave { Name = "Width", Type = "float", Value = 100f, SetsValue = true });
         _component = new ComponentSave { Name = "Comp", BaseType = "Container" };
         StateSave state = new StateSave { Name = "Default", ParentContainer = _component };
         _component.States.Add(state);
@@ -38,6 +44,19 @@ public class TextureReferenceResolutionTests : BaseTestClass
     public void TextureAndEnumReads_AreResolvable(string owner, string line)
     {
         HeadlessErrorChecker.FindUnresolvableReference(_component, owner, line).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("Width = @Texture.Width")]
+    [InlineData(PixelArtRow)]
+    public void Validator_TextureRowWithNothingDisplayed_IsNotAFailure(string line)
+    {
+        InstanceSave sprite = _component.GetInstance("Spr")!;
+
+        var failures = new Gum.ProjectServices.Editing.VariableReferenceValidator()
+            .GetFailures(_component, sprite, new[] { line }, liveRoot: null);
+
+        failures.Select(failure => failure.Response.Message).ShouldBeEmpty();
     }
 
     [Fact]

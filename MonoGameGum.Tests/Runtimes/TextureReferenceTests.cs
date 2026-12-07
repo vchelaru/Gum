@@ -204,6 +204,23 @@ public class TextureReferenceTests : BaseTestClass
         component.DefaultState!.GetValue("Spr.Width").ShouldBe(30f);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TextureName_NoLiveTree_HasNoValue(bool useExpressions)
+    {
+        ComponentSave component = Build("Lbl", "Text = Spr.Texture.Name");
+        if (!useExpressions)
+        {
+            ElementSaveExtensions.CustomEvaluateExpression = null;
+            ElementSaveExtensions.CustomEvaluateExpressionAllBranches = null;
+        }
+
+        component.ApplyVariableReferences(component.DefaultState!);
+
+        component.DefaultState!.GetValue("Lbl.Text").ShouldBe("orig");
+    }
+
     [Fact]
     public void ComponentCustomVariableNamedTexture_IsReadAsTheVariable()
     {

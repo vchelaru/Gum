@@ -315,7 +315,7 @@ public class EvaluatedSyntax
             // Parent.X reads the element's own parent (the canvas when it has none); Instance.Name is the instance's name.
             if (!isCrossElement && (GumRuntime.LiveReferenceNames.TryResolveParentValue(liveRoot, rightSideToEvaluate, out var parentValue)
                 // Sprite.Texture.Width reads the texture a Sprite or NineSlice shows, before Texture.Name is read as a name.
-                || GumRuntime.LiveReferenceNames.TryResolveTextureValue(liveRoot, rightSideToEvaluate, out parentValue)
+                || GumRuntime.LiveReferenceNames.TryResolveTextureValue(liveRoot, stateForUnqualifiedRightSide, rightSideToEvaluate, out parentValue)
                 || GumRuntime.LiveReferenceNames.TryResolveInstanceName(stateForUnqualifiedRightSide, rightSideToEvaluate, out parentValue)))
             {
                 return FromSyntaxAndValue(syntaxNode, parentValue);
