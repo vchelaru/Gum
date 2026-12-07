@@ -110,6 +110,23 @@ public class HeadlessMissingTextureTests : BaseTestClass
     }
 
     [Fact]
+    public void GetAllErrors_InstanceDefinedByBase_ShouldReportGum0050OnlyOnTheBase()
+    {
+        ComponentSave baseComponent = new ComponentSave { Name = "BaseCard", BaseType = "Container" };
+        baseComponent.States.Add(new StateSave { Name = "Default", ParentContainer = baseComponent });
+        baseComponent.Instances.Add(new InstanceSave { Name = "Icon", BaseType = "Sprite" });
+        Project.Components.Add(baseComponent);
+
+        ComponentSave derived = new ComponentSave { Name = "DerivedCard", BaseType = "BaseCard" };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Icon", BaseType = "Sprite", DefinedByBase = true });
+        Project.Components.Add(derived);
+
+        CreateOptedInChecker().GetAllErrors(Project).Where(e => e.Code == "GUM0050")
+            .Select(e => e.ElementName).ShouldBe(new[] { "BaseCard" });
+    }
+
+    [Fact]
     public void GetAllErrors_StandardSprite_ShouldNotReportGum0050()
     {
         CreateOptedInChecker().GetAllErrors(Project).ShouldNotContain(e => e.Code == "GUM0050");

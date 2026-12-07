@@ -17,11 +17,11 @@ public partial class HeadlessErrorChecker
     public bool ReportsMissingTextures { get; init; }
 
     // Values resolve through the default state, base elements and the instance's type, so a texture set on a
-    // component that derives from Sprite counts. Standards are skipped: every project's Sprite standard is empty.
+    // component that derives from Sprite counts. Standards are never reported: they are not components and have no instances.
     private List<ErrorResult> GetMissingTextureErrorsFor(ElementSave element)
     {
         List<ErrorResult> errors = new List<ErrorResult>();
-        if (!ReportsMissingTextures || element is StandardElementSave || element.DefaultState == null)
+        if (!ReportsMissingTextures || element.DefaultState == null)
         {
             return errors;
         }
