@@ -494,24 +494,33 @@ public partial class InteractiveGue : GraphicalUiElement
     public event Action<object, RoutedEventArgs>? RollOverBubbling;
 
 
-    // Raised from code: inputDevice is the device that caused it, or null for none.
-    public void CallClick(object? inputDevice = null) => RaiseInput(Click, this, inputDevice);
-    public void CallRightClick(object? inputDevice = null) => RaiseInput(RightClick, this, inputDevice);
+    // Raised from code: inputDevice is the device that caused it, or null for none. The parameterless
+    // overloads are kept so code compiled against them keeps working.
+    public void CallClick() => CallClick(null);
+    public void CallClick(object? inputDevice) => RaiseInput(Click, this, inputDevice);
+    public void CallRightClick() => CallRightClick(null);
+    public void CallRightClick(object? inputDevice) => RaiseInput(RightClick, this, inputDevice);
 
     // RollOff is determined outside of the individual InteractiveGue so we need to have this callable externally..
     public void TryCallRollOff(ICursor? cursor = null) => RaiseInput(RollOff, this, cursor);
 
-    public void TryCallDragging(ICursor? cursor = null) => RaiseInput(Dragging, this, cursor);
+    public void TryCallDragging() => TryCallDragging(null);
+    public void TryCallDragging(ICursor? cursor) => RaiseInput(Dragging, this, cursor);
 
-    public void TryCallRemoveAsPushed(ICursor? cursor = null) => RaiseInput(RemovedAsPushed, this, cursor);
+    public void TryCallRemoveAsPushed() => TryCallRemoveAsPushed(null);
+    public void TryCallRemoveAsPushed(ICursor? cursor) => RaiseInput(RemovedAsPushed, this, cursor);
 
-    public void TryCallRollOn(ICursor? cursor = null) => RaiseInput(RollOn, this, cursor);
+    public void TryCallRollOn() => TryCallRollOn(null);
+    public void TryCallRollOn(ICursor? cursor) => RaiseInput(RollOn, this, cursor);
 
-    public void TryCallRollOver(ICursor? cursor = null) => RaiseInput(RollOver, this, cursor);
+    public void TryCallRollOver() => TryCallRollOver(null);
+    public void TryCallRollOver(ICursor? cursor) => RaiseInput(RollOver, this, cursor);
 
-    public void TryCallHoverOver(ICursor? cursor = null) => RaiseInput(HoverOver, this, cursor);
+    public void TryCallHoverOver() => TryCallHoverOver(null);
+    public void TryCallHoverOver(ICursor? cursor) => RaiseInput(HoverOver, this, cursor);
 
-    public void TryCallPush(ICursor? cursor = null) => RaiseInput(Push, this, cursor);
+    public void TryCallPush() => TryCallPush(null);
+    public void TryCallPush(ICursor? cursor) => RaiseInput(Push, this, cursor);
 
     // Input events raise pooled InputEventArgs naming the device (#8675, #8929), since some fire every frame.
     // Each overload returns whether a handler set Handled.
