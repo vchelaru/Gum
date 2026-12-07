@@ -576,7 +576,30 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         path.EndsWith(".Name", StringComparison.Ordinal)
         && FindInstanceInInheritance(owner, path.Substring(0, path.IndexOf('.'))) != null;
 
-    private static readonly HashSet<string> ReferenceKeywords = new HashSet<string>(StringComparer.Ordinal)
+    // Spr.Texture.Width (or Texture.Width on a Sprite element) reads the texture a Sprite or NineSlice shows.
+    private static bool IsTextureRead(ElementSave owner, string path)
+    {
+        if (!path.EndsWith(".Texture.Width", StringComparison.Ordinal) && !path.EndsWith(".Texture.Height", StringComparison.Ordinal)
+            && !path.EndsWith(".Texture.Name", StringComparison.Ordinal)
+            && path != "Texture.Width" && path != "Texture.Height" && path != "Texture.Name")
+        {
+            return false;
+        }
+        int textureStart = path.LastIndexOf(".Texture.", StringComparison.Ordinal);
+        StandardElementSave? standard;
+        if (textureStart < 0)
+        {
+            standard = ObjectFinder.Self.GetRootStandardElementSave(owner);
+        }
+        else
+        {
+            InstanceSave? instance = FindInstanceInInheritance(owner, path.Substring(0, textureStart));
+            standard = instance == null ? null : ObjectFinder.Self.GetRootStandardElementSave(instance);
+        }
+        return standard?.Name is "Sprite" or "NineSlice";
+    }
+
+    private static readonly HashSet<string> ReferenceKeywords =new HashSet<string>(StringComparer.Ordinal)
     {
         "true", "false", "null",
     };
@@ -720,6 +743,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             string referencedName = ElementSaveExtensions.DecodeOwnerName(match.Value);
             if (!ReferenceKeywords.Contains(referencedName) && !IsInstanceNameRead(owner, referencedName)
+                && !IsTextureRead(owner, referencedName) && Gum.Expressions.EvaluatedSyntax.TryGetEnumValue(referencedName) == null
                 && !VariableExists(owner, referencedName, readFromOwnInstance: true))
             {
                 string? brokenCause = DescribeBrokenExposedVariable(owner, referencedName);

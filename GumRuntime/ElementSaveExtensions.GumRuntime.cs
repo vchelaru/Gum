@@ -2916,6 +2916,11 @@ namespace GumRuntime
                 // Judged by the value's own type (ReportedMismatch).
                 return liveValue;
             }
+            if (readsThisElement && LiveReferenceNames.TryResolveTextureValue(liveRoot, right, out liveValue))
+            {
+                // Judged by the value's own type (ReportedMismatch).
+                return liveValue;
+            }
             if (readsThisElement && LiveReferenceNames.TryResolveInstanceName(stateSave, right, out liveValue))
             {
                 sourceType = "string";

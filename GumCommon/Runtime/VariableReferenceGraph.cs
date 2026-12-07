@@ -1529,6 +1529,11 @@ public sealed class VariableReferenceGraph
 
                 string decoded = ElementSaveExtensions.DecodeOwnerName(path);
                 reads.Add(decoded);
+                // Sprite.Texture.Width changes when Sprite.SourceFile does.
+                if (LiveReferenceNames.IsTexturePath(decoded, out int ownerLength, out _))
+                {
+                    reads.Add(ownerLength == 0 ? SourceFileName : decoded.Substring(0, ownerLength + 1) + SourceFileName);
+                }
                 if (IsLiveLayoutPath(decoded))
                 {
                     readsLiveLayout = true;
@@ -1541,6 +1546,8 @@ public sealed class VariableReferenceGraph
         }
         return readsLiveLayout;
     }
+
+    private const string SourceFileName = "SourceFile";
 
     private const string CurrentLanguagePath = "Localization.CurrentLanguage";
 

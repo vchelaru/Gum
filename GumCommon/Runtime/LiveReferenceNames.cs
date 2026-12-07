@@ -38,7 +38,8 @@ internal static class LiveReferenceNames
         return TryGetAbsoluteSelector(path, nameStart, out _)
             || IsSiblingIndexPath(path)
             || path == VariableReferenceGraph.CanvasWidthReadName || path == VariableReferenceGraph.CanvasHeightReadName
-            || path == LocalizationCurrentLanguagePath;
+            || path == LocalizationCurrentLanguagePath
+            || IsTexturePath(path, out _, out _);
     }
 
     // Whether path is Index or ends in .Index, compared in place.
@@ -70,6 +71,59 @@ internal static class LiveReferenceNames
         }
 
         value = selector(target);
+        return true;
+    }
+
+    internal const string TextureName = "Texture";
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is <c>Texture.Member</c> or <c>Instance.Texture.Member</c>, the object path
+    /// <see cref="TryResolveTextureValue"/> reads. <paramref name="ownerLength"/> is the length of the instance part
+    /// (0 for none) and <paramref name="memberStart"/> where the member begins.
+    /// </summary>
+    internal static bool IsTexturePath(string path, out int ownerLength, out int memberStart)
+    {
+        ownerLength = 0;
+        memberStart = 0;
+        int memberDot = path.LastIndexOf('.');
+        if (memberDot <= 0 || memberDot == path.Length - 1)
+        {
+            return false;
+        }
+        int textureStart = path.LastIndexOf('.', memberDot - 1) + 1;
+        if (memberDot - textureStart != TextureName.Length
+            || string.CompareOrdinal(path, textureStart, TextureName, 0, TextureName.Length) != 0)
+        {
+            return false;
+        }
+        ownerLength = textureStart == 0 ? 0 : textureStart - 1;
+        memberStart = memberDot + 1;
+        return true;
+    }
+
+    /// <summary>
+    /// Resolves <c>Texture.Width</c>, <c>Texture.Height</c> and <c>Texture.Name</c> (optionally after an instance name)
+    /// to the texture a Sprite or NineSlice shows, read from <paramref name="liveRoot"/>'s live tree. False for any other
+    /// path and for an owner that is not a Sprite or NineSlice (a component's own <c>Texture</c> variable is a
+    /// variable). With no texture loaded it is true with a null value.
+    /// </summary>
+    internal static bool TryResolveTextureValue(GraphicalUiElement? liveRoot, string path, out object? value)
+    {
+        value = null;
+        if (liveRoot == null || !IsTexturePath(path, out int ownerLength, out int memberStart))
+        {
+            return false;
+        }
+        GraphicalUiElement? owner = ownerLength == 0 ? liveRoot : liveRoot.GetGraphicalUiElementByName(path.Substring(0, ownerLength));
+        if (owner?.RenderableComponent is not RenderingLibrary.Graphics.ITextureCoordinate)
+        {
+            return false;
+        }
+        // True with no value when nothing is loaded, so the path is never read as an instance name (Texture.Name).
+#if !FRB
+        // The FlatRedBall build does not compile the texture reader.
+        owner.TryReadTextureMember(path.Substring(memberStart), out value);
+#endif
         return true;
     }
 

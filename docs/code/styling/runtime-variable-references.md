@@ -31,6 +31,8 @@ Without the optional [Gum.Expressions](#expression-support-optional) package, th
 | Absolute variables: `Width = OtherInstance.AbsoluteWidth` | Yes | Yes |
 | Canvas size: `MaxHeight = GraphicalUiElement.CanvasHeight` | Yes | Yes |
 | A variable of the parent: `Width = Parent.Width`, `X = @Parent.X` | Yes | Yes |
+| The texture of a Sprite or NineSlice: `Width = @Texture.Width` | Yes | Yes |
+| An enum value: `Width = @TextureAddress == TextureAddress.Custom ? 10 : 20` | No | Yes |
 | Position among siblings, an `int`: `AutoGridHorizontalCells = @Index` | Yes, into an `int` variable | Yes |
 | Current language, an `int`: `AutoGridHorizontalCells = global::Localization.CurrentLanguage` | Yes, into an `int` variable | Yes |
 | Other arithmetic on any of these: `X = @Index * 40 + 10` | No | Yes |

@@ -403,6 +403,24 @@ A bare `Parent` is the parent of the containing component or screen. In a compon
 Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
+### Reading a Sprite's Texture
+
+On a Sprite or NineSlice, `Texture` is the loaded texture, as `sprite.Texture` is in code. `@Texture.Width` and `@Texture.Height` are its size in pixels and `@Texture.Name` is the file it was loaded from. `TextureWidth`, `TextureHeight`, `TextureLeft` and `TextureTop` stay the source rectangle. The row updates when `SourceFile` changes.
+
+A pixel-art Sprite can be sized to the largest whole multiple of its texture (or of its source rectangle when `TextureAddress` is `Custom`) that fits its parent. Set the Sprite's `Width Units` to `Absolute` and add this row:
+
+```csharp
+Width = (@TextureAddress == TextureAddress.Custom ? @TextureWidth : @Texture.Width) * Floor(@Parent.Width / (@TextureAddress == TextureAddress.Custom ? @TextureWidth : @Texture.Width))
+```
+
+A 30-pixel texture inside a 100-pixel parent gets a width of `90`.
+
+An enum value is written as in C#, such as `TextureAddress.Custom`, or as its name in quotes, such as `"Custom"`. On a component, a variable named `Texture` is an ordinary variable.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ### Position Among Siblings with Index
 
 `Index` is the position of an instance among the instances that share its parent, counting from zero. The first instance is `0`, the next is `1`, and so on. Combined with `@`, a single row gives every copy of an instance a value based on where it sits:

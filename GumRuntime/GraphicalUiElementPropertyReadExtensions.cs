@@ -323,6 +323,23 @@ public static class GraphicalUiElementPropertyReadExtensions
         return texture != null;
     }
 
+    // Reads Width, Height or Name of the texture a Sprite/NineSlice shows, the members a variable reference reads
+    // through Texture (Sprite.Texture.Width). Reflection keeps this reader free of the backend texture type.
+    internal static bool TryReadTextureMember(this GraphicalUiElement element, string member, out object? value)
+    {
+        value = null;
+        if (member != "Width" && member != "Height" && member != "Name")
+        {
+            return false;
+        }
+        if (!element.TryGetTexture(out object? texture) || texture == null)
+        {
+            return false;
+        }
+        value = ResolveReflectedProperty(texture.GetType(), member)?.GetValue(texture);
+        return value != null;
+    }
+
     // Recovers a Sprite/NineSlice source path from its texture's Name (stamped by the content loader on
     // load). Done by reflection so this shared reader needs no reference to the backend texture type.
     private static string? TryReadTextureName(GraphicalUiElement element)
