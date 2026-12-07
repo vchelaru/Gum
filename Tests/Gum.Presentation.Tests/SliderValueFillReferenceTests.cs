@@ -38,7 +38,7 @@ public class SliderValueFillReferenceTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(0.0, 0f)]
+    [InlineData(25.0, 25f)]
     [InlineData(50.0, 50f)]
     [InlineData(100.0, 100f)]
     public void Canvas_SliderValueOnInstance_FillEndsAtThumbCenter(double value, float expectedPercent)

@@ -126,12 +126,6 @@ slider.ValueChanged += (_, _) =>
 
 `ValueChanged` is raised as the thumb moves. `ValueChangeCompleted` is raised once when the button is released, so use it for work that should not run every frame, such as saving a setting. `IsSnapToTickEnabled` applies in both modes.
 
-## Value Fill in the Gum Tool
+## Slider in the Gum Tool
 
-The Slider has no part that fills the track up to the thumb the way a ProgressBar's indicator does. A variable reference adds one to the Slider component that the Add Forms dialog creates. The thumb's `X` is the value's percentage of the track, so a fill whose `Width` copies it ends at the thumb's center.
-
-1. Add a NineSlice named `FillInstance` to the Slider component, and set its `Parent` to `TrackInstance`.
-2. Set its `Width Units` to `PercentageOfParent`.
-3. Add this line to its `Variable References`: `Width = ThumbInstance.X`
-
-The fill follows `Value` on the canvas when `Value` is set on an instance in the Behavior category of the **Variables** tab, and in a game as `Value` changes. The line needs no Gum.Expressions package.
+For adding a value fill to the Slider component in the Gum tool, see [Slider](../../gum-tool/forms-controls/slider.md).
