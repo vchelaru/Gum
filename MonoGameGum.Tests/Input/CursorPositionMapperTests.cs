@@ -98,14 +98,14 @@ public class CursorPositionMapperTests : BaseTestClass
 
         _cursor.Mouse = MouseAt(400, 280, leftDown: false);
         Frame();
-        _cursor.WindowOver.ShouldBeNull();
+        _cursor.VisualOver.ShouldBeNull();
         _cursor.Mouse = MouseAt(400, 280, leftDown: true);
         Frame();
         _cursor.Mouse = MouseAt(400, 280, leftDown: false);
         Frame();
 
         clicks.ShouldBe(0);
-        _cursor.WindowOver.ShouldBeNull();
+        _cursor.VisualOver.ShouldBeNull();
     }
 
     [Fact]

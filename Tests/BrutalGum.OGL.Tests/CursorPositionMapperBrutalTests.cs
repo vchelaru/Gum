@@ -90,6 +90,6 @@ public class CursorPositionMapperBrutalTests : BaseTestClass
 
         counts[0].ShouldBe(0);
         counts[1].ShouldBe(0);
-        GumService.Default.Cursor.WindowOver.ShouldBeNull();
+        GumService.Default.Cursor.VisualOver.ShouldBeNull();
     }
 }
