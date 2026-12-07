@@ -494,20 +494,38 @@ public partial class InteractiveGue : GraphicalUiElement
     public event Action<object, RoutedEventArgs>? RollOverBubbling;
 
 
-    public void CallClick() => Click?.Invoke(this, EventArgs.Empty);
-    public void CallRightClick() => RightClick?.Invoke(this, EventArgs.Empty);  
+    // Raised from code, so the args name no input device.
+    public void CallClick() => RaiseInput(Click, this, inputDevice: null);
+    public void CallRightClick() => RaiseInput(RightClick, this, inputDevice: null);
 
     // RollOff is determined outside of the individual InteractiveGue so we need to have this callable externally..
-    public void TryCallRollOff(ICursor? cursor = null)
+    public void TryCallRollOff(ICursor? cursor = null) => RaiseInput(RollOff, this, cursor);
+
+    public void TryCallDragging(ICursor? cursor = null) => RaiseInput(Dragging, this, cursor);
+
+    public void TryCallRemoveAsPushed(ICursor? cursor = null) => RaiseInput(RemovedAsPushed, this, cursor);
+
+    public void TryCallRollOn(ICursor? cursor = null) => RaiseInput(RollOn, this, cursor);
+
+    public void TryCallRollOver(ICursor? cursor = null) => RaiseInput(RollOver, this, cursor);
+
+    public void TryCallHoverOver(ICursor? cursor = null) => RaiseInput(HoverOver, this, cursor);
+
+    public void TryCallPush(ICursor? cursor = null) => RaiseInput(Push, this, cursor);
+
+    // Input events raise pooled InputEventArgs naming the device (#8675, #8929), since some fire every frame.
+    // Each overload returns whether a handler set Handled.
+    static bool RaiseInput(EventHandler? handler, InteractiveGue sender, object? inputDevice)
     {
-        if (RollOff == null)
+        if (handler == null)
         {
-            return;
+            return false;
         }
-        InputEventArgs args = InputEventArgsPool.Rent(cursor);
+        InputEventArgs args = InputEventArgsPool.Rent(inputDevice);
         try
         {
-            RollOff.Invoke(this, args);
+            handler(sender, args);
+            return args.Handled;
         }
         finally
         {
@@ -515,25 +533,41 @@ public partial class InteractiveGue : GraphicalUiElement
         }
     }
 
-    public void TryCallDragging()
+    static bool RaiseInput(EventHandler<RoutedEventArgs>? handler, InteractiveGue sender, object? inputDevice)
     {
-        Dragging?.Invoke(this, EventArgs.Empty);
+        if (handler == null)
+        {
+            return false;
+        }
+        InputEventArgs args = InputEventArgsPool.Rent(inputDevice);
+        try
+        {
+            handler(sender, args);
+            return args.Handled;
+        }
+        finally
+        {
+            InputEventArgsPool.Return(args);
+        }
     }
 
-    public void TryCallRemoveAsPushed() =>
-        RemovedAsPushed?.Invoke(this, EventArgs.Empty);
-
-    public void TryCallRollOn() =>
-        RollOn?.Invoke(this, EventArgs.Empty);
-
-    public void TryCallRollOver() =>
-        RollOver?.Invoke(this, EventArgs.Empty);
-
-    public void TryCallHoverOver() =>
-        HoverOver?.Invoke(this, EventArgs.Empty);
-
-    public void TryCallPush() =>
-        Push?.Invoke(this, EventArgs.Empty);
+    static bool RaiseInput(Action<object, RoutedEventArgs>? handler, InteractiveGue sender, object? inputDevice)
+    {
+        if (handler == null)
+        {
+            return false;
+        }
+        InputEventArgs args = InputEventArgsPool.Rent(inputDevice);
+        try
+        {
+            handler(sender, args);
+            return args.Handled;
+        }
+        finally
+        {
+            InputEventArgsPool.Return(args);
+        }
+    }
 
     #endregion
 
@@ -629,42 +663,26 @@ public partial class InteractiveGue : GraphicalUiElement
                 if (asInteractive.ClickPreview != null &&
                     !handledActions.HandledClickPreview && cursor.PrimaryClick)
                 {
-                    var args = InputEventArgsPool.Rent(cursor);
-                    try
-                    {
-                        asInteractive.ClickPreview(asInteractive, args);
-                        InvalidateCursorWorldCache();
+                    bool handled = RaiseInput(asInteractive.ClickPreview, asInteractive, cursor);
+                    InvalidateCursorWorldCache();
 
-                        if (args.Handled)
-                        {
-                            cursor.WindowPushed = asInteractive;
-                            LastVisualPushed = asInteractive;
-
-                            handledActions.HandledClickPreview = true;
-                        }
-                    }
-                    finally
+                    if (handled)
                     {
-                        InputEventArgsPool.Return(args);
+                        cursor.WindowPushed = asInteractive;
+                        LastVisualPushed = asInteractive;
+
+                        handledActions.HandledClickPreview = true;
                     }
                 }
                 if (asInteractive.PushPreview != null &&
                     !handledActions.handledPushPreview && cursor.PrimaryPush)
                 {
-                    var args = InputEventArgsPool.Rent(cursor);
-                    try
-                    {
-                        asInteractive.PushPreview(asInteractive, args);
-                        InvalidateCursorWorldCache();
+                    bool handled = RaiseInput(asInteractive.PushPreview, asInteractive, cursor);
+                    InvalidateCursorWorldCache();
 
-                        if (args.Handled)
-                        {
-                            handledActions.handledPushPreview = true;
-                        }
-                    }
-                    finally
+                    if (handled)
                     {
-                        InputEventArgsPool.Return(args);
+                        handledActions.handledPushPreview = true;
                     }
                 }
             }
@@ -801,8 +819,7 @@ public partial class InteractiveGue : GraphicalUiElement
                             cursor.WindowPushed = asInteractive;
                             LastVisualPushed = asInteractive;
 
-                            if (asInteractive.Push != null)
-                                asInteractive.Push(asInteractive, EventArgs.Empty);
+                            RaiseInput(asInteractive.Push, asInteractive, cursor);
 
 
                             //cursor.GrabWindow(this);
@@ -830,33 +847,14 @@ public partial class InteractiveGue : GraphicalUiElement
                                     handledActions.DidClickOccur = true;
                                 }
 
-                                if (asInteractive.Click != null && handledActions.HandledClickPreview == false)
+                                if (handledActions.HandledClickPreview == false)
                                 {
-                                    // Should InputDevice be the cursor? Or the underlying hardware?
-                                    // I don't know if we have access to the underlying hardware here...
-                                    var args = InputEventArgsPool.Rent(cursor);
-                                    try
-                                    {
-                                        asInteractive.Click(asInteractive, args);
-                                    }
-                                    finally
-                                    {
-                                        InputEventArgsPool.Return(args);
-                                    }
-
-
+                                    // InputDevice is the cursor, not the underlying hardware.
+                                    RaiseInput(asInteractive.Click, asInteractive, cursor);
                                 }
-                                if(asInteractive.DoubleClick != null && cursor.PrimaryDoubleClick && handledActions.HandledClickPreview == false)
+                                if(cursor.PrimaryDoubleClick && handledActions.HandledClickPreview == false)
                                 {
-                                    var args = InputEventArgsPool.Rent(cursor);
-                                    try
-                                    {
-                                        asInteractive.DoubleClick(asInteractive, args);
-                                    }
-                                    finally
-                                    {
-                                        InputEventArgsPool.Return(args);
-                                    }
+                                    RaiseInput(asInteractive.DoubleClick, asInteractive, cursor);
                                 }
                                 //if (cursor.PrimaryClickNoSlide && ClickNoSlide != null)
                                 //{
@@ -878,18 +876,7 @@ public partial class InteractiveGue : GraphicalUiElement
                         {
                             if(cursor.VisualRightPushed == asInteractive)
                             {
-                                if (asInteractive.RightClick != null)
-                                {
-                                    var args = InputEventArgsPool.Rent(cursor);
-                                    try
-                                    {
-                                        asInteractive.RightClick(asInteractive, args);
-                                    }
-                                    finally
-                                    {
-                                        InputEventArgsPool.Return(args);
-                                    }
-                                }
+                                RaiseInput(asInteractive.RightClick, asInteractive, cursor);
                             }
                         }
 
@@ -899,12 +886,12 @@ public partial class InteractiveGue : GraphicalUiElement
                 {
                     if (handledActions.HandledRollOver == false && (cursor.XChange != 0 || cursor.YChange != 0))
                     {
-                        handledActions.HandledRollOver = RaiseBubbling(asInteractive.RollOverBubbling, asInteractive);
+                        handledActions.HandledRollOver = RaiseInput(asInteractive.RollOverBubbling, asInteractive, cursor);
                     }
 
                     if (cursor.ScrollWheelChange != 0 && handledActions.HandledMouseWheel == false)
                     {
-                        handledActions.HandledMouseWheel = RaiseBubbling(asInteractive.MouseWheelScroll, asInteractive);
+                        handledActions.HandledMouseWheel = RaiseInput(asInteractive.MouseWheelScroll, asInteractive, cursor);
                     }
 
                     // ClickBubbling is raised child-first as the recursion unwinds. DidClickOccur
@@ -912,7 +899,7 @@ public partial class InteractiveGue : GraphicalUiElement
                     // setting Handled stops it from reaching further ancestors.
                     if (handledActions.DidClickOccur && handledActions.HandledClick == false)
                     {
-                        handledActions.HandledClick = RaiseBubbling(asInteractive.ClickBubbling, asInteractive);
+                        handledActions.HandledClick = RaiseInput(asInteractive.ClickBubbling, asInteractive, cursor);
                     }
                 }
 
@@ -920,25 +907,6 @@ public partial class InteractiveGue : GraphicalUiElement
         }
 
         return handledByThis || handledByChild;
-    }
-
-    // Raises a bubbling event (RollOverBubbling, MouseWheelScroll, ClickBubbling) with pooled args and returns Handled.
-    static bool RaiseBubbling(Action<object, RoutedEventArgs>? handler, InteractiveGue sender)
-    {
-        if (handler == null)
-        {
-            return false;
-        }
-        RoutedEventArgs args = RoutedEventArgsPool<RoutedEventArgs>.Rent();
-        try
-        {
-            handler(sender, args);
-            return args.Handled;
-        }
-        finally
-        {
-            RoutedEventArgsPool<RoutedEventArgs>.Return();
-        }
     }
 
     protected override bool IsOutsideOfBoundsHitTestingEnabled =>
@@ -1267,14 +1235,14 @@ public partial class InteractiveGue : GraphicalUiElement
         if(!_hasSubscribedLosePusheEvents)
         {
             _hasSubscribedLosePusheEvents = true;
-            Click += (_, _) => _losePush?.Invoke(this, EventArgs.Empty);
+            Click += (_, args) => _losePush?.Invoke(this, args);
             RollOff += (_, args) =>
             {
                 ICursor? cursor = (args as InputEventArgs)?.InputDevice as ICursor;
 
                 if(cursor?.WindowPushed == this)
                 {
-                    _losePush?.Invoke(this, EventArgs.Empty);
+                    _losePush?.Invoke(this, args);
                 }
 
             };
@@ -1992,13 +1960,13 @@ public static class GueInteractiveExtensionMethods
         {
             if (lastVisualOver != visualOverAsInteractive)
             {
-                visualOverAsInteractive.TryCallRollOn();
+                visualOverAsInteractive.TryCallRollOn(cursor);
             }
 
-            visualOverAsInteractive.TryCallHoverOver();
+            visualOverAsInteractive.TryCallHoverOver(cursor);
             if (cursor.XChange != 0 || cursor.YChange != 0)
             {
-                visualOverAsInteractive.TryCallRollOver();
+                visualOverAsInteractive.TryCallRollOver(cursor);
             }
         }
 
@@ -2007,7 +1975,7 @@ public static class GueInteractiveExtensionMethods
         {
             if(windowPushedBefore is InteractiveGue interactiveBefore)
             {
-                interactiveBefore.TryCallRemoveAsPushed();
+                interactiveBefore.TryCallRemoveAsPushed(cursor);
             }
         }
         if(cursor.PrimaryDown == false)
@@ -2021,7 +1989,7 @@ public static class GueInteractiveExtensionMethods
         }
         if(cursor.WindowPushed != null && cursor.PrimaryDown)
         {
-            cursor.WindowPushed.TryCallDragging();
+            cursor.WindowPushed.TryCallDragging(cursor);
         }
 
         // the click/push actions need to be after the UI activity

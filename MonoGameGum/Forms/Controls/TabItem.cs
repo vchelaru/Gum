@@ -198,7 +198,7 @@ public class TabItem : FrameworkElement, ISelectableRow
             IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
         }
         UpdateState();
-        Pushed?.Invoke(this, EventArgs.Empty);
+        Pushed?.Invoke(this, args);
     }
 
     private void HandleInteractionChanged(object? sender, EventArgs args) => UpdateState();

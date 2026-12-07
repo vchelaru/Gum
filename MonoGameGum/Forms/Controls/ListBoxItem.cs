@@ -252,7 +252,7 @@ public class ListBoxItem :
             IsSelected = true;
 
         }
-        Pushed?.Invoke(this, EventArgs.Empty);
+        Pushed?.Invoke(this, args);
     }
 
     private void HandleClick(object? sender, EventArgs args)
@@ -263,7 +263,7 @@ public class ListBoxItem :
             IsSelected = true;
 
         }
-        Clicked?.Invoke(this, EventArgs.Empty);
+        Clicked?.Invoke(this, args);
     }
 
 #endregion

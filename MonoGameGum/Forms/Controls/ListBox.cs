@@ -1150,12 +1150,12 @@ public class ListBox : ItemsControl, IInputReceiver
 
     private void HandleListBoxItemClicked(object? sender, EventArgs e)
     {
-        OnItemClicked(sender, EventArgs.Empty);
+        OnItemClicked(sender, e);
     }
 
     private void HandleListBoxItemPushed(object? sender, EventArgs e)
     {
-        OnItemPushed(sender, EventArgs.Empty);
+        OnItemPushed(sender, e);
     }
 
     private void HandleListBoxItemDragging(object? sender, EventArgs e)
