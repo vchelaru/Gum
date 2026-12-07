@@ -88,16 +88,7 @@ public class Game1 : Game
     {
         _uiTarget = new RenderTarget2D(GraphicsDevice, CanvasWidth, CanvasHeight);
         _effect = new BasicEffect(GraphicsDevice) { TextureEnabled = true };
-
-        float halfWidth = Projection.QuadSize.X / 2;
-        float halfHeight = Projection.QuadSize.Y / 2;
-        _quad = new[]
-        {
-            new VertexPositionTexture(new Vector3(-halfWidth,  halfHeight, 0), new Vector2(0, 0)),
-            new VertexPositionTexture(new Vector3( halfWidth,  halfHeight, 0), new Vector2(1, 0)),
-            new VertexPositionTexture(new Vector3(-halfWidth, -halfHeight, 0), new Vector2(0, 1)),
-            new VertexPositionTexture(new Vector3( halfWidth, -halfHeight, 0), new Vector2(1, 1)),
-        };
+        _quad = Projection.CreateQuadVertices();
     }
 
     protected override void Update(GameTime gameTime)

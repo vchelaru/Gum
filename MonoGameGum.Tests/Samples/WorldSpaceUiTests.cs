@@ -95,6 +95,23 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
+    public void CreateQuadVertices_EachCornerOnScreen_MapsToItsTextureCoordinateOnTheCanvas()
+    {
+        // The drawn texture and the cursor mapping must agree on which corner is which.
+        foreach (VertexPositionTexture vertex in _projection.CreateQuadVertices())
+        {
+            Vector3 screen = _projection.Viewport.Project(Vector3.Transform(vertex.Position, _projection.QuadWorld),
+                _projection.Projection, _projection.View, Matrix.Identity);
+
+            Vector2? canvas = _projection.ScreenToCanvas(new Vector2(screen.X, screen.Y), clampToEdge: true);
+
+            canvas.ShouldNotBeNull();
+            canvas.Value.X.ShouldBe(vertex.TextureCoordinate.X * _projection.CanvasSize.X, tolerance: 1.5f);
+            canvas.Value.Y.ShouldBe(vertex.TextureCoordinate.Y * _projection.CanvasSize.Y, tolerance: 1.5f);
+        }
+    }
+
+    [Fact]
     public void ScreenToCanvas_PointOffTheQuadWithClamp_ReturnsTheNearestEdge()
     {
         // Past the right edge, level with the middle of the canvas.

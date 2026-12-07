@@ -25,6 +25,23 @@ public class WorldQuadProjection
     public Vector2 CanvasSize { get; set; }
 
     /// <summary>
+    /// The quad as a four-vertex triangle strip in its own space, textured so the render target's
+    /// top-left is the quad's top-left, which is the mapping <see cref="ScreenToCanvas"/> assumes.
+    /// </summary>
+    public VertexPositionTexture[] CreateQuadVertices()
+    {
+        float halfWidth = QuadSize.X / 2;
+        float halfHeight = QuadSize.Y / 2;
+        return new[]
+        {
+            new VertexPositionTexture(new Vector3(-halfWidth,  halfHeight, 0), new Vector2(0, 0)),
+            new VertexPositionTexture(new Vector3( halfWidth,  halfHeight, 0), new Vector2(1, 0)),
+            new VertexPositionTexture(new Vector3(-halfWidth, -halfHeight, 0), new Vector2(0, 1)),
+            new VertexPositionTexture(new Vector3( halfWidth, -halfHeight, 0), new Vector2(1, 1)),
+        };
+    }
+
+    /// <summary>
     /// Casts a ray from the camera through <paramref name="screen"/> and returns where it hits the quad,
     /// in render-target pixels. Returns null if the ray misses the quad, or if <paramref name="clampToEdge"/>
     /// is true, only if it misses the quad's plane; otherwise the hit is clamped to the nearest edge.
