@@ -1238,6 +1238,69 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #endif
 #endif
 
+    /// <summary>
+    /// Whether this Text's font can draw <paramref name="codepoint"/>. A character already in the
+    /// font's atlas can always be drawn. Otherwise, a font from an in-memory font creator that reads
+    /// font files (such as KernSmith) can be drawn when its font file has the glyph, which automatic
+    /// font growth then adds. A pre-generated .fnt can draw only what its atlas has. On SkiaGum, the
+    /// character can be drawn when the font or a fallback system font has it.
+    /// </summary>
+    /// <param name="codepoint">A Unicode code point. For a character outside the Basic Multilingual
+    /// Plane (such as an emoji), combine its surrogate pair with <see cref="char.ConvertToUtf32(string, int)"/>,
+    /// or call <see cref="CanShowCharacters(string)"/>.</param>
+    public bool CanShowCharacter(int codepoint)
+    {
+#if SKIA
+        return ContainedText.CanShowCharacter(codepoint);
+#elif XNALIKE
+        BitmapFont? font = ContainedText.MeasurementFont ?? ContainedText.BitmapFont ?? global::RenderingLibrary.Graphics.Text.DefaultBitmapFont;
+        if (font == null)
+        {
+            return false;
+        }
+        return font.HasCharacter(codepoint)
+            || (CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGlyphQueryFontCreator<BitmapFont> glyphQuery
+                && glyphQuery.ContainsGlyph(font, codepoint) == true);
+#else
+        Font font = ContainedText.MeasurementFont ?? ContainedText.Font;
+        return font.HasCharacter(codepoint)
+            || (CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGlyphQueryFontCreator<Font> glyphQuery
+                && glyphQuery.ContainsGlyph(font, codepoint) == true);
+#endif
+    }
+
+    /// <summary>
+    /// Whether this Text's font can draw every character in <paramref name="text"/>, as
+    /// <see cref="CanShowCharacter(int)"/> decides for each one. A surrogate pair counts as one
+    /// character; an unpaired surrogate cannot be drawn. True for an empty string.
+    /// </summary>
+    public bool CanShowCharacters(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            int codepoint;
+            if (char.IsSurrogatePair(text, i))
+            {
+                codepoint = char.ConvertToUtf32(text[i], text[i + 1]);
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return false;
+            }
+            else
+            {
+                codepoint = text[i];
+            }
+
+            if (!CanShowCharacter(codepoint))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
 #if XNALIKE || RAYLIB
     // Issue #4542 (#4546 for Raylib): characters this Text has ever asked to grow into a font, at any
     // raster size -- survives a RegenerateOversampledFont building a brand-new font (replayed via

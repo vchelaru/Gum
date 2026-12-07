@@ -2084,6 +2084,29 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     internal Style GetStyle() => BuildRunStyle(string.Empty, null).Style;
 
     /// <summary>
+    /// Whether this Text's typeface, or the fallback typeface RichTextKit's
+    /// <see cref="FontFallback.CharacterMatcher"/> picks for the character, has a glyph for
+    /// <paramref name="codepoint"/>.
+    /// </summary>
+    internal bool CanShowCharacter(int codepoint)
+    {
+        SKTypeface typeface = FontMapper.Default.TypefaceFromStyle(GetStyle(), ignoreFontVariants: false);
+        if (HasGlyph(typeface, codepoint))
+        {
+            return true;
+        }
+        SKTypeface? fallback = FontFallback.CharacterMatcher.MatchCharacter(
+            typeface.FamilyName, typeface.FontWeight, typeface.FontWidth, typeface.FontSlant, null, codepoint);
+        return fallback != null && HasGlyph(fallback, codepoint);
+    }
+
+    private static bool HasGlyph(SKTypeface typeface, int codepoint)
+    {
+        using SKFont font = new(typeface);
+        return font.ContainsGlyph(codepoint);
+    }
+
+    /// <summary>
     /// A single run of text plus the RichTextKit <see cref="Style"/> it is drawn with. Produced by
     /// <see cref="GetStyledRuns"/> from BBCode markup (issue #3679) and fed to the TextBlock one
     /// <c>AddText</c> call per run so a line can carry mixed per-run color / size / weight / italic.

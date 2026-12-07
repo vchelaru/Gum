@@ -81,6 +81,32 @@ panel.AddChild(textBox);
 
 <figure><img src="../../.gitbook/assets/13_09 58 12.gif" alt=""><figcaption><p>TextBox only allowing numbers</p></figcaption></figure>
 
+### Refusing Characters the Font Can't Show
+
+`TextRuntime.CanShowCharacters` returns whether the Text's font can draw every character in a string. A font created at runtime (such as with KernSmith) can draw any character its font file has, even one it has not drawn yet. A pre-generated `.fnt` font can draw only the characters it was generated with.
+
+The following code refuses typed or pasted text that the TextBox's font can't show:
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+var textInstance = (TextRuntime)textBox.Visual.GetGraphicalUiElementByName("TextInstance");
+textBox.PreviewTextInput += (sender, args) =>
+{
+    if (!textInstance.CanShowCharacters(args.Text))
+    {
+        args.Handled = true;
+    }
+};
+panel.AddChild(textBox);
+```
+
+To check a single character, pass its code point to `CanShowCharacter`.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## IsReadOnly
 
 If `IsReadOnly` is set to true, then the user cannot modify a `TextBox`'s `Text`. Setting `IsReadOnly` to true results in the following TextBox behavior:

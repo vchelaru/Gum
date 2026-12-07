@@ -130,12 +130,16 @@ public static class GumFontGenerator
     {
         GuardBrowserBackend(backend);
         FontGeneratorOptions options = BuildOptionsWithBackend(bmfcSave, backend);
-        FontLoadResult font = string.IsNullOrEmpty(bmfcSave.FontFile)
-            ? ResolveFamilyFont(bmfcSave.FontName, bmfcSave.IsBold, bmfcSave.IsItalic)
-            : new FontLoadResult(ReadFontFileBytes(bmfcSave.FontFile!), 0);
+        FontLoadResult font = ResolveFont(bmfcSave.FontFile, bmfcSave.FontName, bmfcSave.IsBold, bmfcSave.IsItalic);
         options.FaceIndex = font.FaceIndex;
         return BmFont.BeginIncremental(font.Data, options, atlas);
     }
+
+    // The font file's bytes when there is one, otherwise the family's (see ResolveFamilyFont).
+    internal static FontLoadResult ResolveFont(string? fontFile, string fontName, bool isBold, bool isItalic) =>
+        string.IsNullOrEmpty(fontFile)
+            ? ResolveFamilyFont(fontName, isBold, isItalic)
+            : new FontLoadResult(ReadFontFileBytes(fontFile!), 0);
 
     // Mirror of KernSmith's font registry, which it does not expose (kaltinril/Kernsmith#374).
     private static readonly ConcurrentDictionary<string, FontLoadResult> _registeredFonts = new(StringComparer.OrdinalIgnoreCase);

@@ -133,6 +133,7 @@
 		<Compile Include="..\..\MonoGameGum\GueDeriving\ContainerRuntime.cs" Link="GueDeriving\ContainerRuntime.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\SpriteRuntime.cs" Link="GueDeriving\SpriteRuntime.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\TextRuntime.cs" Link="GueDeriving\TextRuntime.cs" />
+		<Compile Include="..\..\RenderingLibrary\Graphics\Fonts\IGlyphQueryFontCreator.cs" Link="Renderables\IGlyphQueryFontCreator.cs" />
 		<Compile Include="..\..\MonoGameGum\GueDeriving\CircleRuntime.cs" Link="GueDeriving\CircleRuntime.cs" />
 		<!--
 			ArcRuntime's canonical home is Runtimes/SkiaGum/GueDeriving/ (it's the
