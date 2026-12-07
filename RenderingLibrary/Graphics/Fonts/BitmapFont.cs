@@ -743,7 +743,7 @@ public class BitmapFont : IDisposable
     }
 
     // The space (synthesized when a font lacks it) and control characters are layout, never '?'.
-    private static bool IsBlank(int codepoint) => codepoint == ' ' || char.IsControl((char)codepoint);
+    private static bool IsBlank(int codepoint) => codepoint == ' ' || TextCodepoints.IsControl(codepoint);
 
     /// <summary>
     /// Whether this font has real glyph data for <paramref name="codepoint"/> -- as opposed to
@@ -758,34 +758,12 @@ public class BitmapFont : IDisposable
 
     /// <summary>
     /// Returns the distinct characters in <paramref name="text"/> this font has no real glyph data
-    /// for (see <see cref="HasCharacter(char)"/>), in first-encounter order, or an empty string when
-    /// every character is already present. A one-shot pre-pass over the whole string -- not a
-    /// per-character check in the hot wrap/measure loop.
+    /// for (see <see cref="HasCharacter(int)"/>), in first-encounter order, or an empty string when
+    /// every character is already present. A character outside the Basic Multilingual Plane is checked
+    /// and returned as one code point (a whole surrogate pair). A one-shot pre-pass over the whole
+    /// string -- not a per-character check in the hot wrap/measure loop.
     /// </summary>
-    public string GetMissingCharacters(string? text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return string.Empty;
-        }
-
-        StringBuilder? missing = null;
-        HashSet<char>? seen = null;
-        foreach (char c in text)
-        {
-            if (!HasCharacter(c))
-            {
-                seen ??= new HashSet<char>();
-                if (seen.Add(c))
-                {
-                    missing ??= new StringBuilder();
-                    missing.Append(c);
-                }
-            }
-        }
-
-        return missing?.ToString() ?? string.Empty;
-    }
+    public string GetMissingCharacters(string? text) => TextCodepoints.GetMissing(text, HasCharacter);
 
     /// <summary>
     /// Adds a kerning adjustment between two characters already present in this font. Used by

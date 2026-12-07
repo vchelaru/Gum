@@ -37,6 +37,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\ReferenceDependencies.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\StateApplyOrder.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\Runtime\VariableReferenceGraph.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)GumCommon\TextCodepoints.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCommon\TextHitTesting.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumCore\FrbFormsInternalsVisibleTo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)GumDataTypes\Behaviors\BehaviorInstanceSave.cs" />

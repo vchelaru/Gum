@@ -5,6 +5,7 @@ using RenderingLibrary.Graphics;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace MonoGameGum.Tests.Runtimes;
@@ -271,6 +272,80 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void Text_WhenGrowthThrows_ReportsOnce_AndDoesNotRetryTheBatch()
+    {
+        bool savedFlag = TextRuntime.UseAutomaticFontGrowth;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        List<string> reportedMessages = new();
+        System.Action<string> handler = reportedMessages.Add;
+        try
+        {
+            TextRuntime.UseAutomaticFontGrowth = true;
+            GrowableStubFontCreator creator = new();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = "StubFont";
+            creator.ThrowOnGrow = true;
+            creator.TryAddGlyphsCalls.Clear();
+            CustomSetPropertyOnRenderable.PropertyAssignmentError += handler;
+
+            textRuntime.Text = "A\U0001F600";
+            textRuntime.Text = "\U0001F600A";
+
+            creator.TryAddGlyphsCalls.ShouldBe(new[] { "\U0001F600" });
+            reportedMessages.ShouldContain(message => message.StartsWith("Error growing font via GrowableStubFontCreator"));
+            reportedMessages.Count(message => message.StartsWith("Error growing font")).ShouldBe(1);
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= handler;
+            TextRuntime.UseAutomaticFontGrowth = savedFlag;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
+    // #8940: two emoji sharing a high surrogate must each be grown, and replayed, as a whole code point.
+    [Fact]
+    public void RegenerateOversampledFont_ReplaysGrownCharactersOutsideTheBmp_AsWholeCodePoints()
+    {
+        bool savedOversampling = TextRuntime.UseFontOversampling;
+        bool savedGrowth = TextRuntime.UseAutomaticFontGrowth;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            TextRuntime.UseFontOversampling = true;
+            TextRuntime.UseAutomaticFontGrowth = true;
+            GrowableStubFontCreator creator = new();
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = "StubFont";
+            textRuntime.FontSize = 20;
+            creator.TryAddGlyphsCalls.Clear(); // isolate from the constructor's default text
+            textRuntime.Text = "\U0001F600\U0001F601";
+
+            Text text = (Text)textRuntime.RenderableComponent;
+            text.BitmapFont.HasCharacter(0x1F601).ShouldBeTrue("because the native font must have grown first");
+
+            textRuntime.RegenerateOversampledFont(2.5f).ShouldBeTrue();
+
+            text.BitmapFont.HasCharacter(0x1F600).ShouldBeTrue();
+            text.BitmapFont.HasCharacter(0x1F601).ShouldBeTrue();
+            creator.TryAddGlyphsCalls.Count.ShouldBe(2, "because the text grows once and the regenerated font gets one replay");
+            creator.TryAddGlyphsCalls[0].ShouldBe("\U0001F600\U0001F601");
+            // The replay also carries what the constructor's default text grew, before these.
+            creator.TryAddGlyphsCalls[1].ShouldEndWith("\U0001F600\U0001F601");
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedOversampling;
+            TextRuntime.UseAutomaticFontGrowth = savedGrowth;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     // Issue #6816: a character grown into the oversampled display font must be baked at that font's
     // own raster size, which includes FontScale.
     [Fact]
@@ -323,7 +398,8 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
     private sealed class GrowableStubFontCreator : IInMemoryFontCreator, IGrowableFontCreator
     {
         public List<string> TryAddGlyphsCalls { get; } = new();
-        public HashSet<char> UnrenderableCharacters { get; } = new();
+        public HashSet<int> UnrenderableCharacters { get; } = new();
+        public bool ThrowOnGrow { get; set; }
         public BmfcSave? LastBmfcSave { get; private set; }
 
         public BitmapFont? TryCreateFont(BmfcSave bmfcSave)
@@ -333,12 +409,17 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
             return font;
         }
 
-        public IReadOnlyList<char>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
         {
             LastBmfcSave = bmfcSave;
             TryAddGlyphsCalls.Add(characters);
-            List<char> failed = new();
-            foreach (char c in characters)
+            if (ThrowOnGrow)
+            {
+                throw new System.InvalidOperationException("Atlas is full");
+            }
+            List<int> failed = new();
+            // Reads code points the way KernSmith does, so a surrogate pair is one character.
+            foreach (int c in TextCodepoints.Enumerate(characters))
             {
                 if (font.HasCharacter(c))
                 {

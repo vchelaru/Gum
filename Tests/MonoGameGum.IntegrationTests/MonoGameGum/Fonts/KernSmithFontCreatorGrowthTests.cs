@@ -216,7 +216,7 @@ public class KernSmithFontCreatorGrowthTests : BaseTestClass
     // directly (that would make RenderingLibrary/MonoGameGum depend on the optional KernSmith
     // package), so it goes through the IGrowableFontCreator interface instead -- this explicit
     // implementation adapts the richer GlyphAdditionResult down to the interface's plain
-    // IReadOnlyList<char>? of failed characters.
+    // IReadOnlyList<int>? of failed code points.
     [Fact]
     public void IGrowableFontCreator_TryAddGlyphs_WhenFontWasNotCreatedByThisCreator_ReturnsNull()
     {
@@ -228,7 +228,7 @@ public class KernSmithFontCreatorGrowthTests : BaseTestClass
         BitmapFont untrackedFont = new BitmapFont((Texture2D)null!, MinimalFontData);
         untrackedFont.SetFontPattern(256, 256);
 
-        IReadOnlyList<char>? result = growable.TryAddGlyphs(untrackedFont, BuildBmfcSave(ranges: "65"), "B");
+        IReadOnlyList<int>? result = growable.TryAddGlyphs(untrackedFont, BuildBmfcSave(ranges: "65"), "B");
 
         result.ShouldBeNull();
     }
@@ -246,7 +246,7 @@ public class KernSmithFontCreatorGrowthTests : BaseTestClass
         font.ShouldNotBeNull();
         font!.HasCharacter('B').ShouldBeFalse();
 
-        IReadOnlyList<char>? failed = growable.TryAddGlyphs(font, bmfcSave, "B");
+        IReadOnlyList<int>? failed = growable.TryAddGlyphs(font, bmfcSave, "B");
 
         failed.ShouldNotBeNull();
         failed.ShouldBeEmpty();
@@ -268,10 +268,10 @@ public class KernSmithFontCreatorGrowthTests : BaseTestClass
         BitmapFont? font = creator.TryCreateFont(bmfcSave);
         font.ShouldNotBeNull();
 
-        IReadOnlyList<char>? failed = growable.TryAddGlyphs(font!, bmfcSave, "B→");
+        IReadOnlyList<int>? failed = growable.TryAddGlyphs(font!, bmfcSave, "B→");
 
         failed.ShouldNotBeNull();
-        failed.ShouldBe(new[] { '→' });
+        failed.ShouldBe(new[] { (int)'→' });
         font!.HasCharacter('B').ShouldBeTrue("because a failure for one requested character must not block the others in the same batch");
         font.HasCharacter('→').ShouldBeFalse();
     }

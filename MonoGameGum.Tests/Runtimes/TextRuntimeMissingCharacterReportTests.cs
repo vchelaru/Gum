@@ -115,6 +115,23 @@ public class TextRuntimeMissingCharacterReportTests : BaseTestClass
         }
     }
 
+    // #8940: an emoji is one code point, not its two UTF-16 surrogate halves.
+    [Fact]
+    public void Text_WhenFontLacksACharacterOutsideTheBmp_ReportsItAsOneCodePoint()
+    {
+        RunWithStubCreator(growth: false, messages =>
+        {
+            TextRuntime textRuntime = NewText("ReportFontNonBmp");
+            messages.Clear();
+
+            textRuntime.Text = "A\U0001F600";
+
+            messages.ShouldHaveSingleItem();
+            messages[0].ShouldContain("'\U0001F600' (U+1F600)");
+            messages[0].ShouldContain("Add 128512 to FontRanges.");
+        });
+    }
+
     [Fact]
     public void Text_WhenGrowthAddsTheCharacter_ReportsNothing()
     {
@@ -240,14 +257,14 @@ char id=66   x=10  y=0   width=10    height=10    xoffset=0     yoffset=0     xa
             return font;
         }
 
-        public IReadOnlyList<char>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
+        public IReadOnlyList<int>? TryAddGlyphs(BitmapFont font, BmfcSave bmfcSave, string characters)
         {
             foreach (char c in characters)
             {
                 font.AddOrUpdateCharacter(
                     new FontFileCharLine { Id = c, Width = 10, Height = 10, XAdvance = 10 }, 256, 256);
             }
-            return new List<char>();
+            return new List<int>();
         }
     }
 }

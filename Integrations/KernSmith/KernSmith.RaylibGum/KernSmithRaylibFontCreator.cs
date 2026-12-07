@@ -237,7 +237,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         _codepoints.TryGetValue(font.Texture.Id, out FontCodepoints? codepoints) ? codepoints.Contains(codepoint) : null;
 
     /// <inheritdoc/>
-    public IReadOnlyList<char>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
+    public IReadOnlyList<int>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
     {
         if (!_growableFonts.TryGetValue(font.Texture.Id, out GrowableFontState? state))
         {
@@ -257,7 +257,7 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
         }
 
         font = state.CanonicalFont;
-        return result.FailedCodepoints.Select(cp => (char)cp).ToArray();
+        return result.FailedCodepoints.ToArray();
     }
 
     /// <summary>
