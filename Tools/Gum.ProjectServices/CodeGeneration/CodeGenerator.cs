@@ -6975,7 +6975,7 @@ public class CodeGenerator
                 : "ComponentSave";
             if (instanceApi == VisualApi.Gum && context.CodeOutputProjectSettings.GenerateGumDataTypes)
             {
-                context.StringBuilder.AppendLine(context.Tabs + $"if({screenOrComponent}?.DefaultState != null);");
+                context.StringBuilder.AppendLine(context.Tabs + $"if({screenOrComponent}?.DefaultState != null)");
                 context.TabCount++;
                 context.StringBuilder.AppendLine(context.Tabs +
                     $"global::GumRuntime.ElementSaveExtensions.ApplyVariableReferences({_codeGenerationNameVerifier.ToCSharpMemberName(context.Instance.Name)}, {screenOrComponent}.DefaultState);");
