@@ -174,7 +174,7 @@ public class ButtonBase :
     {
         UpdateState();
 
-        Push?.Invoke(this, EventArgs.Empty);
+        Push?.Invoke(this, args);
     }
 
     private void HandleLosePush(object? sender, EventArgs args)
@@ -215,10 +215,7 @@ public class ButtonBase :
             return;
         }
 
-        var args = inputDevice != null
-            ? new InputEventArgs() { InputDevice = inputDevice } 
-            : EventArgs.Empty;
-        HandleClick(this, args);
+        HandleClick(this, new InputEventArgs() { InputDevice = inputDevice });
     }
 
     #region IInputReceiver Methods
@@ -252,8 +249,9 @@ public class ButtonBase :
                 IsEnabled)
             {
                 wasPushedOnCurrentHold = true;
-                this.HandlePush(this, EventArgs.Empty);
-                this.HandleClick(this, new InputEventArgs() { InputDevice = gamepad });
+                InputEventArgs args = new InputEventArgs() { InputDevice = gamepad };
+                this.HandlePush(this, args);
+                this.HandleClick(this, args);
 
             }
             else if(gamepad.ButtonReleased(ClickGamepadButton))
@@ -356,8 +354,9 @@ public class ButtonBase :
 
                 wasPushedOnCurrentHold = true;
 
-                this.HandlePush(this, EventArgs.Empty);
-                this.HandleClick(this, new InputEventArgs() { InputDevice = keyboard });
+                InputEventArgs args = new InputEventArgs() { InputDevice = keyboard };
+                this.HandlePush(this, args);
+                this.HandleClick(this, args);
 
                 UpdateState();
 

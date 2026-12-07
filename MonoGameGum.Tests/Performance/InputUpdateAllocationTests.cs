@@ -184,6 +184,31 @@ public class InputUpdateAllocationTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_CursorMovingOverButtonWithHoverOverAndRollOverHandlers_AllocatesNothing()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int cursorReadCount = 0;
+        button.Visual.HoverOver += (_, args) => { if (((InputEventArgs)args).InputDevice == _cursor) cursorReadCount++; };
+        button.Visual.RollOver += (_, args) => { if (((InputEventArgs)args).InputDevice == _cursor) cursorReadCount++; };
+        PlaceCursor(button.Visual);
+        MouseState center = _cursor.Next;
+        bool right = false;
+
+        AllocationResult result = AllocationMeasurer.Measure(() =>
+        {
+            right = !right;
+            _cursor.Next = new MouseState(center.X + (right ? 1 : 0), center.Y, 0, ButtonState.Released,
+                ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released);
+            Frame();
+        }, warmupIterations: 60, measuredIterations: 300);
+        _output.WriteLine($"cursor moving over Button with HoverOver and RollOver handlers: {result.TotalBytes} bytes over {result.Iterations} frames");
+
+        result.TotalBytes.ShouldBe(0);
+        cursorReadCount.ShouldBeGreaterThanOrEqualTo(600);
+    }
+
+    [Fact]
     public void Update_FocusedTextBoxAndHoveredButtonWithToolTip_AllocatesNothing()
     {
         TextBox textBox = new TextBox();

@@ -1330,7 +1330,11 @@ public abstract class TextBoxBase :
 
             if (IsEnabled && gamepad.ButtonPushed(GamepadButton.A))
             {
+#if FRB
                 this.Visual.CallClick();
+#else
+                this.Visual.CallClick(gamepad);
+#endif
 
                 ControllerButtonPushed?.Invoke(GamepadButton.A);
             }

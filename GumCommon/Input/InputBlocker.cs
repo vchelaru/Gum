@@ -48,7 +48,7 @@ internal sealed class InputBlocker
         {
             cursor.WindowPushed = null;
             InteractiveGue.LastVisualPushed = null;
-            pushed.TryCallRemoveAsPushed();
+            pushed.TryCallRemoveAsPushed(cursor);
         }
         if (cursor.VisualRightPushed is InteractiveGue rightPushed && InteractiveGue.IsInputBlockedInParentChain(rightPushed))
         {
