@@ -2,7 +2,7 @@
 
 ### Introduction
 
-Each Sprite in a Gum project points at an image file, such as `Icons/Sword.png`. A game that packs those images into one atlas for shipping can keep the project as it is and redirect each Sprite to the atlas when the project loads. Each Sprite then draws its file's region of the atlas.
+This page is for projects whose Sprites reference individual image files, such as `Icons/Sword.png`, that the game packs into one atlas at build time. The code below redirects each Sprite to its file's region of the atlas when the project loads, so the project itself does not change.
 
 This is an advanced sample. It replaces the object Gum creates for every Sprite and intercepts every `SourceFile` assignment, so read the limits below before using it.
 

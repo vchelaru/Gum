@@ -196,7 +196,7 @@ Three habits that cost words without buying understanding:
 
 **Read-aloud test.** If a clause repeats the clause before it, or the sentence runs out of breath, rewrite it. Do not shorten it.
 
-**No claims about what projects or users "usually" or "typically" do.** State what Gum does instead, because such claims cannot be verified and are often wrong.
+**Never assume how the reader's project or game is set up**, whether by saying what projects "usually" do or by silently assuming one pipeline. When a page applies only to one setup, state that setup as the page's condition.
 
 ❌ "Set `text.Font` to a path ending in `.ttf` to bypass family name resolution and route the value through the file backed rasterization path rather than the operating system font lookup. This happens automatically, and there is nothing to enable."
 
