@@ -1041,12 +1041,14 @@ public class TabControl : ItemsControl, IGamepadButtonReceiver, IKeyboardShortcu
         UpdateTabFocusStates();
     }
 
-    // True only while keyboard or gamepad input is changing the selection. A push is marked on the tab
-    // instead (TabItem.IsSelectingFromUi).
+    // True from keyboard or gamepad input until its selection change is raised. A push is marked on the
+    // tab instead (TabItem.IsSelectingFromUi).
     private bool _isUiSelectionChange;
 
     private void RaiseSelectionChanged(SelectionChangedEventArgs args, bool byUi)
     {
+        // The input made only this change; one a handler makes in code is not UI-driven.
+        _isUiSelectionChange = false;
         if (args.AddedItems.Count > 0 || args.RemovedItems.Count > 0)
         {
             // Every selection change lands here, the setter, a tab pushed by the user, and the default selection

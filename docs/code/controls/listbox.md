@@ -175,7 +175,7 @@ listBox.SelectionChanged += (sender, args) =>
 };
 ```
 
-The SelectionChangedByUi event is raised only when the user changes the selection by clicking or tapping an item, or with the keyboard or gamepad. Setting `SelectedIndex`, `SelectedObject` or `SelectedItems` in code does not raise it. It is raised right after SelectionChanged, with the same arguments.
+The `SelectionChangedByUi` event is raised only when the user changes the selection by clicking or tapping an item, or with the keyboard or gamepad. Setting `SelectedIndex`, `SelectedObject` or `SelectedItems` in code does not raise it. It is raised right after `SelectionChanged`, with the same arguments.
 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source.

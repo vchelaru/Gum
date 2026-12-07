@@ -733,12 +733,14 @@ public class ListBox : ItemsControl, IInputReceiver
     /// </summary>
     public event Action<object, SelectionChangedEventArgs>? SelectionChangedByUi;
 
-    // True only while keyboard or gamepad navigation is moving the selection. A click or tap is marked
-    // on the row instead (ListBoxItem.IsSelectingFromUi).
+    // True from keyboard or gamepad navigation until its selection change is raised. A click or tap is
+    // marked on the row instead (ListBoxItem.IsSelectingFromUi).
     private bool _isUiSelectionChange;
 
     private void RaiseSelectionChanged(SelectionChangedEventArgs args, bool byUi)
     {
+        // The input made only this change; one a handler makes in code is not UI-driven.
+        _isUiSelectionChange = false;
         SelectionChanged?.Invoke(this, args);
         if (byUi)
         {

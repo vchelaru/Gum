@@ -159,6 +159,78 @@ public class SelectionChangedByUiTests : BaseTestClass
     }
 
     [Fact]
+    public void Probe_ListBox_CodeChangeInsideHandlerDuringKeyboard_ByUiOnlyOnce()
+    {
+        ListBox listBox = CreateFocusedListBox();
+        bool hasSetInCode = false;
+        listBox.SelectionChanged += (_, _) =>
+        {
+            if (!hasSetInCode)
+            {
+                hasSetInCode = true;
+                listBox.SelectedIndex = 0;
+            }
+        };
+        int raisedCount = 0;
+        listBox.SelectionChangedByUi += (_, _) => raisedCount++;
+        TypeKey(Keys.Down);
+
+        listBox.OnFocusUpdate();
+
+        listBox.SelectedIndex.ShouldBe(0);
+        raisedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Probe_ComboBox_CodeChangeInsideHandlerDuringGamepad_ByUiOnlyOnce()
+    {
+        ComboBox comboBox = ComboBoxListBoxGamepadTests.CreateComboBox();
+        comboBox.SelectedIndex = 1;
+        comboBox.IsDropDownOpen = true;
+        comboBox.IsFocused = true;
+        bool hasSetInCode = false;
+        comboBox.SelectionChanged += (_, _) =>
+        {
+            if (!hasSetInCode)
+            {
+                hasSetInCode = true;
+                comboBox.SelectedIndex = 0;
+            }
+        };
+        int raisedCount = 0;
+        comboBox.SelectionChangedByUi += (_, _) => raisedCount++;
+        PadHarness pad = new();
+
+        pad.Tap(Buttons.DPadDown);
+
+        comboBox.SelectedIndex.ShouldBe(0);
+        raisedCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Probe_TabControl_CodeChangeInsideHandlerDuringKeyboard_ByUiOnlyOnce()
+    {
+        TabControl tabControl = CreateTabControl();
+        bool hasSetInCode = false;
+        tabControl.SelectionChanged += (_, _) =>
+        {
+            if (!hasSetInCode)
+            {
+                hasSetInCode = true;
+                tabControl.SelectedIndex = 2;
+            }
+        };
+        int raisedCount = 0;
+        tabControl.SelectionChangedByUi += (_, _) => raisedCount++;
+        TypeKey(Keys.Right);
+
+        tabControl.OnFocusUpdate();
+
+        tabControl.SelectedIndex.ShouldBe(2);
+        raisedCount.ShouldBe(1);
+    }
+
+    [Fact]
     public void ListBox_CodeChangeAfterClick_DoesNotRaise()
     {
         ListBox listBox = ComboBoxListBoxGamepadTests.CreateListBox();
