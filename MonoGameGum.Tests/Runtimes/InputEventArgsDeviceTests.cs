@@ -137,6 +137,34 @@ public class InputEventArgsDeviceTests : BaseTestClass
     }
 
     [Fact]
+    public void Push_ShouldKeepItsArgs_WhenItsHandlerRaisesAnotherInputEvent()
+    {
+        object innerDevice = new();
+        object? innerSeen = null;
+        object? outerSeenAfterInner = null;
+        bool outerHandledAfterInner = false;
+        _box.Click += (_, args) =>
+        {
+            innerSeen = ((InputEventArgs)args).InputDevice;
+            ((InputEventArgs)args).Handled = false;
+        };
+        _box.Push += (_, args) =>
+        {
+            InputEventArgs outer = (InputEventArgs)args;
+            outer.Handled = true;
+            _box.CallClick(innerDevice);
+            outerSeenAfterInner = outer.InputDevice;
+            outerHandledAfterInner = outer.Handled;
+        };
+
+        Frame(5, 5, push: true, down: true);
+
+        innerSeen.ShouldBe(innerDevice);
+        outerSeenAfterInner.ShouldBe(_cursor.Object);
+        outerHandledAfterInner.ShouldBeTrue();
+    }
+
+    [Fact]
     public void CallClickAndCallRightClick_ShouldPassInputEventArgsWithNoDevice()
     {
         _box.Click += (_, args) => Record("Click", args);
