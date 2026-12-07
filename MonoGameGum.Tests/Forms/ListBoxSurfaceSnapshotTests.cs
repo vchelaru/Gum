@@ -124,6 +124,7 @@ public class ListBoxSurfaceSnapshotTests
         ctor public(Gum.Wireframe.InteractiveGue)
         event public System.Action`1[Gum.Input.GamepadButton] ControllerButtonPushed
         event public System.Action`2[System.Object,Gum.Wireframe.SelectionChangedEventArgs] SelectionChanged
+        event public System.Action`2[System.Object,Gum.Wireframe.SelectionChangedEventArgs] SelectionChangedByUi
         field protected System.Boolean isItemTypeSetExplicitly
         field protected System.Collections.Generic.List`1[Gum.Forms.Controls.ListBoxItem] ListBoxItemsInternal
         method protected override Gum.Forms.Controls.FrameworkElement CreateNewItemFrameworkElement(System.Object)
