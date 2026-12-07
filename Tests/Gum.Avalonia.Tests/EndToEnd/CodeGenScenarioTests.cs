@@ -279,7 +279,6 @@ public class CodeGenScenarioTests
     [AvaloniaFact]
     [Trait("Feature", "CODE-010")]
     [Trait("Feature", "CODE-011")]
-    [Trait("Feature", "CODE-012")]
     public void MauiOnlySettings_ShowForAMauiProject_AndChangeTheGeneratedCode()
     {
         // The Output Library list offers no Maui; a project set up for it before shows these rows.
@@ -296,21 +295,17 @@ public class CodeGenScenarioTests
         code.ClickGenerate();
         string before = GeneratedFileFor(code, "Card");
         before.ShouldContain("protected override void InitializeInstances()", customMessage: "BaseCard's class is generated too, so Card builds on it");
-        before.ShouldNotContain("AssignGumReferences();");
 
         code.ClickCheckBox("Adjust Pixel Values for Density");
         code.TypeAndLeave("Base types ignored in code generation", "BaseCard");
-        code.ClickCheckBox("Generate Gum DataTypes Code");
         code.ClickGenerate();
 
         // Density only changes Xamarin.Forms-visual instances, which a Gum project cannot add; the
         // row's effect here is the saved setting.
         string after = GeneratedFileFor(code, "Card");
         after.ShouldNotContain("protected override void InitializeInstances()");
-        after.ShouldContain("AssignGumReferences();");
         string settings = File.ReadAllText(Path.Combine(code.Project.ProjectFolder, "ProjectCodeSettings.codsj"));
         settings.ShouldContain("\"AdjustPixelValuesForDensity\": true");
-        settings.ShouldContain("\"GenerateGumDataTypes\": true");
 
         code.AssertOracles();
     }

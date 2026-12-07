@@ -167,7 +167,15 @@ using System.Linq;
 
     public string BaseTypesNotCodeGenerated { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Removed option (#8971): its output never compiled. Kept so a .codsj that still has the field loads;
+    /// codegen ignores it and the next save drops it.
+    /// </summary>
+    [Obsolete("Ignored. The Generate Gum DataTypes Code option was removed (#8971).")]
     public bool GenerateGumDataTypes { get; set; }
+
+    /// <summary>Never writes the removed <see cref="GenerateGumDataTypes"/> field back to the .codsj.</summary>
+    public bool ShouldSerializeGenerateGumDataTypes() => false;
 
     /// <summary>
     /// Controls how the code generator determines the syntax version of the referenced Gum runtime.
