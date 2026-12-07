@@ -271,6 +271,19 @@ public class InputUpdateAllocationTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_HeldPressWithDraggingHandler_AllocatesNothing()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int cursorReadCount = 0;
+        button.Visual.Dragging += (_, args) => { if (((InputEventArgs)args).InputDevice == _cursor) cursorReadCount++; };
+        PlaceCursor(button.Visual, leftDown: true);
+
+        MeasureIdleFrames("held press on Button with Dragging handler").ShouldBe(0);
+        cursorReadCount.ShouldBeGreaterThanOrEqualTo(300);
+    }
+
+    [Fact]
     public void Update_OpenComboBoxDropDown_AllocatesNothing()
     {
         ComboBox comboBox = new ComboBox();
