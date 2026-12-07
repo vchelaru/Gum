@@ -125,3 +125,47 @@ nineSlice.TextureHeight = 42;
 <figure><img src="../../.gitbook/assets/25_09 28 13.png" alt=""><figcaption><p>Portion of texture drawn by a NineSlice</p></figcaption></figure>
 
 Note that if TextureAddress isn't set to Custom, then the four coordinate values are ignored and the entire texture is used.
+
+### Textured Line Between Two Elements
+
+A NineSlice can draw a line with its own art between two elements, such as the links in a skill tree or a path on a map. The connector starts at the center of the first element, its `Width` reaches the second element, and its `Rotation` points it there. The texture's middle stretches along the length while its left and right edges stay as end caps.
+
+The following code connects `skillA` and `skillB`. They can have different parents, since the connector is placed using absolute positions. `UpdateConnector` runs every frame so the line follows either element when it moves.
+
+```csharp
+// Class scope
+static void UpdateConnector(NineSliceRuntime connector, GraphicalUiElement from, GraphicalUiElement to)
+{
+    float startX = from.AbsoluteLeft + from.AbsoluteWidth / 2;
+    float startY = from.AbsoluteTop + from.AbsoluteHeight / 2;
+    float endX = to.AbsoluteLeft + to.AbsoluteWidth / 2;
+    float endY = to.AbsoluteTop + to.AbsoluteHeight / 2;
+    float deltaX = endX - startX;
+    float deltaY = endY - startY;
+
+    // X and Y are relative to the connector's parent
+    connector.X = startX - (connector.Parent?.AbsoluteLeft ?? 0);
+    connector.Y = startY - (connector.Parent?.AbsoluteTop ?? 0);
+    connector.Width = System.MathF.Sqrt(deltaX * deltaX + deltaY * deltaY);
+    // Positive Rotation turns counterclockwise and Y points down, so the angle is negated
+    connector.Rotation = -System.MathF.Atan2(deltaY, deltaX) * 180 / System.MathF.PI;
+}
+
+// Initialize
+var connector = new NineSliceRuntime();
+// A horizontal strip, such as a rope or a chain
+connector.SourceFileName = "Connector.png";
+// Rotation turns the connector around its origin, so the origin goes at the start of the line
+connector.XOrigin = HorizontalAlignment.Left;
+connector.YOrigin = VerticalAlignment.Center;
+// The strip's thickness. Match the texture height so only the length stretches.
+connector.Height = 16;
+connector.AddToRoot();
+
+// Update
+UpdateConnector(connector, skillA, skillB);
+```
+
+Gum draws the connector behind the elements when it is added to the root before them.
+
+<figure><img src="../../.gitbook/assets/07_07 11 34.png" alt=""><figcaption><p>Textured connectors between elements in two different containers</p></figcaption></figure>

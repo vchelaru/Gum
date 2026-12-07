@@ -13,7 +13,7 @@ namespace MonoGameGum.Tests.Runtimes;
 public class NineSliceSourceCutRenderTests : BaseTestClass
 {
     // Fabricates a Texture2D (its constructor needs a GraphicsDevice) with the size fields set.
-    private static Texture2D MakeTexture(int width, int height)
+    internal static Texture2D MakeTexture(int width, int height)
     {
         Type type = typeof(Texture2D);
         Texture2D texture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
