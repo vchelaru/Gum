@@ -78,7 +78,7 @@ internal static class LiveReferenceNames
 
     /// <summary>
     /// Whether <paramref name="path"/> is <c>Texture.Member</c> or <c>Instance.Texture.Member</c>, the object path
-    /// <see cref="TryResolveTextureValue"/> reads. <paramref name="ownerLength"/> is the length of the instance part
+    /// <c>TryResolveTextureValue</c> reads. <paramref name="ownerLength"/> is the length of the instance part
     /// (0 for none) and <paramref name="memberStart"/> where the member begins.
     /// </summary>
     internal static bool IsTexturePath(string path, out int ownerLength, out int memberStart)
