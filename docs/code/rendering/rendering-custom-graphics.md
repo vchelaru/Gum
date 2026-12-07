@@ -151,6 +151,8 @@ public class Game1 : Game
 
 Gum reads a custom renderable's size (such as `TextureWidth` and `TextureHeight`) when it lays out the GraphicalUiElement that wraps it. Gum does not see changes made inside your renderable, so call `UpdateLayout` on the wrapping GraphicalUiElement whenever the size your renderable reports changes, for example after a texture finishes loading.
 
+The same applies to `SourceRectangle` written directly on a `Sprite` renderable when its width or height units are `PercentageOfSourceFile`.
+
 {% hint style="info" %}
 Starting in January 2027 (or now if building Gum from source), Gum reuses an element's last layout when nothing it knows about has changed, so this `UpdateLayout` call is required.
 {% endhint %}

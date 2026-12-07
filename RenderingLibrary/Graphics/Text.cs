@@ -259,7 +259,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
 
-    Action? ILayoutInputRenderable.LayoutInputChanged { get; set; }
+    Action? _layoutInputChanged;
+    Action? ILayoutInputRenderable.LayoutInputChanged { get => _layoutInputChanged; set => _layoutInputChanged = value; }
 
     private float ComposeFontScale(float baseFontScale) =>
         baseFontScale * SystemManagers.GlobalFontScale * mOversampleCompensationScale;
@@ -488,7 +489,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
 
                 UpdatePreRenderDimensions();
-                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -512,7 +512,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
 
                 UpdatePreRenderDimensions();
-                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -589,7 +588,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 mWidth = value;
                 UpdateWrappedText();
                 UpdateLinePrimitive();
-                UpdatePreRenderDimensions();
+                MeasurePreRenderDimensions();
             }
 
         }
@@ -616,7 +615,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         mWidth = width;
         mNeedsBitmapFontRefresh = true;
         UpdateLinePrimitive();
-        UpdatePreRenderDimensions();
+        MeasurePreRenderDimensions();
         return true;
     }
 
@@ -642,7 +641,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
 
                 if (TextOverflowVerticalMode != TextOverflowVerticalMode.SpillOver)
                 {
-                    UpdatePreRenderDimensions();
+                    MeasurePreRenderDimensions();
                 }
 
             }
@@ -897,7 +896,6 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
                 mNeedsBitmapFontRefresh = true;
                 UpdatePreRenderDimensions();
-                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -2394,7 +2392,18 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         requiredWidth = requiredWidth == 0 ? spacedMax : requiredWidth - unspacedMax + spacedMax;
     }
 
+    /// <summary>
+    /// Measures the text again and tells the owning element, since anything that changes the measured size is an
+    /// input to its layout. Every setter that affects measurement calls this, except <see cref="Width"/> and
+    /// <see cref="Height"/>: layout writes those, so they measure without telling.
+    /// </summary>
     public void UpdatePreRenderDimensions()
+    {
+        MeasurePreRenderDimensions();
+        _layoutInputChanged?.Invoke();
+    }
+
+    private void MeasurePreRenderDimensions()
     {
 
         if (this.mBitmapFont != null)
@@ -2730,11 +2739,11 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // then, since the source may have measured from that render target.
         newInstance.mTextureToRender = null;
         newInstance.mNeedsBitmapFontRefresh = true;
-        newInstance.UpdatePreRenderDimensions();
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
         newInstance.OnGlyphGrowthCheck = null;
-        ((ILayoutInputRenderable)newInstance).LayoutInputChanged = null;
+        newInstance._layoutInputChanged = null;
+        newInstance.UpdatePreRenderDimensions();
 
         return newInstance;
     }

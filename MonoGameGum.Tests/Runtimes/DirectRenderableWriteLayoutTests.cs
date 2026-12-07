@@ -59,12 +59,52 @@ public class DirectRenderableWriteLayoutTests : BaseTestClass
             rows => ((IText)rows.Get("Label").RenderableComponent!).RawText = "A much longer label");
     }
 
-    [Fact]
-    public void FontScaleWrittenOnRenderable_ShouldResizeText_WhenSiblingLaysOutStack()
+    [Theory]
+    [InlineData(nameof(Text.FontScale))]
+    [InlineData(nameof(Text.LineHeightMultiplier))]
+    [InlineData(nameof(Text.LetterSpacing))]
+    [InlineData(nameof(Text.MaxNumberOfLines))]
+    public void MeasurementPropertyWrittenOnRenderable_ShouldResizeText_WhenSiblingLaysOutStack(string property)
     {
         SiblingRows.ShouldMatchFreshLayoutAfterSiblingChange(
-            rows => AddText(rows.Subject, "Label", "Label"),
-            rows => ((Text)rows.Get("Label").RenderableComponent!).FontScale = 2);
+            rows => AddText(rows.Subject, "Label", "Label\nSecond line"),
+            rows =>
+            {
+                Text text = (Text)rows.Get("Label").RenderableComponent!;
+                switch (property)
+                {
+                    case nameof(Text.FontScale): text.FontScale = 2; break;
+                    case nameof(Text.LineHeightMultiplier): text.LineHeightMultiplier = 2; break;
+                    case nameof(Text.LetterSpacing): text.LetterSpacing = 10; break;
+                    case nameof(Text.MaxNumberOfLines): text.MaxNumberOfLines = 1; break;
+                }
+            });
+    }
+
+    [Fact]
+    public void TextOverflowVerticalModeWrittenOnRenderable_ShouldResizeText_WhenSiblingLaysOutStack()
+    {
+        SiblingRows.ShouldMatchFreshLayoutAfterSiblingChange(
+            rows =>
+            {
+                AddText(rows.Subject, "Label", "A\nA much longer second line");
+                GraphicalUiElement label = rows.Get("Label");
+                label.HeightUnits = DimensionUnitType.Absolute;
+                label.Height = 21;
+            },
+            rows => ((Text)rows.Get("Label").RenderableComponent!).TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine);
+    }
+
+    [Fact]
+    public void RawTextWrittenOnSourceRenderable_ShouldResizeSource_AfterSourceIsCloned()
+    {
+        SiblingRows.ShouldMatchFreshLayoutAfterSiblingChange(
+            rows =>
+            {
+                AddText(rows.Subject, "Label", "Short");
+                rows.Get("Label").Clone();
+            },
+            rows => ((IText)rows.Get("Label").RenderableComponent!).RawText = "A much longer label");
     }
 
     [Fact]

@@ -587,7 +587,9 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         }
 
         InvalidateSubtreeCaches();
-        if (mContainedObjectAsIpso is ILayoutInputRenderable previousLayoutInput && previousLayoutInput != containedObject)
+        // Only a link to this element is cut: a clone starts with its source's renderable here, still linked to the source.
+        if (mContainedObjectAsIpso is ILayoutInputRenderable previousLayoutInput && previousLayoutInput != containedObject
+            && previousLayoutInput.LayoutInputChanged?.Target == this)
         {
             previousLayoutInput.LayoutInputChanged = null;
         }
