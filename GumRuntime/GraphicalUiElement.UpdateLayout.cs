@@ -89,7 +89,7 @@ public partial class GraphicalUiElement
     //
     // A session is one outermost UpdateLayout. Any entry other than a parent laying out its child (a property
     // setter, a climb from a descendant, an event handler's edit) starts a new one, so nothing recorded
-    // before it is trusted after it.
+    // before it is trusted after it, except a subtree found converged (see Subtree reuse across sessions).
 
     /// <summary>
     /// Test hook. When false every visit of a child is a full layout, which is the result the shortcut has to
@@ -101,8 +101,8 @@ public partial class GraphicalUiElement
     private static long s_lastSession;
     [ThreadStatic] private static long s_session;
 
-    // Counts every size or position change a layout makes. A visit that leaves it alone (other than placing the
-    // visited element itself) changed nothing inside the element.
+    // Counts every size or position change a layout makes, a child placed somewhere else included. An element
+    // counts its own change after its children's, so the count up to then tells whether anything inside it moved.
     [ThreadStatic] private static int s_layoutChangeCount;
 
     // Set once UpdateLayout gets past its early outs, so a parent can tell a layout from a skipped call.
@@ -183,6 +183,174 @@ public partial class GraphicalUiElement
 
     #endregion
 
+    #region Subtree reuse across sessions
+
+    // Whether this element's last layout left it and everything under it converged: laid out in full, on both
+    // axes, changing nothing below it, with every shown child converged too, and nothing has changed it or
+    // anything under it since. A parent places such a child instead of laying it out again, if what the child
+    // reads from it is the same. Every change to an element clears this on it and on every ancestor.
+    private bool _subtreeLayoutClean;
+
+    // Explicit requests can cover direct changes to descendant renderables. Keep their largest depth
+    // until layout actually runs, even if it is a parent's visit rather than an explicit resume.
+    private int _pendingSubtreeInvalidationDepth;
+
+    /// <summary>
+    /// Whether this element and everything under it are as their last layout left them, so a parent places it
+    /// instead of laying it out again. Tests read it.
+    /// </summary>
+    internal bool IsSubtreeLayoutClean => _subtreeLayoutClean;
+
+    // The global inputs (see GetGlobalLayoutInputsEpoch) this element was found converged under. 0 is never one.
+    private int _cleanEpoch;
+
+    // The parent's rotation and flip the last layout read. A child's position turns with them.
+    private float _settledParentRotation;
+    private bool _settledParentFlipHorizontal;
+
+    // Counts every change to an element's layout inputs. A layout during which it moved may have read an input
+    // from before the change, so it does not leave the element converged.
+    [ThreadStatic] private static int s_layoutInvalidationCount;
+
+    // What every layout reads besides the element tree. A change to any of them is a new epoch, and an element
+    // found converged under an earlier one is laid out again.
+    [ThreadStatic] private static bool s_hasGlobalLayoutInputs;
+    [ThreadStatic] private static float s_globalFontScaleAtEpoch;
+    [ThreadStatic] private static float s_canvasWidthAtEpoch;
+    [ThreadStatic] private static float s_canvasHeightAtEpoch;
+    [ThreadStatic] private static bool s_areUpdatesAppliedWhenInvisibleAtEpoch;
+    [ThreadStatic] private static int s_globalLayoutInputsEpoch;
+    private static int s_lastGlobalLayoutInputsEpoch;
+
+    private static int GetGlobalLayoutInputsEpoch()
+    {
+        if (!s_hasGlobalLayoutInputs ||
+            s_globalFontScaleAtEpoch != GlobalFontScale ||
+            s_canvasWidthAtEpoch != CanvasWidth ||
+            s_canvasHeightAtEpoch != CanvasHeight ||
+            s_areUpdatesAppliedWhenInvisibleAtEpoch != AreUpdatesAppliedWhenInvisible)
+        {
+            s_hasGlobalLayoutInputs = true;
+            s_globalFontScaleAtEpoch = GlobalFontScale;
+            s_canvasWidthAtEpoch = CanvasWidth;
+            s_canvasHeightAtEpoch = CanvasHeight;
+            s_areUpdatesAppliedWhenInvisibleAtEpoch = AreUpdatesAppliedWhenInvisible;
+            s_globalLayoutInputsEpoch = System.Threading.Interlocked.Increment(ref s_lastGlobalLayoutInputsEpoch);
+        }
+        return s_globalLayoutInputsEpoch;
+    }
+
+    /// <summary>
+    /// Records that something this element's layout reads changed, so neither it nor any element it lies in
+    /// is placed again instead of being laid out.
+    /// </summary>
+    internal void MarkLayoutInputChanged() => InvalidateLayoutPath(markInput: true, flushPending: false);
+
+    private void InvalidateLayoutPath(bool markInput, bool flushPending)
+    {
+        if (markInput)
+        {
+            s_layoutInvalidationCount++;
+        }
+        // No early stop: a hidden element is not part of its parent's convergence, so an ancestor above an
+        // element that is not converged can still be.
+        for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
+        {
+            if (markInput)
+            {
+                element._subtreeLayoutClean = false;
+            }
+            if (flushPending && element._pendingSubtreeInvalidationDepth > 0)
+            {
+                element.FlushPendingSubtreeInvalidation();
+            }
+        }
+    }
+
+    private void FlushPendingSubtreeInvalidation()
+    {
+        ClearSubtreeLayoutCleanDownward(_pendingSubtreeInvalidationDepth);
+        _pendingSubtreeInvalidationDepth = 0;
+    }
+
+    // An explicit layout of this element lays out what it was asked to, however deep: a change made straight to
+    // a renderable below is seen only by a layout that reaches it.
+    private void ClearSubtreeLayoutCleanDownward(int depth)
+    {
+        if (depth <= 0)
+        {
+            return;
+        }
+        var children = _childrenWrapper;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            child._subtreeLayoutClean = false;
+            child.ClearSubtreeLayoutCleanDownward(depth - 1);
+        }
+        for (int i = 0; i < mWhatThisContains.Count; i++)
+        {
+            var contained = mWhatThisContains[i];
+            if (contained._parent == null)
+            {
+                contained._subtreeLayoutClean = false;
+                contained.ClearSubtreeLayoutCleanDownward(depth - 1);
+            }
+        }
+    }
+
+    // Whether the parent's layout skips this child, so the parent's convergence does not depend on it. It is laid
+    // out when shown.
+    private bool IsSkippedAsHidden() =>
+        !AreUpdatesAppliedWhenInvisible && mContainedObjectAsIVisible != null && !mContainedObjectAsIVisible.Visible &&
+        !IsRenderTarget;
+
+    // Whether every child this element's layout lays out is converged, so this element is if its own layout was.
+    private bool AreLaidOutChildrenConverged()
+    {
+        var children = _childrenWrapper;
+        for (int i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if ((!child._subtreeLayoutClean || child.currentDirtyState != null || child.mIsLayoutSuspended) &&
+                !child.IsSkippedAsHidden())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Whether the layout that just ran left this element and everything under it where another layout under the
+    // same inputs would: it reached every descendant on both axes, moved and resized none of them, saw no input
+    // change, and placed this element at its final size. A child placed before a later change of this element's
+    // size, a dirty or suspended child, a size from the camera, or a live-layout row its layout would queue keeps it
+    // from counting.
+    private bool IsConvergedAfterLayout(int childrenUpdateDepth, XOrY? xOrY, bool isLeaf, int changesAtLayoutStart,
+        int invalidationsAtLayoutStart, float widthAfterPreMeasure, float heightAfterPreMeasure,
+        bool placedAtFinalSize, float finalWidth, float finalHeight)
+    {
+        var renderable = mContainedObjectAsIpso;
+        return renderable != null &&
+            SkipRepeatedChildLayouts &&
+            xOrY == null &&
+            (isLeaf || childrenUpdateDepth >= UnlimitedDepth) &&
+            s_layoutChangeCount == changesAtLayoutStart &&
+            s_layoutInvalidationCount == invalidationsAtLayoutStart &&
+            finalWidth == widthAfterPreMeasure && finalHeight == heightAfterPreMeasure && placedAtFinalSize &&
+            currentDirtyState == null && !isFontDirty && !mIsLayoutSuspended &&
+            mWidthUnit != DimensionUnitType.ScreenPixel && mHeightUnit != DimensionUnitType.ScreenPixel &&
+            !QueuesLiveLayoutRows() &&
+            (isLeaf || AreLaidOutChildrenConverged());
+    }
+
+    // Whether this element can be placed instead of being laid out because nothing in it changed since the
+    // layout that left it converged, under the global inputs that layout read.
+    private bool IsConvergedAcrossSessions() =>
+        _subtreeLayoutClean && _cleanEpoch == GetGlobalLayoutInputsEpoch();
+
+    #endregion
+
     /// <summary>
     /// Performs an update to this, and optionally to its parent and children depending on the parameters.
     /// </summary>
@@ -198,12 +366,26 @@ public partial class GraphicalUiElement
     /// a descendant change does not alter the intermediate element's contribution to the parent.</param>
     public void UpdateLayout(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY = null, bool gateClimbOnSizeChange = false)
     {
+        // A climb is not an explicit change to this subtree.
+        if (!gateClimbOnSizeChange)
+        {
+            _pendingSubtreeInvalidationDepth = Math.Max(_pendingSubtreeInvalidationDepth, childrenUpdateDepth);
+        }
+        UpdateLayoutInNewSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange,
+            originatingRequest: true);
+    }
+
+    // A parent with no renderable also uses a new session for its children, without changing their inputs.
+    private void UpdateLayoutInNewSession(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY,
+        bool gateClimbOnSizeChange = false, bool originatingRequest = false)
+    {
         // Anything other than a parent laying out its child starts a new session (see Repeated child layouts).
         s_session = System.Threading.Interlocked.Increment(ref s_lastSession);
         BeginOutermostLayoutIfNeeded();
         try
         {
-            UpdateLayoutWithinSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange, mayBeLaidOutAgain: false);
+            UpdateLayoutWithinSession(parentUpdateType, childrenUpdateDepth, xOrY, gateClimbOnSizeChange,
+                mayBeLaidOutAgain: false, originatingRequest: originatingRequest);
         }
         finally
         {
@@ -216,13 +398,21 @@ public partial class GraphicalUiElement
     /// <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/> for a parent laying out its child, which
     /// continues the parent's session instead of starting one.
     /// </summary>
+    /// <param name="parentUpdateType">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="childrenUpdateDepth">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="xOrY">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
+    /// <param name="gateClimbOnSizeChange">See <see cref="UpdateLayout(ParentUpdateType, int, XOrY?, bool)"/>.</param>
     /// <param name="mayBeLaidOutAgain">Whether the caller, or one of its ancestors, may lay this element out again in
     /// the same session. An element that no one lays out twice, and that visits each child once, does not record
     /// its children's visits.</param>
-    private void UpdateLayoutWithinSession(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY, bool gateClimbOnSizeChange, bool mayBeLaidOutAgain)
+    /// <param name="originatingRequest">True for a public request (including one from an event handler),
+    /// not a parent's visit or a climb propagated by this layout.</param>
+    private void UpdateLayoutWithinSession(ParentUpdateType parentUpdateType, int childrenUpdateDepth, XOrY? xOrY,
+        bool gateClimbOnSizeChange, bool mayBeLaidOutAgain, bool originatingRequest = false)
     {
         #region Early Out - Suspended or invisible
 
+        bool invalidateLayout = originatingRequest && !gateClimbOnSizeChange;
         // The two skips that do not depend on the parent come before updateParent, whose Ratio check walks every
         // sibling (#8616). MakeDirty records the requested update type, not its result, so the order does not
         // change what runs on resume or show.
@@ -235,7 +425,7 @@ public partial class GraphicalUiElement
                 // relays them out after this and its parent are shown (#6307).
                 Visible == false && Parent != null && Parent.IsHiddenWithinRenderTarget()))
         {
-            MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY);
+            MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY, invalidateLayout);
             return;
         }
 
@@ -251,13 +441,23 @@ public partial class GraphicalUiElement
         if (!updateParent && !AreUpdatesAppliedWhenInvisible &&
             mContainedObjectAsIVisible != null && this.IsHiddenWithinRenderTarget())
         {
-            MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY);
+            MakeDirty(parentUpdateType, childrenUpdateDepth, xOrY, invalidateLayout);
             return;
         }
 
         #endregion
 
         #region Originating-call parent climb (early-out; see #3066)
+
+        if (originatingRequest)
+        {
+            // A non-recursively suspended ancestor may still have children laying out independently.
+            InvalidateLayoutPath(markInput: invalidateLayout, flushPending: true);
+        }
+        else if (_pendingSubtreeInvalidationDepth > 0)
+        {
+            FlushPendingSubtreeInvalidation();
+        }
 
         if (currentDirtyState != null &&
             (childrenUpdateDepth >= currentDirtyState.ChildrenUpdateDepth ||
@@ -309,7 +509,7 @@ public partial class GraphicalUiElement
                 // GetIfShouldCallUpdateOnParent only returns true when there is an effective parent.
                 var asGue = this.EffectiveParentGue!;
                 // Just climb up one and update from there
-                asGue.UpdateLayout(parentUpdateType, childrenUpdateDepth + 1, gateClimbOnSizeChange: true);
+                asGue.UpdateLayoutInNewSession(parentUpdateType, childrenUpdateDepth + 1, xOrY: null, gateClimbOnSizeChange: true);
                 ChildrenUpdatingParentLayoutCalls++;
                 return;
             }
@@ -318,6 +518,9 @@ public partial class GraphicalUiElement
         UpdateLayoutCallCount++;
         int changesAtLayoutStart = s_layoutChangeCount;
         QueueLiveLayoutOwnersOfThis();
+        // Converged again only if this layout finds it so (see Subtree reuse across sessions).
+        _subtreeLayoutClean = false;
+        int invalidationsAtLayoutStart = s_layoutInvalidationCount;
 
         #endregion
 
@@ -379,12 +582,18 @@ public partial class GraphicalUiElement
         _lastLaidOutSession = s_session;
         _settledParentWidth = parentWidth;
         _settledParentHeight = parentHeight;
+        _settledParentRotation = absoluteParentRotation;
+        _settledParentFlipHorizontal = isParentFlippedHorizontally;
         if (mayBeLaidOutAgain)
         {
             _layoutRan = true;
         }
         float widthAtPlacement = 0;
         float heightAtPlacement = 0;
+        // The size before the children were laid out. Children laid out before a later change of it may have
+        // read the earlier one.
+        float widthAfterPreMeasure = 0;
+        float heightAfterPreMeasure = 0;
 
         // Whether a child can be visited more than once in this session, which is what makes recording visits pay.
         bool trackChildVisits = mayBeLaidOutAgain;
@@ -401,6 +610,9 @@ public partial class GraphicalUiElement
 
             xBeforeLayout = mContainedObjectAsIpso.X;
             yBeforeLayout = mContainedObjectAsIpso.Y;
+
+            // Before the children are laid out, since they are placed by the rotation they read from here.
+            mContainedObjectAsIpso.Rotation = isParentFlippedHorizontally ? -mRotation : mRotation;
 
             // The texture dimensions may need to be set before
             // updating width if we are using % of texture width/height.
@@ -456,10 +668,12 @@ public partial class GraphicalUiElement
             {
                 UpdateDimensions(parentWidth, parentHeight, XOrY.X, considerWrappedStacked: false);
             }
-            if (!heightDependsOnChildren)
+            else if (!heightDependsOnChildren)
             {
                 UpdateDimensions(parentWidth, parentHeight, XOrY.Y, considerWrappedStacked: false);
             }
+            widthAfterPreMeasure = mContainedObjectAsIpso.Width;
+            heightAfterPreMeasure = mContainedObjectAsIpso.Height;
 
             fullyUpdatedChildren?.Clear();
 
@@ -488,12 +702,12 @@ public partial class GraphicalUiElement
                     }
                     else if (firstChild.GetChildLayoutType(this) == ChildType.Absolute)
                     {
-                        firstChild.UpdateLayout(ParentUpdateType.None, childrenUpdateDepth - 1);
+                        firstChild.UpdateLayoutInNewSession(ParentUpdateType.None, childrenUpdateDepth - 1, xOrY: null);
                         (fullyUpdatedChildren ??= new HashSet<GraphicalUiElement>()).Add(firstChild);
                     }
                     else
                     {
-                        firstChild.UpdateLayout(ParentUpdateType.None, childrenUpdateDepth - 1, XOrY.Y);
+                        firstChild.UpdateLayoutInNewSession(ParentUpdateType.None, childrenUpdateDepth - 1, XOrY.Y);
                     }
                 }
                 else
@@ -604,24 +818,6 @@ public partial class GraphicalUiElement
                 RefreshParentRowColumnDimensionForThis();
             }
 
-            if (this.Parent == null)
-            {
-                mContainedObjectAsIpso.Rotation = mRotation;
-            }
-            else
-            {
-                if (isParentFlippedHorizontally)
-                {
-                    mContainedObjectAsIpso.Rotation =
-                        -mRotation;// + Parent.GetAbsoluteRotation();
-                }
-                else
-                {
-                    mContainedObjectAsIpso.Rotation =
-                        mRotation;// + Parent.GetAbsoluteRotation();
-                }
-            }
-
         }
 
         // A wrapping stack lays its children out in the wrap pass above whatever the depth, and that pass places the
@@ -706,9 +902,11 @@ public partial class GraphicalUiElement
         // contribution to the parent is unchanged and relaying out the parent's other children (e.g.
         // every sibling in a stack) would be wasted O(N) work. Without a renderable we can't measure
         // a delta, so climb to stay safe.
+        float finalWidth = mContainedObjectAsIpso?.Width ?? 0;
+        float finalHeight = mContainedObjectAsIpso?.Height ?? 0;
         var sizeOrPositionChanged = mContainedObjectAsIpso == null
-            || widthBeforeLayout != mContainedObjectAsIpso.Width
-            || heightBeforeLayout != mContainedObjectAsIpso.Height
+            || widthBeforeLayout != finalWidth
+            || heightBeforeLayout != finalHeight
             || xBeforeLayout != mContainedObjectAsIpso.X
             || yBeforeLayout != mContainedObjectAsIpso.Y;
 
@@ -719,10 +917,19 @@ public partial class GraphicalUiElement
         var dependsOnMaxOfParentOrChildren = this.WidthUnits == DimensionUnitType.RelativeToMaxParentOrChildren
             || this.HeightUnits == DimensionUnitType.RelativeToMaxParentOrChildren;
 
+        // Before the climb, which may place this element again instead of laying it out.
+        if (IsConvergedAfterLayout(childrenUpdateDepth, xOrY, isLeaf, changesAtLayoutStart, invalidationsAtLayoutStart,
+            widthAfterPreMeasure, heightAfterPreMeasure, widthAtPlacement == finalWidth && heightAtPlacement == finalHeight,
+            finalWidth, finalHeight))
+        {
+            _subtreeLayoutClean = true;
+            _cleanEpoch = GetGlobalLayoutInputsEpoch();
+        }
+
         if (gateClimbOnSizeChange && updateParent && GetIfShouldCallUpdateOnParent()
             && (sizeOrPositionChanged || dependsOnMaxOfParentOrChildren))
         {
-            this.EffectiveParentGue?.UpdateLayout(parentUpdateType, childrenUpdateDepth + 1, gateClimbOnSizeChange: true);
+            this.EffectiveParentGue?.UpdateLayoutInNewSession(parentUpdateType, childrenUpdateDepth + 1, xOrY: null, gateClimbOnSizeChange: true);
             ChildrenUpdatingParentLayoutCalls++;
         }
         if (this.mContainedObjectAsIpso != null)
@@ -733,6 +940,7 @@ public partial class GraphicalUiElement
                 heightBeforeLayout != mContainedObjectAsIpso.Height)
             {
                 s_layoutChangeCount++;
+                NoteSizeChangeForRatioSiblings(widthBeforeLayout, heightBeforeLayout);
                 if (!isInSizeChange)
                 {
                     isInSizeChange = true;

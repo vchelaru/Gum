@@ -164,6 +164,43 @@ public class LayoutHierarchyTriggerTests : BaseTestClass
         child.AbsoluteTop.ShouldBe(90, tolerance: 0.001f);
     }
 
+    [Theory]
+    [InlineData(ChildrenLayout.Regular, false)]
+    [InlineData(ChildrenLayout.TopToBottomStack, false)]
+    [InlineData(ChildrenLayout.Regular, true)]
+    [InlineData(ChildrenLayout.TopToBottomStack, true)]
+    public void RotatedParentSizedToChildren_ShouldRotateChildAndGrandchildOffsets(ChildrenLayout childrenLayout, bool isInStack)
+    {
+        // A parent sized to its children lays them out before its own rotation is final, and in a stack it
+        // is laid out a second time, which only places it again.
+        ContainerRuntime stack = CreateSizeToChildren();
+        stack.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        ContainerRuntime parent = CreateSizeToChildren();
+        parent.ChildrenLayout = childrenLayout;
+        if (isInStack)
+        {
+            stack.AddChild(parent);
+            stack.AddChild(CreateContainer(7, 5));
+        }
+        ContainerRuntime child = CreateContainer(20, 10);
+        child.X = 30;
+        child.Y = 4;
+        ContainerRuntime grandchild = CreateContainer(5, 5);
+        grandchild.X = 10;
+        grandchild.Y = 5;
+        child.AddChild(grandchild);
+        parent.AddChild(child);
+        parent.AddChild(CreateContainer(8, 8));
+
+        parent.Rotation = 90;
+
+        // The parent's right axis points up the screen and its down axis points right.
+        child.AbsoluteLeft.ShouldBe(4, tolerance: 0.001f);
+        child.AbsoluteTop.ShouldBe(-30, tolerance: 0.001f);
+        grandchild.AbsoluteLeft.ShouldBe(9, tolerance: 0.001f);
+        grandchild.AbsoluteTop.ShouldBe(-40, tolerance: 0.001f);
+    }
+
     [Fact]
     public void NearQuarterRotation_ShouldPlaceChildLikeExactQuarterRotation()
     {

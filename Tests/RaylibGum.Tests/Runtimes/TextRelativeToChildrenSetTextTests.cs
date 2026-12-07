@@ -40,6 +40,22 @@ public class TextRelativeToChildrenSetTextTests : BaseTestClass
     }
 
     [Fact]
+    public void Text_ShouldPutBackRenderableWidth_WhenSetToSameString()
+    {
+        TextRuntime text = new();
+        text.WidthUnits = DimensionUnitType.RelativeToChildren;
+        text.Width = 4;
+        text.Text = "Mason";
+        Gum.Renderables.Text renderable = (Gum.Renderables.Text)text.RenderableComponent!;
+        float? renderableWidth = renderable.Width;
+
+        text.Text = "Mason";
+
+        renderableWidth.ShouldNotBeNull();
+        renderable.Width.ShouldBe(renderableWidth);
+    }
+
+    [Fact]
     public void SetTextNoTranslate_ShouldKeepWidthOffset_WhenSetToSameString()
     {
         TextRuntime text = new();

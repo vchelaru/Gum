@@ -137,7 +137,10 @@ public partial class GraphicalUiElement
         else if (measuresUnwrapped)
         {
             // No layout follows, and nothing else puts the renderable's laid-out width back.
-            text.Width = renderableWidthBefore;
+            if (text is not IRestorableWrapWidth restorable || !restorable.TryRestoreWidthWithoutWrapping(renderableWidthBefore))
+            {
+                text.Width = renderableWidthBefore;
+            }
         }
     }
 
@@ -146,6 +149,11 @@ public partial class GraphicalUiElement
         if (DoesLayoutReadChangedMeasurement(before))
         {
             UpdateLayout();
+        }
+        else
+        {
+            // Layout reads more of the renderable than its size, such as texture coordinates from the texture.
+            MarkLayoutInputChanged();
         }
     }
 

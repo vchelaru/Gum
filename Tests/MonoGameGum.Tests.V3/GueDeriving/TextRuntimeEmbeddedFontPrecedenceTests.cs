@@ -1,4 +1,5 @@
 using Gum.GueDeriving;
+using MonoGameGum.TestsCommon;
 using Shouldly;
 using System;
 using System.IO;
@@ -53,6 +54,35 @@ public class TextRuntimeEmbeddedFontPrecedenceTests : IDisposable
         text.IsBold = true;
 
         // The test assembly registers one stub font as both the embedded Arial 18 fonts and the default.
+        text.Typeface.ShouldBeSameAs(RenderingLibrary.Graphics.Text.DefaultBitmapFont);
+    }
+
+    [Fact]
+    public void ArialBold18_ReassignedAfterLoadingTheProjectsFont_ResolvesWithoutCheckingTheDisk()
+    {
+        string fileName = WriteProjectFont("Font18Arial_Bold");
+        TextRuntime text = new TextRuntime();
+        text.Font = "Arial";
+        text.FontSize = 18;
+        text.IsBold = true;
+
+        WorkCounters work = WorkCounters.Measure(() => text.FontSize = 18);
+
+        work.FontFileProbes.ShouldBe(0);
+        text.Typeface!.FontFile!.ShouldContain(fileName);
+    }
+
+    [Fact]
+    public void ArialBold18_ReassignedWithNoFontCacheFile_ChecksTheDiskBeforeUsingTheEmbeddedFont()
+    {
+        TextRuntime text = new TextRuntime();
+        text.Font = "Arial";
+        text.FontSize = 18;
+        text.IsBold = true;
+
+        WorkCounters work = WorkCounters.Measure(() => text.FontSize = 18);
+
+        work.FontFileProbes.ShouldBe(1);
         text.Typeface.ShouldBeSameAs(RenderingLibrary.Graphics.Text.DefaultBitmapFont);
     }
 

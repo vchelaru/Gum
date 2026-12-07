@@ -1179,7 +1179,8 @@ public class BitmapFont : IDisposable
             float offsetFromAlignment = 0;
 
 #if FULL_DIAGNOSTICS
-            if (lineNumber >= widths.Count)
+            // Left-aligned lines don't read the widths, so their caller need not measure them.
+            if (horizontalAlignment != HorizontalAlignment.Left && lineNumber >= widths.Count)
             {
                 string objectName = (objectRequestingChange as IPositionedSizedObject)?.Name ?? "<unknown>";
                 string parentName = (objectRequestingChange as IRenderableIpso)?.Parent?.Name ?? "<no parent>";

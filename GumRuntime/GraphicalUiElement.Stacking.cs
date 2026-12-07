@@ -41,6 +41,100 @@ namespace Gum.Wireframe;
 
 public partial class GraphicalUiElement
 {
+    /// <summary>
+    /// Test hook. When false a child that comes in under its row or column's size walks the siblings before it
+    /// to find the size again, which is the result carrying the size through a pass has to reproduce exactly.
+    /// </summary>
+    internal static bool UseRowColumnPrefixPass = true;
+
+    /// <summary>
+    /// Test hook. When false every Ratio size walks its siblings for the space they leave and their ratios, which is
+    /// the result sharing those totals through a pass has to reproduce exactly.
+    /// </summary>
+    internal static bool CacheRatioSiblingTotals = true;
+
+    // A child that comes in under its row's size may be the one that set it, so the size is found again from the
+    // children before it. Through one ordered pass of a stack's children the stack carries that size instead: the
+    // last child the pass took in, its row and size, and the size of the row's children up to it. A child the pass
+    // did not see, a session started by an edit, or the last child resized after it was taken in sends the next
+    // child back to walking its siblings. A session of -1 means no pass is running.
+    private long _rowColumnPassSession = -1;
+    private GraphicalUiElement? _rowColumnPassChild;
+    private int _rowColumnPassIndex;
+    private int _rowColumnPassRow;
+    private float _rowColumnPassRowSize;
+    private float _rowColumnPassLastDimension;
+
+    private void BeginRowColumnPass()
+    {
+        _rowColumnPassSession = s_session;
+        _rowColumnPassIndex = -1;
+        _rowColumnPassRow = -1;
+    }
+
+    private void EndRowColumnPass()
+    {
+        _rowColumnPassChild = null;
+        _rowColumnPassSession = -1;
+    }
+
+    private bool IsRowColumnPassRunning => UseRowColumnPrefixPass && _rowColumnPassSession == s_session;
+
+    /// <summary>
+    /// Sets the row's size for <paramref name="child"/> from what the running pass carries, giving what walking the
+    /// siblings before it would, and returns true; false if the pass cannot vouch for the siblings before it.
+    /// </summary>
+    private bool TrySetRowSizeFromPass(GraphicalUiElement child, int row, float childDimension, List<float> rowSizes)
+    {
+        if (!IsRowColumnPassRunning)
+        {
+            return false;
+        }
+
+        int index = child._cachedSiblingIndex;
+        var children = Children;
+        if (index <= _rowColumnPassIndex || index >= children.Count || children[index] != child)
+        {
+            return false;
+        }
+
+        for (int i = index - 1; i > _rowColumnPassIndex; i--)
+        {
+            if (children[i].IsPlacedByParentLayout)
+            {
+                return false;
+            }
+        }
+
+        if (_rowColumnPassIndex >= 0)
+        {
+            // Laying the last child out can re-measure it after it was taken in.
+            var previous = children[_rowColumnPassIndex];
+            if (!previous.IsPlacedByParentLayout || previous.StackedRowOrColumnIndex != _rowColumnPassRow ||
+                !previous.GetStackedLineDimension(this).Equals(_rowColumnPassLastDimension))
+            {
+                return false;
+            }
+        }
+
+        // A child's row is its previous placed sibling's or the one after, and that sibling is the last child the
+        // pass took in, still in the pass's row.
+        float rowSizeSoFar = row == _rowColumnPassRow
+            ? System.Math.Max(_rowColumnPassRowSize, childDimension)
+            : System.Math.Max(0f, childDimension);
+
+        rowSizes[row] = childDimension >= rowSizes[row] ? childDimension : rowSizeSoFar;
+        RecordRowColumnPass(index, row, rowSizeSoFar, childDimension);
+        return true;
+    }
+
+    private void RecordRowColumnPass(int index, int row, float rowSize, float childDimension)
+    {
+        _rowColumnPassIndex = index;
+        _rowColumnPassRow = row;
+        _rowColumnPassRowSize = rowSize;
+        _rowColumnPassLastDimension = childDimension;
+    }
 
     private void RefreshParentRowColumnDimensionForThis()
     {
@@ -76,8 +170,12 @@ public partial class GraphicalUiElement
             {
                 // This child is the new max (or equal), no need to scan siblings
                 parentGue.StackedRowOrColumnDimensions[indexToUpdate] = myDimension;
+                if (parentGue._rowColumnPassChild == this)
+                {
+                    parentGue.RecordRowColumnPass(_cachedSiblingIndex, indexToUpdate, myDimension, myDimension);
+                }
             }
-            else
+            else if (!parentGue.TrySetRowSizeFromPass(this, indexToUpdate, myDimension, parentGue.StackedRowOrColumnDimensions))
             {
                 // This child's dimension is less than the stored max. It may have been
                 // the previous max-holder and shrunk, so we must rescan all siblings
@@ -86,8 +184,11 @@ public partial class GraphicalUiElement
                 // ObservableCollection does not box its enumerator on this hot path.
                 parentGue.StackedRowOrColumnDimensions[indexToUpdate] = 0;
                 var siblings = parentGue.Children;
+                int highestRowBefore = -1;
+                int index = -1;
                 for (int i = 0; i < siblings.Count; i++)
                 {
+                    RowColumnSiblingScanCount++;
                     GraphicalUiElement child = siblings[i];
                     if (child.IsPlacedByParentLayout)
                     {
@@ -99,10 +200,20 @@ public partial class GraphicalUiElement
 
                             if (this == child)
                             {
+                                index = i;
                                 break;
                             }
                         }
+                        highestRowBefore = System.Math.Max(highestRowBefore, child.StackedRowOrColumnIndex);
                     }
+                }
+
+                // The walk found the size of the row's children up to this one, so a pass can carry on from here.
+                // Otherwise the next child finds this one placed after the last the pass took in, and walks too.
+                if (index >= 0 && highestRowBefore <= indexToUpdate)
+                {
+                    parentGue.RecordRowColumnPass(index, indexToUpdate,
+                        parentGue.StackedRowOrColumnDimensions[indexToUpdate], myDimension);
                 }
             }
         }

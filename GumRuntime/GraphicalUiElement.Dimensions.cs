@@ -163,6 +163,8 @@ public partial class GraphicalUiElement
     private void SetEffectiveSnapRecursive(bool resolved)
     {
         _effectiveSnapLayoutToWholePixels = resolved;
+        // Layout rounds with it, so what this element's last layout found no longer holds.
+        _subtreeLayoutClean = false;
         var children = _childrenWrapper;
         for (int i = 0; i < children.Count; i++)
         {
@@ -566,7 +568,7 @@ public partial class GraphicalUiElement
             #region Ratio
             case DimensionUnitType.Ratio:
                 {
-                    pixelHeightToSet = GetRatioHeight(parentHeight);
+                    pixelHeightToSet = GetRatioSize(parentHeight, isWidth: false);
                 }
                 break;
                 #endregion
@@ -604,200 +606,238 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
-    /// The unclamped width a <see cref="DimensionUnitType.Ratio"/> width takes from the space its siblings leave in
-    /// <paramref name="parentWidth"/>. Reads the siblings as they are now.
+    /// The unclamped size a <see cref="DimensionUnitType.Ratio"/> width (<paramref name="isWidth"/>) or height takes
+    /// from the space its siblings leave in <paramref name="parentSize"/>, reading the siblings as they are now. Only
+    /// for an axis whose units are Ratio.
     /// </summary>
-    private float GetRatioWidth(float parentWidth)
+    private float GetRatioSize(float parentSize, bool isWidth)
     {
+        float ratio = isWidth ? Width : Height;
         // A negative ratio takes no space, like 0.
-        if (this.Width <= 0)
+        if (ratio <= 0)
         {
             return 0;
         }
-        else if (GetIfParentIsAutoGrid())
+        if (GetIfParentIsAutoGrid())
         {
             // Each grid child has its own cell, so there are no siblings to share it with.
-            return parentWidth;
+            return parentSize;
         }
-        else
+
+        IList<GraphicalUiElement>? siblings = GetLayoutSiblings(out bool onlyParentless);
+        GraphicalUiElement? host = EffectiveParentGue;
+        // A stack or grid skips the children it ignores, so they take none of the space. A Regular parent does not.
+        bool skipsIgnored = host != null && host.ChildrenLayout != ChildrenLayout.Regular;
+
+        float spaceLeft = parentSize;
+        int siblingCount = 0;
+        float totalRatio = 0;
+        if (siblings != null)
         {
-            var widthToSplit = parentWidth;
-
-            var numberOfVisibleChildren = 0;
-
-            var ratioSiblings = GetLayoutSiblings(out bool onlyParentless);
-
-            if (ratioSiblings != null)
+            RatioSiblingTotals? totals = host?._ratioSiblingTotals;
+            // The totals take in every sibling the same way, this one included, so they are no use to a child that
+            // counts its own ratio although its parent skips it.
+            if (CacheRatioSiblingTotals && totals != null && totals.Pass != 0 &&
+                !(ignoredByParentLayout && skipsIgnored) &&
+                (uint)_cachedSiblingIndex < (uint)siblings.Count && siblings[_cachedSiblingIndex] == this)
             {
-                for (int i = 0; i < ratioSiblings.Count; i++)
-                {
-                    var child = ratioSiblings[i];
-                    if (child != this && IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
-                    {
-                        if (gue.WidthUnits == DimensionUnitType.Absolute)
-                        {
-                            widthToSplit -= gue.Width;
-                        }
-                        else if (gue.WidthUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
-                        {
-                            widthToSplit -= gue.Width * GlobalFontScale;
-                        }
-                        else if (gue.WidthUnits == DimensionUnitType.RelativeToParent)
-                        {
-                            var childAbsoluteWidth = parentWidth + gue.Width;
-                            widthToSplit -= childAbsoluteWidth;
-                        }
-                        else if (gue.WidthUnits == DimensionUnitType.PercentageOfParent)
-                        {
-                            var childAbsoluteWidth = (parentWidth * gue.Width) / 100f;
-                            widthToSplit -= childAbsoluteWidth;
-                        }
-                        // this depends on the sibling being updated before this:
-                        else if (gue.WidthUnits == DimensionUnitType.RelativeToChildren ||
-                            gue.WidthUnits == DimensionUnitType.PercentageOfOtherDimension ||
-                            gue.WidthUnits == DimensionUnitType.PercentageOfSourceFile ||
-                            gue.WidthUnits == DimensionUnitType.MaintainFileAspectRatio ||
-                            gue.WidthUnits == DimensionUnitType.ScreenPixel ||
-                            gue.WidthUnits == DimensionUnitType.RelativeToMaxParentOrChildren)
-                        {
-                            var childAbsoluteWidth = gue.AbsoluteWidth;
-                            widthToSplit -= childAbsoluteWidth;
-                        }
-                        numberOfVisibleChildren++;
-                    }
-                }
-            }
-
-            if (EffectiveParentGue is GraphicalUiElement parentGue && GetParentChildrenLayoutForThis(parentGue) == ChildrenLayout.LeftToRightStack && parentGue.StackSpacing != 0)
-            {
-                var numberOfSpaces = numberOfVisibleChildren;
-
-                widthToSplit -= numberOfSpaces * parentGue.StackSpacing;
-            }
-
-            // Siblings that overflow the parent leave no space, not negative space.
-            widthToSplit = System.Math.Max(0, widthToSplit);
-
-            float totalRatio = 0;
-            if (ratioSiblings != null)
-            {
-                for (int i = 0; i < ratioSiblings.Count; i++)
-                {
-                    var child = ratioSiblings[i];
-                    if (IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.WidthUnits == DimensionUnitType.Ratio && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
-                    {
-                        totalRatio += System.Math.Max(0, gue.Width);
-                    }
-                }
-            }
-            if (totalRatio > 0)
-            {
-                return widthToSplit * (this.Width / totalRatio);
-
+                RatioSiblingAxisTotals axisTotals = isWidth ? totals.Width : totals.Height;
+                axisTotals.Refresh(totals.Pass, siblings, onlyParentless, skipsIgnored, parentSize, isWidth);
+                spaceLeft = axisTotals.SpaceLeft;
+                // This element is among the siblings the totals counted, taking no space as a Ratio size.
+                siblingCount = axisTotals.IncludedCount - (IsLayoutSibling(this, onlyParentless) && Visible ? 1 : 0);
+                totalRatio = axisTotals.TotalRatio;
             }
             else
             {
-                return widthToSplit;
+                for (int i = 0; i < siblings.Count; i++)
+                {
+                    RatioSiblingVisitCount++;
+                    var sibling = siblings[i];
+                    if (IsLayoutSibling(sibling, onlyParentless) && sibling is GraphicalUiElement && sibling.Visible &&
+                        (sibling == this || !(sibling.ignoredByParentLayout && skipsIgnored)))
+                    {
+                        if (sibling != this)
+                        {
+                            spaceLeft -= GetSpaceTakenBySibling(sibling, parentSize, isWidth);
+                            siblingCount++;
+                        }
+                        if ((isWidth ? sibling.WidthUnits : sibling.HeightUnits) == DimensionUnitType.Ratio)
+                        {
+                            totalRatio += System.Math.Max(0, isWidth ? sibling.Width : sibling.Height);
+                        }
+                    }
+                }
             }
         }
+
+        if (host != null &&
+            GetParentChildrenLayoutForThis(host) == (isWidth ? ChildrenLayout.LeftToRightStack : ChildrenLayout.TopToBottomStack) &&
+            host.StackSpacing != 0)
+        {
+            spaceLeft -= siblingCount * host.StackSpacing;
+        }
+
+        // Siblings that overflow the parent leave no space, not negative space.
+        spaceLeft = System.Math.Max(0, spaceLeft);
+
+        return totalRatio > 0 ? spaceLeft * (ratio / totalRatio) : spaceLeft;
     }
 
     /// <summary>
-    /// The unclamped height a <see cref="DimensionUnitType.Ratio"/> height takes from the space its siblings leave in
-    /// <paramref name="parentHeight"/>. Reads the siblings as they are now.
+    /// The space <paramref name="sibling"/> takes from its parent's <paramref name="parentSize"/> on one axis. A Ratio
+    /// size takes none: the Ratio siblings share what the others leave.
     /// </summary>
-    private float GetRatioHeight(float parentHeight)
+    private static float GetSpaceTakenBySibling(GraphicalUiElement sibling, float parentSize, bool isWidth)
     {
-        // A negative ratio takes no space, like 0.
-        if (this.Height <= 0)
+        float size = isWidth ? sibling.Width : sibling.Height;
+        switch (isWidth ? sibling.WidthUnits : sibling.HeightUnits)
         {
-            return 0;
-        }
-        else if (GetIfParentIsAutoGrid())
-        {
-            // Each grid child has its own cell, so there are no siblings to share it with.
-            return parentHeight;
-        }
-        else
-        {
-            var heightToSplit = parentHeight;
-
-            var numberOfVisibleChildren = 0;
-
-            var ratioSiblings = GetLayoutSiblings(out bool onlyParentless);
-
-            if (ratioSiblings != null)
-            {
-                for (int i = 0; i < ratioSiblings.Count; i++)
-                {
-                    var child = ratioSiblings[i];
-                    if (child != this && IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
-                    {
-                        if (gue.HeightUnits == DimensionUnitType.Absolute)
-                        {
-                            heightToSplit -= gue.Height;
-                        }
-                        else if (gue.HeightUnits == DimensionUnitType.AbsoluteMultipliedByFontScale)
-                        {
-                            heightToSplit -= gue.Height * GlobalFontScale;
-                        }
-                        else if (gue.HeightUnits == DimensionUnitType.RelativeToParent)
-                        {
-                            var childAbsoluteWidth = parentHeight + gue.Height;
-                            heightToSplit -= childAbsoluteWidth;
-                        }
-                        else if (gue.HeightUnits == DimensionUnitType.PercentageOfParent)
-                        {
-                            var childAbsoluteWidth = (parentHeight * gue.Height) / 100f;
-                            heightToSplit -= childAbsoluteWidth;
-                        }
-                        // this depends on the sibling being updated before this:
-                        else if (gue.HeightUnits == DimensionUnitType.RelativeToChildren ||
-                            gue.HeightUnits == DimensionUnitType.PercentageOfOtherDimension ||
-                            gue.HeightUnits == DimensionUnitType.PercentageOfSourceFile ||
-                            gue.HeightUnits == DimensionUnitType.MaintainFileAspectRatio ||
-                            gue.HeightUnits == DimensionUnitType.ScreenPixel ||
-                            gue.HeightUnits == DimensionUnitType.RelativeToMaxParentOrChildren)
-                        {
-                            var childAbsoluteWidth = gue.AbsoluteHeight;
-                            heightToSplit -= childAbsoluteWidth;
-                        }
-                        numberOfVisibleChildren++;
-                    }
-                }
-            }
-
-            if (EffectiveParentGue is GraphicalUiElement parentGue && GetParentChildrenLayoutForThis(parentGue) == ChildrenLayout.TopToBottomStack && parentGue.StackSpacing != 0)
-            {
-                var numberOfSpaces = numberOfVisibleChildren;
-                heightToSplit -= numberOfSpaces * parentGue.StackSpacing;
-            }
-
-            // Siblings that overflow the parent leave no space, not negative space.
-            heightToSplit = System.Math.Max(0, heightToSplit);
-
-            float totalRatio = 0;
-            if (ratioSiblings != null)
-            {
-                for (int i = 0; i < ratioSiblings.Count; i++)
-                {
-                    var child = ratioSiblings[i];
-                    if (IsLayoutSibling(child, onlyParentless) && child is GraphicalUiElement gue && gue.HeightUnits == DimensionUnitType.Ratio && gue.Visible && !IsSiblingSkippedByParentLayout(gue))
-                    {
-                        totalRatio += System.Math.Max(0, gue.Height);
-                    }
-                }
-            }
-            if (totalRatio > 0)
-            {
-                return heightToSplit * (this.Height / totalRatio);
-            }
-            else
-            {
-                return heightToSplit;
-            }
+            case DimensionUnitType.Absolute:
+                return size;
+            case DimensionUnitType.AbsoluteMultipliedByFontScale:
+                return size * GlobalFontScale;
+            case DimensionUnitType.RelativeToParent:
+                return parentSize + size;
+            case DimensionUnitType.PercentageOfParent:
+                return (parentSize * size) / 100f;
+            // Sizes that come from more than the parent are laid out before the Ratio siblings read them.
+            case DimensionUnitType.RelativeToChildren:
+            case DimensionUnitType.PercentageOfOtherDimension:
+            case DimensionUnitType.PercentageOfSourceFile:
+            case DimensionUnitType.MaintainFileAspectRatio:
+            case DimensionUnitType.ScreenPixel:
+            case DimensionUnitType.RelativeToMaxParentOrChildren:
+                return isWidth ? sibling.AbsoluteWidth : sibling.AbsoluteHeight;
+            default:
+                return 0;
         }
     }
+
+    #region Ratio sibling totals
+
+    // Every Ratio child of a parent reads the same space its siblings leave and the same sum of their ratios. Through
+    // one pass over the parent's children the parent works them out once per axis instead of once per Ratio child.
+    // They are worked out again whenever something they read may have changed since: any layout input (see
+    // MarkLayoutInputChanged), a global layout input, the parent's size or children, or the size of a sibling that is
+    // laid out before the Ratio siblings read it. A size such a sibling gets from its layout is the only one a pass
+    // changes without recording a layout input change.
+    private RatioSiblingTotals? _ratioSiblingTotals;
+    private static long s_lastRatioSiblingPass;
+
+    private sealed class RatioSiblingTotals
+    {
+        // The pass over the parent's children running now, 0 when none is.
+        public long Pass;
+        public readonly RatioSiblingAxisTotals Width = new RatioSiblingAxisTotals();
+        public readonly RatioSiblingAxisTotals Height = new RatioSiblingAxisTotals();
+    }
+
+    private sealed class RatioSiblingAxisTotals
+    {
+        // Bumped when a sibling whose size on this axis is laid out first changes size.
+        public int SizeVersion;
+
+        // The parent's size less the space its visible siblings take, the number of them, and their Ratio sizes'
+        // ratios added up. The siblings a stack or grid skips are left out.
+        public float SpaceLeft;
+        public int IncludedCount;
+        public float TotalRatio;
+
+        // What they were worked out from.
+        private long _pass;
+        private int _invalidationCount;
+        private int _sizeVersion;
+        private int _globalInputsEpoch;
+        private float _parentSize;
+        private IList<GraphicalUiElement>? _siblings;
+        private int _siblingCount;
+        private bool _onlyParentless;
+        private bool _skipsIgnored;
+
+        public void Refresh(long pass, IList<GraphicalUiElement> siblings, bool onlyParentless, bool skipsIgnored,
+            float parentSize, bool isWidth)
+        {
+            int globalInputsEpoch = GetGlobalLayoutInputsEpoch();
+            if (pass == _pass && s_layoutInvalidationCount == _invalidationCount && SizeVersion == _sizeVersion &&
+                globalInputsEpoch == _globalInputsEpoch && parentSize == _parentSize && siblings == _siblings &&
+                siblings.Count == _siblingCount && onlyParentless == _onlyParentless && skipsIgnored == _skipsIgnored)
+            {
+                return;
+            }
+
+            float spaceLeft = parentSize;
+            int includedCount = 0;
+            float totalRatio = 0;
+            for (int i = 0; i < siblings.Count; i++)
+            {
+                RatioSiblingVisitCount++;
+                var sibling = siblings[i];
+                if (IsLayoutSibling(sibling, onlyParentless) && sibling is GraphicalUiElement && sibling.Visible &&
+                    !(sibling.ignoredByParentLayout && skipsIgnored))
+                {
+                    // Subtracting a Ratio sibling's 0 leaves the space exactly as it was.
+                    spaceLeft -= GetSpaceTakenBySibling(sibling, parentSize, isWidth);
+                    includedCount++;
+                    if ((isWidth ? sibling.WidthUnits : sibling.HeightUnits) == DimensionUnitType.Ratio)
+                    {
+                        totalRatio += System.Math.Max(0, isWidth ? sibling.Width : sibling.Height);
+                    }
+                }
+            }
+
+            SpaceLeft = spaceLeft;
+            IncludedCount = includedCount;
+            TotalRatio = totalRatio;
+            _pass = pass;
+            _invalidationCount = s_layoutInvalidationCount;
+            _sizeVersion = SizeVersion;
+            _globalInputsEpoch = globalInputsEpoch;
+            _parentSize = parentSize;
+            _siblings = siblings;
+            _siblingCount = siblings.Count;
+            _onlyParentless = onlyParentless;
+            _skipsIgnored = skipsIgnored;
+        }
+    }
+
+    // Opens a pass over this element's children for their Ratio sizes to share totals through, returning the pass
+    // it interrupts for EndRatioSiblingPass to restore.
+    private long BeginRatioSiblingPass()
+    {
+        _ratioSiblingTotals ??= new RatioSiblingTotals();
+        long previousPass = _ratioSiblingTotals.Pass;
+        _ratioSiblingTotals.Pass = System.Threading.Interlocked.Increment(ref s_lastRatioSiblingPass);
+        return previousPass;
+    }
+
+    private void EndRatioSiblingPass(long previousPass)
+    {
+        if (_ratioSiblingTotals != null)
+        {
+            _ratioSiblingTotals.Pass = previousPass;
+        }
+    }
+
+    // A sibling laid out before the Ratio children read its size has a new size, so totals that took it in are out of date.
+    private void NoteSizeChangeForRatioSiblings(float widthBefore, float heightBefore)
+    {
+        RatioSiblingTotals? totals = EffectiveParentGue?._ratioSiblingTotals;
+        if (totals == null)
+        {
+            return;
+        }
+        if (widthBefore != mContainedObjectAsIpso!.Width && DoesDimensionNeedUpdateFirstForRatio(mWidthUnit))
+        {
+            totals.Width.SizeVersion++;
+        }
+        if (heightBefore != mContainedObjectAsIpso.Height && DoesDimensionNeedUpdateFirstForRatio(mHeightUnit))
+        {
+            totals.Height.SizeVersion++;
+        }
+    }
+
+    #endregion
 
     // Circular units (#5959) can grow a size every layout until it is infinite. Written as 0 instead, so it cannot
     // spread to positions and to the sizes of the parent and siblings. NaN is left alone: it comes from bad input
@@ -1135,7 +1175,7 @@ public partial class GraphicalUiElement
 
             case DimensionUnitType.Ratio:
                 {
-                    pixelWidthToSet = GetRatioWidth(parentWidth);
+                    pixelWidthToSet = GetRatioSize(parentWidth, isWidth: true);
                 }
                 break;
                 #endregion

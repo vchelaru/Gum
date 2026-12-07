@@ -149,23 +149,30 @@ public class ToggleButtonVisual : InteractiveGue
         Background.ApplyState(Styling.ActiveStyle.NineSlice.Bordered);
         this.AddChild(Background);
 
-        TextInstance = new TextRuntime();
-        TextInstance.X = 0;
-        TextInstance.Y = 0;
-        TextInstance.Width = 0;
-        TextInstance.Height = 5;
-        TextInstance.Name = "TextInstance";
-        TextInstance.Text = "Toggle";
-        TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
-        TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
-        TextInstance.XOrigin = HorizontalAlignment.Center;
-        TextInstance.YOrigin = VerticalAlignment.Center;
-        TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        TextInstance.HorizontalAlignment = HorizontalAlignment.Center;
-        TextInstance.VerticalAlignment = VerticalAlignment.Center;
-        TextInstance.ApplyState(Styling.ActiveStyle.Text.Strong);
-        this.AddChild(TextInstance);
+        TextInstance = new TextRuntime(fullInstantiation: true, systemManagers: null, leaveLayoutSuspended: true);
+        try
+        {
+            TextInstance.X = 0;
+            TextInstance.Y = 0;
+            TextInstance.Width = 0;
+            TextInstance.Height = 5;
+            TextInstance.Name = "TextInstance";
+            TextInstance.Text = "Toggle";
+            TextInstance.WidthUnits = Gum.DataTypes.DimensionUnitType.RelativeToParent;
+            TextInstance.HeightUnits = Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+            TextInstance.XOrigin = HorizontalAlignment.Center;
+            TextInstance.YOrigin = VerticalAlignment.Center;
+            TextInstance.XUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            TextInstance.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            TextInstance.HorizontalAlignment = HorizontalAlignment.Center;
+            TextInstance.VerticalAlignment = VerticalAlignment.Center;
+            TextInstance.ApplyState(Styling.ActiveStyle.Text.Strong);
+            this.AddChild(TextInstance);
+        }
+        finally
+        {
+            TextInstance.ResumeLayout();
+        }
 
         FocusedIndicator = new NineSliceRuntime();
         FocusedIndicator.Name = "FocusedIndicator";
