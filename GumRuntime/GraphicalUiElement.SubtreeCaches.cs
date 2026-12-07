@@ -20,6 +20,7 @@ public partial class GraphicalUiElement
 
     // Cached so SetContainedObject can hand the same delegate to each renderable it holds.
     Action? _invalidateSubtreeCachesAction;
+    Action? _markLayoutInputChangedAction;
 
     // Counts invalidations so a walk can tell that something changed while it ran.
     static int s_invalidationCount;

@@ -95,7 +95,7 @@ public class ParameterizedLetterCustomizationCall
 #endregion
 
 public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrappedText, IFormsText, ICloneable, IStencilRenderable,
-    IAnimatingRenderable, IRestorableWrapWidth
+    IAnimatingRenderable, IRestorableWrapWidth, ILayoutInputRenderable
 {
     #region Fields
 
@@ -258,6 +258,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// wraps immediately, before returning, so growth can't be deferred to next frame.
     /// </summary>
     internal Action? OnGlyphGrowthCheck;
+
+    Action? ILayoutInputRenderable.LayoutInputChanged { get; set; }
 
     private float ComposeFontScale(float baseFontScale) =>
         baseFontScale * SystemManagers.GlobalFontScale * mOversampleCompensationScale;
@@ -486,6 +488,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
 
                 UpdatePreRenderDimensions();
+                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -509,6 +512,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
 
                 UpdatePreRenderDimensions();
+                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -893,6 +897,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 UpdateWrappedText();
                 mNeedsBitmapFontRefresh = true;
                 UpdatePreRenderDimensions();
+                ((ILayoutInputRenderable)this).LayoutInputChanged?.Invoke();
             }
         }
     }
@@ -2729,6 +2734,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
         // These call back into the source's runtime; the clone's runtime wires its own.
         newInstance.OnPreRender = null;
         newInstance.OnGlyphGrowthCheck = null;
+        ((ILayoutInputRenderable)newInstance).LayoutInputChanged = null;
 
         return newInstance;
     }

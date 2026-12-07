@@ -587,7 +587,15 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         }
 
         InvalidateSubtreeCaches();
+        if (mContainedObjectAsIpso is ILayoutInputRenderable previousLayoutInput && previousLayoutInput != containedObject)
+        {
+            previousLayoutInput.LayoutInputChanged = null;
+        }
         mContainedObjectAsIpso = containedObject as IRenderableIpso;
+        if (containedObject is ILayoutInputRenderable layoutInput)
+        {
+            layoutInput.LayoutInputChanged = _markLayoutInputChangedAction ??= MarkLayoutInputChanged;
+        }
 
         if (containedObject is IAnimationChainRenderable chainRenderable)
         {
@@ -700,6 +708,7 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
         newClone.isListedAsGloballyDeferred = false;
         newClone._subtreeEventsState = 0;
         newClone._invalidateSubtreeCachesAction = null;
+        newClone._markLayoutInputChangedAction = null;
 #if !FRB
         newClone._animationController = null;
 #endif

@@ -146,3 +146,11 @@ public class Game1 : Game
 ```
 
 <figure><img src="../../.gitbook/assets/07_06 28 46.gif" alt=""><figcaption><p>FontStashSharpText in Gum</p></figcaption></figure>
+
+### Reporting Size Changes
+
+Gum reads a custom renderable's size (such as `TextureWidth` and `TextureHeight`) when it lays out the GraphicalUiElement that wraps it. Gum does not see changes made inside your renderable, so call `UpdateLayout` on the wrapping GraphicalUiElement whenever the size your renderable reports changes, for example after a texture finishes loading.
+
+{% hint style="info" %}
+Starting in January 2027 (or now if building Gum from source), Gum reuses an element's last layout when nothing it knows about has changed, so this `UpdateLayout` call is required.
+{% endhint %}
