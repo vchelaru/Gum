@@ -22,7 +22,7 @@ namespace KernSmith.Gum;
 /// <code>CustomSetPropertyOnRenderable.InMemoryFontCreator = new KernSmithRaylibFontCreator();</code>
 /// This is the raylib counterpart to KernSmith.MonoGameGum's <c>KernSmithFontCreator</c>.
 /// </remarks>
-public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFontCreator
+public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFontCreator, IGlyphQueryFontCreator<Raylib_cs.Font>
 {
     /// <summary>
     /// Tracks a font identity this creator has grown at least once (issue #4546). <see cref="Raylib_cs.Font"/>
@@ -70,6 +70,9 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
     // font at the same raster size share a cache name but are separate atlases (#6811). Every texture a
     // font has had stays registered, because older struct copies of it still carry the old id.
     private readonly Dictionary<uint, GrowableFontState> _growableFonts = new();
+
+    // The font file's code points for every font this creator made, keyed by texture id like _growableFonts.
+    private readonly Dictionary<uint, FontCodepoints> _codepoints = new();
 
     // Atlas ceiling handed to KernSmith. KernSmith sizes each page to the smallest power-of-two
     // that fits, UP TO this max — so a generous ceiling collapses the whole glyph set onto one page
@@ -220,9 +223,18 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
             // Overwrites any entry for a texture id raylib has reused after an unload.
             _growableFonts[font.Texture.Id] = new GrowableFontState(font, metrics.LineHeight, metrics.BaselineY, result.Model);
         }
+        _codepoints[font.Texture.Id] = new FontCodepoints(bmfcSave);
 
         return font;
     }
+
+    /// <summary>
+    /// Whether the font file behind <paramref name="font"/> has a glyph for <paramref name="codepoint"/>,
+    /// whether or not it is in the atlas yet. Reads the font file's character map once per font.
+    /// </summary>
+    /// <returns>Null when <paramref name="font"/> was not created by this creator.</returns>
+    public bool? ContainsGlyph(Raylib_cs.Font font, int codepoint) =>
+        _codepoints.TryGetValue(font.Texture.Id, out FontCodepoints? codepoints) ? codepoints.Contains(codepoint) : null;
 
     /// <inheritdoc/>
     public IReadOnlyList<char>? TryAddGlyphs(ref Raylib_cs.Font font, BmfcSave bmfcSave, string characters)
@@ -238,8 +250,10 @@ public class KernSmithRaylibFontCreator : IRaylibFontCreator, IGrowableRaylibFon
 
         if (result.Added.Count > 0)
         {
+            uint previousTextureId = font.Texture.Id;
             ApplyGrowth(state, result);
             _growableFonts[state.CanonicalFont.Texture.Id] = state;
+            _codepoints[state.CanonicalFont.Texture.Id] = _codepoints[previousTextureId];
         }
 
         font = state.CanonicalFont;
