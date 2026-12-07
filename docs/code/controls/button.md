@@ -130,6 +130,54 @@ if(keyboard.KeyPushed(Gum.Forms.Input.Keys.Enter))
 ```
 [Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAACCp1TTWvjMBD9K4PpwYZg0sJeEnpom36xdAnblLbgi2KNG23sUZFkZ9vg_96R5dRJLgurg82Mn968mXneRvf2tq6iiTM1jqIKqyUaG02iy9o5TbDsXtOMMmq0knAnSJZ4Vap8HevlH8wdWCSJZgTXDZK7MG8WBD-SjLYZAZ9GGJDYqBzhHLJ6PD47e6I16Q2FYBpgqoDYXwRlgRWlz8pgYUSF6T29125gVwdhEm73tXZEh5jAMAsamP5Bk75lZl-m-5T-xI-lFkYmA40_R7J3qAPd_mBp8b_q-mgu_lG2Bx1UbcMrrCdd4F_H8JMA6baDEoSD7Uw4XCge4i-9mSxaaJSAbeBvvwnbaBQpUk6JUn0iLz_QMiPhBoIT4oSBfbkLKRf6t9ZuP_nC8B_jIX49ip-VdCvOnY73kneo3lbuCNl3E-TNDVoL1-TQgNOQ-96-hfcXuoYD_vJ836JTbqx-lzwDbsr7cN1vkOl5CY9o_CDSGRaiLgcXMLMq4h3Wp-e1XaGMH1RutNWFS19IpDfenRtt1oOJbNopTQb39xLnaAptqvDj7JiTbvbtFxjUizmEAwAA)
 
+## Handling Every Button's Click in One Place
+
+Some games react to every click the same way, such as playing a click sound. Subscribe to `Click` once per button type instead of on each button.
+
+The samples below call a helper class you write yourself:
+
+```csharp
+public static class UiSounds
+{
+    public static void PlayClick()
+    {
+        // Play your click sound here
+    }
+}
+```
+
+### Projects With Generated Code
+
+Each Button component in a Gum project has a generated class, such as `ButtonStandard`. Subscribing in its `CustomInitialize` covers every instance of that component, including instances placed in screens:
+
+```csharp
+// In CustomInitialize
+Click += (_, _) => UiSounds.PlayClick();
+```
+
+Add the same line to the custom code of every component that should click, such as `ButtonConfirm`, `CheckBox`, and `RadioButton`. A button created in code with `new Button()` is a plain `Button` and does not run this code, so create it with the component's class instead (for example `new ButtonStandard()`).
+
+### Code-Only Projects
+
+Create a class that inherits from `Button` and subscribes in its constructor, then create buttons with that class:
+
+```csharp
+public class SoundButton : Button
+{
+    public SoundButton()
+    {
+        Click += (_, _) => UiSounds.PlayClick();
+    }
+}
+```
+
+```csharp
+// Initialize
+var button = new SoundButton();
+button.AddToRoot();
+button.Text = "Play";
+```
+
 ## Animating on Hover
 
 A button changes between its **Enabled**, **Highlighted**, **Pushed**, and **Disabled** states automatically and instantly. To play a keyframe animation when the button is highlighted (for example, growing or shrinking on hover), subscribe to the visual's `RollOn` and `RollOff` events and call `PlayAnimation`. See [Playing Animations on Hover or Highlight](../animationruntime.md#playing-animations-on-hover-or-highlight) for details.
