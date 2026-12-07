@@ -125,3 +125,7 @@ slider.ValueChanged += (_, _) =>
 [Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAA12QUWvCMBDHv8oR9qAgo1b3UunDJiKCgmxFJxQkkkMDaQJtoqL43XdJiwvmKb_f3f3D5c4WzdxVLLO1wwGTWlrJlbwhy9iZ16D4ARXkoPECS3_v9SelDvb9U4jCfBtjI_dLvR_JE3eE6Ziw1D6tUVJg3cX9BAizrX8J7OQzsePdC2-lsCf_TCxXtEjlKtKx5NdODpNIL5qVOWNh1kZqO9P8oFBQj_-Q_6YNVw6nJ66PVCxdkqRfOfT2A9j3Ifc8mpUa6LR7F3i1lPEWOtMwnME9znq0pQl7_AHKGcQUgwEAAA)
 
 `ValueChanged` is raised as the thumb moves. `ValueChangeCompleted` is raised once when the button is released, so use it for work that should not run every frame, such as saving a setting. `IsSnapToTickEnabled` applies in both modes.
+
+## Slider in the Gum Tool
+
+For adding a value fill to the Slider component in the Gum tool, see [Slider](../../gum-tool/forms-controls/slider.md).
