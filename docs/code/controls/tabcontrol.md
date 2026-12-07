@@ -78,6 +78,20 @@ tabControl.SelectionChanged += (_, args) =>
 };
 ```
 
+`SelectionChangedByUi` is raised only when the user changes the tab by pushing it, with the keyboard, or with the gamepad. Setting `SelectedIndex` or `SelectedObject` in code does not raise it. It is raised right after `SelectionChanged`, with the same arguments.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```csharp
+// Initialize, using the tabControl and statusLabel from above
+tabControl.SelectionChangedByUi += (_, _) =>
+{
+    statusLabel.Text = "Player picked tab " + tabControl.SelectedIndex;
+};
+```
+
 ### Deselecting the Selected Tab
 
 `SelectedTabTogglesOff` allows deselecting the selected tab by clicking it again (or pressing confirm on it). It is `false` by default. Deselecting leaves `SelectedIndex` at `-1` and raises `SelectionChanged`. Setting `SelectedIndex` to `-1` in code works either way.

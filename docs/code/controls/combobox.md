@@ -157,3 +157,19 @@ comboBox.SelectionChanged += (sender, args) =>
 ```
 
 [Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAAA3VQTWvDMAz9K8LskEBZQ7ZdEnJYQymFwWDrZZCLU2uNh2OD7WzdQv77bMcNozAfLOlJ7-ljJHuzG3pSWD3ginDJLaeC_yApyCfVIGiLAiqQ-AVP3k_SspEBvX1k7KBelLIB89VH1bdqo86RUMcw5C-5K9oCvzlSfu-Qd6UTLi1wB2SlM82QZXc1PDjfu_lm_tNGjo0E9xaNvcXe-AbJTajJPQAjn-bI95v-tHxFgUfLlaw7Kk_IYBauIDEoGeoVUH0yKVRhgu3Sb72GKw1kz-2Hs9ApwQzYDv0BxDeYmAbuJpnZ8_EOeLZuwTjnRaWA8R_luILfoCTTL8FPcWC3AQAA)
+
+## SelectionChangedByUi
+
+`SelectionChangedByUi` is raised only when the user picks an item from the drop-down with the mouse, touch, keyboard, or gamepad. Setting `SelectedIndex` or `SelectedObject` in code does not raise it. It is raised right after `SelectionChanged`, with the same arguments.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+```csharp
+// Initialize, using the comboBox and label from above
+comboBox.SelectionChangedByUi += (_, _) =>
+{
+    label.Text = $"Player picked: {comboBox.SelectedObject}";
+};
+```

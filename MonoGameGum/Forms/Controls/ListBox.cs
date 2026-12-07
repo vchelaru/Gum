@@ -726,6 +726,27 @@ public class ListBox : ItemsControl, IInputReceiver
     public event Action<object, SelectionChangedEventArgs>? SelectionChanged;
 
     /// <summary>
+    /// Event raised when the selection changes because of user input: clicking or tapping a row, or
+    /// moving the selection with the keyboard or gamepad. This event is not raised when the selection
+    /// is changed in code, such as by assigning <see cref="SelectedIndex"/> or <see cref="SelectedObject"/>.
+    /// It is raised right after <see cref="SelectionChanged"/>, with the same arguments.
+    /// </summary>
+    public event Action<object, SelectionChangedEventArgs>? SelectionChangedByUi;
+
+    // True only while keyboard or gamepad navigation is moving the selection. A click or tap is marked
+    // on the row instead (ListBoxItem.IsSelectingFromUi).
+    private bool _isUiSelectionChange;
+
+    private void RaiseSelectionChanged(SelectionChangedEventArgs args, bool byUi)
+    {
+        SelectionChanged?.Invoke(this, args);
+        if (byUi)
+        {
+            SelectionChangedByUi?.Invoke(this, args);
+        }
+    }
+
+    /// <summary>
     /// Event raised when the user presses a button, whether at the top level or internally on
     /// an item.
     /// </summary>
@@ -851,7 +872,7 @@ public class ListBox : ItemsControl, IInputReceiver
 
         if (droppedArgs.RemovedItems.Count > 0)
         {
-            SelectionChanged?.Invoke(this, droppedArgs);
+            RaiseSelectionChanged(droppedArgs, byUi: false);
         }
 
         PushSelectionIfChanged();
@@ -1137,7 +1158,7 @@ public class ListBox : ItemsControl, IInputReceiver
         // Fire SelectionChanged event
         if (args.AddedItems.Count > 0 || args.RemovedItems.Count > 0)
         {
-            SelectionChanged?.Invoke(this, args);
+            RaiseSelectionChanged(args, byUi: _isUiSelectionChange || listBoxItem.IsSelectingFromUi);
         }
 
         PushSelectionIfChanged();
@@ -1447,7 +1468,7 @@ public class ListBox : ItemsControl, IInputReceiver
         if (raiseSelectionChanged &&
             (selectionChangedArgs.AddedItems.Count > 0 || selectionChangedArgs.RemovedItems.Count > 0))
         {
-            SelectionChanged?.Invoke(this, selectionChangedArgs);
+            RaiseSelectionChanged(selectionChangedArgs, byUi: _isUiSelectionChange);
         }
     }
 
@@ -1551,7 +1572,7 @@ public class ListBox : ItemsControl, IInputReceiver
         // Fire SelectionChanged event if there were changes
         if (selectionChangedArgs.AddedItems.Count > 0 || selectionChangedArgs.RemovedItems.Count > 0)
         {
-            SelectionChanged?.Invoke(this, selectionChangedArgs);
+            RaiseSelectionChanged(selectionChangedArgs, byUi: _isUiSelectionChange);
             PushSelectionIfChanged();
         }
     }
@@ -1733,7 +1754,7 @@ public class ListBox : ItemsControl, IInputReceiver
 
         RebuildSelectedItemsCollectionFromRows();
 
-        SelectionChanged?.Invoke(this, args);
+        RaiseSelectionChanged(args, byUi: false);
 
         PushSelectionIfChanged();
     }
@@ -2344,9 +2365,25 @@ public class ListBox : ItemsControl, IInputReceiver
 
         if (targetRow > -1)
         {
-            SelectedIndex = GetItemsIndexForRow(ListBoxItemsInternal[targetRow]);
-            ListBoxItemsInternal[targetRow].IsFocused = true;
+            SelectAndFocusRowFromUi(targetRow);
         }
+    }
+
+    /// <summary>
+    /// Selects and focuses the row as keyboard or gamepad navigation does, raising SelectionChangedByUi.
+    /// </summary>
+    private void SelectAndFocusRowFromUi(int row)
+    {
+        _isUiSelectionChange = true;
+        try
+        {
+            SelectedIndex = GetItemsIndexForRow(ListBoxItemsInternal[row]);
+        }
+        finally
+        {
+            _isUiSelectionChange = false;
+        }
+        ListBoxItemsInternal[row].IsFocused = true;
     }
 
     /// <summary>
@@ -2422,8 +2459,7 @@ public class ListBox : ItemsControl, IInputReceiver
                     // index is a row index; resolve its Items index by position (not by searching
                     // Items for a matching value, which always finds the first occurrence - issue
                     // #3509) so selection and scroll-into-view stay correct without cross-indexing.
-                    SelectedIndex = GetItemsIndexForRow(ListBoxItemsInternal[index.Value]);
-                    this.ListBoxItemsInternal[index.Value].IsFocused = true;
+                    SelectAndFocusRowFromUi(index.Value);
                 }
             }
             else
@@ -2431,8 +2467,7 @@ public class ListBox : ItemsControl, IInputReceiver
                 int firstEnabledRow = FindEnabledRow(0, 1);
                 if (firstEnabledRow > -1)
                 {
-                    SelectedIndex = GetItemsIndexForRow(ListBoxItemsInternal[firstEnabledRow]);
-                    this.ListBoxItemsInternal[firstEnabledRow].IsFocused = true;
+                    SelectAndFocusRowFromUi(firstEnabledRow);
                 }
             }
 

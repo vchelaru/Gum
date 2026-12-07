@@ -195,11 +195,25 @@ public class TabItem : FrameworkElement, ISelectableRow
     {
         if (IsEnabled)
         {
-            IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
+            IsSelectingFromUi = true;
+            try
+            {
+                IsSelected = !IsSelected || Owner?.SelectedTabTogglesOff != true;
+            }
+            finally
+            {
+                IsSelectingFromUi = false;
+            }
         }
         UpdateState();
         Pushed?.Invoke(this, args);
     }
+
+    /// <summary>
+    /// True only while a push is changing <see cref="IsSelected"/>. The owning TabControl reads it so
+    /// that the selection change raises SelectionChangedByUi.
+    /// </summary>
+    internal bool IsSelectingFromUi { get; private set; }
 
     private void HandleInteractionChanged(object? sender, EventArgs args) => UpdateState();
 

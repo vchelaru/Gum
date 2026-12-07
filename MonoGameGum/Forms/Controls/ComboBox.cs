@@ -125,6 +125,7 @@ public class ComboBox :
 
             listBox.IsComboBoxDropDown = true;
             listBox.SelectionChanged += HandleSelectionChanged;
+            listBox.SelectionChangedByUi += HandleSelectionChangedByUi;
             listBox.PropertyChanged += HandleListBoxPropertyChanged;
             listBox.ItemPushed += HandleListBoxItemPushed;
             listBox.ConfirmedWithoutFocusedRow += HandleListBoxItemPushed;
@@ -584,6 +585,15 @@ public class ComboBox :
     public event Action<object, SelectionChangedEventArgs>? SelectionChanged;
 
     /// <summary>
+    /// Event raised when the selection changes because the user picked an item from the drop-down list,
+    /// by clicking or tapping it or by moving the selection with the keyboard or gamepad. This event is
+    /// not raised when the selection is changed in code, such as by assigning <see cref="SelectedIndex"/>
+    /// or <see cref="SelectedObject"/>. It is raised right after <see cref="SelectionChanged"/>, with the
+    /// same arguments.
+    /// </summary>
+    public event Action<object, SelectionChangedEventArgs>? SelectionChangedByUi;
+
+    /// <summary>
     /// Raised once each time the drop-down opens, by any route (mouse, keyboard, gamepad, or
     /// setting <see cref="IsDropDownOpen"/>).
     /// </summary>
@@ -668,6 +678,7 @@ public class ComboBox :
         if (_subscribedListBox != null)
         {
             _subscribedListBox.SelectionChanged -= HandleSelectionChanged;
+            _subscribedListBox.SelectionChangedByUi -= HandleSelectionChangedByUi;
             _subscribedListBox.PropertyChanged -= HandleListBoxPropertyChanged;
             _subscribedListBox.ItemPushed -= HandleListBoxItemPushed;
             _subscribedListBox.ConfirmedWithoutFocusedRow -= HandleListBoxItemPushed;
@@ -1283,6 +1294,10 @@ public class ComboBox :
     {
         UpdateState();
     }
+
+    // The list raises this right after its SelectionChanged, which this control has already forwarded.
+    private void HandleSelectionChangedByUi(object sender, SelectionChangedEventArgs args) =>
+        SelectionChangedByUi?.Invoke(this, args);
 
     private void HandleSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
