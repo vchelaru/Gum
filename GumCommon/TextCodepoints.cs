@@ -71,7 +71,12 @@ internal static class TextCodepoints
     /// Returns the distinct code points in <paramref name="text"/> for which <paramref name="hasCodepoint"/>
     /// is false, in first-encounter order, as UTF-16 text; an empty string when there are none.
     /// </summary>
-    public static string GetMissing(string? text, Func<int, bool> hasCodepoint)
+    /// <remarks>
+    /// <paramref name="font"/> is passed through to <paramref name="hasCodepoint"/> so callers can pass a
+    /// non-capturing lambda: this runs on every wrap, and a capturing lambda or method group would
+    /// allocate a delegate each call.
+    /// </remarks>
+    public static string GetMissing<TFont>(string? text, TFont font, Func<TFont, int, bool> hasCodepoint)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -84,7 +89,7 @@ internal static class TextCodepoints
         while (index < text!.Length)
         {
             int codepoint = Read(text, ref index);
-            if (!hasCodepoint(codepoint))
+            if (!hasCodepoint(font, codepoint))
             {
                 seen ??= new HashSet<int>();
                 if (seen.Add(codepoint))

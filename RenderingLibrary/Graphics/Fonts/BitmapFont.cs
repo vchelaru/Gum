@@ -763,7 +763,7 @@ public class BitmapFont : IDisposable
     /// and returned as one code point (a whole surrogate pair). A one-shot pre-pass over the whole
     /// string -- not a per-character check in the hot wrap/measure loop.
     /// </summary>
-    public string GetMissingCharacters(string? text) => TextCodepoints.GetMissing(text, HasCharacter);
+    public string GetMissingCharacters(string? text) => TextCodepoints.GetMissing(text, this, (font, codepoint) => font.HasCharacter(codepoint));
 
     /// <summary>
     /// Adds a kerning adjustment between two characters already present in this font. Used by

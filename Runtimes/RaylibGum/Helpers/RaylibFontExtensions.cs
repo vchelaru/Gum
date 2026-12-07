@@ -54,5 +54,5 @@ public static class RaylibFontExtensions
     /// pre-pass over the whole string, not a per-character check in the hot wrap/measure loop.
     /// </summary>
     public static string GetMissingCharacters(this Raylib_cs.Font font, string? text) =>
-        TextCodepoints.GetMissing(text, codepoint => font.HasCharacter(codepoint));
+        TextCodepoints.GetMissing(text, font, (f, codepoint) => f.HasCharacter(codepoint));
 }
