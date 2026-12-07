@@ -409,7 +409,7 @@ On a Sprite or NineSlice, `Texture` is the loaded texture. `@Texture.Width` and 
 
 A pixel-art Sprite can be sized to the largest whole multiple of its texture (or of its source rectangle when `TextureAddress` is `Custom`) that fits its parent. Set the Sprite's `Width Units` to `Absolute` and add this row:
 
-```csharp
+```
 Width = (@TextureAddress == TextureAddress.Custom ? @TextureWidth : @Texture.Width) * Floor(@Parent.Width / (@TextureAddress == TextureAddress.Custom ? @TextureWidth : @Texture.Width))
 ```
 
