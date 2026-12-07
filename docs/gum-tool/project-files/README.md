@@ -262,6 +262,10 @@ A state can hold a `Parent` variable for an instance the element no longer has, 
 
 Some variables hold the name of a component, such as a ListBox's `FrameworkElementTemplate`. Deleting that component keeps the name, so the variable names a component the project no longer has. `gumcli check` reports **GUM0049** as a warning naming the variable and the state. To resolve it, pick another component in the Variables tab or clear the value.
 
+## Visible Sprite or NineSlice With No Texture (GUM0050)
+
+A visible Sprite or NineSlice with an empty `Source File` draws nothing. Games often assign the texture in code, so this check runs only when asked: `gumcli check --warn-missing-textures` reports **GUM0050** as a warning naming the element and instance. The tool's Errors tab never shows it. A Sprite with a `Render Target Texture Source` is not reported. To resolve it, set `Source File` or hide the instance.
+
 ## Instance of a Missing Type (GUM0035)
 
 Each instance has a type, which is a component or standard element in the project. When the project has no element with that name, the instance cannot be created. `gumcli check` reports **GUM0035** as an error naming the instance and its type. To resolve it, add the missing element or change the instance's type.

@@ -38,23 +38,29 @@ public static class CheckCommand
             "--json",
             "Output errors as a JSON array.");
 
+        var warnMissingTexturesOption = new Option<bool>(
+            "--warn-missing-textures",
+            "Also warn (GUM0050) about visible Sprites and NineSlices with no Source File. Off by default, since textures are often assigned in code.");
+
         var command = new Command("check", "Check a Gum project for errors.")
         {
             projectArgument,
-            jsonOption
+            jsonOption,
+            warnMissingTexturesOption
         };
 
         command.SetHandler((InvocationContext context) =>
         {
             string projectPath = context.ParseResult.GetValueForArgument(projectArgument);
             bool json = context.ParseResult.GetValueForOption(jsonOption);
-            context.ExitCode = Execute(projectPath, json);
+            bool warnMissingTextures = context.ParseResult.GetValueForOption(warnMissingTexturesOption);
+            context.ExitCode = Execute(projectPath, json, warnMissingTextures);
         });
 
         return command;
     }
 
-    private static int Execute(string projectPath, bool json)
+    private static int Execute(string projectPath, bool json, bool warnMissingTextures)
     {
         var fullPath = Path.GetFullPath(projectPath);
 
@@ -74,7 +80,8 @@ public static class CheckCommand
             return 2;
         }
 
-        IReadOnlyList<ErrorResult> checkerErrors = CreateChecker().GetAllErrors(loadResult.Project!);
+        IReadOnlyList<ErrorResult> checkerErrors = CreateChecker(new FileElementAnimationsProvider(), warnMissingTextures)
+            .GetAllErrors(loadResult.Project!);
 
         var allErrors = new List<ErrorResult>();
         allErrors.AddRange(loadResult.LoadErrors);
@@ -86,20 +93,18 @@ public static class CheckCommand
     }
 
     /// <summary>
-    /// The checker <c>check</c> runs, which <c>edit</c> also runs before and after its changes.
+    /// The checker <c>check</c> runs, which <c>edit</c> also runs before and after its changes, reading element
+    /// animations through <paramref name="animationsProvider"/>. <paramref name="warnMissingTextures"/> adds the
+    /// opt-in GUM0050, which <c>edit</c> never reports.
     /// </summary>
-    internal static HeadlessErrorChecker CreateChecker() => CreateChecker(new FileElementAnimationsProvider());
-
-    /// <summary>
-    /// The checker <c>check</c> runs, reading element animations through <paramref name="animationsProvider"/>.
-    /// </summary>
-    internal static HeadlessErrorChecker CreateChecker(IElementAnimationsProvider animationsProvider) =>
+    internal static HeadlessErrorChecker CreateChecker(IElementAnimationsProvider animationsProvider, bool warnMissingTextures = false) =>
         new HeadlessErrorChecker(
             new DefaultTypeResolver(),
             new IAdditionalErrorSource[] { new AnimationKeyframeErrorSource(animationsProvider) },
             new HeadlessOrphanCodeFileProvider(Console.Error))
         {
-            ReportsLeftoverInstanceVariables = true
+            ReportsLeftoverInstanceVariables = true,
+            ReportsMissingTextures = warnMissingTextures
         };
 
     /// <summary>
