@@ -479,6 +479,24 @@ public partial class InteractiveGue : GraphicalUiElement
     public event EventHandler? RollOn;
 
     /// <summary>
+    /// Event raised when the cursor leaves this object and all of its children, like DOM mouseleave and WPF
+    /// MouseLeave. Moving between this object and its children, or between its children, does not raise it.
+    /// When the cursor leaves several nested objects in one frame, the innermost is raised first, after
+    /// <see cref="RollOff"/> on the object the cursor left. Only objects with HasEvents set to true receive it.
+    /// Not routed. The args are <see cref="InputEventArgs"/> carrying the cursor.
+    /// </summary>
+    public event EventHandler? RollOffIncludingChildren;
+
+    /// <summary>
+    /// Event raised when the cursor moves over this object or any of its children after being outside all of
+    /// them, like DOM mouseenter and WPF MouseEnter. Moving between this object and its children, or between its
+    /// children, does not raise it. When the cursor enters several nested objects in one frame, the outermost is
+    /// raised first, after <see cref="RollOn"/> on the object the cursor entered. Only objects with HasEvents set
+    /// to true receive it. Not routed. The args are <see cref="InputEventArgs"/> carrying the cursor.
+    /// </summary>
+    public event EventHandler? RollOnIncludingChildren;
+
+    /// <summary>
     /// Event raised every frame the cursor is over this object and the Cursor has changed position.
     /// This event is not raised if the cursor has moved off of the object. For events raised when the 
     /// cursor is not over this instance, see Dragging.
@@ -521,6 +539,50 @@ public partial class InteractiveGue : GraphicalUiElement
 
     public void TryCallPush() => TryCallPush(null);
     public void TryCallPush(ICursor? cursor) => RaiseInput(Push, this, cursor);
+
+    // Raises RollOffIncludingChildren on left and each ancestor, innermost first, stopping at the first one
+    // that still contains entered (DOM mouseleave order). Walks parents in place so nothing is allocated.
+    internal static void RaiseRollOffIncludingChildren(InteractiveGue? left, InteractiveGue? entered, ICursor cursor)
+    {
+        for (GraphicalUiElement? element = left; element != null; element = element.Parent as GraphicalUiElement)
+        {
+            if (IsSelfOrAncestorOf(element, entered))
+            {
+                return;
+            }
+            if (element is InteractiveGue { HasEvents: true } interactive)
+            {
+                RaiseInput(interactive.RollOffIncludingChildren, interactive, cursor);
+            }
+        }
+    }
+
+    // Raises RollOnIncludingChildren on entered and each ancestor that did not contain left, outermost first
+    // (DOM mouseenter order). Recursing up before raising gives that order without a list.
+    internal static void RaiseRollOnIncludingChildren(GraphicalUiElement? entered, InteractiveGue? left, ICursor cursor)
+    {
+        if (entered == null || IsSelfOrAncestorOf(entered, left))
+        {
+            return;
+        }
+        RaiseRollOnIncludingChildren(entered.Parent as GraphicalUiElement, left, cursor);
+        if (entered is InteractiveGue { HasEvents: true } interactive)
+        {
+            RaiseInput(interactive.RollOnIncludingChildren, interactive, cursor);
+        }
+    }
+
+    static bool IsSelfOrAncestorOf(GraphicalUiElement candidate, GraphicalUiElement? descendant)
+    {
+        for (GraphicalUiElement? element = descendant; element != null; element = element.Parent as GraphicalUiElement)
+        {
+            if (element == candidate)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     // Input events raise pooled InputEventArgs naming the device (#8675, #8929), since some fire every frame.
     // Each overload returns whether a handler set Handled.
@@ -775,6 +837,8 @@ public partial class InteractiveGue : GraphicalUiElement
 
                 asInteractive?.RollOn != null ||
                 asInteractive?.RollOff != null ||
+                asInteractive?.RollOnIncludingChildren != null ||
+                asInteractive?.RollOffIncludingChildren != null ||
                 asInteractive?.RollOver != null ||
                 asInteractive?._losePush != null ||
                 asInteractive?.HoverOver != null ||
@@ -1437,6 +1501,8 @@ public partial class InteractiveGue : GraphicalUiElement
         clone.RightClick = null;
         clone.RollOff = null;
         clone.RollOn = null;
+        clone.RollOffIncludingChildren = null;
+        clone.RollOnIncludingChildren = null;
         clone.RollOver = null;
         clone.RollOverBubbling = null;
         clone._formsControlAsObject = null;
@@ -1963,6 +2029,7 @@ public static class GueInteractiveExtensionMethods
             {
                 interactiveBefore.TryCallRollOff(cursor);
             }
+            InteractiveGue.RaiseRollOffIncludingChildren(visualOverBefore, cursor.VisualOver, cursor);
         }
 
         if (visualOverAsInteractive != null)
@@ -1970,6 +2037,7 @@ public static class GueInteractiveExtensionMethods
             if (lastVisualOver != visualOverAsInteractive)
             {
                 visualOverAsInteractive.TryCallRollOn(cursor);
+                InteractiveGue.RaiseRollOnIncludingChildren(visualOverAsInteractive, lastVisualOver, cursor);
             }
 
             visualOverAsInteractive.TryCallHoverOver(cursor);
