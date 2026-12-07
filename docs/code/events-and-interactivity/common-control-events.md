@@ -22,6 +22,8 @@ button.Push += (_,_) =>
     button.Text = "Pushed at " + DateTime.Now.ToString();
 ```
 
+To react to every button's click in one place, such as for a click sound, see [Handling Every Button's Click in One Place](../controls/button.md#handling-every-buttons-click-in-one-place).
+
 ## CheckBox
 
 Checked and Unchecked are raised when the CheckBox is checked or unchecked, either programmatically or by the user.
