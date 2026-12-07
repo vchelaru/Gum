@@ -43,6 +43,8 @@ The end result would be that the Sprite object displays the variable when select
 
 ![](../../.gitbook/assets/GumCustomPropertyInPropertyGrid.png)
 
+When the tool opens the project, it writes variables added here into the standard's `.gutx` file, which lets [gumcli](../../cli/edit.md#setvariable) set them.
+
 ## Variable removal
 
 The example above shows how to add variables, but you can also remove variables from standard types. For example if your engine does not support texture wrapping on Sprites, you may do the following:

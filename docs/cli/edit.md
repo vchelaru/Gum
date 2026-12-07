@@ -90,6 +90,8 @@ Sets a variable the element already has. [describe](describe.md) lists the names
 
 A Forms control's behavior properties, such as a Slider's `Minimum`, `Maximum` and `Value` or a CheckBox's `IsChecked`, are the rows in the tool's **Behavior** category, and `setVariable` sets them the same way: `VolumeSlider.Maximum` with `10`, or `Maximum` on a component derived from the Slider. The value takes the property's type, such as a number, `true` or `false`, or an enum's name. A property the element's behaviors do not declare fails.
 
+A variable that a tool plugin adds to a standard element is accepted once the standard's `.gutx` declares it. The tool writes it there when you open and save the project with the plugin installed, or you can add it to the `.gutx` by hand. The Skia standards, such as `Arc`, work without either step.
+
 Enum values such as `ChildrenLayout` take the value's name, for example `"TopToBottomStack"`. A category's state variable, such as `SizeState`, takes the state's name.
 
 {% hint style="warning" %}
