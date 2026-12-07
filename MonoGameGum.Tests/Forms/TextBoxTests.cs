@@ -976,6 +976,28 @@ public class TextBoxTests : BaseTestClass
     }
 
     [Fact]
+    public void TextChangedByUi_ShouldRaiseOnce_WhenTextChangedHandlerSetsTextDuringTyping()
+    {
+        TextBox textBox = new();
+        bool hasSetInCode = false;
+        textBox.TextChanged += (_, _) =>
+        {
+            if (!hasSetInCode)
+            {
+                hasSetInCode = true;
+                textBox.Text = "code";
+            }
+        };
+        int byUiCount = 0;
+        textBox.TextChangedByUi += (_, _) => byUiCount++;
+
+        textBox.HandleCharEntered('a');
+
+        textBox.Text.ShouldBe("code");
+        byUiCount.ShouldBe(1, "because only the typed change came from the user, not the handler's own change");
+    }
+
+    [Fact]
     public void TextChangedByUi_ShouldNotRaise_WhenReadOnly()
     {
         TextBox textBox = new();

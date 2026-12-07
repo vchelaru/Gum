@@ -249,8 +249,7 @@ public class ListBoxItem :
     {
         if (MainCursor.LastInputDevice == InputDevice.Mouse)
         {
-            IsSelected = true;
-
+            SelectFromUi();
         }
         Pushed?.Invoke(this, args);
     }
@@ -260,10 +259,28 @@ public class ListBoxItem :
         if (MainCursor.LastInputDevice == InputDevice.TouchScreen &&
             MainCursor.PrimaryClickNoSlide)
         {
-            IsSelected = true;
-
+            SelectFromUi();
         }
         Clicked?.Invoke(this, args);
+    }
+
+    /// <summary>
+    /// True only while a click or tap is selecting this row. The owning ListBox reads it so that the
+    /// selection change raises SelectionChangedByUi.
+    /// </summary>
+    internal bool IsSelectingFromUi { get; private set; }
+
+    private void SelectFromUi()
+    {
+        IsSelectingFromUi = true;
+        try
+        {
+            IsSelected = true;
+        }
+        finally
+        {
+            IsSelectingFromUi = false;
+        }
     }
 
 #endregion
