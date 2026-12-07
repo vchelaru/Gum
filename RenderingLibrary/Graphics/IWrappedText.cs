@@ -114,7 +114,7 @@ public interface IWrappedText : IText
 /// Counts changes to process-wide settings that decide where text wraps (MonoGame's
 /// <c>Text.IsMidWordLineBreakEnabled</c>). Text wrapped under an older count wraps again on its next layout.
 /// </summary>
-public static class TextWrapSettings
+internal static class TextWrapSettings
 {
     /// <summary>Changes every time <see cref="NotifyChanged"/> is called.</summary>
     public static int Version { get; private set; }

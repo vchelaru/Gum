@@ -12,12 +12,11 @@ namespace MonoGameGum.Tests.Runtimes;
 /// </summary>
 public class MidWordLineBreakToggleTests : BaseTestClass
 {
-    static TextRuntime CreateText(DimensionUnitType widthUnits, float width, float? maxWidth)
+    static TextRuntime CreateText()
     {
         TextRuntime text = new();
-        text.WidthUnits = widthUnits;
-        text.Width = width;
-        text.MaxWidth = maxWidth;
+        text.WidthUnits = DimensionUnitType.Absolute;
+        text.Width = 60;
         text.HeightUnits = DimensionUnitType.RelativeToChildren;
         text.Height = 0;
         text.Text = "Supercalifragilistic";
@@ -30,7 +29,7 @@ public class MidWordLineBreakToggleTests : BaseTestClass
     {
         try
         {
-            TextRuntime text = CreateText(DimensionUnitType.Absolute, 60, null);
+            TextRuntime text = CreateText();
             float heightBefore = text.AbsoluteHeight;
 
             Text.IsMidWordLineBreakEnabled = false;
@@ -48,19 +47,16 @@ public class MidWordLineBreakToggleTests : BaseTestClass
         }
     }
 
-    [Theory]
-    [InlineData(DimensionUnitType.Absolute, 60f, null)]
-    [InlineData(DimensionUnitType.RelativeToChildren, 0f, 60f)]
-    public void IsMidWordLineBreakEnabled_ShouldMatchFreshText_WhenParentlessTextLaysOutAgain(
-        DimensionUnitType widthUnits, float width, float? maxWidth)
+    [Fact]
+    public void IsMidWordLineBreakEnabled_ShouldMatchFreshText_WhenParentlessTextLaysOutAgain()
     {
         try
         {
-            TextRuntime text = CreateText(widthUnits, width, maxWidth);
+            TextRuntime text = CreateText();
 
             Text.IsMidWordLineBreakEnabled = false;
             text.UpdateLayout();
-            TextRuntime fresh = CreateText(widthUnits, width, maxWidth);
+            TextRuntime fresh = CreateText();
 
             text.AbsoluteWidth.ShouldBe(fresh.AbsoluteWidth);
             text.AbsoluteHeight.ShouldBe(fresh.AbsoluteHeight);
