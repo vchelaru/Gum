@@ -31,16 +31,16 @@ public class MidWordLineBreakToggleTests : BaseTestClass
         try
         {
             TextRuntime text = CreateText(DimensionUnitType.Absolute, 60, null);
-            float heightBefore = text.GetAbsoluteHeight();
+            float heightBefore = text.AbsoluteHeight;
 
             Text.IsMidWordLineBreakEnabled = false;
             text.UpdateLayout();
-            float heightWhileDisabled = text.GetAbsoluteHeight();
+            float heightWhileDisabled = text.AbsoluteHeight;
             Text.IsMidWordLineBreakEnabled = true;
             text.UpdateLayout();
 
             heightWhileDisabled.ShouldBeLessThan(heightBefore);
-            text.GetAbsoluteHeight().ShouldBe(heightBefore);
+            text.AbsoluteHeight.ShouldBe(heightBefore);
         }
         finally
         {
@@ -62,9 +62,9 @@ public class MidWordLineBreakToggleTests : BaseTestClass
             text.UpdateLayout();
             TextRuntime fresh = CreateText(widthUnits, width, maxWidth);
 
-            text.GetAbsoluteWidth().ShouldBe(fresh.GetAbsoluteWidth());
-            text.GetAbsoluteHeight().ShouldBe(fresh.GetAbsoluteHeight());
-            ((Text)text.Component).WrappedText.Count.ShouldBe(((Text)fresh.Component).WrappedText.Count);
+            text.AbsoluteWidth.ShouldBe(fresh.AbsoluteWidth);
+            text.AbsoluteHeight.ShouldBe(fresh.AbsoluteHeight);
+            ((Text)text.Component!).WrappedText.Count.ShouldBe(((Text)fresh.Component!).WrappedText.Count);
         }
         finally
         {
