@@ -157,6 +157,33 @@ public class AtlasRemapSampleTests : BaseTestClass
         return holder;
     }
 
+    // The constructor shape by-reference code generation emits for a component.
+    private class HolderRuntime : ContainerRuntime
+    {
+        public HolderRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
+        {
+            if (fullInstantiation)
+            {
+                var element = ObjectFinder.Self.GetElementSave("Holder");
+                element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            }
+        }
+    }
+
+    [Fact]
+    public void ByReferenceGeneratedComponent_ChildSpriteDrawsRegion()
+    {
+        GumProjectSave project = NewProject();
+        AddHolderWithSprite(project, "Icons/Sword.png");
+        InstallAtlasRemap();
+
+        HolderRuntime holder = new HolderRuntime();
+
+        var sprite = holder.GetGraphicalUiElementByName("Spr")!.RenderableComponent.ShouldBeOfType<AtlasSprite>();
+        sprite.Texture!.Name.ShouldEndWith("Atlas.png");
+        sprite.SourceRectangle.ShouldBe(SwordRegion);
+    }
+
     [Fact]
     public void CategoryState_SwitchingAddressAndFile_StaysInRegion()
     {
