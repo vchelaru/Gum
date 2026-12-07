@@ -145,4 +145,4 @@ foreach (var item in items)
 
 <figure><img src="../../../.gitbook/assets/07_07 11 01.png" alt=""><figcaption><p>Wrapped lines line up under the first word of each item</p></figcaption></figure>
 
-The bullet can also be a `SpriteRuntime` with the same width. A `•` character needs `8226` added to the font's ranges (see [Character Ranges](../../../gum-tool/fonts.md#character-ranges)).
+The bullet can also be a `SpriteRuntime` with the same width. A `•` bullet draws only if the font has that character, which [Automatic Glyph Growth](../../files-and-fonts/font-automatic-growth.md) adds at runtime.
