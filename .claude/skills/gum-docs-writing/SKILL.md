@@ -196,6 +196,8 @@ Three habits that cost words without buying understanding:
 
 **Read-aloud test.** If a clause repeats the clause before it, or the sentence runs out of breath, rewrite it. Do not shorten it.
 
+**No claims about what projects or users "usually" or "typically" do.** State what Gum does instead, because such claims cannot be verified and are often wrong.
+
 ❌ "Set `text.Font` to a path ending in `.ttf` to bypass family name resolution and route the value through the file backed rasterization path rather than the operating system font lookup. This happens automatically, and there is nothing to enable."
 
 ✅ "Gum loads a `Font` value ending in `.ttf` as a font file rather than looking it up as an installed font family. It decides this from the extension alone, so there is no setting to turn on."
