@@ -1,6 +1,11 @@
 using Gum.Forms.Controls;
 using Gum.Forms.Input;
+using Gum.Input;
+using Gum.Wireframe;
+using Moq;
 using Shouldly;
+using System.Collections.Generic;
+using Keys = Gum.Forms.Input.Keys;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -225,6 +230,45 @@ public class PasswordBoxSurrogatePairTests : BaseTestClass
         passwordBox.HandleCharEntered('X');
 
         passwordBox.Password.ShouldBe("abc");
+    }
+
+    // ----- Typed input arrives one char at a time; an emoji is still one character (#8948) -----
+
+    [Fact]
+    public void TypedEmoji_ShouldChangePasswordOnceWithWholePair()
+    {
+        PasswordBox passwordBox = CreatePasswordBox("ab");
+        passwordBox.CaretIndex = 1;
+        List<string> passwords = new();
+        passwordBox.PasswordChanged += (_, _) => passwords.Add(passwordBox.Password);
+
+        passwordBox.DoKeyboardAction(CreateKeyboard(stringTyped: Emoji));
+
+        passwords.ShouldBe(new[] { "a" + Emoji + "b" });
+        passwordBox.CaretIndex.ShouldBe(3);
+    }
+
+    // The typed chars are UTF-16 codes: xunit mangles a lone surrogate inside a string argument.
+    [Theory]
+    [InlineData("axb", 0xD83D, (int)'x')]
+    [InlineData("ab", 0xDE00)]
+    [InlineData("axb", 0xDE00, (int)'x')]
+    public void TypedUnpairedSurrogate_ShouldBeDropped(string expectedPassword, params int[] typed)
+    {
+        PasswordBox passwordBox = CreatePasswordBox("ab");
+        passwordBox.CaretIndex = 1;
+
+        passwordBox.DoKeyboardAction(CreateKeyboard(stringTyped: new string(System.Array.ConvertAll(typed, c => (char)c))));
+
+        passwordBox.Password.ShouldBe(expectedPassword);
+    }
+
+    static IInputReceiverKeyboard CreateKeyboard(string stringTyped)
+    {
+        Mock<IInputReceiverKeyboardMonoGame> keyboard = new();
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeysTyped).Returns(new List<Keys>());
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.GetStringTyped()).Returns(stringTyped);
+        return keyboard.Object;
     }
 
     static PasswordBox CreatePasswordBox(string password)

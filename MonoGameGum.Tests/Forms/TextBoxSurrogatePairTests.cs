@@ -1,6 +1,11 @@
 using Gum.Forms.Controls;
 using Gum.Forms.Input;
+using Gum.Input;
+using Gum.Wireframe;
+using Moq;
 using Shouldly;
+using System.Collections.Generic;
+using Keys = Gum.Forms.Input.Keys;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -611,6 +616,52 @@ public class TextBoxSurrogatePairTests : BaseTestClass
         textBox.HandleCharEntered('X');
 
         textBox.Text.ShouldBe("aXb");
+    }
+
+    // ----- Typed input arrives one char at a time; an emoji is still one character (#8948) -----
+
+    [Fact]
+    public void TypedEmoji_ShouldRaisePreviewTextInputAndChangeTextOnceWithWholePair()
+    {
+        TextBox textBox = CreateTextBox("ab");
+        textBox.CaretIndex = 1;
+        List<string> previewTexts = new();
+        textBox.PreviewTextInput += (_, args) => previewTexts.Add(args.Text);
+        List<string?> texts = new();
+        textBox.TextChanged += (_, _) => texts.Add(textBox.Text);
+
+        textBox.DoKeyboardAction(CreateKeyboard(stringTyped: Emoji));
+
+        previewTexts.ShouldBe(new[] { Emoji });
+        texts.ShouldBe(new[] { "a" + Emoji + "b" });
+        textBox.CaretIndex.ShouldBe(3);
+    }
+
+    // The typed chars are UTF-16 codes: xunit mangles a lone surrogate inside a string argument.
+    [Theory]
+    [InlineData("axb", "x", 0xD83D, (int)'x')]
+    [InlineData("ab", "", 0xDE00)]
+    [InlineData("axb", "x", 0xDE00, (int)'x')]
+    [InlineData("a" + Emoji + "b", Emoji, 0xD83D, 0xD83D, 0xDE00)]
+    public void TypedUnpairedSurrogate_ShouldBeDropped(string expectedText, string expectedPreviews, params int[] typed)
+    {
+        TextBox textBox = CreateTextBox("ab");
+        textBox.CaretIndex = 1;
+        List<string> previewTexts = new();
+        textBox.PreviewTextInput += (_, args) => previewTexts.Add(args.Text);
+
+        textBox.DoKeyboardAction(CreateKeyboard(stringTyped: new string(System.Array.ConvertAll(typed, c => (char)c))));
+
+        textBox.Text.ShouldBe(expectedText);
+        string.Join("|", previewTexts).ShouldBe(expectedPreviews);
+    }
+
+    static IInputReceiverKeyboard CreateKeyboard(string stringTyped)
+    {
+        Mock<IInputReceiverKeyboardMonoGame> keyboard = new();
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.KeysTyped).Returns(new List<Keys>());
+        keyboard.As<IInputReceiverKeyboard>().Setup(k => k.GetStringTyped()).Returns(stringTyped);
+        return keyboard.Object;
     }
 
     static TextBox CreateTextBox(string text)
