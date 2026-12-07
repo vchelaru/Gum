@@ -105,6 +105,31 @@ public class InputSourceSeamTests : BaseTestClass
     }
 
     [Fact]
+    public void PositionMapper_MapsDevicePointOntoButton_ButtonIsClicked()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        SourcedCursor cursor = new SourcedCursor();
+        FormsUtilities.SetCursor(cursor);
+        System.Numerics.Vector2 center = new System.Numerics.Vector2(
+            button.Visual.AbsoluteLeft + button.Visual.AbsoluteWidth / 2,
+            button.Visual.AbsoluteTop + button.Visual.AbsoluteHeight / 2);
+        // The device is far from the button; the mapper puts it on the button's center.
+        cursor.PositionMapper = _ => center;
+
+        cursor.Next = MouseAt(-500, -500, leftDown: false);
+        Frame();
+        cursor.Next = MouseAt(-500, -500, leftDown: true);
+        Frame();
+        cursor.Next = MouseAt(-500, -500, leftDown: false);
+        Frame();
+
+        clicks.ShouldBe(1);
+    }
+
+    [Fact]
     public void KeyboardDeviceReads_Overridden_TypeIntoAFocusedTextBoxAndPressAKey()
     {
         TextBox textBox = new TextBox();
