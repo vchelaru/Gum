@@ -369,6 +369,53 @@ if (InteractiveGue.CurrentInputReceiver == null &&
 
 A `ScrollViewer` that contains a focused `TextBox` does not take focus on Escape. The `TextBox` raises `EditCancelled` instead.
 
+## Clicking Off and Suggestion Lists
+
+A focused `TextBox` loses focus when the user pushes anywhere outside of it. A push on one of its own children keeps focus, so a suggestion list added as a child of the `TextBox` can be clicked while the user types. `RaiseChildrenEventsOutsideOfBounds` lets the list sit below the `TextBox`, outside its bounds.
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+textBox.AddToRoot();
+textBox.Visual.RaiseChildrenEventsOutsideOfBounds = true;
+
+var suggestions = new ListBox();
+suggestions.Y = 40;
+suggestions.Items.Add("apple");
+suggestions.Items.Add("apricot");
+textBox.Visual.AddChild(suggestions);
+
+suggestions.SelectionChanged += (_, _) =>
+{
+    textBox.Text = suggestions.SelectedObject as string;
+};
+```
+
+{% hint style="info" %}
+Keeping focus on a push on a child is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+A suggestion list placed elsewhere, such as in a popup, is not a child of the `TextBox`. Setting `LosesFocusWhenClickedOff` to `false` keeps the `TextBox` focused on any push, and the game removes focus itself when the user is done:
+
+```csharp
+// Initialize
+var textBox = new TextBox();
+textBox.AddToRoot();
+textBox.LosesFocusWhenClickedOff = false;
+
+var suggestions = new ListBox();
+suggestions.Y = 40;
+suggestions.Items.Add("apple");
+suggestions.Items.Add("apricot");
+suggestions.AddToRoot();
+
+suggestions.SelectionChanged += (_, _) =>
+{
+    textBox.Text = suggestions.SelectedObject as string;
+    textBox.IsFocused = false;
+};
+```
+
 ## Binding to Numeric Properties
 
 `TextBox.Text` can be bound to any standard numeric ViewModel property: `byte`, `int`, `float`, `double`, or `decimal`. The binding automatically converts between strings and numbers, so no `Converter` is required for these types.
