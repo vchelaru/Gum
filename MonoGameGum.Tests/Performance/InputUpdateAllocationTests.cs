@@ -368,6 +368,41 @@ public class InputUpdateAllocationTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_CursorEnteringAndExitingButtonInsideContainer_RaisesIncludingChildrenWithoutAllocating()
+    {
+        Gum.Wireframe.InteractiveGue container = new Gum.GueDeriving.ContainerRuntime();
+        container.Width = 400;
+        container.Height = 400;
+        container.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        container.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+        container.AddToRoot();
+        Button button = new Button();
+        container.AddChild(button);
+        int rollOn = 0;
+        int rollOff = 0;
+        container.RollOnIncludingChildren += (_, _) => rollOn++;
+        container.RollOffIncludingChildren += (_, _) => rollOff++;
+        button.Visual.RollOnIncludingChildren += (_, _) => rollOn++;
+        button.Visual.RollOffIncludingChildren += (_, _) => rollOff++;
+
+        long bytes = MeasureAlternatingFrames("hover enter/exit Button inside a container", over =>
+        {
+            if (over)
+            {
+                PlaceCursor(button.Visual);
+            }
+            else
+            {
+                PlaceCursorAway();
+            }
+        });
+
+        bytes.ShouldBe(0);
+        rollOn.ShouldBeGreaterThanOrEqualTo(300);
+        rollOff.ShouldBeGreaterThanOrEqualTo(300);
+    }
+
+    [Fact]
     public void Update_ClickHandler_ReceivesArgsNamingTheCursor()
     {
         Button button = new Button();

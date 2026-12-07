@@ -2367,7 +2367,9 @@ public class GraphicalUiElementTests : BaseTestClass
         "RemovedAsPushed",
         "RightClick",
         "RollOff",
+        "RollOffIncludingChildren",
         "RollOn",
+        "RollOnIncludingChildren",
         "RollOver",
         "RollOverBubbling",
     };
