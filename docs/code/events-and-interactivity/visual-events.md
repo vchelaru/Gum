@@ -54,8 +54,10 @@ Available in January 2027, or now if building Gum from source.
 
 These events are raised after `RollOff` and `RollOn` in the same frame. They are not routed, so there is nothing to handle. Like `RollOn`, only objects with `HasEvents` set to true receive them; a disabled object still does. The args are `InputEventArgs` whose `InputDevice` is the cursor.
 
+The following code keeps a card highlighted while the cursor is over the card or any button inside it:
+
 ```csharp
-// The card stays highlighted while the cursor is over the card or any button inside it.
+// Initialize
 card.RollOnIncludingChildren += (_, _) => highlight.Visible = true;
 card.RollOffIncludingChildren += (_, _) => highlight.Visible = false;
 ```

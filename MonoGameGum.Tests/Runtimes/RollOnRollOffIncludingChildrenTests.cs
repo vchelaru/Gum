@@ -202,6 +202,66 @@ public class RollOnRollOffIncludingChildrenTests : BaseTestClass
     }
 
     [Fact]
+    public void Walk_ShouldRaiseLeaveOnlyOnRemovedChild_WhenElementUnderCursorIsRemovedFromItsParent()
+    {
+        CreateNestedTree();
+        Frame(25, 25);
+        InteractiveGue inner = (InteractiveGue)_roots[0].Children[0].Children[0];
+
+        inner.Parent = null;
+
+        Frame(25, 25).ShouldBe(new[]
+        {
+            "RollOff Inner",
+            "RollOffIncludingChildren Inner",
+            "RollOn Middle",
+        });
+    }
+
+    [Fact]
+    public void Walk_ShouldRaiseLeaveOnWholeChain_WhenRootUnderCursorIsRemoved()
+    {
+        CreateNestedTree();
+        Frame(25, 25);
+
+        _roots.Clear();
+
+        Frame(25, 25).ShouldBe(new[]
+        {
+            "RollOff Inner",
+            "RollOffIncludingChildren Inner",
+            "RollOffIncludingChildren Middle",
+            "RollOffIncludingChildren Outer",
+        });
+    }
+
+    [Fact]
+    public void Walk_ShouldLeaveOldParentAndEnterNewParent_WhenElementUnderCursorIsReparentedToSibling()
+    {
+        CreateNestedTree();
+        Frame(25, 25);
+        GraphicalUiElement outer = _roots[0];
+        InteractiveGue inner = (InteractiveGue)outer.Children[0].Children[0];
+        GraphicalUiElement sibling = outer.Children[1];
+
+        inner.Parent = sibling;
+
+        // Inner now sits at 80..100 on screen, and the cursor follows it so Inner stays under the cursor.
+        Frame(85, 85).ShouldBe(new[]
+        {
+            "RollOffIncludingChildren Middle",
+            "RollOnIncludingChildren Sibling",
+        });
+        Frame(200, 200).ShouldBe(new[]
+        {
+            "RollOff Inner",
+            "RollOffIncludingChildren Inner",
+            "RollOffIncludingChildren Sibling",
+            "RollOffIncludingChildren Outer",
+        });
+    }
+
+    [Fact]
     public void Walk_ShouldRaiseRollOffIncludingChildrenOnWholeChain_WhenAncestorBecomesInvisible()
     {
         CreateNestedTree();

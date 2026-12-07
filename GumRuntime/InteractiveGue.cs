@@ -540,43 +540,65 @@ public partial class InteractiveGue : GraphicalUiElement
     public void TryCallPush() => TryCallPush(null);
     public void TryCallPush(ICursor? cursor) => RaiseInput(Push, this, cursor);
 
-    // Raises RollOffIncludingChildren on left and each ancestor, innermost first, stopping at the first one
-    // that still contains entered (DOM mouseleave order). Walks parents in place so nothing is allocated.
-    internal static void RaiseRollOffIncludingChildren(InteractiveGue? left, InteractiveGue? entered, ICursor cursor)
+    // Per cursor, the elements that last got RollOnIncludingChildren (innermost first) and a buffer for this
+    // frame's chain. Diffing against what was raised, not the live parents, pairs every enter with one leave
+    // when the hovered element is removed or reparented. The lists are reused, so a frame allocates nothing.
+    sealed class IncludingChildrenChains
     {
-        for (GraphicalUiElement? element = left; element != null; element = element.Parent as GraphicalUiElement)
+        public List<InteractiveGue> Entered = new();
+        public List<InteractiveGue> Current = new();
+    }
+
+    static readonly ConditionalWeakTable<ICursor, IncludingChildrenChains> _includingChildrenChains = new();
+
+    // Fills this frame's chain from the cursor's VisualOver and raises RollOffIncludingChildren on every element
+    // that left it, innermost first (DOM mouseleave order).
+    internal static void RaiseRollOffIncludingChildren(ICursor cursor)
+    {
+        IncludingChildrenChains chains = _includingChildrenChains.GetValue(cursor, static _ => new IncludingChildrenChains());
+        List<InteractiveGue> current = chains.Current;
+        current.Clear();
+        for (GraphicalUiElement? element = cursor.VisualOver; element != null; element = element.Parent as GraphicalUiElement)
         {
-            if (IsSelfOrAncestorOf(element, entered))
-            {
-                return;
-            }
             if (element is InteractiveGue { HasEvents: true } interactive)
             {
-                RaiseInput(interactive.RollOffIncludingChildren, interactive, cursor);
+                current.Add(interactive);
+            }
+        }
+
+        List<InteractiveGue> entered = chains.Entered;
+        for (int i = 0; i < entered.Count; i++)
+        {
+            if (!ContainsReference(current, entered[i]))
+            {
+                RaiseInput(entered[i].RollOffIncludingChildren, entered[i], cursor);
             }
         }
     }
 
-    // Raises RollOnIncludingChildren on entered and each ancestor that did not contain left, outermost first
-    // (DOM mouseenter order). Recursing up before raising gives that order without a list.
-    internal static void RaiseRollOnIncludingChildren(GraphicalUiElement? entered, InteractiveGue? left, ICursor cursor)
+    // Raises RollOnIncludingChildren on every element new to this frame's chain, outermost first (DOM
+    // mouseenter order), then remembers the chain. Call after RaiseRollOffIncludingChildren.
+    internal static void RaiseRollOnIncludingChildren(ICursor cursor)
     {
-        if (entered == null || IsSelfOrAncestorOf(entered, left))
+        IncludingChildrenChains chains = _includingChildrenChains.GetValue(cursor, static _ => new IncludingChildrenChains());
+        List<InteractiveGue> current = chains.Current;
+        List<InteractiveGue> entered = chains.Entered;
+        for (int i = current.Count - 1; i > -1; i--)
         {
-            return;
+            if (!ContainsReference(entered, current[i]))
+            {
+                RaiseInput(current[i].RollOnIncludingChildren, current[i], cursor);
+            }
         }
-        RaiseRollOnIncludingChildren(entered.Parent as GraphicalUiElement, left, cursor);
-        if (entered is InteractiveGue { HasEvents: true } interactive)
-        {
-            RaiseInput(interactive.RollOnIncludingChildren, interactive, cursor);
-        }
+        chains.Entered = current;
+        chains.Current = entered;
     }
 
-    static bool IsSelfOrAncestorOf(GraphicalUiElement candidate, GraphicalUiElement? descendant)
+    static bool ContainsReference(List<InteractiveGue> list, InteractiveGue item)
     {
-        for (GraphicalUiElement? element = descendant; element != null; element = element.Parent as GraphicalUiElement)
+        for (int i = 0; i < list.Count; i++)
         {
-            if (element == candidate)
+            if (ReferenceEquals(list[i], item))
             {
                 return true;
             }
@@ -2029,17 +2051,19 @@ public static class GueInteractiveExtensionMethods
             {
                 interactiveBefore.TryCallRollOff(cursor);
             }
-            InteractiveGue.RaiseRollOffIncludingChildren(visualOverBefore, cursor.VisualOver, cursor);
         }
+        // Runs every frame, since a hovered element that is removed or reparented changes its ancestors
+        // without changing VisualOver.
+        InteractiveGue.RaiseRollOffIncludingChildren(cursor);
+
+        if (visualOverAsInteractive != null && lastVisualOver != visualOverAsInteractive)
+        {
+            visualOverAsInteractive.TryCallRollOn(cursor);
+        }
+        InteractiveGue.RaiseRollOnIncludingChildren(cursor);
 
         if (visualOverAsInteractive != null)
         {
-            if (lastVisualOver != visualOverAsInteractive)
-            {
-                visualOverAsInteractive.TryCallRollOn(cursor);
-                InteractiveGue.RaiseRollOnIncludingChildren(visualOverAsInteractive, lastVisualOver, cursor);
-            }
-
             visualOverAsInteractive.TryCallHoverOver(cursor);
             if (cursor.XChange != 0 || cursor.YChange != 0)
             {
