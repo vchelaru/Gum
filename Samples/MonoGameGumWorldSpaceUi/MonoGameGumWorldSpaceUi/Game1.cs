@@ -11,7 +11,7 @@ namespace MonoGameGumWorldSpaceUi;
 
 /// <summary>
 /// Gum UI drawn into a render target, shown on a quad in a 3D scene, and clickable through the quad.
-/// <see cref="WorldSpaceCursor"/> turns the mouse into render-target pixels each frame, so Gum's normal
+/// <see cref="Gum.Input.Cursor.PositionMapper"/> turns the mouse into render-target pixels each frame, so Gum's normal
 /// hit-testing and Forms events work unchanged.
 /// </summary>
 public class Game1 : Game
@@ -53,7 +53,8 @@ public class Game1 : Game
         // Gum lays out and hit-tests in render-target pixels, not window pixels.
         GumUI.CanvasWidth = CanvasWidth;
         GumUI.CanvasHeight = CanvasHeight;
-        FormsUtilities.SetCursor(new WorldSpaceCursor(Projection, Window));
+        // Each frame the mouse or touch is mapped through the quad to render-target pixels.
+        GumUI.Cursor.PositionMapper = screen => Projection.MapCursorPosition(screen, GumUI.Cursor);
 
         BuildUi();
 
@@ -84,6 +85,14 @@ public class Game1 : Game
         slider.ValueChanged += (_, _) => sliderLabel.Text = $"Slider: {slider.Value:0}";
         panel.AddChild(slider);
         panel.AddChild(sliderLabel);
+
+        // Scrolls with the mouse wheel or by dragging its scroll bar, through the quad like everything else.
+        var listBox = new ListBox { Width = 300, Height = 100 };
+        for (int i = 1; i <= 10; i++)
+        {
+            listBox.Items.Add($"Item {i}");
+        }
+        panel.AddChild(listBox);
     }
 
     protected override void LoadContent()

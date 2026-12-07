@@ -433,6 +433,7 @@
   * [Cursor](code/gum-code-reference/cursor/README.md)
     * [Position](code/gum-code-reference/cursor/position.md)
     * [TransformMatrix](code/gum-code-reference/cursor/transformmatrix.md)
+    * [PositionMapper](code/gum-code-reference/cursor/positionmapper.md)
   * [GraphicalUiElement](code/gum-code-reference/graphicaluielement/README.md)
     * [Absolute Values](code/gum-code-reference/graphicaluielement/absolute-values.md)
     * [AddToManagers](code/gum-code-reference/graphicaluielement/addtomanagers.md)

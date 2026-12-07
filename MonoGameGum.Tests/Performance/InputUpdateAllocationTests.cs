@@ -416,6 +416,25 @@ public class InputUpdateAllocationTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_PositionMapperMovingOnAndOffButton_AllocatesNothing()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int rollOn = 0;
+        button.Visual.RollOn += (_, _) => rollOn++;
+        PlaceCursorAway();
+        Vector2 onButton = new Vector2(button.Visual.AbsoluteLeft + 5, button.Visual.AbsoluteTop + 5);
+        bool over = false;
+        // A null result is the off-UI path, so both branches of the mapper run.
+        _cursor.PositionMapper = _ => over ? onButton : null;
+
+        long bytes = MeasureAlternatingFrames("PositionMapper on/off Button", value => over = value);
+
+        bytes.ShouldBe(0);
+        rollOn.ShouldBeGreaterThanOrEqualTo(150);
+    }
+
+    [Fact]
     public void Update_ClickHandler_ReceivesArgsNamingTheCursor()
     {
         Button button = new Button();

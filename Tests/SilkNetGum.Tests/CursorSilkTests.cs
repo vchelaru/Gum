@@ -27,6 +27,8 @@ public class CursorSilkTests : SkiaHostTests.CursorTestsBase
 
         public Gum.Wireframe.ICursor Cursor => _cursor;
 
+        public void SetPositionMapper(System.Func<System.Numerics.Vector2, System.Numerics.Vector2?>? mapper) => _cursor.PositionMapper = mapper;
+
         public void SetPosition(int x, int y) => _mouse.SetupGet(m => m.Position).Returns(new Vector2(x, y));
 
         public void SetPrimaryDown(bool isDown) => _mouse.Setup(m => m.IsButtonPressed(MouseButton.Left)).Returns(isDown);

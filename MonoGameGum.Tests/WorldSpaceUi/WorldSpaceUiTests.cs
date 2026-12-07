@@ -14,7 +14,7 @@ namespace MonoGameGum.Tests.WorldSpaceUi;
 
 /// <summary>
 /// Guards the recipe in Samples/MonoGameGumWorldSpaceUi: Gum drawn into a render target on a
-/// perspective 3D quad, with a <see cref="Cursor"/> subclass that maps the mouse onto the quad.
+/// perspective 3D quad, with <see cref="Cursor.PositionMapper"/> mapping the mouse and touch onto the quad.
 /// </summary>
 public class WorldSpaceUiTests : BaseTestClass
 {
@@ -41,15 +41,24 @@ public class WorldSpaceUiTests : BaseTestClass
         base.Dispose();
     }
 
-    private sealed class ScriptedWorldSpaceCursor : WorldSpaceCursor
+    // Only the raw device is scripted; the mapping under test is the sample's PositionMapper.
+    private sealed class ScriptedCursor : Cursor
     {
-        public ScriptedWorldSpaceCursor(WorldQuadProjection projection) : base(projection, window: null) { }
+        public ScriptedCursor() : base(null) { }
 
         public MouseState Mouse { get; set; }
         public TouchCollection Touches { get; set; } = new TouchCollection();
 
-        protected override MouseState ReadScreenMouse() => Mouse;
-        protected override TouchCollection ReadScreenTouches() => Touches;
+        protected override MouseState GetMouseState() => Mouse;
+        protected override TouchCollection GetTouchCollection() => Touches;
+    }
+
+    private ScriptedCursor InstallMappedCursor()
+    {
+        ScriptedCursor cursor = new ScriptedCursor();
+        cursor.PositionMapper = screen => _projection.MapCursorPosition(screen, cursor);
+        FormsUtilities.SetCursor(cursor);
+        return cursor;
     }
 
     private Vector2 Screen(Vector2 canvas)
@@ -125,14 +134,13 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
-    public void GetMouseState_ClickProjectedOntoAButton_ClicksIt()
+    public void PositionMapper_ClickProjectedOntoAButton_ClicksIt()
     {
         Button button = new Button { X = 300, Y = 250, Width = 200, Height = 60 };
         button.AddToRoot();
         int clicks = 0;
         button.Click += (_, _) => clicks++;
-        ScriptedWorldSpaceCursor cursor = new ScriptedWorldSpaceCursor(_projection);
-        FormsUtilities.SetCursor(cursor);
+        ScriptedCursor cursor = InstallMappedCursor();
         Vector2 onButton = Screen(new Vector2(400, 280));
 
         cursor.Mouse = MouseAt(onButton, leftDown: false);
@@ -148,14 +156,13 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
-    public void GetMouseState_PressOffTheQuadThenReleaseOnAButton_DoesNotClick()
+    public void PositionMapper_PressOffTheQuadThenReleaseOnAButton_DoesNotClick()
     {
         Button button = new Button { X = 300, Y = 250, Width = 200, Height = 60 };
         button.AddToRoot();
         int clicks = 0;
         button.Click += (_, _) => clicks++;
-        ScriptedWorldSpaceCursor cursor = new ScriptedWorldSpaceCursor(_projection);
-        FormsUtilities.SetCursor(cursor);
+        ScriptedCursor cursor = InstallMappedCursor();
 
         cursor.Mouse = MouseAt(new Vector2(20, 20), leftDown: false);
         Frame();
@@ -168,10 +175,9 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
-    public void GetMouseState_DragThatLeavesTheQuad_StaysOnTheEdge()
+    public void PositionMapper_DragThatLeavesTheQuad_StaysOnTheEdge()
     {
-        ScriptedWorldSpaceCursor cursor = new ScriptedWorldSpaceCursor(_projection);
-        FormsUtilities.SetCursor(cursor);
+        ScriptedCursor cursor = InstallMappedCursor();
 
         cursor.Mouse = MouseAt(Screen(new Vector2(700, 300)), leftDown: true);
         Frame();
@@ -183,10 +189,9 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
-    public void GetMouseState_HoverOffTheQuadWithNoPress_IsFarOffTheCanvas()
+    public void PositionMapper_HoverOffTheQuadWithNoPress_IsFarOffTheCanvas()
     {
-        ScriptedWorldSpaceCursor cursor = new ScriptedWorldSpaceCursor(_projection);
-        FormsUtilities.SetCursor(cursor);
+        ScriptedCursor cursor = InstallMappedCursor();
 
         cursor.Mouse = MouseAt(Screen(new Vector2(1000, 300)), leftDown: false);
         Frame();
@@ -195,10 +200,9 @@ public class WorldSpaceUiTests : BaseTestClass
     }
 
     [Fact]
-    public void GetTouchCollection_TouchOnTheQuad_IsMappedToCanvasPixels()
+    public void PositionMapper_TouchOnTheQuad_IsMappedToCanvasPixels()
     {
-        ScriptedWorldSpaceCursor cursor = new ScriptedWorldSpaceCursor(_projection);
-        FormsUtilities.SetCursor(cursor);
+        ScriptedCursor cursor = InstallMappedCursor();
         cursor.Mouse = MouseAt(new Vector2(20, 20), leftDown: false);
         cursor.Touches = new TouchCollection(new[]
         {

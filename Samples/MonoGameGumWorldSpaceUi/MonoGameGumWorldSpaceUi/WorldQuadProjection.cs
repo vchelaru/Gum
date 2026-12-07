@@ -41,6 +41,25 @@ public class WorldQuadProjection
         };
     }
 
+    bool _pushStartedOnQuad;
+
+    /// <summary>
+    /// A <see cref="Gum.Input.Cursor.PositionMapper"/> for <paramref name="cursor"/>: the mouse or touch in
+    /// screen pixels to render-target pixels, or null when the ray misses the quad. While a press that
+    /// started on the quad is held, a point off the quad is clamped to its edge, so a drag (a slider thumb,
+    /// a scroll bar) stops at the edge instead of leaving the UI.
+    /// </summary>
+    public Vector2? MapCursorPosition(Vector2 screen, Gum.Input.Cursor cursor)
+    {
+        bool clamp = cursor.PrimaryDown && !cursor.PrimaryPush && _pushStartedOnQuad;
+        Vector2? canvas = ScreenToCanvas(screen, clampToEdge: clamp);
+        if (cursor.PrimaryPush)
+        {
+            _pushStartedOnQuad = canvas != null;
+        }
+        return canvas;
+    }
+
     /// <summary>
     /// Casts a ray from the camera through <paramref name="screen"/> and returns where it hits the quad,
     /// in render-target pixels. Returns null if the ray misses the quad, or if <paramref name="clampToEdge"/>

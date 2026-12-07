@@ -75,3 +75,5 @@ public class Game1 : Game
 {% hint style="info" %}
 `TransformMatrix` applies one transform to the whole cursor, so it fits when all of your UI shares a single coordinate space. If several coordinate spaces coexist in the same frame (for example, game UI in a scaled render target plus a window-pinned editor UI), use the per-subtree [`HitTestTransformMatrix`](../../events-and-interactivity/mouse-and-touch-screen-cursor.md#several-coordinate-spaces-at-once-hittesttransformmatrix) instead.
 {% endhint %}
+
+A perspective transform (UI on a 3D quad) cannot be a 2D matrix. Use [PositionMapper](positionmapper.md) for it.

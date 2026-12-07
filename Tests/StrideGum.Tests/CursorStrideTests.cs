@@ -27,6 +27,8 @@ public class CursorStrideTests : SkiaHostTests.CursorTestsBase
 
         public Gum.Wireframe.ICursor Cursor => _cursor;
 
+        public void SetPositionMapper(System.Func<System.Numerics.Vector2, System.Numerics.Vector2?>? mapper) => _cursor.PositionMapper = mapper;
+
         // Stride's position is normalized (0..1) and Cursor.Stride scales it by SurfaceSize (800x600).
         public void SetPosition(int x, int y) => _mouse.SetupGet(m => m.Position).Returns(new Vector2(x / 800f, y / 600f));
 

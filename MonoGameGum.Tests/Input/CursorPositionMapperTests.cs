@@ -154,4 +154,37 @@ public class CursorPositionMapperTests : BaseTestClass
         sawPush.ShouldBeTrue();
         sawDown.ShouldBeTrue();
     }
+
+    [Fact]
+    public void PositionMapper_EnteringOrLeavingUi_ChangeIsZeroThatFrame()
+    {
+        Vector2? mapped = new Vector2(100, 100);
+        _cursor.PositionMapper = _ => mapped;
+        _cursor.Mouse = MouseAt(5, 5, leftDown: false);
+        Frame();
+
+        mapped = new Vector2(110, 103);
+        Frame();
+        _cursor.XChange.ShouldBe(10);
+        _cursor.YChange.ShouldBe(3);
+
+        mapped = null;
+        Frame();
+        _cursor.XChange.ShouldBe(0);
+        _cursor.YChange.ShouldBe(0);
+
+        Frame();
+        _cursor.XChange.ShouldBe(0);
+        _cursor.YChange.ShouldBe(0);
+
+        mapped = new Vector2(300, 200);
+        Frame();
+        _cursor.XChange.ShouldBe(0);
+        _cursor.YChange.ShouldBe(0);
+
+        mapped = new Vector2(305, 198);
+        Frame();
+        _cursor.XChange.ShouldBe(5);
+        _cursor.YChange.ShouldBe(-2);
+    }
 }

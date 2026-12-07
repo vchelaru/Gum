@@ -141,6 +141,7 @@ public partial class Cursor : ICursor
     /// hit-tests against. It runs every frame before <see cref="TransformMatrix"/>, on every host.
     /// Return null when the pointer is not over the UI (for example a ray that misses a 3D quad showing
     /// the UI); <see cref="X"/> and <see cref="Y"/> then move off the canvas so nothing is hovered or pushed.
+    /// <see cref="XChange"/> and <see cref="YChange"/> are 0 on the frame the pointer enters or leaves the UI.
     /// <see cref="PrimaryPush"/> and <see cref="PrimaryDown"/> already hold this frame's values when it
     /// runs, so a mapper can clamp a drag that started on the UI instead of returning null.
     /// </summary>
@@ -148,6 +149,7 @@ public partial class Cursor : ICursor
 
     // Where X and Y go when PositionMapper reports the pointer is not over the UI.
     const int OffUiCoordinate = -1_000_000;
+    bool _isOffUi;
 
 #if XNALIKE
     // ICursor is platform-neutral, so it exposes the 2D part of the XNA matrix.
@@ -620,11 +622,24 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
                 var vector = Vector2.Transform(mapped.Value, TransformMatrix);
                 X = (int)vector.X;
                 Y = (int)vector.Y;
+                if (_isOffUi)
+                {
+                    // The pointer did not travel from the off-UI position, so entering reports no movement.
+                    LastX = X;
+                    LastY = Y;
+                    _isOffUi = false;
+                }
             }
             else
             {
                 X = OffUiCoordinate;
                 Y = OffUiCoordinate;
+                if (!_isOffUi)
+                {
+                    LastX = X;
+                    LastY = Y;
+                    _isOffUi = true;
+                }
             }
         }
         else

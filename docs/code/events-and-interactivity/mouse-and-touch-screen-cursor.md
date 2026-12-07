@@ -197,7 +197,7 @@ For a runnable project with both coordinate spaces interactive in the same frame
 
 ### UI on a 3D surface
 
-UI drawn on a quad under a perspective camera needs a cursor that casts a ray onto the quad, since a 2D matrix cannot undo perspective. See [UI on a 3D Surface](ui-on-a-3d-surface.md).
+UI drawn on a quad under a perspective camera needs [Cursor.PositionMapper](../gum-code-reference/cursor/positionmapper.md) to cast a ray onto the quad, since a 2D matrix cannot undo perspective. See [UI on a 3D Surface](ui-on-a-3d-surface.md).
 
 ## Disabling the Cursor Globally
 

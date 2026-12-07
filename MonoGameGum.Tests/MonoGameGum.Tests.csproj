@@ -60,7 +60,6 @@
 		<Compile Include="..\Tool\EditorTabPlugin.Core\Services\PreviewSelectionMessage.cs" Link="GumPreview\PreviewSelectionMessage.cs" />
 		<!-- The world-space UI sample is an executable, so the recipe its tests guard is linked rather than referenced. -->
 		<Compile Include="..\Samples\MonoGameGumWorldSpaceUi\MonoGameGumWorldSpaceUi\WorldQuadProjection.cs" Link="WorldSpaceUi\WorldQuadProjection.cs" />
-		<Compile Include="..\Samples\MonoGameGumWorldSpaceUi\MonoGameGumWorldSpaceUi\WorldSpaceCursor.cs" Link="WorldSpaceUi\WorldSpaceCursor.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

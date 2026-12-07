@@ -22,6 +22,8 @@ public class CursorBrutalTests : SkiaHostTests.CursorTestsBase
 
         public Gum.Wireframe.ICursor Cursor => _cursor;
 
+        public void SetPositionMapper(System.Func<System.Numerics.Vector2, System.Numerics.Vector2?>? mapper) => _cursor.PositionMapper = mapper;
+
         public void SetPosition(int x, int y)
         {
             _input.CursorX = x;
