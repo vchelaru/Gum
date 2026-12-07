@@ -58,6 +58,9 @@
 		<Compile Include="..\Tool\GumPreview\PreviewCanvasSize.cs" Link="GumPreview\PreviewCanvasSize.cs" />
 		<Compile Include="..\Tool\GumPreview\PreviewElementPresenter.cs" Link="GumPreview\PreviewElementPresenter.cs" />
 		<Compile Include="..\Tool\EditorTabPlugin.Core\Services\PreviewSelectionMessage.cs" Link="GumPreview\PreviewSelectionMessage.cs" />
+		<!-- The world-space UI sample is an executable, so the recipe its tests guard is linked rather than referenced. -->
+		<Compile Include="..\Samples\MonoGameGumWorldSpaceUi\MonoGameGumWorldSpaceUi\WorldQuadProjection.cs" Link="Samples\WorldQuadProjection.cs" />
+		<Compile Include="..\Samples\MonoGameGumWorldSpaceUi\MonoGameGumWorldSpaceUi\WorldSpaceCursor.cs" Link="Samples\WorldSpaceCursor.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

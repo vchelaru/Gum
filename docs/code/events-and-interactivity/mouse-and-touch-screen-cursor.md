@@ -195,6 +195,10 @@ For a runnable project with both coordinate spaces interactive in the same frame
 
 {% embed url="https://github.com/vchelaru/Gum/tree/main/Samples/MonoGameGumImmediateMode" %}
 
+### UI on a 3D surface
+
+UI drawn on a quad under a perspective camera needs a cursor that casts a ray onto the quad, since a 2D matrix cannot undo perspective. See [UI on a 3D Surface](ui-on-a-3d-surface.md).
+
 ## Disabling the Cursor Globally
 
 The cursor that Forms reads each frame can be replaced with a custom implementation of the `ICursor` interface, installed with `FormsUtilities.SetCursor`. A custom `ICursor` class can be created to modify its behavior. For example, the following implementation disables all behavior:
