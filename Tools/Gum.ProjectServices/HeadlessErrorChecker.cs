@@ -576,6 +576,9 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         path.EndsWith(".Name", StringComparison.Ordinal)
         && FindInstanceInInheritance(owner, path.Substring(0, path.IndexOf('.'))) != null;
 
+    // Spr.Texture.Width (or Texture.Width on a Sprite element) reads the texture a Sprite or NineSlice shows.
+    private static bool IsTextureRead(ElementSave owner, string path) => LiveReferenceNames.IsSavedTextureRead(owner, path);
+
     private static readonly HashSet<string> ReferenceKeywords = new HashSet<string>(StringComparer.Ordinal)
     {
         "true", "false", "null",
@@ -720,6 +723,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         {
             string referencedName = ElementSaveExtensions.DecodeOwnerName(match.Value);
             if (!ReferenceKeywords.Contains(referencedName) && !IsInstanceNameRead(owner, referencedName)
+                && !IsTextureRead(owner, referencedName) && Gum.Expressions.EvaluatedSyntax.TryGetEnumValue(owner, referencedName) == null
                 && !VariableExists(owner, referencedName, readFromOwnInstance: true))
             {
                 string? brokenCause = DescribeBrokenExposedVariable(owner, referencedName);

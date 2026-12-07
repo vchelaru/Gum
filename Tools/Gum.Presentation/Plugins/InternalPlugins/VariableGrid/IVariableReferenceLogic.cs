@@ -50,6 +50,13 @@ public interface IVariableReferenceLogic
     void ReapplySiblingDependentReferences(ElementSave element);
 
     /// <summary>
+    /// Re-applies the rows of <paramref name="element"/> that read a Sprite's or NineSlice's texture
+    /// (<c>@Texture.Width</c>) once the wireframe shows a new <c>SourceFile</c>. Does nothing, and does
+    /// not touch the wireframe, when no row reads a texture.
+    /// </summary>
+    void ReapplyTextureDependentReferences(ElementSave element);
+
+    /// <summary>
     /// After <paramref name="behavior"/> was reloaded from disk, re-applies its tool-only references to the
     /// components that implement it and to every element holding an instance of one, the same pass an edit
     /// of those elements runs, then updates the elements whose variable references read what changed.

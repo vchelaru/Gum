@@ -38,7 +38,8 @@ internal static class LiveReferenceNames
         return TryGetAbsoluteSelector(path, nameStart, out _)
             || IsSiblingIndexPath(path)
             || path == VariableReferenceGraph.CanvasWidthReadName || path == VariableReferenceGraph.CanvasHeightReadName
-            || path == LocalizationCurrentLanguagePath;
+            || path == LocalizationCurrentLanguagePath
+            || IsTexturePath(path, out _, out _);
     }
 
     // Whether path is Index or ends in .Index, compared in place.
@@ -70,6 +71,107 @@ internal static class LiveReferenceNames
         }
 
         value = selector(target);
+        return true;
+    }
+
+    internal const string TextureName = "Texture";
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is <c>Texture.Member</c> or <c>Instance.Texture.Member</c>, the object path
+    /// <c>TryResolveTextureValue</c> reads. <paramref name="ownerLength"/> is the length of the instance part
+    /// (0 for none) and <paramref name="memberStart"/> where the member begins.
+    /// </summary>
+    internal static bool IsTexturePath(string path, out int ownerLength, out int memberStart)
+    {
+        ownerLength = 0;
+        memberStart = 0;
+        int memberDot = path.LastIndexOf('.');
+        if (memberDot <= 0 || memberDot == path.Length - 1)
+        {
+            return false;
+        }
+        int textureStart = path.LastIndexOf('.', memberDot - 1) + 1;
+        if (memberDot - textureStart != TextureName.Length
+            || string.CompareOrdinal(path, textureStart, TextureName, 0, TextureName.Length) != 0)
+        {
+            return false;
+        }
+        ownerLength = textureStart == 0 ? 0 : textureStart - 1;
+        memberStart = memberDot + 1;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="path"/> reads the texture of a Sprite or NineSlice in <paramref name="element"/>'s saved
+    /// data (<c>Spr.Texture.Width</c>, or <c>Texture.Width</c> when <paramref name="element"/> is one), without a live tree.
+    /// </summary>
+    internal static bool IsSavedTextureRead(ElementSave element, string path)
+    {
+        if (!IsTexturePath(path, out int ownerLength, out int memberStart))
+        {
+            return false;
+        }
+        string member = path.Substring(memberStart);
+        if (member != "Width" && member != "Height" && member != "Name")
+        {
+            return false;
+        }
+        StandardElementSave? standard;
+        if (ownerLength == 0)
+        {
+            standard = ObjectFinder.Self.GetRootStandardElementSave(element);
+        }
+        else
+        {
+            string instanceName = path.Substring(0, ownerLength);
+            InstanceSave? instance = null;
+            for (ElementSave? inChain = element; inChain != null && instance == null;
+                inChain = string.IsNullOrEmpty(inChain.BaseType) ? null : ObjectFinder.Self.GetElementSave(inChain.BaseType))
+            {
+                instance = inChain.GetInstance(instanceName);
+                if (inChain is StandardElementSave)
+                {
+                    break;
+                }
+            }
+            standard = instance == null ? null : ObjectFinder.Self.GetRootStandardElementSave(instance);
+        }
+        return standard?.Name is "Sprite" or "NineSlice";
+    }
+
+    /// <summary>
+    /// Resolves <c>Texture.Width</c>, <c>Texture.Height</c> and <c>Texture.Name</c> (optionally after an instance name)
+    /// to the texture a Sprite or NineSlice shows, read from <paramref name="liveRoot"/>'s live tree. False for any other
+    /// path and for an owner that is not a Sprite or NineSlice (a component's own <c>Texture</c> variable is a
+    /// variable). With no texture loaded it is true with a null value.
+    /// </summary>
+    internal static bool TryResolveTextureValue(GraphicalUiElement? liveRoot, StateSave state, string path, out object? value)
+    {
+        if (TryResolveTextureValue(liveRoot, path, out value))
+        {
+            return true;
+        }
+        // Nothing displayed: a texture read of a saved Sprite or NineSlice has no value, and is never read as anything else.
+        return state.ParentContainer is { } element && IsSavedTextureRead(element, path);
+    }
+
+    internal static bool TryResolveTextureValue(GraphicalUiElement? liveRoot, string path, out object? value)
+    {
+        value = null;
+        if (liveRoot == null || !IsTexturePath(path, out int ownerLength, out int memberStart))
+        {
+            return false;
+        }
+        GraphicalUiElement? owner = ownerLength == 0 ? liveRoot : liveRoot.GetGraphicalUiElementByName(path.Substring(0, ownerLength));
+        if (owner?.RenderableComponent is not RenderingLibrary.Graphics.ITextureCoordinate)
+        {
+            return false;
+        }
+        // True with no value when nothing is loaded, so the path is never read as an instance name (Texture.Name).
+#if !FRB
+        // The FlatRedBall build does not compile the texture reader.
+        owner.TryReadTextureMember(path.Substring(memberStart), out value);
+#endif
         return true;
     }
 

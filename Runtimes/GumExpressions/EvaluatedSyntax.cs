@@ -314,6 +314,8 @@ public class EvaluatedSyntax
 
             // Parent.X reads the element's own parent (the canvas when it has none); Instance.Name is the instance's name.
             if (!isCrossElement && (GumRuntime.LiveReferenceNames.TryResolveParentValue(liveRoot, rightSideToEvaluate, out var parentValue)
+                // Sprite.Texture.Width reads the texture a Sprite or NineSlice shows, before Texture.Name is read as a name.
+                || GumRuntime.LiveReferenceNames.TryResolveTextureValue(liveRoot, stateForUnqualifiedRightSide, rightSideToEvaluate, out parentValue)
                 || GumRuntime.LiveReferenceNames.TryResolveInstanceName(stateForUnqualifiedRightSide, rightSideToEvaluate, out parentValue)))
             {
                 return FromSyntaxAndValue(syntaxNode, parentValue);
@@ -332,6 +334,12 @@ public class EvaluatedSyntax
                 if (value == null && !isCrossElement && GumRuntime.LiveReferenceNames.TryResolveSiblingIndex(liveRoot, stateForUnqualifiedRightSide, rightSideToEvaluate, out var siblingIndex))
                 {
                     value = siblingIndex;
+                }
+
+                // TextureAddress.Custom is an enum value, as in C#, when no variable or instance has that name.
+                if (value == null && !isCrossElement)
+                {
+                    value = TryGetEnumValue(stateForUnqualifiedRightSide.ParentContainer, rightSideToEvaluate);
                 }
 
                 return FromSyntaxAndValue(syntaxNode, value);
@@ -1174,6 +1182,28 @@ public class EvaluatedSyntax
     /// faster/more precise resolution.
     /// </summary>
     public static Func<string, Type?>? TypeResolver { get; set; }
+
+    /// <summary>
+    /// The enum value <paramref name="path"/> names (<c>TextureAddress.Custom</c>), or null when it is not
+    /// <c>EnumType.Member</c> of a loaded enum. An instance of <paramref name="element"/> with the type's name wins
+    /// over the enum, so the path is then never an enum value.
+    /// </summary>
+    public static object? TryGetEnumValue(ElementSave? element, string path)
+    {
+        int dot = path.IndexOf('.');
+        if (dot <= 0 || dot != path.LastIndexOf('.'))
+        {
+            return null;
+        }
+        string typeName = path.Substring(0, dot);
+        if (element != null && GumRuntime.ElementSaveExtensions.GetReferencableInstanceNames(element).Contains(typeName))
+        {
+            return null;
+        }
+        Type? enumType = ResolveEnumType(typeName);
+        string member = path.Substring(dot + 1);
+        return enumType != null && Enum.IsDefined(enumType, member) ? Enum.Parse(enumType, member) : null;
+    }
 
     static readonly Dictionary<string, Type?> enumTypeCache = new Dictionary<string, Type?>();
 
