@@ -8,7 +8,7 @@ using RenderingLibrary.Graphics;
 using System.Linq;
 
 using Gum.GueDeriving;
-partial class ZoomScreenRuntime : Gum.Wireframe.BindableGue
+partial class ZoomScreenRuntime : Gum.Wireframe.GraphicalUiElement
 {
     partial void CustomInitialize()
     {

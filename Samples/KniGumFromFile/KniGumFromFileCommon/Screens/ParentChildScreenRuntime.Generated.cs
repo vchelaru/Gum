@@ -1,32 +1,34 @@
 //Code for ParentChildScreen
-using GumRuntime;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using Gum.GueDeriving;
-public partial class ParentChildScreenRuntime:Gum.Wireframe.BindableGue
+[global::Gum.DataTypes.GumElement("ParentChildScreen")]
+partial class ParentChildScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ParentChildScreen", typeof(ParentChildScreenRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ParentChildScreen", typeof(ParentChildScreenRuntime));
     }
     public ColoredRectangleRuntime OuterRectangle { get; protected set; }
     public ColoredRectangleRuntime TopLeft { get; protected set; }
-    public ScreenChangingComponentRuntime ScreenChangingComponentInstance { get; protected set; }
 
     public ParentChildScreenRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("ParentChildScreen");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("ParentChildScreen");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -34,9 +36,8 @@ public partial class ParentChildScreenRuntime:Gum.Wireframe.BindableGue
     }
     public override void AfterFullCreation()
     {
-        OuterRectangle = this.GetGraphicalUiElementByName("OuterRectangle") as ColoredRectangleRuntime;
-        TopLeft = this.GetGraphicalUiElementByName("TopLeft") as ColoredRectangleRuntime;
-        ScreenChangingComponentInstance = this.GetGraphicalUiElementByName("ScreenChangingComponentInstance") as ScreenChangingComponentRuntime;
+        OuterRectangle = this.GetGraphicalUiElementByName("OuterRectangle") as global::Gum.GueDeriving.ColoredRectangleRuntime;
+        TopLeft = this.GetGraphicalUiElementByName("TopLeft") as global::Gum.GueDeriving.ColoredRectangleRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

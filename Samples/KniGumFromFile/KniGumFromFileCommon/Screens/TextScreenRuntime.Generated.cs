@@ -1,21 +1,24 @@
 //Code for TextScreen
-using GumRuntime;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using Gum.GueDeriving;
-public partial class TextScreenRuntime:Gum.Wireframe.BindableGue
+[global::Gum.DataTypes.GumElement("TextScreen")]
+partial class TextScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("TextScreen", typeof(TextScreenRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("TextScreen", typeof(TextScreenRuntime));
     }
     public TextRuntime NormalText { get; protected set; }
     public TextRuntime NormalText3 { get; protected set; }
@@ -24,14 +27,13 @@ public partial class TextScreenRuntime:Gum.Wireframe.BindableGue
     public TextRuntime ToggleFontSizes { get; protected set; }
     public TextRuntime NormalText1 { get; protected set; }
     public ContainerRuntime ContainerInstance { get; protected set; }
-    public ScreenChangingComponentRuntime ScreenChangingComponentInstance { get; protected set; }
 
     public TextScreenRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("TextScreen");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("TextScreen");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -39,14 +41,13 @@ public partial class TextScreenRuntime:Gum.Wireframe.BindableGue
     }
     public override void AfterFullCreation()
     {
-        NormalText = this.GetGraphicalUiElementByName("NormalText") as TextRuntime;
-        NormalText3 = this.GetGraphicalUiElementByName("NormalText3") as TextRuntime;
-        NormalText2 = this.GetGraphicalUiElementByName("NormalText2") as TextRuntime;
-        DifferentFontAndSize = this.GetGraphicalUiElementByName("DifferentFontAndSize") as TextRuntime;
-        ToggleFontSizes = this.GetGraphicalUiElementByName("ToggleFontSizes") as TextRuntime;
-        NormalText1 = this.GetGraphicalUiElementByName("NormalText1") as TextRuntime;
-        ContainerInstance = this.GetGraphicalUiElementByName("ContainerInstance") as ContainerRuntime;
-        ScreenChangingComponentInstance = this.GetGraphicalUiElementByName("ScreenChangingComponentInstance") as ScreenChangingComponentRuntime;
+        NormalText = this.GetGraphicalUiElementByName("NormalText") as global::Gum.GueDeriving.TextRuntime;
+        NormalText3 = this.GetGraphicalUiElementByName("NormalText3") as global::Gum.GueDeriving.TextRuntime;
+        NormalText2 = this.GetGraphicalUiElementByName("NormalText2") as global::Gum.GueDeriving.TextRuntime;
+        DifferentFontAndSize = this.GetGraphicalUiElementByName("DifferentFontAndSize") as global::Gum.GueDeriving.TextRuntime;
+        ToggleFontSizes = this.GetGraphicalUiElementByName("ToggleFontSizes") as global::Gum.GueDeriving.TextRuntime;
+        NormalText1 = this.GetGraphicalUiElementByName("NormalText1") as global::Gum.GueDeriving.TextRuntime;
+        ContainerInstance = this.GetGraphicalUiElementByName("ContainerInstance") as global::Gum.GueDeriving.ContainerRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
