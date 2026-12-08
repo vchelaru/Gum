@@ -93,12 +93,12 @@ public class MenuItemTests : BaseTestClass
     }
 #else
     [Fact]
-    public void Header_ShouldBeIgnored_WhenVisualHasNoTextInstance()
+    public void Header_ShouldReturnAssignedValue_WhenVisualHasNoTextInstance()
     {
         MenuItem sut = new(new InteractiveGue());
 
         Should.NotThrow(() => sut.Header = "File");
-        sut.Header.ShouldBeNull();
+        sut.Header.ShouldBe("File");
         Should.NotThrow(() => sut.ToString());
     }
 #endif
