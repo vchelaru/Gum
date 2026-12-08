@@ -25,7 +25,7 @@ public class TextRotatedLinesDrawTests : BaseTestClass
     record struct Glyph(float X, float Y, float ScaleX, float ScaleY, int SourceWidth, int SourceHeight);
 
     static TextRuntime CreateRuntime(string text, HorizontalAlignment horizontalAlignment, VerticalAlignment verticalAlignment,
-        float lineHeightMultiplier, float rotation)
+        float lineHeightMultiplier, float rotation, int outline = 0)
     {
         TextRuntime runtime = new();
         runtime.X = OriginX;
@@ -37,7 +37,7 @@ public class TextRotatedLinesDrawTests : BaseTestClass
         runtime.HorizontalAlignment = horizontalAlignment;
         runtime.VerticalAlignment = verticalAlignment;
         runtime.LineHeightMultiplier = lineHeightMultiplier;
-        ((Text)runtime.RenderableComponent!).BitmapFont = CreateStubFont();
+        ((Text)runtime.RenderableComponent!).BitmapFont = CreateStubFont(outline);
         runtime.Text = text;
         runtime.Rotation = rotation;
         return runtime;
@@ -112,6 +112,40 @@ public class TextRotatedLinesDrawTests : BaseTestClass
     }
 
     [Fact]
+    public void Draw_UnrotatedTextInRotatedParent_MatchesTextRotatedItself()
+    {
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> self = Draw(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, 90),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        ContainerRuntime parent = new() { X = OriginX, Y = OriginY, Rotation = 90 };
+        TextRuntime child = CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, 0);
+        child.X = 0;
+        child.Y = 0;
+        parent.AddChild(child);
+        List<Glyph> inParent = Draw(child, TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        // Rotation 0 compares the two draws as they are.
+        Compare(self, inParent, 0, zoom: 1).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(270f)]
+    [InlineData(45f)]
+    public void Draw_RotatedOutlineFont_MatchesTheUnrotatedDrawTurned(float rotation)
+    {
+        // An outline font starts each line its thickness in, which must turn with the line.
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> unrotated = Draw(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Center, 1.9f, 0, outline: 3),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+        List<Glyph> rotated = Draw(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Center, 1.9f, rotation, outline: 3),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Draw_Rotated_MatchesTheUnrotatedDrawTurnedAboutTheOrigin()
     {
         // Every rotation x alignment x line count x line height x position mode x zoom.
@@ -150,11 +184,11 @@ public class TextRotatedLinesDrawTests : BaseTestClass
     }
 
     // 'A' is 8 wide and 7 tall, 3 below the line top; 'V' is 8 wide and 10 tall. Both advance 10 with xoffset 1.
-    // Space advances 5 and draws nothing. Line height 12.
-    static BitmapFont CreateStubFont()
+    // Space advances 5 and draws nothing. Line height 12. outline is the font's outline thickness.
+    static BitmapFont CreateStubFont(int outline = 0)
     {
         string data =
-"info face=\"Stub\" size=-12 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline=0\n" +
+$"info face=\"Stub\" size=-12 bold=0 italic=0 charset=\"\" unicode=1 stretchH=100 smooth=1 aa=1 padding=0,0,0,0 spacing=1,1 outline={outline}\n" +
 "common lineHeight=12 base=10 scaleW=256 scaleH=256 pages=1 packed=0 alphaChnl=0 redChnl=4 greenChnl=4 blueChnl=4\n" +
 "page id=0 file=\"x.png\"\n" +
 "chars count=3\n" +
