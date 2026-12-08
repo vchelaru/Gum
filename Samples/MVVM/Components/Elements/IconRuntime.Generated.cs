@@ -1,23 +1,25 @@
 //Code for Elements/Icon (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
+[global::Gum.DataTypes.GumElement("Elements/Icon")]
 partial class IconRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/Icon", typeof(IconRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Elements/Icon", typeof(IconRuntime));
     }
     public enum IconCategory
     {
@@ -103,17 +105,97 @@ partial class IconRuntime : ContainerRuntime
             _iconCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case IconCategory.None: stateName = @"None"; break;
+                    case IconCategory.ArrowUpDown: stateName = @"ArrowUpDown"; break;
+                    case IconCategory.Arrow1: stateName = @"Arrow1"; break;
+                    case IconCategory.Arrow2: stateName = @"Arrow2"; break;
+                    case IconCategory.Arrow3: stateName = @"Arrow3"; break;
+                    case IconCategory.Basket: stateName = @"Basket"; break;
+                    case IconCategory.Battery: stateName = @"Battery"; break;
+                    case IconCategory.Check: stateName = @"Check"; break;
+                    case IconCategory.CheckeredFlag: stateName = @"CheckeredFlag"; break;
+                    case IconCategory.Circle1: stateName = @"Circle1"; break;
+                    case IconCategory.Circle2: stateName = @"Circle2"; break;
+                    case IconCategory.Close: stateName = @"Close"; break;
+                    case IconCategory.Crosshairs: stateName = @"Crosshairs"; break;
+                    case IconCategory.Currency: stateName = @"Currency"; break;
+                    case IconCategory.Cursor: stateName = @"Cursor"; break;
+                    case IconCategory.CursorText: stateName = @"CursorText"; break;
+                    case IconCategory.Delete: stateName = @"Delete"; break;
+                    case IconCategory.Enter: stateName = @"Enter"; break;
+                    case IconCategory.Expand: stateName = @"Expand"; break;
+                    case IconCategory.Gamepad: stateName = @"Gamepad"; break;
+                    case IconCategory.GamepadNES: stateName = @"GamepadNES"; break;
+                    case IconCategory.GamepadSNES: stateName = @"GamepadSNES"; break;
+                    case IconCategory.GamepadNintendo64: stateName = @"GamepadNintendo64"; break;
+                    case IconCategory.GamepadGamecube: stateName = @"GamepadGamecube"; break;
+                    case IconCategory.GamepadSwitchPro: stateName = @"GamepadSwitchPro"; break;
+                    case IconCategory.GamepadXbox: stateName = @"GamepadXbox"; break;
+                    case IconCategory.GamepadPlaystationDualShock: stateName = @"GamepadPlaystationDualShock"; break;
+                    case IconCategory.GamepadSegaGenesis: stateName = @"GamepadSegaGenesis"; break;
+                    case IconCategory.Gear: stateName = @"Gear"; break;
+                    case IconCategory.FastForward: stateName = @"FastForward"; break;
+                    case IconCategory.FastForwardBar: stateName = @"FastForwardBar"; break;
+                    case IconCategory.FitToScreen: stateName = @"FitToScreen"; break;
+                    case IconCategory.Flame1: stateName = @"Flame1"; break;
+                    case IconCategory.Flame2: stateName = @"Flame2"; break;
+                    case IconCategory.Heart: stateName = @"Heart"; break;
+                    case IconCategory.Info: stateName = @"Info"; break;
+                    case IconCategory.Keyboard: stateName = @"Keyboard"; break;
+                    case IconCategory.Leaf: stateName = @"Leaf"; break;
+                    case IconCategory.Lightning: stateName = @"Lightning"; break;
+                    case IconCategory.Minimize: stateName = @"Minimize"; break;
+                    case IconCategory.Monitor: stateName = @"Monitor"; break;
+                    case IconCategory.Mouse: stateName = @"Mouse"; break;
+                    case IconCategory.Music: stateName = @"Music"; break;
+                    case IconCategory.Pause: stateName = @"Pause"; break;
+                    case IconCategory.Pencil: stateName = @"Pencil"; break;
+                    case IconCategory.Play: stateName = @"Play"; break;
+                    case IconCategory.PlayBar: stateName = @"PlayBar"; break;
+                    case IconCategory.Power: stateName = @"Power"; break;
+                    case IconCategory.Radiation: stateName = @"Radiation"; break;
+                    case IconCategory.Reduce: stateName = @"Reduce"; break;
+                    case IconCategory.Shield: stateName = @"Shield"; break;
+                    case IconCategory.Shot: stateName = @"Shot"; break;
+                    case IconCategory.Skull: stateName = @"Skull"; break;
+                    case IconCategory.Sliders: stateName = @"Sliders"; break;
+                    case IconCategory.SoundMaximum: stateName = @"SoundMaximum"; break;
+                    case IconCategory.SoundMinimum: stateName = @"SoundMinimum"; break;
+                    case IconCategory.Speech: stateName = @"Speech"; break;
+                    case IconCategory.Star: stateName = @"Star"; break;
+                    case IconCategory.Stop: stateName = @"Stop"; break;
+                    case IconCategory.Temperature: stateName = @"Temperature"; break;
+                    case IconCategory.Touch: stateName = @"Touch"; break;
+                    case IconCategory.Trash: stateName = @"Trash"; break;
+                    case IconCategory.Trophy: stateName = @"Trophy"; break;
+                    case IconCategory.User: stateName = @"User"; break;
+                    case IconCategory.UserAdd: stateName = @"UserAdd"; break;
+                    case IconCategory.UserDelete: stateName = @"UserDelete"; break;
+                    case IconCategory.UserGear: stateName = @"UserGear"; break;
+                    case IconCategory.UserMulti: stateName = @"UserMulti"; break;
+                    case IconCategory.UserRemove: stateName = @"UserRemove"; break;
+                    case IconCategory.Warning: stateName = @"Warning"; break;
+                    case IconCategory.Wrench: stateName = @"Wrench"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("IconCategory"))
                 {
-                    var category = Categories["IconCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("IconCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "IconCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -129,8 +211,8 @@ partial class IconRuntime : ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Elements/Icon");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Elements/Icon");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
