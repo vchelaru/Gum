@@ -17,7 +17,7 @@ namespace SkiaGum.Tests.Hot;
 /// end the game (#8979): it is reported, the container keeps the last effect that loaded, and the next
 /// good save applies.
 /// </summary>
-public class HotReloadShaderFileTests : IDisposable
+public class HotReloadShaderFileTests : BaseTestClass
 {
     private const string GraySlang = @"
 Texture2D SpriteTexture;
@@ -46,8 +46,6 @@ half4 main(float2 coord) {
 ";
 
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "SkiaHotReloadShaderFileTests_" + Path.GetRandomFileName());
-    private readonly bool _previousCacheTextures = LoaderManager.Self.CacheTextures;
-    private readonly MissingFileBehavior? _previousMissingFileBehavior = GraphicalUiElement.AssignedMissingFileBehavior;
     private readonly List<HotReloadResult> _results = new List<HotReloadResult>();
     private readonly GumHotReloadManager _manager;
     private DateTime _now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -70,13 +68,12 @@ half4 main(float2 coord) {
         _manager.Stop();
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         CustomSetPropertyOnRenderable.RenderTargetEffectSourceResolver = SkSlRuntimeEffectLoader.Load;
-        GraphicalUiElement.AssignedMissingFileBehavior = _previousMissingFileBehavior;
         ShaderIncludeTracker.Clear();
         LoaderManager.Self.DisposeAndClear();
-        LoaderManager.Self.CacheTextures = _previousCacheTextures;
+        base.Dispose();
         try { Directory.Delete(_directory, recursive: true); } catch { /* best-effort */ }
     }
 
