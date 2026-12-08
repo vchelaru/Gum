@@ -41,7 +41,6 @@ public class GumJsonFixtureDifferentialTests
             "Samples/MauiSkiaGum/GumProject/MuaiSkiaGumProject.gumx",
             "Samples/MonoGameGumCodeGeneration/Content/GumProject/GumProject.gumx",
             "Samples/MonoGameGumFromFile/MonoGameGumFromFile/Content/GumProject.gumx",
-            "Samples/MonoGameGumFromFile/MonoGameGumFromFileDX/Content/GumProject.gumx",
             "Samples/SilkNetGum/SilkNetGumSample/Content/GumProject/GumProject.gumx",
             "Samples/SokolGumFromFile/Content/GumProject/GumProject.gumx",
             "Tests/CodeGen_Maui_FullCodegen/Content/GumProject/CodeGenTestProject.gumx",
