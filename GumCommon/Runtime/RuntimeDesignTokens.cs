@@ -15,6 +15,7 @@ public static class RuntimeDesignTokens
 {
     private static readonly object Gate = new object();
     private static readonly DesignTokenResolveHandler Handler = Resolve;
+    private static readonly System.Func<DesignTokenFileSet?> CurrentHandler = GetCurrent;
     private static DesignTokenFileSet? _current;
     private static string? _projectDirectory;
 
@@ -22,8 +23,8 @@ public static class RuntimeDesignTokens
     public static bool IsInstalled => ElementSaveExtensions.CustomResolveDesignTokens == Handler;
 
     /// <summary>
-    /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
-    /// <see cref="ObjectFinder.GumProjectSave"/>, unless another resolver (the tool's) is already set.
+    /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenFileSet.CustomGetCurrent"/>
+    /// to read the token files of <see cref="ObjectFinder.GumProjectSave"/>, unless another resolver (the tool's) is already set.
     /// </summary>
     /// <param name="projectDirectory">The .gumx's folder, used when the project's <see cref="GumProjectSave.FullFileName"/>
     /// is relative.</param>
@@ -37,15 +38,23 @@ public static class RuntimeDesignTokens
         if (ElementSaveExtensions.CustomResolveDesignTokens == null)
         {
             ElementSaveExtensions.CustomResolveDesignTokens = Handler;
+            DesignTokenFileSet.CustomGetCurrent = CurrentHandler;
         }
     }
 
-    /// <summary>Clears <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> when it is this class's resolver.</summary>
+    /// <summary>
+    /// Clears <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> and <see cref="DesignTokenFileSet.CustomGetCurrent"/>
+    /// when they are this class's.
+    /// </summary>
     public static void Uninstall()
     {
         if (IsInstalled)
         {
             ElementSaveExtensions.CustomResolveDesignTokens = null;
+        }
+        if (DesignTokenFileSet.CustomGetCurrent == CurrentHandler)
+        {
+            DesignTokenFileSet.CustomGetCurrent = null;
         }
         lock (Gate)
         {
@@ -63,6 +72,12 @@ public static class RuntimeDesignTokens
             return false;
         }
         return GetFiles(project).ResolveRightSide(rightSide, out resolved, out failure);
+    }
+
+    private static DesignTokenFileSet? GetCurrent()
+    {
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        return project == null || !project.UsesDesignTokens ? null : GetFiles(project);
     }
 
     // A fresh set for each project and token file list: a hot reload loads a new project, so its rows read the edited files.

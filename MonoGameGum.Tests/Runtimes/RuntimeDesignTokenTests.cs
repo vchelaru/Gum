@@ -100,6 +100,47 @@ public class RuntimeDesignTokenTests : BaseTestClass
     }
 
     [Fact]
+    public void Install_TokenFiles_GivesTypedLookupUntilUninstalled()
+    {
+        WriteProject(bakedWidth: 33);
+        Directory.CreateDirectory(Path.GetDirectoryName(TokenFile)!);
+        File.WriteAllText(TokenFile, TokenJson(24));
+        LoadAndBuild();
+
+        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+        files.TryGetNumber("{Brand:spacing.md}", out float pixels, out _).ShouldBeTrue();
+        pixels.ShouldBe(24f);
+
+        RuntimeDesignTokens.Uninstall();
+        DesignTokenFileSet.CustomGetCurrent.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Install_AnotherResolverSet_KeepsItsLookup()
+    {
+        DesignTokenResolveHandler toolResolver = (string rightSide, out string resolved, out DesignTokenFailure? failure) =>
+        {
+            resolved = rightSide;
+            failure = null;
+            return false;
+        };
+        Func<DesignTokenFileSet?> toolFiles = () => null;
+        ElementSaveExtensions.CustomResolveDesignTokens = toolResolver;
+        DesignTokenFileSet.CustomGetCurrent = toolFiles;
+        try
+        {
+            RuntimeDesignTokens.Install();
+
+            DesignTokenFileSet.CustomGetCurrent.ShouldBe(toolFiles);
+        }
+        finally
+        {
+            ElementSaveExtensions.CustomResolveDesignTokens = null;
+            DesignTokenFileSet.CustomGetCurrent = null;
+        }
+    }
+
+    [Fact]
     public void Load_TokenFileMissing_KeepsTheBakedValue()
     {
         WriteProject(bakedWidth: 33);
