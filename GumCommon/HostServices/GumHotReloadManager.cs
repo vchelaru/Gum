@@ -283,6 +283,12 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 shadersApplied = ReassignShaderFiles(rootList, otherFiles);
                 ReportChangedFontSources(otherFiles);
+                // A token file edit changes what token rows give: reload the project from the source folder, so the
+                // rows read the edited file, and apply every row again (#8984).
+                if (IsDesignTokenFile(otherFiles))
+                {
+                    reload = true;
+                }
             }
             if (reload)
             {
@@ -392,6 +398,33 @@ public class GumHotReloadManager : IGumHotReloadManager
                 _failedFileAttempts = 0;
             }
         }
+    }
+
+    // Whether a changed file is one of the token files the running project lists, resolved against the source folder.
+    private bool IsDesignTokenFile(List<string> changedFiles)
+    {
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        string? sourceDirectory = Path.GetDirectoryName(_projectSourcePath);
+        if (project == null || project.DesignTokenFiles.Count == 0 || string.IsNullOrEmpty(sourceDirectory))
+        {
+            return false;
+        }
+        foreach (DesignTokenFileReference file in project.DesignTokenFiles)
+        {
+            if (string.IsNullOrEmpty(file.Path))
+            {
+                continue;
+            }
+            string tokenPath = ToolsUtilities.FileManager.Standardize(Path.Combine(sourceDirectory, file.Path), preserveCase: false, makeAbsolute: true);
+            foreach (string changed in changedFiles)
+            {
+                if (ToolsUtilities.FileManager.Standardize(changed, preserveCase: false, makeAbsolute: true) == tokenPath)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // A .ttf or .otf is turned into a bitmap font by the generator, and which generated fonts came from

@@ -158,7 +158,13 @@ Gum saves each token's value into the project like any other variable reference 
 * when a project loads, in the Gum tool or in a `gumcli` command that loads and saves the project
 * when a listed token file changes while Gum is open. This change can be undone in one step.
 
-A game uses the values Gum saved and does not read the token file. After editing a token file, open the project in Gum (or run a `gumcli` command that saves it) so the game gets the new values.
+A game that loads the `.gumx` reads the listed token files itself, relative to the `.gumx`, so it shows a token file edit without saving the project in Gum. When a token file is missing or cannot be read, the game uses the values Gum saved. With hot reload on, the game applies a token file edit while it runs.
+
+A row that mixes a token with other math, such as `Width = {Brand:spacing.md} * 2`, needs the Gum.Expressions package in the game. Without it, the game uses the value Gum saved for that row.
+
+{% hint style="info" %}
+Games read token files in January 2027 and later, or now if building Gum from source. Before that, a game uses the values Gum saved.
+{% endhint %}
 
 ## Errors
 

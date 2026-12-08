@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -1648,6 +1649,80 @@ namespace GumRuntime
             return false;
         }
 
+        // A right side a resolved token row left as one literal of the kind DesignTokenFileSet writes: a number, possibly in
+        // parentheses, a quoted string, or true/false. Converted to the left side's type; false for anything else, such as
+        // a token mixed with an expression, which needs Gum.Expressions.
+        private static bool TryReadTokenLiteral(string right, string? leftSideType, out object? value)
+        {
+            value = null;
+            string text = right.Trim();
+            string? type = leftSideType?.TrimEnd('?');
+            if (text.Length >= 2 && text[0] == '"' && text[text.Length - 1] == '"')
+            {
+                if (type != "string")
+                {
+                    return false;
+                }
+                StringBuilder builder = new StringBuilder();
+                for (int i = 1; i < text.Length - 1; i++)
+                {
+                    char c = text[i];
+                    if (c == '\\' && i + 1 < text.Length - 1)
+                    {
+                        char next = text[++i];
+                        switch (next)
+                        {
+                            case 'n': builder.Append('\n'); break;
+                            case 'r': builder.Append('\r'); break;
+                            case 't': builder.Append('\t'); break;
+                            case 'u' when i + 4 < text.Length - 1:
+                                builder.Append((char)int.Parse(text.Substring(i + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                                i += 4;
+                                break;
+                            default: builder.Append(next); break;
+                        }
+                    }
+                    else
+                    {
+                        builder.Append(c);
+                    }
+                }
+                value = builder.ToString();
+                return true;
+            }
+            if (text == "true" || text == "false")
+            {
+                if (type != "bool")
+                {
+                    return false;
+                }
+                value = text == "true";
+                return true;
+            }
+            if (text.Length >= 2 && text[0] == '(' && text[text.Length - 1] == ')')
+            {
+                text = text.Substring(1, text.Length - 2);
+            }
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+            {
+                return false;
+            }
+            switch (type)
+            {
+                case "float":
+                    value = (float)number;
+                    return true;
+                case "double":
+                    value = number;
+                    return true;
+                case "int" when number == Math.Floor(number) && number >= int.MinValue && number <= int.MaxValue:
+                    value = (int)number;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>
         /// Replaces the design tokens in <paramref name="rightSide"/> through <see cref="CustomResolveDesignTokens"/>.
         /// Returns true with <paramref name="rightSide"/> unchanged when it holds no token, and false when it holds one
@@ -2276,7 +2351,9 @@ namespace GumRuntime
             // Without Gum.Expressions a live update evaluates the same graph row on every change, so its split and its
             // resolved right side are kept on the row (a graph row is never a comment and always has both sides). Changed
             // text builds a new graph with new rows, and an instance rename rewrites the text.
-            bool useRowParse = row != null && CustomEvaluateExpression == null;
+            // A design token row is resolved again each time instead: its token text is not a path (#8984).
+            bool hasToken = CustomResolveDesignTokens != null && DesignTokenReferences.IsTokenReference(referenceString);
+            bool useRowParse = row != null && CustomEvaluateExpression == null && !hasToken;
             string leftVariableName;
             if (useRowParse)
             {
@@ -2357,7 +2434,13 @@ namespace GumRuntime
 
             // Without Gum.Expressions the plain lookup also says what type the source variable is; a negation yields a bool.
             string? sourceType = null;
-            if (CustomEvaluateExpression == null && !IsNegation(right))
+            if (CustomEvaluateExpression == null && hasToken && TryReadTokenLiteral(right, leftSideType, out object? literal))
+            {
+                // A row that is one token became one literal, which a game applies without Gum.Expressions (#8984).
+                value = literal;
+                sourceType = leftSideType;
+            }
+            else if (CustomEvaluateExpression == null && !IsNegation(right))
             {
                 bool hasConstant = TryParsePlainConstant(right, out string constantRead, out PlainArithmetic arithmetic);
                 value = ReadPlainReference(readState, hasConstant ? constantRead : right, liveRoot, findSourceType: true, out sourceType);

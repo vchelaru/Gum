@@ -747,6 +747,13 @@ public partial class GumService : IGumService
             // own resolver, so it is safe to call unconditionally on every load.
             StandardElementsManager.Self.RegisterExtendedDefaultStates();
 
+            // Token rows read the files the .gumx lists, relative to it; a file that cannot be read keeps the baked value (#8984).
+            if (gumProject.DesignTokenFiles.Count > 0)
+            {
+                RuntimeDesignTokens.Install(FileManager.GetDirectory(FileManager.IsRelative(projectResolution.ResolvedGumxPath)
+                    ? FileManager.MakeAbsolute(projectResolution.ResolvedGumxPath)
+                    : projectResolution.ResolvedGumxPath));
+            }
             gumProject.Initialize();
             gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
             ApplyProjectTextureFilter(gumProject);
