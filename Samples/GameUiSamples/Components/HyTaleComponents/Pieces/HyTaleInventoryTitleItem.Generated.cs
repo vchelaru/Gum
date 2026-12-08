@@ -1,34 +1,30 @@
 //Code for HyTaleComponents/Pieces/HyTaleInventoryTitleItem (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
-using Gum.StateAnimation.Runtime;
-using Gum.Wireframe;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("HyTaleComponents/Pieces/HyTaleInventoryTitleItem")]
 partial class HyTaleInventoryTitleItem : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/Pieces/HyTaleInventoryTitleItem");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/Pieces/HyTaleInventoryTitleItem - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            var element = ObjectFinder.Self.GetRequiredElementSave("HyTaleComponents/Pieces/HyTaleInventoryTitleItem");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new HyTaleInventoryTitleItem(visual);
             return visual;
         });
@@ -67,9 +63,9 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        TitleContainer = this.Visual?.GetGraphicalUiElementByName("TitleContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        Background = this.Visual?.GetGraphicalUiElementByName("Background") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        IconSprite = this.Visual?.GetGraphicalUiElementByName("IconSprite") as global::MonoGameGum.GueDeriving.SpriteRuntime;
+        TitleContainer = this.Visual?.GetGraphicalUiElementByName("TitleContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        Background = this.Visual?.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
+        IconSprite = this.Visual?.GetGraphicalUiElementByName("IconSprite") as global::Gum.GueDeriving.SpriteRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

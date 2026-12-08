@@ -7,7 +7,7 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 namespace GumFormsSample.Components;
 
 partial class SliderRuntime : ContainerRuntime

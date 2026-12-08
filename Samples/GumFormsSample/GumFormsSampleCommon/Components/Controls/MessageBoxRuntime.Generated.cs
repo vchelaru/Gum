@@ -1,8 +1,8 @@
 //Code for Controls/MessageBox (Controls/UserControl)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class MessageBoxRuntime : UserControlRuntime
 {
@@ -42,7 +41,7 @@ partial class MessageBoxRuntime : UserControlRuntime
     {
         base.AfterFullCreation();
         LabelInstance = this.GetGraphicalUiElementByName("LabelInstance") as GumFormsSample.Components.LabelRuntime;
-        ContainerInstance = this.GetGraphicalUiElementByName("ContainerInstance") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        ContainerInstance = this.GetGraphicalUiElementByName("ContainerInstance") as global::Gum.GueDeriving.ContainerRuntime;
         OkButton = this.GetGraphicalUiElementByName("OkButton") as GumFormsSample.Components.ButtonConfirmRuntime;
         CancelButton = this.GetGraphicalUiElementByName("CancelButton") as GumFormsSample.Components.ButtonDenyRuntime;
         CustomInitialize();

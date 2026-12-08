@@ -178,6 +178,9 @@ Gotchas in scenario setup:
 - A tree node object can be rebuilt after a drop or a redo, so a scenario calls `NodeFor` again
   instead of keeping an old reference.
 - A wait on async or thread-pool work is bounded by the real clock, never by pump or tick counts.
+- Gesture timing (a canvas cursor's double-click window) runs on a `ManualTimeProvider` the harness
+  advances one frame per drawn frame, never on the real clock: on a slow CI renderer the frames
+  between two clicks outlast the 0.25 s window, and the double click reads as two clicks.
 
 ### Canvas scenarios
 

@@ -1,35 +1,31 @@
 //Code for HyTaleComponents/HyTaleItemSlot (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
 using GameUiSamples.Components;
-using Gum.StateAnimation.Runtime;
-using Gum.Wireframe;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("HyTaleComponents/HyTaleItemSlot")]
 partial class HyTaleItemSlot : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/HyTaleItemSlot");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/HyTaleItemSlot - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            var element = ObjectFinder.Self.GetRequiredElementSave("HyTaleComponents/HyTaleItemSlot");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new HyTaleItemSlot(visual);
             return visual;
         });
@@ -70,17 +66,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _hasItemState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case HasItem.True: stateName = @"True"; break;
+                    case HasItem.False: stateName = @"False"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("HasItem"))
                 {
-                    var category = Visual.Categories["HasItem"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("HasItem", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "HasItem");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -95,17 +102,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _hasDamageState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case HasDamage.True: stateName = @"True"; break;
+                    case HasDamage.False: stateName = @"False"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("HasDamage"))
                 {
-                    var category = Visual.Categories["HasDamage"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("HasDamage", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "HasDamage");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -120,17 +138,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _hasMoreThanOneState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case HasMoreThanOne.True: stateName = @"True"; break;
+                    case HasMoreThanOne.False: stateName = @"False"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("HasMoreThanOne"))
                 {
-                    var category = Visual.Categories["HasMoreThanOne"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("HasMoreThanOne", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "HasMoreThanOne");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -145,17 +174,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _isHotBarItemState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case IsHotBarItem.True: stateName = @"True"; break;
+                    case IsHotBarItem.False: stateName = @"False"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("IsHotBarItem"))
                 {
-                    var category = Visual.Categories["IsHotBarItem"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("IsHotBarItem", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "IsHotBarItem");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -167,10 +207,15 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     public TextRuntime QuantityValueText { get; protected set; }
     public NineSliceRuntime HighlightNineSlice { get; protected set; }
 
+    private string _itemName;
     public string ItemName
     {
-        get;
-        set;
+        get => _itemName;
+        set
+        {
+            _itemName = value;
+            OnPropertyChanged();
+        }
     }
     public bool IsHighlighted
     {
@@ -220,12 +265,12 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        HyTaleItemSlotBackground = this.Visual?.GetGraphicalUiElementByName("HyTaleItemSlotBackground") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        HyTaleItemIconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemIcon>(this.Visual,"HyTaleItemIconInstance");
-        HotBarSlotNumberInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleSlotNumber>(this.Visual,"HotBarSlotNumberInstance");
-        HyTaleDurabilityBarInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleDurabilityBar>(this.Visual,"HyTaleDurabilityBarInstance");
-        QuantityValueText = this.Visual?.GetGraphicalUiElementByName("QuantityValueText") as global::MonoGameGum.GueDeriving.TextRuntime;
-        HighlightNineSlice = this.Visual?.GetGraphicalUiElementByName("HighlightNineSlice") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        HyTaleItemSlotBackground = this.Visual?.GetGraphicalUiElementByName("HyTaleItemSlotBackground") as global::Gum.GueDeriving.NineSliceRuntime;
+        HyTaleItemIconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemIcon>(this.Visual,"HyTaleItemIconInstance");
+        HotBarSlotNumberInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleSlotNumber>(this.Visual,"HotBarSlotNumberInstance");
+        HyTaleDurabilityBarInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleDurabilityBar>(this.Visual,"HyTaleDurabilityBarInstance");
+        QuantityValueText = this.Visual?.GetGraphicalUiElementByName("QuantityValueText") as global::Gum.GueDeriving.TextRuntime;
+        HighlightNineSlice = this.Visual?.GetGraphicalUiElementByName("HighlightNineSlice") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

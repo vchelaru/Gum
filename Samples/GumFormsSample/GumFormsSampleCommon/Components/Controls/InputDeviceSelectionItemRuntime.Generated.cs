@@ -1,8 +1,8 @@
 //Code for Controls/InputDeviceSelectionItem (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class InputDeviceSelectionItemRuntime : ContainerRuntime
 {
@@ -70,9 +69,9 @@ partial class InputDeviceSelectionItemRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        Background = this.GetGraphicalUiElementByName("Background") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
         IconInstance = this.GetGraphicalUiElementByName("IconInstance") as GumFormsSample.Components.IconRuntime;
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         RemoveDeviceButtonInstance = this.GetGraphicalUiElementByName("RemoveDeviceButtonInstance") as GumFormsSample.Components.ButtonCloseRuntime;
         CustomInitialize();
     }

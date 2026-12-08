@@ -1,8 +1,8 @@
 //Code for Controls/TreeViewToggle (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class TreeViewToggleRuntime : ContainerRuntime
 {
@@ -74,7 +73,7 @@ partial class TreeViewToggleRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
         IconInstance = this.GetGraphicalUiElementByName("IconInstance") as GumFormsSample.Components.IconRuntime;
         CustomInitialize();
     }

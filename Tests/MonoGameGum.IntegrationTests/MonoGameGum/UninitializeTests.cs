@@ -13,6 +13,9 @@ using Shouldly;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
+// The enclosing MonoGameGum namespace holds an obsolete GumService shim; bind to the real type.
+using GumService = global::Gum.GumService;
+
 [Collection(SharedGame.CollectionName)]
 public class UninitializeTests : BaseTestClass
 {

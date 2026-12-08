@@ -1,35 +1,31 @@
 //Code for HyTaleComponents/HyTaleInventory1 (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
 using GameUiSamples.Components;
-using Gum.StateAnimation.Runtime;
-using Gum.Wireframe;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("HyTaleComponents/HyTaleInventory1")]
 partial class HyTaleInventory1 : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/HyTaleInventory1");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/HyTaleInventory1 - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            var element = ObjectFinder.Self.GetRequiredElementSave("HyTaleComponents/HyTaleInventory1");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new HyTaleInventory1(visual);
             return visual;
         });
@@ -94,47 +90,47 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        HyTaleItemSlotInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance1");
-        HyTaleItemSlotInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance2");
-        HyTaleItemSlotInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance3");
-        HyTaleItemSlotInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance4");
-        HyTaleItemSlotInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance5");
-        HyTaleItemSlotInstance6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance6");
-        HyTaleItemSlotInstance7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance7");
-        HyTaleItemSlotInstance8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance8");
-        HyTaleItemSlotInstance9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance9");
-        HyTaleItemSlotInstance10 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance10");
-        HyTaleItemSlotInstance11 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance11");
-        HyTaleItemSlotInstance12 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance12");
-        HyTaleItemSlotInstance13 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance13");
-        HyTaleItemSlotInstance14 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance14");
-        HyTaleItemSlotInstance15 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance15");
-        HyTaleItemSlotInstance16 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance16");
-        HyTaleItemSlotInstance17 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance17");
-        HyTaleItemSlotInstance18 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance18");
-        HyTaleItemSlotInstance19 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance19");
-        HyTaleItemSlotInstance20 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance20");
-        HyTaleItemSlotInstance21 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance21");
-        HyTaleItemSlotInstance22 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance22");
-        HyTaleItemSlotInstance23 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance23");
-        HyTaleItemSlotInstance24 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance24");
-        HyTaleItemSlotInstance25 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance25");
-        HyTaleItemSlotInstance26 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance26");
-        HyTaleItemSlotInstance27 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance27");
-        HyTaleItemSlotInstance36 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance36");
-        HyTaleItemSlotInstance35 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance35");
-        HyTaleItemSlotInstance34 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance34");
-        HyTaleItemSlotInstance33 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance33");
-        HyTaleItemSlotInstance32 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance32");
-        HyTaleItemSlotInstance31 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance31");
-        HyTaleItemSlotInstance30 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance30");
-        HyTaleItemSlotInstance29 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance29");
-        HyTaleItemSlotInstance28 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance28");
-        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        ContainerInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<PanelStandard>(this.Visual,"ContainerInstance2");
-        HyTaleHotbarRowInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleHotbarRow>(this.Visual,"HyTaleHotbarRowInstance");
-        HyTaleInventoryHeaderRowInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleInventoryHeaderRow>(this.Visual,"HyTaleInventoryHeaderRowInstance");
-        ContainerInstance = this.Visual?.GetGraphicalUiElementByName("ContainerInstance") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        HyTaleItemSlotInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance1");
+        HyTaleItemSlotInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance2");
+        HyTaleItemSlotInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance3");
+        HyTaleItemSlotInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance4");
+        HyTaleItemSlotInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance5");
+        HyTaleItemSlotInstance6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance6");
+        HyTaleItemSlotInstance7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance7");
+        HyTaleItemSlotInstance8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance8");
+        HyTaleItemSlotInstance9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance9");
+        HyTaleItemSlotInstance10 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance10");
+        HyTaleItemSlotInstance11 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance11");
+        HyTaleItemSlotInstance12 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance12");
+        HyTaleItemSlotInstance13 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance13");
+        HyTaleItemSlotInstance14 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance14");
+        HyTaleItemSlotInstance15 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance15");
+        HyTaleItemSlotInstance16 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance16");
+        HyTaleItemSlotInstance17 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance17");
+        HyTaleItemSlotInstance18 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance18");
+        HyTaleItemSlotInstance19 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance19");
+        HyTaleItemSlotInstance20 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance20");
+        HyTaleItemSlotInstance21 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance21");
+        HyTaleItemSlotInstance22 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance22");
+        HyTaleItemSlotInstance23 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance23");
+        HyTaleItemSlotInstance24 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance24");
+        HyTaleItemSlotInstance25 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance25");
+        HyTaleItemSlotInstance26 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance26");
+        HyTaleItemSlotInstance27 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance27");
+        HyTaleItemSlotInstance36 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance36");
+        HyTaleItemSlotInstance35 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance35");
+        HyTaleItemSlotInstance34 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance34");
+        HyTaleItemSlotInstance33 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance33");
+        HyTaleItemSlotInstance32 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance32");
+        HyTaleItemSlotInstance31 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance31");
+        HyTaleItemSlotInstance30 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance30");
+        HyTaleItemSlotInstance29 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance29");
+        HyTaleItemSlotInstance28 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleItemSlot>(this.Visual,"HyTaleItemSlotInstance28");
+        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
+        ContainerInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<PanelStandard>(this.Visual,"ContainerInstance2");
+        HyTaleHotbarRowInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleHotbarRow>(this.Visual,"HyTaleHotbarRowInstance");
+        HyTaleInventoryHeaderRowInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleInventoryHeaderRow>(this.Visual,"HyTaleInventoryHeaderRowInstance");
+        ContainerInstance = this.Visual?.GetGraphicalUiElementByName("ContainerInstance") as global::Gum.GueDeriving.ContainerRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

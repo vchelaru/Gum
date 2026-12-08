@@ -1,24 +1,25 @@
 //Code for Controls/Keyboard (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
+[global::Gum.DataTypes.GumElement("Controls/Keyboard")]
 partial class KeyboardRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Keyboard", typeof(KeyboardRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/Keyboard", typeof(KeyboardRuntime));
     }
     public enum CursorMoveCategory
     {
@@ -35,17 +36,28 @@ partial class KeyboardRuntime : ContainerRuntime
             _cursorMoveCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case CursorMoveCategory.LeftRightMoveSupported: stateName = @"LeftRightMoveSupported"; break;
+                    case CursorMoveCategory.NoMovement: stateName = @"NoMovement"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("CursorMoveCategory"))
                 {
-                    var category = Categories["CursorMoveCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("CursorMoveCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "CursorMoveCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -116,8 +128,8 @@ partial class KeyboardRuntime : ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/Keyboard");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/Keyboard");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -125,8 +137,8 @@ partial class KeyboardRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        Row1Keys = this.GetGraphicalUiElementByName("Row1Keys") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        AllRows = this.GetGraphicalUiElementByName("AllRows") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        Row1Keys = this.GetGraphicalUiElementByName("Row1Keys") as global::Gum.GueDeriving.ContainerRuntime;
+        AllRows = this.GetGraphicalUiElementByName("AllRows") as global::Gum.GueDeriving.ContainerRuntime;
         Key1 = this.GetGraphicalUiElementByName("Key1") as KeyboardKeyRuntime;
         KeyQ = this.GetGraphicalUiElementByName("KeyQ") as KeyboardKeyRuntime;
         KeyA = this.GetGraphicalUiElementByName("KeyA") as KeyboardKeyRuntime;
@@ -173,15 +185,15 @@ partial class KeyboardRuntime : ContainerRuntime
         Key8 = this.GetGraphicalUiElementByName("Key8") as KeyboardKeyRuntime;
         Key9 = this.GetGraphicalUiElementByName("Key9") as KeyboardKeyRuntime;
         Key0 = this.GetGraphicalUiElementByName("Key0") as KeyboardKeyRuntime;
-        Row2Keys = this.GetGraphicalUiElementByName("Row2Keys") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        Row3Keys = this.GetGraphicalUiElementByName("Row3Keys") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        Row4Keys = this.GetGraphicalUiElementByName("Row4Keys") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        Row5Keys = this.GetGraphicalUiElementByName("Row5Keys") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        Row2Keys = this.GetGraphicalUiElementByName("Row2Keys") as global::Gum.GueDeriving.ContainerRuntime;
+        Row3Keys = this.GetGraphicalUiElementByName("Row3Keys") as global::Gum.GueDeriving.ContainerRuntime;
+        Row4Keys = this.GetGraphicalUiElementByName("Row4Keys") as global::Gum.GueDeriving.ContainerRuntime;
+        Row5Keys = this.GetGraphicalUiElementByName("Row5Keys") as global::Gum.GueDeriving.ContainerRuntime;
         KeyBackspace = this.GetGraphicalUiElementByName("KeyBackspace") as KeyboardKeyRuntime;
         KeyReturn = this.GetGraphicalUiElementByName("KeyReturn") as KeyboardKeyRuntime;
         KeyLeft = this.GetGraphicalUiElementByName("KeyLeft") as KeyboardKeyRuntime;
         KeyRight = this.GetGraphicalUiElementByName("KeyRight") as KeyboardKeyRuntime;
-        HighlightRectangle = this.GetGraphicalUiElementByName("HighlightRectangle") as global::MonoGameGum.GueDeriving.RectangleRuntime;
+        HighlightRectangle = this.GetGraphicalUiElementByName("HighlightRectangle") as global::Gum.GueDeriving.RectangleRuntime;
         IconInstance = this.GetGraphicalUiElementByName("IconInstance") as IconRuntime;
         IconInstance1 = this.GetGraphicalUiElementByName("IconInstance1") as IconRuntime;
         IconInstance2 = this.GetGraphicalUiElementByName("IconInstance2") as IconRuntime;

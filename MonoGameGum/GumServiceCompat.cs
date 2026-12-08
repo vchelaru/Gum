@@ -9,10 +9,10 @@ using System;
 // Back-compat shims for the GumService namespace migration (issue #3119).
 // The real types live in the Gum namespace (GumService.cs); these subclasses and
 // forwarding extensions keep legacy `using MonoGameGum;` / `using RaylibGum;` code
-// compiling. The GumService shim is intentionally permanent: Gum.GumService.Default
-// is declared as (and constructs) this derived type so code typed against the legacy
-// name keeps working — see the Default property in GumService.cs. The extension
-// forwarders below are not permanent and carry dated retention comments.
+// compiling. The GumService shim is intentionally permanent so `new GumService()` and
+// declarations under the legacy namespaces keep compiling. GumService.Default is typed as
+// Gum.GumService (issue #6090), so it can hold any service. The extension forwarders below
+// are not permanent and carry dated retention comments.
 //
 // NOTE for FRB1 maintainers: this file is intentionally NOT in GumCoreShared.projitems.
 // It shims Gum.GumService, which is also not FRB-shared.
@@ -30,14 +30,13 @@ namespace RaylibGum;
 #endif
 
 /// <summary>
-/// Back-compat alias for <see cref="Gum.GumService"/>. The live singleton returned by
-/// <c>Default</c> is an instance of this class so legacy declarations keep compiling.
-/// New code should use <see cref="Gum.GumService"/>.
+/// Back-compat alias for <see cref="Gum.GumService"/>. New code should use <see cref="Gum.GumService"/>.
+/// <c>GumService.Default</c> returns <see cref="Gum.GumService"/>, so a variable assigned from it must be
+/// declared as <see cref="Gum.GumService"/>.
 /// </summary>
-// Permanent: this shim is never removed or turned into an error. Gum.GumService.Default returns this
-// type, so removing it would break every `MonoGameGum.GumService x = GumService.Default;` declaration
-// until Default is retyped (done together with deleting the other shims, not before).
-[Obsolete("Use Gum.GumService instead. This legacy namespace alias is permanent: Gum.GumService.Default returns it, so it is never removed.")]
+// Permanent: this shim is never removed or turned into an error, so legacy `new GumService()` code and
+// subclasses keep compiling.
+[Obsolete("Use Gum.GumService instead. GumService.Default returns Gum.GumService. This legacy namespace alias is permanent and never removed.")]
 public class GumService : global::Gum.GumService
 {
 }

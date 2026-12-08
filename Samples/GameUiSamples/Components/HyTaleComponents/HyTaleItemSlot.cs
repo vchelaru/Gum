@@ -7,7 +7,7 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 using System;
 using GameUiSamples.Data;
 namespace GameUiSamples.Components

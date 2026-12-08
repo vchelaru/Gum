@@ -1,7 +1,7 @@
 using Gum;
 using KernSmith.Gum;
 using Raylib_cs;
-using RaylibGum.Renderables;
+using Gum.Renderables;
 using static Raylib_cs.Raylib;
 
 namespace FontPlayground.Raylib;

@@ -210,17 +210,36 @@ public class GumServiceLifecycleTests : BaseTestClass
     }
 
     [Fact]
-    public void NewGumService_DoesNotReplaceGumServiceDefault()
+    public void NewGumService_DoesNotReplaceInitializedGumServiceDefault()
     {
         using ServiceTestGame game = new();
         game.Start();
         GumService defaultService = GumService.Default;
+        game.Track(defaultService);
+        defaultService.Initialize(game, DefaultVisualsVersion.V3);
         GumService second = new();
         game.Track(second);
 
         second.Initialize(game, DefaultVisualsVersion.V3);
 
         GumService.Default.ShouldBeSameAs(defaultService);
+        IGumService.Default.ShouldBeSameAs(defaultService);
+        SystemManagers.Default.ShouldBeSameAs(defaultService.SystemManagers);
+    }
+
+    [Fact]
+    public void NewGumService_BecomesGumServiceDefault_WhenTheLazyDefaultWasNeverInitialized()
+    {
+        using ServiceTestGame game = new();
+        game.Start();
+        _ = GumService.Default;
+        GumService second = new();
+        game.Track(second);
+
+        second.Initialize(game, DefaultVisualsVersion.V3);
+
+        // GumService.Default is a typed view of IGumService.Default, the current service.
+        GumService.Default.ShouldBeSameAs(second);
         IGumService.Default.ShouldBeSameAs(second);
         SystemManagers.Default.ShouldBeSameAs(second.SystemManagers);
     }

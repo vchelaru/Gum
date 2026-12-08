@@ -15,7 +15,7 @@ using Microsoft.Xna.Framework.Input.Touch;
 using Microsoft.Xna.Framework.Media;
 using Gum.GueDeriving;
 using Gum.Input;
-using MonoGameGum.Renderables;
+using Gum.Renderables;
 using KniGumFromFile.ComponentRuntimes;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;

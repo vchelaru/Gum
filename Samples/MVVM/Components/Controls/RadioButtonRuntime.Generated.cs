@@ -1,26 +1,27 @@
 //Code for Controls/RadioButton (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
+[global::Gum.DataTypes.GumElement("Controls/RadioButton")]
 partial class RadioButtonRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/RadioButton", typeof(RadioButtonRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/RadioButton", typeof(RadioButtonRuntime));
     }
     public global::Gum.Forms.Controls.RadioButton FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.RadioButton;
+    private bool _tryCreateFormsObject = true;
     public enum RadioButtonCategory
     {
         EnabledOn,
@@ -48,17 +49,40 @@ partial class RadioButtonRuntime : ContainerRuntime
             _radioButtonCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case RadioButtonCategory.EnabledOn: stateName = @"EnabledOn"; break;
+                    case RadioButtonCategory.EnabledOff: stateName = @"EnabledOff"; break;
+                    case RadioButtonCategory.DisabledOn: stateName = @"DisabledOn"; break;
+                    case RadioButtonCategory.DisabledOff: stateName = @"DisabledOff"; break;
+                    case RadioButtonCategory.HighlightedOn: stateName = @"HighlightedOn"; break;
+                    case RadioButtonCategory.HighlightedOff: stateName = @"HighlightedOff"; break;
+                    case RadioButtonCategory.PushedOn: stateName = @"PushedOn"; break;
+                    case RadioButtonCategory.PushedOff: stateName = @"PushedOff"; break;
+                    case RadioButtonCategory.FocusedOn: stateName = @"FocusedOn"; break;
+                    case RadioButtonCategory.FocusedOff: stateName = @"FocusedOff"; break;
+                    case RadioButtonCategory.HighlightedFocusedOn: stateName = @"HighlightedFocusedOn"; break;
+                    case RadioButtonCategory.HighlightedFocusedOff: stateName = @"HighlightedFocusedOff"; break;
+                    case RadioButtonCategory.DisabledFocusedOn: stateName = @"DisabledFocusedOn"; break;
+                    case RadioButtonCategory.DisabledFocusedOff: stateName = @"DisabledFocusedOff"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("RadioButtonCategory"))
                 {
-                    var category = Categories["RadioButtonCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("RadioButtonCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "RadioButtonCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -76,10 +100,11 @@ partial class RadioButtonRuntime : ContainerRuntime
 
     public RadioButtonRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
     {
+        _tryCreateFormsObject = tryCreateFormsObject;
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/RadioButton");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/RadioButton");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -87,14 +112,14 @@ partial class RadioButtonRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        if (FormsControl == null)
+        if (FormsControl == null && _tryCreateFormsObject)
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.RadioButton(this);
         }
-        RadioBackground = this.GetGraphicalUiElementByName("RadioBackground") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        RadioBackground = this.GetGraphicalUiElementByName("RadioBackground") as global::Gum.GueDeriving.NineSliceRuntime;
         Radio = this.GetGraphicalUiElementByName("Radio") as IconRuntime;
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
+        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

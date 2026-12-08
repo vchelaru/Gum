@@ -26,31 +26,25 @@ public partial class GumService
 {
     #region Default
 
-#pragma warning disable CS0618 // Type or member is obsolete — Default intentionally returns the
-    // legacy-named subclass shim so existing code typed against it keeps compiling (soft migration,
-    // issue #3119). Because static members are inherited, Gum.GumService.Default and the legacy
-    // namespace's GumService.Default are the same single declaration and the same singleton.
     /// <summary>
-    /// Gets the default instance of the GumService class.
+    /// Gets or sets the current GumService, the typed view of <see cref="IGumService.Default"/>.
     /// </summary>
-    /// <remarks>This property provides a lazily initialized, shared GumService instance for general use. Use
-    /// this instance when a custom configuration is not required. The declared and runtime type is the
-    /// <see cref="RaylibGum.GumService"/> back-compat subclass so legacy declarations keep compiling.</remarks>
-    public static RaylibGum.GumService Default
+    /// <remarks>Lazily creates a GumService when no current service exists. Assigning any GumService also
+    /// assigns <see cref="IGumService.Default"/>.</remarks>
+    public static GumService Default
     {
-        get => (RaylibGum.GumService)(_default ??= (IGumService.Default as RaylibGum.GumService) ?? new RaylibGum.GumService());
+        get => _default ??= (IGumService.Default as GumService) ?? new GumService();
         set => IGumService.Default = value;
     }
 
-    // Follows IGumService.Default when it is assigned a back-compat instance (see the XNA-like partial).
+    // Follows IGumService.Default whenever it is assigned a GumService (see the XNA-like partial).
     private static void OnDefaultChanged(IGumService? service)
     {
-        if (service is RaylibGum.GumService typed)
+        if (service is GumService gumService)
         {
-            _default = typed;
+            _default = gumService;
         }
     }
-#pragma warning restore CS0618
 
     #endregion
 

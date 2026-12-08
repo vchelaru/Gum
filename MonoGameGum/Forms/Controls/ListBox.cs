@@ -885,10 +885,6 @@ public class ListBox : ItemsControl, IInputReceiver
 
     #region Item Creation
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026",
-        Justification = "Automatic per-item BindingContext assignment when populating from a bound " +
-            "collection. Any by-name VM member resolution happens in the item template's own bindings, " +
-            "which already carry this warning at the SetBinding call that created them.")]
     protected override FrameworkElement CreateNewItemFrameworkElement(object o)
     {
         ListBoxItem? item = null;
@@ -903,20 +899,9 @@ public class ListBox : ItemsControl, IInputReceiver
         {
             var visual = CreateNewVisual(o);
 
-            if (visual is InteractiveGue interactiveGue && interactiveGue.FormsControlAsObject != null)
-            {
-                item = interactiveGue.FormsControlAsObject as ListBoxItem;
-            }
+            item = visual.FormsControlAsObject as ListBoxItem ?? CreateNewListBoxItem(visual);
 
-            if(item == null)
-            {
-                item = CreateNewListBoxItem(visual);
-            }
-
-            CallUpdateToObject(o, item);
-
-            item.BindingContext = o;
-            item.DataObject = o;
+            ShowDataInRow(item, o);
         }
 
         return item;
@@ -924,15 +909,27 @@ public class ListBox : ItemsControl, IInputReceiver
 
     protected override void HandleCreatedItemVisual(GraphicalUiElement newVisual, object item)
     {
-        var listBoxItem = (newVisual as InteractiveGue)?.FormsControlAsObject as ListBoxItem;
-
-        if(listBoxItem != null)
+        if (newVisual is InteractiveGue interactiveGue)
         {
-            // Selection resolves rows by DataObject, so a templated row needs it just like a row
-            // made by CreateNewItemFrameworkElement (issue #6138).
-            listBoxItem.DataObject = item;
-            CallUpdateToObject(item, listBoxItem);
+            // A template visual made without a Forms control (a code-only or generated visual
+            // created with tryCreateFormsObject: false) is wrapped so its row can be selected (issue #9032).
+            ListBoxItem listBoxItem = interactiveGue.FormsControlAsObject as ListBoxItem
+                ?? WrapVisualInItemFormsType(interactiveGue);
+
+            ShowDataInRow(listBoxItem, item);
         }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "Automatic per-item BindingContext assignment when populating from a bound " +
+            "collection. Any by-name VM member resolution happens in the item template's own bindings, " +
+            "which already carry this warning at the SetBinding call that created them.")]
+    private void ShowDataInRow(ListBoxItem row, object data)
+    {
+        CallUpdateToObject(data, row);
+        row.BindingContext = data;
+        // Selection resolves rows by DataObject, so every row-creation path sets it (issue #6138).
+        row.DataObject = data;
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2075",
@@ -968,42 +965,41 @@ public class ListBox : ItemsControl, IInputReceiver
         }
         else
         {
-#if FULL_DIAGNOSTICS
-            if (ItemFormsType == null)
-            {
-                throw new Exception($"This {GetType().Name} named {this.Name} does not have a ItemFormsType specified. " +
-                    "This property must be set before adding any items");
-            }
-#endif
-
-            ListBoxItem item;
-            if (visual.FormsControlAsObject is ListBoxItem asListBoxItem && !isItemTypeSetExplicitly)
-            {
-                item = asListBoxItem;
-            }
-            else
-            {
-                var listBoxFormsConstructor = ItemFormsType.GetConstructor(new Type[] { typeof(InteractiveGue) });
-
-                if (listBoxFormsConstructor == null)
-                {
-#if FRB
-                    const string TypeName = "GraphicalUiElement";
-#else
-                    const string TypeName = "InteractiveGue";
-#endif
-                    string message =
-                        $"Could not find a constructor for {ItemFormsType} which takes a single {TypeName} argument. " +
-                        $"If you defined {ItemFormsType} without specifying a constructor, you need to add a constructor which takes a GraphicalUiElement and calls the base constructor.";
-                    throw new Exception(message);
-                }
-                item = listBoxFormsConstructor.Invoke(new object[] { visual }) as ListBoxItem
-                    ?? throw new InvalidOperationException($"{ItemFormsType} must inherit from ListBoxItem.");
-
-            }
-
-            return item;
+            return WrapVisualInItemFormsType(visual);
         }
+    }
+
+    private ListBoxItem WrapVisualInItemFormsType(InteractiveGue visual)
+    {
+#if FULL_DIAGNOSTICS
+        if (ItemFormsType == null)
+        {
+            throw new Exception($"This {GetType().Name} named {this.Name} does not have a ItemFormsType specified. " +
+                "This property must be set before adding any items");
+        }
+#endif
+
+        if (visual.FormsControlAsObject is ListBoxItem asListBoxItem && !isItemTypeSetExplicitly)
+        {
+            return asListBoxItem;
+        }
+
+        var listBoxFormsConstructor = ItemFormsType.GetConstructor(new Type[] { typeof(InteractiveGue) });
+
+        if (listBoxFormsConstructor == null)
+        {
+#if FRB
+            const string TypeName = "GraphicalUiElement";
+#else
+            const string TypeName = "InteractiveGue";
+#endif
+            string message =
+                $"Could not find a constructor for {ItemFormsType} which takes a single {TypeName} argument. " +
+                $"If you defined {ItemFormsType} without specifying a constructor, you need to add a constructor which takes a GraphicalUiElement and calls the base constructor.";
+            throw new Exception(message);
+        }
+        return listBoxFormsConstructor.Invoke(new object[] { visual }) as ListBoxItem
+            ?? throw new InvalidOperationException($"{ItemFormsType} must inherit from ListBoxItem.");
     }
 
     #endregion

@@ -1,33 +1,30 @@
 //Code for StardewComponents/Hotbar (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("StardewComponents/Hotbar")]
 partial class Hotbar : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("StardewComponents/Hotbar");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named StardewComponents/Hotbar - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            var element = ObjectFinder.Self.GetRequiredElementSave("StardewComponents/Hotbar");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new Hotbar(visual);
             return visual;
         });
@@ -62,17 +59,17 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        ItemSlotInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance1");
-        ItemSlotInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance2");
-        ItemSlotInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance3");
-        ItemSlotInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance4");
-        ItemSlotInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance5");
-        ItemSlotInstance6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance6");
-        ItemSlotInstance7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance7");
-        ItemSlotInstance8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance8");
-        ItemSlotInstance9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemSlot>(this.Visual,"ItemSlotInstance9");
-        ItemSlotContainer = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<StackPanel>(this.Visual,"ItemSlotContainer");
+        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
+        ItemSlotInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance1");
+        ItemSlotInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance2");
+        ItemSlotInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance3");
+        ItemSlotInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance4");
+        ItemSlotInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance5");
+        ItemSlotInstance6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance6");
+        ItemSlotInstance7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance7");
+        ItemSlotInstance8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance8");
+        ItemSlotInstance9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemSlot>(this.Visual,"ItemSlotInstance9");
+        ItemSlotContainer = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<StackPanel>(this.Visual,"ItemSlotContainer");
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

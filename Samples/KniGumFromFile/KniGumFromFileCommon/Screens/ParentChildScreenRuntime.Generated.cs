@@ -9,7 +9,7 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 public partial class ParentChildScreenRuntime:Gum.Wireframe.BindableGue
 {
     [System.Runtime.CompilerServices.ModuleInitializer]

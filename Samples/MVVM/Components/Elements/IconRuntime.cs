@@ -7,7 +7,7 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 partial class IconRuntime : ContainerRuntime
 {
     partial void CustomInitialize()

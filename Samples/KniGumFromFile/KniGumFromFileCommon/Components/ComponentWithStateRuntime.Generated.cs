@@ -9,7 +9,7 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 public partial class ComponentWithStateRuntime:ContainerRuntime
 {
     [System.Runtime.CompilerServices.ModuleInitializer]

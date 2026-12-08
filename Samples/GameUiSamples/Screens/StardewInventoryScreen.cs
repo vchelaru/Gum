@@ -7,14 +7,14 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 using RenderingLibrary;
 using System;
 using GameUiSamples.Services;
 using Microsoft.Xna.Framework;
 using Gum;
 using GameUiSamples.Components;
-using MonoGameGum.ExtensionMethods;
+using Gum.ExtensionMethods;
 namespace GameUiSamples.Screens;
 
 partial class StardewInventoryScreen : IUpdateScreen

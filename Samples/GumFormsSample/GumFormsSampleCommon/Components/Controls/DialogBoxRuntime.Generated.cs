@@ -1,8 +1,8 @@
 //Code for Controls/DialogBox (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class DialogBoxRuntime : ContainerRuntime
 {
@@ -39,8 +38,8 @@ partial class DialogBoxRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         ContinueIndicatorInstance = this.GetGraphicalUiElementByName("ContinueIndicatorInstance") as GumFormsSample.Components.IconRuntime;
         CustomInitialize();
     }

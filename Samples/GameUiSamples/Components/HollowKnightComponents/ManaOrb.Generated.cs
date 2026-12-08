@@ -1,32 +1,29 @@
 //Code for HollowKnightComponents/ManaOrb (Container)
-using GumRuntime;
-using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("HollowKnightComponents/ManaOrb")]
 partial class ManaOrb : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HollowKnightComponents/ManaOrb");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HollowKnightComponents/ManaOrb - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
+            var element = ObjectFinder.Self.GetRequiredElementSave("HollowKnightComponents/ManaOrb");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new ManaOrb(visual);
             return visual;
         });
@@ -52,17 +49,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _fullEmptyCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case FullEmptyCategory.Full: stateName = @"Full"; break;
+                    case FullEmptyCategory.Empty: stateName = @"Empty"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("FullEmptyCategory"))
                 {
-                    var category = Visual.Categories["FullEmptyCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("FullEmptyCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "FullEmptyCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -85,11 +93,11 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        OrbBackground = this.Visual?.GetGraphicalUiElementByName("OrbBackground") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        RenderTargetContainer = this.Visual?.GetGraphicalUiElementByName("RenderTargetContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        WaveTop = this.Visual?.GetGraphicalUiElementByName("WaveTop") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        WaveMaskSprite = this.Visual?.GetGraphicalUiElementByName("WaveMaskSprite") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::MonoGameGum.GueDeriving.ColoredRectangleRuntime;
+        OrbBackground = this.Visual?.GetGraphicalUiElementByName("OrbBackground") as global::Gum.GueDeriving.SpriteRuntime;
+        RenderTargetContainer = this.Visual?.GetGraphicalUiElementByName("RenderTargetContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        WaveTop = this.Visual?.GetGraphicalUiElementByName("WaveTop") as global::Gum.GueDeriving.SpriteRuntime;
+        WaveMaskSprite = this.Visual?.GetGraphicalUiElementByName("WaveMaskSprite") as global::Gum.GueDeriving.SpriteRuntime;
+        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::Gum.GueDeriving.ColoredRectangleRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
