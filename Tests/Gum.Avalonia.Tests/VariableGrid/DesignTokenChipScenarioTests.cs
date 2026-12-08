@@ -172,6 +172,26 @@ public class DesignTokenChipScenarioTests
         }
     }
 
+    // Save Text Style as Token (#9019) is on the Font row's right-click menu only, with the new project default font
+    // file in Font.
+    [AvaloniaFact]
+    public void RightClickMenu_OffersSaveTextStyleAsToken_OnTheFontRowOnly()
+    {
+        const string saveTextStyle = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveTextStyleAsTokenHeader;
+        const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
+        (VariableGridHarness grid, ComponentSave button, _) = Create();
+        using (grid)
+        {
+            (button.DefaultState!.GetValueRecursive("Label.Font") as string).ShouldNotBeNull().ShouldEndWith(".ttf");
+            grid.Member("Font").ContextMenuEvents.Keys.ShouldContain(saveTextStyle);
+            grid.Member("Font").ContextMenuEvents.Keys.ShouldContain(saveAsToken);
+            foreach (string row in new[] { "FontSize", "IsBold", "X", "Color" })
+            {
+                grid.Member(row).ContextMenuEvents.Keys.ShouldNotContain(saveTextStyle, row);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared()
     {

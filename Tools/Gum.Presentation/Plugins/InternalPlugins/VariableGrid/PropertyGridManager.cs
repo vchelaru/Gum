@@ -1067,9 +1067,18 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private IEnumerable<VariableContextMenuAction> SaveAsTokenActions(StateReferencingInstanceMember member)
     {
         IDesignTokenPicker picker = _designTokenPicker.Value;
-        if (picker.GetRow(member) is DesignTokenRow row && picker.CanSaveAsToken(row))
+        if (picker.GetRow(member) is not DesignTokenRow row)
+        {
+            yield break;
+        }
+        if (picker.CanSaveAsToken(row))
         {
             yield return new VariableContextMenuAction(DesignTokenPicker.SaveAsTokenHeader, () => picker.SaveAsToken(row));
+        }
+        // The Font row, where typography tokens are picked, also saves the whole text style (#9019).
+        if (picker.CanSaveTextStyleAsToken(row))
+        {
+            yield return new VariableContextMenuAction(DesignTokenPicker.SaveTextStyleAsTokenHeader, () => picker.SaveTextStyleAsToken(row));
         }
     }
 

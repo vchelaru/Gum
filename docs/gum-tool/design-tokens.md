@@ -113,6 +113,17 @@ The token's type follows the row: `color` in the `colors` group, `number` in `nu
 
 Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Design.tokens.json` beside the `.gumx`, listed under the alias `Design`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
 
+### Saving a Text Style
+
+To save a Text's `Font`, `FontSize`, `IsBold`, `LetterSpacing` and `LineHeightMultiplier` as one `typography` token:
+
+1. Right-click the **Font** row and pick **Save Text Style as Token...**. The Font row's chip menu has the same item.
+2. Type the token's name, such as `body`, and click OK. Gum saves it as `typography.body`.
+
+    <figure><img src="../.gitbook/assets/save-text-style-as-token-menu.png" alt=""><figcaption><p>Save Text Style as Token on the Font row's right-click menu</p></figcaption></figure>
+
+Gum writes `FontSize` and `LetterSpacing` in pixels, `IsBold` as font weight 700 (or 400 when not bold), and `LineHeightMultiplier` as the line height. The element gets a `Typography = {Design:typography.body}` row, which sets all five variables. A font file in `Font` is saved as the token's font family. The item does not show when **Use Custom Font** is checked, when the Text already has a `Typography =` token row, or when its Font row is bound to a token.
+
 ## Token Types
 
 Each token type sets these variables:
