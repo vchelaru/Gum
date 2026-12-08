@@ -206,6 +206,15 @@ public class DesignTokenOverlapScenarioTests
         BoundValue(grid, "FontSize").ShouldBe("· 20");
         BoundValue(grid, "IsBold").ShouldBeNull();
         BoundBox(grid, "IsBold").GetVisualDescendants().OfType<CheckBox>().Single().IsChecked.ShouldBe(true);
+        // The bound check box row keeps its label, lined up with the unbound check box rows' labels.
+        TextBlock boldLabel = grid.Row("IsBold").GetVisualAncestors().OfType<Grid>().First().Children.OfType<TextBlock>()
+            .Single(text => text.Classes.Contains(DesignTokenChip.CheckLabelClass));
+        boldLabel.IsVisible.ShouldBeTrue();
+        boldLabel.Text.ShouldBe(grid.Member("IsBold").DisplayName);
+        TextBlock italicLabel = grid.Row("IsItalic").GetVisualDescendants().OfType<CheckBox>().Single()
+            .GetVisualDescendants().OfType<TextBlock>().First(text => !string.IsNullOrEmpty(text.Text));
+        boldLabel.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X
+            .ShouldBe(italicLabel.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X, 0.5);
     }
 
     #endregion

@@ -38,6 +38,9 @@ internal static class DesignTokenChip
     /// <summary>The style class that marks the resolved value shown after the token's name in the bound box.</summary>
     public const string BoundValueClass = "design-token-bound-value";
 
+    /// <summary>The style class that marks the copy of a bound check box row's label, drawn over the cover.</summary>
+    public const string CheckLabelClass = "design-token-check-label";
+
     /// <summary>The style class that marks the bound box's detach button.</summary>
     public const string DetachClass = "design-token-detach";
 
@@ -55,7 +58,7 @@ internal static class DesignTokenChip
         columns.Children.Add(host);
         // A check box carries the row's label as its content, so on a bound bool row the cover hides the label with the
         // box; this copy of it is drawn over the cover, where the label was.
-        TextBlock checkLabel = new TextBlock { IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        TextBlock checkLabel = new TextBlock { Classes = { CheckLabelClass }, IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         Grid.SetColumn(checkLabel, markerColumn + 1);
         columns.Children.Add(checkLabel);
         // Hit-testable everywhere, so hovering a gap between editors still counts as the row.
@@ -178,7 +181,14 @@ internal static class DesignTokenChip
             {
                 checkLabel.Text = checkText.Text;
                 checkLabel.FontSize = checkText.FontSize;
-                Thickness labelMargin = new Thickness(checkTextStart.Value.X, checkTextStart.Value.Y, 0, 0);
+                checkLabel.FontFamily = checkText.FontFamily;
+                checkLabel.FontWeight = checkText.FontWeight;
+                checkLabel.Padding = checkText.Padding;
+                // Placed from the grid's own coordinates: the editor may sit inset in its cell, and the copy is laid out
+                // from the cell's corner.
+                Point labelAt = checkText.TranslatePoint(new Point(0, 0), columns) ?? default;
+                double cellLeft = columns.ColumnDefinitions.Take(markerColumn + 1).Sum(column => column.ActualWidth);
+                Thickness labelMargin = new Thickness(labelAt.X - cellLeft, labelAt.Y, 0, 0);
                 if (checkLabel.Margin != labelMargin)
                 {
                     checkLabel.Margin = labelMargin;
