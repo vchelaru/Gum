@@ -514,6 +514,23 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     /// <inheritdoc/>
     public bool IsHeightDependentOnLines { get; set; }
 
+    float? _wrapWidthOverride;
+    /// <inheritdoc/>
+    public float? WrapWidthOverride
+    {
+        get => _wrapWidthOverride;
+        set
+        {
+            if (_wrapWidthOverride != value)
+            {
+                _wrapWidthOverride = value;
+                UpdateWrappedText();
+                UpdateLinePrimitive();
+                MeasurePreRenderDimensions();
+            }
+        }
+    }
+
     string? mRawText;
     public string? RawText
     {

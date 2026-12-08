@@ -323,6 +323,13 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <inheritdoc/>
     public bool IsHeightDependentOnLines { get; set; }
 
+    /// <inheritdoc/>
+    /// <remarks>The cached block is keyed on <see cref="LineWrapWidth"/>, so a change lays the lines out again.</remarks>
+    public float? WrapWidthOverride { get; set; }
+
+    // The width the TextBlock wraps at, or null for no wrapping.
+    private float? LineWrapWidth => ((IWrappedText)this).GetLineWrapWidth();
+
     /// <summary>
     /// The maximum number of characters to display visually. Characters beyond this count
     /// are hidden but remain in <see cref="RawText"/>. Intended for typewriter-style reveal
@@ -1144,6 +1151,25 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         _ => 0,
     };
 
+    /// <summary>
+    /// How far RichTextKit's alignment puts the letters right of where MonoGame puts them, letter spacing included
+    /// (see <see cref="GetLetterSpacingAlignmentOffset"/>). A block laid out at a <see cref="WrapWidthOverride"/>
+    /// aligns its lines in that width (or in its own width when unbounded) rather than in the box, so it is moved
+    /// to align them in the box, as MonoGame and raylib do and as a line wider than an Absolute box already is (#8993).
+    /// </summary>
+    private float GetAlignmentOffset(TextBlock textBlock)
+    {
+        float offset = GetLetterSpacingAlignmentOffset();
+        if (WrapWidthOverride != null && HorizontalAlignment != HorizontalAlignment.Left)
+        {
+            float alignedWidth = LineWrapWidth
+                ?? WithoutTrailingLetterSpacing(textBlock.MeasuredWidth, textBlock.Length > 0, ScaledLetterSpacing);
+            float fraction = HorizontalAlignment == HorizontalAlignment.Center ? 0.5f : 1;
+            offset += (alignedWidth - EffectiveWidth) * fraction;
+        }
+        return offset;
+    }
+
     // do nothing, this doesn't render to a local render target
     public void SetNeedsRefreshToTrue() { }
 
@@ -1255,7 +1281,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             SKMatrix result = default;
             if (isSimple)
             {
-                absoluteX = this.GetAbsoluteX() - GetLetterSpacingAlignmentOffset();
+                absoluteX = this.GetAbsoluteX() - GetAlignmentOffset(textBlock);
                 absoluteY = this.GetAbsoluteY() + GetVerticalAlignmentOffset(textBlock);
                 if (EffectiveTextRenderingPositionMode == TextRenderingPositionMode.SnapToPixel)
                 {
@@ -1270,7 +1296,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 SKMatrix rotationMatrix = SKMatrix.CreateRotationDegrees(-absoluteRotation);
                 // The text turns about its top-left, so the vertical alignment offset turns with it, as on
                 // MonoGame and Raylib. Horizontal alignment is already inside the block's own layout.
-                SKPoint verticalOffset = rotationMatrix.MapVector(-GetLetterSpacingAlignmentOffset(), GetVerticalAlignmentOffset(textBlock));
+                SKPoint verticalOffset = rotationMatrix.MapVector(-GetAlignmentOffset(textBlock), GetVerticalAlignmentOffset(textBlock));
                 absoluteX = this.GetAbsoluteX() + verticalOffset.X;
                 absoluteY = this.GetAbsoluteY() + verticalOffset.Y;
                 (absoluteX, absoluteY) = GetSnappedOrigin(absoluteX, absoluteY, canvasMatrix);
@@ -1547,7 +1573,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
     public TextBlock GetCachedTextBlock(float? forcedWidth = null)
     {
-        var effectiveWidth = forcedWidth ?? this.Width;
+        var effectiveWidth = forcedWidth ?? LineWrapWidth;
         // Height only feeds layout when TruncateLine is active, so keying the cache on the
         // effective max height (null under SpillOver) avoids rebuilding every layout frame just
         // because Height changed while overflow is unbounded (issue #3677).
@@ -1790,7 +1816,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         {
             // RichTextKit adds the spacing after a line's last letter too, and wraps a line that does not fit with
             // it, so the limit grows by one spacing to wrap on the letters' own width, as MonoGame does (#8587).
-            float? maxWidth = forcedWidth ?? this.Width;
+            float? maxWidth = forcedWidth ?? LineWrapWidth;
             textBlock.MaxWidth = maxWidth + ScaledLetterSpacing;
             int codePointIndex = 0;
             foreach (var run in runs)
@@ -2051,7 +2077,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         if (_revealBlock != null
             && ReferenceEquals(_revealBlockSource, fullBlock)
             && _revealBlockLetters == MaxLettersToShow.Value
-            && _revealBlockWidth == this.Width)
+            && _revealBlockWidth == LineWrapWidth)
         {
             return _revealBlock;
         }
@@ -2067,11 +2093,11 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         }
         TextMarkupBuffers buffers = MarkupBuffers;
         FillVisibleStyledRuns(fullBlock, buffers.VisibleRuns, buffers.VisibleSourceRuns, buffers.VisibleFittedRuns);
-        _revealBlock = BuildTextBlockFromRuns(buffers.VisibleRuns, this.Width, _revealBlock);
+        _revealBlock = BuildTextBlockFromRuns(buffers.VisibleRuns, LineWrapWidth, _revealBlock);
         buffers.ReleaseVisibleRuns();
         _revealBlockSource = fullBlock;
         _revealBlockLetters = MaxLettersToShow.Value;
-        _revealBlockWidth = this.Width;
+        _revealBlockWidth = LineWrapWidth;
         return _revealBlock;
     }
 
