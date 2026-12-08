@@ -1,34 +1,31 @@
 //Code for HyTaleComponents/Pieces/HyTaleInventoryHeaderRow (Container)
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
-using Gum.StateAnimation.Runtime;
-using Gum.Wireframe;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("HyTaleComponents/Pieces/HyTaleInventoryHeaderRow")]
 partial class HyTaleInventoryHeaderRow : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/Pieces/HyTaleInventoryHeaderRow");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/Pieces/HyTaleInventoryHeaderRow - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("HyTaleComponents/Pieces/HyTaleInventoryHeaderRow");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new HyTaleInventoryHeaderRow(visual);
             return visual;
         });
@@ -67,9 +64,9 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     {
         base.ReactToVisualChanged();
         TitleContainer = this.Visual?.GetGraphicalUiElementByName("TitleContainer") as global::Gum.GueDeriving.ContainerRuntime;
-        FilterIconWeapons = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleInventoryTitleItem>(this.Visual,"FilterIconWeapons");
-        FilterIconArmor = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleInventoryTitleItem>(this.Visual,"FilterIconArmor");
-        FilterIconIngots = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleInventoryTitleItem>(this.Visual,"FilterIconIngots");
+        FilterIconWeapons = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleInventoryTitleItem>(this.Visual,"FilterIconWeapons");
+        FilterIconArmor = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleInventoryTitleItem>(this.Visual,"FilterIconArmor");
+        FilterIconIngots = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HyTaleInventoryTitleItem>(this.Visual,"FilterIconIngots");
         TitleContainer1 = this.Visual?.GetGraphicalUiElementByName("TitleContainer1") as global::Gum.GueDeriving.ContainerRuntime;
         TitleContainer2 = this.Visual?.GetGraphicalUiElementByName("TitleContainer2") as global::Gum.GueDeriving.ContainerRuntime;
         NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
