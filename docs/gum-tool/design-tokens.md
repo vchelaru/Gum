@@ -109,7 +109,7 @@ To turn a value you already set into a token:
 
     <figure><img src="../.gitbook/assets/save-color-as-token-menu.png" alt=""><figcaption><p>Save as Token on the Color row's right-click menu</p></figcaption></figure>
 
-The token's type follows the row: `color` for a color, `dimension` in pixels for a number whose unit is pixels, `number` for other numbers (a percentage or ratio unit too), `fontFamily` for **Font**, `fontWeight` for **Is Bold**, and `string` or `boolean` for other text and check box rows. Each type has its own group: `colors`, `dimensions`, `numbers`, `strings`, `booleans`, `fontFamilies` and `fontWeights`. Gum creates a missing group with its `$type`, so the tokens in it carry no `$type` of their own. A token saved into an existing group with no `$type` or another type gets its own `$type`.
+The token's type follows the row: `color` in the `colors` group, `number` in `numbers` for every number row whatever its unit, `string` in `strings` for text rows such as **Font**, and `boolean` in `booleans` for check box rows such as **Is Bold**. Gum creates a missing group with its `$type`, so the tokens in it carry no `$type` of their own. A token saved into an existing group with no `$type` or another type gets its own `$type`.
 
 Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Design.tokens.json` beside the `.gumx`, listed under the alias `Design`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
 

@@ -121,22 +121,21 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     public static TheoryData<string, object, string?, object?, string[], string, string> TypedRows => new()
     {
         // Left side, value, units variable, units value, the types the row takes (DesignTokenRow.TypesFor), saved type, shown value.
-        { "X", 12f, "XUnits", Gum.Managers.PositionUnitType.PixelsFromLeft, new[] { "number", "dimension" }, "dimension", "12" },
-        { "Width", 30f, "WidthUnits", DimensionUnitType.RelativeToParent, new[] { "number", "dimension" }, "dimension", "30" },
-        // A percentage or ratio unit is not pixels, so the row saves a plain number.
+        // Every numeric row saves a plain number, whatever its unit.
+        { "X", 12f, "XUnits", Gum.Managers.PositionUnitType.PixelsFromLeft, new[] { "number", "dimension" }, "number", "12" },
+        { "Width", 30f, "WidthUnits", DimensionUnitType.RelativeToParent, new[] { "number", "dimension" }, "number", "30" },
         { "Width", 50f, "WidthUnits", DimensionUnitType.PercentageOfParent, new[] { "number", "dimension" }, "number", "50" },
         { "Height", 2f, "HeightUnits", DimensionUnitType.Ratio, new[] { "number", "dimension" }, "number", "2" },
         { "FontSize", 20, null, null, new[] { "number", "dimension" }, "number", "20" },
-        { "Font", "Arial", null, null, new[] { "string", "fontFamily", "typography" }, "fontFamily", "\"Arial\"" },
+        { "Font", "Arial", null, null, new[] { "string", "fontFamily", "typography" }, "string", "\"Arial\"" },
         { "Text", "Hello", null, null, new[] { "string", "fontFamily" }, "string", "\"Hello\"" },
-        { "IsBold", true, null, null, new[] { "boolean", "fontWeight" }, "fontWeight", "true" }, // 700, which sets IsBold
+        { "IsBold", true, null, null, new[] { "boolean", "fontWeight" }, "boolean", "true" },
         { "Visible", false, null, null, new[] { "boolean" }, "boolean", "false" },
     };
 
     private static readonly Dictionary<string, string> GroupNames = new()
     {
-        ["color"] = "colors", ["dimension"] = "dimensions", ["number"] = "numbers", ["string"] = "strings",
-        ["boolean"] = "booleans", ["fontFamily"] = "fontFamilies", ["fontWeight"] = "fontWeights",
+        ["color"] = "colors", ["number"] = "numbers", ["string"] = "strings", ["boolean"] = "booleans",
     };
 
     // An existing group whose $type is missing or another type keeps it; the token says its type itself, for every type.

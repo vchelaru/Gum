@@ -445,15 +445,11 @@ public class DesignTokenPicker : IDesignTokenPicker
     }
 
     // The type a saved token gets, chosen from the types the row takes (DesignTokenRow.TypesFor, or color for a color
-    // row). A numeric row saves a pixel dimension only when its unit is pixels; with a percentage or ratio unit, "50px"
-    // would be wrong, so it saves a number.
+    // row): every numeric row a plain number whatever its unit, Font a string, IsBold a boolean.
     private static string? SaveTypeFor(DesignTokenRow row)
     {
         IReadOnlyCollection<string> types = row.Types;
         if (types.Contains("color")) return "color";
-        if (types.Contains("typography")) return "fontFamily";
-        if (types.Contains("fontWeight")) return "fontWeight";
-        if (types.Contains("dimension")) return IsPixelUnit(row) ? "dimension" : "number";
         if (types.Contains("number")) return "number";
         if (types.Contains("string")) return "string";
         if (types.Contains("boolean")) return "boolean";
@@ -462,25 +458,13 @@ public class DesignTokenPicker : IDesignTokenPicker
 
     private static string Owner(DesignTokenRow row) => row.Instance == null ? string.Empty : row.Instance.Name + ".";
 
-    private static bool IsPixelUnit(DesignTokenRow row) => row.State.GetValueRecursive(Owner(row) + row.LeftSide + "Units") switch
-    {
-        DimensionUnitType unit => unit is DimensionUnitType.Absolute or DimensionUnitType.RelativeToParent or DimensionUnitType.RelativeToChildren
-            or DimensionUnitType.RelativeToMaxParentOrChildren or DimensionUnitType.ScreenPixel or DimensionUnitType.AbsoluteMultipliedByFontScale,
-        Gum.Managers.PositionUnitType unit => unit.ToString().StartsWith("Pixels", StringComparison.Ordinal),
-        Gum.Converters.GeneralUnitType unit => unit.ToString().StartsWith("Pixels", StringComparison.Ordinal),
-        _ => false,
-    };
-
     // The top-level group a saved token of each type goes in, created with that $type.
     private static readonly Dictionary<string, string> TypeGroups = new Dictionary<string, string>
     {
         ["color"] = "colors",
-        ["dimension"] = "dimensions",
         ["number"] = "numbers",
         ["string"] = "strings",
         ["boolean"] = "booleans",
-        ["fontFamily"] = "fontFamilies",
-        ["fontWeight"] = "fontWeights",
     };
 
     // Whether the group's $type is already this text: SetType on a copy changes no text then (AmberIndex counts only
@@ -504,15 +488,10 @@ public class DesignTokenPicker : IDesignTokenPicker
             return new TokenValue(type, """{"colorSpace":"srgb","components":[0,0,0]}""", (document, path) => document.SetValue(path, color));
         }
         object? value = row.State.GetValueRecursive(Owner(row) + row.LeftSide);
-        double number = value is IConvertible && value is not string ? Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) : 0;
         return type switch
         {
-            "dimension" => new TokenValue(type, """{"value":0,"unit":"px"}""",
-                (document, path) => document.SetValue(path, new TokenDimension(number, TokenDimensionUnit.Px))),
-            "number" => new TokenValue(type, "0", (document, path) => document.SetValue(path, number)),
-            "fontFamily" => new TokenValue(type, "\"serif\"",
-                (document, path) => document.SetValue(path, new TokenFontFamily(value as string ?? string.Empty))),
-            "fontWeight" => new TokenValue(type, "400", (document, path) => document.SetValue(path, new TokenFontWeight(value is true ? 700 : 400))),
+            "number" => new TokenValue(type, "0", (document, path) =>
+                document.SetValue(path, value is IConvertible && value is not string ? Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) : 0)),
             "string" => new TokenValue(type, System.Text.Json.JsonSerializer.Serialize(value as string ?? string.Empty), null),
             _ => new TokenValue(type, System.Text.Json.JsonSerializer.Serialize(value is true), null),
         };
