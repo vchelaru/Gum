@@ -42,7 +42,7 @@ Set the **Location** to your game's `Content` folder. The project is created in 
 {% endtab %}
 
 {% tab title="MonoGame/KNI Web" %}
-Web targets (KNI BlazorGL and other WebAssembly hosts) must serve the Gum project from `wwwroot`. Set the **Location** to your web project's `wwwroot/Content` folder. The project is created in `wwwroot/Content/GumProject`.
+Web targets (KNI BlazorGL, MonoGame web, and other WebAssembly hosts) must serve the Gum project from `wwwroot`. Set the **Location** to your web project's `wwwroot/Content` folder. The project is created in `wwwroot/Content/GumProject`.
 
 Files placed anywhere else are not published as static web assets and will fail to load at runtime with a 404.
 {% endtab %}
@@ -117,7 +117,7 @@ If you are using the Contentless project ([https://github.com/Ellpeck/Contentles
 {% endtab %}
 
 {% tab title="MonoGame/KNI Web" %}
-The `Microsoft.NET.Sdk.BlazorWebAssembly` SDK automatically publishes everything under `wwwroot` as static web assets, so a Gum project saved into `wwwroot/Content/GumProject` requires no additional `<ItemGroup>` entry to ship.
+The `Microsoft.NET.Sdk.BlazorWebAssembly` SDK automatically publishes everything under `wwwroot` as static web assets, so a Gum project saved into `wwwroot/Content/GumProject` requires no additional `<ItemGroup>` entry to ship. MonoGame web needs no entry either: its web host copies every file under `wwwroot/Content` into the game's file system before `Main` runs.
 
 If you keep your Gum project outside `wwwroot` and want to include it via a wildcard, you can copy the files into `wwwroot` at build time:
 
@@ -187,7 +187,7 @@ protected override void Initialize()
 }
 ```
 
-By default the Gum path is relative to your game's Content folder. On KNI BlazorGL (and other WebAssembly hosts) this resolves under `wwwroot/Content`, so the same `"GumProject/GumProject.gumj"` value works on web as long as the project lives at `wwwroot/Content/GumProject/GumProject.gumj`.
+By default the Gum path is relative to your game's Content folder. On KNI BlazorGL, MonoGame web, and other WebAssembly hosts this resolves under `wwwroot/Content`, so the same `"GumProject/GumProject.gumj"` value works on web as long as the project lives at `wwwroot/Content/GumProject/GumProject.gumj`.
 
 {% hint style="info" %}
 On web, the browser can serve a cached copy of your `.gumj` project, so changes may not appear after a rebuild. If your content looks stale, see [Clearing Browser Cache (Web)](../../files-and-fonts/troubleshooting.md#clearing-browser-cache-web).

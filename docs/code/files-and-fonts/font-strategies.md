@@ -174,13 +174,13 @@ To register a `.ttf` file:
 
 1. Add the `.ttf` file to your project's **Content** folder.
 2. Set its **Copy to Output Directory** to **Copy if newer**. For an easier approach that handles all content files at once, see the wildcard `.csproj` setup in [Loading a Gum Project (.gumj/.gumx)](../getting-started/setup/loading-a-gum-project-.gumx.md#adding-the-gum-project-to-your-csproj).
-3. Call `RegisterFont` before using the font. The method is on the font creator type for your runtime: `KernSmithFontCreator` on MonoGame, KNI, and FNA, and `KernSmithRaylibFontCreator` on raylib. The parameters are the same on both.
+3. Call `RegisterFont` before using the font. The method is on the font creator type for your runtime: `KernSmithFontCreator` on MonoGame, KNI, and FNA, and `KernSmithRaylibFontCreator` on raylib. The parameters are the same on both. The path is relative to `FileManager.RelativeDirectory`, the same as `Font` below. On MonoGame, KNI, and FNA that is the **Content** folder. Once a Gum project is loaded, it is the folder holding the `.gumj`, so a font in `Content/Fonts` is `../Fonts/Bungee-Regular.ttf` from a project in `Content/GumProject`.
 
 {% tabs %}
 {% tab title="MonoGame / KNI / FNA" %}
 ```csharp
 // Initialize
-KernSmithFontCreator.RegisterFont("Bungee", "Content/Fonts/Bungee-Regular.ttf");
+KernSmithFontCreator.RegisterFont("Bungee", "Fonts/Bungee-Regular.ttf");
 ```
 {% endtab %}
 
@@ -207,8 +207,8 @@ You can register multiple fonts, including different styles for the same family:
 
 ```csharp
 // Initialize
-KernSmithFontCreator.RegisterFont("Crimson Pro", "Content/Fonts/CrimsonPro-Regular.ttf");
-KernSmithFontCreator.RegisterFont("Crimson Pro", "Content/Fonts/CrimsonPro-Bold.ttf",
+KernSmithFontCreator.RegisterFont("Crimson Pro", "Fonts/CrimsonPro-Regular.ttf");
+KernSmithFontCreator.RegisterFont("Crimson Pro", "Fonts/CrimsonPro-Bold.ttf",
     style: "Bold");
 ```
 
@@ -262,12 +262,12 @@ A face counts as available if you registered it under that family name, or, for 
 ```csharp
 // Initialize
 // A registered Bold face is used as-is.
-KernSmithFontCreator.RegisterFont("Crimson Pro", "Content/Fonts/CrimsonPro-Regular.ttf");
-KernSmithFontCreator.RegisterFont("Crimson Pro", "Content/Fonts/CrimsonPro-Bold.ttf",
+KernSmithFontCreator.RegisterFont("Crimson Pro", "Fonts/CrimsonPro-Regular.ttf");
+KernSmithFontCreator.RegisterFont("Crimson Pro", "Fonts/CrimsonPro-Bold.ttf",
     style: "Bold");
 
 // Only a regular face is registered, so bold is synthesized.
-KernSmithFontCreator.RegisterFont("Bungee", "Content/Fonts/Bungee-Regular.ttf");
+KernSmithFontCreator.RegisterFont("Bungee", "Fonts/Bungee-Regular.ttf");
 
 // A system font, where the OS supplies Arial Bold.
 var text = new TextRuntime();

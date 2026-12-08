@@ -4,7 +4,9 @@
 
 This page assumes you have an existing MonoGame project. This can be an empty project or an existing game.
 
-MonoGame Gum works on a variety of platforms including DesktopGL, DirectX, and mobile. It's fully functional with all flavors of XNA-like libraries including MonoGame, Kni (including on web), and FNA. It can be used alongside other libraries such as MonoGameExtended and Nez. If your particular platform is not supported please contact us on Discord and we will do our best to add support.
+MonoGame Gum works on a variety of platforms including DesktopGL, DirectX, and mobile. It's fully functional with all flavors of XNA-like libraries including MonoGame, Kni, and FNA, and it runs on web with both MonoGame and Kni. It can be used alongside other libraries such as MonoGameExtended and Nez. If your particular platform is not supported please contact us on Discord and we will do our best to add support.
+
+For MonoGame on web, create the game with the `mgweb` template from `MonoGame.Templates.CSharp` 3.8.7-preview.1, which needs the .NET 10 `wasm-tools` workload. The same Gum NuGet packages work there with no changes.
 
 ## Starting From a New Project
 
@@ -269,7 +271,11 @@ _graphics.GraphicsProfile = Microsoft.Xna.Framework.Graphics.GraphicsProfile.HiD
 ```
 
 {% hint style="warning" %}
-**KNI on web (BlazorGL):** KernSmith builds fonts with FreeType by default, which is native code and cannot run in a browser. Also add the `KernSmith.Rasterizers.StbTrueType` package, register it once in `Program.cs` before the host runs, and pass its backend to `UseKernSmith`. Otherwise Gum falls back to its built in 18 pixel font with no error.
+**MonoGame on web:** Shapes do not work yet. `Gum.Shapes.MonoGame` draws with Apos.Shapes, which unpacks its shaders with Brotli, and Brotli is not available in the browser. `UseShapes` throws, and every later `Draw` fails while a shape is on screen.
+{% endhint %}
+
+{% hint style="warning" %}
+**KNI or MonoGame on web:** KernSmith builds fonts with FreeType by default, which is native code and cannot run in a browser. Also add the `KernSmith.Rasterizers.StbTrueType` package, register it once in `Program.cs` before the host runs, and pass its backend to `UseKernSmith`. Otherwise Gum falls back to its built in 18 pixel font with no error.
 
 ```csharp
 using System.Runtime.CompilerServices;
