@@ -1151,6 +1151,25 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         _ => 0,
     };
 
+    /// <summary>
+    /// How far RichTextKit's alignment puts the letters right of where MonoGame puts them, letter spacing included
+    /// (see <see cref="GetLetterSpacingAlignmentOffset"/>). A block laid out at a <see cref="WrapWidthOverride"/>
+    /// aligns its lines in that width (or in its own width when unbounded) rather than in the box, so it is moved
+    /// to align them in the box, as MonoGame and raylib do and as a line wider than an Absolute box already is (#8993).
+    /// </summary>
+    private float GetAlignmentOffset(TextBlock textBlock)
+    {
+        float offset = GetLetterSpacingAlignmentOffset();
+        if (WrapWidthOverride != null && HorizontalAlignment != HorizontalAlignment.Left)
+        {
+            float alignedWidth = LineWrapWidth
+                ?? WithoutTrailingLetterSpacing(textBlock.MeasuredWidth, textBlock.Length > 0, ScaledLetterSpacing);
+            float fraction = HorizontalAlignment == HorizontalAlignment.Center ? 0.5f : 1;
+            offset += (alignedWidth - EffectiveWidth) * fraction;
+        }
+        return offset;
+    }
+
     // do nothing, this doesn't render to a local render target
     public void SetNeedsRefreshToTrue() { }
 
@@ -1262,7 +1281,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
             SKMatrix result = default;
             if (isSimple)
             {
-                absoluteX = this.GetAbsoluteX() - GetLetterSpacingAlignmentOffset();
+                absoluteX = this.GetAbsoluteX() - GetAlignmentOffset(textBlock);
                 absoluteY = this.GetAbsoluteY() + GetVerticalAlignmentOffset(textBlock);
                 if (EffectiveTextRenderingPositionMode == TextRenderingPositionMode.SnapToPixel)
                 {
@@ -1277,7 +1296,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
                 SKMatrix rotationMatrix = SKMatrix.CreateRotationDegrees(-absoluteRotation);
                 // The text turns about its top-left, so the vertical alignment offset turns with it, as on
                 // MonoGame and Raylib. Horizontal alignment is already inside the block's own layout.
-                SKPoint verticalOffset = rotationMatrix.MapVector(-GetLetterSpacingAlignmentOffset(), GetVerticalAlignmentOffset(textBlock));
+                SKPoint verticalOffset = rotationMatrix.MapVector(-GetAlignmentOffset(textBlock), GetVerticalAlignmentOffset(textBlock));
                 absoluteX = this.GetAbsoluteX() + verticalOffset.X;
                 absoluteY = this.GetAbsoluteY() + verticalOffset.Y;
                 (absoluteX, absoluteY) = GetSnappedOrigin(absoluteX, absoluteY, canvasMatrix);
