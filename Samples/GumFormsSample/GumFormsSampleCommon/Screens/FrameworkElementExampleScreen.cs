@@ -242,7 +242,7 @@ namespace GumFormsSample.Screens
             wrappedTextBox.Width = 200;
             
             // Make it no wrap to still accept return but not automatically wrap
-            //wrappedTextBox.TextWrapping = MonoGameGum.Forms.TextWrapping.NoWrap;
+            //wrappedTextBox.TextWrapping = Gum.Forms.TextWrapping.NoWrap;
             wrappedTextBox.TextWrapping = Gum.Forms.TextWrapping.Wrap;
             wrappedTextBox.AcceptsReturn = true;
             wrappedTextBox.Height = 140;

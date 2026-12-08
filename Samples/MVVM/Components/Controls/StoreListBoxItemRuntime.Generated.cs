@@ -1,8 +1,8 @@
 //Code for Controls/StoreListBoxItem (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 partial class StoreListBoxItemRuntime : ContainerRuntime
 {
     [System.Runtime.CompilerServices.ModuleInitializer]
@@ -81,10 +80,10 @@ partial class StoreListBoxItemRuntime : ContainerRuntime
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.ListBoxItem(this);
         }
-        Background = this.GetGraphicalUiElementByName("Background") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        ItemNameTextInstance = this.GetGraphicalUiElementByName("ItemNameTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        CostTextInstance = this.GetGraphicalUiElementByName("CostTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
+        ItemNameTextInstance = this.GetGraphicalUiElementByName("ItemNameTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        CostTextInstance = this.GetGraphicalUiElementByName("CostTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

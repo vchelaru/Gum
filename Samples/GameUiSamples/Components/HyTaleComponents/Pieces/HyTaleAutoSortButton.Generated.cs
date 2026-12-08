@@ -1,8 +1,8 @@
 //Code for HyTaleComponents/Pieces/HyTaleAutoSortButton (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
 using Gum.Converters;
@@ -14,7 +14,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class HyTaleAutoSortButton : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -23,7 +22,7 @@ partial class HyTaleAutoSortButton : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/Pieces/HyTaleAutoSortButton");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/Pieces/HyTaleAutoSortButton - did you forget to load a Gum project?");
@@ -54,8 +53,8 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
+        TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

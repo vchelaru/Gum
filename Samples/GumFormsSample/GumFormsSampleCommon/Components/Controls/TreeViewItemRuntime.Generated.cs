@@ -1,8 +1,8 @@
 //Code for Controls/TreeViewItem (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class TreeViewItemRuntime : ContainerRuntime
 {
@@ -41,7 +40,7 @@ partial class TreeViewItemRuntime : ContainerRuntime
     {
         ToggleButtonInstance = this.GetGraphicalUiElementByName("ToggleButtonInstance") as GumFormsSample.Components.TreeViewToggleRuntime;
         ListBoxItemInstance = this.GetGraphicalUiElementByName("ListBoxItemInstance") as GumFormsSample.Components.ListBoxItemRuntime;
-        InnerPanelInstance = this.GetGraphicalUiElementByName("InnerPanelInstance") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        InnerPanelInstance = this.GetGraphicalUiElementByName("InnerPanelInstance") as global::Gum.GueDeriving.ContainerRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

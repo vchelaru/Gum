@@ -1,8 +1,8 @@
 //Code for Elements/PercentBar (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class PercentBarRuntime : ContainerRuntime
 {
@@ -83,9 +82,9 @@ partial class PercentBarRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        Background = this.GetGraphicalUiElementByName("Background") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        BarContainer = this.GetGraphicalUiElementByName("BarContainer") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        Bar = this.GetGraphicalUiElementByName("Bar") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
+        BarContainer = this.GetGraphicalUiElementByName("BarContainer") as global::Gum.GueDeriving.NineSliceRuntime;
+        Bar = this.GetGraphicalUiElementByName("Bar") as global::Gum.GueDeriving.NineSliceRuntime;
         CautionLinesInstance = this.GetGraphicalUiElementByName("CautionLinesInstance") as GumFormsSample.Components.CautionLinesRuntime;
         VerticalLinesInstance = this.GetGraphicalUiElementByName("VerticalLinesInstance") as GumFormsSample.Components.VerticalLinesRuntime;
         CustomInitialize();

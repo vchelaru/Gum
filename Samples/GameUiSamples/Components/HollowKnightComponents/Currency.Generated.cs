@@ -1,8 +1,8 @@
 //Code for HollowKnightComponents/Currency (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class Currency : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -21,7 +20,7 @@ partial class Currency : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HollowKnightComponents/Currency");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HollowKnightComponents/Currency - did you forget to load a Gum project?");
@@ -53,9 +52,9 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        SpriteInstance = this.Visual?.GetGraphicalUiElementByName("SpriteInstance") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        TotalMoneyTextInstance = this.Visual?.GetGraphicalUiElementByName("TotalMoneyTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        ToAddTextInstance = this.Visual?.GetGraphicalUiElementByName("ToAddTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        SpriteInstance = this.Visual?.GetGraphicalUiElementByName("SpriteInstance") as global::Gum.GueDeriving.SpriteRuntime;
+        TotalMoneyTextInstance = this.Visual?.GetGraphicalUiElementByName("TotalMoneyTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        ToAddTextInstance = this.Visual?.GetGraphicalUiElementByName("ToAddTextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

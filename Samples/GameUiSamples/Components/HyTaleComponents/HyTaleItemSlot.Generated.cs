@@ -1,8 +1,8 @@
 //Code for HyTaleComponents/HyTaleItemSlot (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GameUiSamples.Components;
 using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
@@ -15,7 +15,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class HyTaleItemSlot : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -24,7 +23,7 @@ partial class HyTaleItemSlot : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/HyTaleItemSlot");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/HyTaleItemSlot - did you forget to load a Gum project?");
@@ -220,12 +219,12 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        HyTaleItemSlotBackground = this.Visual?.GetGraphicalUiElementByName("HyTaleItemSlotBackground") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        HyTaleItemSlotBackground = this.Visual?.GetGraphicalUiElementByName("HyTaleItemSlotBackground") as global::Gum.GueDeriving.NineSliceRuntime;
         HyTaleItemIconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleItemIcon>(this.Visual,"HyTaleItemIconInstance");
         HotBarSlotNumberInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleSlotNumber>(this.Visual,"HotBarSlotNumberInstance");
         HyTaleDurabilityBarInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HyTaleDurabilityBar>(this.Visual,"HyTaleDurabilityBarInstance");
-        QuantityValueText = this.Visual?.GetGraphicalUiElementByName("QuantityValueText") as global::MonoGameGum.GueDeriving.TextRuntime;
-        HighlightNineSlice = this.Visual?.GetGraphicalUiElementByName("HighlightNineSlice") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        QuantityValueText = this.Visual?.GetGraphicalUiElementByName("QuantityValueText") as global::Gum.GueDeriving.TextRuntime;
+        HighlightNineSlice = this.Visual?.GetGraphicalUiElementByName("HighlightNineSlice") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

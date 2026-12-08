@@ -1,8 +1,8 @@
 //Code for Controls/PlayerJoinView (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 partial class PlayerJoinViewRuntime : ContainerRuntime
 {
     [System.Runtime.CompilerServices.ModuleInitializer]
@@ -39,7 +38,7 @@ partial class PlayerJoinViewRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        InnerPanelInstance = this.GetGraphicalUiElementByName("InnerPanelInstance") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        InnerPanelInstance = this.GetGraphicalUiElementByName("InnerPanelInstance") as global::Gum.GueDeriving.ContainerRuntime;
         PlayerJoinViewItem1 = this.GetGraphicalUiElementByName("PlayerJoinViewItem1") as PlayerJoinViewItemRuntime;
         PlayerJoinViewItem2 = this.GetGraphicalUiElementByName("PlayerJoinViewItem2") as PlayerJoinViewItemRuntime;
         PlayerJoinViewItem3 = this.GetGraphicalUiElementByName("PlayerJoinViewItem3") as PlayerJoinViewItemRuntime;

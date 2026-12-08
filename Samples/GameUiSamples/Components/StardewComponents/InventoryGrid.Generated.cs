@@ -1,8 +1,8 @@
 //Code for StardewComponents/InventoryGrid (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GameUiSamples.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class InventoryGrid : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -22,7 +21,7 @@ partial class InventoryGrid : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("StardewComponents/InventoryGrid");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named StardewComponents/InventoryGrid - did you forget to load a Gum project?");

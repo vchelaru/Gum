@@ -1,8 +1,8 @@
 //Code for HollowKnightHudScreen
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GameUiSamples.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Screens;
 partial class HollowKnightHudScreen : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -22,7 +21,7 @@ partial class HollowKnightHudScreen : global::Gum.Forms.Controls.FrameworkElemen
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HollowKnightHudScreen");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HollowKnightHudScreen - did you forget to load a Gum project?");
@@ -73,8 +72,8 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::MonoGameGum.GueDeriving.ColoredRectangleRuntime;
-        MainHudContainer = this.Visual?.GetGraphicalUiElementByName("MainHudContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::Gum.GueDeriving.ColoredRectangleRuntime;
+        MainHudContainer = this.Visual?.GetGraphicalUiElementByName("MainHudContainer") as global::Gum.GueDeriving.ContainerRuntime;
         ManaOrbInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ManaOrb>(this.Visual,"ManaOrbInstance");
         HealthContainer = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<StackPanel>(this.Visual,"HealthContainer");
         HealthItemInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance");
@@ -84,7 +83,7 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
         HealthItemInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance4");
         HealthItemInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance5");
         CurrencyInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Currency>(this.Visual,"CurrencyInstance");
-        ActionButtonContainer = this.Visual?.GetGraphicalUiElementByName("ActionButtonContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        ActionButtonContainer = this.Visual?.GetGraphicalUiElementByName("ActionButtonContainer") as global::Gum.GueDeriving.ContainerRuntime;
         AddManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"AddManaButton");
         SubtractManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"SubtractManaButton");
         TakeDamageButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"TakeDamageButton");

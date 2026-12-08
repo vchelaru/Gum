@@ -37,7 +37,7 @@ internal class ListBoxBindingScreen : ContainerRuntime
         this.Children.Add(listBoxVisual);
 
         //listBox.VisualTemplate =
-        //    new MonoGameGum.Forms.VisualTemplate((vm) =>
+        //    new Gum.Forms.VisualTemplate((vm) =>
         //    {
         //        return new ListBoxRuntime();
         //    }

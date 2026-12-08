@@ -1,8 +1,8 @@
 //Code for HyTaleComponents/Pieces/HyTaleItemIcon (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class HyTaleItemIcon : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -21,7 +20,7 @@ partial class HyTaleItemIcon : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HyTaleComponents/Pieces/HyTaleItemIcon");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HyTaleComponents/Pieces/HyTaleItemIcon - did you forget to load a Gum project?");
@@ -63,7 +62,7 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        ItemSprite = this.Visual?.GetGraphicalUiElementByName("ItemSprite") as global::MonoGameGum.GueDeriving.SpriteRuntime;
+        ItemSprite = this.Visual?.GetGraphicalUiElementByName("ItemSprite") as global::Gum.GueDeriving.SpriteRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

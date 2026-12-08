@@ -1,8 +1,8 @@
 //Code for Controls/LabelStandard (Text)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class LabelStandard : global::Gum.Forms.Controls.Label
 {
@@ -21,7 +20,7 @@ partial class LabelStandard : global::Gum.Forms.Controls.Label
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.TextRuntime();
+            var visual = new global::Gum.GueDeriving.TextRuntime();
             var element = ObjectFinder.Self.GetElementSave("Controls/LabelStandard");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named Controls/LabelStandard - did you forget to load a Gum project?");

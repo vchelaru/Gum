@@ -5,7 +5,7 @@ using Gum.Wireframe;
 
 using RenderingLibrary.Graphics;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 
 namespace MonoGameGumFromFile.Components
 {

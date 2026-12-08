@@ -8,7 +8,7 @@ using Gum.Wireframe;
 using RenderingLibrary.Graphics;
 
 using System.Linq;
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 
 namespace FnaSample.Components
 {

@@ -1,8 +1,8 @@
 //Code for HollowKnightComponents/ManaOrb (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class ManaOrb : global::Gum.Forms.Controls.FrameworkElement
 {
@@ -21,7 +20,7 @@ partial class ManaOrb : global::Gum.Forms.Controls.FrameworkElement
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("HollowKnightComponents/ManaOrb");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named HollowKnightComponents/ManaOrb - did you forget to load a Gum project?");
@@ -85,11 +84,11 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        OrbBackground = this.Visual?.GetGraphicalUiElementByName("OrbBackground") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        RenderTargetContainer = this.Visual?.GetGraphicalUiElementByName("RenderTargetContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        WaveTop = this.Visual?.GetGraphicalUiElementByName("WaveTop") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        WaveMaskSprite = this.Visual?.GetGraphicalUiElementByName("WaveMaskSprite") as global::MonoGameGum.GueDeriving.SpriteRuntime;
-        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::MonoGameGum.GueDeriving.ColoredRectangleRuntime;
+        OrbBackground = this.Visual?.GetGraphicalUiElementByName("OrbBackground") as global::Gum.GueDeriving.SpriteRuntime;
+        RenderTargetContainer = this.Visual?.GetGraphicalUiElementByName("RenderTargetContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        WaveTop = this.Visual?.GetGraphicalUiElementByName("WaveTop") as global::Gum.GueDeriving.SpriteRuntime;
+        WaveMaskSprite = this.Visual?.GetGraphicalUiElementByName("WaveMaskSprite") as global::Gum.GueDeriving.SpriteRuntime;
+        ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::Gum.GueDeriving.ColoredRectangleRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

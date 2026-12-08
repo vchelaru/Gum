@@ -1,8 +1,8 @@
 //Code for Controls/WeaponListBoxItem (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Components;
 partial class WeaponListBoxItemRuntime : ContainerRuntime
 {
@@ -84,12 +83,12 @@ partial class WeaponListBoxItemRuntime : ContainerRuntime
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.ListBoxItem(this);
         }
-        Background = this.GetGraphicalUiElementByName("Background") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        NameTextInstance = this.GetGraphicalUiElementByName("NameTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        DamageTextInstance = this.GetGraphicalUiElementByName("DamageTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        DurabilityTextInstance = this.GetGraphicalUiElementByName("DurabilityTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        LevelTextInstance = this.GetGraphicalUiElementByName("LevelTextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
-        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
+        NameTextInstance = this.GetGraphicalUiElementByName("NameTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        DamageTextInstance = this.GetGraphicalUiElementByName("DamageTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        DurabilityTextInstance = this.GetGraphicalUiElementByName("DurabilityTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        LevelTextInstance = this.GetGraphicalUiElementByName("LevelTextInstance") as global::Gum.GueDeriving.TextRuntime;
+        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
