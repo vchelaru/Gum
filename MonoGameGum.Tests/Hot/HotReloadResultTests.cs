@@ -265,6 +265,36 @@ public class HotReloadResultTests : BaseTestClass
         _world.Reloads.ShouldBe(1);
     }
 
+    // #8980: the retry finds the font already reported once, so the failure must come from the first attempt.
+    [Fact]
+    public void FontLockedByTheEditor_WhileTheProjectIsHalfWritten_ReportsFontFailureAfterTheRetry()
+    {
+        _originalRelativeDirectory = global::ToolsUtilities.FileManager.RelativeDirectory;
+        string bin = Path.Combine(_world.Dir, "bin") + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(bin);
+        global::ToolsUtilities.FileManager.RelativeDirectory = bin;
+        Boot(Reader);
+        string fontCache = Path.Combine(_world.Dir, "FontCache");
+        Directory.CreateDirectory(fontCache);
+        string fnt = Path.Combine(fontCache, "Font18Arial.fnt");
+        File.WriteAllText(fnt, "info");
+        _world.Notify(fnt);
+        _world.EditInPlace(_world.ScreenFile, "<GumScreen");
+
+        using (new FileStream(fnt, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _world.NotifyAndSettle(_world.ScreenFile);
+            _results.ShouldBeEmpty();
+            _world.EditInPlace(_world.ScreenFile, _world.ElementText(Reader with { BoxX = 70 }, "MainScreen"));
+            _world.Advance(300);
+            _world.Update();
+        }
+
+        HotReloadIssue issue = Single(_results.Single(), HotReloadIssueKind.FontFailure);
+        issue.Message.ShouldContain("Font18Arial.fnt");
+        _world.Reloads.ShouldBe(1);
+    }
+
     // #8979: Update runs on the game's thread, so a step that throws outside the reload's own catch is a result too.
     [Fact]
     public void FailureWhileEvictingAChangedFont_RaisesReloadFailedInsteadOfThrowing()

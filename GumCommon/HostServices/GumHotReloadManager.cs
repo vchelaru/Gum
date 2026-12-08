@@ -129,6 +129,10 @@ public class GumHotReloadManager : IGumHotReloadManager
     private int _fontOnlyReloads;
     private bool _fontEventsIgnored;
     private HotReloadIssue? _loopIssue;
+    // What a reload attempt that is tried again took off the font queue. The retry finds nothing left to
+    // copy, so without these it would report clean (#8980); game thread only.
+    private bool _retryFontsEvicted;
+    private string? _retryFontFailure;
     // Changed font sources and shaders that failed to load, waiting to be reported with the next result; game thread only.
     private readonly List<HotReloadIssue> _queuedFileIssues = new List<HotReloadIssue>();
     // Changed files that are not project/element/font files. Each is checked against what the loaded
@@ -1113,13 +1117,34 @@ public class GumHotReloadManager : IGumHotReloadManager
     // willRetry is true when the attempt failed and will be tried again after the debounce.
     private bool TryReload(List<GraphicalUiElement> rootList, IReadOnlyCollection<string> changedFiles, List<HotReloadIssue> issues, out bool willRetry)
     {
-        willRetry = false;
         string? fontFailure = CopyAndUnloadChangedFonts(out bool fontsEvicted);
-        if (_loopIssue != null)
+        fontFailure = _retryFontFailure == null ? fontFailure : _retryFontFailure + fontFailure;
+        fontsEvicted |= _retryFontsEvicted;
+        HotReloadIssue? loopIssue = _loopIssue;
+        _loopIssue = null;
+
+        bool applied = TryApplyReload(rootList, changedFiles, issues, fontFailure, fontsEvicted, out willRetry);
+
+        // An attempt that is tried again raises nothing, so what it consumed goes to the retry.
+        _retryFontsEvicted = willRetry && fontsEvicted;
+        _retryFontFailure = willRetry ? fontFailure : null;
+        if (willRetry)
         {
-            Report(issues, _loopIssue);
-            _loopIssue = null;
+            _loopIssue = loopIssue;
         }
+        else if (loopIssue != null)
+        {
+            Report(issues, loopIssue);
+        }
+
+        return applied;
+    }
+
+    private bool TryApplyReload(
+        List<GraphicalUiElement> rootList, IReadOnlyCollection<string> changedFiles, List<HotReloadIssue> issues,
+        string? fontFailure, bool fontsEvicted, out bool willRetry)
+    {
+        willRetry = false;
 
         // The whole project is read into a temporary first. A file caught half written, locked by the
         // editor or unparsable leaves the running tree and ObjectFinder exactly as they were (#6978).
