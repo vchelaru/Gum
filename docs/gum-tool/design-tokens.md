@@ -105,11 +105,11 @@ Typing `{` in the **Variable References** box lists the project's token files, a
 To turn a value you already set into a token:
 
 1. Right-click a row that takes tokens, such as **Color**, **X** or **Font**, and pick **Save as Token...**. The chip menu has the same item when the chip shows. A row already bound to a token does not offer it.
-2. Type the token's name, such as `color.primary`, and click OK. A name the file already has is refused.
+2. Type the token's name, such as `spacing.gap`, and click OK. A name the file already has is refused. A color's name goes inside the top-level `colors` group, so `primary` saves `colors.primary`.
 
     <figure><img src="../.gitbook/assets/save-color-as-token-menu.png" alt=""><figcaption><p>Save as Token on the Color row's right-click menu</p></figcaption></figure>
 
-The token's type follows the row: `color` for a color, `dimension` in pixels for a number whose unit is pixels, `number` for other numbers (a percentage or ratio unit too), `fontFamily` for **Font**, `fontWeight` for **Is Bold**, and `string` or `boolean` for other text and check box rows.
+The token's type follows the row: `color` for a color, `dimension` in pixels for a number whose unit is pixels, `number` for other numbers (a percentage or ratio unit too), `fontFamily` for **Font**, `fontWeight` for **Is Bold**, and `string` or `boolean` for other text and check box rows. A new `colors` group is written with `"$type": "color"`, so its tokens carry no `$type` of their own; a color saved into a `colors` group with no `$type` or another type gets `"$type": "color"` itself.
 
 Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Design.tokens.json` beside the `.gumx`, listed under the alias `Design`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
 

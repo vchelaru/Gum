@@ -32,11 +32,11 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     private readonly List<(Action Undo, Action Redo)> _projectChanges = new();
     private readonly DesignTokenPicker _sut;
     private GetUserStringOptions? _promptOptions;
-    private string? _promptAnswer = "color.accent";
+    private string? _promptAnswer = "accent";
 
     private const string BrandJson = """
         {
-          "color": { "primary": { "$type": "color", "$value": "#3366ff" } }
+          "colors": { "$type": "color", "primary": { "$value": "#3366ff" } }
         }
         """;
 
@@ -111,10 +111,10 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         DesignTokenFileReference listed = _project.DesignTokenFiles.Single();
         listed.Alias.ShouldBe("Design");
         listed.Path.ShouldBe("Design.tokens.json");
-        DesignTokenInfo token = SavedToken("color.accent");
+        DesignTokenInfo token = SavedToken("colors.accent");
         token.Type.ShouldBe("color");
         token.Value.ShouldBe("#2255FF80");
-        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
+        Lines().ShouldBe(new[] { "Color = {Design:colors.accent}" });
         _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
@@ -166,9 +166,43 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         File.Exists(DesignPath).ShouldBeFalse();
         _project.DesignTokenFiles.Count.ShouldBe(1);
-        SavedToken("color.primary").Value.ShouldBe("#3366FF");
-        SavedToken("color.accent").Value.ShouldBe("#2255FF80");
-        Lines().ShouldBe(new[] { "Color = {Brand:color.accent}" });
+        SavedToken("colors.primary").Value.ShouldBe("#3366FF");
+        SavedToken("colors.accent").Value.ShouldBe("#2255FF80");
+        Lines().ShouldBe(new[] { "Color = {Brand:colors.accent}" });
+    }
+
+    // A color goes in a top-level "colors" group typed "color", so the token carries no $type. A colors group the file
+    // already has keeps its own $type; when that is missing or another type, the token gets "$type": "color" itself.
+    public static TheoryData<string?, string?, bool> ColorsGroups => new()
+    {
+        // File content (null: no file), the colors group's $type afterwards, whether the saved token has its own $type.
+        { null, "color", false },
+        { """{ "colors": { "$type": "color", "primary": { "$value": "#3366ff" } } }""", "color", false },
+        { """{ "colors": { "primary": { "$type": "color", "$value": "#3366ff" } } }""", null, true },
+        { """{ "colors": { "$type": "dimension", "gap": { "$value": "4px" } } }""", "dimension", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(ColorsGroups))]
+    public void SaveAsToken_Color_ShouldGoInTheColorsGroup(string? fileContent, string? groupType, bool tokenHasType)
+    {
+        if (fileContent != null)
+        {
+            File.WriteAllText(BrandPath, fileContent);
+            _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        }
+        string alias = fileContent == null ? "Design" : "Brand";
+
+        _sut.SaveAsToken(ColorRow());
+
+        using System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(fileContent == null ? DesignPath : BrandPath));
+        System.Text.Json.JsonElement colors = json.RootElement.GetProperty("colors");
+        (colors.TryGetProperty("$type", out System.Text.Json.JsonElement type) ? type.GetString() : null).ShouldBe(groupType);
+        colors.GetProperty("accent").TryGetProperty("$type", out _).ShouldBe(tokenHasType);
+        DesignTokenInfo token = SavedToken("colors.accent");
+        token.Type.ShouldBe("color");
+        token.Value.ShouldBe("#2255FF80");
+        Lines().ShouldBe(new[] { $"Color = {{{alias}:colors.accent}}" });
     }
 
     [Fact]
@@ -178,8 +212,8 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         _sut.SaveAsToken(ColorRow("FillColor"));
 
-        SavedToken("color.accent").Value.ShouldBe("#010203");
-        Lines().ShouldBe(new[] { "FillColor = {Design:color.accent}" });
+        SavedToken("colors.accent").Value.ShouldBe("#010203");
+        Lines().ShouldBe(new[] { "FillColor = {Design:colors.accent}" });
     }
 
     [Fact]
@@ -191,9 +225,9 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         _sut.SaveAsToken(ColorRow());
 
         _promptOptions.ShouldNotBeNull();
-        _promptOptions.InitialValue.ShouldBe("color.");
-        _promptOptions.Validator!("color.primary").ShouldNotBeNullOrEmpty();
-        _promptOptions.Validator!("color.accent").ShouldBeNull();
+        _promptOptions.InitialValue.ShouldBe("");
+        _promptOptions.Validator!("primary").ShouldNotBeNullOrEmpty();
+        _promptOptions.Validator!("accent").ShouldBeNull();
         _promptOptions.Validator!("").ShouldNotBeNullOrEmpty();
     }
 
@@ -282,7 +316,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         {
             Name = "Label.VariableReferences",
             Type = "string",
-            Value = new List<string> { "Color = {Brand:color.primary}" },
+            Value = new List<string> { "Color = {Brand:colors.primary}" },
         });
 
         _sut.CanSaveAsToken(ColorRow()).ShouldBeFalse();

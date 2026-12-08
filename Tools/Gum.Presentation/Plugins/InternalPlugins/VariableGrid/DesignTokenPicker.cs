@@ -412,16 +412,22 @@ public class DesignTokenPicker : IDesignTokenPicker
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
         TokenValue value = ReadValue(row, type);
 
-        string? name = _dialogService.GetUserString($"Save this value as a token in {Path.GetFileName(fullPath)}.", "Save as Token",
+        // A color goes in the top-level colors group, so the prompt asks for the name inside it.
+        string group = type == "color" ? ColorsGroup + "." : string.Empty;
+        string message = type == "color"
+            ? $"Name of the color in the {ColorsGroup} group of {Path.GetFileName(fullPath)}."
+            : $"Save this value as a token in {Path.GetFileName(fullPath)}.";
+        string? name = _dialogService.GetUserString(message, "Save as Token",
             new GetUserStringOptions
             {
-                InitialValue = type + ".",
-                Validator = candidate => TryAddToken(before, candidate ?? string.Empty, value, out _, out string? refusal) ? null : refusal,
+                InitialValue = type == "color" ? string.Empty : type + ".",
+                Validator = candidate => TryAddToken(before, group + candidate, value, out _, out string? refusal) ? null : refusal,
             });
-        if (name == null || !TryAddToken(before, name, value, out byte[]? after, out _))
+        if (name == null || !TryAddToken(before, group + name, value, out byte[]? after, out _))
         {
             return;
         }
+        name = group + name;
 
         // The file write, the .gumx entry and the binding are one undo step: the binding records the element step the
         // project changes attach to.
@@ -467,6 +473,9 @@ public class DesignTokenPicker : IDesignTokenPicker
         _ => false,
     };
 
+    // The top-level group a saved color goes in, typed "color" when Gum creates it.
+    private const string ColorsGroup = "colors";
+
     // A token's $type, the $value AddToken writes, and the typed SetValue that replaces it with the row's value. AmberIndex
     // 0.3.0 has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
     private sealed record TokenValue(string Type, string AddJson, Func<TokenDocument, string, TokenEditResult>? SetValue);
@@ -497,7 +506,25 @@ public class DesignTokenPicker : IDesignTokenPicker
     {
         after = null;
         TokenDocument document = before == null ? TokenDocument.Create() : TokenDocument.Load(before);
-        TokenEditResult result = document.AddToken(path, value.Type, value.AddJson, null);
+        TokenEditResult result;
+        if (value.Type == "color")
+        {
+            // A new colors group carries "$type": "color", so its tokens have none. An existing group keeps its own $type
+            // (other tokens may depend on it); when that is missing or another type, the token says "color" itself.
+            if (document.AddGroup(ColorsGroup).Applied)
+            {
+                document.SetType(ColorsGroup, "color");
+            }
+            result = document.AddToken(path, null, value.AddJson, null);
+            if (result.Error?.Kind is TokenErrorKind.MissingType or TokenErrorKind.TypeMismatch)
+            {
+                result = document.AddToken(path, value.Type, value.AddJson, null);
+            }
+        }
+        else
+        {
+            result = document.AddToken(path, value.Type, value.AddJson, null);
+        }
         if (result.Applied && value.SetValue != null)
         {
             result = value.SetValue(document, path);

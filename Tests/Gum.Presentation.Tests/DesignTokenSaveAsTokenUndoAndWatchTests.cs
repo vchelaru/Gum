@@ -75,7 +75,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
         _undo.RecordState();
 
         Mock<IDialogService> dialog = new();
-        dialog.Setup(d => d.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("color.accent");
+        dialog.Setup(d => d.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("accent");
         _picker = new DesignTokenPicker(_projectState.Object, Mock.Of<ISetVariableLogic>(), _fileCommands.Object, Mock.Of<IFileSystemRevealService>(),
             _undo, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>), dialog.Object, _ignoreList,
             Mock.Of<IOutputManager>());
@@ -109,7 +109,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
     {
         _picker.SaveAsToken(ColorRow());
 
-        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
+        Lines().ShouldBe(new[] { "Color = {Design:colors.accent}" });
         File.Exists(DesignPath).ShouldBeTrue();
         _project.DesignTokenFiles.Single().Alias.ShouldBe("Design");
 
@@ -122,7 +122,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
 
         _undo.PerformRedo();
 
-        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
+        Lines().ShouldBe(new[] { "Color = {Design:colors.accent}" });
         File.ReadAllText(DesignPath).ShouldContain("accent");
         _project.DesignTokenFiles.Single().Alias.ShouldBe("Design");
     }
