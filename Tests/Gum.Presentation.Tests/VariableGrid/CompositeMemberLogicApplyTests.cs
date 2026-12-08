@@ -317,6 +317,49 @@ public class CompositeMemberLogicApplyTests : BaseTestClass
     }
 
     [Fact]
+    public void Apply_ColorRow_ShouldOfferSaveAsToken_WhichSavesTheRowsToken()
+    {
+        ComponentSave component = MakeColorComponent();
+        DesignTokenRow row = new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState!);
+        Mock<IDesignTokenPicker> picker = new();
+        picker.Setup(x => x.GetRow(It.IsAny<InstanceMember>())).Returns(row);
+        picker.Setup(x => x.CanSaveAsToken(row)).Returns(true);
+        CompositeMemberLogic logic = new(_selectedState.Object, _exposeVariableService.Object, _undoManager.Object, _guiCommands.Object,
+            ObjectFinder.Self, new CompositeMemberRegistry(), _dialogService.Object, _nameVerifier.Object, _clipboardService.Object,
+            new Lazy<IDesignTokenPicker>(() => picker.Object));
+        MemberCategory category = CategoryWith(
+            new InstanceMember("Red", null!),
+            new InstanceMember("Green", null!),
+            new InstanceMember("Blue", null!));
+
+        logic.Apply(new List<MemberCategory> { category }, component, instance: null);
+        CompositeInstanceMember composite = (CompositeInstanceMember)category.Members.Single();
+        composite.ContextMenuEvents[DesignTokenPicker.SaveAsTokenHeader].Invoke(composite, null!);
+
+        picker.Verify(x => x.SaveAsToken(row), Times.Once);
+    }
+
+    [Fact]
+    public void Apply_ColorRow_ShouldNotOfferSaveAsToken_WhenTheProjectCannotSaveTokens()
+    {
+        ComponentSave component = MakeColorComponent();
+        Mock<IDesignTokenPicker> picker = new();
+        picker.Setup(x => x.GetRow(It.IsAny<InstanceMember>()))
+            .Returns(new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState!));
+        CompositeMemberLogic logic = new(_selectedState.Object, _exposeVariableService.Object, _undoManager.Object, _guiCommands.Object,
+            ObjectFinder.Self, new CompositeMemberRegistry(), _dialogService.Object, _nameVerifier.Object, _clipboardService.Object,
+            new Lazy<IDesignTokenPicker>(() => picker.Object));
+        MemberCategory category = CategoryWith(
+            new InstanceMember("Red", null!),
+            new InstanceMember("Green", null!),
+            new InstanceMember("Blue", null!));
+
+        logic.Apply(new List<MemberCategory> { category }, component, instance: null);
+
+        category.Members.Single().ContextMenuEvents.Keys.ShouldNotContain(DesignTokenPicker.SaveAsTokenHeader);
+    }
+
+    [Fact]
     public void Apply_ShouldOfferUnexposeNotExpose_WhenChannelsExposed()
     {
         InstanceSave instance = SetUpInstanceForExpose(out ComponentSave container);

@@ -100,6 +100,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     public List<object> ObjectsSuppressingRefresh { get; private set; } = new List<object>();
 
     private readonly CompositeMemberLogic _compositeMemberLogic;
+    private readonly Lazy<IDesignTokenPicker> _designTokenPicker;
     private readonly ShaderVectorRow _shaderVectorRow;
     private StateSaveCategoryDisplayer _stateSaveCategoryDisplayer;
     private BehaviorShowingLogic _behaviorShowingLogic;
@@ -150,9 +151,11 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IVariableGridHead variableGridHead,
         IBuiltInShaderFiles builtInShaderFiles,
         IVariableReferenceLogic variableReferenceLogic,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        Lazy<IDesignTokenPicker> designTokenPicker)
     {
         _projectRestrictions = projectRestrictions;
+        _designTokenPicker = designTokenPicker;
         _builtInShaderFiles = builtInShaderFiles;
         _selectedState = selectedState;
         _exposeVariableService = exposeVariableService;
@@ -197,7 +200,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _compositeMemberRegistry,
             _dialogService,
             _nameVerifier,
-            _clipboardService);
+            _clipboardService,
+            designTokenPicker);
 
         mPropertyGridDisplayer = new ElementSaveDisplayer(
             new SubtextLogic(),
@@ -1041,7 +1045,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
             foreach (var entry in descriptor.Members)
             {
-                StateReferencingInstanceMember member = new StateReferencingInstanceMember(entry);
+                StateReferencingInstanceMember member = new StateReferencingInstanceMember(entry, SaveAsTokenActions);
                 // Go-to-definition in the VariableReferences editor; the head only attaches to its
                 // string-list editor, and the entry ignores every other variable.
                 member.UiCreated += displayer =>
@@ -1057,6 +1061,16 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             categories.Add(category);
         }
         return categories;
+    }
+
+    // Save as Token on the right-click menu of every row that takes tokens and is not bound to one (#9016).
+    private IEnumerable<VariableContextMenuAction> SaveAsTokenActions(StateReferencingInstanceMember member)
+    {
+        IDesignTokenPicker picker = _designTokenPicker.Value;
+        if (picker.GetRow(member) is DesignTokenRow row && picker.CanSaveAsToken(row))
+        {
+            yield return new VariableContextMenuAction(DesignTokenPicker.SaveAsTokenHeader, () => picker.SaveAsToken(row));
+        }
     }
 
     /// <summary>

@@ -54,7 +54,8 @@ public class DesignTokenPickerTests : BaseTestClass
         Mock<IProjectState> projectState = new();
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
         _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object,
-            Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>));
+            Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
+            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>());
     }
 
     public override void Dispose()
@@ -76,7 +77,8 @@ public class DesignTokenPickerTests : BaseTestClass
     {
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
+        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open")
+                && item.Header != DesignTokenPicker.SaveAsTokenHeader)
             .Select(item => item.Header).ToList();
         tokens.ShouldBe(new[] { "md", "lg" }, ignoreOrder: true);
     }

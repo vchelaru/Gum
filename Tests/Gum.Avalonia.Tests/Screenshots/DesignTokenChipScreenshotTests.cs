@@ -225,6 +225,40 @@ public class DesignTokenChipScreenshotTests
         File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, "hover-fontsize-dark.png"), data.ToArray());
     });
 
+    // The unbound Color row's right-click menu with Save as Token (#9016), for the docs and the PR.
+    [Fact]
+    public void SaveAsTokenRightClickMenu() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        ComponentSave button = tree.Project.Project.Components.First(c => c.Name == "Button");
+        button.DefaultState!.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Remove("Color = {Brand:color.danger}");
+        Gum.ToolStates.ISelectedState selected = TestAppBuilder.Services.GetRequiredService<Gum.ToolStates.ISelectedState>();
+        InstanceSave label = button.Instances.First(i => i.Name == "Label");
+        selected.SelectedInstance = null;
+        Dispatcher.UIThread.RunJobs();
+        selected.SelectedInstance = label;
+        Dispatcher.UIThread.RunJobs();
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            DataUiDisplayBase display = Tab(window).GetVisualDescendants().OfType<DataUiDisplayBase>()
+                .First(d => d.InstanceMember?.Name is string n && (n == "Color" || n.EndsWith(".Color")));
+            ScrollViewer scroller = display.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Point inContent = display.TranslatePoint(new Point(0, 0), (Visual)scroller.Content!)!.Value;
+            scroller.Offset = new Vector(0, Math.Max(0, inContent.Y - 120));
+            ScreenshotWindow.Pump(window);
+            Point p = display.TranslatePoint(new Point(40, Math.Min(11, display.Bounds.Height / 2)), window)!.Value;
+            window.MouseDown(p, MouseButton.Right, RawInputModifiers.None);
+            window.MouseUp(p, MouseButton.Right, RawInputModifiers.None);
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9016-save-as-token-menu-{theme.Key.ToString()!.ToLowerInvariant()}");
+            display.ContextMenu!.Close();
+            ScreenshotWindow.Pump(window);
+        }
+    });
+
     private static MainWindow ShowLabel(ProjectTreeHarness tree)
     {
         File.Copy(TokenFile, Path.Combine(tree.Project.ProjectFolder, "Brand.tokens.json"), overwrite: true);

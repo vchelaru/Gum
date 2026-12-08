@@ -126,6 +126,52 @@ public class DesignTokenChipScenarioTests
         }
     }
 
+    // Save as Token (#9016) is on the right-click menu of every unbound row that takes tokens, and leaves once it is bound.
+    [AvaloniaFact]
+    public void RightClickMenu_OffersSaveAsToken_OnUnboundTokenRowsOnly()
+    {
+        const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
+        (VariableGridHarness grid, _, _) = Create();
+        using (grid)
+        {
+            foreach (string row in new[] { "X", "Width", "FontSize", "Visible", "Font", "IsBold", "Color" })
+            {
+                grid.Member(row).ContextMenuEvents.Keys.ShouldContain(saveAsToken, row);
+            }
+
+            MenuFlyout menu = OpenMenu(grid, "X");
+            Find(menu.Items, "md").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            grid.Member("X").ContextMenuEvents.Keys.ShouldNotContain(saveAsToken);
+            grid.Member("Y").ContextMenuEvents.Keys.ShouldContain(saveAsToken);
+        }
+    }
+
+    // Name and BaseType are properties of the element or instance, not variables, so a reference row cannot set them:
+    // no chip and no Save as Token, whichever is selected.
+    [AvaloniaFact]
+    public void RowsThatAreNotVariables_TakeNoTokens()
+    {
+        const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
+        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        using (grid)
+        {
+            Gum.Plugins.InternalPlugins.VariableGrid.IDesignTokenPicker picker =
+                TestAppBuilder.Services.GetRequiredService<Gum.Plugins.InternalPlugins.VariableGrid.IDesignTokenPicker>();
+            foreach (Action select in new Action[] { () => grid.Select(button), () => grid.Select(label) })
+            {
+                select();
+                foreach (string row in new[] { "Name", "BaseType" })
+                {
+                    picker.GetRow(grid.Member(row)).ShouldBeNull(row);
+                    grid.Member(row).ContextMenuEvents.Keys.ShouldNotContain(saveAsToken, row);
+                }
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared()
     {
