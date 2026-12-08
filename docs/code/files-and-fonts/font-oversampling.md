@@ -67,11 +67,11 @@ On Raylib, oversampling builds the base font of a `TextRuntime` again. Runs that
 Drag the **Zoom** slider to zoom the camera. The text stays sharp because it is oversampled. Turn off **Oversampling** to see how the same text looks without it. The font (`std/DroidSans.ttf`) ships with XnaFiddle, so there is nothing to upload. This sample is MonoGame-only, since it uses `Content.RootDirectory` and the MonoGame `KernSmithFontCreator`.
 
 ```csharp
-using MonoGameGum;
+using Gum;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Forms.DefaultVisuals.V3;
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using KernSmith.Gum;
 using RenderingLibrary;

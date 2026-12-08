@@ -9,7 +9,7 @@ Install `Gum.MonoGame`. This single package pulls in everything needed for code-
 ## Required Usings
 
 ```csharp
-using MonoGameGum;                    // GumService
+using Gum;                            // GumService
 using Gum.Forms;                      // DefaultVisualsVersion
 using Gum.Forms.Controls;             // Button, TextBox, StackPanel, etc.
 using Gum.Wireframe;                  // Anchor, Dock enums
@@ -20,7 +20,7 @@ using Gum.Wireframe;                  // Anchor, Dock enums
 This is the minimal working Game1 class with Gum UI:
 
 ```csharp
-using MonoGameGum;
+using Gum;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
@@ -85,7 +85,7 @@ Do not build these from primitives -- `new Button()` creates its own complete vi
 
 ## Standard Visuals (Advanced Only)
 
-Runtimes like `ColoredRectangleRuntime`, `TextRuntime`, `SpriteRuntime`, `NineSliceRuntime`, and `ContainerRuntime` from `MonoGameGum.GueDeriving` provide exact rendering control. Use these only for custom HUD elements, decorative graphics, or building custom controls. If a Forms control exists for the job, use it instead.
+Runtimes like `ColoredRectangleRuntime`, `TextRuntime`, `SpriteRuntime`, `NineSliceRuntime`, and `ContainerRuntime` from `Gum.GueDeriving` provide exact rendering control. Use these only for custom HUD elements, decorative graphics, or building custom controls. If a Forms control exists for the job, use it instead.
 
 ## Adding Elements to the Scene
 
