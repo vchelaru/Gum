@@ -65,7 +65,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         // A composite line (Color = ...) is stored collapsed but assigns each channel, so expand it
         // against the element that owns the channels before matching.
         ElementSave? lineOwner = instance == null ? owner : _objectFinder.GetElementSave(instance);
-        int FindLine() => list.Value.FindIndex(line => AssignsVariable(line, variableName, lineOwner));
+        int FindLine() => list.Value.FindIndex(line => AssignsVariable(line, variableName, lineOwner, list.Value));
 
         if (FindLine() < 0)
         {
@@ -86,14 +86,14 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         });
     }
 
-    private static bool AssignsVariable(string line, string variableName, ElementSave? lineOwner)
+    private static bool AssignsVariable(string line, string variableName, ElementSave? lineOwner, List<string> listRows)
     {
         if (line.TrimStart().StartsWith("//"))
         {
             return false;
         }
 
-        return ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner).Any(expanded =>
+        return ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner, listRows).Any(expanded =>
         {
             int equalsIndex = expanded.IndexOf('=');
             return equalsIndex > 0 && expanded.Substring(0, equalsIndex).Trim() == variableName;

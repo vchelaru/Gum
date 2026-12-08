@@ -1,7 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.ProjectServices.Editing;
+using Gum.Undo;
+using Gum.Wireframe;
 using GumRuntime;
 
 namespace Gum.ProjectServices;
@@ -13,11 +17,27 @@ namespace Gum.ProjectServices;
 public static class DesignTokenReapplier
 {
     /// <summary>
-    /// Re-applies every element holding a token row (<see cref="Reapply(ElementSave)"/>) and returns those whose saved
-    /// values changed.
+    /// Re-applies every element holding a token row (<see cref="Reapply(ElementSave)"/>), then the elements that read a
+    /// changed one through an element path (<c>Width = Components/Styles.Width</c>), as an in-tool edit's cascade does.
+    /// Returns the elements whose saved values changed. <paramref name="liveRootFor"/> gives an element's displayed tree
+    /// for rows reading live layout, or null.
     /// </summary>
-    public static IReadOnlyList<ElementSave> Reapply(GumProjectSave project) =>
-        FindElementsWithTokenRows(project).Where(Reapply).ToList();
+    public static IReadOnlyList<ElementSave> Reapply(GumProjectSave project, Func<ElementSave, GraphicalUiElement?>? liveRootFor = null)
+    {
+        List<ElementSave> changed = FindElementsWithTokenRows(project).Where(Reapply).ToList();
+        VariableReferenceCascade cascade = new VariableReferenceCascade();
+        foreach (ElementSave element in changed.ToList())
+        {
+            foreach (StoredValueChange change in cascade.ApplyToElementsReading(element, liveRootFor ?? (_ => null), isFullCommit: true).Changes)
+            {
+                if (!changed.Contains(change.Element))
+                {
+                    changed.Add(change.Element);
+                }
+            }
+        }
+        return changed;
+    }
 
     /// <summary>The elements with a state holding a token row, the only ones a token file change can alter.</summary>
     public static IReadOnlyList<ElementSave> FindElementsWithTokenRows(GumProjectSave project) =>

@@ -446,7 +446,7 @@ public sealed class VariableReferenceGraph
                         continue;
                     }
 
-                    foreach (string line in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner))
+                    foreach (string line in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner, list.ValueAsIList))
                     {
                         int equalsIndex = line.IndexOf('=');
                         if (line.StartsWith("//") || equalsIndex < 0)

@@ -199,12 +199,7 @@ public class ReferenceFinder : IReferenceFinder
                         var rightSide = asString.Substring(equalIndex + 1).Trim();
 
                         // Strip optional state prefix from right side (e.g. "Highlighted:OldName.X")
-                        var rightForCheck = rightSide;
-                        var colonIndex = rightSide.IndexOf(":");
-                        if (colonIndex >= 0)
-                        {
-                            rightForCheck = rightSide.Substring(colonIndex + 1);
-                        }
+                        var rightForCheck = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
 
                         // Left side matches when the VariableReferences list is not owned by this
                         // instance itself (SourceObject != oldName), and the left side starts with
@@ -265,8 +260,7 @@ public class ReferenceFinder : IReferenceFinder
                             var rightSide = asString.Substring(equalIndex + 1).Trim();
 
                             // Strip optional state prefix (e.g. "Highlighted:Components/...")
-                            var colonIndex = rightSide.IndexOf(":");
-                            var rightForCheck = colonIndex >= 0 ? rightSide.Substring(colonIndex + 1) : rightSide;
+                            var rightForCheck = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
 
                             if (rightForCheck.StartsWith(qualifiedInstancePrefix))
                             {

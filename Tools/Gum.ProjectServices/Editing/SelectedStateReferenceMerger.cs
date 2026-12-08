@@ -103,7 +103,7 @@ public class SelectedStateReferenceMerger
             List<string> kept = new List<string>();
             foreach (string line in referenceList.Value)
             {
-                foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner))
+                foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner, referenceList.Value))
                 {
                     TryGetQualifiedLeft(expanded, list.SourceObject, out string? qualifiedLeft);
                     if (keepRow(qualifiedLeft, expanded))
@@ -161,7 +161,7 @@ public class SelectedStateReferenceMerger
             ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(state, list.SourceObject);
             foreach (string line in referenceList.Value)
             {
-                foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner))
+                foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner, referenceList.Value))
                 {
                     if (TryGetQualifiedLeft(expanded, list.SourceObject, out string? qualifiedLeft))
                     {

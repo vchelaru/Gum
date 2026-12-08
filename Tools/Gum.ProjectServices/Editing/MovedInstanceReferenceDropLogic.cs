@@ -6,6 +6,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
+using GumRuntime;
 using Gum.StateAnimation.SaveClasses;
 
 namespace Gum.ProjectServices.Editing;
@@ -345,9 +346,9 @@ public class MovedInstanceReferenceDropLogic : IMovedInstanceReferenceDropLogic
                     continue;
                 }
                 string rightSide = line.Substring(line.IndexOf('=') + 1).Trim();
-                int colonIndex = rightSide.IndexOf(':');
-                string read = colonIndex >= 0 ? rightSide.Substring(colonIndex + 1) : rightSide;
-                if (!insideNames.Any(inside => read.StartsWith(inside + ".", StringComparison.Ordinal)))
+                string read = DesignTokenReferences.RemoveStatePrefix(rightSide, out _);
+                // A row reading only tokens moves with its instance (ComponentExtractionLogic), so nothing is lost.
+                if (!DesignTokenReferences.ReadsOnlyTokens(read) && !insideNames.Any(inside => read.StartsWith(inside + ".", StringComparison.Ordinal)))
                 {
                     yield return new MovedInstanceReference(owner,
                         $"{sourceElement.Name} ({defaultState.Name}): {list.Name} line \"{line}\"", GetKeptValue(defaultState, list, line));

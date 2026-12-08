@@ -207,6 +207,9 @@ public class SetVariableLogic : ISetVariableLogic
         // cache; the final commit clears this and re-pushes the value, generating exactly once. See
         // GraphicalUiElement.SuppressFontRegeneration.
         GraphicalUiElement.SuppressFontRegeneration = !isFullCommit;
+        // A typed row reading the alias of an unlisted token file adds that file to the .gumx before the row applies,
+        // in the same undo step as the row (#8975), so the lock is held from here.
+        UndoLock? tokenFileLock = null;
         try
         {
             // This code calls plugin methods and may generate code. We want to generate code
@@ -222,6 +225,19 @@ public class SetVariableLogic : ISetVariableLogic
             using (ToolLog.Begin("ReactToChangedMember", detail: unqualifiedMember))
             {
                 response = ReactToChangedMember(unqualifiedMember, oldValue, instanceContainer, instance, currentState);
+            }
+            if (unqualifiedMember == "VariableReferences" && recordUndo && isFullCommit && currentState != null
+                && _projectState.GumProjectSave is { } project)
+            {
+                List<string> rows = currentState.GetVariableListSave(instance == null ? unqualifiedMember : instance.Name + "." + unqualifiedMember)
+                    ?.ValueAsIList?.OfType<string>().ToList() ?? new List<string>();
+                List<string> oldRows = (oldValue as IEnumerable<object>)?.OfType<string>().ToList() ?? new List<string>();
+                List<string> typedRows = rows.Except(oldRows).ToList();
+                if (typedRows.Count > 0)
+                {
+                    tokenFileLock = _undoManager.RequestLock();
+                    DesignTokenFileAdder.AddFilesReadBy(project, typedRows, _fileCommands, _undoManager);
+                }
             }
 
             var parentElement = instanceContainer as ElementSave;
@@ -307,6 +323,7 @@ public class SetVariableLogic : ISetVariableLogic
         }
         finally
         {
+            tokenFileLock?.Dispose();
             GraphicalUiElement.SuppressFontRegeneration = false;
             ObjectFinder.Self.DisableCache();
         }

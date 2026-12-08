@@ -48,7 +48,7 @@ public class VariableReferenceStatusLogic : IVariableReferenceStatusLogic
                 continue;
             }
 
-            foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner))
+            foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner, lines))
             {
                 int equalsIndex = expanded.IndexOf('=');
                 if (equalsIndex <= 0 || expanded.Substring(0, equalsIndex).Trim() != variableName)

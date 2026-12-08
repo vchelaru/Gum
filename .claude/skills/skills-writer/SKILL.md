@@ -29,6 +29,8 @@ A skill is rarely written whole; it grows as **pulls** act on it — and a pull 
 2. **Bimodal pull.** When a skill is dragged toward a low-density middle between two genuinely distinct sub-topics, don't settle in the valley — split into two skills, each with its own focus.
 3. **Converging pull.** Before drafting a new skill for a fresh gotcha, check whether it's actually one instance of a *general* principle another skill already documents. If so, generalize that skill's existing section and add this case as a second example — don't spin up a new skill scoped to the narrow case.
 
+**Pick the rule's level before writing it.** This applies to any rule in any guidance file, not only new skills. Name two other areas of the project where the same rule would apply. If it applies there too, write the general rule and use this case as its example, because a rule written for one area invites a copy for every other area. Keep a rule area-specific only when its reason exists only in that area.
+
 **Signpost quality bar.** A nudge must name *where to look* — a file, class, or relationship — not merely assert that something exists. "Animation events interact with children" raises a question without reducing search cost; "see event dispatch in `X.cs` — children suppress Y because Z" reduces it. A vague signpost is worse than none: it costs context and resolves nothing.
 
 ## Prose Style — Clarity Beats Brevity

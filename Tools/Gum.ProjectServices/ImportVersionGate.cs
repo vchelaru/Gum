@@ -16,7 +16,7 @@ public interface IImportVersionGate
 /// <inheritdoc/>
 public class ImportVersionGate : IImportVersionGate
 {
-    private const string UpgradeDocsUrl = "https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version";
+    internal const string UpgradeDocsUrl = "https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version";
 
     /// <inheritdoc/>
     public string? GetRejection(int sourceVersion, int destinationVersion, string sourceDescription)

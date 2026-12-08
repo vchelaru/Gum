@@ -260,7 +260,7 @@ public class VariableReferenceCascade : IVariableReferenceCascade
         ElementSave? channelOwner = owner != null ? ObjectFinder.Self.GetElementSave(owner) : element;
         foreach (string row in rows)
         {
-            foreach (string line in ElementSaveExtensions.ExpandCompositeReferenceLine(row, channelOwner))
+            foreach (string line in ElementSaveExtensions.ExpandCompositeReferenceLine(row, channelOwner, rows))
             {
                 int equalsIndex = line.IndexOf('=');
                 if (line.TrimStart().StartsWith("//") || equalsIndex < 0)

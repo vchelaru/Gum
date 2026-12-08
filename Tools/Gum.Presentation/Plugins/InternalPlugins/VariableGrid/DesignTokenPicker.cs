@@ -5,6 +5,7 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Managers;
 using Gum.ProjectServices;
 using Gum.Services;
 using Gum.ToolStates;
@@ -106,8 +107,6 @@ public class DesignTokenMenuItem
 /// <inheritdoc/>
 public class DesignTokenPicker : IDesignTokenPicker
 {
-    private const string TokenFileSuffix = ".tokens.json";
-
     private readonly IProjectState _projectState;
     private readonly ISetVariableLogic _setVariableLogic;
     private readonly IFileCommands _fileCommands;
@@ -296,22 +295,11 @@ public class DesignTokenPicker : IDesignTokenPicker
             {
                 return;
             }
-            DesignTokenFileReference added = new DesignTokenFileReference
+            DesignTokenFileAdder.Add(project, new DesignTokenFileReference
             {
                 Alias = token.Alias,
                 Path = RelativeToProject(project, discovered.Value.FullPath),
-            };
-            void Add()
-            {
-                project.DesignTokenFiles.Add(added);
-                _fileCommands.TryAutoSaveProject();
-            }
-            Add();
-            _undoManager.RecordProjectChange(() =>
-            {
-                project.DesignTokenFiles.Remove(added);
-                _fileCommands.TryAutoSaveProject();
-            }, Add);
+            }, _fileCommands, _undoManager);
         }
 
         VariableListSave<string> list = GetOrAddList(row, out List<string> before);
@@ -362,17 +350,36 @@ public class DesignTokenPicker : IDesignTokenPicker
         {
             return null;
         }
-        for (int i = 0; i < list.Value.Count; i++)
+        // The row that sets the variable: one naming it wins over a composite (Color =, Typography =) that also sets it,
+        // as when the references apply.
+        index = list.Value.FindIndex(line => IsTokenLine(line, row.LeftSide));
+        if (index < 0)
         {
-            string line = list.Value[i];
-            bool typography = row.Types.Contains("typography") && IsTokenLine(line, DesignTokenRow.Typography);
-            if (IsTokenLine(line, row.LeftSide) || typography)
+            ElementSave? channelOwner = row.Instance == null ? row.Element : ObjectFinder.Self.GetElementSave(row.Instance);
+            HashSet<string> written = ChannelNames(row, channelOwner);
+            index = list.Value.FindIndex(line => !line.TrimStart().StartsWith("//") && line.IndexOf('=') > 0
+                && DesignTokenReferences.IsSingleToken(line.Substring(line.IndexOf('=') + 1))
+                && ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner, list.Value)
+                    .Any(expanded => expanded.IndexOf('=') > 0 && written.Contains(expanded.Substring(0, expanded.IndexOf('=')).Trim())));
+        }
+        return index < 0 ? null : list.Value[index].Substring(list.Value[index].IndexOf('=') + 1).Trim();
+    }
+
+    // The variables a row stands for: Red, Green and Blue for a Color row (FillRed... for FillColor), else its own name.
+    private static HashSet<string> ChannelNames(DesignTokenRow row, ElementSave? channelOwner)
+    {
+        HashSet<string> names = new HashSet<string>(StringComparer.Ordinal) { row.LeftSide };
+        int colorIndex = row.LeftSide.IndexOf("Color", StringComparison.Ordinal);
+        if (colorIndex >= 0)
+        {
+            string prefix = row.LeftSide.Substring(0, colorIndex);
+            string suffix = row.LeftSide.Substring(colorIndex + "Color".Length);
+            foreach (string channel in new[] { "Red", "Green", "Blue" })
             {
-                index = i;
-                return line.Substring(line.IndexOf('=') + 1).Trim();
+                names.Add(prefix + channel + suffix);
             }
         }
-        return null;
+        return names;
     }
 
     private static bool Assigns(string line, string leftSide)
@@ -417,20 +424,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
 
         string directory = Path.GetDirectoryName(project.FullFileName)!;
-        List<DesignTokenFileReference> files = project.DesignTokenFiles.ToList();
-        HashSet<string> listedPaths = new HashSet<string>(
-            files.Select(file => Path.GetFullPath(Path.Combine(directory, file.Path))), StringComparer.OrdinalIgnoreCase);
-        HashSet<string> aliases = new HashSet<string>(files.Select(file => file.Alias), StringComparer.Ordinal);
-        foreach (string path in Directory.EnumerateFiles(directory, "*" + TokenFileSuffix, SearchOption.AllDirectories))
-        {
-            string fileName = Path.GetFileName(path);
-            string alias = fileName.Substring(0, fileName.Length - TokenFileSuffix.Length);
-            if (listedPaths.Contains(Path.GetFullPath(path)) || !aliases.Add(alias))
-            {
-                continue;
-            }
-            files.Add(new DesignTokenFileReference { Alias = alias, Path = RelativeToProject(project, path) });
-        }
+        List<DesignTokenFileReference> files = project.DesignTokenFiles.Concat(DesignTokenFileDiscovery.FindUnlistedFiles(project)).ToList();
 
         _cache = new CachedTokens(project, listed, generation,
             DesignTokenResolution.GetTokens(project, files).ToList(),

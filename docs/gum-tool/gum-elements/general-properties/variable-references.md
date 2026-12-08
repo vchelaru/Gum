@@ -544,6 +544,17 @@ How each token type is used:
 
 The older string forms written by Tokens Studio, such as `"#ff0000"` and `"16px"`, are read too.
 
+## Rows That Set the Same Variable (GUM0052)
+
+A row that names a variable, such as `Alpha = 5` or `FontSize = {Brand:size.lg}`, wins over a `Color =` or `Typography =` row that also sets it, whatever their order. For example, these rows set `Red`, `Green` and `Blue` from the token and `Alpha` to 5:
+
+```csharp
+Alpha = 5
+Color = {Brand:color.primary}
+```
+
+Two rows that name the same variable leave the result to their order, so Gum reports a **GUM0052** warning in the **Errors** tab and in `gumcli check`. Remove one of the rows.
+
 ## Design Token With No Value (GUM0051)
 
 A token reference gives no value when its alias is not listed in the project, its file is missing or cannot be read, the file has no token at that path, or the token is the wrong type for the variable (a color token assigned to `Width`). The variable keeps its current value.
