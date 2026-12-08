@@ -579,10 +579,11 @@ public class DialogBox : FrameworkElement, IInputReceiver
 
     private string[] ConvertToPages(string text)
     {
-        // Glyph tags become their character first so pagination measures the real text.
-        text = BbCodeParser.ReplaceGlyphTags(text);
+        // Glyph tags become their character first so pagination measures the real text. Lines come back with '\n'
+        // breaks only, so a '\r' would be a letter the tag indexes count and no line holds.
+        text = BbCodeParser.ReplaceGlyphTags(text).Replace("\r\n", "\n");
 
-        var limitsLines = 
+        var limitsLines =
             this.CoreTextObject.MaxNumberOfLines != null || 
             this.TextComponent.HeightUnits != global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
 
@@ -709,8 +710,9 @@ public class DialogBox : FrameworkElement, IInputReceiver
         return false;
     }
 
-    // Fills the page's lines (a trailing space dropped) and the stripped index each starts at, and returns the
-    // stripped index just past the last line.
+    // Fills the page's lines (the hard break a line ends in and a trailing space dropped) and the stripped index each
+    // starts at, and returns the stripped index just past the last line. AddTags joins the lines with '\n' itself, and
+    // the stripped indexes count no newlines (#9002).
     private static int FillPageLines(List<string> allLines, int firstLine, int count, int firstLineStart,
         List<string> pageLines, List<int> pageLineStarts)
     {
@@ -720,6 +722,10 @@ public class DialogBox : FrameworkElement, IInputReceiver
         for (int i = 0; i < count; i++)
         {
             var line = allLines[firstLine + i] ?? string.Empty;
+            if (line.EndsWith("\n"))
+            {
+                line = line.Substring(0, line.Length - 1);
+            }
             pageLineStarts.Add(start);
             start += line.Length;
             pageLines.Add(line.EndsWith(" ") ? line.Substring(0, line.Length - 1) : line);
