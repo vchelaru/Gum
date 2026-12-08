@@ -43,6 +43,9 @@ public interface IDesignTokenPicker
     /// </summary>
     DesignTokenInfo? GetBoundToken(DesignTokenRow row);
 
+    /// <summary>Whether any of the selected rows is bound to a token; with different tokens (or some unbound), <see cref="GetBinding"/> is null.</summary>
+    bool IsAnyBound(DesignTokenRow row);
+
     /// <summary>
     /// Binds <paramref name="row"/> to <paramref name="token"/>, replacing a line that already assigns the row, as one
     /// undo step. A file the project does not list yet is added to the .gumx under its alias, in the same undo step.
@@ -229,7 +232,8 @@ public class DesignTokenPicker : IDesignTokenPicker
         return new DesignTokenInfo(binding.Substring(1, colon - 1), binding.Substring(colon + 1, binding.Length - colon - 2), null);
     }
 
-    private static bool IsAnyBound(DesignTokenRow row) => row.All.Any(item => FindBinding(item, out _) != null);
+    /// <inheritdoc/>
+    public bool IsAnyBound(DesignTokenRow row) => row.All.Any(item => FindBinding(item, out _) != null);
 
     /// <inheritdoc/>
     public IReadOnlyList<DesignTokenMenuItem> BuildMenu(DesignTokenRow row)

@@ -83,8 +83,10 @@ internal static class DesignTokenChip
             InstanceMember? member = row.DataContext as InstanceMember;
             DesignTokenRow? tokenRow = member == null ? null : picker.GetRow(member);
             DesignTokenInfo? token = tokenRow == null ? null : picker.GetBoundToken(tokenRow);
-            pillHost.IsVisible = token != null;
-            if (token == null || tokenRow == null || member == null)
+            // Selected instances bound differently (or some unbound): a "Mixed" pill, so the x can still unbind them all.
+            bool isMixed = token == null && tokenRow != null && picker.IsAnyBound(tokenRow);
+            pillHost.IsVisible = token != null || isMixed;
+            if (!pillHost.IsVisible || tokenRow == null || member == null)
             {
                 pillHost.Child = null;
                 return;
@@ -230,15 +232,17 @@ internal static class DesignTokenChip
         return host;
     }
 
-    private static Border CreatePill(DesignTokenInfo token, System.Action openMenu, System.Action remove)
+    // A null token is the "Mixed" pill of a selection whose instances are bound differently.
+    private static Border CreatePill(DesignTokenInfo? token, System.Action openMenu, System.Action remove)
     {
         StackPanel content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        Border? swatch = CreateSwatch(token.Type == "color" ? token.Value : null);
+        Border? swatch = CreateSwatch(token?.Type == "color" ? token.Value : null);
         if (swatch != null)
         {
             content.Children.Add(swatch);
         }
-        content.Children.Add(new TextBlock { Text = token.Path.Substring(token.Path.LastIndexOf('.') + 1), VerticalAlignment = VerticalAlignment.Center });
+        string name = token == null ? "Mixed" : token.Path.Substring(token.Path.LastIndexOf('.') + 1);
+        content.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
         Button removeButton = new Button
         {
             Content = GumFluentIcons.Create(FluentIcons.Common.Icon.Dismiss, 10),
@@ -268,9 +272,9 @@ internal static class DesignTokenChip
             VerticalAlignment = VerticalAlignment.Center,
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = content,
-            Tag = token.Reference,
+            Tag = token?.Reference,
         };
-        ToolTip.SetTip(pill, token.Value ?? token.Reference);
+        ToolTip.SetTip(pill, token == null ? "The selected instances use different tokens" : token.Value ?? token.Reference);
         void ApplySolidColors()
         {
             Color window = Flatten(Colors.Black, Resolve(pill, "Frb.Brushes.Background") ?? Colors.Black);

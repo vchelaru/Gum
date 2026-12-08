@@ -218,6 +218,45 @@ public class DesignTokenChipScenarioTests
     }
 
     [AvaloniaFact]
+    public void MixedMultiSelect_ShowsAMixedPill_ItsMenuChecksNothing_AndItsXUnbindsEveryInstance()
+    {
+        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        using (grid)
+        {
+            InstanceSave caption = grid.Project.AddInstance(button, "Caption", "Text");
+            button.DefaultState.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Label.VariableReferences",
+                Type = "string",
+                Value = new List<string> { "X = {Brand:spacing.md}" },
+            });
+            grid.Select(button);
+            grid.Select(label, caption);
+
+            Border host = Pill(grid, "X");
+            host.IsVisible.ShouldBeTrue();
+            host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "Mixed");
+
+            Border pill = (Border)host.Child!;
+            grid.Input.ClickAt(pill.TranslatePoint(new Point(8, pill.Bounds.Height / 2), grid.Input.Window)!.Value);
+            MenuFlyout menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(host)!;
+            menu.Items.OfType<MenuItem>().ShouldAllBe(item => item.Icon == null);
+            menu.Hide();
+
+            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.PillRemoveClass))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            grid.Settle();
+
+            ElementSave element = grid.SelectedState.SelectedElement!;
+            foreach (string name in new[] { "Label", "Caption" })
+            {
+                (element.DefaultState.GetVariableListSave(name + ".VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+            }
+            Pill(grid, "X").IsVisible.ShouldBeFalse();
+        }
+    }
+
+    [AvaloniaFact]
     public void ClickingThePill_OpensTheFlatMenu_WithTheBoundTokenChecked()
     {
         (VariableGridHarness grid, _, _) = Create();
