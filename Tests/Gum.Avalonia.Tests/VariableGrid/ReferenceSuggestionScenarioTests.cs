@@ -226,6 +226,35 @@ public class ReferenceSuggestionScenarioTests
         box.Text.ShouldBe("FontSize = {Brand:spacing.md}");
         popup.IsOpen.ShouldBeFalse();
     }
+
+    [AvaloniaFact]
+    public void AcceptingATokenFromAnUnlistedFile_ThenApplying_ListsTheFile_AndUndoesBothInOneStep()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            { "spacing": { "md": { "$type": "dimension", "$value": "16px" } } }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+        grid.TypeLines("VariableReferences", "X = {");
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+
+        Press(grid, Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+
+        ElementSave element = grid.SelectedState.SelectedElement!;
+        element.DefaultState.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "X = {Brand:spacing.md}" });
+        VariableGridHarness.StoredValue(element, "Label.X").ShouldBe(16f);
+        grid.Project.Project.DesignTokenFiles.Single().Alias.ShouldBe("Brand");
+
+        grid.Undo();
+
+        grid.Project.Project.DesignTokenFiles.ShouldBeEmpty();
+        (grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+    }
 }
 
 /// <summary>Empties the reference editor before the harness goes, so unapplied text never reaches focus-loss apply.</summary>
