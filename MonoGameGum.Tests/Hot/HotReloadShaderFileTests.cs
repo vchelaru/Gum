@@ -307,6 +307,34 @@ public class HotReloadShaderFileTests : BaseTestClass
         harness.SingleFailure().Message.ShouldContain("effect.slang");
     }
 
+    [Fact]
+    public void Update_PrintsTheFileAndTheCompilerError_WhenTheChangedShaderDoesNotCompile()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.slang");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+        TextWriter originalError = Console.Error;
+        StringWriter captured = new StringWriter();
+        Console.SetError(captured);
+        try
+        {
+            harness.ChangeAndUpdate(shaderPath, container);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // The message spans lines; the "[Gum] " prefix starts its first one.
+        string output = captured.ToString();
+        int start = output.IndexOf("[Gum] Hot reload could not load the changed shader", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, output);
+        string printed = output.Substring(start);
+        printed.Split('\n')[0].ShouldContain("effect.slang");
+        printed.ShouldContain("expected ')'");
+    }
+
     [Theory]
     [InlineData(typeof(InvalidOperationException))]
     [InlineData(typeof(NotSupportedException))]
@@ -476,6 +504,23 @@ public class HotReloadShaderFileTests : BaseTestClass
         EffectOf(first).ShouldBeSameAs(harness.Effects[0]);
         EffectOf(second).ShouldBeSameAs(harness.Effects[1]);
         harness.Effects[0].IsDisposed.ShouldBeFalse("the first container still draws with it");
+    }
+
+    [Fact]
+    public void Update_DisposesAnEffectOnlyAFailedContainerKept_OnceALaterSaveMovesItOff()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime first = harness.ShadedContainer(shaderPath);
+        ContainerRuntime second = harness.ShadedContainer(shaderPath);
+        harness.FailWith = new InvalidOperationException("device lost");
+        harness.FailCount = 1;
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        EffectOf(first).ShouldNotBeSameAs(harness.Effects[0]);
+        harness.Effects[0].IsDisposed.ShouldBeTrue("no container draws with it anymore");
     }
 
     [Fact]
