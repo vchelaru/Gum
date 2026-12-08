@@ -9,7 +9,7 @@ using System;
 
 namespace MonoGameGumFromFile.Screens;
 
-partial class MvvmScreenRuntime : Gum.Wireframe.InteractiveGue
+partial class MvvmScreenRuntime : Gum.Wireframe.GraphicalUiElement
 {
     MvvmScreenViewModel ViewModel => (MvvmScreenViewModel)BindingContext;
 
