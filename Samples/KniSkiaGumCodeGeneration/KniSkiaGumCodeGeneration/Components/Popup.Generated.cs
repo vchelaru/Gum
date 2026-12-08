@@ -10,20 +10,21 @@ using KniSkiaGumCodeGeneration.Components;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace KniSkiaGumCodeGeneration.Components;
+[global::Gum.DataTypes.GumElement("Popup")]
 partial class Popup
 {
-    #if UNITY_5_3_OR_NEWER
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("Popup") ?? throw new System.InvalidOperationException("Could not find an element named Popup - did you forget to load a Gum project?");
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Popup");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new Popup(visual);
             return visual;
         });
@@ -43,24 +44,69 @@ partial class Popup
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public Popup() : base(new ContainerRuntime())
+    private static ContainerRuntime CreateRootVisual()
     {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public Popup() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
 
-        this.Visual.Height = 176f;
-         
-        this.Visual.Width = 272f;
-        this.Visual.X = 0f;
-        this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
-        this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
-        this.Visual.Y = 0f;
-        this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
-        this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
+            this.Visual.Height = 176f;
+             
+            this.Visual.Width = 272f;
+            this.Visual.X = 0f;
+            this.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
+            this.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            this.Visual.Y = 0f;
+            this.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
+            this.Visual.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            if (elementSave != null)
+            {
+                var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);
+                if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, this.Visual);
+            }
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -68,12 +114,44 @@ partial class Popup
         NineSliceInstance = new global::Gum.GueDeriving.NineSliceRuntime();
         NineSliceInstance.ElementSave = ObjectFinder.Self.GetStandardElement("NineSlice");
         if (NineSliceInstance.ElementSave != null) NineSliceInstance.AddStatesAndCategoriesRecursivelyToGue(NineSliceInstance.ElementSave);
-        if (NineSliceInstance.ElementSave != null) NineSliceInstance.SetInitialState();
+        if (NineSliceInstance.ElementSave != null)
+        {
+            this.NineSliceInstance.ExposeChildrenEvents = false;
+            this.NineSliceInstance.Animate = false;
+            this.NineSliceInstance.Blend = global::Gum.RenderingLibrary.Blend.Normal;
+            this.NineSliceInstance.Height = 64f;
+            this.NineSliceInstance.SourceFileName = @"";
+            this.NineSliceInstance.Width = 64f;
+        }
+        NineSliceInstance.AfterFullCreation();
+        NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
+        NineSliceInstance.ElementGueContainingThis = this.Visual;
         NineSliceInstance.Name = "NineSliceInstance";
         TextInstance = new global::Gum.GueDeriving.TextRuntime();
         TextInstance.ElementSave = ObjectFinder.Self.GetStandardElement("Text");
         if (TextInstance.ElementSave != null) TextInstance.AddStatesAndCategoriesRecursivelyToGue(TextInstance.ElementSave);
-        if (TextInstance.ElementSave != null) TextInstance.SetInitialState();
+        if (TextInstance.ElementSave != null)
+        {
+            this.TextInstance.ExposeChildrenEvents = false;
+            this.TextInstance.CustomFontFile = @"";
+            this.TextInstance.Font = @"Arial";
+            this.TextInstance.FontScale = 1f;
+            this.TextInstance.FontSize = 18;
+            this.TextInstance.Height = 50f;
+            this.TextInstance.HeightUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+            this.TextInstance.IsBold = false;
+            this.TextInstance.IsItalic = false;
+            this.TextInstance.LineHeightMultiplier = 1f;
+            this.TextInstance.OutlineThickness = 0;
+            this.TextInstance.Text = @"Hello";
+            this.TextInstance.UseCustomFont = false;
+            this.TextInstance.UseFontSmoothing = true;
+            this.TextInstance.Width = 100f;
+            this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.Absolute;
+        }
+        TextInstance.AfterFullCreation();
+        TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
+        TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
@@ -81,6 +159,7 @@ partial class Popup
         NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
         TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("Popup");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.NineSliceInstance);

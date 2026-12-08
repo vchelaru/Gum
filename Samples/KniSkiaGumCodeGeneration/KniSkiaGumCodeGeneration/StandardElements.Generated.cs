@@ -16,8 +16,8 @@ namespace KniSkiaGumCodeGeneration;
 
 internal static class StandardElementsCodeGenRegistration
 {
-    #if UNITY_5_3_OR_NEWER
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
     [ModuleInitializer]
     #endif
@@ -878,7 +878,8 @@ internal static class StandardElementsCodeGenRegistration
   </StandardElementSave>
 </ArrayOfStandardElementSave>";
         using StringReader reader = new StringReader(xml);
-        List<StandardElementSave> standards = (List<StandardElementSave>)serializer.Deserialize(reader);
+        using global::System.Xml.XmlReader xmlReader = global::System.Xml.XmlReader.Create(reader);
+        List<StandardElementSave> standards = (List<StandardElementSave>)serializer.Deserialize(xmlReader);
         foreach (StandardElementSave standard in standards)
         {
             standard.Initialize(defaultState: null, tolerateMissingDefaultStates: true);
