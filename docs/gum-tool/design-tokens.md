@@ -122,7 +122,7 @@ To save a Text's `Font`, `FontSize`, `IsBold`, `LetterSpacing` and `LineHeightMu
 
     <figure><img src="../.gitbook/assets/save-text-style-as-token-menu.png" alt=""><figcaption><p>Save Text Style as Token on the Font row's right-click menu</p></figcaption></figure>
 
-Gum writes `FontSize` and `LetterSpacing` in pixels, `IsBold` as font weight 700 (or 400 when not bold), and `LineHeightMultiplier` as the line height. The element gets a `Typography = {Design:typography.body}` row, which sets all five variables. The item shows only for a system font (**Font Source** set to **System Font** and **Use Custom Font** unchecked), and not when the Text already has a `Typography =` token row or its Font row is bound to a token. A Font row with a font from a file offers no **Save as Token...** either.
+Gum writes `FontSize` and `LetterSpacing` in pixels, `IsBold` as font weight 700 (or 400 when not bold), and `LineHeightMultiplier` as the line height. The element gets a `Typography = {Design:typography.body}` row, which sets all five variables. A font file in `Font` is saved as the token's font family. The item does not show when **Use Custom Font** is checked, when the Text already has a `Typography =` token row, or when its Font row is bound to a token.
 
 ## Token Types
 

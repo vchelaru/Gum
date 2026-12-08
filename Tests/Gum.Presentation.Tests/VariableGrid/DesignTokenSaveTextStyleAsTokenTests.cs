@@ -141,18 +141,29 @@ public class DesignTokenSaveTextStyleAsTokenTests : BaseTestClass
         _sut.CanSaveTextStyleAsToken(FontRow()).ShouldBeFalse();
     }
 
-    // A fontFamily is a family name: a font from a file (Font Source "From File", or Use Custom Font) is not saved as one,
-    // nor as a string token on the Font row.
+    // A font file in Font is Gum's normal font and is saved like a family name. With Use Custom Font the Font value is
+    // ignored, so the Font row offers no token.
     [Theory]
-    [InlineData("Fonts/LiberationSans-Regular.ttf", false)]
-    [InlineData("Arial", true)]
-    public void FontFromAFile_ShouldOfferNoTokenOnTheFontRow(string font, bool useCustomFont)
+    [InlineData("Fonts/LiberationSans-Regular.ttf", false, true)]
+    [InlineData("Arial", false, true)]
+    [InlineData("Arial", true, false)]
+    public void FontRow_ShouldOfferTokens_UnlessUseCustomFont(string font, bool useCustomFont, bool offered)
     {
         SetStyle(font, 18, isBold: false, letterSpacing: 0, lineHeight: 1);
         _button.DefaultState!.SetValue("Label.UseCustomFont", useCustomFont, "bool");
 
-        _sut.CanSaveTextStyleAsToken(FontRow()).ShouldBeFalse();
-        _sut.CanSaveAsToken(FontRow()).ShouldBeFalse();
+        _sut.CanSaveTextStyleAsToken(FontRow()).ShouldBe(offered);
+        _sut.CanSaveAsToken(FontRow()).ShouldBe(offered);
         _sut.CanSaveAsToken(Row("FontSize", "number", "dimension")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void SaveTextStyleAsToken_WithAFontFile_ShouldKeepThePathAsFontFamily()
+    {
+        SetStyle("Fonts/LiberationSans-Regular.ttf", 18, isBold: false, letterSpacing: 0, lineHeight: 1);
+
+        _sut.SaveTextStyleAsToken(FontRow());
+
+        Resolve("{Design:typography.body}.FontFamily").ShouldBe("\"Fonts/LiberationSans-Regular.ttf\"");
     }
 }

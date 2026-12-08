@@ -131,11 +131,9 @@ public class DesignTokenChipScenarioTests
     public void RightClickMenu_OffersSaveAsToken_OnUnboundTokenRowsOnly()
     {
         const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
-        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        (VariableGridHarness grid, _, _) = Create();
         using (grid)
         {
-            // A system font: a font file is saved as no token (#9019).
-            UseSystemFont(grid, button, label);
             foreach (string row in new[] { "X", "Width", "FontSize", "Visible", "Font", "IsBold", "Color" })
             {
                 grid.Member(row).ContextMenuEvents.Keys.ShouldContain(saveAsToken, row);
@@ -174,29 +172,19 @@ public class DesignTokenChipScenarioTests
         }
     }
 
-    private static void UseSystemFont(VariableGridHarness grid, ComponentSave button, InstanceSave label)
-    {
-        button.DefaultState!.SetValue("Label.Font", "Arial", "string");
-        grid.Select(button);
-        grid.Select(label);
-    }
-
-    // Save Text Style as Token (#9019) is on the Font row's right-click menu only, and only for a system font: a font
-    // file (the new project default) is no fontFamily, so its Font row offers no token at all.
+    // Save Text Style as Token (#9019) is on the Font row's right-click menu only, with the new project default font
+    // file in Font.
     [AvaloniaFact]
-    public void RightClickMenu_OffersSaveTextStyleAsToken_OnASystemFontRowOnly()
+    public void RightClickMenu_OffersSaveTextStyleAsToken_OnTheFontRowOnly()
     {
         const string saveTextStyle = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveTextStyleAsTokenHeader;
         const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
-        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        (VariableGridHarness grid, ComponentSave button, _) = Create();
         using (grid)
         {
             (button.DefaultState!.GetValueRecursive("Label.Font") as string).ShouldNotBeNull().ShouldEndWith(".ttf");
-            grid.Member("Font").ContextMenuEvents.Keys.ShouldNotContain(saveTextStyle);
-            grid.Member("Font").ContextMenuEvents.Keys.ShouldNotContain(saveAsToken);
-
-            UseSystemFont(grid, button, label);
             grid.Member("Font").ContextMenuEvents.Keys.ShouldContain(saveTextStyle);
+            grid.Member("Font").ContextMenuEvents.Keys.ShouldContain(saveAsToken);
             foreach (string row in new[] { "FontSize", "IsBold", "X", "Color" })
             {
                 grid.Member(row).ContextMenuEvents.Keys.ShouldNotContain(saveTextStyle, row);

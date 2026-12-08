@@ -265,15 +265,6 @@ public class DesignTokenChipScreenshotTests
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         MainWindow window = ShowLabel(tree);
-        // A system font: a font file is saved as no token.
-        ComponentSave button = tree.Project.Project.Components.First(c => c.Name == "Button");
-        button.DefaultState!.SetValue("Label.Font", "Arial", "string");
-        Gum.ToolStates.ISelectedState selected = TestAppBuilder.Services.GetRequiredService<Gum.ToolStates.ISelectedState>();
-        InstanceSave label = button.Instances.First(i => i.Name == "Label");
-        selected.SelectedInstance = null;
-        Dispatcher.UIThread.RunJobs();
-        selected.SelectedInstance = label;
-        Dispatcher.UIThread.RunJobs();
         foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
         {
             window.RequestedThemeVariant = theme;

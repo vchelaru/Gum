@@ -15,7 +15,6 @@ using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
 using GumRuntime;
-using RenderingLibrary.Graphics.Fonts;
 using Gum.PropertyGridHelpers;
 using WpfDataUi.DataTypes;
 
@@ -417,14 +416,13 @@ public class DesignTokenPicker : IDesignTokenPicker
         GumProjectSave? project = _projectState.GumProjectSave;
         // A row already bound to a token has its value in a token file.
         return SaveTypeFor(row) != null && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName)
-            && !IsAnyBound(row) && !row.All.Any(IsFontFromFile);
+            && !IsAnyBound(row) && !row.All.Any(IsFontIgnored);
     }
 
-    // A Font row whose font comes from a file (a font file path, or Use Custom Font): its value is no family name, so it
-    // is saved as no token.
-    private static bool IsFontFromFile(DesignTokenRow row) =>
-        row.LeftSide == "Font" && (row.State.GetValueRecursive(Owner(row) + "UseCustomFont") is true
-            || BmfcSave.IsFontFilePath(row.State.GetValueRecursive(Owner(row) + "Font") as string));
+    // A Font row under Use Custom Font: the font comes from CustomFontFile and the Font value is ignored, so it is saved
+    // as no token. A font file path in Font is the normal font and is saved like any value.
+    private static bool IsFontIgnored(DesignTokenRow row) =>
+        row.LeftSide == "Font" && row.State.GetValueRecursive(Owner(row) + "UseCustomFont") is true;
 
     /// <inheritdoc/>
     public void SaveAsToken(DesignTokenRow row)
@@ -442,7 +440,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         GumProjectSave? project = _projectState.GumProjectSave;
         return row.LeftSide == "Font" && row.Types.Contains("typography") && project != null && project.UsesDesignTokens
             && !string.IsNullOrEmpty(project.FullFileName) && !IsAnyBound(row) && !row.All.Any(HasTypographyTokenLine)
-            && !row.All.Any(IsFontFromFile)
+            && !row.All.Any(IsFontIgnored)
             && row.All.All(target => TypographyVariables.All(name => target.State.GetValueRecursive(Owner(target) + name) != null));
     }
 
