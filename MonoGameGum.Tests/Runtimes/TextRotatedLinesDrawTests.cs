@@ -145,6 +145,31 @@ public class TextRotatedLinesDrawTests : BaseTestClass
         Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(45f)]
+    public void Draw_RotatedDropshadow_MatchesTheUnrotatedDrawTurned(float rotation)
+    {
+        // The shadow's offset is part of the drawing, so it turns with the text.
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> unrotated = Draw(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, 0)),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+        List<Glyph> rotated = Draw(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, rotation)),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
+    }
+
+    static TextRuntime WithDropshadow(TextRuntime runtime)
+    {
+        Text text = (Text)runtime.RenderableComponent!;
+        text.BitmapFont!.ShadowFont = CreateStubFont();
+        text.HasDropshadow = true;
+        text.DropshadowOffsetX = 3;
+        text.DropshadowOffsetY = 5;
+        return runtime;
+    }
+
     [Fact]
     public void Draw_Rotated_MatchesTheUnrotatedDrawTurnedAboutTheOrigin()
     {
