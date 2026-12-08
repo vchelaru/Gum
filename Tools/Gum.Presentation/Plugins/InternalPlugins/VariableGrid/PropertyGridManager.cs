@@ -150,7 +150,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IVariableGridHead variableGridHead,
         IBuiltInShaderFiles builtInShaderFiles,
         IVariableReferenceLogic variableReferenceLogic,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        Lazy<IDesignTokenPicker> designTokenPicker)
     {
         _projectRestrictions = projectRestrictions;
         _builtInShaderFiles = builtInShaderFiles;
@@ -197,7 +198,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _compositeMemberRegistry,
             _dialogService,
             _nameVerifier,
-            _clipboardService);
+            _clipboardService,
+            designTokenPicker);
 
         mPropertyGridDisplayer = new ElementSaveDisplayer(
             new SubtextLogic(),

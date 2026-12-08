@@ -33,6 +33,7 @@ public class CompositeMemberLogic
     private readonly IDialogService _dialogService;
     private readonly INameVerifier _nameVerifier;
     private readonly IClipboardService _clipboardService;
+    private readonly Lazy<IDesignTokenPicker>? _designTokenPicker;
 
     public CompositeMemberLogic(
         ISelectedState selectedState,
@@ -43,7 +44,8 @@ public class CompositeMemberLogic
         ICompositeMemberRegistry registry,
         IDialogService dialogService,
         INameVerifier nameVerifier,
-        IClipboardService clipboardService)
+        IClipboardService clipboardService,
+        Lazy<IDesignTokenPicker>? designTokenPicker = null)
     {
         _selectedState = selectedState;
         _exposeVariableService = exposeVariableService;
@@ -54,6 +56,7 @@ public class CompositeMemberLogic
         _dialogService = dialogService;
         _nameVerifier = nameVerifier;
         _clipboardService = clipboardService;
+        _designTokenPicker = designTokenPicker;
     }
 
     /// <summary>
@@ -232,6 +235,13 @@ public class CompositeMemberLogic
             (_, _) => _clipboardService.SetText(GetCompositeQualifiedName(element, instance, compositeName)));
 
         TryAddExposeMenu(composite, descriptor, triple, element, instance, exposedChannelVariables);
+
+        // Save as Token is always on a color row's right-click menu (the chip offers it too, once a color token exists).
+        IDesignTokenPicker? picker = _designTokenPicker?.Value;
+        if (picker != null && picker.GetRow(composite) is DesignTokenRow tokenRow && picker.CanSaveAsToken(tokenRow))
+        {
+            composite.ContextMenuEvents.Add(DesignTokenPicker.SaveAsTokenHeader, (_, _) => picker.SaveAsToken(tokenRow));
+        }
 
         int insertIndex = triple.ChannelMembers.Min((member) => category.Members.IndexOf(member));
         foreach (InstanceMember channelMember in triple.ChannelMembers)

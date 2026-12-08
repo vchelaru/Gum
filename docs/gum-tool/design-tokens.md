@@ -100,6 +100,17 @@ The rest of the token menu:
 
 Typing `{` in the **Variable References** box lists the project's token files, and typing `{Alias:` lists that file's tokens, with the ones that fit the variable first. With several instances selected, picking a token from the chip binds all of them at once.
 
+## Saving a Color as a Token
+
+To turn a color you already set into a token:
+
+1. Right-click a color row, such as **Color** or **Dropshadow Color**, and pick **Save as Token...**. Once the project has a color token, the chip menu has the same item.
+2. Type the token's name, such as `color.primary`, and click OK. A name the file already has is refused.
+
+    <figure><img src="../.gitbook/assets/save-color-as-token-menu.png" alt=""><figcaption><p>Save as Token on the Color row's right-click menu</p></figcaption></figure>
+
+Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Tokens.tokens.json` beside the `.gumx`, listed under the alias `Tokens`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
+
 ## Token Types
 
 Each token type sets these variables:

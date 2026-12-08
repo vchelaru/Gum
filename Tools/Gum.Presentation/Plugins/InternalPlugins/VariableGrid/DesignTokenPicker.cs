@@ -5,8 +5,12 @@ using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.Services.Dialogs;
+using AmberIndex;
+using ToolsUtilities;
 using Gum.Services;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -54,6 +58,15 @@ public interface IDesignTokenPicker
 
     /// <summary>Removes the line that binds <paramref name="row"/> to a token; the row keeps its value.</summary>
     void Remove(DesignTokenRow row);
+
+    /// <summary>Whether <see cref="SaveAsToken"/> works on <paramref name="row"/>: a color row in a project that uses design tokens.</summary>
+    bool CanSaveAsToken(DesignTokenRow row);
+
+    /// <summary>
+    /// Asks for a name, adds the row's color as a token to the project's first token file (creating and listing
+    /// <c>Tokens.tokens.json</c> when it has none), and binds the row to it, all as one undo step (#9016).
+    /// </summary>
+    void SaveAsToken(DesignTokenRow row);
 }
 
 /// <summary>A Variables tab row as the token picker sees it.</summary>
@@ -136,13 +149,23 @@ public class DesignTokenPicker : IDesignTokenPicker
     private readonly IUndoManager _undoManager;
     private readonly IPluginManager _pluginManager;
     private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
+    private readonly IDialogService _dialogService;
+    private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
+    private readonly IOutputManager _outputManager;
     private CachedTokens? _cache;
+
+    /// <summary>The menu item, on the chip and the row's right-click menu, that runs <see cref="SaveAsToken"/>.</summary>
+    public const string SaveAsTokenHeader = "Save as Token...";
 
     /// <summary>Creates the picker.</summary>
     public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
         IFileSystemRevealService revealService, IUndoManager undoManager, IPluginManager pluginManager,
-        Lazy<IVariableReferenceLogic> variableReferenceLogic)
+        Lazy<IVariableReferenceLogic> variableReferenceLogic, IDialogService dialogService, IFileWatchIgnoreList fileWatchIgnoreList,
+        IOutputManager outputManager)
     {
+        _dialogService = dialogService;
+        _fileWatchIgnoreList = fileWatchIgnoreList;
+        _outputManager = outputManager;
         _pluginManager = pluginManager;
         _variableReferenceLogic = variableReferenceLogic;
         _undoManager = undoManager;
@@ -254,12 +277,17 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
 
         List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
+        bool canSave = CanSaveAsToken(row);
+        if ((files.Count > 0 || canSave) && items.Count > 0)
+        {
+            items.Add(DesignTokenMenuItem.Separator());
+        }
+        if (canSave)
+        {
+            items.Add(new DesignTokenMenuItem(SaveAsTokenHeader, () => SaveAsToken(row)));
+        }
         if (files.Count > 0)
         {
-            if (items.Count > 0)
-            {
-                items.Add(DesignTokenMenuItem.Separator());
-            }
             foreach ((string _, string fullPath) in files)
             {
                 items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)));
@@ -358,6 +386,123 @@ public class DesignTokenPicker : IDesignTokenPicker
             list.Value.RemoveAt(index);
             _setVariableLogic.PropertyValueChanged("VariableReferences", before, target.Instance, target.State);
         }
+    }
+
+    /// <inheritdoc/>
+    public bool CanSaveAsToken(DesignTokenRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        return row.Types.Contains("color") && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName);
+    }
+
+    // AddToken needs a value to write; SetValue then replaces it with the row's color, so AmberIndex writes the real value.
+    private const string PlaceholderColorJson = """{"colorSpace":"srgb","components":[0,0,0]}""";
+
+    /// <inheritdoc/>
+    public void SaveAsToken(DesignTokenRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || !CanSaveAsToken(row))
+        {
+            return;
+        }
+        DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault();
+        DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Tokens", Path = "Tokens.tokens.json" };
+        string fullPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, file.Path));
+        byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+        TokenColor color = ReadColor(row);
+
+        string? name = _dialogService.GetUserString($"Save this color as a token in {Path.GetFileName(fullPath)}.", "Save as Token",
+            new GetUserStringOptions
+            {
+                InitialValue = "color.",
+                Validator = candidate => TryAddColor(before, candidate ?? string.Empty, color, out _, out string? refusal) ? null : refusal,
+            });
+        if (name == null || !TryAddColor(before, name, color, out byte[]? after, out _))
+        {
+            return;
+        }
+
+        // The file write, the .gumx entry and the binding are one undo step: the binding records the element step the
+        // project changes attach to.
+        using IDisposable undoScope = BeginEdit(row);
+        WriteTokenFile(fullPath, after);
+        _undoManager.RecordProjectChange(() => ReplaceTokenFile(fullPath, after, before), () => ReplaceTokenFile(fullPath, before, after));
+        DesignTokenResolution.Invalidate();
+        if (listed == null)
+        {
+            DesignTokenFileAdder.Add(project, file, _fileCommands, _undoManager);
+        }
+        DesignTokenInfo token = new DesignTokenInfo(file.Alias, name, "color");
+        foreach (DesignTokenRow target in row.All)
+        {
+            Bind(target, token);
+        }
+    }
+
+    private static bool TryAddColor(byte[]? before, string path, TokenColor color, out byte[]? after, out string? refusal)
+    {
+        after = null;
+        TokenDocument document = before == null ? TokenDocument.Create() : TokenDocument.Load(before);
+        TokenEditResult result = document.AddToken(path, "color", PlaceholderColorJson, null);
+        if (result.Applied)
+        {
+            result = document.SetValue(path, color);
+        }
+        refusal = result.Error?.Message;
+        if (!result.Applied)
+        {
+            return false;
+        }
+        after = document.ToUtf8Bytes();
+        return true;
+    }
+
+    // The row's color as the token's value: Red, Green, Blue and Alpha (FillRed... for FillColor), each byte / 255.
+    private static TokenColor ReadColor(DesignTokenRow row)
+    {
+        int colorIndex = row.LeftSide.IndexOf("Color", StringComparison.Ordinal);
+        string prefix = colorIndex < 0 ? string.Empty : row.LeftSide.Substring(0, colorIndex);
+        string suffix = colorIndex < 0 ? string.Empty : row.LeftSide.Substring(colorIndex + "Color".Length);
+        string owner = row.Instance == null ? string.Empty : row.Instance.Name + ".";
+        byte Channel(string channel)
+        {
+            object? value = row.State.GetValueRecursive(owner + prefix + channel + suffix);
+            return value == null ? (byte)255 : (byte)Math.Clamp(Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture), 0, 255);
+        }
+        byte red = Channel("Red");
+        byte green = Channel("Green");
+        byte blue = Channel("Blue");
+        byte alpha = Channel("Alpha");
+        return new TokenColor(TokenColorSpace.Srgb, red / 255.0, green / 255.0, blue / 255.0, alpha / 255.0, $"#{red:x2}{green:x2}{blue:x2}");
+    }
+
+    private void WriteTokenFile(string fullPath, byte[]? bytes)
+    {
+        FilePath filePath = new FilePath(fullPath);
+        _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
+        if (bytes == null)
+        {
+            File.Delete(fullPath);
+            return;
+        }
+        File.WriteAllBytes(fullPath, bytes);
+        _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+    }
+
+    // Undo and redo of a token file write: only while the file still holds what this action left (null: no file), so an
+    // edit made outside Gum since is kept.
+    private void ReplaceTokenFile(string fullPath, byte[]? expected, byte[]? replacement)
+    {
+        byte[]? current = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+        bool unchanged = current == null ? expected == null : expected != null && current.AsSpan().SequenceEqual(expected);
+        if (!unchanged)
+        {
+            _outputManager.AddOutput($"Kept {Path.GetFileName(fullPath)}: it changed outside Gum since the token was saved.");
+            return;
+        }
+        WriteTokenFile(fullPath, replacement);
+        DesignTokenResolution.Invalidate();
     }
 
     private static VariableListSave<string> GetOrAddList(DesignTokenRow row, out List<string> before)
