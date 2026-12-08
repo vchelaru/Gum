@@ -52,6 +52,7 @@ The 200 ms debounce coalesces the Gum tool's multi-file save burst into one relo
 2. `GumProjectSave.Load` + `Initialize`; swap into `ObjectFinder.Self.GumProjectSave`.
 3. Reload animations: enumerate `*Animations.ganx` under the source directory via a `LooseFileGumFileProvider` and load each through `GumService.LoadAnimationsFromProvider` into the new project (no `RelativeDirectory` swap — the provider is rooted at the source dir).
 4. `ApplyDiff(roots, newProject, SystemManagers.Default)` — applies the in-place reconciliation walk described below.
+   - Then `ReparseTokenMarkup` re-parses every Text whose `StoredMarkupText` holds `{`, through the host's `ReparseTextMarkup` property (set by `GumService` and `GumServiceSkiaBase`). The diff never re-sets a Text whose string is unchanged, and a BBCode token tag reads the token files. A manager built without the property skips this.
 5. Fire `ReloadCompleted` (only when the reload applied), then `ReloadFinished` with a `HotReloadResult` (every attempt, applied or not). See "Reload Result" below.
 
 ## ApplyDiff — In-Place Reconciliation Walk

@@ -176,6 +176,8 @@ text.Text = "Level [Color={Design:colors.level}][Typography={Design:typography.t
 
 A typography token's letter spacing and line height apply only to a whole Text, so the `Typography` tag ignores them. A token that does not resolve, such as a misspelled path or a token of the wrong type, leaves the text unstyled, like any other value a tag cannot read. Tokens resolve from the token files listed in the loaded `.gumx`; a project created only in code has none.
 
+When a token file changes, the Gum tool redraws the canvas, and [hot reload](../../debugging/hot-reload.md) parses text already on screen again, so it shows the new token values.
+
 ## Text Effects
 
 Six built-in tags animate or recolor the letters they wrap, with no code. They use the names and parameters of Godot 4's RichTextLabel effects, with defaults sized to read on ordinary text. Parameters are written after the tag name and separated by spaces, such as `[Wave amp=50 freq=5]`. Every parameter is optional, and a parameter that is missing or not a valid number keeps its default. Tag and parameter names ignore case.
