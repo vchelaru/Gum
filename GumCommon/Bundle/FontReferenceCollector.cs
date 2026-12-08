@@ -691,7 +691,7 @@ public class FontReferenceCollector
 
         // A [state=Name] tag is expanded into the state's font variables, resolved on the Text's own
         // element like the runtime does (#7204).
-        tags = BbCodeFontStacks.ExpandStateTags(tags, stateName => FindStateByName(textElement, stateName));
+        tags = BbCodeFontStacks.ExpandTags(tags, stateName => FindStateByName(textElement, stateName));
 
         BbCodeFontStacks stacks = new BbCodeFontStacks();
         stacks.Seed(baseSave.FontFile ?? baseSave.FontName, baseSave.FontSize, baseSave.OutlineThickness,

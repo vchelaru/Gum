@@ -128,6 +128,7 @@ public static class BbCodeParser
         "State",
         "HasDropshadow",
         "Link",
+        "Typography",
     };
 
     internal struct Tag
