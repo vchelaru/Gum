@@ -131,7 +131,7 @@ annotations stay valid and warning-free in every consumer regardless of their se
 3. Write the unified file in `MonoGameGum/GueDeriving/`, using the TextRuntime / ContainerRuntime idioms for:
    - `XNALIKE` symbol at the top (`#if MONOGAME || FNA || KNI`).
    - `using Color = ...;` and `using ContainedXType = ...;` aliases per platform.
-   - Namespace switch: `Gum.GueDeriving` (Raylib), `SkiaGum.GueDeriving` (Skia), `MonoGameGum.GueDeriving` (default).
+   - Namespace: `Gum.GueDeriving` on every platform, except `#if FRB` builds, which keep `MonoGameGum.GueDeriving` (see the top of `TextRuntime.cs`).
 4. Add `<Compile Include="..\..\MonoGameGum\GueDeriving\FooRuntime.cs" Link="GueDeriving\FooRuntime.cs" />` to `Runtimes/RaylibGum/RaylibGum.csproj` and `Runtimes/SkiaGum/SkiaGum.csproj`.
 5. Delete the old per-platform files.
 6. Build `AllLibraries.sln` — not individual csprojs. Plugin post-build scripts reference `$(SolutionDir)`.
