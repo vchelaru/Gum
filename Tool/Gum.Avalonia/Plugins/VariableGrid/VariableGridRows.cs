@@ -5,6 +5,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using AvaloniaDataUi;
 using FluentIcons.Avalonia;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Themes;
 using WpfDataUi.DataTypes;
@@ -53,8 +54,11 @@ internal static class VariableGridRows
         return bar;
     }
 
-    /// <summary>Frames <paramref name="editor"/>, a row of the grid whose DataContext is its member.</summary>
-    public static Control Frame(Control editor)
+    /// <summary>
+    /// Frames <paramref name="editor"/>, a row of the grid whose DataContext is its member. With a
+    /// <paramref name="tokenPicker"/>, hovering the row shows the design token chip over the marker.
+    /// </summary>
+    public static Control Frame(Control editor, IDesignTokenPicker? tokenPicker = null)
     {
         FluentIcon setMarker = GumFluentIcons.Create(FluentIcons.Common.Icon.BoxEdit, new Binding(nameof(Window.FontSize))
         {
@@ -83,12 +87,17 @@ internal static class VariableGridRows
         columns.Children.Add(editorCell);
         columns.Children.Add(CreateCategoryBar());
 
-        return new Border
+        Border row = new Border
         {
             // A pixel above and below the 22px field: the WPF row height.
             Padding = new Thickness(0, 1),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = columns,
         }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
+        if (tokenPicker != null)
+        {
+            DesignTokenChip.Attach(row, columns, markerColumn: 1, setMarker, tokenPicker);
+        }
+        return row;
     }
 }

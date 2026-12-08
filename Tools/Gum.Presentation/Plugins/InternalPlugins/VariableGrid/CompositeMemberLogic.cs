@@ -459,6 +459,7 @@ public class CompositeMemberLogic
         CompositeInstanceMember composite)
     {
         List<string> sourceLines = new();
+        List<string> firstLines = new();
         List<string> sharedLines = new();
         for (int i = 0; i < triple.ChannelMembers.Count; i++)
         {
@@ -470,6 +471,7 @@ public class CompositeMemberLogic
 
             string[] lines = channelMember.DetailText.Split('\n');
             sourceLines.Add(triple.ChannelRootNames[i] + ": " + lines[0]);
+            firstLines.Add(lines[0]);
             foreach (string line in lines.Skip(1))
             {
                 if (!sharedLines.Contains(line))
@@ -485,6 +487,11 @@ public class CompositeMemberLogic
         {
             segments.Add("Set by " + compositeSource);
             composite.DetailLink = new DetailTextLink(compositeSource, triple.ChannelMembers[0].DetailLink!.Navigate);
+        }
+        else if (firstLines.Count == triple.ChannelMembers.Count && firstLines.Distinct().Count() == 1)
+        {
+            // Every channel set by the same thing (Color = {Brand:c} captions each channel with the token): say it once.
+            segments.Add(firstLines[0]);
         }
         else
         {

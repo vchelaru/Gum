@@ -1,0 +1,217 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using AvaloniaDataUi.Controls;
+using Gum.Avalonia.Canvas;
+using Gum.Avalonia.Plugins.VariableGrid;
+using Gum.Avalonia.Shell;
+using Gum.Avalonia.Tests.EndToEnd;
+using Gum.Avalonia.Tests.Harness;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+
+namespace Gum.Avalonia.Tests.Screenshots;
+
+/// <summary>The design token chip (#8975) in the real window: each hover state, both themes, default and narrow width.</summary>
+[Trait("Category", PrScreenshot.Category)]
+public class DesignTokenChipScreenshotTests
+{
+    private const string TokenJson = """
+        {
+          "spacing": { "md": { "$type": "dimension", "$value": "16px", "$description": "Medium gap" }, "lg": { "$type": "dimension", "$value": "24px" } },
+          "size": { "body": { "$type": "number", "$value": 18 } },
+          "color": { "primary": { "$type": "color", "$value": "#3366ff", "$description": "Main brand color" }, "danger": { "$type": "color", "$value": "#e03030" }, "white": { "$type": "color", "$value": "#ffffff" }, "black": { "$type": "color", "$value": "#000000" } }
+        }
+        """;
+
+    [Fact]
+    public void States() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        Grid panel = window.GetVisualDescendants().OfType<Grid>().First(g => g.ColumnDefinitions.Count == 5 && g.ColumnDefinitions[2].Width.IsAbsolute);
+        GridLength defaultWidth = panel.ColumnDefinitions[2].Width;
+        string dir = PrScreenshot.OutputDirectory!;
+        (string Shot, string Row, bool Menu)[] shots =
+        {
+            ("no hover", "", false),
+            ("number (FontSize)", "FontSize", false),
+            ("color", "Color", false),
+            ("X/Y pair (X)", "X", false),
+            ("bound (Width)", "Width", false),
+            ("no tokens (Visible)", "Visible", false),
+            ("menu open (X)", "X", true),
+        };
+        foreach ((string widthName, GridLength width) in new[] { ("default", defaultWidth), ("200", new GridLength(200)) })
+        {
+            panel.ColumnDefinitions[2].Width = width;
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                window.RequestedThemeVariant = theme;
+                ScreenshotWindow.Pump(window);
+                List<(string Label, SKBitmap Image)> tiles = new List<(string, SKBitmap)>();
+                foreach ((string shot, string row, bool menu) in shots)
+                {
+                    tiles.Add((shot, Shoot(window, row, menu)));
+                }
+                string t = theme.Key.ToString()!.ToLowerInvariant();
+                SaveSheet(tiles, Path.Combine(dir, $"sheet-{widthName}-{t}.png"), $"Token chip, Variables width {widthName}, {t}");
+                foreach ((string _, SKBitmap image) in tiles)
+                {
+                    image.Dispose();
+                }
+            }
+        }
+    });
+
+    [Fact]
+    public void ColorMenu() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            using SKBitmap image = Shoot(window, "Color", openMenu: true, openGroup: "color");
+            using SKData data = SKImage.FromBitmap(image).Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"menu-color-{theme.Key.ToString()!.ToLowerInvariant()}.png"), data.ToArray());
+            using SKBitmap alpha = Shoot(window, "Alpha", openMenu: false);
+            using SKData alphaData = SKImage.FromBitmap(alpha).Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"caption-alpha-{theme.Key.ToString()!.ToLowerInvariant()}.png"), alphaData.ToArray());
+        }
+    });
+
+    private static MainWindow ShowLabel(ProjectTreeHarness tree)
+    {
+        File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Brand.tokens.json"), TokenJson);
+        tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave button = tree.Project.AddComponent("Button");
+        InstanceSave label = tree.Project.AddInstance(button, "Label", "Text");
+        button.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Label.VariableReferences",
+            Type = "string",
+            ValueAsIList = new List<string> { "Width = {Brand:spacing.lg}", "Color = {Brand:color.danger}" },
+        });
+        // The values the rows bake.
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.Width", Type = "float", Value = 24f, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.Red", Type = "int", Value = 224, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.Green", Type = "int", Value = 48, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.Blue", Type = "int", Value = 48, SetsValue = true });
+        tree.Click(tree.NodeFor(label));
+        Gum.ToolStates.ISelectedState selected = TestAppBuilder.Services.GetRequiredService<Gum.ToolStates.ISelectedState>();
+        tree.Input.Window.Content = null;
+        MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
+        window.MinHeight = 0;
+        window.Width = 1100;
+        window.Height = 900;
+        window.Show();
+        foreach (AvaloniaGraphicsDeviceControl canvas in window.GetVisualDescendants().OfType<AvaloniaGraphicsDeviceControl>())
+        {
+            canvas.IsVisible = false;
+        }
+        Dispatcher.UIThread.RunJobs();
+        selected.SelectedInstance = null;
+        Dispatcher.UIThread.RunJobs();
+        selected.SelectedInstance = label;
+        Dispatcher.UIThread.RunJobs();
+        ScreenshotWindow.Pump(window);
+        return window;
+    }
+
+
+    private static VariablesTabView Tab(Window window) => window.GetVisualDescendants().OfType<VariablesTabView>().First();
+
+    // Hovers the row (nothing for an empty name), optionally opens its menu, and returns the Variables panel around it.
+    private static SKBitmap Shoot(Window window, string rowName, bool openMenu, string? openGroup = null)
+    {
+        window.MouseMove(new Point(2, 2), RawInputModifiers.None);
+        ScreenshotWindow.Pump(window);
+        VariablesTabView tab = Tab(window);
+        Point tabTopLeft = tab.TranslatePoint(new Point(0, 0), window)!.Value;
+        double focusY = tabTopLeft.Y + 200;
+        MenuFlyout? flyout = null;
+        if (rowName.Length > 0)
+        {
+            DataUiDisplayBase display = tab.GetVisualDescendants().OfType<DataUiDisplayBase>()
+                .First(d => d.InstanceMember?.Name is string n && (n == rowName || n.EndsWith("." + rowName)));
+            ScrollViewer scroller = display.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Point inContent = display.TranslatePoint(new Point(0, 0), (Visual)scroller.Content!)!.Value;
+            scroller.Offset = new Vector(0, Math.Max(0, inContent.Y - 120));
+            ScreenshotWindow.Pump(window);
+            Point p = display.TranslatePoint(new Point(30, Math.Min(11, display.Bounds.Height / 2)), window)!.Value;
+            window.MouseMove(p, RawInputModifiers.None);
+            ScreenshotWindow.Pump(window);
+            focusY = p.Y;
+            if (openMenu)
+            {
+                Grid frame = display.GetVisualAncestors().OfType<Grid>().First(g => g.Children.OfType<Border>().Any(b => b.Classes.Contains(DesignTokenChip.ChipClass)));
+                Border chip = frame.Children.OfType<Border>().First(b => b.Classes.Contains(DesignTokenChip.ChipClass));
+                Point c = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(c, MouseButton.Left, RawInputModifiers.None);
+                window.MouseUp(c, MouseButton.Left, RawInputModifiers.None);
+                ScreenshotWindow.Pump(window);
+                flyout = FlyoutBase.GetAttachedFlyout(chip) as MenuFlyout;
+                MenuItem? group = flyout?.Items.OfType<MenuItem>().FirstOrDefault(item => item.Header is Control control && Equals(control.Tag, openGroup));
+                if (group != null)
+                {
+                    group.IsSubMenuOpen = true;
+                    ScreenshotWindow.Pump(window);
+                }
+            }
+        }
+        else
+        {
+            ScrollViewer scroller = tab.GetVisualDescendants().OfType<ScrollViewer>().First();
+            scroller.Offset = new Vector(0, 0);
+            ScreenshotWindow.Pump(window);
+        }
+
+        string path = PrScreenshot.SaveWindow(window, "8975-p3-frame");
+        flyout?.Hide();
+        ScreenshotWindow.Pump(window);
+        using SKBitmap full = SKBitmap.Decode(path);
+        File.Delete(path);
+        int left = (int)Math.Max(0, tabTopLeft.X - 4);
+        int width = (int)Math.Min(full.Width - left, tab.Bounds.Width + (openMenu ? 520 : 8));
+        int top = (int)Math.Max(0, focusY - (openMenu ? 40 : 150));
+        int height = Math.Min(full.Height - top, openMenu ? 360 : 300);
+        SKBitmap crop = new SKBitmap(width, height);
+        full.ExtractSubset(crop, new SKRectI(left, top, left + width, top + height));
+        return crop.Copy();
+    }
+
+    private static void SaveSheet(List<(string Label, SKBitmap Image)> tiles, string path, string title)
+    {
+        const int pad = 10;
+        const int labelHeight = 22;
+        int columns = 4;
+        int rows = (tiles.Count + columns - 1) / columns;
+        int cellWidth = tiles.Max(tile => tile.Image.Width);
+        int cellHeight = tiles.Max(tile => tile.Image.Height) + labelHeight;
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(columns * (cellWidth + pad) + pad, rows * (cellHeight + pad) + pad + 30));
+        SKCanvas canvas = surface.Canvas;
+        canvas.Clear(new SKColor(128, 128, 128));
+        using SKFont font = new SKFont(SKTypeface.Default, 16);
+        using SKPaint text = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        canvas.DrawText(title, pad, 22, font, text);
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            float x = pad + (i % columns) * (cellWidth + pad);
+            float y = 30 + pad + (i / columns) * (cellHeight + pad);
+            canvas.DrawText(tiles[i].Label, x, y + 16, font, text);
+            canvas.DrawBitmap(tiles[i].Image, x, y + labelHeight);
+        }
+        using SKImage image = surface.Snapshot();
+        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+    }
+}

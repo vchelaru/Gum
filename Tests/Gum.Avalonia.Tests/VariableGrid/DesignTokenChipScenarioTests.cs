@@ -1,0 +1,153 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Gum.Avalonia.Plugins.VariableGrid;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Managers;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+using ToolsUtilities;
+
+namespace Gum.Avalonia.Tests.VariableGrid;
+
+/// <summary>
+/// The design token chip (#8975): it shows over the marker while a row whose type has tokens is hovered, and its menu
+/// binds the row with one undo step.
+/// </summary>
+public class DesignTokenChipScenarioTests
+{
+    private const string TokenJson = """
+        {
+          "spacing": { "md": { "$type": "dimension", "$value": "16px", "$description": "Medium gap" } },
+          "color": { "primary": { "$type": "color", "$value": "#3366ff" } }
+        }
+        """;
+
+    private static (VariableGridHarness Grid, ComponentSave Button, InstanceSave Label) Create()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), TokenJson);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(button);
+        grid.Select(label);
+        return (grid, button, label);
+    }
+
+    private static Border Chip(VariableGridHarness grid, string memberName)
+    {
+        Grid frame = grid.Row(memberName).GetVisualAncestors().OfType<Grid>().First();
+        return frame.Children.OfType<Border>().Single(border => border.Classes.Contains(DesignTokenChip.ChipClass));
+    }
+
+    private static void HoverRow(VariableGridHarness grid, string memberName)
+    {
+        Control row = grid.Row(memberName);
+        row.BringIntoView();
+        grid.Settle();
+        grid.Input.Hover(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), grid.Input.Window)!.Value);
+    }
+
+    private static MenuFlyout OpenMenu(VariableGridHarness grid, string memberName)
+    {
+        HoverRow(grid, memberName);
+        Border chip = Chip(grid, memberName);
+        grid.Input.ClickAt(chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), grid.Input.Window)!.Value);
+        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(chip)!;
+    }
+
+    private static MenuItem Find(IEnumerable<object> items, string header) =>
+        items.OfType<MenuItem>().SelectMany(item => new[] { item }.Concat(item.ItemsSource?.OfType<MenuItem>() ?? Enumerable.Empty<MenuItem>()))
+            .First(item => item.Header is Control control && Equals(control.Tag, header));
+
+    [AvaloniaFact]
+    public void HoveringARow_ShowsTheChipOnlyOnThatCell_AndOnlyWhenTokensFit()
+    {
+        (VariableGridHarness grid, _, _) = Create();
+        using (grid)
+        {
+            Chip(grid, "X").IsVisible.ShouldBeFalse();
+
+            HoverRow(grid, "X");
+            Chip(grid, "X").IsVisible.ShouldBeTrue();
+            Chip(grid, "Y").IsVisible.ShouldBeFalse();
+
+            HoverRow(grid, "Visible");
+            Chip(grid, "X").IsVisible.ShouldBeFalse();
+            Chip(grid, "Visible").IsVisible.ShouldBeFalse();
+        }
+    }
+
+    [AvaloniaFact]
+    public void PickingAToken_FromAnUnlistedFile_BindsTheRowAndListsTheFile_AndUndoesBothInOneStep()
+    {
+        (VariableGridHarness grid, ComponentSave button, _) = Create();
+        using (grid)
+        {
+            MenuFlyout menu = OpenMenu(grid, "X");
+            Chip(grid, "X").IsVisible.ShouldBeTrue();
+
+            Find(menu.Items, "md").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            ElementSave element = grid.SelectedState.SelectedElement!;
+            VariableGridHarness.StoredValue(element, "Label.X").ShouldBe(16f);
+            element.DefaultState.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Cast<string>()
+                .ShouldBe(new[] { "X = {Brand:spacing.md}" });
+            grid.Project.Project.DesignTokenFiles.Single().Path.ShouldBe("Brand.tokens.json");
+
+            grid.Undo();
+
+            element = grid.SelectedState.SelectedElement!;
+            (element.DefaultState.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+            VariableGridHarness.StoredValue(element, "Label.X").ShouldNotBe(16f);
+            // The token file the pick added to the .gumx goes with the binding, and comes back with it.
+            grid.Project.Project.DesignTokenFiles.ShouldBeEmpty();
+
+            grid.Redo();
+
+            grid.Project.Project.DesignTokenFiles.Single().Alias.ShouldBe("Brand");
+            grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Cast<string>()
+                .ShouldBe(new[] { "X = {Brand:spacing.md}" });
+        }
+    }
+    [AvaloniaFact]
+    public void TokenFileAddedAfterFirstHover_ChipAppears_OnceTheWatcherReportsIt()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(button);
+        grid.Select(label);
+        HoverRow(grid, "X");
+        Chip(grid, "X").IsVisible.ShouldBeFalse();
+
+        string path = Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(path, TokenJson);
+        TestAppBuilder.Services.GetRequiredService<FileChangeReactionLogic>().ReactToFileChanged(new FilePath(path));
+        HoverRow(grid, "Visible");
+        HoverRow(grid, "X");
+
+        Chip(grid, "X").IsVisible.ShouldBeTrue();
+    }
+    [AvaloniaFact]
+    public void PickingAColorToken_CaptionsTheSwatchOnce_WithTheToken()
+    {
+        (VariableGridHarness grid, _, _) = Create();
+        using (grid)
+        {
+            MenuFlyout menu = OpenMenu(grid, "Color");
+            Find(menu.Items, "primary").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            grid.Member("Color").DetailText!.Split('\n')[0].ShouldBe("Set by {Brand:color.primary}");
+            grid.Member("Alpha").DetailText!.Split('\n')[0].ShouldBe("Set by {Brand:color.primary}");
+        }
+    }
+}

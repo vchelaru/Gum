@@ -56,7 +56,13 @@ public class VariableReferenceStatusLogic : IVariableReferenceStatusLogic
                     continue;
                 }
 
-                string resolved = ElementSaveExtensions.ResolveOwnerPrefix(expanded, instance?.Name,
+                // Tokens resolve to literals first, as the apply does; a token with no value is GUM0051, not a note.
+                string tokenResolved = expanded.Substring(equalsIndex + 1);
+                if (!ElementSaveExtensions.TryResolveDesignTokens(ref tokenResolved))
+                {
+                    continue;
+                }
+                string resolved = ElementSaveExtensions.ResolveOwnerPrefix(expanded.Substring(0, equalsIndex + 1) + tokenResolved, instance?.Name,
                     ElementSaveExtensions.GetReferencableInstanceNames(owner));
                 var assignment = VariableReferenceValidator.ParseAssignment(resolved);
                 if (assignment == null || EvaluatedSyntax.GetFunctionCallProblem(assignment.Right) != null)

@@ -1,0 +1,445 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Gum.Commands;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices;
+using Gum.Services;
+using Gum.ToolStates;
+using Gum.Undo;
+using GumRuntime;
+using Gum.PropertyGridHelpers;
+using WpfDataUi.DataTypes;
+
+namespace Gum.Plugins.InternalPlugins.VariableGrid;
+
+/// <summary>
+/// The Variables tab's design token picker (#8975): which rows take tokens, and the menu that binds a row to one by
+/// writing a <c>Prop = {Alias:path}</c> line to its <c>VariableReferences</c> list.
+/// </summary>
+public interface IDesignTokenPicker
+{
+    /// <summary>The row <paramref name="member"/> shows, or null when it takes no token (no chip).</summary>
+    DesignTokenRow? GetRow(InstanceMember member);
+
+    /// <summary>Whether a token in the project's token files (listed or found in its folder) fits <paramref name="row"/>.</summary>
+    bool HasTokensFor(DesignTokenRow row);
+
+    /// <summary>The picker menu for <paramref name="row"/>; reads the token files again.</summary>
+    IReadOnlyList<DesignTokenMenuItem> BuildMenu(DesignTokenRow row);
+
+    /// <summary>The token reference that binds <paramref name="row"/> (the whole right side is one token), or null.</summary>
+    string? GetBinding(DesignTokenRow row);
+
+    /// <summary>
+    /// Binds <paramref name="row"/> to <paramref name="token"/>, replacing a line that already assigns the row, as one
+    /// undo step. A file the project does not list yet is added to the .gumx under its alias, in the same undo step.
+    /// </summary>
+    void Pick(DesignTokenRow row, DesignTokenInfo token);
+
+    /// <summary>Removes the line that binds <paramref name="row"/> to a token; the row keeps its value.</summary>
+    void Remove(DesignTokenRow row);
+}
+
+/// <summary>A Variables tab row as the token picker sees it.</summary>
+/// <param name="LeftSide">The left side a binding writes: <c>X</c>, <c>Color</c>, <c>Font</c>.</param>
+/// <param name="Types">The DTCG types the row takes.</param>
+/// <param name="Element">The element that owns the reference list.</param>
+/// <param name="Instance">The instance the row belongs to; null on an element row.</param>
+/// <param name="State">The state whose reference list is edited.</param>
+public record DesignTokenRow(string LeftSide, IReadOnlyCollection<string> Types, ElementSave Element, InstanceSave? Instance,
+    StateSave State)
+{
+    /// <summary>The composite left side a typography token writes.</summary>
+    public const string Typography = "Typography";
+
+    /// <summary>The left side <paramref name="token"/> is written under: <c>Typography</c> for a typography token.</summary>
+    public string LeftSideFor(DesignTokenInfo token) => token.Type == "typography" ? Typography : LeftSide;
+
+    internal string ListName => Instance == null ? "VariableReferences" : Instance.Name + ".VariableReferences";
+}
+
+/// <summary>One entry of the token picker menu. A separator has no header; a heading has no action.</summary>
+public class DesignTokenMenuItem
+{
+    /// <summary>Creates an entry.</summary>
+    public DesignTokenMenuItem(string header, Action? execute = null)
+    {
+        Header = header;
+        Execute = execute;
+        Children = new List<DesignTokenMenuItem>();
+    }
+
+    /// <summary>The text; empty for a separator.</summary>
+    public string Header { get; }
+
+    /// <summary>The groups above the token (<c>spacing</c>, <c>Brand/color</c>), shown under the header; null in the tree.</summary>
+    public string? Group { get; init; }
+
+    /// <summary>A color token's value as <c>#RRGGBB</c> or <c>#RRGGBBAA</c>, shown as a swatch; null for other tokens.</summary>
+    public string? SwatchColor { get; init; }
+
+    /// <summary>The token's value, shown after the header.</summary>
+    public string? Value { get; init; }
+
+    /// <summary>The token's <c>$description</c>, shown as a tooltip.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>Whether this token is the row's binding.</summary>
+    public bool IsChecked { get; init; }
+
+    /// <summary>What a click does; null for a heading, a separator or a group.</summary>
+    public Action? Execute { get; }
+
+    /// <summary>A group's tokens and subgroups.</summary>
+    public List<DesignTokenMenuItem> Children { get; }
+
+    /// <summary>Whether this is a separator.</summary>
+    public bool IsSeparator => Header.Length == 0;
+
+    /// <summary>A separator.</summary>
+    public static DesignTokenMenuItem Separator() => new DesignTokenMenuItem(string.Empty);
+}
+
+/// <inheritdoc/>
+public class DesignTokenPicker : IDesignTokenPicker
+{
+    private const string TokenFileSuffix = ".tokens.json";
+
+    private readonly IProjectState _projectState;
+    private readonly ISetVariableLogic _setVariableLogic;
+    private readonly IFileCommands _fileCommands;
+    private readonly IFileSystemRevealService _revealService;
+    private readonly IUndoManager _undoManager;
+    private CachedTokens? _cache;
+
+    /// <summary>Creates the picker.</summary>
+    public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
+        IFileSystemRevealService revealService, IUndoManager undoManager)
+    {
+        _undoManager = undoManager;
+        _projectState = projectState;
+        _setVariableLogic = setVariableLogic;
+        _fileCommands = fileCommands;
+        _revealService = revealService;
+    }
+
+    /// <inheritdoc/>
+    public DesignTokenRow? GetRow(InstanceMember member)
+    {
+        if (member is CompositeInstanceMember composite)
+        {
+            if (composite.PreferredDisplayer != typeof(GumDisplayers.Color) || composite.ChannelMembers.Count == 0 ||
+                composite.ChannelMembers[0] is not StateReferencingInstanceMember channel)
+            {
+                return null;
+            }
+            return CreateRow(composite.Name, new[] { "color" }, channel);
+        }
+        if (member is not StateReferencingInstanceMember variable || variable.IsStateSelection)
+        {
+            return null;
+        }
+        Type? type = variable.PropertyType;
+        type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
+        string name = variable.RootVariableName;
+        List<string> types = new List<string>();
+        if (type == typeof(float) || type == typeof(double) || type == typeof(int) || type == typeof(decimal))
+        {
+            types.Add("number");
+            types.Add("dimension");
+        }
+        else if (type == typeof(string))
+        {
+            types.Add("string");
+            types.Add("fontFamily");
+            if (name == "Font")
+            {
+                types.Add("typography");
+            }
+        }
+        else if (type == typeof(bool))
+        {
+            types.Add("boolean");
+            if (name == "IsBold")
+            {
+                types.Add("fontWeight");
+            }
+        }
+        return types.Count == 0 ? null : CreateRow(name, types, variable);
+    }
+
+    private static DesignTokenRow? CreateRow(string leftSide, IReadOnlyCollection<string> types, StateReferencingInstanceMember variable)
+    {
+        ElementSave? element = variable.ElementSave;
+        StateSave? state = variable.StateSave ?? element?.DefaultState;
+        return element == null || state == null ? null : new DesignTokenRow(leftSide, types, element, variable.InstanceSave, state);
+    }
+
+    /// <inheritdoc/>
+    public bool HasTokensFor(DesignTokenRow row) => GetTokens(refresh: false).Any(token => Fits(row, token));
+
+    /// <inheritdoc/>
+    public string? GetBinding(DesignTokenRow row) => FindBinding(row, out _);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DesignTokenMenuItem> BuildMenu(DesignTokenRow row)
+    {
+        List<DesignTokenInfo> tokens = GetTokens(refresh: true).Where(token => Fits(row, token)).ToList();
+        string? binding = GetBinding(row);
+        List<DesignTokenMenuItem> items = new List<DesignTokenMenuItem>
+        {
+            new DesignTokenMenuItem("No token", binding == null ? null : () => Remove(row)) { IsChecked = binding == null },
+        };
+
+        HashSet<string> used = new HashSet<string>(UsedInElement(row.Element), StringComparer.Ordinal);
+        List<DesignTokenInfo> usedTokens = tokens.Where(token => used.Contains(token.Reference)).ToList();
+        if (usedTokens.Count > 0)
+        {
+            items.Add(DesignTokenMenuItem.Separator());
+            items.Add(new DesignTokenMenuItem("Used in this element"));
+            bool showUsedAlias = tokens.Select(token => token.Alias).Distinct().Count() > 1;
+            items.AddRange(usedTokens.Select(token => CreateTokenItem(row, token, LastSegment(token.Path), binding, GroupOf(token, showUsedAlias))));
+        }
+
+        if (tokens.Count > 0)
+        {
+            items.Add(DesignTokenMenuItem.Separator());
+            bool showAlias = tokens.Select(token => token.Alias).Distinct().Count() > 1;
+            foreach (IGrouping<string, DesignTokenInfo> file in tokens.GroupBy(token => token.Alias))
+            {
+                List<DesignTokenMenuItem> target = items;
+                if (showAlias)
+                {
+                    DesignTokenMenuItem fileItem = new DesignTokenMenuItem(file.Key);
+                    items.Add(fileItem);
+                    target = fileItem.Children;
+                }
+                foreach (DesignTokenInfo token in file)
+                {
+                    AddToTree(target, row, token, binding);
+                }
+            }
+        }
+
+        List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
+        if (files.Count > 0)
+        {
+            items.Add(DesignTokenMenuItem.Separator());
+            foreach ((string _, string fullPath) in files)
+            {
+                items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)));
+            }
+        }
+        return items;
+    }
+
+    private DesignTokenMenuItem CreateTokenItem(DesignTokenRow row, DesignTokenInfo token, string header, string? binding,
+        string? group = null) =>
+        new DesignTokenMenuItem(header, () => Pick(row, token))
+        {
+            Group = group,
+            SwatchColor = token.Type == "color" ? token.Value : null,
+            Value = token.Value,
+            Description = token.Description,
+            IsChecked = binding == token.Reference,
+        };
+
+    private static string LastSegment(string path) => path.Substring(path.LastIndexOf('.') + 1);
+
+    // The groups above a token as a path, such as spacing or Brand/color/brand.
+    private static string? GroupOf(DesignTokenInfo token, bool withAlias)
+    {
+        int last = token.Path.LastIndexOf('.');
+        string group = last < 0 ? string.Empty : token.Path.Substring(0, last).Replace('.', '/');
+        if (withAlias)
+        {
+            group = group.Length == 0 ? token.Alias : token.Alias + "/" + group;
+        }
+        return group.Length == 0 ? null : group;
+    }
+
+    // Groups by the token path's segments: color.brand.primary goes under color, then brand.
+    private void AddToTree(List<DesignTokenMenuItem> items, DesignTokenRow row, DesignTokenInfo token, string? binding)
+    {
+        string[] segments = token.Path.Split('.');
+        List<DesignTokenMenuItem> level = items;
+        for (int i = 0; i < segments.Length - 1; i++)
+        {
+            DesignTokenMenuItem? group = level.FirstOrDefault(item => item.Execute == null && !item.IsSeparator && item.Header == segments[i]);
+            if (group == null)
+            {
+                group = new DesignTokenMenuItem(segments[i]);
+                level.Add(group);
+            }
+            level = group.Children;
+        }
+        level.Add(CreateTokenItem(row, token, segments[segments.Length - 1], binding));
+    }
+
+    /// <inheritdoc/>
+    public void Pick(DesignTokenRow row, DesignTokenInfo token)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null)
+        {
+            return;
+        }
+        // Released after the commit below, so the .gumx change and the binding are one undo step.
+        using UndoLock undoLock = _undoManager.RequestLock();
+        if (!project.DesignTokenFiles.Any(file => file.Alias == token.Alias))
+        {
+            (string Alias, string FullPath)? discovered = _cache?.Files.FirstOrDefault(file => file.Alias == token.Alias);
+            if (discovered?.FullPath == null)
+            {
+                return;
+            }
+            DesignTokenFileReference added = new DesignTokenFileReference
+            {
+                Alias = token.Alias,
+                Path = RelativeToProject(project, discovered.Value.FullPath),
+            };
+            void Add()
+            {
+                project.DesignTokenFiles.Add(added);
+                _fileCommands.TryAutoSaveProject();
+            }
+            Add();
+            _undoManager.RecordProjectChange(() =>
+            {
+                project.DesignTokenFiles.Remove(added);
+                _fileCommands.TryAutoSaveProject();
+            }, Add);
+        }
+
+        VariableListSave<string> list = GetOrAddList(row, out List<string> before);
+        string leftSide = row.LeftSideFor(token);
+        string line = leftSide + " = " + token.Reference;
+        // A typography token sets Font too, so it replaces a Font line as well as a Typography one.
+        int index = list.Value.FindIndex(existing => Assigns(existing, leftSide) || (leftSide != row.LeftSide && IsTokenLine(existing, row.LeftSide)));
+        list.Value.RemoveAll(existing => Assigns(existing, leftSide) || (leftSide != row.LeftSide && IsTokenLine(existing, row.LeftSide)));
+        if (index < 0 || index > list.Value.Count)
+        {
+            list.Value.Add(line);
+        }
+        else
+        {
+            list.Value.Insert(index, line);
+        }
+        _setVariableLogic.PropertyValueChanged("VariableReferences", before, row.Instance, row.State);
+    }
+
+    /// <inheritdoc/>
+    public void Remove(DesignTokenRow row)
+    {
+        if (FindBinding(row, out int index) == null)
+        {
+            return;
+        }
+        VariableListSave<string> list = GetOrAddList(row, out List<string> before);
+        list.Value.RemoveAt(index);
+        _setVariableLogic.PropertyValueChanged("VariableReferences", before, row.Instance, row.State);
+    }
+
+    private static VariableListSave<string> GetOrAddList(DesignTokenRow row, out List<string> before)
+    {
+        VariableListSave<string>? list = row.State.VariableLists.FirstOrDefault(item => item.Name == row.ListName) as VariableListSave<string>;
+        if (list == null)
+        {
+            list = new VariableListSave<string> { Name = row.ListName, Type = "string" };
+            row.State.VariableLists.Add(list);
+        }
+        before = new List<string>(list.Value);
+        return list;
+    }
+
+    private static string? FindBinding(DesignTokenRow row, out int index)
+    {
+        index = -1;
+        if (row.State.VariableLists.FirstOrDefault(item => item.Name == row.ListName) is not VariableListSave<string> list)
+        {
+            return null;
+        }
+        for (int i = 0; i < list.Value.Count; i++)
+        {
+            string line = list.Value[i];
+            bool typography = row.Types.Contains("typography") && IsTokenLine(line, DesignTokenRow.Typography);
+            if (IsTokenLine(line, row.LeftSide) || typography)
+            {
+                index = i;
+                return line.Substring(line.IndexOf('=') + 1).Trim();
+            }
+        }
+        return null;
+    }
+
+    private static bool Assigns(string line, string leftSide)
+    {
+        if (line.TrimStart().StartsWith("//"))
+        {
+            return false;
+        }
+        int equals = line.IndexOf('=');
+        return equals > 0 && line.Substring(0, equals).Trim() == leftSide;
+    }
+
+    private static bool IsTokenLine(string line, string leftSide) =>
+        Assigns(line, leftSide) && DesignTokenReferences.IsSingleToken(line.Substring(line.IndexOf('=') + 1));
+
+    private static IEnumerable<string> UsedInElement(ElementSave element) =>
+        element.AllStates
+            .SelectMany(state => state.VariableLists)
+            .Where(list => list.Name == "VariableReferences" || list.Name.EndsWith(".VariableReferences", StringComparison.Ordinal))
+            .OfType<VariableListSave<string>>()
+            .SelectMany(list => list.Value)
+            .Where(line => !line.TrimStart().StartsWith("//") && line.IndexOf('=') > 0)
+            .Select(line => line.Substring(line.IndexOf('=') + 1).Trim())
+            .Where(DesignTokenReferences.IsSingleToken);
+
+    private static bool Fits(DesignTokenRow row, DesignTokenInfo token) => token.Type != null && row.Types.Contains(token.Type);
+
+    // The listed files plus every *.tokens.json in the project folder. Read again when a menu opens, when a token file
+    // changes on disk (the file watcher calls DesignTokenResolution.Invalidate) and when the .gumx list changes.
+    private List<DesignTokenInfo> GetTokens(bool refresh)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || !project.UsesDesignTokens || string.IsNullOrEmpty(project.FullFileName))
+        {
+            return new List<DesignTokenInfo>();
+        }
+        string listed = string.Join("|", project.DesignTokenFiles.Select(file => file.Alias + "=" + file.Path));
+        int generation = DesignTokenResolution.Generation;
+        if (!refresh && _cache != null && ReferenceEquals(_cache.Project, project) && _cache.Listed == listed && _cache.Generation == generation)
+        {
+            return _cache.Tokens;
+        }
+
+        string directory = Path.GetDirectoryName(project.FullFileName)!;
+        List<DesignTokenFileReference> files = project.DesignTokenFiles.ToList();
+        HashSet<string> listedPaths = new HashSet<string>(
+            files.Select(file => Path.GetFullPath(Path.Combine(directory, file.Path))), StringComparer.OrdinalIgnoreCase);
+        HashSet<string> aliases = new HashSet<string>(files.Select(file => file.Alias), StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFiles(directory, "*" + TokenFileSuffix, SearchOption.AllDirectories))
+        {
+            string fileName = Path.GetFileName(path);
+            string alias = fileName.Substring(0, fileName.Length - TokenFileSuffix.Length);
+            if (listedPaths.Contains(Path.GetFullPath(path)) || !aliases.Add(alias))
+            {
+                continue;
+            }
+            files.Add(new DesignTokenFileReference { Alias = alias, Path = RelativeToProject(project, path) });
+        }
+
+        _cache = new CachedTokens(project, listed, generation,
+            DesignTokenResolution.GetTokens(project, files).ToList(),
+            files.Select(file => (file.Alias, Path.GetFullPath(Path.Combine(directory, file.Path)))).ToList());
+        return _cache.Tokens;
+    }
+
+    private static string RelativeToProject(GumProjectSave project, string fullPath) =>
+        Path.GetRelativePath(Path.GetDirectoryName(project.FullFileName)!, fullPath).Replace('\\', '/');
+
+    private sealed record CachedTokens(GumProjectSave Project, string Listed, int Generation, List<DesignTokenInfo> Tokens, List<(string Alias, string FullPath)> Files);
+}
