@@ -920,8 +920,10 @@ public class SpriteRenderer
                 }
                 else // size snapping
                 {
-                    roundedWidth = MathFunctions.RoundToInt(worldWidth * CurrentZoom) / CurrentZoom;
-                    roundedHeight = MathFunctions.RoundToInt(worldHeight * CurrentZoom) / CurrentZoom;
+                    // Sizes are on screen, like the sides above, so a quarter turn swaps them before the
+                    // swap back below (#8998).
+                    roundedWidth = MathFunctions.RoundToInt((flipVerticalHorizontal ? worldHeight : worldWidth) * CurrentZoom) / CurrentZoom;
+                    roundedHeight = MathFunctions.RoundToInt((flipVerticalHorizontal ? worldWidth : worldHeight) * CurrentZoom) / CurrentZoom;
                 }
 
                 if(flipVerticalHorizontal)
