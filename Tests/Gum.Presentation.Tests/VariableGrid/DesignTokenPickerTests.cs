@@ -1,6 +1,7 @@
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
 using Gum.Services;
@@ -52,7 +53,8 @@ public class DesignTokenPickerTests : BaseTestClass
 
         Mock<IProjectState> projectState = new();
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
-        _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object);
+        _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object,
+            Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>));
     }
 
     public override void Dispose()

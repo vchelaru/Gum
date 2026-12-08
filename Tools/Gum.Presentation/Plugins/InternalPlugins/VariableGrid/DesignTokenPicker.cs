@@ -74,6 +74,11 @@ public record DesignTokenRow(string LeftSide, IReadOnlyCollection<string> Types,
         _ => Array.Empty<string>(),
     };
 
+    /// <summary>The other selected instances' rows, bound and unbound with this one; empty for one selection.</summary>
+    public IReadOnlyList<DesignTokenRow> Others { get; init; } = Array.Empty<DesignTokenRow>();
+
+    internal IEnumerable<DesignTokenRow> All => Others.Prepend(this);
+
     internal string ListName => Instance == null ? "VariableReferences" : Instance.Name + ".VariableReferences";
 }
 
@@ -127,12 +132,17 @@ public class DesignTokenPicker : IDesignTokenPicker
     private readonly IFileCommands _fileCommands;
     private readonly IFileSystemRevealService _revealService;
     private readonly IUndoManager _undoManager;
+    private readonly IPluginManager _pluginManager;
+    private readonly Lazy<IVariableReferenceLogic> _variableReferenceLogic;
     private CachedTokens? _cache;
 
     /// <summary>Creates the picker.</summary>
     public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
-        IFileSystemRevealService revealService, IUndoManager undoManager)
+        IFileSystemRevealService revealService, IUndoManager undoManager, IPluginManager pluginManager,
+        Lazy<IVariableReferenceLogic> variableReferenceLogic)
     {
+        _pluginManager = pluginManager;
+        _variableReferenceLogic = variableReferenceLogic;
         _undoManager = undoManager;
         _projectState = projectState;
         _setVariableLogic = setVariableLogic;
@@ -143,6 +153,13 @@ public class DesignTokenPicker : IDesignTokenPicker
     /// <inheritdoc/>
     public DesignTokenRow? GetRow(InstanceMember member)
     {
+        if (member is MultiSelectInstanceMember multi)
+        {
+            List<DesignTokenRow?> rows = multi.InstanceMembers.Select(GetRow).ToList();
+            return rows.Count == 0 || rows.Any(item => item == null)
+                ? null
+                : rows[0]! with { Others = rows.Skip(1).Select(item => item!).ToList() };
+        }
         if (member is CompositeInstanceMember composite)
         {
             if (composite.PreferredDisplayer != typeof(GumDisplayers.Color) || composite.ChannelMembers.Count == 0 ||
@@ -189,7 +206,13 @@ public class DesignTokenPicker : IDesignTokenPicker
     public bool HasTokensFor(DesignTokenRow row) => GetTokens(refresh: false).Any(token => Fits(row, token));
 
     /// <inheritdoc/>
-    public string? GetBinding(DesignTokenRow row) => FindBinding(row, out _);
+    public string? GetBinding(DesignTokenRow row)
+    {
+        List<string?> bindings = row.All.Select(item => FindBinding(item, out _)).Distinct().ToList();
+        return bindings.Count == 1 ? bindings[0] : null;
+    }
+
+    private static bool IsAnyBound(DesignTokenRow row) => row.All.Any(item => FindBinding(item, out _) != null);
 
     /// <inheritdoc/>
     public IReadOnlyList<DesignTokenMenuItem> BuildMenu(DesignTokenRow row)
@@ -198,7 +221,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         string? binding = GetBinding(row);
         List<DesignTokenMenuItem> items = new List<DesignTokenMenuItem>
         {
-            new DesignTokenMenuItem("No token", binding == null ? null : () => Remove(row)) { IsChecked = binding == null },
+            new DesignTokenMenuItem("No token", IsAnyBound(row) ? () => Remove(row) : null) { IsChecked = !IsAnyBound(row) },
         };
 
         HashSet<string> used = new HashSet<string>(UsedInElement(row.Element), StringComparer.Ordinal);
@@ -294,8 +317,9 @@ public class DesignTokenPicker : IDesignTokenPicker
         {
             return;
         }
-        // Released after the commit below, so the .gumx change and the binding are one undo step.
-        using UndoLock undoLock = _undoManager.RequestLock();
+        // Released after the commit below, so the .gumx change and the binding are one undo step; several selected
+        // instances are bound in one batch, as a typed multi-select edit is.
+        using IDisposable undoScope = BeginEdit(row);
         if (!project.DesignTokenFiles.Any(file => file.Alias == token.Alias))
         {
             (string Alias, string FullPath)? discovered = _cache?.Files.FirstOrDefault(file => file.Alias == token.Alias);
@@ -310,6 +334,18 @@ public class DesignTokenPicker : IDesignTokenPicker
             }, _fileCommands, _undoManager);
         }
 
+        foreach (DesignTokenRow target in row.All)
+        {
+            Bind(target, token);
+        }
+    }
+
+    private IDisposable BeginEdit(DesignTokenRow row) => row.Others.Count == 0
+        ? _undoManager.RequestLock()
+        : MultiSelectCommitLogic.BeginBatch(_undoManager, _pluginManager, _fileCommands, _variableReferenceLogic.Value);
+
+    private void Bind(DesignTokenRow row, DesignTokenInfo token)
+    {
         VariableListSave<string> list = GetOrAddList(row, out List<string> before);
         string leftSide = row.LeftSideFor(token);
         string line = leftSide + " = " + token.Reference;
@@ -330,13 +366,21 @@ public class DesignTokenPicker : IDesignTokenPicker
     /// <inheritdoc/>
     public void Remove(DesignTokenRow row)
     {
-        if (FindBinding(row, out int index) == null)
+        if (!IsAnyBound(row))
         {
             return;
         }
-        VariableListSave<string> list = GetOrAddList(row, out List<string> before);
-        list.Value.RemoveAt(index);
-        _setVariableLogic.PropertyValueChanged("VariableReferences", before, row.Instance, row.State);
+        using IDisposable undoScope = BeginEdit(row);
+        foreach (DesignTokenRow target in row.All)
+        {
+            if (FindBinding(target, out int index) == null)
+            {
+                continue;
+            }
+            VariableListSave<string> list = GetOrAddList(target, out List<string> before);
+            list.Value.RemoveAt(index);
+            _setVariableLogic.PropertyValueChanged("VariableReferences", before, target.Instance, target.State);
+        }
     }
 
     private static VariableListSave<string> GetOrAddList(DesignTokenRow row, out List<string> before)

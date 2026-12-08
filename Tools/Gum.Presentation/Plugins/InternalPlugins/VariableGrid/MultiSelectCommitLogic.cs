@@ -49,10 +49,7 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
             row.IsCallingRefresh = false;
         }
 
-        IDisposable? undoLock = null;
-        IDisposable? pluginBatch = null;
-        IDisposable? saveBatch = null;
-        IDisposable? referenceBatch = null;
+        IDisposable? batch = null;
 
         ToolLog.Scope commitLog = default;
         member.BeforeMultiSet += (args) =>
@@ -61,40 +58,21 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
             // Only lock for Full commits to avoid locking during intermediate changes (like dragging sliders)
             if (args.CommitType == SetPropertyCommitType.Full)
             {
-                undoLock = _undoManager.RequestLock();
-                // Element-wide work (the error check, code generation, the file save) runs once for the
-                // batch, not once per selected instance.
-                pluginBatch = _pluginManager.BeginVariableSetBatch();
-                saveBatch = _fileCommands.BeginAutoSaveBatch();
-                // Re-applying the state's references is state-wide too, so it runs once after the last instance.
-                referenceBatch = _variableReferenceLogic.BeginReferenceBatch();
+                batch = BeginBatch(_undoManager, _pluginManager, _fileCommands, _variableReferenceLogic);
             }
         };
 
         member.AfterMultiSet += (args) =>
         {
-            // The reference reaction runs first, still inside the plugin and save batches, so what it changes
-            // is announced and saved once.
-            referenceBatch?.Dispose();
-            referenceBatch = null;
-            pluginBatch?.Dispose();
-            pluginBatch = null;
-            saveBatch?.Dispose();
-            saveBatch = null;
-            undoLock?.Dispose();
-            undoLock = null;
+            // Disposing records the batch's one undo step.
+            batch?.Dispose();
+            batch = null;
             commitLog.Dispose();
             commitLog = default;
 
             if (args.CommitType != SetPropertyCommitType.Full)
             {
                 return;
-            }
-
-            // Record undo after all values have been set
-            using (ToolLog.Begin("RecordUndo"))
-            {
-                _undoManager.RecordUndo();
             }
 
             // Every row shares the root variable and the containing element, so the first row
@@ -107,5 +85,45 @@ public class MultiSelectCommitLogic : IMultiSelectCommitLogic
                 _setVariableLogic.RefreshInResponseToVariableChange(firstRow.RootVariableName, firstRow.ElementSave, firstRow.InstanceSave);
             }
         };
+    }
+
+    /// <summary>
+    /// Opens the batch one edit of several selected instances runs in: an undo lock, and the element-wide work (the
+    /// error check, code generation, the file save, re-applying the state's references) deferred to run once.
+    /// Disposing it runs that work and records the one undo step.
+    /// </summary>
+    public static IDisposable BeginBatch(IUndoManager undoManager, IPluginManager pluginManager, IFileCommands fileCommands,
+        IVariableReferenceLogic variableReferenceLogic)
+    {
+        IDisposable? undoLock = undoManager.RequestLock();
+        IDisposable? pluginBatch = pluginManager.BeginVariableSetBatch();
+        IDisposable? saveBatch = fileCommands.BeginAutoSaveBatch();
+        IDisposable? referenceBatch = variableReferenceLogic.BeginReferenceBatch();
+        return new Batch(() =>
+        {
+            // The reference reaction runs first, still inside the plugin and save batches, so what it changes
+            // is announced and saved once.
+            referenceBatch?.Dispose();
+            pluginBatch?.Dispose();
+            saveBatch?.Dispose();
+            undoLock?.Dispose();
+            using (ToolLog.Begin("RecordUndo"))
+            {
+                undoManager.RecordUndo();
+            }
+        });
+    }
+
+    private sealed class Batch : IDisposable
+    {
+        private Action? _end;
+
+        public Batch(Action end) => _end = end;
+
+        public void Dispose()
+        {
+            _end?.Invoke();
+            _end = null;
+        }
     }
 }
