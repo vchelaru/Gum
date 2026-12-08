@@ -97,7 +97,7 @@ public class DesignTokenPickerTests : BaseTestClass
     [Fact]
     public void BuildMenu_ShouldBeOneFlatList_BoundTokenChecked_ThenOpenInEditor()
     {
-        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
+        _button.DefaultState!.VariableLists.Add(new VariableListSave<string>
         {
             Name = "Label.VariableReferences",
             Type = "string",

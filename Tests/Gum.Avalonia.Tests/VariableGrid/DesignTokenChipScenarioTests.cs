@@ -66,7 +66,7 @@ public class DesignTokenChipScenarioTests
         return (MenuFlyout)FlyoutBase.GetAttachedFlyout(chip)!;
     }
 
-    private static MenuItem Find(IEnumerable<object> items, string header) =>
+    private static MenuItem Find(IEnumerable<object?> items, string header) =>
         items.OfType<MenuItem>().SelectMany(item => new[] { item }.Concat(item.ItemsSource?.OfType<MenuItem>() ?? Enumerable.Empty<MenuItem>()))
             .First(item => item.Header is Control control && Equals(control.Tag, header));
 
@@ -207,12 +207,21 @@ public class DesignTokenChipScenarioTests
             pill.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "primary");
             string.IsNullOrEmpty(grid.Member("Color").DetailText).ShouldBeTrue();
             string.IsNullOrEmpty(grid.Member("Alpha").DetailText).ShouldBeTrue();
+            // The pill covers the whole value editor: the Alpha slider's "0" and "255" labels do not show under it.
+            Border alphaHost = Pill(grid, "Alpha");
+            alphaHost.IsVisible.ShouldBeTrue();
+            Rect covered = new Rect(alphaHost.Bounds.Size);
+            foreach (TextBlock label in grid.Row("Alpha").GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text is "0" or "255" && text.IsEffectivelyVisible))
+            {
+                Point topLeft = label.TranslatePoint(new Point(0, 0), alphaHost)!.Value;
+                covered.Contains(new Rect(topLeft, label.Bounds.Size)).ShouldBeTrue($"label {label.Text} at {topLeft} outside {covered}");
+            }
 
             pill.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains(DesignTokenChip.PillRemoveClass))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             grid.Settle();
 
-            (grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+            (grid.SelectedState.SelectedElement!.DefaultState!.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
             Pill(grid, "Color").IsVisible.ShouldBeFalse();
         }
     }
@@ -224,7 +233,7 @@ public class DesignTokenChipScenarioTests
         using (grid)
         {
             InstanceSave caption = grid.Project.AddInstance(button, "Caption", "Text");
-            button.DefaultState.VariableLists.Add(new VariableListSave<string>
+            button.DefaultState!.VariableLists.Add(new VariableListSave<string>
             {
                 Name = "Label.VariableReferences",
                 Type = "string",
@@ -250,7 +259,7 @@ public class DesignTokenChipScenarioTests
             ElementSave element = grid.SelectedState.SelectedElement!;
             foreach (string name in new[] { "Label", "Caption" })
             {
-                (element.DefaultState.GetVariableListSave(name + ".VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+                (element.DefaultState!.GetVariableListSave(name + ".VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
             }
             Pill(grid, "X").IsVisible.ShouldBeFalse();
         }

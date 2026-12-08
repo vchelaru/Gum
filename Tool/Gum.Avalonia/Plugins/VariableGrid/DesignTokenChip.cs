@@ -1,4 +1,6 @@
+using System;
 using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -7,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Gum.Avalonia.Themes;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
@@ -91,13 +94,38 @@ internal static class DesignTokenChip
                 pillHost.Child = null;
                 return;
             }
-            pillHost.Margin = new Thickness(member.FirstGridLength, 0, 6, 0);
+            FitPillHost();
             pillHost.Child = CreatePill(token, () => OpenMenu(pillHost, tokenRow), () =>
             {
                 picker.Remove(tokenRow);
                 UpdatePill();
             });
         }
+
+        // The host covers the whole value editor (a slider's 0 and 255 labels too), down to the row's detail line, if any.
+        void FitPillHost()
+        {
+            if (!pillHost.IsVisible || row.DataContext is not InstanceMember member)
+            {
+                return;
+            }
+            double bottom = 0;
+            string? firstDetailLine = member.DetailText?.Split('\n')[0];
+            Control? editorCell = columns.Children.FirstOrDefault(child => child != pillHost && Grid.GetColumn(child) == markerColumn + 1);
+            if (editorCell != null && !string.IsNullOrEmpty(firstDetailLine))
+            {
+                TextBlock? hint = editorCell.GetVisualDescendants().OfType<TextBlock>()
+                    .FirstOrDefault(text => text.IsEffectivelyVisible && (text.Text ?? text.Inlines?.Text)?.StartsWith(firstDetailLine) == true);
+                Point? top = hint?.TranslatePoint(new Point(0, 0), editorCell);
+                bottom = top == null ? 0 : Math.Max(0, editorCell.Bounds.Height - top.Value.Y);
+            }
+            Thickness margin = new Thickness(member.FirstGridLength, 0, 6, bottom);
+            if (pillHost.Margin != margin)
+            {
+                pillHost.Margin = margin;
+            }
+        }
+        columns.LayoutUpdated += (_, _) => FitPillHost();
 
         void OnMemberChanged(object? sender, PropertyChangedEventArgs e) => UpdatePill();
 
@@ -217,9 +245,8 @@ internal static class DesignTokenChip
     {
         Border host = new Border
         {
-            VerticalAlignment = VerticalAlignment.Top,
-            // The field and its bottom underline.
-            Height = 25,
+            // At least the field and its bottom underline.
+            MinHeight = 25,
             IsVisible = false,
         };
         host.Classes.Add(PillClass);
@@ -270,7 +297,9 @@ internal static class DesignTokenChip
             Padding = new Thickness(6, 0, 2, 0),
             Height = 20,
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
+            // On the field line, the top of a taller host.
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = content,
             Tag = token?.Reference,
