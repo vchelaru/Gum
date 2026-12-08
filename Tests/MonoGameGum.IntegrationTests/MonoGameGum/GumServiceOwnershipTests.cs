@@ -113,7 +113,7 @@ public class GumServiceOwnershipTests : BaseTestClass
         Should.Throw<InvalidOperationException>(() => game.ServiceA.Root.Children.Add(detachedForB));
     }
 
-    // A real code-generated component (Samples/GumFormsSample ButtonStandardRuntime, a ContainerRuntime), not a
+    // A real code-generated component (Samples/GumFormsSample DividerHorizontalRuntime, a ContainerRuntime), not a
     // control built from a template: the owner stamp has to cover runtime types the framework did not create.
     [Fact]
     public void AddingARealGeneratedRuntimeBuiltUnderAnotherService_ShouldThrow()
@@ -122,7 +122,7 @@ public class GumServiceOwnershipTests : BaseTestClass
         game.InitializeA(WriteProject("A"));
         game.InitializeB(WriteProject("B"));
         IGumService.Default = game.ServiceB;
-        GumFormsSample.Components.ButtonStandardRuntime generated = new GumFormsSample.Components.ButtonStandardRuntime();
+        GumFormsSample.Components.DividerHorizontalRuntime generated = new GumFormsSample.Components.DividerHorizontalRuntime(fullInstantiation: false);
         Button formsChild = new Button();
         generated.Children.Add(formsChild.Visual);
 
@@ -140,7 +140,7 @@ public class GumServiceOwnershipTests : BaseTestClass
         game.InitializeA(WriteProject("A"));
         game.InitializeB(WriteProject("B"));
         IGumService.Default = game.ServiceB;
-        GumFormsSample.Components.ButtonStandardRuntime generated = new GumFormsSample.Components.ButtonStandardRuntime();
+        GumFormsSample.Components.DividerHorizontalRuntime generated = new GumFormsSample.Components.DividerHorizontalRuntime(fullInstantiation: false);
 
         Should.NotThrow(() => game.ServiceB.Root.Children.Add(generated));
     }

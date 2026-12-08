@@ -1,37 +1,38 @@
 //Code for Controls/MessageBox (Controls/UserControl)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
-using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumFormsSample.Components;
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GumFormsSample.Components;
+[global::Gum.DataTypes.GumElement("Controls/MessageBox")]
 partial class MessageBoxRuntime : UserControlRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
-    public static void RegisterRuntimeType()
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
+    public static new void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/MessageBox", typeof(MessageBoxRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/MessageBox", typeof(MessageBoxRuntime));
     }
     public LabelRuntime LabelInstance { get; protected set; }
     public ContainerRuntime ContainerInstance { get; protected set; }
     public ButtonConfirmRuntime OkButton { get; protected set; }
     public ButtonDenyRuntime CancelButton { get; protected set; }
 
-    public MessageBoxRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
+    public MessageBoxRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true) : base(fullInstantiation: false, tryCreateFormsObject: tryCreateFormsObject)
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/MessageBox");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/MessageBox");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 

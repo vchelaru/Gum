@@ -10,7 +10,7 @@ using System.Linq;
 using Gum.GueDeriving;
 namespace GumFormsSample.Screens
 {
-    partial class StylesScreenRuntime : Gum.Wireframe.BindableGue
+    partial class StylesScreenRuntime : Gum.Wireframe.GraphicalUiElement
     {
         partial void CustomInitialize()
         {

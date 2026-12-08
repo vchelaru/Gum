@@ -1,25 +1,26 @@
 //Code for KeyboardScreenGum
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
-using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumFormsSample.Components;
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GumFormsSample.Screens;
-partial class KeyboardScreenGumRuntime : Gum.Wireframe.BindableGue
+[global::Gum.DataTypes.GumElement("KeyboardScreenGum")]
+partial class KeyboardScreenGumRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("KeyboardScreenGum", typeof(KeyboardScreenGumRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("KeyboardScreenGum", typeof(KeyboardScreenGumRuntime));
     }
     public KeyboardRuntime KeyboardInstance { get; protected set; }
     public TextBoxRuntime TextBoxInstance { get; protected set; }
@@ -28,8 +29,8 @@ partial class KeyboardScreenGumRuntime : Gum.Wireframe.BindableGue
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("KeyboardScreenGum");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("KeyboardScreenGum");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 

@@ -12,7 +12,7 @@ using Gum.GueDeriving;
 
 namespace GumFormsSample.Screens;
 
-partial class TestScreenRuntime : Gum.Wireframe.BindableGue
+partial class TestScreenRuntime : Gum.Wireframe.GraphicalUiElement
 {
     partial void CustomInitialize()
     {
