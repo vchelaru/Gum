@@ -288,7 +288,7 @@ public class HotReloadShaderFileTests : BaseTestClass
     }
 
     private static object? EffectOf(ContainerRuntime container) =>
-        ((RenderingLibrary.Graphics.InvisibleRenderable)container.RenderableComponent).RenderTargetEffect;
+        ((RenderingLibrary.Graphics.InvisibleRenderable)container.RenderableComponent!).RenderTargetEffect;
 
     // #8979: a save that does not compile must not end the game; it is a hot reload issue.
     [Theory]

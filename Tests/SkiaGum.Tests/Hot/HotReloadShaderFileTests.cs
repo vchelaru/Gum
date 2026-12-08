@@ -94,7 +94,7 @@ half4 main(float2 coord) {
     };
 
     private static object? EffectOf(ContainerRuntime container) =>
-        ((RenderingLibrary.Graphics.InvisibleRenderable)container.RenderableComponent).RenderTargetEffect;
+        ((RenderingLibrary.Graphics.InvisibleRenderable)container.RenderableComponent!).RenderTargetEffect;
 
     private void ChangeAndUpdate(string path, ContainerRuntime container)
     {
