@@ -42,7 +42,7 @@ Adding to `Items` triggers a two-stage pipeline:
 |---------------------------|-------------|
 | `FrameworkElement` | Its `.Visual` is inserted into InnerPanel directly — no new wrapper created |
 | `GraphicalUiElement` | Inserted into InnerPanel directly — no wrapper |
-| Any other data object AND `VisualTemplate` is set | `VisualTemplate.CreateContent(item, createFormsInternally:false)` is called; result inserted |
+| Any other data object AND `VisualTemplate` is set | `VisualTemplate.CreateContent(item, createFormsInternally:false)` is called; result inserted. ListBox's `HandleCreatedItemVisual` wraps a visual with no Forms control in a new `ItemFormsType` row; a plain ItemsControl leaves it bare |
 | Any other data object, no `VisualTemplate` | `CreateNewItemFrameworkElement(item)` is called |
 
 **ListBox overrides `CreateNewItemFrameworkElement`** with additional logic:
