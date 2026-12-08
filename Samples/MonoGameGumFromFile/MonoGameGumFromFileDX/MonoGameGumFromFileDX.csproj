@@ -12,7 +12,7 @@
 		<TieredCompilation>false</TieredCompilation>
 
 		<ApplicationManifest>app.manifest</ApplicationManifest>
-		<ApplicationIcon>Icon.ico</ApplicationIcon>
+		<ApplicationIcon>..\MonoGameGumFromFile\Icon.ico</ApplicationIcon>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -26,21 +26,16 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Remove="Content\obj\**" />
-		<EmbeddedResource Remove="Content\obj\**" />
-		<None Remove="Content\obj\**" />
+		<EmbeddedResource Include="..\MonoGameGumFromFile\Icon.ico" Link="Icon.ico" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Remove="Icon.ico" />
-		<EmbeddedResource Include="Icon.ico" />
-	</ItemGroup>
-
-	<ItemGroup>
+		<Compile Include="..\MonoGameGumFromFile\ComponentRuntimes\ClickableButton.cs" Link="ComponentRuntimes\ClickableButton.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Components\ComponentWithExposedVariableRuntime.cs" Link="Components\ComponentWithExposedVariableRuntime.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Components\ComponentWithExposedVariableRuntime.Generated.cs" Link="Components\ComponentWithExposedVariableRuntime.Generated.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Game1.cs" Link="Game1.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Managers\SingleThreadSynchronizationContext.cs" Link="Managers\SingleThreadSynchronizationContext.cs" />
+		<Compile Include="..\MonoGameGumFromFile\Program.cs" Link="Program.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Screens\MvvmScreenRuntime.cs" Link="Screens\MvvmScreenRuntime.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Screens\MvvmScreenRuntime.Generated.cs" Link="Screens\MvvmScreenRuntime.Generated.cs" />
 		<Compile Include="..\MonoGameGumFromFile\Screens\StartScreenRuntime.cs" Link="Screens\StartScreenRuntime.cs" />
@@ -49,18 +44,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<None Update="Content\**\*.*">
+		<!-- The Gum project lives in the desktop sample; the Link keeps output paths at Content/... -->
+		<None Include="..\MonoGameGumFromFile\Content\**\*.*" Exclude="..\MonoGameGumFromFile\Content\obj\**" Link="Content\%(RecursiveDir)%(Filename)%(Extension)">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
-	</ItemGroup>
-
-	<!-- Optional: folders only matter for Solution Explorer organization -->
-	<ItemGroup>
-		<Folder Include="Managers\" />
-		<Folder Include="Components\" />
-		<Folder Include="ViewModels\" />
-		<Folder Include="Screens\" />
-		<Folder Include="ScreenRuntimes\" />
 	</ItemGroup>
 
 	<Target Name="RunContentBuilder" BeforeTargets="Build" Condition="'$(IsCIBuild)' != 'true'">
