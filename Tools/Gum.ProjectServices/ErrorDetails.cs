@@ -336,3 +336,13 @@ public class MissingTextureDetails : ErrorDetails
     /// <summary>The standard type it draws as: <c>Sprite</c> or <c>NineSlice</c>.</summary>
     public string StandardType { get; set; } = "";
 }
+
+/// <summary>GUM0051: a design token in a VariableReferences line gives no value.</summary>
+public class DesignTokenDetails : VariableReferenceLineDetails
+{
+    /// <summary>The token as written, such as <c>{Brand:color.primary}</c>.</summary>
+    public string Reference { get; set; } = "";
+
+    /// <summary>UnknownAlias, MissingFile, UnreadableFile, MissingToken, TokenInError or WrongType.</summary>
+    public string Kind { get; set; } = "";
+}

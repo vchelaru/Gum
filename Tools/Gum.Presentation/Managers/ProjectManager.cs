@@ -517,6 +517,11 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
             {
                 modifications.Add("MakeFontFilePathsRelative");
             }
+            // A token file may have changed while the project was closed, so token rows bake their current values (#8975).
+            if (Gum.ProjectServices.DesignTokenReapplier.Reapply(_gumProjectSave).Count > 0)
+            {
+                modifications.Add("ReapplyDesignTokens");
+            }
             // Before the load notification, so the standard defaults are final when plugins first check the
             // project: the notification that changes them would otherwise discard the font collection the
             // tree's error icons made during ProjectLoad (ProjectFontReferences).

@@ -456,10 +456,19 @@ public sealed class VariableReferenceGraph
 
                         string left = line.Substring(0, equalsIndex).Trim();
                         string right = line.Substring(equalsIndex + 1).Trim();
-                        // A design token row is resolved and baked by the tool; the runtime never evaluates it.
-                        if (left.Length == 0 || right.Length == 0 || DesignTokenReferences.IsTokenReference(right))
+                        if (left.Length == 0 || right.Length == 0)
                         {
                             continue;
+                        }
+                        if (DesignTokenReferences.IsTokenReference(right))
+                        {
+                            // A design token row is resolved and baked by the tool; the runtime never evaluates it. A
+                            // token reads nothing in the project, so it is scanned as a number.
+                            if (ElementSaveExtensions.CustomResolveDesignTokens == null)
+                            {
+                                continue;
+                            }
+                            right = DesignTokenReferences.ReplaceTokens(right, (_, _) => "0")!;
                         }
 
                         right = ElementSaveExtensions.ResolveOwnerPrefix(right, sourceObject, instanceNames);

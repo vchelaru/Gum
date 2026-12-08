@@ -36,4 +36,29 @@ public class DesignTokenReferencesTests
     {
         DesignTokenReferences.IsTokenReference(rightSide).ShouldBeFalse();
     }
+
+    [Theory]
+    [InlineData("{Brand:spacing.md} * 2 + {Brand:x}.Red", "[{Brand:spacing.md}|] * 2 + [{Brand:x}|Red]")]
+    [InlineData("\"{Brand:x}\" + {Brand:y}", "\"{Brand:x}\" + [{Brand:y}|]")]
+    [InlineData("Other.Width", "Other.Width")]
+    public void ReplaceTokens_EachTokenAndItsMember_GoToTheCallback(string rightSide, string expected)
+    {
+        DesignTokenReferences.ReplaceTokens(rightSide, (token, member) => $"[{token}|{member}]").ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ReplaceTokens_CallbackReturnsNull_ReturnsNull()
+    {
+        DesignTokenReferences.ReplaceTokens("{Brand:x} + 1", (_, _) => null).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(" {Brand:color.primary} ", true)]
+    [InlineData("{Brand:spacing.md} * 2", false)]
+    [InlineData("{Brand:color.primary}.Red", false)]
+    [InlineData("Other.Color", false)]
+    public void IsSingleToken_ReturnsWhetherTheRightSideIsOneTokenAlone(string rightSide, bool expected)
+    {
+        DesignTokenReferences.IsSingleToken(rightSide).ShouldBe(expected);
+    }
 }

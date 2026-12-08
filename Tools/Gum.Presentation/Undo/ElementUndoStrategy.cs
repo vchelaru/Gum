@@ -284,9 +284,12 @@ public class ElementUndoStrategy : IUndoStrategy
         var baselineAnimations = baseline.Animations;
         var currentAnimations = _animationUndoProvider.GetCurrentAnimations(newElement);
 
+        // Changes queued through RecordCrossElementVariableChangesAsAction make an action even when the selected
+        // element did not change (a design token re-bake that touches only other elements).
+        bool hasCrossElementChanges = _pendingCrossElementChangesMakeAction && _pendingCrossElementChanges.Count > 0;
         UndoSnapshot? undoSnapshot = TryGetUndoSnapshotToAdd(newStateSave, newElement, oldState,
             baseline.Element, baseline.CategoryName, baseline.StateName,
-            baselineAnimations, currentAnimations);
+            baselineAnimations, currentAnimations, force: hasCrossElementChanges);
 
         if (undoSnapshot != null)
         {
@@ -295,7 +298,7 @@ public class ElementUndoStrategy : IUndoStrategy
                 var history = mUndos[newElement];
 
                 var redoSnapshot = TryGetUndoSnapshotToAdd(oldState, baseline.Element, newStateSave, newElement, baseline.CategoryName, baseline.StateName,
-                    currentAnimations, baselineAnimations);
+                    currentAnimations, baselineAnimations, force: hasCrossElementChanges);
 
                 AppendAction(history, undoSnapshot, redoSnapshot);
 
@@ -303,6 +306,7 @@ public class ElementUndoStrategy : IUndoStrategy
                 {
                     history.Actions[history.Actions.Count - 1].CrossElementVariableChanges = _pendingCrossElementChanges.ToList();
                     _pendingCrossElementChanges.Clear();
+                    _pendingCrossElementChangesMakeAction = false;
                 }
 
                 if (_pendingAnimationRenames.Count > 0)
@@ -330,7 +334,7 @@ public class ElementUndoStrategy : IUndoStrategy
     /// </summary>
     private UndoSnapshot? TryGetUndoSnapshotToAdd(StateSave? newState, ElementSave newElement,
         StateSave? oldState, ElementSave oldElement, string? categoryName, string? stateName,
-        ElementAnimationsSave? oldAnimations, ElementAnimationsSave? newAnimations)
+        ElementAnimationsSave? oldAnimations, ElementAnimationsSave? newAnimations, bool force = false)
     {
         // The uncategorized states too, not just the selected one: adding, renaming or deleting a
         // category changes the default state's <Category>State variable while the category is selected.
@@ -358,7 +362,7 @@ public class ElementUndoStrategy : IUndoStrategy
             doBehaviorsDiffer || doVariablesHiddenFromInstancesDiffer || doAnimationsDiffer
             //|| doesSelectedStateDiffer
             ;
-        if (didAnythingChange)
+        if (didAnythingChange || force)
         {
             // A null member means "unchanged, don't apply" when this snapshot is applied, which
             // the ElementSave types don't declare, so these nulls are forgiven.
@@ -728,12 +732,28 @@ public class ElementUndoStrategy : IUndoStrategy
         }
     }
 
+    private bool _pendingCrossElementChangesMakeAction;
+
+    /// <summary>
+    /// As <see cref="RecordCrossElementVariableChanges"/>, but the changes are recorded as an action of the selected
+    /// element even when that element itself did not change.
+    /// </summary>
+    public void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes)
+    {
+        if (_areUndoLocksActive())
+        {
+            _pendingCrossElementChanges.AddRange(changes);
+            _pendingCrossElementChangesMakeAction = true;
+        }
+    }
+
     /// <summary>
     /// Drops queued cross-element changes that no recorded action claimed. Called once the last lock
     /// is released and recording has run.
     /// </summary>
     public void DiscardPendingCrossElementChanges()
     {
+        _pendingCrossElementChangesMakeAction = false;
         _pendingCrossElementChanges.Clear();
         _pendingAnimationRenames.Clear();
     }

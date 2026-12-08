@@ -38,6 +38,10 @@ LeftProperty = RightSide
 - **Shorthand:** Writing just `OtherInstance.X` (no left side) auto-expands to `X = OtherInstance.X`.
 - **Composite names (`Color`, `CornerRadius`):** a line like `Color = OtherInstance.FillColor` is stored collapsed and expanded into per-channel lines (`Red = OtherInstance.FillRed`, ...) at apply and validate time by `ElementSaveExtensions.ExpandCompositeReferenceLine`. Any code reading raw `VariableReferences` line text must expand through that method first: there is no `Color` variable, so matching the collapsed left side against real variable names silently never hits.
 
+### Design Token Rows (#8975)
+
+A right side may hold `{Alias:path}` tokens from the DTCG files the `.gumx` lists (`DesignTokenFiles`, `DesignTokenRemBase`; gated on `GumProjectSave.UsesDesignTokens`). `DesignTokenResolution` (Gum.ProjectServices, the only AmberIndex user) resolves each token to a literal through the `ElementSaveExtensions.CustomResolveDesignTokens` hook, so apply, `VariableReferenceValidator` and `HeadlessErrorChecker` see plain expressions. `Color = {T}` and `Typography = {T}` expand in `ExpandCompositeReferenceLine` to channel lines reading a token member (`Red = {T}.Red`, `IsBold = {T}.IsBold`), which only the resolver understands. `DesignTokenResolution.Invalidate` drops the cached `TokenReferenceContext` (a reused one keeps a broken token's last good value); `DesignTokenReapplier` re-bakes on load (`ProjectManager`) and on a token file change (`FileChangeReactionLogic`). A token with no value is GUM0051, never commented out. `DesignTokenResolution.GetTokens` lists tokens with their DTCG type for a picker.
+
 ### Roslyn Parsing
 
 The syntax is parsed as C# via Roslyn. Slashes in element paths are converted to `global::` qualified names before parsing (`Components/Foo` becomes `global::Components.Foo`) and converted back after. The `EvaluatedSyntax` class handles conversion (`ConvertToCSharpSyntax` / `ConvertToSlashSyntax`) and recursive evaluation of the right-side expression tree.

@@ -260,6 +260,12 @@ public class GumProjectSave
     public bool UsesExplicitAnimationFileReferences => Version >= (int)GumxVersions.ExplicitAnimationFileReferences;
 
     /// <summary>
+    /// Whether the tool resolves design tokens in <c>VariableReferences</c> rows (#8975). Projects below
+    /// <see cref="GumxVersions.DesignTokens"/> leave token rows alone, as a game does.
+    /// </summary>
+    public bool UsesDesignTokens => Version >= (int)GumxVersions.DesignTokens;
+
+    /// <summary>
     /// Whether Text recognizes the built-in BBCode effect tags such as <c>[Wave]</c> (#8310). Projects below
     /// <see cref="GumxVersions.BbCodeTextEffects"/> keep drawing those tags as literal text.
     /// </summary>
@@ -614,6 +620,22 @@ public class GumProjectSave
     public bool ShowLocalizationInGum { get; set; } = true;
 
     public int CurrentLanguageIndex { get; set; }
+
+    /// <summary>
+    /// The DTCG design token files (<c>.tokens.json</c>) that <c>VariableReferences</c> rows read by alias
+    /// (<c>Color = {Brand:color.primary}</c>), project-wide (#8975).
+    /// </summary>
+    public List<DesignTokenFileReference> DesignTokenFiles { get; set; } = new List<DesignTokenFileReference>();
+    /// <summary>Serialize only when the list is non-empty.</summary>
+    public bool ShouldSerializeDesignTokenFiles() => DesignTokenFiles.Count > 0;
+
+    /// <summary>The pixels one <c>rem</c> dimension token is worth. Defaults to 16, as in a browser.</summary>
+    public float DesignTokenRemBase { get; set; } = DefaultDesignTokenRemBase;
+    /// <summary>Serialize only when it differs from the default.</summary>
+    public bool ShouldSerializeDesignTokenRemBase() => DesignTokenRemBase != DefaultDesignTokenRemBase;
+
+    /// <summary>The default for <see cref="DesignTokenRemBase"/>.</summary>
+    public const float DefaultDesignTokenRemBase = 16;
 
     [XmlIgnore]
     public string? FullFileName
@@ -1373,4 +1395,17 @@ public class GumProjectSave
 
     #endregion
 
+}
+
+/// <summary>
+/// One DTCG design token file in <see cref="GumProjectSave.DesignTokenFiles"/>: the alias rows use
+/// (<c>{Brand:color.primary}</c>) and the file's path relative to the .gumx.
+/// </summary>
+public class DesignTokenFileReference
+{
+    [XmlAttribute]
+    public string Alias { get; set; } = string.Empty;
+
+    [XmlAttribute]
+    public string Path { get; set; } = string.Empty;
 }

@@ -172,13 +172,18 @@ public class FileWatchLogic
             : null;
         string? fontCharacterFile = gumProject.UseFontCharacterFile ? _projectState.ProjectDirectory + ".gumfcs" : null;
         FilePath? profileFile = _projectRestrictions?.ProfileFilePath;
+        // A token file may sit outside the project folder, shared with other projects (#8975).
+        List<string> designTokenFiles = gumProject.DesignTokenFiles
+            .Where(tokenFile => !string.IsNullOrEmpty(tokenFile.Path))
+            .Select(tokenFile => FileManager.IsRelative(tokenFile.Path) ? _projectState.ProjectDirectory + tokenFile.Path : tokenFile.Path)
+            .ToList();
 
         return () =>
         {
             IEnumerable<string> filesReferenced;
             try
             {
-                filesReferenced = filesReferencedOf();
+                filesReferenced = filesReferencedOf().Concat(designTokenFiles);
             }
             catch (Exception e)
             {

@@ -124,6 +124,10 @@ public class UndoManager : IUndoManager
         => _elementStrategy.RecordCrossElementVariableChanges(changes);
 
     /// <inheritdoc/>
+    public void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes)
+        => _elementStrategy.RecordCrossElementVariableChangesAsAction(changes);
+
+    /// <inheritdoc/>
     public void RecordAnimationRename(string oldName, string newName)
         => _elementStrategy.RecordAnimationRename(oldName, newName);
 

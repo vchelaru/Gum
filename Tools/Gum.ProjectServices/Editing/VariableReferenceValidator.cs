@@ -137,7 +137,20 @@ public class VariableReferenceValidator : IVariableReferenceValidator
         // Failures are reported against the original line (so CommentFailures can find it), but the
         // expression is validated with "@" already resolved to the owning instance, and Owner.Parent. to the parent,
         // as the apply resolves them, so a Parent read is valid with nothing displayed.
-        string resolvedLine = ElementSaveExtensions.ResolveOwnerPrefix(line, leftSideInstance?.Name, ElementSaveExtensions.GetReferencableInstanceNames(parentElement));
+        string lineToValidate = line;
+        int equalsIndex = line.IndexOf('=');
+        if (equalsIndex > 0 && DesignTokenReferences.IsTokenReference(line.Substring(equalsIndex + 1)))
+        {
+            // Tokens are validated as the values they give. A token that gives none is left for the Errors tab (GUM0051)
+            // rather than commented out, since fixing the token file fixes the row.
+            string tokenRight = line.Substring(equalsIndex + 1);
+            if (!ElementSaveExtensions.TryResolveDesignTokens(ref tokenRight))
+            {
+                return;
+            }
+            lineToValidate = line.Substring(0, equalsIndex + 1) + tokenRight;
+        }
+        string resolvedLine = ElementSaveExtensions.ResolveOwnerPrefix(lineToValidate, leftSideInstance?.Name, ElementSaveExtensions.GetReferencableInstanceNames(parentElement));
         resolvedLine = ElementSaveExtensions.ResolveParentPaths(resolvedLine, parentElement.GetDefaultStateOrThrow(), liveRoot, out _);
         var assignmentSyntax = ParseAssignment(resolvedLine);
 
