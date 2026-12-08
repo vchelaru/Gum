@@ -60,10 +60,10 @@ public class RuntimeDesignTokenTests : BaseTestClass
         ScreenSave screen = new ScreenSave { Name = "MainScreen" };
         screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
         screen.Instances.Add(new InstanceSave { Name = "Box", BaseType = "ColoredRectangle", ParentContainer = screen });
-        screen.DefaultState.Variables.Add(new VariableSave { Name = "Box.Width", Type = "float", Value = bakedWidth, SetsValue = true });
+        screen.DefaultState!.Variables.Add(new VariableSave { Name = "Box.Width", Type = "float", Value = bakedWidth, SetsValue = true });
         VariableListSave<string> rows = new VariableListSave<string> { Name = "Box.VariableReferences", Type = "string" };
         rows.Value.Add("Width = {Brand:spacing.md}");
-        screen.DefaultState.VariableLists.Add(rows);
+        screen.DefaultState!.VariableLists.Add(rows);
         project.Screens.Add(screen);
         project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
 

@@ -263,7 +263,10 @@ public sealed class DesignTokenFileSet
                 return double.TryParse(raw.GetRawText(), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
                     ? NumberText(number) : null;
             case RawValueKind.String:
-                return StringText(JsonSerializer.Deserialize<string>(raw.GetRawText()) ?? string.Empty);
+            {
+                using JsonDocument document = JsonDocument.Parse(raw.GetRawText());
+                return StringText(document.RootElement.GetString() ?? string.Empty);
+            }
             default:
                 return null;
         }
