@@ -399,6 +399,10 @@ namespace Gum.Managers
                 ReactToEngineProfileChanged();
                 return "Reloaded the engine profile";
             }
+            if(IsDesignTokenFile(file))
+            {
+                return ReactToDesignTokenFileChanged();
+            }
             if(IsShaderFile(file) || _shaderIncludes.IsIncluded(file))
             {
                 return ReactToShaderFileChanged(file) ? "Rebuilt the canvas" : null;
@@ -454,7 +458,105 @@ namespace Gum.Managers
                 || extension == BehaviorReference.Extension || extension == BehaviorReference.JsonExtension
                 || extension is "csv" or "resx" or "ganx" or "ganj" or "gumfcs" or "codsj"
                 || IsEngineProfile(file)
+                || IsDesignTokenFile(file)
                 || IsReferencedFile(file);
+        }
+
+        private static Dictionary<string, VariableSave> CloneByName(StateSave state)
+        {
+            Dictionary<string, VariableSave> byName = new Dictionary<string, VariableSave>();
+            foreach (VariableSave variable in state.Variables)
+            {
+                byName[variable.Name] = variable.Clone();
+            }
+            return byName;
+        }
+
+        // A variable the re-bake added or whose value it changed, as an undoable change on another element.
+        private static void AddChangedVariables(ElementSave element, StateSave state, Dictionary<string, VariableSave> before,
+            List<CrossElementVariableChange> changes)
+        {
+            foreach (VariableSave variable in state.Variables)
+            {
+                before.TryGetValue(variable.Name, out VariableSave? old);
+                if (old != null && Equals(old.Value, variable.Value))
+                {
+                    continue;
+                }
+                CrossElementVariableChange change = CrossElementVariableChange.CaptureBefore(element, state, variable);
+                change.Before = old;
+                change.CaptureAfter(variable);
+                changes.Add(change);
+            }
+        }
+
+        /// <summary>
+        /// True when <paramref name="file"/> is a design token file the loaded project lists (#8975).
+        /// </summary>
+        public bool IsDesignTokenFile(FilePath file)
+        {
+            GumProjectSave? project = _projectState.GumProjectSave;
+            if (project == null || project.DesignTokenFiles.Count == 0 || _projectState.ProjectDirectory is not { } projectDirectory)
+            {
+                return false;
+            }
+            foreach (DesignTokenFileReference tokenFile in project.DesignTokenFiles)
+            {
+                if (!string.IsNullOrEmpty(tokenFile.Path)
+                    && new FilePath(FileManager.IsRelative(tokenFile.Path) ? projectDirectory + tokenFile.Path : tokenFile.Path) == file)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Re-reads the token files and re-applies every element with a token row as ONE undo step (#8975), owned by
+        // the selected element: its own change is in its snapshot, every other element's is a cross-element change
+        // (ADR 0016). With nothing selected there is no history to hold it, so the re-bake cannot be undone.
+        private string? ReactToDesignTokenFileChanged()
+        {
+            GumProjectSave? project = _projectState.GumProjectSave;
+            if (project == null)
+            {
+                return null;
+            }
+            Gum.ProjectServices.DesignTokenResolution.Invalidate();
+            ElementSave? selected = _selectedState.SelectedElement;
+            List<ElementSave> changed = new List<ElementSave>();
+            using (_undoManager.RequestLock())
+            {
+                List<CrossElementVariableChange> crossElementChanges = new List<CrossElementVariableChange>();
+                foreach (ElementSave element in Gum.ProjectServices.DesignTokenReapplier.FindElementsWithTokenRows(project))
+                {
+                    List<(StateSave State, Dictionary<string, VariableSave> Before)> before = element.AllStates
+                        .Select(state => (state, CloneByName(state)))
+                        .ToList();
+                    if (!Gum.ProjectServices.DesignTokenReapplier.Reapply(element))
+                    {
+                        continue;
+                    }
+                    changed.Add(element);
+                    if (element != selected)
+                    {
+                        foreach ((StateSave state, Dictionary<string, VariableSave> stateBefore) in before)
+                        {
+                            AddChangedVariables(element, state, stateBefore, crossElementChanges);
+                        }
+                    }
+                }
+                _undoManager.RecordCrossElementVariableChangesAsAction(crossElementChanges);
+            }
+            foreach (ElementSave element in changed)
+            {
+                _fileCommands.TryAutoSaveElement(element);
+                _variableReferenceLogic.ApplyReferencesToElement(element, trySave: true);
+            }
+            if (changed.Count > 0)
+            {
+                RefreshCanvasAndVariables();
+            }
+            return changed.Count == 0 ? "Design tokens unchanged" : $"Re-applied design tokens in {changed.Count} element(s)";
         }
 
         /// <summary>

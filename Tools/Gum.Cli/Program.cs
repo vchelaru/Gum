@@ -28,6 +28,7 @@ public class Program
         // Every command evaluates variable references the way the tool does: check's GUM0002, edit, codegen,
         // fonts and pack read them, and screenshot, svg and diff-screenshots apply them while rendering.
         GumExpressionService.Initialize();
+        Gum.ProjectServices.DesignTokenResolution.Install();
 
         var rootCommand = new RootCommand($"gumcli v{version} - create projects, check for errors, and generate code.");
 

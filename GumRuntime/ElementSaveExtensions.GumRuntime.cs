@@ -41,6 +41,13 @@ namespace GumRuntime
         /// </summary>
         public static Func<StateSave, string, string?, GraphicalUiElement?, object?>? CustomEvaluateExpression;
 
+        /// <summary>
+        /// Replaces each design token (<c>{Brand:color.primary}</c>) in a reference's right side with a literal of its
+        /// value before the right side is evaluated. The Gum tool and gumcli set it; while it is null (a game) a row
+        /// holding a token is skipped and keeps its baked value. See <see cref="DesignTokenReferences"/>.
+        /// </summary>
+        public static DesignTokenResolveHandler? CustomResolveDesignTokens;
+
         // The value Gum.Expressions evaluated but refused to cast to the desired type, left here by the evaluator behind
         // CustomEvaluateExpression (which can only return null) so the reference can say why it was not applied (#6463).
         // TryReadReference clears it before each evaluation and reads it right after, so an evaluator that does not set it
@@ -64,8 +71,7 @@ namespace GumRuntime
         /// </summary>
         public static string? FindEvaluationProblem(StateSave stateSave, string rightSide)
         {
-            // A design token is resolved by the tool, never by the evaluator.
-            if (CustomEvaluateExpression == null || DesignTokenReferences.IsTokenReference(rightSide))
+            if (CustomEvaluateExpression == null || !TryResolveDesignTokens(ref rightSide))
             {
                 return null;
             }
@@ -1518,6 +1524,16 @@ namespace GumRuntime
             {
                 string left = split[0];
                 string right = split[1];
+
+                if (DesignTokenReferences.IsSingleToken(right) && TryExpandTokenCompositeLine(left, right, channelOwner, out List<string>? tokenLines))
+                {
+                    foreach (string tokenLine in tokenLines!)
+                    {
+                        yield return tokenLine;
+                    }
+                    yield break;
+                }
+
                 int lastDot = right.LastIndexOf('.');
 
                 if (lastDot >= 0)
@@ -1542,6 +1558,68 @@ namespace GumRuntime
             }
 
             yield return referenceString;
+        }
+
+        private static readonly string[] TypographyChannelNames = { "Font", "FontSize", "IsBold", "LetterSpacing", "LineHeightMultiplier" };
+        private static readonly string[] TypographyTokenMembers = { "FontFamily", "FontSize", "IsBold", "LetterSpacing", "LineHeight" };
+
+        // A whole design token on a composite left side: a color token sets the Red, Green, Blue and Alpha channels
+        // (Color, DropshadowColor, Color1), a typography token the text variables. Each channel line reads one member of
+        // the token ({Brand:color.primary}.Red), which the resolver turns into that member's value.
+        private static bool TryExpandTokenCompositeLine(string left, string token, ElementSave? channelOwner, out List<string>? lines)
+        {
+            lines = null;
+            if (left == "Typography")
+            {
+                lines = new List<string>();
+                for (int i = 0; i < TypographyChannelNames.Length; i++)
+                {
+                    if (channelOwner == null || ObjectFinder.Self.GetRootVariable(TypographyChannelNames[i], channelOwner) != null)
+                    {
+                        lines.Add($"{TypographyChannelNames[i]} = {token}.{TypographyTokenMembers[i]}");
+                    }
+                }
+                // With none of the text variables the row stays whole, so it is reported instead of doing nothing.
+                return lines.Count > 0;
+            }
+
+            CompositeReferenceDescriptor color = CompositeReferenceDescriptors[0];
+            if (color.TryGetChannelNames(left, out IReadOnlyList<string> channelNames) && OwnerHasAllCompositeChannels(channelNames, channelOwner))
+            {
+                lines = new List<string>();
+                for (int i = 0; i < channelNames.Count; i++)
+                {
+                    lines.Add($"{channelNames[i]} = {token}.{color.ChannelRootNames[i]}");
+                }
+                // DTCG colors carry alpha, so the Alpha channel beside Red (DropshadowAlpha beside DropshadowRed) is set too.
+                int colorIndex = left.IndexOf("Color", StringComparison.Ordinal);
+                string alphaName = left.Substring(0, colorIndex) + "Alpha" + left.Substring(colorIndex + "Color".Length);
+                if (ObjectFinder.Self.GetRootVariable(alphaName, channelOwner!) != null)
+                {
+                    lines.Add($"{alphaName} = {token}.Alpha");
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Replaces the design tokens in <paramref name="rightSide"/> through <see cref="CustomResolveDesignTokens"/>.
+        /// Returns true with <paramref name="rightSide"/> unchanged when it holds no token, and false when it holds one
+        /// that no resolver is set for or that gives no value.
+        /// </summary>
+        public static bool TryResolveDesignTokens(ref string rightSide)
+        {
+            if (!DesignTokenReferences.IsTokenReference(rightSide))
+            {
+                return true;
+            }
+            if (CustomResolveDesignTokens == null || !CustomResolveDesignTokens(rightSide, out string resolved, out _))
+            {
+                return false;
+            }
+            rightSide = resolved;
+            return true;
         }
 
         /// <summary>
@@ -2183,9 +2261,9 @@ namespace GumRuntime
                     : instanceLeft.Name + "." + left;
                 right = split[1];
 
-                // A design token row is resolved and baked by the tool: the runtime keeps the baked value and reports
-                // nothing. A graph row is never one, since VariableReferenceGraph.Create skips them.
-                if (DesignTokenReferences.IsTokenReference(right))
+                // A design token row is resolved by the tool. The runtime (no resolver) keeps the baked value and reports
+                // nothing, as it does for a token that gives no value; the tool reports that one in the Errors tab.
+                if (!TryResolveDesignTokens(ref right))
                 {
                     return false;
                 }
@@ -3071,7 +3149,12 @@ namespace GumRuntime
             var variableOnState = stateSave.Variables.FirstOrDefault(item => item.Name == leftVariableName);
             string? leftSideType = GetLeftSideType(variableOnState, leftVariableName, instanceLeft, stateSave);
 
-            var right = ResolveOwnerPrefix(split[1], instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
+            string tokenResolved = split[1];
+            if (!TryResolveDesignTokens(ref tokenResolved))
+            {
+                return null;
+            }
+            var right = ResolveOwnerPrefix(tokenResolved, instanceLeft?.Name, GetReferencableInstanceNames(stateSave.ParentContainer));
             var values = GetAllRightSideValues(stateSave, right, GetCastType(leftSideType, leftVariableName, instanceLeft, stateSave), liveRoot).ToList();
 
             return (leftVariableName, values);
