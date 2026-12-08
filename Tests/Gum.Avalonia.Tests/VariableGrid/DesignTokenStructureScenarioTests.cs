@@ -598,10 +598,14 @@ public class DesignTokenStructureScenarioTests
         grid.Settle();
         grid.Input.Hover(row.TranslatePoint(new global::Avalonia.Point(row.Bounds.Width / 2, row.Bounds.Height / 2), grid.Input.Window)!.Value);
         global::Avalonia.Controls.Grid frame = global::Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(row).OfType<global::Avalonia.Controls.Grid>().First();
-        global::Avalonia.Controls.Border chip = frame.Children.OfType<global::Avalonia.Controls.Border>()
+        // A bound row opens the menu from its box (it has no chip), an unbound one from the chip.
+        global::Avalonia.Controls.Border host = frame.Children.OfType<global::Avalonia.Controls.Border>()
+            .Single(border => border.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.BoundBoxClass));
+        global::Avalonia.Controls.Control anchor = host.IsVisible ? host : frame.Children.OfType<global::Avalonia.Controls.Border>()
             .Single(border => border.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.ChipClass));
-        grid.Input.ClickAt(chip.TranslatePoint(new global::Avalonia.Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), grid.Input.Window)!.Value);
-        return (global::Avalonia.Controls.MenuFlyout)global::Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(chip)!;
+        global::Avalonia.Controls.Control target = host.IsVisible ? (global::Avalonia.Controls.Control)host.Child! : anchor;
+        grid.Input.ClickAt(target.TranslatePoint(new global::Avalonia.Point(host.IsVisible ? 8 : target.Bounds.Width / 2, target.Bounds.Height / 2), grid.Input.Window)!.Value);
+        return (global::Avalonia.Controls.MenuFlyout)global::Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(anchor)!;
     }
 
     private static void PickChip(VariableGridHarness grid, string memberName, string header)

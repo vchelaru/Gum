@@ -50,6 +50,11 @@ internal static class DesignTokenChip
         Border host = CreateBoundBoxHost();
         Grid.SetColumn(host, markerColumn + 1);
         columns.Children.Add(host);
+        // A check box carries the row's label as its content, so on a bound bool row the cover hides the label with the
+        // box; this copy of it is drawn over the cover, where the label was.
+        TextBlock checkLabel = new TextBlock { IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        Grid.SetColumn(checkLabel, markerColumn + 1);
+        columns.Children.Add(checkLabel);
         // Hit-testable everywhere, so hovering a gap between editors still counts as the row.
         row.Background = Brushes.Transparent;
 
@@ -60,8 +65,11 @@ internal static class DesignTokenChip
 
         // The marker's Opacity is bound to the row's set state, so it hides by a zero scale, which keeps its layout slot.
         ScaleTransform hidden = new ScaleTransform(0, 0);
+        // A bound row has no chip: its box opens the same menu, and the chip's link icon beside the box's x would read
+        // as a second bind/unbind control.
         void Show(bool visible)
         {
+            visible = visible && !host.IsVisible;
             chip.IsVisible = visible;
             marker.RenderTransform = visible ? hidden : null;
         }
@@ -85,8 +93,8 @@ internal static class DesignTokenChip
             flyout.Closed += (_, _) =>
             {
                 isMenuOpen = false;
-                Show(row.IsPointerOver);
                 UpdateBoundBox();
+                Show(row.IsPointerOver);
             };
             isMenuOpen = true;
             FlyoutBase.SetAttachedFlyout(anchor, flyout);
@@ -119,14 +127,16 @@ internal static class DesignTokenChip
 
         // The host covers the whole value editor (a slider's 0 and 255 labels too) down to the row's detail line, if any,
         // starting where the editor starts (the label column shrinks with the panel and grows with the font). The box inside
-        // takes the place and height of the editor's field, so it reads as the input it replaces.
+        // takes the height of the editor's field, so it reads as the input it replaces, and starts at the label column's width,
+        // so every bound row's box lines up with the others and with the unbound editors' value column.
         void FitBoundBox()
         {
             if (!host.IsVisible || host.Child is not Border box || row.DataContext is not InstanceMember member)
             {
+                checkLabel.IsVisible = false;
                 return;
             }
-            Control? editorCell = columns.Children.FirstOrDefault(child => child != host && Grid.GetColumn(child) == markerColumn + 1);
+            Control? editorCell = columns.Children.FirstOrDefault(child => child != host && child != checkLabel && Grid.GetColumn(child) == markerColumn + 1);
             if (editorCell == null)
             {
                 return;
@@ -140,11 +150,10 @@ internal static class DesignTokenChip
                 Point? hintTop = hint?.TranslatePoint(new Point(0, 0), editorCell);
                 bottom = hintTop == null ? 0 : Math.Max(0, editorCell.Bounds.Height - hintTop.Value.Y);
             }
-            // The editor starts at its leftmost input (a color swatch, a field, a slider). A check box carries the row's
-            // label as its content, so it is not counted, and such a row starts at the label column's width.
+            // The editor starts at its leftmost input (a color swatch, a field, a slider, a check box).
             double left = member.FirstGridLength;
             foreach (TemplatedControl input in editorCell.GetVisualDescendants().OfType<TemplatedControl>()
-                .Where(control => control is TextBox or ComboBox or Slider or Button && control is not ToggleButton && control.IsEffectivelyVisible && control.Bounds.Width > 0))
+                .Where(control => control is TextBox or ComboBox or Slider or Button && control.IsEffectivelyVisible && control.Bounds.Width > 0))
             {
                 Point? start = input.TranslatePoint(new Point(0, 0), editorCell);
                 if (start != null && start.Value.X > 0)
@@ -152,7 +161,28 @@ internal static class DesignTokenChip
                     left = Math.Min(left, start.Value.X);
                 }
             }
-            Thickness margin = new Thickness(left, 0, 6, bottom);
+            // The box starts at the label column's full width, so bound rows line up with each other and with the unbound
+            // editors, even where a large font squeezed this row's label (trimmed) and its editor moved left. A compact label
+            // (a paired row such as Width/Height) is not trimmed, and the box starts at its editor.
+            bool isLabelTrimmed = editorCell.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.IsEffectivelyVisible && text.TextTrimming != TextTrimming.None && text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+            double boxLeft = isLabelTrimmed ? Math.Max(left, member.FirstGridLength) : left;
+            CheckBox? checkBox = editorCell.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(control => control.IsEffectivelyVisible && control.Bounds.Width > 0);
+            TextBlock? checkText = checkBox?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text));
+            Point? checkTextStart = checkText?.TranslatePoint(new Point(0, 0), editorCell);
+            checkLabel.IsVisible = checkTextStart != null;
+            if (checkText != null && checkTextStart != null)
+            {
+                checkLabel.Text = checkText.Text;
+                checkLabel.FontSize = checkText.FontSize;
+                Thickness labelMargin = new Thickness(checkTextStart.Value.X, checkTextStart.Value.Y, 0, 0);
+                if (checkLabel.Margin != labelMargin)
+                {
+                    checkLabel.Margin = labelMargin;
+                }
+                left = Math.Min(left, checkBox!.TranslatePoint(new Point(0, 0), editorCell)?.X ?? left);
+                boxLeft = Math.Max(member.FirstGridLength, checkTextStart.Value.X + checkText.DesiredSize.Width + 6);
+            }            Thickness margin = new Thickness(left, 0, 6, bottom);
             if (host.Margin != margin)
             {
                 host.Margin = margin;
@@ -169,7 +199,7 @@ internal static class DesignTokenChip
             {
                 box.VerticalAlignment = alignment;
             }
-            Thickness boxMargin = new Thickness(0, top, 0, 0);
+            Thickness boxMargin = new Thickness(Math.Max(0, boxLeft - left), top, 0, 0);
             if (box.Margin != boxMargin)
             {
                 box.Margin = boxMargin;
@@ -362,12 +392,12 @@ internal static class DesignTokenChip
         Grid.SetColumn(text, 1);
         content.Children.Add(text);
 
-        Control? icon = GumIcon.Create("ChainUnlinked", 16);
-        icon?.WithThemeResource(TextElement.ForegroundProperty, "Frb.Brushes.Foreground");
+        FluentIcons.Avalonia.FluentIcon icon = GumFluentIcons.Create(FluentIcons.Common.Icon.Dismiss, 12);
+        icon.WithThemeResource(TextElement.ForegroundProperty, "Frb.Brushes.Foreground");
         Button detachButton = new Button
         {
             Content = icon,
-            Padding = new Thickness(2, 0),
+            Padding = new Thickness(4, 0),
             MinHeight = 0,
             MinWidth = 0,
             Background = Brushes.Transparent,
@@ -377,7 +407,7 @@ internal static class DesignTokenChip
             IsVisible = false,
         };
         detachButton.Classes.Add(DetachClass);
-        ToolTip.SetTip(detachButton, "Detach token");
+        ToolTip.SetTip(detachButton, "Remove token");
         detachButton.Click += (_, e) =>
         {
             e.Handled = true;
@@ -409,7 +439,7 @@ internal static class DesignTokenChip
         }
         box.AttachedToVisualTree += (_, _) => ApplySolidColors();
         box.ActualThemeVariantChanged += (_, _) => ApplySolidColors();
-        // The swatch and the icon grow with the field, as the editor's own swatch does with the font.
+        // The swatch and the x grow with the field, as the editor's own swatch does with the font.
         box.SizeChanged += (_, e) =>
         {
             double inner = Math.Max(10, e.NewSize.Height - 10);
@@ -417,10 +447,8 @@ internal static class DesignTokenChip
             {
                 swatch.Width = swatch.Height = inner;
             }
-            if (icon != null)
-            {
-                icon.Width = icon.Height = Math.Max(12, inner);
-            }
+            double x = Math.Max(12, Math.Round(e.NewSize.Height * 0.55));
+            icon.FontSize = icon.Width = icon.Height = x;
         };
         box.PointerPressed += (_, e) =>
         {

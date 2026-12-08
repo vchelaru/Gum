@@ -60,10 +60,13 @@ public class DesignTokenOverlapScenarioTests
         row.BringIntoView();
         grid.Settle();
         grid.Input.Hover(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), grid.Input.Window)!.Value);
-        Border chip = Chip(grid, memberName);
-        chip.IsVisible.ShouldBeTrue($"chip on {memberName}");
-        grid.Input.ClickAt(chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), grid.Input.Window)!.Value);
-        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(chip)!;
+        // A bound row opens the menu from its box (it has no chip), an unbound one from the chip.
+        Border host = BoundBox(grid, memberName);
+        Control anchor = host.IsVisible ? host : Chip(grid, memberName);
+        Control target = host.IsVisible ? (Control)host.Child! : anchor;
+        target.IsVisible.ShouldBeTrue($"chip or box on {memberName}");
+        grid.Input.ClickAt(target.TranslatePoint(new Point(host.IsVisible ? 8 : target.Bounds.Width / 2, target.Bounds.Height / 2), grid.Input.Window)!.Value);
+        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(anchor)!;
     }
 
     private static IEnumerable<MenuItem> AllItems(MenuFlyout menu) =>

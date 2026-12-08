@@ -114,7 +114,8 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
-    // The bound Color row (#8996), unhovered and hovered, beside an unbound Color row, at each zoom level and theme.
+    // Each kind of bound row (#8996): a color, a dimension and a typography token (Font, FontSize and the bool IsBold),
+    // unhovered and hovered, beside the same rows unbound, at zoom 9, 12 and 24 in both themes.
     [Fact]
     public void ReviewBoundVsUnbound() => PrScreenshot.Run(() =>
     {
@@ -122,39 +123,49 @@ public class DesignTokenChipScreenshotTests
         MainWindow window = ShowLabel(tree);
         ComponentSave button = tree.Project.Project.Components.First(c => c.Name == "Button");
         InstanceSave label = button.Instances.First(i => i.Name == "Label");
+        button.DefaultState!.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Add("Typography = {Brand:type.body}");
         InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Text");
-        button.DefaultState!.Variables.Add(new VariableSave { Name = "Caption.Red", Type = "int", Value = 60, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Red", Type = "int", Value = 60, SetsValue = true });
         button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Green", Type = "int", Value = 120, SetsValue = true });
         button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Blue", Type = "int", Value = 200, SetsValue = true });
         Gum.ToolStates.ISelectedState selected = TestAppBuilder.Services.GetRequiredService<Gum.ToolStates.ISelectedState>();
         Gum.Services.IAppScaleProvider scale = TestAppBuilder.Services.GetRequiredService<Gum.Services.IAppScaleProvider>();
         double originalSize = scale.BaseFontSize;
         using IDisposable follower = AppWideWindowInput.FollowBaseFontSize(window, scale);
+        (string Kind, string Row, string Title)[] kinds =
+        {
+            ("color", "Color", "Color bound to {Brand:color.danger}"),
+            ("dimension", "Width", "Width bound to {Brand:spacing.lg}"),
+            ("typography", "Font", "Font, FontSize, IsBold bound to {Brand:type.body}"),
+        };
         try
         {
-            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            foreach ((string kind, string row, string title) in kinds)
             {
-                window.RequestedThemeVariant = theme;
-                foreach (double size in PrScreenshot.ZoomLevels)
+                foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
                 {
-                    scale.BaseFontSize = size;
-                    ScreenshotWindow.Pump(window);
-                    using SKBitmap bound = ShootTab(window, selected, label, hover: false);
-                    using SKBitmap hovered = ShootTab(window, selected, label, hover: true);
-                    using SKBitmap unbound = ShootTab(window, selected, caption, hover: false);
-                    using SKSurface surface = SKSurface.Create(new SKImageInfo(bound.Width + hovered.Width + unbound.Width + 50, Math.Max(bound.Height, unbound.Height) + 30));
-                    surface.Canvas.Clear(new SKColor(128, 128, 128));
-                    using SKFont font = new SKFont(SKTypeface.Default, 14);
-                    using SKPaint text = new SKPaint { Color = SKColors.White, IsAntialias = true };
-                    surface.Canvas.DrawText("Label (Color bound to {Brand:color.danger})", 5, 18, font, text);
-                    surface.Canvas.DrawText("Label, Color row hovered", bound.Width + 25, 18, font, text);
-                    surface.Canvas.DrawText("Caption (Color not bound)", bound.Width + hovered.Width + 45, 18, font, text);
-                    surface.Canvas.DrawBitmap(bound, 5, 25);
-                    surface.Canvas.DrawBitmap(hovered, bound.Width + 25, 25);
-                    surface.Canvas.DrawBitmap(unbound, bound.Width + hovered.Width + 45, 25);
-                    using SKImage image = surface.Snapshot();
-                    using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
-                    File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"8999-review-{theme.Key.ToString()!.ToLowerInvariant()}-zoom-{size}.png"), data.ToArray());
+                    window.RequestedThemeVariant = theme;
+                    foreach (double size in new[] { 9.0, 12.0, 24.0 })
+                    {
+                        scale.BaseFontSize = size;
+                        ScreenshotWindow.Pump(window);
+                        using SKBitmap bound = ShootTab(window, selected, label, row, hover: false);
+                        using SKBitmap hovered = ShootTab(window, selected, label, row, hover: true);
+                        using SKBitmap unbound = ShootTab(window, selected, caption, row, hover: false);
+                        using SKSurface surface = SKSurface.Create(new SKImageInfo(bound.Width + hovered.Width + unbound.Width + 50, Math.Max(bound.Height, unbound.Height) + 30));
+                        surface.Canvas.Clear(new SKColor(128, 128, 128));
+                        using SKFont font = new SKFont(SKTypeface.Default, 14);
+                        using SKPaint text = new SKPaint { Color = SKColors.White, IsAntialias = true };
+                        surface.Canvas.DrawText("Label: " + title, 5, 18, font, text);
+                        surface.Canvas.DrawText($"Label, {row} row hovered", bound.Width + 25, 18, font, text);
+                        surface.Canvas.DrawText("Caption (not bound)", bound.Width + hovered.Width + 45, 18, font, text);
+                        surface.Canvas.DrawBitmap(bound, 5, 25);
+                        surface.Canvas.DrawBitmap(hovered, bound.Width + 25, 25);
+                        surface.Canvas.DrawBitmap(unbound, bound.Width + hovered.Width + 45, 25);
+                        using SKImage image = surface.Snapshot();
+                        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+                        File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"8999-review-{kind}-{theme.Key.ToString()!.ToLowerInvariant()}-zoom-{size}.png"), data.ToArray());
+                    }
                 }
             }
         }
@@ -164,8 +175,8 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
-    // Selects the instance, scrolls its Color row to a third of the tab, hovers that row or moves the mouse away, returns the whole tab.
-    private static SKBitmap ShootTab(Window window, Gum.ToolStates.ISelectedState selected, InstanceSave instance, bool hover)
+    // Selects the instance, scrolls the row to a third of the tab, hovers that row or moves the mouse away, returns the whole tab.
+    private static SKBitmap ShootTab(Window window, Gum.ToolStates.ISelectedState selected, InstanceSave instance, string rowName, bool hover)
     {
         selected.SelectedInstance = null;
         Dispatcher.UIThread.RunJobs();
@@ -175,7 +186,7 @@ public class DesignTokenChipScreenshotTests
         ScreenshotWindow.Pump(window);
         VariablesTabView tab = Tab(window);
         DataUiDisplayBase display = tab.GetVisualDescendants().OfType<DataUiDisplayBase>()
-            .First(d => d.InstanceMember?.Name is string n && (n == "Color" || n.EndsWith(".Color")));
+            .First(d => d.InstanceMember?.Name is string n && (n == rowName || n.EndsWith("." + rowName)));
         ScrollViewer scroller = display.GetVisualAncestors().OfType<ScrollViewer>().First();
         Point inContent = display.TranslatePoint(new Point(0, 0), (Visual)scroller.Content!)!.Value;
         scroller.Offset = new Vector(0, Math.Max(0, inContent.Y - tab.Bounds.Height / 3));
@@ -197,7 +208,6 @@ public class DesignTokenChipScreenshotTests
         full.ExtractSubset(crop, new SKRectI(left, top, left + width, top + height));
         return crop.Copy();
     }
-
     // The chip on a hovered row, for the docs page.
     [Fact]
     public void HoverChip() => PrScreenshot.Run(() =>
@@ -276,8 +286,11 @@ public class DesignTokenChipScreenshotTests
             if (openMenu)
             {
                 Grid frame = display.GetVisualAncestors().OfType<Grid>().First(g => g.Children.OfType<Border>().Any(b => b.Classes.Contains(DesignTokenChip.ChipClass)));
-                Border chip = frame.Children.OfType<Border>().First(b => b.Classes.Contains(DesignTokenChip.ChipClass));
-                Point c = chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), window)!.Value;
+                // A bound row opens the menu from its box (it has no chip), an unbound one from the chip.
+                Border host = frame.Children.OfType<Border>().First(b => b.Classes.Contains(DesignTokenChip.BoundBoxClass));
+                Control chip = host.IsVisible ? host : frame.Children.OfType<Border>().First(b => b.Classes.Contains(DesignTokenChip.ChipClass));
+                Control target = host.IsVisible ? (Control)host.Child! : chip;
+                Point c = target.TranslatePoint(new Point(host.IsVisible ? 8 : target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
                 window.MouseDown(c, MouseButton.Left, RawInputModifiers.None);
                 window.MouseUp(c, MouseButton.Left, RawInputModifiers.None);
                 ScreenshotWindow.Pump(window);

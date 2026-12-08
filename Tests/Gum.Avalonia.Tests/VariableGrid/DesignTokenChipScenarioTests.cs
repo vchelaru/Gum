@@ -61,9 +61,12 @@ public class DesignTokenChipScenarioTests
     private static MenuFlyout OpenMenu(VariableGridHarness grid, string memberName)
     {
         HoverRow(grid, memberName);
-        Border chip = Chip(grid, memberName);
-        grid.Input.ClickAt(chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), grid.Input.Window)!.Value);
-        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(chip)!;
+        // A bound row opens the menu from its box (it has no chip), an unbound one from the chip.
+        Border host = BoundBox(grid, memberName);
+        Control anchor = host.IsVisible ? host : Chip(grid, memberName);
+        Control target = host.IsVisible ? (Control)host.Child! : anchor;
+        grid.Input.ClickAt(target.TranslatePoint(new Point(host.IsVisible ? 8 : target.Bounds.Width / 2, target.Bounds.Height / 2), grid.Input.Window)!.Value);
+        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(anchor)!;
     }
 
     private static MenuItem Find(IEnumerable<object?> items, string header) =>
@@ -229,11 +232,16 @@ public class DesignTokenChipScenarioTests
             box.Bounds.Height.ShouldBe(grid.Row("Color").GetVisualDescendants().OfType<TextBox>().First(text => text.IsEffectivelyVisible).Bounds.Height, 0.5);
 
             Button detach = box.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains(DesignTokenChip.DetachClass));
-            // The detach icon shows only while the row is hovered.
+            ((FluentIcons.Avalonia.FluentIcon)detach.Content!).Icon.ShouldBe(FluentIcons.Common.Icon.Dismiss);
+            // Every bound box starts at the same x, whatever the editor under it.
+            BoundBox(grid, "Color").Child!.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X
+                .ShouldBe(BoundBox(grid, "Alpha").Child!.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X, 0.5);
+            // The x shows only while the row is hovered, and is the row's only unbind control: a bound row has no chip.
             HoverRow(grid, "Visible");
             detach.IsVisible.ShouldBeFalse();
             HoverRow(grid, "Color");
             detach.IsVisible.ShouldBeTrue();
+            Chip(grid, "Color").IsVisible.ShouldBeFalse();
 
             detach.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             grid.Settle();
