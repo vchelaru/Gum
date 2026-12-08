@@ -372,6 +372,25 @@ public class HazardTemplateTests
         offenders.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("Hazard/TextBox")]
+    [InlineData("Hazard/PasswordBox")]
+    public void SelectionHighlight_ShouldReferenceBand(string componentName)
+    {
+        GumProjectSave project = LoadHazard();
+        ComponentSave component = project.Components.Single(c => c.Name == componentName);
+        StateSave defaultState = component.DefaultState;
+
+        VariableListSave references = defaultState.VariableLists
+            .Single(v => v.Name == "SelectionInstance.VariableReferences");
+        references.ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "FillColor = Components/Hazard/Styles.Band.FillColor" });
+
+        defaultState.GetValue("SelectionInstance.FillRed").ShouldBe(44);
+        defaultState.GetValue("SelectionInstance.FillGreen").ShouldBe(40);
+        defaultState.GetValue("SelectionInstance.FillBlue").ShouldBe(16);
+    }
+
     [Fact]
     public void StylesPalette_ShouldExactlyMatchCodeOnlyHazardColors()
     {

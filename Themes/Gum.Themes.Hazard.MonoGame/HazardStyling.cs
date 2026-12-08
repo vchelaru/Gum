@@ -79,9 +79,8 @@ public class HazardColors
     /// <see cref="Ink"/>), rather than a muted selection tint.</summary>
     public Color Selection { get; set; } = new Color(244, 200, 26);
 
-    /// <summary>TextBox / PasswordBox selection highlight. The selected text is drawn over it
-    /// without being recolored, so it has to stay at least 3:1 from <see cref="Text"/>; the
-    /// hazard yellow <see cref="Selection"/> is about 1.2:1 from it (#7330).</summary>
+    /// <summary>Former TextBox / PasswordBox selection highlight. No Hazard visual reads it: the
+    /// selection highlight is <see cref="Band"/> (#8986). Kept so code that sets it still compiles.</summary>
     public Color TextSelection { get; set; } = new Color(110, 88, 6);
 
     /// <summary>Primary text - gold body / label text (<c>--txt</c>, <c>#E3B528</c>).</summary>
