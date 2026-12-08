@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -182,14 +183,18 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
 
         foreach (VariableListSave variableList in sourceDefault.VariableLists)
         {
-            // A reference may read the promoted instance; the value it last wrote is copied above as a variable.
-            if (variableList.GetRootName() == "VariableReferences")
+            if (string.IsNullOrEmpty(variableList.SourceObject) || !descendantNames.Contains(variableList.SourceObject))
             {
                 continue;
             }
-            if (!string.IsNullOrEmpty(variableList.SourceObject) && descendantNames.Contains(variableList.SourceObject))
+            // A reference may read the promoted instance; the value it last wrote is copied above as a variable. A
+            // row reading only design tokens means the same in the new component, so it moves.
+            VariableListSave? moved = variableList.GetRootName() == "VariableReferences"
+                ? WithTokenOnlyRows(variableList)
+                : variableList.Clone();
+            if (moved != null)
             {
-                componentDefault.VariableLists.Add(variableList.Clone());
+                componentDefault.VariableLists.Add(moved);
             }
         }
 
@@ -220,11 +225,11 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
                 continue;
             }
             string rootName = variableList.GetRootName();
-            if (rootName == "VariableReferences")
+            VariableListSave? clone = rootName == "VariableReferences" ? WithTokenOnlyRows(variableList) : variableList.Clone();
+            if (clone == null)
             {
                 continue;
             }
-            VariableListSave clone = variableList.Clone();
             clone.Name = rootName;
             componentDefault.VariableLists.RemoveAll(item => item.Name == rootName);
             componentDefault.VariableLists.Add(clone);
@@ -325,6 +330,22 @@ public class ComponentExtractionLogic : IComponentExtractionLogic
     /// The name an exposed variable or event of the subtree has on the replacement instance, or null when the subtree
     /// does not expose it. Variables and events share it so both follow one rule.
     /// </summary>
+    // A copy of a VariableReferences list holding only its rows that read nothing but design tokens, or null when none do.
+    private static VariableListSave? WithTokenOnlyRows(VariableListSave list)
+    {
+        List<string> rows = list.ValueAsIList.OfType<string>()
+            .Where(row => !row.StartsWith("//") && row.IndexOf('=') is int equals and > 0
+                && DesignTokenReferences.ReadsOnlyTokens(row.Substring(equals + 1)))
+            .ToList();
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+        VariableListSave clone = list.Clone();
+        clone.ValueAsIList = rows;
+        return clone;
+    }
+
     private static string? GetNameOnReplacement(string name, string? owner, string? exposedAs, string promotedName,
         HashSet<string> moved)
     {

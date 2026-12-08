@@ -24,7 +24,7 @@ public static class DesignTokenResolution
     /// <summary>
     /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
     /// <see cref="ObjectFinder.GumProjectSave"/>. A project below <see cref="GumProjectSave.GumxVersions.DesignTokens"/>
-    /// resolves nothing.
+    /// resolves nothing and fails with the ProjectVersion kind.
     /// </summary>
     public static void Install()
     {
@@ -84,7 +84,13 @@ public static class DesignTokenResolution
         if (project == null || !project.UsesDesignTokens)
         {
             resolved = rightSide;
-            failure = null;
+            // The row is skipped either way; a project that is too old says so instead of skipping it silently.
+            failure = project == null ? null : new DesignTokenFailure
+            {
+                Reference = rightSide.Trim(),
+                Kind = "ProjectVersion",
+                Message = $"design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}. Upgrade the project: {ImportVersionGate.UpgradeDocsUrl}",
+            };
             return false;
         }
         return Resolve(project, rightSide, out resolved, out failure);
@@ -120,8 +126,10 @@ public static class DesignTokenResolution
     {
         private readonly TokenReferenceContext _context;
         private readonly double _remBase;
-        // Files AmberIndex refuses (network and device paths), by alias.
-        private readonly Dictionary<string, string> _refused = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Aliases no row may read, with the failure kind and message: files AmberIndex refuses (network and device
+        // paths), paths that match the file on disk only by case, and aliases listed twice.
+        private readonly Dictionary<string, (string Kind, string Message)> _refused =
+            new Dictionary<string, (string Kind, string Message)>(StringComparer.Ordinal);
 
         public GumProjectSave Project { get; }
         public string Key { get; }
@@ -137,10 +145,28 @@ public static class DesignTokenResolution
             _remBase = project.DesignTokenRemBase;
             string directory = Path.GetDirectoryName(project.FullFileName) ?? Directory.GetCurrentDirectory();
             _context = new TokenReferenceContext(directory);
+            FileNameCaseChecker caseChecker = new FileNameCaseChecker();
+            Dictionary<string, string> pathsByAlias = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (DesignTokenFileReference file in files)
             {
-                if (string.IsNullOrEmpty(file.Alias) || _context.Files.ContainsKey(file.Alias))
+                if (string.IsNullOrEmpty(file.Alias))
                 {
+                    continue;
+                }
+                if (pathsByAlias.TryGetValue(file.Alias, out string? firstPath))
+                {
+                    // Neither file wins: a row reading the alias could mean either.
+                    _refused[file.Alias] = ("DuplicateAlias",
+                        $"The project lists the alias {file.Alias} twice ({firstPath} and {file.Path}). Give each token file its own alias.");
+                    continue;
+                }
+                pathsByAlias[file.Alias] = file.Path;
+                // Refused on every OS, so a project that opens here also opens on a case-sensitive file system.
+                string? onDiskPath = caseChecker.FindCaseMismatch(directory, file.Path);
+                if (onDiskPath != null)
+                {
+                    _refused[file.Alias] = ("MissingFile",
+                        $"{file.Path} is named {onDiskPath} on disk. The names must match exactly on case-sensitive file systems.");
                     continue;
                 }
                 try
@@ -149,7 +175,7 @@ public static class DesignTokenResolution
                 }
                 catch (ArgumentException exception)
                 {
-                    _refused[file.Alias] = exception.Message;
+                    _refused[file.Alias] = ("UnreadableFile", exception.Message);
                 }
             }
         }
@@ -211,9 +237,9 @@ public static class DesignTokenResolution
                 failure = Fail(token, "MissingToken", $"{token} is not a token reference. Write {{Alias:path}}.");
                 return null;
             }
-            if (_refused.TryGetValue(reference.Alias, out string? refusal))
+            if (_refused.TryGetValue(reference.Alias, out (string Kind, string Message) refusal))
             {
-                failure = Fail(token, "UnreadableFile", refusal);
+                failure = Fail(token, refusal.Kind, refusal.Message);
                 return null;
             }
             if (!_context.TryResolveRaw(reference, out RawTokenValue raw, out TokenReferenceError? error))

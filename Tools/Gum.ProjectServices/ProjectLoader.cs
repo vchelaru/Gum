@@ -63,6 +63,7 @@ public class ProjectLoader : IProjectLoader
                 ElementAnimationFiles.ListExistingSidecars(project);
                 PromoteEnumValues(project);
                 StripRemovedVariables(project);
+                ReapplyDesignTokens(project);
 
                 bool isJsonFormat = GumProjectSave.IsJsonFormat(filePath);
                 var elementLoadErrors = ParseElementLoadErrors(gumLoadResult.ErrorMessage, isJsonFormat);
@@ -91,6 +92,28 @@ public class ProjectLoader : IProjectLoader
         }
 
         return result;
+    }
+
+    // A token file may have changed while nothing had the project open, so token rows and the elements reading them bake
+    // the current values, as the tool's load does (#8975). Only where a resolver is installed (gumcli, the tool).
+    private static void ReapplyDesignTokens(GumProjectSave project)
+    {
+        if (!project.UsesDesignTokens || project.DesignTokenFiles.Count == 0 || GumRuntime.ElementSaveExtensions.CustomResolveDesignTokens == null)
+        {
+            return;
+        }
+        // The resolver and the reader cascade read the project through ObjectFinder.
+        GumProjectSave? previous = ObjectFinder.Self.GumProjectSave;
+        ObjectFinder.Self.GumProjectSave = project;
+        try
+        {
+            DesignTokenResolution.Invalidate();
+            DesignTokenReapplier.Reapply(project);
+        }
+        finally
+        {
+            ObjectFinder.Self.GumProjectSave = previous;
+        }
     }
 
     // GUM0016. The loader already adds the missing instance in memory, so nothing breaks at runtime

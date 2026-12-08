@@ -5,6 +5,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
+using GumRuntime;
 
 namespace Gum.ProjectServices.Editing;
 
@@ -216,9 +217,7 @@ public class RenameReferenceApplier : IRenameReferenceApplier
                 rightSide =>
                 {
                     // Preserve optional state prefix (e.g. "Highlighted:OldName.X")
-                    int colonIndex = rightSide.IndexOf(":");
-                    string statePrefix = colonIndex >= 0 ? rightSide.Substring(0, colonIndex + 1) : string.Empty;
-                    string rightCore = colonIndex >= 0 ? rightSide.Substring(colonIndex + 1) : rightSide;
+                    string rightCore = DesignTokenReferences.RemoveStatePrefix(rightSide, out string statePrefix);
 
                     if (rightCore.StartsWith(oldName + "."))
                     {

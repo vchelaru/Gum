@@ -695,19 +695,32 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             {
                 continue;
             }
-            if (resolve == null || !resolve(rightSide, out string resolved, out failure))
+            if (resolve == null)
             {
                 return false;
             }
             string left = lines[i].Substring(0, equalsIndex).Trim();
-            if (left == "Typography")
+            string token = rightSide.Trim();
+            // ExpandCompositeReferenceLine leaves a whole color or typography token row unexpanded only when the object
+            // has no variables for it, so the resolver's own hint (write Color = ...) would name the line already written.
+            bool isSingleToken = DesignTokenReferences.IsSingleToken(rightSide);
+            bool resolves = resolve(rightSide, out string resolved, out failure);
+            if (left == "Typography" && (resolves || (isSingleToken && resolve(token + ".FontSize", out _, out _))))
             {
-                // ExpandCompositeReferenceLine leaves the row whole only when the target has none of the text variables.
                 failure = new DesignTokenFailure
                 {
-                    Reference = rightSide.Trim(), Kind = "WrongType",
+                    Reference = token, Kind = "WrongType",
                     Message = "Typography sets Font, FontSize, IsBold, LetterSpacing and LineHeightMultiplier, and this object has none of them."
                 };
+                return false;
+            }
+            if (left.Contains("Color") && isSingleToken && resolve(token + ".Red", out _, out _))
+            {
+                failure = NoColorChannelsFailure(left, token, channelOwner);
+                return false;
+            }
+            if (!resolves)
+            {
                 return false;
             }
             failure = FindWrongTypeToken(left, rightSide, resolved, channelOwner, state, resolve);
@@ -718,6 +731,37 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             lines[i] = lines[i].Substring(0, equalsIndex + 1) + resolved;
         }
         return true;
+    }
+
+    // A color token on a color name the object lacks (Color on a Rectangle): names the color rows it does have.
+    private static DesignTokenFailure NoColorChannelsFailure(string left, string token, ElementSave? channelOwner)
+    {
+        List<VariableSave> rootVariables = (channelOwner == null ? null
+            : ObjectFinder.Self.GetRootStandardElementSave(channelOwner)?.DefaultState?.Variables) ?? new List<VariableSave>();
+        HashSet<string> names = new HashSet<string>(rootVariables.Select(variable => variable.Name), StringComparer.Ordinal);
+        List<string> colorRows = new List<string>();
+        foreach (string name in names)
+        {
+            int redIndex = name.IndexOf("Red", StringComparison.Ordinal);
+            if (redIndex < 0)
+            {
+                continue;
+            }
+            string prefix = name.Substring(0, redIndex);
+            string suffix = name.Substring(redIndex + "Red".Length);
+            if (names.Contains(prefix + "Green" + suffix) && names.Contains(prefix + "Blue" + suffix))
+            {
+                colorRows.Add($"{prefix}Color{suffix} = {token}");
+            }
+        }
+        string fix = colorRows.Count == 0
+            ? "a color token has nothing to set here"
+            : "write " + string.Join(" or ", colorRows);
+        return new DesignTokenFailure
+        {
+            Reference = token, Kind = "WrongType",
+            Message = $"this object has no {left} (no Red, Green and Blue for it), so {fix}."
+        };
     }
 
     // A token whose value is not of the kind a number or bool variable takes: always for a row that is only the token,

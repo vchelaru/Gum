@@ -106,8 +106,6 @@ public class DesignTokenMenuItem
 /// <inheritdoc/>
 public class DesignTokenPicker : IDesignTokenPicker
 {
-    private const string TokenFileSuffix = ".tokens.json";
-
     private readonly IProjectState _projectState;
     private readonly ISetVariableLogic _setVariableLogic;
     private readonly IFileCommands _fileCommands;
@@ -296,22 +294,11 @@ public class DesignTokenPicker : IDesignTokenPicker
             {
                 return;
             }
-            DesignTokenFileReference added = new DesignTokenFileReference
+            DesignTokenFileDiscovery.Add(project, new DesignTokenFileReference
             {
                 Alias = token.Alias,
                 Path = RelativeToProject(project, discovered.Value.FullPath),
-            };
-            void Add()
-            {
-                project.DesignTokenFiles.Add(added);
-                _fileCommands.TryAutoSaveProject();
-            }
-            Add();
-            _undoManager.RecordProjectChange(() =>
-            {
-                project.DesignTokenFiles.Remove(added);
-                _fileCommands.TryAutoSaveProject();
-            }, Add);
+            }, _fileCommands, _undoManager);
         }
 
         VariableListSave<string> list = GetOrAddList(row, out List<string> before);
@@ -417,20 +404,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
 
         string directory = Path.GetDirectoryName(project.FullFileName)!;
-        List<DesignTokenFileReference> files = project.DesignTokenFiles.ToList();
-        HashSet<string> listedPaths = new HashSet<string>(
-            files.Select(file => Path.GetFullPath(Path.Combine(directory, file.Path))), StringComparer.OrdinalIgnoreCase);
-        HashSet<string> aliases = new HashSet<string>(files.Select(file => file.Alias), StringComparer.Ordinal);
-        foreach (string path in Directory.EnumerateFiles(directory, "*" + TokenFileSuffix, SearchOption.AllDirectories))
-        {
-            string fileName = Path.GetFileName(path);
-            string alias = fileName.Substring(0, fileName.Length - TokenFileSuffix.Length);
-            if (listedPaths.Contains(Path.GetFullPath(path)) || !aliases.Add(alias))
-            {
-                continue;
-            }
-            files.Add(new DesignTokenFileReference { Alias = alias, Path = RelativeToProject(project, path) });
-        }
+        List<DesignTokenFileReference> files = project.DesignTokenFiles.Concat(DesignTokenFileDiscovery.FindUnlistedFiles(project)).ToList();
 
         _cache = new CachedTokens(project, listed, generation,
             DesignTokenResolution.GetTokens(project, files).ToList(),

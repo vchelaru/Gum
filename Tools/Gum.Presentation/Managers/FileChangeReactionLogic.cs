@@ -516,9 +516,10 @@ namespace Gum.Managers
             return false;
         }
 
-        // Re-reads the token files and re-applies every element with a token row as ONE undo step (#8975), owned by
-        // the selected element: its own change is in its snapshot, every other element's is a cross-element change
-        // (ADR 0016). With nothing selected there is no history to hold it, so the re-bake cannot be undone.
+        // Re-reads the token files and re-applies every element with a token row, and the elements reading those
+        // through an element path, as ONE undo step (#8975), owned by the selected element: its own change is in its
+        // snapshot, every other element's is a cross-element change (ADR 0016). With nothing selected there is no
+        // history to hold it, so the re-bake cannot be undone.
         private string? ReactToDesignTokenFileChanged()
         {
             GumProjectSave? project = _projectState.GumProjectSave;
@@ -528,26 +529,19 @@ namespace Gum.Managers
             }
             Gum.ProjectServices.DesignTokenResolution.Invalidate();
             ElementSave? selected = _selectedState.SelectedElement;
-            List<ElementSave> changed = new List<ElementSave>();
+            IReadOnlyList<ElementSave> changed;
             using (_undoManager.RequestLock())
             {
+                // Any element may read a token row, so every element's values are taken before; the re-bake says which changed.
+                Dictionary<ElementSave, List<(StateSave State, Dictionary<string, VariableSave> Before)>> before = project.AllElements.Distinct()
+                    .ToDictionary(element => element, element => element.AllStates.Select(state => (state, CloneByName(state))).ToList());
+                changed = Gum.ProjectServices.DesignTokenReapplier.Reapply(project, _wireframeObjectManager.GetRepresentation);
                 List<CrossElementVariableChange> crossElementChanges = new List<CrossElementVariableChange>();
-                foreach (ElementSave element in Gum.ProjectServices.DesignTokenReapplier.FindElementsWithTokenRows(project))
+                foreach (ElementSave element in changed.Where(element => element != selected && before.ContainsKey(element)))
                 {
-                    List<(StateSave State, Dictionary<string, VariableSave> Before)> before = element.AllStates
-                        .Select(state => (state, CloneByName(state)))
-                        .ToList();
-                    if (!Gum.ProjectServices.DesignTokenReapplier.Reapply(element))
+                    foreach ((StateSave state, Dictionary<string, VariableSave> stateBefore) in before[element])
                     {
-                        continue;
-                    }
-                    changed.Add(element);
-                    if (element != selected)
-                    {
-                        foreach ((StateSave state, Dictionary<string, VariableSave> stateBefore) in before)
-                        {
-                            AddChangedVariables(element, state, stateBefore, crossElementChanges);
-                        }
+                        AddChangedVariables(element, state, stateBefore, crossElementChanges);
                     }
                 }
                 _undoManager.RecordCrossElementVariableChangesAsAction(crossElementChanges);
@@ -555,7 +549,6 @@ namespace Gum.Managers
             foreach (ElementSave element in changed)
             {
                 _fileCommands.TryAutoSaveElement(element);
-                _variableReferenceLogic.ApplyReferencesToElement(element, trySave: true);
             }
             if (changed.Count > 0)
             {

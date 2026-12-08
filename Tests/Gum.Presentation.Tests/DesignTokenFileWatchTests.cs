@@ -103,6 +103,68 @@ public class DesignTokenFileWatchTests : BaseTestClass
         ComponentSave card = AddComponent("Card", withTokenRow: true);
         ComponentSave selected = selectedElementHasTokenRow ? card : AddComponent("Idle", withTokenRow: false);
         DesignTokenReapplier.Reapply(_project);
+        (FileChangeReactionLogic sut, UndoManager undo, Mock<IFileCommands> fileCommands) = CreateSut(selected);
+
+        File.WriteAllText(_tokenPath, Tokens.Replace("16", "40"));
+        sut.IsRelevantToProject(new FilePath(_tokenPath)).ShouldBeTrue();
+        sut.IsRelevantToProject(new FilePath(Path.Combine(_root, "Shared", "Other.tokens.json"))).ShouldBeFalse();
+        sut.ReactToFileChanged(new FilePath(_tokenPath));
+
+        _screen.DefaultState.GetValue("Box.Width").ShouldBe(40f);
+        card.DefaultState.GetValue("Label.Width").ShouldBe(40f);
+        fileCommands.Verify(f => f.TryAutoSaveElement(_screen), Times.AtLeastOnce);
+
+        undo.PerformUndo();
+
+        _screen.DefaultState.GetValue("Box.Width").ShouldBe(16f);
+        card.DefaultState.GetValue("Label.Width").ShouldBe(16f);
+        undo.CanUndo().ShouldBeFalse("the re-bake is one step");
+
+        undo.PerformRedo();
+
+        _screen.DefaultState.GetValue("Box.Width").ShouldBe(40f);
+        card.DefaultState.GetValue("Label.Width").ShouldBe(40f);
+    }
+
+    // An element with no token row that reads one through an element path follows the re-bake, saved and in the same
+    // undo step, whether or not it is the selected element.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReactToFileChanged_ReaderOfATokenRowInAnotherElement_FollowsInTheSameUndoStep(bool readerIsSelected)
+    {
+        ComponentSave card = AddComponent("Card", withTokenRow: true);
+        ComponentSave reader = AddComponent("Reader", withTokenRow: false);
+        reader.Instances.Add(new InstanceSave { Name = "Bar", BaseType = "Container", ParentContainer = reader });
+        reader.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Bar.VariableReferences", Type = "string", Value = new List<string> { "Height = Components/Card.Label.Width" }
+        });
+        DesignTokenReapplier.Reapply(_project);
+        reader.ApplyVariableReferences(reader.DefaultState);
+        reader.DefaultState.GetValue("Bar.Height").ShouldBe(16f);
+        (FileChangeReactionLogic sut, UndoManager undo, Mock<IFileCommands> fileCommands) =
+            CreateSut(readerIsSelected ? reader : card);
+
+        File.WriteAllText(_tokenPath, Tokens.Replace("16", "40"));
+        sut.ReactToFileChanged(new FilePath(_tokenPath));
+
+        reader.DefaultState.GetValue("Bar.Height").ShouldBe(40f);
+        fileCommands.Verify(f => f.TryAutoSaveElement(reader), Times.AtLeastOnce);
+
+        undo.PerformUndo();
+
+        card.DefaultState.GetValue("Label.Width").ShouldBe(16f);
+        reader.DefaultState.GetValue("Bar.Height").ShouldBe(16f);
+        undo.CanUndo().ShouldBeFalse("the re-bake and the readers it moved are one step");
+
+        undo.PerformRedo();
+
+        reader.DefaultState.GetValue("Bar.Height").ShouldBe(40f);
+    }
+
+    private (FileChangeReactionLogic Sut, UndoManager Undo, Mock<IFileCommands> FileCommands) CreateSut(ComponentSave selected)
+    {
         Mock<ISelectedState> selectedState = new();
         selectedState.Setup(x => x.SelectedElement).Returns(selected);
         selectedState.Setup(x => x.SelectedComponent).Returns(selected);
@@ -130,26 +192,7 @@ public class DesignTokenFileWatchTests : BaseTestClass
             new UnsavedChangesTracker(),
             new Mock<IVariableReferenceLogic>().Object,
             undo);
-
-        File.WriteAllText(_tokenPath, Tokens.Replace("16", "40"));
-        sut.IsRelevantToProject(new FilePath(_tokenPath)).ShouldBeTrue();
-        sut.IsRelevantToProject(new FilePath(Path.Combine(_root, "Shared", "Other.tokens.json"))).ShouldBeFalse();
-        sut.ReactToFileChanged(new FilePath(_tokenPath));
-
-        _screen.DefaultState.GetValue("Box.Width").ShouldBe(40f);
-        card.DefaultState.GetValue("Label.Width").ShouldBe(40f);
-        fileCommands.Verify(f => f.TryAutoSaveElement(_screen), Times.AtLeastOnce);
-
-        undo.PerformUndo();
-
-        _screen.DefaultState.GetValue("Box.Width").ShouldBe(16f);
-        card.DefaultState.GetValue("Label.Width").ShouldBe(16f);
-        undo.CanUndo().ShouldBeFalse("the re-bake is one step");
-
-        undo.PerformRedo();
-
-        _screen.DefaultState.GetValue("Box.Width").ShouldBe(40f);
-        card.DefaultState.GetValue("Label.Width").ShouldBe(40f);
+        return (sut, undo, fileCommands);
     }
 
     [Fact]

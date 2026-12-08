@@ -69,6 +69,51 @@ public static class DesignTokenReferences
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Whether <paramref name="rightSide"/> reads tokens and literals only (<c>{Brand:spacing.md} * 2</c>), no variable of
+    /// any element, so the row means the same in every element.
+    /// </summary>
+    public static bool ReadsOnlyTokens(string? rightSide)
+    {
+        if (!IsTokenReference(rightSide))
+        {
+            return false;
+        }
+        foreach (char c in ReplaceTokens(rightSide!, (_, _) => "0")!)
+        {
+            if (char.IsLetter(c) || c == '_')
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Splits an optional state prefix (<c>Highlighted:</c> in <c>Highlighted:Box.X</c>) off <paramref name="rightSide"/>
+    /// and returns the rest. Only a plain name before the first <c>:</c> is a prefix, so the <c>:</c> inside a token
+    /// (<c>{Brand:spacing.md}</c>) is never read as one. <paramref name="statePrefix"/> keeps the <c>:</c>, or is empty.
+    /// </summary>
+    public static string RemoveStatePrefix(string rightSide, out string statePrefix)
+    {
+        statePrefix = string.Empty;
+        int colon = rightSide.IndexOf(':');
+        if (colon <= 0)
+        {
+            return rightSide;
+        }
+        for (int i = 0; i < colon; i++)
+        {
+            char c = rightSide[i];
+            if (!char.IsLetterOrDigit(c) && c != '_' && !char.IsWhiteSpace(c))
+            {
+                return rightSide;
+            }
+        }
+        statePrefix = rightSide.Substring(0, colon + 1);
+        return rightSide.Substring(colon + 1);
+    }
+
     // Finds the first token at or after startIndex, outside string and char literals. Returns its start, or -1. end is
     // the index after the token and its member (".Red"), if any.
     private static int FindToken(string text, int startIndex, out int end, out string token, out string? member)
@@ -145,7 +190,7 @@ public class DesignTokenFailure
     /// <summary>The token as written, such as <c>{Brand:color.primary}</c>.</summary>
     public string Reference { get; set; } = string.Empty;
 
-    /// <summary>UnknownAlias, MissingFile, UnreadableFile, MissingToken, TokenInError or WrongType.</summary>
+    /// <summary>UnknownAlias, DuplicateAlias, MissingFile, UnreadableFile, MissingToken, TokenInError, WrongType or ProjectVersion.</summary>
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>A sentence saying what is wrong.</summary>
