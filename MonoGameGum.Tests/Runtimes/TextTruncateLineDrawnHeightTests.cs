@@ -75,6 +75,53 @@ public class TextTruncateLineDrawnHeightTests : BaseTestClass
         text.WrappedText[0].ShouldEndWith("...");
     }
 
+    // #8997: a line's height includes LineHeightMultiplier and FontScale, so that is what has to fit the box.
+    [Theory]
+    [InlineData("a\nb\nc\nd\ne\nf", 1f, 1f, 2, 2)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1.9f, 1f, 2, 1)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1.9f, 1f, 4, 2)]
+    [InlineData("a\nb\nc\nd\ne\nf", 0.5f, 1f, 2, 4)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1f, 2f, 4, 2)]
+    [InlineData("a\n[FontScale=2]b[/FontScale]\nc\nd", 1.5f, 1f, 4, 2)]
+    public void TruncateLine_LineHeightMultiplierAndFontScale_KeepTheLinesThatFit(string markup, float multiplier, float fontScale, float unscaledLines, int expectedLines)
+    {
+        TextRuntime runtime = new();
+        Text renderable = (Text)runtime.RenderableComponent!;
+        runtime.HeightUnits = DimensionUnitType.Absolute;
+        runtime.Height = renderable.LineHeightInPixels * unscaledLines;
+        runtime.LineHeightMultiplier = multiplier;
+        runtime.FontScale = fontScale;
+        runtime.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
+        runtime.Text = markup;
+        runtime.UpdateLayout();
+
+        renderable.WrappedText.Count.ShouldBe(expectedLines);
+        renderable.GetDrawnLineTop(expectedLines).ShouldBeLessThanOrEqualTo(runtime.Height + 0.001f);
+    }
+
+    [Fact]
+    public void TruncateLine_LineHeightMultiplierOrFontScaleChangedAfterText_ReTruncates()
+    {
+        TextRuntime runtime = new();
+        Text renderable = (Text)runtime.RenderableComponent!;
+        runtime.HeightUnits = DimensionUnitType.Absolute;
+        runtime.Height = renderable.LineHeightInPixels * 4;
+        runtime.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;
+        runtime.Text = "a\nb\nc\nd\ne\nf";
+        runtime.UpdateLayout();
+        renderable.WrappedText.Count.ShouldBe(4);
+
+        runtime.LineHeightMultiplier = 1.9f;
+        renderable.WrappedText.Count.ShouldBe(2);
+
+        runtime.LineHeightMultiplier = 1;
+        runtime.FontScale = 2;
+        renderable.WrappedText.Count.ShouldBe(2);
+
+        runtime.FontScale = 1;
+        renderable.WrappedText.Count.ShouldBe(4);
+    }
+
     [Fact]
     public void TruncateLine_TallRuns_RespectsMaxNumberOfLines()
     {

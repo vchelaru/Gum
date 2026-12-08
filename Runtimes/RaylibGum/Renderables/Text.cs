@@ -1415,6 +1415,8 @@ public class Text : IVisible, IRenderableIpso,
 
     bool IWrappedText.HasSizeRun => IsSizeRun(InlineVariables);
 
+    float IWrappedText.PlainLineAdvance => GetLineAdvance(0);
+
     // The line's drawn advance (GetLineAdvance, as Render steps) over a plain line's.
     float IWrappedText.GetDrawnLineHeightInBaseLines(string line, int absoluteStartIndexInStrippedText)
     {

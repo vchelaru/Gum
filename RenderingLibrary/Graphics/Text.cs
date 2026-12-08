@@ -338,6 +338,8 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     // MeasurementFontScale's own doc comment and IWrappedText.WordWrapFontScale.
     float IWrappedText.WordWrapFontScale => MeasurementFontScale;
 
+    float IWrappedText.PlainLineAdvance => PlainDrawnLineStep;
+
     bool IWrappedText.HasSizeRun
     {
         get
