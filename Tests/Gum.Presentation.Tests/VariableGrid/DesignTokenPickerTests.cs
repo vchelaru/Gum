@@ -69,9 +69,6 @@ public class DesignTokenPickerTests : BaseTestClass
     private List<string> Lines() =>
         ((VariableListSave<string>)_button.DefaultState.VariableLists.Single(list => list.Name == "Label.VariableReferences")).Value;
 
-    private static IEnumerable<DesignTokenMenuItem> Flatten(IEnumerable<DesignTokenMenuItem> items) =>
-        items;
-
     private DesignTokenInfo Token(string path) => DesignTokenResolution.GetTokens(_project).Single(token => token.Path == path);
 
     [Fact]
@@ -79,7 +76,7 @@ public class DesignTokenPickerTests : BaseTestClass
     {
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        List<string> tokens = Flatten(menu).Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
+        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
             .Select(item => item.Header).ToList();
         tokens.ShouldBe(new[] { "md", "lg" }, ignoreOrder: true);
     }
@@ -152,7 +149,7 @@ public class DesignTokenPickerTests : BaseTestClass
     public void GetRow_TypesShouldIncludeFontWeight_OnlyForIsBold()
     {
         _sut.HasTokensFor(Row("IsBold", "boolean", "fontWeight")).ShouldBeTrue();
-        _sut.BuildMenu(Row("Visible", "boolean")).SelectMany(item => Flatten(new[] { item }))
+        _sut.BuildMenu(Row("Visible", "boolean"))
             .ShouldNotContain(item => item.Header == "weight");
     }
 
@@ -233,7 +230,7 @@ public class DesignTokenPickerTests : BaseTestClass
         File.WriteAllText(Path.Combine(_directory, "Tokens", "Brand.tokens.json"), BrandJson);
         DesignTokenRow row = Row("X", "number", "dimension");
 
-        DesignTokenMenuItem md = Flatten(_sut.BuildMenu(row)).Single(item => item.Header == "md");
+        DesignTokenMenuItem md = _sut.BuildMenu(row).Single(item => item.Header == "md");
         md.Execute!();
 
         _project.DesignTokenFiles.Single().Alias.ShouldBe("Brand");
@@ -254,6 +251,6 @@ public class DesignTokenPickerTests : BaseTestClass
     [Fact]
     public void BuildMenu_ShouldGiveNoSwatch_ToANumberToken()
     {
-        Flatten(_sut.BuildMenu(Row("X", "number", "dimension"))).ShouldAllBe(item => item.SwatchColor == null);
+        _sut.BuildMenu(Row("X", "number", "dimension")).ShouldAllBe(item => item.SwatchColor == null);
     }
 }

@@ -227,6 +227,49 @@ public class DesignTokenChipScenarioTests
     }
 
     [AvaloniaFact]
+    public void PickingANumberToken_ShowsAPill_AndItsXKeepsOtherLines_AndMakesTheFieldEditableAgain()
+    {
+        (VariableGridHarness grid, ComponentSave button, _) = Create();
+        using (grid)
+        {
+            button.DefaultState!.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Label.VariableReferences",
+                Type = "string",
+                Value = new List<string> { "Y = 3" },
+            });
+            grid.Select(button);
+            grid.Select(button.Instances.Single(instance => instance.Name == "Label"));
+
+            MenuFlyout menu = OpenMenu(grid, "Width");
+            menu.Items.OfType<MenuItem>().ShouldAllBe(item => item.ItemsSource == null);
+            Find(menu.Items, "md").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            List<string> Lines() => ((VariableListSave<string>)grid.SelectedState.SelectedElement!.DefaultState!.VariableLists
+                .Single(list => list.Name == "Label.VariableReferences")).Value;
+            Lines().ShouldBe(new[] { "Y = 3", "Width = {Brand:spacing.md}" }, ignoreOrder: true);
+            grid.Member("Width").IsReadOnly.ShouldBeTrue();
+            string.IsNullOrEmpty(grid.Member("Width").DetailText).ShouldBeTrue();
+            // A non-token reference keeps its "Set by" line.
+            grid.Member("Y").DetailText!.ShouldContain("Set by 3");
+
+            Border host = Pill(grid, "Width");
+            host.IsVisible.ShouldBeTrue();
+            host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "md");
+
+            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.PillRemoveClass))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            grid.Settle();
+
+            Lines().ShouldBe(new[] { "Y = 3" });
+            Pill(grid, "Width").IsVisible.ShouldBeFalse();
+            grid.Member("Width").IsReadOnly.ShouldBeFalse();
+        }
+    }
+
+    [AvaloniaFact]
     public void MixedMultiSelect_ShowsAMixedPill_ItsMenuChecksNothing_AndItsXUnbindsEveryInstance()
     {
         (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
