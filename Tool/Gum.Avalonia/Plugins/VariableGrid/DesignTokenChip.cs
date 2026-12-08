@@ -1,9 +1,10 @@
-using System.Collections.Generic;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Gum.Avalonia.Themes;
@@ -14,8 +15,9 @@ using WpfDataUi.DataTypes;
 namespace Gum.Avalonia.Plugins.VariableGrid;
 
 /// <summary>
-/// The token chip in a Variables row's marker cell (#8975): it takes the cube marker's place while the row is hovered,
-/// on rows whose type matches a token in the project, and opens the <see cref="IDesignTokenPicker"/> menu.
+/// The design token chip and pill of a Variables row. The chip takes the cube marker's place while the row is hovered,
+/// on rows whose type matches a token in the project (#8975); the pill covers the value field of a row bound to a token,
+/// shows the token's swatch and name, and its x removes the token (#8996). Both open the <see cref="IDesignTokenPicker"/> menu.
 /// </summary>
 internal static class DesignTokenChip
 {
@@ -25,20 +27,30 @@ internal static class DesignTokenChip
     /// <summary>The style class that marks the chip, for tests and screenshots.</summary>
     public const string ChipClass = "design-token-chip";
 
+    /// <summary>The style class that marks the pill's host over the value field, for tests and screenshots.</summary>
+    public const string PillClass = "design-token-pill";
+
+    /// <summary>The style class that marks the pill's remove button.</summary>
+    public const string PillRemoveClass = "design-token-pill-remove";
+
     /// <summary>
-    /// Adds the chip to <paramref name="columns"/> in the cube marker's column, in place of <paramref name="marker"/>, shown while <paramref name="row"/> is hovered. The
-    /// chip is opaque and its negative margin keeps it out of the cell's measured size, so the row never shifts.
+    /// Adds the chip to <paramref name="columns"/> in the cube marker's column, in place of <paramref name="marker"/>, shown while <paramref name="row"/> is hovered,
+    /// and the pill over the editor column. The chip is opaque and its negative margin keeps it out of the cell's measured size, so the row never shifts.
     /// </summary>
     public static Border Attach(Border row, Grid columns, int markerColumn, Control marker, IDesignTokenPicker picker)
     {
         Border chip = Create();
         Grid.SetColumn(chip, markerColumn);
         columns.Children.Add(chip);
+        Border pillHost = CreatePillHost();
+        Grid.SetColumn(pillHost, markerColumn + 1);
+        columns.Children.Add(pillHost);
         // Hit-testable everywhere, so hovering a gap between editors still counts as the row.
         row.Background = Brushes.Transparent;
 
         DesignTokenRow? hoveredRow = null;
         bool isMenuOpen = false;
+        InstanceMember? watched = null;
 
         // The marker's Opacity is bound to the row's set state, so it hides by a zero scale, which keeps its layout slot.
         ScaleTransform hidden = new ScaleTransform(0, 0);
@@ -47,6 +59,60 @@ internal static class DesignTokenChip
             chip.IsVisible = visible;
             marker.RenderTransform = visible ? hidden : null;
         }
+
+        void OpenMenu(Control anchor, DesignTokenRow tokenRow)
+        {
+            MenuFlyout flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            foreach (DesignTokenMenuItem item in picker.BuildMenu(tokenRow))
+            {
+                flyout.Items.Add(CreateItem(item));
+            }
+            flyout.Closed += (_, _) =>
+            {
+                isMenuOpen = false;
+                Show(row.IsPointerOver);
+                UpdatePill();
+            };
+            isMenuOpen = true;
+            FlyoutBase.SetAttachedFlyout(anchor, flyout);
+            flyout.ShowAt(anchor);
+        }
+
+        void UpdatePill()
+        {
+            InstanceMember? member = row.DataContext as InstanceMember;
+            DesignTokenRow? tokenRow = member == null ? null : picker.GetRow(member);
+            DesignTokenInfo? token = tokenRow == null ? null : picker.GetBoundToken(tokenRow);
+            pillHost.IsVisible = token != null;
+            if (token == null || tokenRow == null || member == null)
+            {
+                pillHost.Child = null;
+                return;
+            }
+            pillHost.Margin = new Thickness(member.FirstGridLength, 0, 6, 0);
+            pillHost.Child = CreatePill(token, () => OpenMenu(pillHost, tokenRow), () =>
+            {
+                picker.Remove(tokenRow);
+                UpdatePill();
+            });
+        }
+
+        void OnMemberChanged(object? sender, PropertyChangedEventArgs e) => UpdatePill();
+
+        row.DataContextChanged += (_, _) =>
+        {
+            if (watched != null)
+            {
+                watched.PropertyChanged -= OnMemberChanged;
+            }
+            watched = row.DataContext as InstanceMember;
+            if (watched != null)
+            {
+                watched.PropertyChanged += OnMemberChanged;
+            }
+            UpdatePill();
+        };
+        row.AttachedToVisualTree += (_, _) => UpdatePill();
 
         row.PointerEntered += (_, _) =>
         {
@@ -67,19 +133,7 @@ internal static class DesignTokenChip
                 return;
             }
             e.Handled = true;
-            MenuFlyout flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-            foreach (DesignTokenMenuItem item in picker.BuildMenu(hoveredRow))
-            {
-                flyout.Items.Add(CreateItem(item));
-            }
-            flyout.Closed += (_, _) =>
-            {
-                isMenuOpen = false;
-                Show(row.IsPointerOver);
-            };
-            isMenuOpen = true;
-            FlyoutBase.SetAttachedFlyout(chip, flyout);
-            flyout.ShowAt(chip);
+            OpenMenu(chip, hoveredRow);
         };
         return chip;
     }
@@ -92,11 +146,11 @@ internal static class DesignTokenChip
         }
         MenuItem menuItem = new MenuItem
         {
-            Header = CreateTokenHeader(item.Header, item.Group, item.Value, item.SwatchColor),
-            // A check icon, as the tool's other context menus draw one: a CheckBox toggle draws differently in a submenu.
+            Header = CreateTokenHeader(item.Header, null, item.Value, item.SwatchColor),
+            // A check icon, as the tool's other context menus draw one.
             Icon = item.IsChecked ? GumFluentIcons.Create(FluentIcons.Common.Icon.Checkmark, 14) : null,
-            // A heading ("Used in this element") is a label, not a choice.
-            IsEnabled = item.Execute != null || item.Children.Count > 0 || item.IsChecked,
+            // A section heading ("Brand · color") is a label, not a choice.
+            IsEnabled = item.Execute != null,
         };
         if (!string.IsNullOrEmpty(item.Description))
         {
@@ -105,15 +159,6 @@ internal static class DesignTokenChip
         if (item.Execute != null)
         {
             menuItem.Click += (_, _) => item.Execute();
-        }
-        List<object> children = new List<object>();
-        foreach (DesignTokenMenuItem child in item.Children)
-        {
-            children.Add(CreateItem(child));
-        }
-        if (children.Count > 0)
-        {
-            menuItem.ItemsSource = children;
         }
         return menuItem;
     }
@@ -125,18 +170,10 @@ internal static class DesignTokenChip
     internal static Control CreateTokenHeader(string text, string? group, string? value, string? swatchColor)
     {
         StackPanel header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Tag = text };
-        if (swatchColor != null && Color.TryParse(ToArgb(swatchColor), out Color color))
+        Border? swatch = CreateSwatch(swatchColor);
+        if (swatch != null)
         {
-            // The foreground-colored border keeps a white swatch visible on a light menu and a black one on a dark menu.
-            header.Children.Add(new Border
-            {
-                Width = 12,
-                Height = 12,
-                CornerRadius = new CornerRadius(2),
-                BorderThickness = new Thickness(1),
-                Background = new SolidColorBrush(color),
-                VerticalAlignment = VerticalAlignment.Center,
-            }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Foreground"));
+            header.Children.Add(swatch);
         }
         StackPanel name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         name.Children.Add(new TextBlock { Text = text });
@@ -152,8 +189,108 @@ internal static class DesignTokenChip
         return header;
     }
 
+    private static Border? CreateSwatch(string? swatchColor)
+    {
+        if (swatchColor == null || !Color.TryParse(ToArgb(swatchColor), out Color color))
+        {
+            return null;
+        }
+        // The foreground-colored border keeps a white swatch visible on a light menu and a black one on a dark menu.
+        return new Border
+        {
+            Width = 12,
+            Height = 12,
+            CornerRadius = new CornerRadius(2),
+            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(color),
+            VerticalAlignment = VerticalAlignment.Center,
+        }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Foreground");
+    }
+
     // #RRGGBBAA (CSS order) to #AARRGGBB (Avalonia order).
     private static string ToArgb(string hex) => hex.Length == 9 ? "#" + hex.Substring(7, 2) + hex.Substring(1, 6) : hex;
+
+    // Covers the value field with the field's own (opaque) color, so the bound value shows only as the pill.
+    private static Border CreatePillHost()
+    {
+        Border host = new Border
+        {
+            VerticalAlignment = VerticalAlignment.Top,
+            Height = 22,
+            IsVisible = false,
+        };
+        host.Classes.Add(PillClass);
+        void ApplySolidColors()
+        {
+            Color window = Flatten(Colors.Black, Resolve(host, "Frb.Brushes.Background") ?? Colors.Black);
+            host.Background = new SolidColorBrush(Flatten(window, Resolve(host, "Frb.Brushes.Field.Background") ?? window));
+        }
+        host.AttachedToVisualTree += (_, _) => ApplySolidColors();
+        host.ActualThemeVariantChanged += (_, _) => ApplySolidColors();
+        return host;
+    }
+
+    private static Border CreatePill(DesignTokenInfo token, System.Action openMenu, System.Action remove)
+    {
+        StackPanel content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        Border? swatch = CreateSwatch(token.Type == "color" ? token.Value : null);
+        if (swatch != null)
+        {
+            content.Children.Add(swatch);
+        }
+        content.Children.Add(new TextBlock { Text = token.Path.Substring(token.Path.LastIndexOf('.') + 1), VerticalAlignment = VerticalAlignment.Center });
+        Button removeButton = new Button
+        {
+            Content = GumFluentIcons.Create(FluentIcons.Common.Icon.Dismiss, 10),
+            Padding = new Thickness(2),
+            MinHeight = 0,
+            MinWidth = 0,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        removeButton.Classes.Add(PillRemoveClass);
+        ToolTip.SetTip(removeButton, "Remove token");
+        removeButton.Click += (_, e) =>
+        {
+            e.Handled = true;
+            remove();
+        };
+        content.Children.Add(removeButton);
+
+        Border pill = new Border
+        {
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6, 0, 2, 0),
+            Height = 20,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = content,
+            Tag = token.Reference,
+        };
+        ToolTip.SetTip(pill, token.Value ?? token.Reference);
+        void ApplySolidColors()
+        {
+            Color window = Flatten(Colors.Black, Resolve(pill, "Frb.Brushes.Background") ?? Colors.Black);
+            Color field = Flatten(window, Resolve(pill, "Frb.Brushes.Field.Background") ?? window);
+            pill.Background = new SolidColorBrush(Flatten(field, Resolve(pill, "Frb.Brushes.Primary.Transparent") ?? field));
+            pill.BorderBrush = new SolidColorBrush(Flatten(field, Resolve(pill, "Frb.Brushes.Primary") ?? Colors.SteelBlue));
+        }
+        pill.AttachedToVisualTree += (_, _) => ApplySolidColors();
+        pill.ActualThemeVariantChanged += (_, _) => ApplySolidColors();
+        pill.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(pill).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            e.Handled = true;
+            openMenu();
+        };
+        return pill;
+    }
 
     private static Border Create()
     {

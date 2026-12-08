@@ -38,6 +38,12 @@ public interface IDesignTokenPicker
     string? GetBinding(DesignTokenRow row);
 
     /// <summary>
+    /// The token <see cref="GetBinding"/> names, with its type and value when a token file still has it; null when unbound.
+    /// The row's pill shows it.
+    /// </summary>
+    DesignTokenInfo? GetBoundToken(DesignTokenRow row);
+
+    /// <summary>
     /// Binds <paramref name="row"/> to <paramref name="token"/>, replacing a line that already assigns the row, as one
     /// undo step. A file the project does not list yet is added to the .gumx under its alias, in the same undo step.
     /// </summary>
@@ -90,14 +96,10 @@ public class DesignTokenMenuItem
     {
         Header = header;
         Execute = execute;
-        Children = new List<DesignTokenMenuItem>();
     }
 
     /// <summary>The text; empty for a separator.</summary>
     public string Header { get; }
-
-    /// <summary>The groups above the token (<c>spacing</c>, <c>Brand/color</c>), shown under the header; null in the tree.</summary>
-    public string? Group { get; init; }
 
     /// <summary>A color token's value as <c>#RRGGBB</c> or <c>#RRGGBBAA</c>, shown as a swatch; null for other tokens.</summary>
     public string? SwatchColor { get; init; }
@@ -111,11 +113,8 @@ public class DesignTokenMenuItem
     /// <summary>Whether this token is the row's binding.</summary>
     public bool IsChecked { get; init; }
 
-    /// <summary>What a click does; null for a heading, a separator or a group.</summary>
+    /// <summary>What a click does; null for a section heading or a separator.</summary>
     public Action? Execute { get; }
-
-    /// <summary>A group's tokens and subgroups.</summary>
-    public List<DesignTokenMenuItem> Children { get; }
 
     /// <summary>Whether this is a separator.</summary>
     public bool IsSeparator => Header.Length == 0;
@@ -212,6 +211,24 @@ public class DesignTokenPicker : IDesignTokenPicker
         return bindings.Count == 1 ? bindings[0] : null;
     }
 
+    /// <inheritdoc/>
+    public DesignTokenInfo? GetBoundToken(DesignTokenRow row)
+    {
+        string? binding = GetBinding(row);
+        if (binding == null)
+        {
+            return null;
+        }
+        DesignTokenInfo? token = GetTokens(refresh: false).FirstOrDefault(item => item.Reference == binding);
+        if (token != null)
+        {
+            return token;
+        }
+        // A token its file no longer has: the pill still shows the name.
+        int colon = binding.IndexOf(':');
+        return new DesignTokenInfo(binding.Substring(1, colon - 1), binding.Substring(colon + 1, binding.Length - colon - 2), null);
+    }
+
     private static bool IsAnyBound(DesignTokenRow row) => row.All.Any(item => FindBinding(item, out _) != null);
 
     /// <inheritdoc/>
@@ -219,45 +236,26 @@ public class DesignTokenPicker : IDesignTokenPicker
     {
         List<DesignTokenInfo> tokens = GetTokens(refresh: true).Where(token => Fits(row, token)).ToList();
         string? binding = GetBinding(row);
-        List<DesignTokenMenuItem> items = new List<DesignTokenMenuItem>
-        {
-            new DesignTokenMenuItem("No token", IsAnyBound(row) ? () => Remove(row) : null) { IsChecked = !IsAnyBound(row) },
-        };
+        List<DesignTokenMenuItem> items = new List<DesignTokenMenuItem>();
 
-        HashSet<string> used = new HashSet<string>(UsedInElement(row.Element), StringComparer.Ordinal);
-        List<DesignTokenInfo> usedTokens = tokens.Where(token => used.Contains(token.Reference)).ToList();
-        if (usedTokens.Count > 0)
+        // One flat list; a heading names each set (file and group) only when there is more than one set.
+        List<IGrouping<string, DesignTokenInfo>> sets = tokens.GroupBy(SetOf).ToList();
+        foreach (IGrouping<string, DesignTokenInfo> set in sets)
         {
-            items.Add(DesignTokenMenuItem.Separator());
-            items.Add(new DesignTokenMenuItem("Used in this element"));
-            bool showUsedAlias = tokens.Select(token => token.Alias).Distinct().Count() > 1;
-            items.AddRange(usedTokens.Select(token => CreateTokenItem(row, token, LastSegment(token.Path), binding, GroupOf(token, showUsedAlias))));
-        }
-
-        if (tokens.Count > 0)
-        {
-            items.Add(DesignTokenMenuItem.Separator());
-            bool showAlias = tokens.Select(token => token.Alias).Distinct().Count() > 1;
-            foreach (IGrouping<string, DesignTokenInfo> file in tokens.GroupBy(token => token.Alias))
+            if (sets.Count > 1)
             {
-                List<DesignTokenMenuItem> target = items;
-                if (showAlias)
-                {
-                    DesignTokenMenuItem fileItem = new DesignTokenMenuItem(file.Key);
-                    items.Add(fileItem);
-                    target = fileItem.Children;
-                }
-                foreach (DesignTokenInfo token in file)
-                {
-                    AddToTree(target, row, token, binding);
-                }
+                items.Add(new DesignTokenMenuItem(set.Key));
             }
+            items.AddRange(set.Select(token => CreateTokenItem(row, token, LastSegment(token.Path), binding)));
         }
 
         List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
         if (files.Count > 0)
         {
-            items.Add(DesignTokenMenuItem.Separator());
+            if (items.Count > 0)
+            {
+                items.Add(DesignTokenMenuItem.Separator());
+            }
             foreach ((string _, string fullPath) in files)
             {
                 items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)));
@@ -266,11 +264,9 @@ public class DesignTokenPicker : IDesignTokenPicker
         return items;
     }
 
-    private DesignTokenMenuItem CreateTokenItem(DesignTokenRow row, DesignTokenInfo token, string header, string? binding,
-        string? group = null) =>
+    private DesignTokenMenuItem CreateTokenItem(DesignTokenRow row, DesignTokenInfo token, string header, string? binding) =>
         new DesignTokenMenuItem(header, () => Pick(row, token))
         {
-            Group = group,
             SwatchColor = token.Type == "color" ? token.Value : null,
             Value = token.Value,
             Description = token.Description,
@@ -279,34 +275,11 @@ public class DesignTokenPicker : IDesignTokenPicker
 
     private static string LastSegment(string path) => path.Substring(path.LastIndexOf('.') + 1);
 
-    // The groups above a token as a path, such as spacing or Brand/color/brand.
-    private static string? GroupOf(DesignTokenInfo token, bool withAlias)
+    // A menu set: the file and the groups above the token, such as "Brand · color" or "Brand · color.brand".
+    private static string SetOf(DesignTokenInfo token)
     {
         int last = token.Path.LastIndexOf('.');
-        string group = last < 0 ? string.Empty : token.Path.Substring(0, last).Replace('.', '/');
-        if (withAlias)
-        {
-            group = group.Length == 0 ? token.Alias : token.Alias + "/" + group;
-        }
-        return group.Length == 0 ? null : group;
-    }
-
-    // Groups by the token path's segments: color.brand.primary goes under color, then brand.
-    private void AddToTree(List<DesignTokenMenuItem> items, DesignTokenRow row, DesignTokenInfo token, string? binding)
-    {
-        string[] segments = token.Path.Split('.');
-        List<DesignTokenMenuItem> level = items;
-        for (int i = 0; i < segments.Length - 1; i++)
-        {
-            DesignTokenMenuItem? group = level.FirstOrDefault(item => item.Execute == null && !item.IsSeparator && item.Header == segments[i]);
-            if (group == null)
-            {
-                group = new DesignTokenMenuItem(segments[i]);
-                level.Add(group);
-            }
-            level = group.Children;
-        }
-        level.Add(CreateTokenItem(row, token, segments[segments.Length - 1], binding));
+        return last < 0 ? token.Alias : token.Alias + " · " + token.Path.Substring(0, last);
     }
 
     /// <inheritdoc/>
@@ -446,16 +419,6 @@ public class DesignTokenPicker : IDesignTokenPicker
 
     private static bool IsTokenLine(string line, string leftSide) =>
         Assigns(line, leftSide) && DesignTokenReferences.IsSingleToken(line.Substring(line.IndexOf('=') + 1));
-
-    private static IEnumerable<string> UsedInElement(ElementSave element) =>
-        element.AllStates
-            .SelectMany(state => state.VariableLists)
-            .Where(list => list.Name == "VariableReferences" || list.Name.EndsWith(".VariableReferences", StringComparison.Ordinal))
-            .OfType<VariableListSave<string>>()
-            .SelectMany(list => list.Value)
-            .Where(line => !line.TrimStart().StartsWith("//") && line.IndexOf('=') > 0)
-            .Select(line => line.Substring(line.IndexOf('=') + 1).Trim())
-            .Where(DesignTokenReferences.IsSingleToken);
 
     private static bool Fits(DesignTokenRow row, DesignTokenInfo token) => token.Type != null && row.Types.Contains(token.Type);
 

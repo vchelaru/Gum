@@ -225,7 +225,7 @@ public class ElementSaveDisplayer
                     if (variablesSetThroughReference.ContainsKey(variableName))
                     {
                         isReadonly = true;
-                        subtext = "Set by " + variablesSetThroughReference[variableName];
+                        subtext = SetByCaption(variablesSetThroughReference[variableName]);
                     }
                     var property = CreatePropertyData(effectiveElementSave, instanceSave, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
 
@@ -253,7 +253,7 @@ public class ElementSaveDisplayer
                 if (isSetByReference)
                 {
                     isReadonly = true;
-                    subtext = "Set by " + variablesSetThroughReference[variableName];
+                    subtext = SetByCaption(variablesSetThroughReference[variableName]);
                 }
                 var property = CreatePropertyData(effectiveElementSave, instanceSave, amountToDisplay, item, isReadonly, isSetByReference, subtext, addedNames, variablesSetThroughReference.GetValueOrDefault(variableName));
 
@@ -312,7 +312,7 @@ public class ElementSaveDisplayer
             if (isSetByReference)
             {
                 isReadonly = true;
-                subtext = "Set by " + variablesSetThroughReference[variableName];
+                subtext = SetByCaption(variablesSetThroughReference[variableName]);
             }
 
             if (instanceSave != null)
@@ -360,6 +360,10 @@ public class ElementSaveDisplayer
     /// Red/Green/Blue, and only the channel rows exist in the grid - without expanding here the
     /// swatch stays editable and silently loses its value on the next apply (issue #4942).
     /// </summary>
+    // A row bound to a design token shows the token as a pill in its field (#8996), so it gets no "Set by" line.
+    private static string? SetByCaption(string rightSide) =>
+        DesignTokenReferences.IsSingleToken(rightSide) ? null : "Set by " + rightSide;
+
     // The right side a row's caption shows. A composite token line (Color = {Brand:c}) expands to channel reads of the
     // token ({Brand:c}.Alpha) that only the resolver understands, so its rows show the token the user wrote.
     private static string CaptionRightSide(string line, string expanded, int expandedEquals)
@@ -886,10 +890,18 @@ public class ElementSaveDisplayer
 
         if (propertyData.ReferenceSource != null && instanceOwner != null)
         {
-            entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, instanceOwner);
+            // A token row has no "Set by" line to link or unlink from; its pill's x removes the token.
+            bool isToken = DesignTokenReferences.IsSingleToken(propertyData.ReferenceSource);
+            if (!isToken)
+            {
+                entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, instanceOwner);
+            }
             if (stateSave != null)
             {
-                entry.DetailAction = _referenceLinkLogic.GetUnlinkAction(propertyData.OriginalName, instance, instanceOwner, stateSave);
+                if (!isToken)
+                {
+                    entry.DetailAction = _referenceLinkLogic.GetUnlinkAction(propertyData.OriginalName, instance, instanceOwner, stateSave);
+                }
 
                 // The note is a second line under "Set by ...": the row keeps its last value (#7512).
                 string? note = _referenceStatusLogic.GetNote(propertyData.OriginalName, instance, instanceOwner, stateSave);
