@@ -306,6 +306,52 @@ public class DialogBoxBbCodeTests : BaseTestClass
         dialogBox.PagesRemaining.ShouldBe(0);
     }
 
+    // Typing a multi-page '\n' text reveals each page letter by letter, finishes each page once, and
+    // each page keeps one '\n' and its color at the same letters.
+    [Fact]
+    public void TypingPaginatedTagsSpanningNewlines_TypesEachPageWithItsColors()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 10;
+        int finished = 0;
+        dialogBox.FinishedTypingPage += (_, _) => finished++;
+
+        dialogBox.Show("[Color=Red]ab\ncd[/Color]\nef\n[Color=Blue]gh\nij[/Color]\nkl");
+
+        string[] expected = { "[Color=Red]ab\ncd[/Color]", "ef\n[Color=Blue]gh[/Color]", "[Color=Blue]ij[/Color]\nkl" };
+        for (int i = 0; i < expected.Length; i++)
+        {
+            visual.Core.MaxLettersToShow.ShouldBe(0, $"page {i} starts hidden");
+            Tick(dialogBox, 0.15);
+            visual.Core.MaxLettersToShow.ShouldBe(1, $"page {i} one letter in");
+            finished.ShouldBe(i, $"page {i} not finished after one letter");
+            Tick(dialogBox, 0.5);
+            finished.ShouldBe(i + 1, $"page {i} finished once its 4 letters are out");
+            AssertPageMarkup(visual, expected[i], $"page {i}");
+            Strip(visual.Core.RawText ?? string.Empty).ShouldNotContain("\n\n");
+            if (i < expected.Length - 1)
+            {
+                visual.CallClick();
+            }
+        }
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
+    // Text with no newline still pages and keeps every word.
+    [Fact]
+    public void PaginatedTextWithoutNewlines_KeepsEveryWord()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        string text = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen";
+
+        dialogBox.Show(text);
+
+        var pages = ShowEveryPageText(dialogBox, visual);
+        pages.Count.ShouldBeGreaterThan(1);
+        string.Join(" ", pages.Select(p => p.Replace("\n", " ").Trim())).ShouldBe(text);
+    }
+
     private static List<string> ShowEveryPageText(DialogBox dialogBox, TaggedDialogBoxVisual visual)
     {
         List<string> pages = new();
