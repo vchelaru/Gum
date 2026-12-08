@@ -1,32 +1,31 @@
 //Code for Controls/Keyboard (Container)
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("Controls/Keyboard")]
 partial class Keyboard : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("Controls/Keyboard");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named Controls/Keyboard - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/Keyboard");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new Keyboard(visual);
             return visual;
         });
@@ -52,17 +51,28 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _cursorMoveCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case CursorMoveCategory.LeftRightMoveSupported: stateName = @"LeftRightMoveSupported"; break;
+                    case CursorMoveCategory.NoMovement: stateName = @"NoMovement"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("CursorMoveCategory"))
                 {
-                    var category = Visual.Categories["CursorMoveCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("CursorMoveCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "CursorMoveCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -143,65 +153,65 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
         base.ReactToVisualChanged();
         Row1Keys = this.Visual?.GetGraphicalUiElementByName("Row1Keys") as global::Gum.GueDeriving.ContainerRuntime;
         AllRows = this.Visual?.GetGraphicalUiElementByName("AllRows") as global::Gum.GueDeriving.ContainerRuntime;
-        Key1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key1");
-        KeyQ = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyQ");
-        KeyA = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyA");
-        KeyZ = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyZ");
-        KeyParenLeft = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyParenLeft");
-        KeyW = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyW");
-        KeyS = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyS");
-        KeyX = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyX");
-        KeyParenRight = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyParenRight");
-        KeyE = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyE");
-        KeyD = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyD");
-        KeyC = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyC");
-        KeySpace = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeySpace");
-        KeyR = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyR");
-        KeyF = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyF");
-        KeyV = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyV");
-        KeyT = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyT");
-        KeyG = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyG");
-        KeyB = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyB");
-        KeyY = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyY");
-        KeyH = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyH");
-        KeyN = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyN");
-        KeyU = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyU");
-        KeyJ = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyJ");
-        KeyM = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyM");
-        KeyI = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyI");
-        KeyK = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyK");
-        KeyComma = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyComma");
-        KeyQuestion = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyQuestion");
-        KeyO = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyO");
-        KeyL = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyL");
-        KeyPeriod = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyPeriod");
-        KeyBang = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyBang");
-        KeyP = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyP");
-        KeyUnderscore = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyUnderscore");
-        KeyHyphen = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyHyphen");
-        KeyAmpersand = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyAmpersand");
-        Key2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key2");
-        Key3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key3");
-        Key4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key4");
-        Key5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key5");
-        Key6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key6");
-        Key7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key7");
-        Key8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key8");
-        Key9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key9");
-        Key0 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"Key0");
+        Key1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key1");
+        KeyQ = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyQ");
+        KeyA = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyA");
+        KeyZ = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyZ");
+        KeyParenLeft = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyParenLeft");
+        KeyW = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyW");
+        KeyS = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyS");
+        KeyX = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyX");
+        KeyParenRight = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyParenRight");
+        KeyE = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyE");
+        KeyD = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyD");
+        KeyC = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyC");
+        KeySpace = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeySpace");
+        KeyR = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyR");
+        KeyF = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyF");
+        KeyV = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyV");
+        KeyT = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyT");
+        KeyG = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyG");
+        KeyB = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyB");
+        KeyY = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyY");
+        KeyH = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyH");
+        KeyN = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyN");
+        KeyU = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyU");
+        KeyJ = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyJ");
+        KeyM = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyM");
+        KeyI = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyI");
+        KeyK = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyK");
+        KeyComma = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyComma");
+        KeyQuestion = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyQuestion");
+        KeyO = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyO");
+        KeyL = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyL");
+        KeyPeriod = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyPeriod");
+        KeyBang = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyBang");
+        KeyP = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyP");
+        KeyUnderscore = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyUnderscore");
+        KeyHyphen = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyHyphen");
+        KeyAmpersand = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyAmpersand");
+        Key2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key2");
+        Key3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key3");
+        Key4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key4");
+        Key5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key5");
+        Key6 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key6");
+        Key7 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key7");
+        Key8 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key8");
+        Key9 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key9");
+        Key0 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"Key0");
         Row2Keys = this.Visual?.GetGraphicalUiElementByName("Row2Keys") as global::Gum.GueDeriving.ContainerRuntime;
         Row3Keys = this.Visual?.GetGraphicalUiElementByName("Row3Keys") as global::Gum.GueDeriving.ContainerRuntime;
         Row4Keys = this.Visual?.GetGraphicalUiElementByName("Row4Keys") as global::Gum.GueDeriving.ContainerRuntime;
         Row5Keys = this.Visual?.GetGraphicalUiElementByName("Row5Keys") as global::Gum.GueDeriving.ContainerRuntime;
-        KeyBackspace = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyBackspace");
-        KeyReturn = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyReturn");
-        KeyLeft = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyLeft");
-        KeyRight = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<KeyboardKey>(this.Visual,"KeyRight");
+        KeyBackspace = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyBackspace");
+        KeyReturn = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyReturn");
+        KeyLeft = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyLeft");
+        KeyRight = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<KeyboardKey>(this.Visual,"KeyRight");
         HighlightRectangle = this.Visual?.GetGraphicalUiElementByName("HighlightRectangle") as global::Gum.GueDeriving.RectangleRuntime;
-        IconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Icon>(this.Visual,"IconInstance");
-        IconInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Icon>(this.Visual,"IconInstance1");
-        IconInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Icon>(this.Visual,"IconInstance2");
-        IconInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Icon>(this.Visual,"IconInstance3");
+        IconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"IconInstance");
+        IconInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"IconInstance1");
+        IconInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"IconInstance2");
+        IconInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Icon>(this.Visual,"IconInstance3");
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

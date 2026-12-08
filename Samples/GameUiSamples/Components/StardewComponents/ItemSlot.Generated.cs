@@ -1,32 +1,30 @@
 //Code for StardewComponents/ItemSlot (Container)
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("StardewComponents/ItemSlot")]
 partial class ItemSlot : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("StardewComponents/ItemSlot");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named StardewComponents/ItemSlot - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("StardewComponents/ItemSlot");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new ItemSlot(visual);
             return visual;
         });
@@ -67,7 +65,7 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     {
         base.ReactToVisualChanged();
         NineSliceInstance = this.Visual?.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
-        ItemIconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ItemIcon>(this.Visual,"ItemIconInstance");
+        ItemIconInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ItemIcon>(this.Visual,"ItemIconInstance");
         TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         HighlightNineSlice = this.Visual?.GetGraphicalUiElementByName("HighlightNineSlice") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
