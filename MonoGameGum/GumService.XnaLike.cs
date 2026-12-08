@@ -31,41 +31,34 @@ public partial class GumService
 {
     #region Default
 
-#pragma warning disable CS0618 // Type or member is obsolete — Default intentionally returns the
-    // legacy-named subclass shim so existing code typed against it keeps compiling (soft migration,
-    // issue #3119). Because static members are inherited, Gum.GumService.Default and the legacy
-    // namespace's GumService.Default are the same single declaration and the same singleton.
     /// <summary>
-    /// Gets the default instance of the GumService class.
+    /// Gets or sets the current GumService, the typed view of <see cref="IGumService.Default"/>.
     /// </summary>
-    /// <remarks>This property provides a lazily initialized, shared GumService instance for general use. Use
-    /// this instance when a custom configuration is not required. The declared and runtime type is the
-    /// <see cref="MonoGameGum.GumService"/> back-compat subclass so legacy declarations keep compiling.</remarks>
-    public static MonoGameGum.GumService Default
+    /// <remarks>Lazily creates a GumService when no current service exists. Assigning any GumService also
+    /// assigns <see cref="IGumService.Default"/>.</remarks>
+    public static GumService Default
     {
-        get => (MonoGameGum.GumService)(_default ??= (IGumService.Default as MonoGameGum.GumService) ?? new MonoGameGum.GumService());
+        get => _default ??= (IGumService.Default as GumService) ?? new GumService();
         set => IGumService.Default = value;
     }
 
-    // Follows IGumService.Default when it is assigned a back-compat instance. A service of any other
-    // type (a plain Gum.GumService) is the current service but is not what this typed property returns, and
-    // clearing the default does not drop an initialized typed instance; Uninitialize clears it.
+    // Follows IGumService.Default whenever it is assigned a GumService. Clearing the default does not drop an
+    // initialized instance; Uninitialize clears it.
     private static void OnDefaultChanged(IGumService? service)
     {
-        if (service is MonoGameGum.GumService typed)
+        if (service is GumService gumService)
         {
-            _default = typed;
-        }
+            _default = gumService;
 
-        // SystemManagers.Default and ISystemManagers.Default follow the default service. They stay plain
-        // statics, so a host that assigns them by hand still works until the default changes.
-        if (service is GumService gumService && gumService._systemManagers != null)
-        {
-            SystemManagers.Default = gumService._systemManagers;
-            ISystemManagers.Default = gumService._systemManagers;
+            // SystemManagers.Default and ISystemManagers.Default follow the default service. They stay plain
+            // statics, so a host that assigns them by hand still works until the default changes.
+            if (gumService._systemManagers != null)
+            {
+                SystemManagers.Default = gumService._systemManagers;
+                ISystemManagers.Default = gumService._systemManagers;
+            }
         }
     }
-#pragma warning restore CS0618
 
     #endregion
 

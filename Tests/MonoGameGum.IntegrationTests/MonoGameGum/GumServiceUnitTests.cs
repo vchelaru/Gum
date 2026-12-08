@@ -111,7 +111,7 @@ public class GumServiceUnitTests : BaseTestClass
 
     public class Game1 : SharedGameLease
     {
-        GumService GumUI => GumService.Default;
+        global::Gum.GumService GumUI => global::Gum.GumService.Default;
 
         protected override void OnInitialize()
         {
