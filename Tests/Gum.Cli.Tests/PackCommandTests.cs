@@ -100,6 +100,36 @@ public class PackCommandTests : BaseTestClass
         entries.Keys.ShouldNotContain(key => key.Contains(".."));
     }
 
+    // #8984: a game reads the listed design token files, so pack bundles them, and names one outside the project folder
+    // the way it names any other file the hook cannot serve.
+    [Theory]
+    [InlineData("Tokens/Brand.tokens.json", true)]
+    [InlineData("../SharedTokens/Brand.tokens.json", false)]
+    public void Pack_bundles_design_token_files_and_names_one_outside_the_project_folder(string tokenPath, bool bundled)
+    {
+        string projectPath = CreateCleanProject(bundled ? "TokensInside" : "TokensOutside");
+        string projectDir = Path.GetDirectoryName(projectPath)!;
+        string gumxContent = File.ReadAllText(projectPath).Replace("</GumProjectSave>",
+            $"  <DesignTokenFiles><DesignTokenFileReference Alias=\"Brand\" Path=\"{tokenPath}\" /></DesignTokenFiles>\n</GumProjectSave>");
+        File.WriteAllText(projectPath, gumxContent);
+        WriteLooseFile(projectDir, tokenPath, "{}");
+        string outputPath = Path.Combine(projectDir, "out.gumpkg");
+
+        CliTestHelper result = CliTestHelper.Run("pack", projectPath, "-o", outputPath);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        Dictionary<string, byte[]> entries = ReadBundleEntries(outputPath);
+        if (bundled)
+        {
+            entries.Keys.ShouldContain(tokenPath);
+        }
+        else
+        {
+            result.StandardError.ShouldContain("not bundled, outside the project folder: " + tokenPath);
+            entries.Keys.ShouldNotContain(key => key.Contains(".."));
+        }
+    }
+
     // The runtime's bundle hook collapses ".." before it looks up an entry, so the entry must use the collapsed path.
     [Fact]
     public void Pack_stores_a_path_with_dot_dot_inside_the_project_folder_under_its_collapsed_path()

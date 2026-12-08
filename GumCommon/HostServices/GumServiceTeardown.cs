@@ -1,3 +1,4 @@
+using GumRuntime;
 using Gum.Forms.Controls;
 using Gum.Managers;
 using RenderingLibrary.Content;
@@ -57,5 +58,6 @@ public static class GumServiceTeardown
         }
 
         ObjectFinder.Self.GumProjectSave = null;
+        RuntimeDesignTokens.Uninstall();
     }
 }

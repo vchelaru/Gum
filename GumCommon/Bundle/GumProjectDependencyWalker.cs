@@ -289,6 +289,9 @@ public class GumProjectDependencyWalker
 
         List<string> localizationFiles = (project.LocalizationFiles ?? new List<string>()).ToList();
         defer(() => CollectLocalizationFiles(localizationFiles, projectRootDirectory, core, missing));
+
+        List<string> designTokenFiles = project.DesignTokenFiles.Select(file => file.Path).ToList();
+        defer(() => CollectDesignTokenFiles(designTokenFiles, projectRootDirectory, core, missing));
     }
 
     /// <summary>
@@ -378,6 +381,32 @@ public class GumProjectDependencyWalker
             foreach (string satellite in Directory.GetFiles(Path.GetDirectoryName(fullPath)!, satellitePattern))
             {
                 core.Add(relativeDirectory + Path.GetFileName(satellite));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds <see cref="GumProjectSave.DesignTokenFiles"/>, which a game reads to resolve design token rows (#8984).
+    /// </summary>
+    private static void CollectDesignTokenFiles(
+        IEnumerable<string> designTokenFiles,
+        string projectRootDirectory,
+        HashSet<string> core,
+        List<DependencyWarning> missing)
+    {
+        foreach (string designTokenFile in designTokenFiles)
+        {
+            if (string.IsNullOrEmpty(designTokenFile))
+            {
+                continue;
+            }
+
+            string relative = NormalizeRelative(designTokenFile);
+            core.Add(relative);
+            if (!ExistsUnder(projectRootDirectory, ToFullPath(projectRootDirectory, relative)))
+            {
+                missing.Add(new DependencyWarning(relative, "(project)",
+                    $"Design token file '{relative}' was not found on disk."));
             }
         }
     }

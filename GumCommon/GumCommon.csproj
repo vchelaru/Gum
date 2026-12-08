@@ -415,6 +415,7 @@
 		<Compile Include="..\MonoGameGum\Threading\DeferredActionQueue.cs" Link="Threading\DeferredActionQueue.cs" />
 	</ItemGroup>
 	<ItemGroup>
+	  <PackageReference Include="AmberIndex" Version="0.3.0" />
 	  <PackageReference Include="BrotliSharpLib" Version="0.3.3" />
 	  <PackageReference Include="SharpCompress" Version="0.48.0" />
 	  <PackageReference Include="CsvHelper" Version="33.1.0" />
@@ -422,10 +423,10 @@
 	  <PackageReference Include="System.Numerics.Vectors" Version="4.5.0" />
 	</ItemGroup>
 	<!-- netstandard2.1 is the build Unity (Mono/IL2CPP) loads. net8.0 gets System.Text.Json from the
-	     shared framework; netstandard2.1 needs the package. Missing attributes are polyfilled in
+	     shared framework; netstandard2.1 needs the package, at least the version AmberIndex asks for. Missing attributes are polyfilled in
 	     Polyfills/NetStandardPolyfills.cs. -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
-	  <PackageReference Include="System.Text.Json" Version="8.0.5" />
+	  <PackageReference Include="System.Text.Json" Version="10.0.15" />
 	</ItemGroup>
 	<!-- netstandard2.1's BCL has no nullability annotations (Path.GetDirectoryName and friends read
 	     as non-null-returning), so it raises null warnings the annotated net8.0 build doesn't. The

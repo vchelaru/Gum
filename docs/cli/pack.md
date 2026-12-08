@@ -15,7 +15,7 @@ The Gum WYSIWYG editor still saves loose files. `.gumpkg` is purely a packaging 
 - `<project>`: Path to the `.gumj` or `.gumx` project file (positional argument)
 - `-o, --output <path>`: Output path. Defaults to `<ProjectName>.gumpkg` next to the project file. `pack` creates the folder if it does not exist.
 - `--include <categories>`: Comma-separated list of file categories to include. Defaults to `core,fontcache,external`. Valid values:
-  - `core`: the project file plus all screen, component, standard element, and behavior files referenced by the project
+  - `core`: the project file plus all screen, component, standard element, and behavior files referenced by the project, its localization files and its design token files
   - `fontcache`: the generated bitmap font files under `FontCache/` (`.fnt` + `.png` pages) that the project's Text uses, plus any `--font` sizes
   - `external`: files referenced by the project but outside Core/FontCache, such as sprite source `.png` textures, `CustomFontFile` paths, and a `Font` value that points at a project-relative `.ttf` file rather than a system font family name (e.g. `Fonts/MyFont.ttf` vs. `Arial`)
 - `--premultiplied-alpha`: Store PNG textures with premultiplied alpha instead of straight alpha. Off by default. See [Textures](pack.md#textures).

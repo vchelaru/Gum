@@ -239,6 +239,53 @@ public class GumServiceTests : BaseTestClass
     // #6881: a project loaded from a file applies its variable references before the first visual is built, so a
     // file edited by hand (only the last box of a chain changed) shows the end of the chain.
     [Fact]
+    public void Initialize_TokenRow_ResolvesFromTheTokenFileAndUninitializeRemovesTheResolver()
+    {
+        string sourceDirectory = Path.Combine(Path.GetTempPath(), "SkiaTokens8984_" + Path.GetRandomFileName());
+        Directory.CreateDirectory(Path.Combine(sourceDirectory, "Tokens"));
+        try
+        {
+            GumProjectSave projectToSave = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.DesignTokens };
+            StandardElementSave container = new StandardElementSave { Name = "Container" };
+            container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+            projectToSave.StandardElements.Add(container);
+            projectToSave.StandardElementReferences.Add(new ElementReference { Name = "Container", ElementType = ElementType.Standard });
+            projectToSave.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+
+            ScreenSave screenToSave = new ScreenSave { Name = "TestScreen" };
+            screenToSave.States.Add(new StateSave { Name = "Default", ParentContainer = screenToSave });
+            screenToSave.Instances.Add(new InstanceSave { Name = "Box", BaseType = "Container", ParentContainer = screenToSave });
+            screenToSave.DefaultState!.Variables.Add(new VariableSave { Name = "Box.Width", Type = "float", Value = 33f, SetsValue = true });
+            VariableListSave<string> rows = new VariableListSave<string> { Type = "string", Name = "Box.VariableReferences" };
+            rows.Value.Add("Width = {Brand:spacing.md}");
+            screenToSave.DefaultState.VariableLists.Add(rows);
+            projectToSave.Screens.Add(screenToSave);
+            projectToSave.ScreenReferences.Add(new ElementReference { Name = screenToSave.Name, ElementType = ElementType.Screen });
+
+            string gumxPath = Path.Combine(sourceDirectory, "Proj.gumx");
+            projectToSave.Save(gumxPath, saveElements: true);
+            File.WriteAllText(Path.Combine(sourceDirectory, "Tokens", "Brand.tokens.json"),
+                "{ \"spacing\": { \"md\": { \"$type\": \"dimension\", \"$value\": { \"value\": 24, \"unit\": \"px\" } } } }");
+
+            using SKSurface surface = SKSurface.Create(new SKImageInfo(200, 100));
+            GumService.Default.Initialize(surface.Canvas, 200, 100, gumxPath);
+
+            ScreenSave screen = Gum.Managers.ObjectFinder.Self.GumProjectSave!.Screens.Single(item => item.Name == "TestScreen");
+            GraphicalUiElement visual = GumRuntime.ElementSaveExtensions.ToGraphicalUiElement(screen, SystemManagers.Default, addToManagers: false);
+            float width = visual.GetGraphicalUiElementByName("Box")!.Width;
+            GumService.Default.Uninitialize();
+
+            width.ShouldBe(24f);
+            GumRuntime.ElementSaveExtensions.CustomResolveDesignTokens.ShouldBeNull();
+        }
+        finally
+        {
+            GumRuntime.RuntimeDesignTokens.Uninstall();
+            try { Directory.Delete(sourceDirectory, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    [Fact]
     public void Initialize_OnlyTheLastBoxOfAChainEdited_ReaderShowsTheEndOfTheChain()
     {
         string sourceDirectory = Path.Combine(Path.GetTempPath(), "SkiaFreshLoad6881_" + Path.GetRandomFileName());

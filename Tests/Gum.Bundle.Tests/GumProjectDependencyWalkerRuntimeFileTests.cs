@@ -173,6 +173,35 @@ public class GumProjectDependencyWalkerRuntimeFileTests : IDisposable
         result.MissingFiles.ShouldHaveSingleItem().ReferencedPath.ShouldBe("Localization/Strings.csv");
     }
 
+    [Fact]
+    public void Walk_includes_design_token_files()
+    {
+        GumProjectSave project = TestProjectBuilder.BuildProject();
+        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+        string root = CreateProjectRoot(new[]
+        {
+            ("Tokens/Brand.tokens.json", EmptyContent),
+            ("Tokens/Unlisted.tokens.json", EmptyContent),
+        });
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.Core);
+
+        result.MissingFiles.ShouldBeEmpty();
+        result.CoreFiles.Where(p => p.StartsWith("Tokens/", StringComparison.Ordinal)).ShouldBe(new[] { "Tokens/Brand.tokens.json" });
+    }
+
+    [Fact]
+    public void Walk_reports_a_missing_design_token_file()
+    {
+        GumProjectSave project = TestProjectBuilder.BuildProject();
+        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+        string root = CreateProjectRoot(Array.Empty<(string, byte[])>());
+
+        WalkResult result = new GumProjectDependencyWalker().Walk(project, root, GumBundleInclusion.Core);
+
+        result.MissingFiles.ShouldHaveSingleItem().ReferencedPath.ShouldBe("Tokens/Brand.tokens.json");
+    }
+
     private string CreateProjectRoot(IEnumerable<(string, byte[])> files)
     {
         List<(string, byte[])> withProjectFile = new List<(string, byte[])>(files)

@@ -88,6 +88,23 @@ public class GumHotReloadManager : IGumHotReloadManager
     private string _projectSourcePath = "";
     private string _binGumDirectory = "";
     private FileSystemWatcher? _watcher;
+    // One watcher per folder of a listed design token file outside the project folder, by full folder path (#8984).
+    private readonly Dictionary<string, FileSystemWatcher> _tokenWatchers = new Dictionary<string, FileSystemWatcher>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The folders the manager watches: the project folder (with its subfolders) and each outside token file's folder.</summary>
+    internal IReadOnlyCollection<string> WatchedDirectories
+    {
+        get
+        {
+            List<string> directories = new List<string>();
+            if (_watcher != null)
+            {
+                directories.Add(_watcher.Path);
+            }
+            directories.AddRange(_tokenWatchers.Keys);
+            return directories;
+        }
+    }
     // The watcher thread writes these and the game thread reads and clears them, always together
     // under _pendingReloadLock, so Update never sees a pending change with an older timestamp and
     // a change recorded while Update decides is not cleared unseen.
@@ -231,6 +248,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         _watcher.Changed += HandleFileChange;
         _watcher.Created += HandleFileChange;
         _watcher.Renamed += (sender, e) => HandleFileChange(sender, e);
+        SyncTokenWatchers(ObjectFinder.Self.GumProjectSave);
     }
 
     /// <inheritdoc/>
@@ -241,6 +259,68 @@ public class GumHotReloadManager : IGumHotReloadManager
             _watcher.EnableRaisingEvents = false;
             _watcher.Dispose();
             _watcher = null;
+        }
+        foreach (FileSystemWatcher tokenWatcher in _tokenWatchers.Values)
+        {
+            tokenWatcher.EnableRaisingEvents = false;
+            tokenWatcher.Dispose();
+        }
+        _tokenWatchers.Clear();
+    }
+
+    // Watches the folder of each design token file the project lists outside the project folder, which the project
+    // watcher does not see (#8984). Called on Start and after each reload, since the list can change.
+    private void SyncTokenWatchers(GumProjectSave? project)
+    {
+        string? sourceDirectory = _watcher?.Path;
+        if (sourceDirectory == null)
+        {
+            return;
+        }
+        string sourcePrefix = sourceDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        HashSet<string> wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (DesignTokenFileReference file in project?.DesignTokenFiles ?? new List<DesignTokenFileReference>())
+        {
+            if (string.IsNullOrEmpty(file.Path))
+            {
+                continue;
+            }
+            string? directory;
+            try
+            {
+                directory = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(sourceDirectory, file.Path)));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
+            if (directory != null && !(directory + Path.DirectorySeparatorChar).StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase)
+                && Directory.Exists(directory))
+            {
+                wanted.Add(directory);
+            }
+        }
+
+        foreach (string stale in _tokenWatchers.Keys.Where(directory => !wanted.Contains(directory)).ToList())
+        {
+            _tokenWatchers[stale].Dispose();
+            _tokenWatchers.Remove(stale);
+        }
+        foreach (string directory in wanted)
+        {
+            if (_tokenWatchers.ContainsKey(directory))
+            {
+                continue;
+            }
+            FileSystemWatcher tokenWatcher = new FileSystemWatcher(directory)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName,
+                EnableRaisingEvents = true,
+            };
+            tokenWatcher.Changed += HandleFileChange;
+            tokenWatcher.Created += HandleFileChange;
+            tokenWatcher.Renamed += (sender, e) => HandleFileChange(sender, e);
+            _tokenWatchers[directory] = tokenWatcher;
         }
     }
 
@@ -283,6 +363,12 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 shadersApplied = ReassignShaderFiles(rootList, otherFiles);
                 ReportChangedFontSources(otherFiles);
+                // A token file edit changes what token rows give: reload the project from the source folder, so the
+                // rows read the edited file, and apply every row again (#8984).
+                if (IsDesignTokenFile(otherFiles))
+                {
+                    reload = true;
+                }
             }
             if (reload)
             {
@@ -392,6 +478,33 @@ public class GumHotReloadManager : IGumHotReloadManager
                 _failedFileAttempts = 0;
             }
         }
+    }
+
+    // Whether a changed file is one of the token files the running project lists, resolved against the source folder.
+    private bool IsDesignTokenFile(List<string> changedFiles)
+    {
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        string? sourceDirectory = Path.GetDirectoryName(_projectSourcePath);
+        if (project == null || project.DesignTokenFiles.Count == 0 || string.IsNullOrEmpty(sourceDirectory))
+        {
+            return false;
+        }
+        foreach (DesignTokenFileReference file in project.DesignTokenFiles)
+        {
+            if (string.IsNullOrEmpty(file.Path))
+            {
+                continue;
+            }
+            string tokenPath = ToolsUtilities.FileManager.Standardize(Path.GetFullPath(Path.Combine(sourceDirectory, file.Path)), preserveCase: false, makeAbsolute: true);
+            foreach (string changed in changedFiles)
+            {
+                if (ToolsUtilities.FileManager.Standardize(Path.GetFullPath(changed), preserveCase: false, makeAbsolute: true) == tokenPath)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // A .ttf or .otf is turned into a bitmap font by the generator, and which generated fonts came from
@@ -1019,6 +1132,7 @@ public class GumHotReloadManager : IGumHotReloadManager
         if (applied)
         {
             ApplyChangedFiles(rootList, changedFiles, issues, shownBefore);
+            SyncTokenWatchers(ObjectFinder.Self.GumProjectSave);
         }
         AddQueuedFileIssues(issues);
 
