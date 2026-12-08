@@ -19,8 +19,12 @@ namespace Gum.Plugins.InternalPlugins.VariableGrid;
 /// <param name="Signature">What the list shows instead of <paramref name="Text"/>, such as <c>Clamp(value, min, max)</c>; null shows the text.</param>
 /// <param name="Insertion">What the editor types when it is not the text itself, such as <c>Clamp(</c>; null for the default.</param>
 /// <param name="IsTypeMismatch">True when the variable's declared type cannot be assigned to the left side; it is listed after the compatible ones.</param>
+/// <param name="Group">A design token's groups above it (<c>color/brand</c>), shown beside the text; null otherwise.</param>
+/// <param name="Value">A design token's value, shown beside the text; null otherwise.</param>
+/// <param name="SwatchColor">A color token's value as <c>#RRGGBB</c> or <c>#RRGGBBAA</c>, shown as a swatch; null otherwise.</param>
 public readonly record struct VariableReferenceSuggestion(
-    string Text, bool IsContinuation, string? Signature = null, string? Insertion = null, bool IsTypeMismatch = false)
+    string Text, bool IsContinuation, string? Signature = null, string? Insertion = null, bool IsTypeMismatch = false,
+    string? Group = null, string? Value = null, string? SwatchColor = null)
 {
     /// <summary>What the editor types for this suggestion.</summary>
     public string InsertText => Insertion ?? (IsContinuation ? Text + "." : Text);
@@ -58,6 +62,15 @@ public interface IVariableReferenceSuggestions
 public class VariableReferenceSuggestions : IVariableReferenceSuggestions
 {
     private const int MaxSuggestions = 100;
+
+    private readonly Func<IReadOnlyList<DesignTokenInfo>?> _getTokens;
+
+    /// <summary>Creates the suggestions.</summary>
+    /// <param name="getTokens">The project's design tokens (listed and discovered files), offered after <c>{</c>; null offers none.</param>
+    public VariableReferenceSuggestions(Func<IReadOnlyList<DesignTokenInfo>?>? getTokens = null)
+    {
+        _getTokens = getTokens ?? (() => null);
+    }
 
     /// <summary>The reserved identifier that reads the current language index.</summary>
     public const string LocalizationName = "global::Localization.CurrentLanguage";
@@ -110,6 +123,13 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
             return VariableReferenceSuggestionResult.None;
         }
 
+        string leftName = beforeCaret.Substring(0, equalsIndex).Trim();
+        int openBrace = beforeCaret.LastIndexOf('{');
+        if (openBrace > equalsIndex && beforeCaret.IndexOf('}', openBrace) < 0)
+        {
+            return GetTokenSuggestions(owner, owningInstanceName, leftName, beforeCaret, openBrace);
+        }
+
         int wordStart = caretColumn;
         while (wordStart > equalsIndex + 1 && IsWordChar(beforeCaret, wordStart - 1))
         {
@@ -117,7 +137,7 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         }
         string word = beforeCaret.Substring(wordStart);
 
-        string leftType = GetLeftSideType(owner, owningInstanceName, beforeCaret.Substring(0, equalsIndex).Trim());
+        string leftType = GetLeftSideType(owner, owningInstanceName, leftName);
         List<VariableReferenceSuggestion> candidates = new List<VariableReferenceSuggestion>();
         AddCandidates(owner, owningInstanceName, word, leftType, candidates);
 
@@ -147,6 +167,67 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         }
 
         return new VariableReferenceSuggestionResult(wordStart, word.Length, accepted);
+    }
+
+    /// <summary>
+    /// After <c>{</c>, the token aliases as <c>{Alias:</c> continuations; after <c>{Alias:</c>, that alias's token paths,
+    /// the ones whose type fits the left side first, inserted with the closing brace. Both replace from the brace.
+    /// </summary>
+    private VariableReferenceSuggestionResult GetTokenSuggestions(ElementSave owner, string? owningInstanceName, string leftName,
+        string beforeCaret, int openBrace)
+    {
+        IReadOnlyList<DesignTokenInfo> tokens = _getTokens() ?? Array.Empty<DesignTokenInfo>();
+        string typed = beforeCaret.Substring(openBrace + 1);
+        int colon = typed.IndexOf(':');
+        List<VariableReferenceSuggestion> items;
+        if (colon < 0)
+        {
+            items = tokens.Select(token => token.Alias)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(alias => alias, StringComparer.OrdinalIgnoreCase)
+                .Where(alias => alias.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                .Select(alias => new VariableReferenceSuggestion(alias, true, Insertion: "{" + alias + ":"))
+                .ToList();
+        }
+        else
+        {
+            string alias = typed.Substring(0, colon);
+            string path = typed.Substring(colon + 1);
+            IReadOnlyCollection<string>? fitting = GetLeftSideTokenTypes(owner, owningInstanceName, leftName);
+            items = tokens
+                .Where(token => token.Alias.Equals(alias, StringComparison.OrdinalIgnoreCase) &&
+                    token.Path.StartsWith(path, StringComparison.OrdinalIgnoreCase))
+                .Select(token =>
+                {
+                    int lastDot = token.Path.LastIndexOf('.');
+                    return new VariableReferenceSuggestion(token.Path, false, Insertion: token.Reference,
+                        IsTypeMismatch: fitting != null && (token.Type == null || !fitting.Contains(token.Type)),
+                        Group: lastDot < 0 ? null : token.Path.Substring(0, lastDot).Replace('.', '/'),
+                        Value: token.Value,
+                        SwatchColor: token.Type == "color" ? token.Value : null);
+                })
+                .OrderBy(item => item.IsTypeMismatch ? 1 : 0)
+                .Take(MaxSuggestions)
+                .ToList();
+        }
+        return new VariableReferenceSuggestionResult(openBrace, beforeCaret.Length - openBrace, items);
+    }
+
+    // The DTCG types the left side takes, as the picker's chip decides them; null when the left side is unknown.
+    private static IReadOnlyCollection<string>? GetLeftSideTokenTypes(ElementSave owner, string? owningInstanceName, string leftName)
+    {
+        string leftType = GetLeftSideType(owner, owningInstanceName, leftName);
+        if (leftType.Length > 0)
+        {
+            return DesignTokenRow.TypesFor(leftType, leftName);
+        }
+        // A composite color (Color, FillColor) has no variable of its own, only its channels.
+        if (leftName.EndsWith("Color", StringComparison.Ordinal) &&
+            GetLeftSideType(owner, owningInstanceName, leftName.Substring(0, leftName.Length - "Color".Length) + "Red").Length > 0)
+        {
+            return new[] { "color" };
+        }
+        return null;
     }
 
     // A colon belongs to the word only as half of "::" (global::Localization...), not as a ternary's colon.

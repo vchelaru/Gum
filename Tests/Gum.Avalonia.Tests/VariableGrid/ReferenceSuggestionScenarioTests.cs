@@ -199,6 +199,33 @@ public class ReferenceSuggestionScenarioTests
             .Any(list => list.Name == "Follower.VariableReferences").ShouldBeTrue();
     }
 
+    [AvaloniaFact]
+    public void TypingABrace_OffersTokenFiles_ThenTheirTokens_AndAcceptingClosesTheToken()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            {
+              "color": { "primary": { "$type": "color", "$value": "#3366ff" } },
+              "spacing": { "md": { "$type": "dimension", "$value": "16px" } }
+            }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+        TextBox box = grid.Editor<StringListTextBoxDisplay>("VariableReferences").EditorTextBox;
+
+        grid.TypeLines("VariableReferences", "FontSize = {");
+        ReferenceSuggestionPopup popup = PopupFor(grid);
+        popup.Items.Select(item => item.Text).ShouldBe(new[] { "Brand" });
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+        box.Text.ShouldBe("FontSize = {Brand:");
+        popup.Items.Select(item => item.Text).ShouldBe(new[] { "spacing.md", "color.primary" });
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+
+        box.Text.ShouldBe("FontSize = {Brand:spacing.md}");
+        popup.IsOpen.ShouldBeFalse();
+    }
 }
 
 /// <summary>Empties the reference editor before the harness goes, so unapplied text never reaches focus-loss apply.</summary>

@@ -35,7 +35,7 @@ public class AvaloniaVariableGridHead : IVariableGridHead
         _keyFormatter = keyFormatter;
         _referenceHandlers = new ConditionalWeakTable<StringListTextBoxDisplay, EventHandler<KeyEventArgs>>();
         _suggestionPopups = new ConditionalWeakTable<StringListTextBoxDisplay, ReferenceSuggestionPopup>();
-        _referenceSuggestions = new VariableReferenceSuggestions();
+        _referenceSuggestions = new VariableReferenceSuggestions(() => _tokenPicker?.GetAllTokens());
         Displayers = DataUiGrid.CreateStandardRegistry();
         RegisterDisplayers(Displayers);
         // The same icon the category remove button uses.

@@ -92,7 +92,7 @@ internal static class DesignTokenChip
         }
         MenuItem menuItem = new MenuItem
         {
-            Header = CreateHeader(item),
+            Header = CreateTokenHeader(item.Header, item.Group, item.Value, item.SwatchColor),
             // A check icon, as the tool's other context menus draw one: a CheckBox toggle draws differently in a submenu.
             Icon = item.IsChecked ? GumFluentIcons.Create(FluentIcons.Common.Icon.Checkmark, 14) : null,
             // A heading ("Used in this element") is a label, not a choice.
@@ -118,11 +118,14 @@ internal static class DesignTokenChip
         return menuItem;
     }
 
-    // A color token's swatch, the token's name with its group dimmed underneath, then its value dimmed. Tag is the name.
-    private static Control CreateHeader(DesignTokenMenuItem item)
+    /// <summary>
+    /// A color token's swatch, the token's name with its group dimmed underneath, then its value dimmed. Tag is the name.
+    /// The picker menu and the References box suggestions show tokens with it.
+    /// </summary>
+    internal static Control CreateTokenHeader(string text, string? group, string? value, string? swatchColor)
     {
-        StackPanel header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Tag = item.Header };
-        if (item.SwatchColor != null && Color.TryParse(ToArgb(item.SwatchColor), out Color color))
+        StackPanel header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Tag = text };
+        if (swatchColor != null && Color.TryParse(ToArgb(swatchColor), out Color color))
         {
             // The foreground-colored border keeps a white swatch visible on a light menu and a black one on a dark menu.
             header.Children.Add(new Border
@@ -136,15 +139,15 @@ internal static class DesignTokenChip
             }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Foreground"));
         }
         StackPanel name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        name.Children.Add(new TextBlock { Text = item.Header });
-        if (item.Group != null)
+        name.Children.Add(new TextBlock { Text = text });
+        if (group != null)
         {
-            name.Children.Add(new TextBlock { Text = item.Group, Opacity = 0.6, FontSize = 10 });
+            name.Children.Add(new TextBlock { Text = group, Opacity = 0.6, FontSize = 10 });
         }
         header.Children.Add(name);
-        if (item.Value != null)
+        if (value != null)
         {
-            header.Children.Add(new TextBlock { Text = item.Value, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center });
+            header.Children.Add(new TextBlock { Text = value, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center });
         }
         return header;
     }

@@ -25,6 +25,9 @@ public interface IDesignTokenPicker
     /// <summary>The row <paramref name="member"/> shows, or null when it takes no token (no chip).</summary>
     DesignTokenRow? GetRow(InstanceMember member);
 
+    /// <summary>Every token in the project's token files, listed or found in its folder.</summary>
+    IReadOnlyList<DesignTokenInfo> GetAllTokens();
+
     /// <summary>Whether a token in the project's token files (listed or found in its folder) fits <paramref name="row"/>.</summary>
     bool HasTokensFor(DesignTokenRow row);
 
@@ -58,6 +61,18 @@ public record DesignTokenRow(string LeftSide, IReadOnlyCollection<string> Types,
 
     /// <summary>The left side <paramref name="token"/> is written under: <c>Typography</c> for a typography token.</summary>
     public string LeftSideFor(DesignTokenInfo token) => token.Type == "typography" ? Typography : LeftSide;
+
+    /// <summary>
+    /// The DTCG types a variable declared as <paramref name="variableType"/> (<c>float</c>, <c>string</c>, <c>bool</c>)
+    /// takes; empty when none. The chip and the References box suggestions both decide fit by this.
+    /// </summary>
+    public static IReadOnlyCollection<string> TypesFor(string variableType, string variableName) => variableType switch
+    {
+        "float" or "double" or "int" or "decimal" => new[] { "number", "dimension" },
+        "string" => variableName == "Font" ? new[] { "string", "fontFamily", "typography" } : new[] { "string", "fontFamily" },
+        "bool" => variableName == "IsBold" ? new[] { "boolean", "fontWeight" } : new[] { "boolean" },
+        _ => Array.Empty<string>(),
+    };
 
     internal string ListName => Instance == null ? "VariableReferences" : Instance.Name + ".VariableReferences";
 }
@@ -144,31 +159,21 @@ public class DesignTokenPicker : IDesignTokenPicker
         Type? type = variable.PropertyType;
         type = type == null ? null : Nullable.GetUnderlyingType(type) ?? type;
         string name = variable.RootVariableName;
-        List<string> types = new List<string>();
-        if (type == typeof(float) || type == typeof(double) || type == typeof(int) || type == typeof(decimal))
-        {
-            types.Add("number");
-            types.Add("dimension");
-        }
-        else if (type == typeof(string))
-        {
-            types.Add("string");
-            types.Add("fontFamily");
-            if (name == "Font")
-            {
-                types.Add("typography");
-            }
-        }
-        else if (type == typeof(bool))
-        {
-            types.Add("boolean");
-            if (name == "IsBold")
-            {
-                types.Add("fontWeight");
-            }
-        }
+        IReadOnlyCollection<string> types = type != null && TypeNames.TryGetValue(type, out string? typeName)
+            ? DesignTokenRow.TypesFor(typeName, name)
+            : Array.Empty<string>();
         return types.Count == 0 ? null : CreateRow(name, types, variable);
     }
+
+    private static readonly Dictionary<Type, string> TypeNames = new Dictionary<Type, string>
+    {
+        [typeof(float)] = "float",
+        [typeof(double)] = "double",
+        [typeof(int)] = "int",
+        [typeof(decimal)] = "decimal",
+        [typeof(string)] = "string",
+        [typeof(bool)] = "bool",
+    };
 
     private static DesignTokenRow? CreateRow(string leftSide, IReadOnlyCollection<string> types, StateReferencingInstanceMember variable)
     {
@@ -176,6 +181,9 @@ public class DesignTokenPicker : IDesignTokenPicker
         StateSave? state = variable.StateSave ?? element?.DefaultState;
         return element == null || state == null ? null : new DesignTokenRow(leftSide, types, element, variable.InstanceSave, state);
     }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DesignTokenInfo> GetAllTokens() => GetTokens(refresh: false);
 
     /// <inheritdoc/>
     public bool HasTokensFor(DesignTokenRow row) => GetTokens(refresh: false).Any(token => Fits(row, token));
