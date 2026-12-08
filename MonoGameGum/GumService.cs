@@ -57,10 +57,9 @@ public partial class GumService : IGumService
     IRenderer IGumService.Renderer => this.SystemManagers.Renderer;
 
     #region Default
-    // The lazily-initialized singleton backing field. The Default property returns the
-    // platform-specific back-compat subclass shim (MonoGameGum.GumService / RaylibGum.GumService)
-    // and lives in the per-platform partials, as do the GameTime property and the explicit
-    // IGumService.Initialize / IGumService.GameTime members (issue #3608).
+    // The lazily-initialized singleton backing field. The Default property lives in the per-platform
+    // partials, as do the GameTime property and the explicit IGumService.Initialize /
+    // IGumService.GameTime members (issue #3608).
     static GumService? _default;
 
     static GumService()

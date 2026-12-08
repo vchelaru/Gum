@@ -1,4 +1,3 @@
-#pragma warning disable CS0618 // the typed Default is the legacy-named back-compat subclass
 using RenderingLibrary;
 using Shouldly;
 using Xunit;
@@ -17,43 +16,41 @@ public class GumServiceTypedDefaultTests : BaseTestClass
     }
 
     [Fact]
-    public void Default_ShouldReturnTheService_AssignedToTheInterfaceDefault()
+    public void Default_ShouldBeDeclaredAsGumGumService()
     {
-        MonoGameGum.GumService other = new MonoGameGum.GumService();
-
-        IGumService.Default = other;
-
-        Gum.GumService.Default.ShouldBeSameAs(other);
+        typeof(Gum.GumService).GetProperty("Default")!.PropertyType.ShouldBe(typeof(Gum.GumService));
     }
 
     [Fact]
-    public void Default_SetterShouldAssignTheInterfaceDefault()
+    public void Default_ShouldReturnThePlainService_AssignedThroughTheSetter()
     {
-        MonoGameGum.GumService other = new MonoGameGum.GumService();
+        Gum.GumService plain = new Gum.GumService();
 
-        Gum.GumService.Default = other;
+        Gum.GumService.Default = plain;
 
-        IGumService.Default.ShouldBeSameAs(other);
-        Gum.GumService.Default.ShouldBeSameAs(other);
+        Gum.GumService.Default.ShouldBeSameAs(plain);
+        IGumService.Default.ShouldBeSameAs(plain);
     }
 
     [Fact]
-    public void Default_ShouldKeepTheTypedInstance_WhenAPlainServiceBecomesTheInterfaceDefault()
+    public void Default_ShouldReturnThePlainService_AssignedToTheInterfaceDefault()
     {
-        MonoGameGum.GumService typed = new MonoGameGum.GumService();
-        Gum.GumService.Default = typed;
         Gum.GumService plain = new Gum.GumService();
 
         IGumService.Default = plain;
 
-        Gum.GumService.Default.ShouldBeSameAs(typed, "a plain GumService is current, but is not the back-compat type Default returns");
+        Gum.GumService.Default.ShouldBeSameAs(plain);
     }
 
     [Fact]
-    public void Default_ShouldNotThrow_WhenInterfaceDefaultIsAPlainService()
+    public void Default_ShouldReturnTheService_AssignedToTheInterfaceDefault()
     {
-        IGumService.Default = new Gum.GumService();
+#pragma warning disable CS0618 // a legacy-named instance is still a GumService
+        Gum.GumService legacy = new MonoGameGum.GumService();
+#pragma warning restore CS0618
 
-        Should.NotThrow(() => Gum.GumService.Default);
+        IGumService.Default = legacy;
+
+        Gum.GumService.Default.ShouldBeSameAs(legacy);
     }
 }

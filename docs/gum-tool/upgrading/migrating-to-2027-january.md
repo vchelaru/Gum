@@ -8,6 +8,34 @@ This page lists the changes that may need code updates when moving from `2026 De
 Available in January 2027, or now if building Gum from source.
 {% endhint %}
 
+## GumService
+
+### GumService.Default Returns Gum.GumService
+
+`GumService.Default` is now typed as `Gum.GumService` instead of the obsolete `MonoGameGum.GumService` or `RaylibGum.GumService`, so a variable of the old type no longer compiles when assigned from it.
+
+In files that declare a `GumService` variable, replace `using MonoGameGum;` or `using RaylibGum;` with `using Gum;`.
+
+❌ Old:
+
+```csharp
+using MonoGameGum;
+
+// Class scope
+GumService GumUI => GumService.Default;
+```
+
+✅ New:
+
+```csharp
+using Gum;
+
+// Class scope
+GumService GumUI => GumService.Default;
+```
+
+This lets `GumService.Default` hold any `GumService`, including one created with `new GumService()`.
+
 ## Forms
 
 ### Cursor Event Arguments Are Reused
