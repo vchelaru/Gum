@@ -36,3 +36,11 @@ The editor canvas does not show how a Forms control looks at runtime (templates,
 - A thumb with no visible track makes a one-pixel change invisible by eye; size the list so the thumb nearly fills it, or diff the two PNGs.
 - Exit 1 with "was not ready within --exit-after ... No screenshot was taken" means the project did not load or no frame drew; read the stderr text. Open the PNG and confirm the controls are drawn before reporting.
 - A component alone (`--element Meadow/Controls/TextBox`) draws at the top-left of the 1024x768 canvas; `--focus` names an instance inside a screen, so use a screen for the focused/typed/selected look.
+
+## Before/after images for review
+
+- **Content a person can judge cold.** Use shapes whose distortion is obvious, such as a circle, a labeled shape or text at each edge. A flat color block hides stretching and cropping.
+- **Show the reference.** When the result depends on something else (a source container, an original image), add a labeled SOURCE tile so every tile can be checked against it.
+- **One tile per state, same framing.** BEFORE (main) and AFTER (branch) use the same scene, zoom and crop, so only the change differs.
+- **Labels inside the image.** Each tile gets a banner (BEFORE red, AFTER green) and one plain line under it saying what to look for and whether it is right.
+- **No difference column in what reaches the maintainer.** An amplified difference is for the agent's own check; it means nothing to a reader.
