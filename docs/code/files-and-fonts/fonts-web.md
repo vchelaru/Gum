@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Web targets (KNI WebAssembly, BlazorGL, etc.) face a font tradeoff that desktop and console don't: **bandwidth versus CPU**. Every byte the player downloads delays the first paint, and "the player" here often means someone on a phone over cellular. This page covers how to think about that tradeoff and what Gum offers today.
+Web targets (KNI BlazorGL, MonoGame web, etc.) face a font tradeoff that desktop and console don't: **bandwidth versus CPU**. Every byte the player downloads delays the first paint, and "the player" here often means someone on a phone over cellular. This page covers how to think about that tradeoff and what Gum offers today.
 
 ## The Core Tradeoff
 

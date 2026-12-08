@@ -22,5 +22,5 @@ If the project still does not load after you continue, the problem is a differen
 
 ## Clearing Browser Cache (Web)
 
-On web targets (KNI BlazorGL and other WebAssembly hosts), the browser may serve a cached copy of your `.gumj` project and its files. If your content looks out of date even though the source has changed, the browser cache is a likely culprit. Performing a hard refresh or clearing the browser cache makes sure you are loading the current `.gumj` file rather than a stale cached version.
+On web targets (KNI BlazorGL, MonoGame web, and other WebAssembly hosts), the browser may serve a cached copy of your `.gumj` project and its files. If your content looks out of date even though the source has changed, the browser cache is a likely culprit. Performing a hard refresh or clearing the browser cache makes sure you are loading the current `.gumj` file rather than a stale cached version.
 
