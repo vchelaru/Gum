@@ -1,25 +1,26 @@
 //Code for Controls/SettingsView (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
-using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumFormsSample.Components;
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GumFormsSample.Components;
+[global::Gum.DataTypes.GumElement("Controls/SettingsView")]
 partial class SettingsViewRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/SettingsView", typeof(SettingsViewRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/SettingsView", typeof(SettingsViewRuntime));
     }
     public CheckBoxRuntime FullscreenCheckboxInstance { get; protected set; }
     public LabelRuntime MusicVolumeLabel { get; protected set; }
@@ -31,8 +32,8 @@ partial class SettingsViewRuntime : ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/SettingsView");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/SettingsView");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 

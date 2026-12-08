@@ -1,25 +1,26 @@
 //Code for Controls/PlayerJoinViewItem (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
-using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumFormsSample.Components;
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GumFormsSample.Components;
+[global::Gum.DataTypes.GumElement("Controls/PlayerJoinViewItem")]
 partial class PlayerJoinViewItemRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/PlayerJoinViewItem", typeof(PlayerJoinViewItemRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/PlayerJoinViewItem", typeof(PlayerJoinViewItemRuntime));
     }
     public enum PlayerJoinCategory
     {
@@ -57,17 +58,29 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
             _playerJoinCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case PlayerJoinCategory.NotConnected: stateName = @"NotConnected"; break;
+                    case PlayerJoinCategory.Connected: stateName = @"Connected"; break;
+                    case PlayerJoinCategory.ConnectedAndJoined: stateName = @"ConnectedAndJoined"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("PlayerJoinCategory"))
                 {
-                    var category = Categories["PlayerJoinCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("PlayerJoinCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerJoinCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -82,17 +95,30 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
             _playerIndexCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case PlayerIndexCategory.Player1: stateName = @"Player1"; break;
+                    case PlayerIndexCategory.Player2: stateName = @"Player2"; break;
+                    case PlayerIndexCategory.Player3: stateName = @"Player3"; break;
+                    case PlayerIndexCategory.Player4: stateName = @"Player4"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("PlayerIndexCategory"))
                 {
-                    var category = Categories["PlayerIndexCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("PlayerIndexCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "PlayerIndexCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -107,17 +133,36 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
             _gamepadLayoutCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case GamepadLayoutCategory.Unknown: stateName = @"Unknown"; break;
+                    case GamepadLayoutCategory.Keyboard: stateName = @"Keyboard"; break;
+                    case GamepadLayoutCategory.NES: stateName = @"NES"; break;
+                    case GamepadLayoutCategory.SuperNintendo: stateName = @"SuperNintendo"; break;
+                    case GamepadLayoutCategory.Nintendo64: stateName = @"Nintendo64"; break;
+                    case GamepadLayoutCategory.GameCube: stateName = @"GameCube"; break;
+                    case GamepadLayoutCategory.SwitchPro: stateName = @"SwitchPro"; break;
+                    case GamepadLayoutCategory.Genesis: stateName = @"Genesis"; break;
+                    case GamepadLayoutCategory.Xbox360: stateName = @"Xbox360"; break;
+                    case GamepadLayoutCategory.PlayStationDualShock: stateName = @"PlayStationDualShock"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("GamepadLayoutCategory"))
                 {
-                    var category = Categories["GamepadLayoutCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("GamepadLayoutCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "GamepadLayoutCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -130,8 +175,8 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/PlayerJoinViewItem");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/PlayerJoinViewItem");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
