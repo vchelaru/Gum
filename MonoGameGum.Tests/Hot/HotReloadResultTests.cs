@@ -265,6 +265,32 @@ public class HotReloadResultTests : BaseTestClass
         _world.Reloads.ShouldBe(1);
     }
 
+    // #8979: Update runs on the game's thread, so a step that throws outside the reload's own catch is a result too.
+    [Fact]
+    public void FailureWhileEvictingAChangedFont_RaisesReloadFailedInsteadOfThrowing()
+    {
+        _originalRelativeDirectory = global::ToolsUtilities.FileManager.RelativeDirectory;
+        string bin = Path.Combine(_world.Dir, "bin") + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(bin);
+        global::ToolsUtilities.FileManager.RelativeDirectory = bin;
+        Boot(Reader);
+        GumHotReloadManager manager = new GumHotReloadManager(
+            _ => { }, (_, _) => 0, path => throw new InvalidOperationException("evict boom"), () => _world.Now);
+        manager.ReloadFinished += _results.Add;
+        manager.Start(_world.Gumx);
+        manager.Stop();
+        _world.Manager = manager;
+        string fontCache = Path.Combine(_world.Dir, "FontCache");
+        Directory.CreateDirectory(fontCache);
+        string fnt = Path.Combine(fontCache, "Font18Arial.fnt");
+        File.WriteAllText(fnt, "info");
+
+        Should.NotThrow(() => _world.NotifyAndSettle(fnt));
+
+        HotReloadIssue issue = Single(_results.Last(), HotReloadIssueKind.ReloadFailed);
+        issue.Message.ShouldContain("evict boom");
+    }
+
     [Fact]
     public void BoxRetyped_ReportsInstanceRebuilt_ThatMatchesARestart()
     {
