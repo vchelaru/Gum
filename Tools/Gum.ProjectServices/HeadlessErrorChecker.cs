@@ -618,13 +618,33 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     {
                         continue;
                     }
-                    string? problem = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner)
+                    List<string> expandedLines = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).ToList();
+                    if (!TryResolveTokenLines(expandedLines, channelOwner, state, out DesignTokenFailure? tokenFailure))
+                    {
+                        if (tokenFailure != null)
+                        {
+                            errors.Add(new ErrorResult
+                            {
+                                ElementName = element.Name,
+                                Code = "GUM0051",
+                                Severity = ErrorSeverity.Warning,
+                                Message = $"{state.Name}: the {variableList.Name} line \"{line}\" reads {tokenFailure.Reference}, which gives no value: {tokenFailure.Message}",
+                                Details = new DesignTokenDetails
+                                {
+                                    StateName = state.Name, VariableListName = variableList.Name, Line = line,
+                                    Reference = tokenFailure.Reference, Kind = tokenFailure.Kind
+                                }
+                            });
+                        }
+                        continue;
+                    }
+                    string? problem = expandedLines
                         .Select(expanded => FindUnresolvableReference(element, variableList.SourceObject, expanded))
                         .FirstOrDefault(found => found != null);
                     if (problem == null)
                     {
                         // Every name exists, so Gum.Expressions gives no value only when it cannot evaluate the line.
-                        string? evaluationProblem = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner)
+                        string? evaluationProblem = expandedLines
                             .Select(expanded => FindEvaluationProblem(element, state, variableList.SourceObject, expanded))
                             .FirstOrDefault(found => found != null);
                         if (evaluationProblem != null)
@@ -652,6 +672,101 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
             }
         }
         return errors;
+    }
+
+    private static readonly HashSet<string> NumberTypes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "int", "float", "double", "decimal", "long", "short", "byte", "int?", "float?", "double?",
+        "System.Int32", "System.Single", "System.Double", "System.Decimal",
+    };
+
+    // Replaces the design tokens in each line with their values, so the GUM0009 and GUM0047 checks see what the tool
+    // evaluates. False when a token gives no value or one the variable cannot take (failure says why, GUM0051), or
+    // nothing resolves tokens (a project below GumxVersions.DesignTokens, failure null), as the apply then skips the row.
+    private static bool TryResolveTokenLines(List<string> lines, ElementSave? channelOwner, StateSave state, out DesignTokenFailure? failure)
+    {
+        failure = null;
+        DesignTokenResolveHandler? resolve = ElementSaveExtensions.CustomResolveDesignTokens;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            int equalsIndex = lines[i].IndexOf('=');
+            string rightSide = equalsIndex < 0 ? string.Empty : lines[i].Substring(equalsIndex + 1);
+            if (!DesignTokenReferences.IsTokenReference(rightSide))
+            {
+                continue;
+            }
+            if (resolve == null || !resolve(rightSide, out string resolved, out failure))
+            {
+                return false;
+            }
+            string left = lines[i].Substring(0, equalsIndex).Trim();
+            if (left == "Typography")
+            {
+                // ExpandCompositeReferenceLine leaves the row whole only when the target has none of the text variables.
+                failure = new DesignTokenFailure
+                {
+                    Reference = rightSide.Trim(), Kind = "WrongType",
+                    Message = "Typography sets Font, FontSize, IsBold, LetterSpacing and LineHeightMultiplier, and this object has none of them."
+                };
+                return false;
+            }
+            failure = FindWrongTypeToken(left, rightSide, resolved, channelOwner, state, resolve);
+            if (failure != null)
+            {
+                return false;
+            }
+            lines[i] = lines[i].Substring(0, equalsIndex + 1) + resolved;
+        }
+        return true;
+    }
+
+    // A token whose value is not of the kind a number or bool variable takes: always for a row that is only the token,
+    // and for a token operand when the expression it is in then gives no value (a bool token in "{T} ? 1 : 2" is fine).
+    private static DesignTokenFailure? FindWrongTypeToken(string left, string rightSide, string resolved, ElementSave? channelOwner,
+        StateSave state, DesignTokenResolveHandler resolve)
+    {
+        string? variableType = channelOwner == null ? null : ObjectFinder.Self.GetRootVariable(left, channelOwner)?.Type;
+        string? targetKind = variableType == null ? null
+            : NumberTypes.Contains(variableType) ? "number"
+            : variableType is "bool" or "System.Boolean" ? "bool"
+            : null;
+        if (targetKind == null)
+        {
+            return null;
+        }
+
+        string? mismatched = null;
+        string? mismatchedKind = null;
+        DesignTokenReferences.ReplaceTokens(rightSide, (token, member) =>
+        {
+            string written = member == null ? token : token + "." + member;
+            if (mismatched == null && resolve(written, out string literal, out _))
+            {
+                string kind = literal.StartsWith("\"", StringComparison.Ordinal) ? "string"
+                    : literal is "true" or "false" ? "bool"
+                    : "number";
+                if (kind != targetKind)
+                {
+                    mismatched = written;
+                    mismatchedKind = kind;
+                }
+            }
+            return "0";
+        });
+        if (mismatched == null)
+        {
+            return null;
+        }
+        bool isWholeRow = DesignTokenReferences.ReplaceTokens(rightSide, (_, _) => string.Empty)!.Trim().Length == 0;
+        if (!isWholeRow && ElementSaveExtensions.CustomEvaluateExpression?.Invoke(state, resolved, variableType, null) != null)
+        {
+            return null;
+        }
+        return new DesignTokenFailure
+        {
+            Reference = mismatched, Kind = "WrongType",
+            Message = $"{mismatched} gives a {mismatchedKind}, and {left} takes a {targetKind}."
+        };
     }
 
     // GUM0047: why Gum.Expressions cannot evaluate the right side of a line whose names all exist, read against the

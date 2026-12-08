@@ -54,6 +54,12 @@ internal sealed class GumProjectSaveJson
     public List<string> LocalizationFiles { get => _localizationFiles; set => _localizationFiles = value ?? throw JsonNullCollection.For(nameof(LocalizationFiles)); }
     public bool ShowLocalizationInGum { get; set; }
     public int CurrentLanguageIndex { get; set; }
+    /// <summary>Null (and so omitted) unless the project lists design token files.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public List<DesignTokenFileReference>? DesignTokenFiles { get; set; }
+    /// <summary>Null (and so omitted) at the default of 16.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float? DesignTokenRemBase { get; set; }
     private List<ElementReferenceJson> _screenReferences = new List<ElementReferenceJson>();
     public List<ElementReferenceJson> ScreenReferences { get => _screenReferences; set => _screenReferences = value ?? throw JsonNullCollection.For(nameof(ScreenReferences)); }
     private List<ElementReferenceJson> _componentReferences = new List<ElementReferenceJson>();
@@ -110,6 +116,8 @@ internal static class GumProjectSaveJsonMapper
             LocalizationFiles = new List<string>(source.LocalizationFiles),
             ShowLocalizationInGum = source.ShowLocalizationInGum,
             CurrentLanguageIndex = source.CurrentLanguageIndex,
+            DesignTokenFiles = source.ShouldSerializeDesignTokenFiles() ? new List<DesignTokenFileReference>(source.DesignTokenFiles) : null,
+            DesignTokenRemBase = source.ShouldSerializeDesignTokenRemBase() ? source.DesignTokenRemBase : null,
             ScreenReferences = source.ScreenReferences.Select(ElementReferenceJsonMapper.ToJson).ToList(),
             ComponentReferences = source.ComponentReferences.Select(ElementReferenceJsonMapper.ToJson).ToList(),
             StandardElementReferences = source.StandardElementReferences.Select(ElementReferenceJsonMapper.ToJson).ToList(),
@@ -154,6 +162,8 @@ internal static class GumProjectSaveJsonMapper
             EngineProfile = dto.EngineProfile ?? string.Empty,
             ShowLocalizationInGum = dto.ShowLocalizationInGum,
             CurrentLanguageIndex = dto.CurrentLanguageIndex,
+            DesignTokenFiles = dto.DesignTokenFiles != null ? new List<DesignTokenFileReference>(dto.DesignTokenFiles) : new List<DesignTokenFileReference>(),
+            DesignTokenRemBase = dto.DesignTokenRemBase ?? GumProjectSave.DefaultDesignTokenRemBase,
             SinglePixelTextureFile = dto.SinglePixelTextureFile,
             SinglePixelTextureTop = dto.SinglePixelTextureTop,
             SinglePixelTextureLeft = dto.SinglePixelTextureLeft,

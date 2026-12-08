@@ -101,7 +101,7 @@ Rows that read each other (or their own result) never freeze or overflow on any 
 
 ## Design token rows (#8975)
 
-A row whose right side holds a token (`Color = {Brand:color.primary}`, also mixed: `Width = {Brand:spacing.md} * 2`) is resolved and baked by the tool. The runtime skips it silently and keeps the baked value, with or without Gum.Expressions. `DesignTokenReferences.IsTokenReference` (GumCommon/Runtime, public, no Roslyn) is the one check: `VariableReferenceGraph.Create` makes no row for it, `TryReadReference` returns false, `ReferenceDependencies` and `FindEvaluationProblem` ignore it. A new reader of row text must skip it the same way. Tests: `TokenReferenceRowTests`, `DesignTokenReferencesTests`.
+A row whose right side holds a token (`Color = {Brand:color.primary}`, also mixed: `Width = {Brand:spacing.md} * 2`) is resolved and baked by the tool. The runtime skips it silently and keeps the baked value, with or without Gum.Expressions. `DesignTokenReferences.IsTokenReference` (GumCommon/Runtime, public, no Roslyn) is the one check: `VariableReferenceGraph.Create` makes no row for it, `TryReadReference` returns false, `ReferenceDependencies` and `FindEvaluationProblem` ignore it. A new reader of row text must skip it the same way. The skip applies only while `ElementSaveExtensions.CustomResolveDesignTokens` is null: the tool and gumcli set it (`DesignTokenResolution.Install`, Gum.ProjectServices, AmberIndex-backed), and then `TryResolveDesignTokens` replaces each token with a literal before `ResolveOwnerPrefix`, and the graph keeps token rows (scanning each token as `0`). Tests: `TokenReferenceRowTests`, `DesignTokenReferencesTests`; tool side in **gum-tool-variable-references**.
 
 ## One analysis of which rows read what
 

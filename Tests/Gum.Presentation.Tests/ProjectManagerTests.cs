@@ -720,6 +720,45 @@ public class ProjectManagerTests : BaseTestClass
     }
 
     [Fact]
+    public async Task LoadProjectAsync_ByFilePath_BakesTheCurrentValueOfADesignToken_AndNamesItInTheOutput()
+    {
+        // #8975: a token file can change while the project is closed.
+        string gumxPath = SaveMinimalProjectToTempFile(out string tempDirectory);
+        File.WriteAllText(Path.Combine(tempDirectory, "Brand.tokens.json"),
+            """{ "spacing": { "$type": "dimension", "$value": { "value": 24, "unit": "px" } } }""");
+        GumProjectSave project = GumProjectSave.Load(gumxPath, out _)!;
+        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave box = new ComponentSave { Name = "Box", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = box };
+        state.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 5f, SetsValue = true });
+        VariableListSave<string> references = new VariableListSave<string> { Name = "VariableReferences", Type = "string" };
+        references.Value.Add("Width = {Brand:spacing}");
+        state.VariableLists.Add(references);
+        box.States.Add(state);
+        project.Components.Add(box);
+        project.ComponentReferences.Add(new ElementReference { Name = "Box", ElementType = ElementType.Component });
+        project.Save(gumxPath, saveElements: true);
+        _projectManager.RunOffCallingThread = work => Task.FromResult(work());
+        Gum.Expressions.GumExpressionService.Initialize();
+        Gum.ProjectServices.DesignTokenResolution.Install();
+
+        try
+        {
+            await _projectManager.LoadProjectAsync(gumxPath);
+        }
+        finally
+        {
+            GumRuntime.ElementSaveExtensions.CustomResolveDesignTokens = null;
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+
+        _projectManager.GumProjectSave.ShouldNotBeNull().Components.Single().DefaultState.GetValue("Width").ShouldBe(24f);
+        _guiCommands.Verify(
+            g => g.PrintOutput(It.Is<string>(m => m.Contains("ReapplyDesignTokens"))),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task LoadProjectAsync_ByFilePath_AfterALoadWhoseDeserializeFinishedBeforeItWasAwaited_LoadsAgain()
     {
         // A busy machine can finish the background deserialize before the load awaits it; the load

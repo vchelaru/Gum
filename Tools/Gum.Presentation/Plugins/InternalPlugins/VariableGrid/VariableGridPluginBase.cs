@@ -30,6 +30,7 @@ public abstract class VariableGridPluginBase : PluginBase, IPriorityPlugin
         _variableReferenceLogic = variableReferenceLogic;
         _selectionCoordinator = new VariableGridSelectionCoordinator();
         GumExpressionService.Initialize();
+        Gum.ProjectServices.DesignTokenResolution.Install();
     }
 
     /// <inheritdoc/>

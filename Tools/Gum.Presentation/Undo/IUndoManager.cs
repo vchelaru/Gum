@@ -66,6 +66,13 @@ public interface IUndoManager
     void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes);
 
     /// <summary>
+    /// As <see cref="RecordCrossElementVariableChanges"/>, but the changes make an action of the selected element
+    /// even when that element itself did not change, so a change that touches only other elements (a design token
+    /// re-bake) is still one undo step. Ignored when no lock is held or nothing is selected.
+    /// </summary>
+    void RecordCrossElementVariableChangesAsAction(IEnumerable<CrossElementVariableChange> changes);
+
+    /// <summary>
     /// Notes that the selected element's animation was renamed, so undoing the action recorded when the
     /// held <see cref="RequestLock()"/> is released renames the other elements' keyframes that play it
     /// back, and redo renames them forward again. Ignored when no lock is held.
