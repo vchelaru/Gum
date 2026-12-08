@@ -59,7 +59,7 @@ public interface IDesignTokenPicker
     /// <summary>Removes the line that binds <paramref name="row"/> to a token; the row keeps its value.</summary>
     void Remove(DesignTokenRow row);
 
-    /// <summary>Whether <see cref="SaveAsToken"/> works on <paramref name="row"/>: a color row in a project that uses design tokens.</summary>
+    /// <summary>Whether <see cref="SaveAsToken"/> is offered for <paramref name="row"/>: an unbound color row in a project that uses design tokens.</summary>
     bool CanSaveAsToken(DesignTokenRow row);
 
     /// <summary>
@@ -392,7 +392,9 @@ public class DesignTokenPicker : IDesignTokenPicker
     public bool CanSaveAsToken(DesignTokenRow row)
     {
         GumProjectSave? project = _projectState.GumProjectSave;
-        return row.Types.Contains("color") && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName);
+        // A row already bound to a token has its color in a token file.
+        return row.Types.Contains("color") && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName)
+            && !IsAnyBound(row);
     }
 
     // AddToken needs a value to write; SetValue then replaces it with the row's color, so AmberIndex writes the real value.

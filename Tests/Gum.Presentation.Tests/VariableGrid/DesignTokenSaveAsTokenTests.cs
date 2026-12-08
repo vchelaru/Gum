@@ -234,6 +234,22 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         menu.Select(item => item.Header).ShouldBe(new[] { "primary", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
     }
 
+    // The right-click menu adds the item only when CanSaveAsToken is true (CompositeMemberLogicApplyTests), so this hides it there too.
+    [Fact]
+    public void SaveAsToken_ShouldNotBeOffered_OnAColorRowAlreadyBoundToAToken()
+    {
+        ListBrand();
+        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Label.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Color = {Brand:color.primary}" },
+        });
+
+        _sut.CanSaveAsToken(ColorRow()).ShouldBeFalse();
+        _sut.BuildMenu(ColorRow()).ShouldNotContain(item => item.Header == DesignTokenPicker.SaveAsTokenHeader);
+    }
+
     [Fact]
     public void BuildMenu_ShouldNotOfferSaveAsToken_OnANumberRow()
     {
