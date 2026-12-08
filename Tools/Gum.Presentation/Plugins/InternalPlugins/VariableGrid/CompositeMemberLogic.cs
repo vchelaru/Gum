@@ -236,7 +236,7 @@ public class CompositeMemberLogic
 
         TryAddExposeMenu(composite, descriptor, triple, element, instance, exposedChannelVariables);
 
-        // Save as Token is always on a color row's right-click menu (the chip offers it too, once a color token exists).
+        // Save as Token on an unbound color row's right-click menu; other rows get it in PropertyGridManager.SaveAsTokenActions.
         IDesignTokenPicker? picker = _designTokenPicker?.Value;
         if (picker != null && picker.GetRow(composite) is DesignTokenRow tokenRow && picker.CanSaveAsToken(tokenRow))
         {

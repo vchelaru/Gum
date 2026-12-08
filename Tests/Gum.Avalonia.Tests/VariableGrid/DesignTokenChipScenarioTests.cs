@@ -126,6 +126,29 @@ public class DesignTokenChipScenarioTests
         }
     }
 
+    // Save as Token (#9016) is on the right-click menu of every unbound row that takes tokens, and leaves once it is bound.
+    [AvaloniaFact]
+    public void RightClickMenu_OffersSaveAsToken_OnUnboundTokenRowsOnly()
+    {
+        const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
+        (VariableGridHarness grid, _, _) = Create();
+        using (grid)
+        {
+            foreach (string row in new[] { "X", "Width", "FontSize", "Visible", "Font", "IsBold", "Color" })
+            {
+                grid.Member(row).ContextMenuEvents.Keys.ShouldContain(saveAsToken, row);
+            }
+
+            MenuFlyout menu = OpenMenu(grid, "X");
+            Find(menu.Items, "md").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            grid.Member("X").ContextMenuEvents.Keys.ShouldNotContain(saveAsToken);
+            grid.Member("Y").ContextMenuEvents.Keys.ShouldContain(saveAsToken);
+        }
+    }
+
     [AvaloniaFact]
     public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared()
     {

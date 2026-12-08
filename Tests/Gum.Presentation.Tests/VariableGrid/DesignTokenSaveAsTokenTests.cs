@@ -118,6 +118,45 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
+    public static TheoryData<string, object, string?, object?, string[], string, string> TypedRows => new()
+    {
+        // Left side, value, units variable, units value, the types the row takes (DesignTokenRow.TypesFor), saved type, shown value.
+        { "X", 12f, "XUnits", Gum.Managers.PositionUnitType.PixelsFromLeft, new[] { "number", "dimension" }, "dimension", "12" },
+        { "Width", 30f, "WidthUnits", DimensionUnitType.RelativeToParent, new[] { "number", "dimension" }, "dimension", "30" },
+        // A percentage or ratio unit is not pixels, so the row saves a plain number.
+        { "Width", 50f, "WidthUnits", DimensionUnitType.PercentageOfParent, new[] { "number", "dimension" }, "number", "50" },
+        { "Height", 2f, "HeightUnits", DimensionUnitType.Ratio, new[] { "number", "dimension" }, "number", "2" },
+        { "FontSize", 20, null, null, new[] { "number", "dimension" }, "number", "20" },
+        { "Font", "Arial", null, null, new[] { "string", "fontFamily", "typography" }, "fontFamily", "\"Arial\"" },
+        { "Text", "Hello", null, null, new[] { "string", "fontFamily" }, "string", "\"Hello\"" },
+        { "IsBold", true, null, null, new[] { "boolean", "fontWeight" }, "fontWeight", "true" }, // 700, which sets IsBold
+        { "Visible", false, null, null, new[] { "boolean" }, "boolean", "false" },
+    };
+
+    [Theory]
+    [MemberData(nameof(TypedRows))]
+    public void SaveAsToken_ShouldSaveEachRowTypeAsItsTokenType_AndBindTheRow(string leftSide, object value, string? unitsVariable,
+        object? units, string[] types, string savedType, string shownValue)
+    {
+        _button.DefaultState.SetValue("Label." + leftSide, value, value is string ? "string" : value is bool ? "bool" : value is int ? "int" : "float");
+        if (unitsVariable != null)
+        {
+            _button.DefaultState.SetValue("Label." + unitsVariable, units, units!.GetType().Name);
+        }
+        _promptAnswer = savedType + ".saved";
+        DesignTokenRow row = new DesignTokenRow(leftSide, types, _button, _label, _button.DefaultState);
+
+        _sut.CanSaveAsToken(row).ShouldBeTrue();
+        _sut.SaveAsToken(row);
+
+        _promptOptions!.InitialValue.ShouldBe(savedType + ".");
+        DesignTokenInfo token = SavedToken(savedType + ".saved");
+        token.Type.ShouldBe(savedType);
+        token.Value.ShouldBe(shownValue);
+        Lines().ShouldBe(new[] { $"{leftSide} = {{Design:{savedType}.saved}}" });
+        _sut.CanSaveAsToken(row).ShouldBeFalse("the row is bound now");
+    }
+
     [Fact]
     public void SaveAsToken_ShouldAddToTheFirstListedFile_KeepingItsTokens()
     {
@@ -251,13 +290,13 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     }
 
     [Fact]
-    public void BuildMenu_ShouldNotOfferSaveAsToken_OnANumberRow()
+    public void BuildMenu_ShouldOfferSaveAsToken_OnAnUnboundNumberRow()
     {
         File.WriteAllText(BrandPath, """{ "space": { "md": { "$type": "number", "$value": 4 } } }""");
         _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
 
-        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number" }, _button, _label, _button.DefaultState));
+        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number", "dimension" }, _button, _label, _button.DefaultState));
 
-        menu.ShouldNotContain(item => item.Header == DesignTokenPicker.SaveAsTokenHeader);
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
     }
 }

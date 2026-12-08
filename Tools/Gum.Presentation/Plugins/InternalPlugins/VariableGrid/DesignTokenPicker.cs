@@ -59,11 +59,11 @@ public interface IDesignTokenPicker
     /// <summary>Removes the line that binds <paramref name="row"/> to a token; the row keeps its value.</summary>
     void Remove(DesignTokenRow row);
 
-    /// <summary>Whether <see cref="SaveAsToken"/> is offered for <paramref name="row"/>: an unbound color row in a project that uses design tokens.</summary>
+    /// <summary>Whether <see cref="SaveAsToken"/> is offered for <paramref name="row"/>: an unbound row that takes tokens, in a project that uses design tokens.</summary>
     bool CanSaveAsToken(DesignTokenRow row);
 
     /// <summary>
-    /// Asks for a name, adds the row's color as a token to the project's first token file (creating and listing
+    /// Asks for a name, adds the row's value as a token to the project's first token file (creating and listing
     /// <c>Design.tokens.json</c> when it has none), and binds the row to it, all as one undo step (#9016).
     /// </summary>
     void SaveAsToken(DesignTokenRow row);
@@ -392,19 +392,17 @@ public class DesignTokenPicker : IDesignTokenPicker
     public bool CanSaveAsToken(DesignTokenRow row)
     {
         GumProjectSave? project = _projectState.GumProjectSave;
-        // A row already bound to a token has its color in a token file.
-        return row.Types.Contains("color") && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName)
+        // A row already bound to a token has its value in a token file.
+        return SaveTypeFor(row) != null && project != null && project.UsesDesignTokens && !string.IsNullOrEmpty(project.FullFileName)
             && !IsAnyBound(row);
     }
-
-    // AddToken needs a value to write; SetValue then replaces it with the row's color, so AmberIndex writes the real value.
-    private const string PlaceholderColorJson = """{"colorSpace":"srgb","components":[0,0,0]}""";
 
     /// <inheritdoc/>
     public void SaveAsToken(DesignTokenRow row)
     {
         GumProjectSave? project = _projectState.GumProjectSave;
-        if (project == null || !CanSaveAsToken(row))
+        string? type = SaveTypeFor(row);
+        if (project == null || type == null || !CanSaveAsToken(row))
         {
             return;
         }
@@ -412,15 +410,15 @@ public class DesignTokenPicker : IDesignTokenPicker
         DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" };
         string fullPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, file.Path));
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
-        TokenColor color = ReadColor(row);
+        TokenValue value = ReadValue(row, type);
 
-        string? name = _dialogService.GetUserString($"Save this color as a token in {Path.GetFileName(fullPath)}.", "Save as Token",
+        string? name = _dialogService.GetUserString($"Save this value as a token in {Path.GetFileName(fullPath)}.", "Save as Token",
             new GetUserStringOptions
             {
-                InitialValue = "color.",
-                Validator = candidate => TryAddColor(before, candidate ?? string.Empty, color, out _, out string? refusal) ? null : refusal,
+                InitialValue = type + ".",
+                Validator = candidate => TryAddToken(before, candidate ?? string.Empty, value, out _, out string? refusal) ? null : refusal,
             });
-        if (name == null || !TryAddColor(before, name, color, out byte[]? after, out _))
+        if (name == null || !TryAddToken(before, name, value, out byte[]? after, out _))
         {
             return;
         }
@@ -435,21 +433,74 @@ public class DesignTokenPicker : IDesignTokenPicker
         {
             DesignTokenFileAdder.Add(project, file, _fileCommands, _undoManager);
         }
-        DesignTokenInfo token = new DesignTokenInfo(file.Alias, name, "color");
+        DesignTokenInfo token = new DesignTokenInfo(file.Alias, name, type);
         foreach (DesignTokenRow target in row.All)
         {
             Bind(target, token);
         }
     }
 
-    private static bool TryAddColor(byte[]? before, string path, TokenColor color, out byte[]? after, out string? refusal)
+    // The type a saved token gets, chosen from the types the row takes (DesignTokenRow.TypesFor, or color for a color
+    // row). A numeric row saves a pixel dimension only when its unit is pixels; with a percentage or ratio unit, "50px"
+    // would be wrong, so it saves a number.
+    private static string? SaveTypeFor(DesignTokenRow row)
+    {
+        IReadOnlyCollection<string> types = row.Types;
+        if (types.Contains("color")) return "color";
+        if (types.Contains("typography")) return "fontFamily";
+        if (types.Contains("fontWeight")) return "fontWeight";
+        if (types.Contains("dimension")) return IsPixelUnit(row) ? "dimension" : "number";
+        if (types.Contains("number")) return "number";
+        if (types.Contains("string")) return "string";
+        if (types.Contains("boolean")) return "boolean";
+        return null;
+    }
+
+    private static string Owner(DesignTokenRow row) => row.Instance == null ? string.Empty : row.Instance.Name + ".";
+
+    private static bool IsPixelUnit(DesignTokenRow row) => row.State.GetValueRecursive(Owner(row) + row.LeftSide + "Units") switch
+    {
+        DimensionUnitType unit => unit is DimensionUnitType.Absolute or DimensionUnitType.RelativeToParent or DimensionUnitType.RelativeToChildren
+            or DimensionUnitType.RelativeToMaxParentOrChildren or DimensionUnitType.ScreenPixel or DimensionUnitType.AbsoluteMultipliedByFontScale,
+        Gum.Managers.PositionUnitType unit => unit.ToString().StartsWith("Pixels", StringComparison.Ordinal),
+        Gum.Converters.GeneralUnitType unit => unit.ToString().StartsWith("Pixels", StringComparison.Ordinal),
+        _ => false,
+    };
+
+    // A token's $type, the $value AddToken writes, and the typed SetValue that replaces it with the row's value. AmberIndex
+    // 0.3.0 has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
+    private sealed record TokenValue(string Type, string AddJson, Func<TokenDocument, string, TokenEditResult>? SetValue);
+
+    private static TokenValue ReadValue(DesignTokenRow row, string type)
+    {
+        if (type == "color")
+        {
+            TokenColor color = ReadColor(row);
+            return new TokenValue(type, """{"colorSpace":"srgb","components":[0,0,0]}""", (document, path) => document.SetValue(path, color));
+        }
+        object? value = row.State.GetValueRecursive(Owner(row) + row.LeftSide);
+        double number = value is IConvertible && value is not string ? Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+        return type switch
+        {
+            "dimension" => new TokenValue(type, """{"value":0,"unit":"px"}""",
+                (document, path) => document.SetValue(path, new TokenDimension(number, TokenDimensionUnit.Px))),
+            "number" => new TokenValue(type, "0", (document, path) => document.SetValue(path, number)),
+            "fontFamily" => new TokenValue(type, "\"serif\"",
+                (document, path) => document.SetValue(path, new TokenFontFamily(value as string ?? string.Empty))),
+            "fontWeight" => new TokenValue(type, "400", (document, path) => document.SetValue(path, new TokenFontWeight(value is true ? 700 : 400))),
+            "string" => new TokenValue(type, System.Text.Json.JsonSerializer.Serialize(value as string ?? string.Empty), null),
+            _ => new TokenValue(type, System.Text.Json.JsonSerializer.Serialize(value is true), null),
+        };
+    }
+
+    private static bool TryAddToken(byte[]? before, string path, TokenValue value, out byte[]? after, out string? refusal)
     {
         after = null;
         TokenDocument document = before == null ? TokenDocument.Create() : TokenDocument.Load(before);
-        TokenEditResult result = document.AddToken(path, "color", PlaceholderColorJson, null);
-        if (result.Applied)
+        TokenEditResult result = document.AddToken(path, value.Type, value.AddJson, null);
+        if (result.Applied && value.SetValue != null)
         {
-            result = document.SetValue(path, color);
+            result = value.SetValue(document, path);
         }
         refusal = result.Error?.Message;
         if (!result.Applied)
@@ -466,7 +517,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         int colorIndex = row.LeftSide.IndexOf("Color", StringComparison.Ordinal);
         string prefix = colorIndex < 0 ? string.Empty : row.LeftSide.Substring(0, colorIndex);
         string suffix = colorIndex < 0 ? string.Empty : row.LeftSide.Substring(colorIndex + "Color".Length);
-        string owner = row.Instance == null ? string.Empty : row.Instance.Name + ".";
+        string owner = Owner(row);
         byte Channel(string channel)
         {
             object? value = row.State.GetValueRecursive(owner + prefix + channel + suffix);

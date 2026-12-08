@@ -77,7 +77,8 @@ public class DesignTokenPickerTests : BaseTestClass
     {
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
+        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open")
+                && item.Header != DesignTokenPicker.SaveAsTokenHeader)
             .Select(item => item.Header).ToList();
         tokens.ShouldBe(new[] { "md", "lg" }, ignoreOrder: true);
     }
