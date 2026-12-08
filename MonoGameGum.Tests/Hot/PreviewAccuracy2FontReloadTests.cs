@@ -48,6 +48,24 @@ public partial class PreviewAccuracy2Tests
         result.Issues.Select(issue => issue.Kind).ShouldContain(HotReloadIssueKind.ReloadFailed);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void UnreadableFont_EndsInOneReloadFailed_ThatDoesNotMatchARestart(string content)
+    {
+        PreviewAccuracy2World world = Boot(separateBin: true);
+        File.WriteAllText(Fnt(world.Dir, "Font20Pixel"), content);
+
+        HotReloadResult? retried = Tick(world, Fnt(world.Dir, "Font20Pixel"));
+        HotReloadResult? result = Tick(world);
+
+        retried.ShouldBeNull();
+        result.ShouldNotBeNull();
+        result.Issues.Count(issue => issue.Kind == HotReloadIssueKind.ReloadFailed).ShouldBe(1);
+        result.IsClean.ShouldBeFalse();
+        result.MatchesRestart.ShouldBeFalse();
+    }
+
     [Fact]
     public void Font_RegeneratedWithItsPageImageMissing_DoesNotThrow()
     {
