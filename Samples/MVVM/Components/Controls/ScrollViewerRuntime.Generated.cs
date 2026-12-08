@@ -1,25 +1,27 @@
 //Code for Controls/ScrollViewer (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
+[global::Gum.DataTypes.GumElement("Controls/ScrollViewer")]
 partial class ScrollViewerRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/ScrollViewer", typeof(ScrollViewerRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/ScrollViewer", typeof(ScrollViewerRuntime));
     }
     public global::Gum.Forms.Controls.ScrollViewer FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.ScrollViewer;
+    private bool _tryCreateFormsObject = true;
     public enum ScrollBarVisibility
     {
         NoScrollBar,
@@ -35,17 +37,28 @@ partial class ScrollViewerRuntime : ContainerRuntime
             _scrollBarVisibilityState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ScrollBarVisibility.NoScrollBar: stateName = @"NoScrollBar"; break;
+                    case ScrollBarVisibility.VerticalScrollVisible: stateName = @"VerticalScrollVisible"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ScrollBarVisibility"))
                 {
-                    var category = Categories["ScrollBarVisibility"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ScrollBarVisibility", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ScrollBarVisibility");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -58,10 +71,11 @@ partial class ScrollViewerRuntime : ContainerRuntime
 
     public ScrollViewerRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
     {
+        _tryCreateFormsObject = tryCreateFormsObject;
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/ScrollViewer");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/ScrollViewer");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -69,7 +83,7 @@ partial class ScrollViewerRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        if (FormsControl == null)
+        if (FormsControl == null && _tryCreateFormsObject)
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.ScrollViewer(this);
         }

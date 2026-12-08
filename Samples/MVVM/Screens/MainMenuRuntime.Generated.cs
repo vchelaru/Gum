@@ -1,23 +1,24 @@
 //Code for MainMenu
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-partial class MainMenuRuntime : Gum.Wireframe.BindableGue
+[global::Gum.DataTypes.GumElement("MainMenu")]
+partial class MainMenuRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("MainMenu", typeof(MainMenuRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("MainMenu", typeof(MainMenuRuntime));
     }
     public ListBoxRuntime ListBoxInstance { get; protected set; }
     public LabelRuntime InventoryLabel { get; protected set; }
@@ -30,8 +31,8 @@ partial class MainMenuRuntime : Gum.Wireframe.BindableGue
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("MainMenu");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("MainMenu");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 

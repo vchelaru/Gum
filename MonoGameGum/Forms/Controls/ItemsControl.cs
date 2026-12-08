@@ -1031,13 +1031,8 @@ public class ItemsControl : ScrollViewer
                 }
                 else if(this.VisualTemplate != null)
                 {
-                    // August 19, 2025
-                    // Not sure if this
-                    // should set createFormsInternally
-                    // to true. ItemsControls probably want
-                    // this true, but ListBoxes probably don't
-                    // since they want to force a ListBoxItem. For
-                    // now let's make it false, and revisit later.
+                    // No Forms control is created here: a ListBox wraps a visual without one in a
+                    // ListBoxItem (see ListBox.HandleCreatedItemVisual).
                     newVisual = VisualTemplate.CreateContent(item, createFormsInternally:false);
 
                     // the visual template should respect the item (BindingContext), but just in case it doesn't:

@@ -1,32 +1,31 @@
 //Code for StardewHotbarScreen
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Screens;
+[global::Gum.DataTypes.GumElement("StardewHotbarScreen")]
 partial class StardewHotbarScreen : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("StardewHotbarScreen");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named StardewHotbarScreen - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            visual.HasEvents = false;
+            var element = ObjectFinder.Self.GetRequiredElementSave("StardewHotbarScreen");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new StardewHotbarScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
@@ -57,8 +56,8 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     protected override void ReactToVisualChanged()
     {
         base.ReactToVisualChanged();
-        HotbarInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Hotbar>(this.Visual,"HotbarInstance");
-        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"ExitButton");
+        HotbarInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Hotbar>(this.Visual,"HotbarInstance");
+        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"ExitButton");
         StatusInfo = this.Visual?.GetGraphicalUiElementByName("StatusInfo") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }

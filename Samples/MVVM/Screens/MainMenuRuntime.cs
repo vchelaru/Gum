@@ -12,7 +12,7 @@ using MonoGameAndGum.ViewModels;
 using System;
 using MonoGameAndGum.DataDefinitions;
 using System.ComponentModel;
-partial class MainMenuRuntime : Gum.Wireframe.BindableGue
+partial class MainMenuRuntime : Gum.Wireframe.GraphicalUiElement
 {
     MainMenuViewModel ViewModel;
 
@@ -65,7 +65,7 @@ partial class MainMenuRuntime : Gum.Wireframe.BindableGue
             nameof(ViewModel.SelectedItem));
 
         listBox.VisualTemplate = new Gum.Forms.VisualTemplate(
-            () => new StoreListBoxItemRuntime(fullInstantiation:true, tryCreateFormsObject:false));
+            () => new StoreListBoxItemRuntime());
 
         InventoryLabel.SetBinding(
             nameof(InventoryLabel.LabelText),
