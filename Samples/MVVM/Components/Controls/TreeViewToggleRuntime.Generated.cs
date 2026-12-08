@@ -1,24 +1,28 @@
 //Code for Controls/TreeViewToggle (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.StateAnimation.Runtime;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
+[global::Gum.DataTypes.GumElement("Controls/TreeViewToggle")]
 partial class TreeViewToggleRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewToggle", typeof(TreeViewToggleRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/TreeViewToggle", typeof(TreeViewToggleRuntime));
     }
+    public global::Gum.Forms.Controls.ToggleButton FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.ToggleButton;
+    private bool _tryCreateFormsObject = true;
     public enum ToggleCategory
     {
         EnabledOn,
@@ -40,17 +44,34 @@ partial class TreeViewToggleRuntime : ContainerRuntime
             _toggleCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ToggleCategory.EnabledOn: stateName = @"EnabledOn"; break;
+                    case ToggleCategory.EnabledOff: stateName = @"EnabledOff"; break;
+                    case ToggleCategory.DisabledOn: stateName = @"DisabledOn"; break;
+                    case ToggleCategory.DisabledOff: stateName = @"DisabledOff"; break;
+                    case ToggleCategory.HighlightedOn: stateName = @"HighlightedOn"; break;
+                    case ToggleCategory.HighlightedOff: stateName = @"HighlightedOff"; break;
+                    case ToggleCategory.PushedOn: stateName = @"PushedOn"; break;
+                    case ToggleCategory.PushedOff: stateName = @"PushedOff"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ToggleCategory"))
                 {
-                    var category = Categories["ToggleCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ToggleCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ToggleCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -60,10 +81,11 @@ partial class TreeViewToggleRuntime : ContainerRuntime
 
     public TreeViewToggleRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
     {
+        _tryCreateFormsObject = tryCreateFormsObject;
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("Controls/TreeViewToggle");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/TreeViewToggle");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -71,6 +93,10 @@ partial class TreeViewToggleRuntime : ContainerRuntime
     }
     public override void AfterFullCreation()
     {
+        if (FormsControl == null && _tryCreateFormsObject)
+        {
+            FormsControlAsObject = new global::Gum.Forms.Controls.ToggleButton(this);
+        }
         NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
         IconInstance = this.GetGraphicalUiElementByName("IconInstance") as IconRuntime;
         CustomInitialize();
