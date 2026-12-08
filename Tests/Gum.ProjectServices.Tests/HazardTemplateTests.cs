@@ -409,6 +409,34 @@ public class HazardTemplateTests
         actualTextStyles.ShouldBe(expectedTextStyles.OrderBy(n => n, StringComparer.Ordinal).ToList());
     }
 
+    [Fact]
+    public void ListBoxItem_StatesWithSelectionFill_ShouldUseDarkPressedText()
+    {
+        // A selected row fills with the yellow Selection swatch, so its text must be the dark
+        // PressedText ink (as the code-only ListBoxItemVisual and the tool's MenuItem do), not a
+        // yellow that disappears into the fill (#8986). Every state with that fill is checked, so a
+        // later SelectedHighlighted state is covered too; ComboBox dropdown rows use this component.
+        GumProjectSave project = LoadHazard();
+        ComponentSave listBoxItem = project.Components.Single(c => c.Name == "Hazard/ListBoxItem");
+        List<StateSave> selectionFilled = listBoxItem.Categories.Single(c => c.Name == "ListBoxItemCategory")
+            .States
+            .Where(s => s.VariableLists.Any(l => l.Name == "Background.VariableReferences"
+                && l.ValueAsIList.Cast<string>().Contains("FillColor = Components/Hazard/Styles.Selection.FillColor")))
+            .ToList();
+
+        selectionFilled.Select(s => s.Name).ShouldBe(new[] { "Selected", "Focused" }, ignoreOrder: true);
+        foreach (StateSave state in selectionFilled)
+        {
+            state.VariableLists.Single(l => l.Name == "TextInstance.VariableReferences")
+                .ValueAsIList.Cast<string>()
+                .ShouldContain("Color = Components/Hazard/Styles.PressedText.FillColor", state.Name);
+
+            Convert.ToInt32(state.GetValue("TextInstance.Red")).ShouldBe(10, state.Name);
+            Convert.ToInt32(state.GetValue("TextInstance.Green")).ShouldBe(10, state.Name);
+            Convert.ToInt32(state.GetValue("TextInstance.Blue")).ShouldBe(8, state.Name);
+        }
+    }
+
     private static string GetLastNameSegment(string variableName)
     {
         int lastDotIndex = variableName.LastIndexOf('.');
