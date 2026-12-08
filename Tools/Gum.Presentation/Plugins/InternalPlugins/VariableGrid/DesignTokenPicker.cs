@@ -478,7 +478,7 @@ public class DesignTokenPicker : IDesignTokenPicker
     }
 
     // A token's $type, the $value AddToken writes, and the typed SetValue that replaces it with the row's value. AmberIndex
-    // 0.3.0 has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
+    // has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
     private sealed record TokenValue(string Type, string AddJson, Func<TokenDocument, string, TokenEditResult>? SetValue);
 
     private static TokenValue ReadValue(DesignTokenRow row, string type)
@@ -486,7 +486,8 @@ public class DesignTokenPicker : IDesignTokenPicker
         if (type == "color")
         {
             TokenColor color = ReadColor(row);
-            return new TokenValue(type, """{"colorSpace":"srgb","components":[0,0,0]}""", (document, path) => document.SetValue(path, color));
+            return new TokenValue(type, """{"colorSpace":"srgb","components":[0,0,0]}""",
+                (document, path) => document.SetValue(path, color, TokenColorForm.Hex));
         }
         object? value = row.State.GetValueRecursive(Owner(row) + row.LeftSide);
         return type switch

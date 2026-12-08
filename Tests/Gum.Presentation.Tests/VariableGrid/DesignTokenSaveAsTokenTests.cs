@@ -118,6 +118,23 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
+    [Theory]
+    [InlineData(34, 85, 255, 128, "#2255ff80", "#2255FF80")]
+    [InlineData(1, 2, 3, 255, "#010203", "#010203")]
+    public void SaveAsToken_Color_ShouldWriteAHexString_ThatResolvesToTheRowsColor(int red, int green, int blue, int alpha,
+        string writtenHex, string resolvedValue)
+    {
+        SetChannels("", red, green, blue, alpha);
+
+        _sut.SaveAsToken(ColorRow());
+
+        string text = File.ReadAllText(DesignPath);
+        text.ShouldContain($"\"$value\": \"{writtenHex}\"");
+        text.ShouldNotContain("colorSpace");
+        text.ShouldNotContain("components");
+        SavedToken("colors.accent").Value.ShouldBe(resolvedValue);
+    }
+
     public static TheoryData<string, object, string?, object?, string[], string, string> TypedRows => new()
     {
         // Left side, value, units variable, units value, the types the row takes (DesignTokenRow.TypesFor), saved type, shown value.

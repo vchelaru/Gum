@@ -111,6 +111,18 @@ To turn a value you already set into a token:
 
 The token's type follows the row: `color` in the `colors` group, `number` in `numbers` for every number row whatever its unit, `string` in `strings` for text rows such as **Font**, and `boolean` in `booleans` for check box rows such as **Is Bold**. Gum creates a missing group with its `$type`, so the tokens in it carry no `$type` of their own. A token saved into an existing group with no `$type` or another type gets its own `$type`.
 
+A color is saved as a hex string, with two more digits for alpha when the color is partly transparent:
+
+```json
+{
+  "colors": {
+    "$type": "color",
+    "primary": { "$value": "#2255ff" },
+    "overlay": { "$value": "#2255ff80" }
+  }
+}
+```
+
 Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Design.tokens.json` beside the `.gumx`, listed under the alias `Design`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
 
 ## Token Types
