@@ -67,6 +67,19 @@ public interface IDesignTokenPicker
     /// <c>Design.tokens.json</c> when it has none), and binds the row to it, all as one undo step (#9016).
     /// </summary>
     void SaveAsToken(DesignTokenRow row);
+
+    /// <summary>
+    /// Whether <see cref="SaveTextStyleAsToken"/> is offered for <paramref name="row"/>: an unbound Font row whose owner has
+    /// a value for each typography variable, in a project that uses design tokens and has no <c>Typography =</c> token row.
+    /// </summary>
+    bool CanSaveTextStyleAsToken(DesignTokenRow row);
+
+    /// <summary>
+    /// Asks for a name, saves the row owner's Font, FontSize, IsBold, LetterSpacing and LineHeightMultiplier as one
+    /// <c>typography</c> token in the <c>typography</c> group, and binds it through a <c>Typography =</c> row, all as one undo
+    /// step (#9019).
+    /// </summary>
+    void SaveTextStyleAsToken(DesignTokenRow row);
 }
 
 /// <summary>A Variables tab row as the token picker sees it.</summary>
@@ -156,6 +169,9 @@ public class DesignTokenPicker : IDesignTokenPicker
 
     /// <summary>The menu item, on the chip and the row's right-click menu, that runs <see cref="SaveAsToken"/>.</summary>
     public const string SaveAsTokenHeader = "Save as Token...";
+
+    /// <summary>The menu item, on the Font row's chip and right-click menu, that runs <see cref="SaveTextStyleAsToken"/>.</summary>
+    public const string SaveTextStyleAsTokenHeader = "Save Text Style as Token...";
 
     /// <summary>Creates the picker.</summary>
     public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
@@ -279,13 +295,18 @@ public class DesignTokenPicker : IDesignTokenPicker
 
         List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
         bool canSave = CanSaveAsToken(row);
-        if ((files.Count > 0 || canSave) && items.Count > 0)
+        bool canSaveTextStyle = CanSaveTextStyleAsToken(row);
+        if ((files.Count > 0 || canSave || canSaveTextStyle) && items.Count > 0)
         {
             items.Add(DesignTokenMenuItem.Separator());
         }
         if (canSave)
         {
             items.Add(new DesignTokenMenuItem(SaveAsTokenHeader, () => SaveAsToken(row)));
+        }
+        if (canSaveTextStyle)
+        {
+            items.Add(new DesignTokenMenuItem(SaveTextStyleAsTokenHeader, () => SaveTextStyleAsToken(row)));
         }
         if (files.Count > 0)
         {
@@ -401,17 +422,68 @@ public class DesignTokenPicker : IDesignTokenPicker
     /// <inheritdoc/>
     public void SaveAsToken(DesignTokenRow row)
     {
-        GumProjectSave? project = _projectState.GumProjectSave;
         string? type = SaveTypeFor(row);
-        if (project == null || type == null || !CanSaveAsToken(row))
+        if (type != null && CanSaveAsToken(row))
+        {
+            Save(row, ReadValue(row, type));
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool CanSaveTextStyleAsToken(DesignTokenRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        return row.LeftSide == "Font" && row.Types.Contains("typography") && project != null && project.UsesDesignTokens
+            && !string.IsNullOrEmpty(project.FullFileName) && !IsAnyBound(row) && !row.All.Any(HasTypographyTokenLine)
+            && row.All.All(target => TypographyVariables.All(name => target.State.GetValueRecursive(Owner(target) + name) != null));
+    }
+
+    /// <inheritdoc/>
+    public void SaveTextStyleAsToken(DesignTokenRow row)
+    {
+        if (CanSaveTextStyleAsToken(row))
+        {
+            Save(row, ReadTypography(row));
+        }
+    }
+
+    // The variables a typography token sets, in the order of its $value members.
+    private static readonly string[] TypographyVariables = { "Font", "FontSize", "IsBold", "LetterSpacing", "LineHeightMultiplier" };
+
+    private static bool HasTypographyTokenLine(DesignTokenRow row) =>
+        row.State.VariableLists.FirstOrDefault(item => item.Name == row.ListName) is VariableListSave<string> list
+        && list.Value.Any(line => IsTokenLine(line, DesignTokenRow.Typography));
+
+    // The row owner's text style as a DTCG typography $value: sizes as px dimensions, IsBold as weight 700 or 400.
+    private static TokenValue ReadTypography(DesignTokenRow row)
+    {
+        string owner = Owner(row);
+        double Number(string name) => Convert.ToDouble(row.State.GetValueRecursive(owner + name), System.Globalization.CultureInfo.InvariantCulture);
+        object value = new Dictionary<string, object>
+        {
+            ["fontFamily"] = row.State.GetValueRecursive(owner + "Font") as string ?? string.Empty,
+            ["fontSize"] = new { value = Number("FontSize"), unit = "px" },
+            ["fontWeight"] = row.State.GetValueRecursive(owner + "IsBold") is true ? 700 : 400,
+            ["letterSpacing"] = new { value = Number("LetterSpacing"), unit = "px" },
+            ["lineHeight"] = Number("LineHeightMultiplier"),
+        };
+        return new TokenValue("typography", System.Text.Json.JsonSerializer.Serialize(value), null);
+    }
+
+    // Adds value as a token in its type's group of the project's first token file (creating and listing
+    // Design.tokens.json when there is none) and binds the row to it, as one undo step.
+    private void Save(DesignTokenRow row, TokenValue value)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null)
         {
             return;
         }
+        string type = value.Type;
         DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault();
         DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" };
         string fullPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, file.Path));
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
-        TokenValue value = ReadValue(row, type);
 
         // A token goes in its type's top-level group, so the prompt asks for the name inside it.
         string group = TypeGroups[type] + ".";
@@ -466,6 +538,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         ["number"] = "numbers",
         ["string"] = "strings",
         ["boolean"] = "booleans",
+        ["typography"] = "typography",
     };
 
     // Whether the group's $type is already this text: SetType on a copy changes no text then (AmberIndex counts only

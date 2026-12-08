@@ -172,6 +172,22 @@ public class DesignTokenChipScenarioTests
         }
     }
 
+    // Save Text Style as Token (#9019) is on the Font row's right-click menu only.
+    [AvaloniaFact]
+    public void RightClickMenu_OffersSaveTextStyleAsToken_OnTheFontRowOnly()
+    {
+        const string saveTextStyle = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveTextStyleAsTokenHeader;
+        (VariableGridHarness grid, _, _) = Create();
+        using (grid)
+        {
+            grid.Member("Font").ContextMenuEvents.Keys.ShouldContain(saveTextStyle);
+            foreach (string row in new[] { "FontSize", "IsBold", "X", "Color" })
+            {
+                grid.Member(row).ContextMenuEvents.Keys.ShouldNotContain(saveTextStyle, row);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared()
     {

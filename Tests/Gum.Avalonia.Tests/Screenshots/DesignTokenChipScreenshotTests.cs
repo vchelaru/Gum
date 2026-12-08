@@ -259,6 +259,32 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
+    // The Font row's right-click menu with Save Text Style as Token (#9019), for the docs and the PR.
+    [Fact]
+    public void SaveTextStyleAsTokenRightClickMenu() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            DataUiDisplayBase display = Tab(window).GetVisualDescendants().OfType<DataUiDisplayBase>()
+                .First(d => d.InstanceMember?.Name is string n && (n == "Font" || n.EndsWith(".Font")));
+            ScrollViewer scroller = display.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Point inContent = display.TranslatePoint(new Point(0, 0), (Visual)scroller.Content!)!.Value;
+            scroller.Offset = new Vector(0, Math.Max(0, inContent.Y - 120));
+            ScreenshotWindow.Pump(window);
+            Point p = display.TranslatePoint(new Point(40, Math.Min(11, display.Bounds.Height / 2)), window)!.Value;
+            window.MouseDown(p, MouseButton.Right, RawInputModifiers.None);
+            window.MouseUp(p, MouseButton.Right, RawInputModifiers.None);
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9019-save-text-style-menu-{theme.Key.ToString()!.ToLowerInvariant()}");
+            display.ContextMenu!.Close();
+            ScreenshotWindow.Pump(window);
+        }
+    });
+
     private static MainWindow ShowLabel(ProjectTreeHarness tree)
     {
         File.Copy(TokenFile, Path.Combine(tree.Project.ProjectFolder, "Brand.tokens.json"), overwrite: true);
