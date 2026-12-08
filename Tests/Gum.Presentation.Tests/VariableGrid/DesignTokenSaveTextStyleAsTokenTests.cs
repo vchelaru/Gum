@@ -140,4 +140,19 @@ public class DesignTokenSaveTextStyleAsTokenTests : BaseTestClass
 
         _sut.CanSaveTextStyleAsToken(FontRow()).ShouldBeFalse();
     }
+
+    // A fontFamily is a family name: a font from a file (Font Source "From File", or Use Custom Font) is not saved as one,
+    // nor as a string token on the Font row.
+    [Theory]
+    [InlineData("Fonts/LiberationSans-Regular.ttf", false)]
+    [InlineData("Arial", true)]
+    public void FontFromAFile_ShouldOfferNoTokenOnTheFontRow(string font, bool useCustomFont)
+    {
+        SetStyle(font, 18, isBold: false, letterSpacing: 0, lineHeight: 1);
+        _button.DefaultState!.SetValue("Label.UseCustomFont", useCustomFont, "bool");
+
+        _sut.CanSaveTextStyleAsToken(FontRow()).ShouldBeFalse();
+        _sut.CanSaveAsToken(FontRow()).ShouldBeFalse();
+        _sut.CanSaveAsToken(Row("FontSize", "number", "dimension")).ShouldBeTrue();
+    }
 }
