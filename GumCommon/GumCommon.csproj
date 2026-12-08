@@ -415,7 +415,7 @@
 		<Compile Include="..\MonoGameGum\Threading\DeferredActionQueue.cs" Link="Threading\DeferredActionQueue.cs" />
 	</ItemGroup>
 	<ItemGroup>
-	  <PackageReference Include="AmberIndex" Version="0.3.0" />
+	  <PackageReference Include="AmberIndex" Version="0.4.0" />
 	  <PackageReference Include="BrotliSharpLib" Version="0.3.3" />
 	  <PackageReference Include="SharpCompress" Version="0.48.0" />
 	  <PackageReference Include="CsvHelper" Version="33.1.0" />
