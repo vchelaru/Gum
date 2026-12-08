@@ -69,9 +69,6 @@ public class DesignTokenPickerTests : BaseTestClass
     private List<string> Lines() =>
         ((VariableListSave<string>)_button.DefaultState.VariableLists.Single(list => list.Name == "Label.VariableReferences")).Value;
 
-    private static IEnumerable<DesignTokenMenuItem> Flatten(IEnumerable<DesignTokenMenuItem> items) =>
-        items.SelectMany(item => new[] { item }.Concat(Flatten(item.Children)));
-
     private DesignTokenInfo Token(string path) => DesignTokenResolution.GetTokens(_project).Single(token => token.Path == path);
 
     [Fact]
@@ -79,59 +76,80 @@ public class DesignTokenPickerTests : BaseTestClass
     {
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        List<string> tokens = Flatten(menu).Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
+        List<string> tokens = menu.Where(item => item.Execute != null && item.Header != "No token" && !item.Header.StartsWith("Open"))
             .Select(item => item.Header).ToList();
         tokens.ShouldBe(new[] { "md", "lg" }, ignoreOrder: true);
     }
 
     [Fact]
-    public void BuildMenu_ShouldGroupByPath_AndShowValueAndDescription()
+    public void BuildMenu_ShouldListTokensFlat_AndShowValueAndDescription()
     {
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("Color", "color"));
 
-        DesignTokenMenuItem group = menu.Single(item => item.Header == "color");
-        DesignTokenMenuItem primary = group.Children.Single();
-        primary.Header.ShouldBe("primary");
+        DesignTokenMenuItem primary = menu.Single(item => item.Header == "primary");
         primary.Value.ShouldBe("#3366FF");
         primary.Description.ShouldBe("Main brand color");
     }
 
     [Fact]
-    public void BuildMenu_ShouldOfferNoTokenAndOpenInEditor()
+    public void BuildMenu_ShouldBeOneFlatList_BoundTokenChecked_ThenOpenInEditor()
     {
-        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
-
-        menu[0].Header.ShouldBe("No token");
-        menu[0].IsChecked.ShouldBeTrue();
-        DesignTokenMenuItem open = menu.Single(item => item.Header == "Open Brand.tokens.json in Editor");
-        open.Execute!();
-        _revealService.Verify(service => service.OpenFile(Path.Combine(_directory, "Tokens", "Brand.tokens.json")));
-    }
-
-    [Fact]
-    public void BuildMenu_ShouldListTokensUsedInTheElement()
-    {
-        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
+        _button.DefaultState!.VariableLists.Add(new VariableListSave<string>
         {
-            Name = "VariableReferences",
+            Name = "Label.VariableReferences",
             Type = "string",
-            Value = new List<string> { "Width = {Brand:spacing.lg}" },
+            Value = new List<string> { "X = {Brand:spacing.md}" },
         });
 
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
-        int heading = menu.ToList().FindIndex(item => item.Header == "Used in this element");
-        heading.ShouldBeGreaterThan(0);
-        menu[heading + 1].Header.ShouldBe("lg");
-        menu[heading + 1].Group.ShouldBe("spacing");
-        menu[heading + 1].Value.ShouldBe("24");
+        // One source (Brand, spacing): no section header, no "No token", no "Used in this element", no submenu.
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Open Brand.tokens.json in Editor" });
+        menu[0].IsChecked.ShouldBeTrue();
+        menu[1].IsChecked.ShouldBeFalse();
+        menu[3].Execute!();
+        _revealService.Verify(service => service.OpenFile(Path.Combine(_directory, "Tokens", "Brand.tokens.json")));
+    }
+
+    [Fact]
+    public void BuildMenu_ShouldHeadEachSet_WhenTokensComeFromSeveralFilesOrGroups()
+    {
+        File.WriteAllText(Path.Combine(_directory, "Tokens", "Theme.tokens.json"),
+            """{ "space": { "sm": { "$type": "dimension", "$value": "4px" } } }""");
+        _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Theme", Path = "Tokens/Theme.tokens.json" });
+
+        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
+
+        menu.TakeWhile(item => !item.IsSeparator).Select(item => item.Header)
+            .ShouldBe(new[] { "Brand · spacing", "md", "lg", "Theme · space", "sm" });
+        DesignTokenMenuItem header = menu.First(item => item.Header == "Brand · spacing");
+        header.Execute.ShouldBeNull();
+        header.IsChecked.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void GetBoundToken_ShouldReturnTheBindingsToken_OrNull()
+    {
+        DesignTokenRow row = Row("Color", "color");
+        _sut.GetBoundToken(row).ShouldBeNull();
+
+        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Label.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Color = {Brand:color.primary}" },
+        });
+
+        DesignTokenInfo token = _sut.GetBoundToken(row)!;
+        token.Path.ShouldBe("color.primary");
+        token.Value.ShouldBe("#3366FF");
     }
 
     [Fact]
     public void GetRow_TypesShouldIncludeFontWeight_OnlyForIsBold()
     {
         _sut.HasTokensFor(Row("IsBold", "boolean", "fontWeight")).ShouldBeTrue();
-        _sut.BuildMenu(Row("Visible", "boolean")).SelectMany(item => Flatten(new[] { item }))
+        _sut.BuildMenu(Row("Visible", "boolean"))
             .ShouldNotContain(item => item.Header == "weight");
     }
 
@@ -196,9 +214,7 @@ public class DesignTokenPickerTests : BaseTestClass
             Value = new List<string> { "Y = 3", "X = {Brand:spacing.md}" },
         });
 
-        DesignTokenMenuItem noToken = _sut.BuildMenu(Row("X", "number", "dimension"))[0];
-        noToken.IsChecked.ShouldBeFalse();
-        noToken.Execute!();
+        _sut.Remove(Row("X", "number", "dimension"));
 
         Lines().ShouldBe(new[] { "Y = 3" });
         _setVariableLogic.Verify(logic => logic.PropertyValueChanged("VariableReferences", It.IsAny<object?>(), _label, _button.DefaultState,
@@ -214,7 +230,7 @@ public class DesignTokenPickerTests : BaseTestClass
         File.WriteAllText(Path.Combine(_directory, "Tokens", "Brand.tokens.json"), BrandJson);
         DesignTokenRow row = Row("X", "number", "dimension");
 
-        DesignTokenMenuItem md = Flatten(_sut.BuildMenu(row)).Single(item => item.Header == "md");
+        DesignTokenMenuItem md = _sut.BuildMenu(row).Single(item => item.Header == "md");
         md.Execute!();
 
         _project.DesignTokenFiles.Single().Alias.ShouldBe("Brand");
@@ -225,28 +241,16 @@ public class DesignTokenPickerTests : BaseTestClass
         _undoManager.Verify(undo => undo.RecordProjectChange(It.IsAny<Action>(), It.IsAny<Action>()), Times.Once);
     }
     [Fact]
-    public void BuildMenu_ShouldGiveEveryColorTokenASwatch_InTheTreeAndTheUsedList()
+    public void BuildMenu_ShouldGiveEveryColorTokenASwatch()
     {
-        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
-        {
-            Name = "VariableReferences",
-            Type = "string",
-            Value = new List<string> { "Color = {Brand:color.primary}" },
-        });
-
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("Color", "color"));
 
-        int heading = menu.ToList().FindIndex(item => item.Header == "Used in this element");
-        DesignTokenMenuItem used = menu[heading + 1];
-        used.Header.ShouldBe("primary");
-        used.Group.ShouldBe("color");
-        used.SwatchColor.ShouldBe("#3366FF");
-        menu.Single(item => item.Header == "color").Children.Single().SwatchColor.ShouldBe("#3366FF");
+        menu.Single(item => item.Header == "primary").SwatchColor.ShouldBe("#3366FF");
     }
 
     [Fact]
     public void BuildMenu_ShouldGiveNoSwatch_ToANumberToken()
     {
-        Flatten(_sut.BuildMenu(Row("X", "number", "dimension"))).ShouldAllBe(item => item.SwatchColor == null);
+        _sut.BuildMenu(Row("X", "number", "dimension")).ShouldAllBe(item => item.SwatchColor == null);
     }
 }

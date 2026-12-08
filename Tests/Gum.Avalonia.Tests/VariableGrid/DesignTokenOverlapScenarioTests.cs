@@ -60,10 +60,13 @@ public class DesignTokenOverlapScenarioTests
         row.BringIntoView();
         grid.Settle();
         grid.Input.Hover(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), grid.Input.Window)!.Value);
-        Border chip = Chip(grid, memberName);
-        chip.IsVisible.ShouldBeTrue($"chip on {memberName}");
-        grid.Input.ClickAt(chip.TranslatePoint(new Point(chip.Bounds.Width / 2, chip.Bounds.Height / 2), grid.Input.Window)!.Value);
-        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(chip)!;
+        // A bound row opens the menu from its box (it has no chip), an unbound one from the chip.
+        Border host = BoundBox(grid, memberName);
+        Control anchor = host.IsVisible ? host : Chip(grid, memberName);
+        Control target = host.IsVisible ? (Control)host.Child! : anchor;
+        target.IsVisible.ShouldBeTrue($"chip or box on {memberName}");
+        grid.Input.ClickAt(target.TranslatePoint(new Point(host.IsVisible ? 8 : target.Bounds.Width / 2, target.Bounds.Height / 2), grid.Input.Window)!.Value);
+        return (MenuFlyout)FlyoutBase.GetAttachedFlyout(anchor)!;
     }
 
     private static IEnumerable<MenuItem> AllItems(MenuFlyout menu) =>
@@ -98,6 +101,32 @@ public class DesignTokenOverlapScenarioTests
 
     private static string Caption(VariableGridHarness grid, string member) => (grid.Member(member).DetailText ?? "").Split('\n')[0];
 
+    private static Border BoundBox(VariableGridHarness grid, string member) =>
+        grid.Row(member).GetVisualAncestors().OfType<Grid>().First().Children.OfType<Border>()
+            .Single(border => border.Classes.Contains(DesignTokenChip.BoundBoxClass));
+
+    /// <summary>The token the row's bound box shows (#8996), or null when the row shows no box.</summary>
+    private static string? BoundToken(VariableGridHarness grid, string member)
+    {
+        Border host = BoundBox(grid, member);
+        return host.IsVisible ? (host.Child as Border)?.Tag as string : null;
+    }
+
+    /// <summary>The resolved value the row's bound box shows after the token's name, or null when it shows none.</summary>
+    private static string? BoundValue(VariableGridHarness grid, string member) =>
+        BoundBox(grid, member).GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Classes.Contains(DesignTokenChip.BoundValueClass))?.Text;
+
+    /// <summary>Clicks the row's detach icon, which removes the token binding the row.</summary>
+    private static void Detach(VariableGridHarness grid, string member)
+    {
+        Border host = BoundBox(grid, member);
+        host.IsVisible.ShouldBeTrue($"bound box on {member}");
+        host.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains(DesignTokenChip.DetachClass))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        grid.Settle();
+        grid.ThrowIfPluginFailed();
+    }
+
     private static List<string> ErrorCodes(VariableGridHarness grid) =>
         TestAppBuilder.Services.GetRequiredService<IErrorChecker>()
             .GetErrorsFor(grid.SelectedState.SelectedElement!, grid.Project.Project)
@@ -121,8 +150,8 @@ public class DesignTokenOverlapScenarioTests
 
         Lines(grid).ShouldBe(new[] { "Color = {Brand:color.half}" });
         new[] { Value(grid, "Red"), Value(grid, "Green"), Value(grid, "Blue"), Value(grid, "Alpha") }.ShouldBe(new object?[] { 255, 0, 0, 128 });
-        Caption(grid, "Color").ShouldBe("Set by {Brand:color.half}");
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:color.half}");
+        BoundToken(grid, "Color").ShouldBe("{Brand:color.half}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:color.half}");
         grid.Member("Color").IsReadOnly.ShouldBeTrue();
         grid.Member("Alpha").IsReadOnly.ShouldBeTrue();
         Checked(grid, "Color").ShouldBe(new[] { "half" });
@@ -137,7 +166,7 @@ public class DesignTokenOverlapScenarioTests
         Lines(grid).ShouldBe(new[] { "StrokeColor = {Brand:color.half}" });
         new[] { Value(grid, "StrokeRed"), Value(grid, "StrokeGreen"), Value(grid, "StrokeBlue"), Value(grid, "StrokeAlpha") }
             .ShouldBe(new object?[] { 255, 0, 0, 128 });
-        Caption(grid, "StrokeAlpha").ShouldBe("Set by {Brand:color.half}");
+        BoundToken(grid, "StrokeAlpha").ShouldBe("{Brand:color.half}");
     }
 
     [AvaloniaFact]
@@ -154,8 +183,8 @@ public class DesignTokenOverlapScenarioTests
         Lines(grid).ShouldBe(new[] { "FillColor = {Brand:color.half}", "DropshadowColor = {Brand:color.solid}" });
         new[] { Value(grid, "FillRed"), Value(grid, "FillAlpha") }.ShouldBe(new object?[] { 255, 128 });
         new[] { Value(grid, "DropshadowGreen"), Value(grid, "DropshadowAlpha") }.ShouldBe(new object?[] { 255, 255 });
-        Caption(grid, "FillColor").ShouldBe("Set by {Brand:color.half}");
-        Caption(grid, "DropshadowColor").ShouldBe("Set by {Brand:color.solid}");
+        BoundToken(grid, "FillColor").ShouldBe("{Brand:color.half}");
+        BoundToken(grid, "DropshadowColor").ShouldBe("{Brand:color.solid}");
     }
 
     [AvaloniaFact]
@@ -169,9 +198,23 @@ public class DesignTokenOverlapScenarioTests
             .ShouldBe(new object?[] { "Inter", 20, true, 0f, 1.2f });
         foreach (string member in new[] { "Font", "FontSize", "IsBold", "LetterSpacing", "LineHeightMultiplier" })
         {
-            Caption(grid, member).ShouldBe("Set by {Brand:type.body}", member);
+            BoundToken(grid, member).ShouldBe("{Brand:type.body}", member);
             grid.Member(member).IsReadOnly.ShouldBeTrue(member);
         }
+        // Each box reads as the token's name with the value it resolves to; the bool shows a read-only check box.
+        BoundValue(grid, "Font").ShouldBe("· Inter");
+        BoundValue(grid, "FontSize").ShouldBe("· 20");
+        BoundValue(grid, "IsBold").ShouldBeNull();
+        BoundBox(grid, "IsBold").GetVisualDescendants().OfType<CheckBox>().Single().IsChecked.ShouldBe(true);
+        // The bound check box row keeps its label, lined up with the unbound check box rows' labels.
+        TextBlock boldLabel = grid.Row("IsBold").GetVisualAncestors().OfType<Grid>().First().Children.OfType<TextBlock>()
+            .Single(text => text.Classes.Contains(DesignTokenChip.CheckLabelClass));
+        boldLabel.IsVisible.ShouldBeTrue();
+        boldLabel.Text.ShouldBe(grid.Member("IsBold").DisplayName);
+        TextBlock italicLabel = grid.Row("IsItalic").GetVisualDescendants().OfType<CheckBox>().Single()
+            .GetVisualDescendants().OfType<TextBlock>().First(text => !string.IsNullOrEmpty(text.Text));
+        boldLabel.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X
+            .ShouldBe(italicLabel.TranslatePoint(new Point(0, 0), grid.Input.Window)!.Value.X, 0.5);
     }
 
     #endregion
@@ -188,7 +231,7 @@ public class DesignTokenOverlapScenarioTests
         Lines(grid).ShouldBe(new[] { "Color = {Brand:color.half}", "Alpha = {Brand:op.quarter}" });
         Value(grid, "Alpha").ShouldBe(64);
         Value(grid, "Red").ShouldBe(255);
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:op.quarter}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:op.quarter}");
 
         ReapplyTokens(grid);
 
@@ -203,8 +246,8 @@ public class DesignTokenOverlapScenarioTests
         Pick(grid, "FontSize", "lg");
 
         Value(grid, "FontSize").ShouldBe(30);
-        Caption(grid, "FontSize").ShouldBe("Set by {Brand:size.lg}");
-        Caption(grid, "IsBold").ShouldBe("Set by {Brand:type.body}");
+        BoundToken(grid, "FontSize").ShouldBe("{Brand:size.lg}");
+        BoundToken(grid, "IsBold").ShouldBe("{Brand:type.body}");
 
         ReapplyTokens(grid);
 
@@ -233,7 +276,7 @@ public class DesignTokenOverlapScenarioTests
         Pick(grid, "Alpha", "quarter");
         Pick(grid, "Color", "half");
 
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:op.quarter}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:op.quarter}");
         Checked(grid, "Alpha").ShouldBe(new[] { "quarter" });
     }
 
@@ -243,7 +286,7 @@ public class DesignTokenOverlapScenarioTests
         using VariableGridHarness grid = Create();
         Pick(grid, "Color", "half");
 
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:color.half}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:color.half}");
         Checked(grid, "Alpha").ShouldNotContain("No token", "Alpha is set by the color token");
     }
 
@@ -256,18 +299,18 @@ public class DesignTokenOverlapScenarioTests
 
         Lines(grid).ShouldBe(new[] { "Typography = {Brand:type.body}", "Font = {Brand:fam.mono}" });
         Value(grid, "Font").ShouldBe("Courier");
-        Caption(grid, "Font").ShouldBe("Set by {Brand:fam.mono}");
+        BoundToken(grid, "Font").ShouldBe("{Brand:fam.mono}");
         Checked(grid, "Font").ShouldBe(new[] { "mono" });
     }
 
     [AvaloniaFact]
-    public void TypographyThenFontToken_NoTokenOnFont_RemovesTheFontLine()
+    public void TypographyThenFontToken_DetachingTheFontToken_RemovesTheFontLine()
     {
         using VariableGridHarness grid = Create();
         Pick(grid, "Font", "body");
         Pick(grid, "Font", "mono");
 
-        Pick(grid, "Font", "No token");
+        Detach(grid, "Font");
 
         // Today it removes the Typography line (unbinding FontSize, IsBold, LetterSpacing, LineHeightMultiplier) and
         // leaves Font = mono.
@@ -279,37 +322,38 @@ public class DesignTokenOverlapScenarioTests
     #region Removing one of two
 
     [AvaloniaFact]
-    public void NoTokenOnColor_WhileAlphaIsBound_KeepsAlphaBinding_AndRgbKeepsItsValue()
+    public void DetachingTheColorToken_WhileAlphaIsBound_KeepsAlphaBinding_AndRgbKeepsItsValue()
     {
         using VariableGridHarness grid = Create();
         Pick(grid, "Color", "half");
         Pick(grid, "Alpha", "quarter");
 
-        Pick(grid, "Color", "No token");
+        Detach(grid, "Color");
 
         Lines(grid).ShouldBe(new[] { "Alpha = {Brand:op.quarter}" });
         Value(grid, "Red").ShouldBe(255);
         Value(grid, "Alpha").ShouldBe(64);
         Caption(grid, "Color").ShouldBe("");
+        BoundToken(grid, "Color").ShouldBeNull();
         grid.Member("Color").IsReadOnly.ShouldBeFalse();
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:op.quarter}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:op.quarter}");
 
         grid.Undo();
         Lines(grid).ShouldBe(new[] { "Color = {Brand:color.half}", "Alpha = {Brand:op.quarter}" });
     }
 
     [AvaloniaFact]
-    public void NoTokenOnAlpha_WhileColorIsBound_AlphaReturnsToTheColorTokensAlpha()
+    public void DetachingTheAlphaToken_WhileColorIsBound_AlphaReturnsToTheColorTokensAlpha()
     {
         using VariableGridHarness grid = Create();
         Pick(grid, "Color", "half");
         Pick(grid, "Alpha", "quarter");
 
-        Pick(grid, "Alpha", "No token");
+        Detach(grid, "Alpha");
 
         Lines(grid).ShouldBe(new[] { "Color = {Brand:color.half}" });
         Value(grid, "Alpha").ShouldBe(128);
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:color.half}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:color.half}");
     }
 
     [AvaloniaFact]
@@ -325,8 +369,9 @@ public class DesignTokenOverlapScenarioTests
         Value(grid, "IsBold").ShouldBe(true);
         Value(grid, "FontSize").ShouldBe(30);
         Caption(grid, "Font").ShouldBe("");
+        BoundToken(grid, "Font").ShouldBeNull();
         grid.Member("IsBold").IsReadOnly.ShouldBeFalse();
-        Caption(grid, "FontSize").ShouldBe("Set by {Brand:size.lg}");
+        BoundToken(grid, "FontSize").ShouldBe("{Brand:size.lg}");
     }
 
     #endregion
@@ -446,7 +491,7 @@ public class DesignTokenOverlapScenarioTests
         VariableGridHarness.StoredValue(element, "Alpha").ShouldBe(128);
         VariableGridHarness.StoredValue(element, "FontSize").ShouldBe(20);
         VariableGridHarness.StoredValue(element, "Y").ShouldBe(30f);
-        Caption(grid, "Alpha").ShouldBe("Set by {Brand:color.half}");
+        BoundToken(grid, "Alpha").ShouldBe("{Brand:color.half}");
     }
 
     #endregion
