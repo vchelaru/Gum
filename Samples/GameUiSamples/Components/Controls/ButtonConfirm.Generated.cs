@@ -1,31 +1,29 @@
 //Code for Controls/ButtonConfirm (Container)
-using GumRuntime;
-using System.Linq;
 using Gum;
-using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Components;
+[global::Gum.DataTypes.GumElement("Controls/ButtonConfirm")]
 partial class ButtonConfirm : global::Gum.Forms.Controls.Button
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("Controls/ButtonConfirm");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named Controls/ButtonConfirm - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/ButtonConfirm");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new ButtonConfirm(visual);
             return visual;
         });
@@ -56,17 +54,33 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
             _buttonCategoryState = value;
             if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ButtonCategory.Enabled: stateName = @"Enabled"; break;
+                    case ButtonCategory.Disabled: stateName = @"Disabled"; break;
+                    case ButtonCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ButtonCategory.Pushed: stateName = @"Pushed"; break;
+                    case ButtonCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ButtonCategory.Focused: stateName = @"Focused"; break;
+                    case ButtonCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Visual.Categories.ContainsKey("ButtonCategory"))
                 {
-                    var category = Visual.Categories["ButtonCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    this.Visual.ApplyState("ButtonCategory", stateName);
                 }
                 else
                 {
                     var category = ((global::Gum.DataTypes.ElementSave)this.Visual.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.Visual.ApplyState(state);
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.Visual.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }

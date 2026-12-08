@@ -1,32 +1,31 @@
 //Code for GameTitleScreen
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Screens;
+[global::Gum.DataTypes.GumElement("GameTitleScreen")]
 partial class GameTitleScreen : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("GameTitleScreen");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named GameTitleScreen - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            visual.HasEvents = false;
+            var element = ObjectFinder.Self.GetRequiredElementSave("GameTitleScreen");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new GameTitleScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
@@ -61,10 +60,10 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
     {
         base.ReactToVisualChanged();
         ContainerInstance = this.Visual?.GetGraphicalUiElementByName("ContainerInstance") as global::Gum.GueDeriving.ContainerRuntime;
-        Player1Button = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<TitleScreenButton>(this.Visual,"Player1Button");
-        Player2Button = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<TitleScreenButton>(this.Visual,"Player2Button");
-        OptionsButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<TitleScreenButton>(this.Visual,"OptionsButton");
-        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<TitleScreenButton>(this.Visual,"ExitButton");
+        Player1Button = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<TitleScreenButton>(this.Visual,"Player1Button");
+        Player2Button = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<TitleScreenButton>(this.Visual,"Player2Button");
+        OptionsButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<TitleScreenButton>(this.Visual,"OptionsButton");
+        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<TitleScreenButton>(this.Visual,"ExitButton");
         TextInstance = this.Visual?.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }

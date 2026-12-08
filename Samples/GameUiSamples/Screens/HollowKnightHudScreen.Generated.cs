@@ -1,32 +1,31 @@
 //Code for HollowKnightHudScreen
-using GumRuntime;
-using System.Linq;
-using Gum;
-using Gum.GueDeriving;
 using GameUiSamples.Components;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
 namespace GameUiSamples.Screens;
+[global::Gum.DataTypes.GumElement("HollowKnightHudScreen")]
 partial class HollowKnightHudScreen : global::Gum.Forms.Controls.FrameworkElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("HollowKnightHudScreen");
-#if DEBUG
-if(element == null) throw new System.InvalidOperationException("Could not find an element named HollowKnightHudScreen - did you forget to load a Gum project?");
-#endif
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            visual.HasEvents = false;
+            var element = ObjectFinder.Self.GetRequiredElementSave("HollowKnightHudScreen");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new HollowKnightHudScreen(visual);
             visual.Width = 0;
             visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
@@ -74,22 +73,22 @@ if(element == null) throw new System.InvalidOperationException("Could not find a
         base.ReactToVisualChanged();
         ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::Gum.GueDeriving.ColoredRectangleRuntime;
         MainHudContainer = this.Visual?.GetGraphicalUiElementByName("MainHudContainer") as global::Gum.GueDeriving.ContainerRuntime;
-        ManaOrbInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ManaOrb>(this.Visual,"ManaOrbInstance");
-        HealthContainer = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<StackPanel>(this.Visual,"HealthContainer");
-        HealthItemInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance");
-        HealthItemInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance1");
-        HealthItemInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance2");
-        HealthItemInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance3");
-        HealthItemInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance4");
-        HealthItemInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<HealthItem>(this.Visual,"HealthItemInstance5");
-        CurrencyInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<Currency>(this.Visual,"CurrencyInstance");
+        ManaOrbInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ManaOrb>(this.Visual,"ManaOrbInstance");
+        HealthContainer = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<StackPanel>(this.Visual,"HealthContainer");
+        HealthItemInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance");
+        HealthItemInstance1 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance1");
+        HealthItemInstance2 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance2");
+        HealthItemInstance3 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance3");
+        HealthItemInstance4 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance4");
+        HealthItemInstance5 = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<HealthItem>(this.Visual,"HealthItemInstance5");
+        CurrencyInstance = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<Currency>(this.Visual,"CurrencyInstance");
         ActionButtonContainer = this.Visual?.GetGraphicalUiElementByName("ActionButtonContainer") as global::Gum.GueDeriving.ContainerRuntime;
-        AddManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"AddManaButton");
-        SubtractManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"SubtractManaButton");
-        TakeDamageButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"TakeDamageButton");
-        RefillHealthButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"RefillHealthButton");
-        AddMoneyButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"AddMoneyButton");
-        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.TryGetFrameworkElementByName<ButtonStandard>(this.Visual,"ExitButton");
+        AddManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"AddManaButton");
+        SubtractManaButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"SubtractManaButton");
+        TakeDamageButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"TakeDamageButton");
+        RefillHealthButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"RefillHealthButton");
+        AddMoneyButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"AddMoneyButton");
+        ExitButton = global::Gum.Forms.GraphicalUiElementFormsExtensions.FindFormsControl<ButtonStandard>(this.Visual,"ExitButton");
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
