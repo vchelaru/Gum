@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using GumRuntime;
 using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 
@@ -192,6 +194,33 @@ public class FontReferenceCollectorBbCodeStateTests : IDisposable
 
         Collect(screen, text).Keys.ShouldBe(
             new[] { Key(BaseSize), Key(BaseSize, name: "Pixelated") }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Collect_bakes_the_font_a_typography_token_tag_gives()
+    {
+        // #6672: [Typography={Design:x}] expands into the token's Font, FontSize and IsBold like a state tag does.
+        string directory = Path.Combine(Path.GetTempPath(), "Gum6672_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "Design.tokens.json"),
+            "{ \"title\": { \"$type\": \"typography\", \"$value\": { \"fontFamily\": [\"Verdana\"], " +
+            "\"fontSize\": { \"value\": 40, \"unit\": \"px\" }, \"fontWeight\": 700, " +
+            "\"letterSpacing\": { \"value\": 0, \"unit\": \"px\" }, \"lineHeight\": 1 } } }");
+        DesignTokenFileSet files = new DesignTokenFileSet(new GumProjectSave(),
+            new[] { new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" } }, "test", directory);
+        DesignTokenFileSet.CustomGetCurrent = () => files;
+        try
+        {
+            StandardElementSave text = BuildTextStandard();
+            ScreenSave screen = ScreenWithText("[Typography={Design:title}]Hello[/Typography]");
+
+            Collect(screen, text).Keys.ShouldContain(Key(40, name: "Verdana", bold: true));
+        }
+        finally
+        {
+            DesignTokenFileSet.CustomGetCurrent = null;
+            try { Directory.Delete(directory, true); } catch { }
+        }
     }
 
     private static StateSave AddBigState(List<StateSave> states, string name)

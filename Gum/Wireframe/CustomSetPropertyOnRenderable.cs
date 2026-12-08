@@ -1269,8 +1269,9 @@ public partial class CustomSetPropertyOnRenderable
             return false;
         }
 
-        // [state=Name] expands from the element's states, which can change without the string changing.
-        if (markup.IndexOf("[state", StringComparison.OrdinalIgnoreCase) >= 0)
+        // [state=Name] expands from the element's states, and a token value from the token files; either can
+        // change without the string changing. Any '{' counts, which also re-parses braces that are not tokens.
+        if (markup.IndexOf("[state", StringComparison.OrdinalIgnoreCase) >= 0 || markup.IndexOf('{') >= 0)
         {
             return false;
         }
@@ -1885,14 +1886,14 @@ public partial class CustomSetPropertyOnRenderable
     private static string CanonicalTagName(string name) => BbCodeFontStacks.CanonicalTagName(name);
 
     /// <summary>
-    /// Expands every <c>[state=Name]</c> tag into the allowlisted variables of the named state (see
-    /// <see cref="BbCodeFontStacks.ExpandStateTags"/>), looked up via
+    /// Expands every <c>[state=Name]</c> tag into the allowlisted variables of the named state and resolves
+    /// design token values (see <see cref="BbCodeFontStacks.ExpandTags"/>). States are looked up via
     /// <see cref="GraphicalUiElementExtensions.TryGetStateByName"/> - the same States-then-Categories
     /// resolution <see cref="GraphicalUiElement.ApplyState(string)"/> uses, so a state defined in the
     /// Gum tool's States tab, inside a categorized state, or added in code all resolve identically.
     /// </summary>
-    private static List<FoundTag> ExpandStateTags(List<FoundTag> results, GraphicalUiElement graphicalUiElement) =>
-        BbCodeFontStacks.ExpandStateTags(results, name =>
+    private static List<FoundTag> ExpandTags(List<FoundTag> results, GraphicalUiElement graphicalUiElement) =>
+        BbCodeFontStacks.ExpandTags(results, name =>
             graphicalUiElement.TryGetStateByName(name, out Gum.DataTypes.Variables.StateSave? state) ? state : null);
 
     /// <summary>
@@ -1904,9 +1905,9 @@ public partial class CustomSetPropertyOnRenderable
     /// per-letter callback is applied identically on every platform: it produces one
     /// <see cref="ParameterizedLetterCustomizationCall"/> InlineVariable per character, which each
     /// platform's Text renderer resolves and applies at draw time (#3640). A <c>[state=Name]</c> tag is
-    /// expanded by <see cref="ExpandStateTags"/> into the allowlisted subset of that state's variables
+    /// expanded by <see cref="ExpandTags"/> into the allowlisted subset of that state's variables
     /// BEFORE either loop below runs, so it needs no dedicated handling here - the expanded entries just
-    /// look like any other literal nested tag.
+    /// look like any other literal nested tag. Token values and <c>[Typography]</c> expand the same way.
     /// </summary>
     private static void SetBbCodeText(Text asText, GraphicalUiElement graphicalUiElement, string bbcode)
     {
@@ -1922,13 +1923,13 @@ public partial class CustomSetPropertyOnRenderable
 
         asText.RawText = strippedText;
 #if !FRB
-        // Kept as parsed (before ExpandStateTags) so TextRuntime.GetTagAtIndex can find a tag by its range.
+        // Kept as parsed (before ExpandTags) so TextRuntime.GetTagAtIndex can find a tag by its range.
         asText.ParsedBbCodeTags = results;
 #endif
 
         // Must happen after RemoveTags (see ExpandStateTags) - expanded entries are for value
         // application only, not text stripping.
-        var expandedResults = ExpandStateTags(results, graphicalUiElement);
+        var expandedResults = ExpandTags(results, graphicalUiElement);
 
         // Color / Red / Green / Blue / FontScale runs don't use the font-resolution stacks, so they are
         // emitted regardless of whether the owning element is a TextRuntime.
