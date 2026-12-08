@@ -53,7 +53,7 @@ at most once.
   path), the one-improvement-per-new-host rule, candidate shared-code improvements, current hosts, and a
   checklist. Living; append to its Log. **Read before adding or reviewing a Skia host.**
 - **`unicode-line-breaking.md`** — where text wrapping stands against UAX #14, every Unicode release against
-  both wrappers, and the plan to reach and track it (Unicode 3.0 first, not scheduled). Living; append to its Log.
+  both wrappers, and the plan to reach and track it (at Unicode 3.0; staying there until demand appears). Living; append to its Log.
 - **`texture-edge-bleed.md`** — history and open problems of the load-time texture edge bleed
   (#3691). Living; append to its Log.
 

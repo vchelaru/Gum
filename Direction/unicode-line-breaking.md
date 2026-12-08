@@ -32,7 +32,7 @@ Agrees by default (the rule only forbids breaks where Gum never breaks anyway).
 | Version | Released | UAX #14 line-break changes | Gum (XNA-like, raylib) | SkiaGum | Source |
 |---|---|---|---|---|---|
 | 1.0–2.1.x | 1991-10 to 1999-04 | No line-break property or data file | n/a (Gum's space/newline model is this level) | n/a | [1.1](https://www.unicode.org/Public/1.1-Update/UnicodeData-1.1.5.txt), [2.0](https://www.unicode.org/Public/2.0-Update/), [2.1](https://www.unicode.org/Public/2.1-Update/) |
-| 3.0.0 | 1999-09 | First UAX #14 (UTR #14 rev 6, LineBreak-5.txt): classes BK, CR, LF, SP, ZW, GL, BA, BB, HY, B2, ID, NU, OP/CL, QU, SA, CM; break after SP and HY, `HY × NU` | Supported (`HY × NU` per LB 18; tr14-6's own pair table breaks there) | Supported | [tr14-6](https://www.unicode.org/reports/tr14/tr14-6.html) |
+| 3.0.0 | 1999-09 | First UAX #14 (UTR #14 rev 6, LineBreak-5.txt): classes BK, CR, LF, SP, ZW, GL, BA, BB, HY, B2, ID, NU, OP/CL, QU, SA, CM; break after SP and HY, `HY × NU` | Supported. Gum follows rule LB 18 (`HY × NU`, no break in "-9"), overriding tr14-6's example pair table, which breaks there | Supported | [tr14-6](https://www.unicode.org/reports/tr14/tr14-6.html) |
 | 3.0.1 | 2000-08 | Editorial | No change | Supported | [tr14-9](https://www.unicode.org/reports/tr14/tr14-9.html) |
 | 3.1.0 | 2001-03 | LB7 restored; `B2 × B2`; `PR × ID`; class fixes | Agrees by default | Supported | [tr14-10](https://www.unicode.org/reports/tr14/tr14-10.html) |
 | 3.2.0 | 2002-03 | WORD JOINER U+2060 in GL | Agrees by default | Supported | [tr14-12](https://www.unicode.org/reports/tr14/tr14-12.html) |
@@ -87,24 +87,28 @@ file.
    (`PositionMeasure`, `PositionWrap`); the wrap loop does only fitting (measuring, mid-word fallback,
    ellipsis, line caps). Pinned by `TextWrapCharacterizationTests`, `TextBoxWrappingTests` and
    `SpaceHyphenLineBreakerTests`; `TextWrapAllocationTests` holds it to zero allocations.
-3. **Bring Gum to Unicode 12**, so both wrappers agree, starting at Unicode 3.0 (see below). A UAX #14 breaker replaces
-   `SpaceHyphenLineBreaker` behind the seam, run against `LineBreakTest-12.0.0.txt`. Expect two kinds of
-   work: newline handling moves from the wrap loop into the breaker (a `Required` flag), and RichTextKit
-   counts positions in code points where Gum counts UTF-16 chars. PR #8888's LB20a hyphen rule is Unicode
-   16, so it goes or is set aside at this step.
-4. **Step Gum and RichTextKit up together, one version per PR**: 12 → 14 → 15.1 → 16 → 17 → 18, each with
-   that version's `LineBreak.txt` and `LineBreakTest.txt`, so both conform to the same version at every
-   step.
-5. **Share one breaker if possible.** Either vendor RichTextKit's `LineBreaker` into Gum (Apache-2.0, keep
-   its notice) or, with upstream's agreement, split it into a small dependency-free package both use.
+3. **Unicode 3.0.** Done 2026-12-06 (see below and the Log).
+4. **Share one breaker.** Either vendor RichTextKit's `LineBreaker` into Gum (Apache-2.0, keep its notice)
+   or, with upstream's agreement, split it into a small dependency-free package both use. This comes before
+   any upgrade: Gum cannot move RichTextKit to a new version until it controls that code.
+5. **Upgrade in one jump, if demand appears.** Go straight to the target version (12 for parity with
+   today's SkiaGum, or the latest) and test against that version's `LineBreakTest.txt`. One version per PR
+   costs a review per step for little visible change. The 3.0 breaker uses tr14-6's pair table, which sees
+   only two characters at a time; later rules look further back (LB15a/b, LB20a, LB21a, LB28a, LB30a), so
+   this is a rewrite to the rule-based algorithm, not a data update. RichTextKit counts positions in code
+   points where Gum counts UTF-16 chars.
 
-## Unicode 3.0 plan (done 2026-12-06)
+Decided 2026-12-07: stay at Unicode 3.0. Any upgrade changes where some text wraps, which users would
+notice. Latin text with ordinary spaces and hyphens is unaffected; the likely visible changes are a break
+after an en dash (18.0), after U+3000 in Japanese (6.3), and no break after a word-initial hyphen (16.0).
+If Gum upgrades, it does so once and announces it as a wrapping change.
 
-Decided 2026-12-05: not implemented now. Demand is unknown, so it is done when someone needs it. If Gum's
-own wrapper moves toward Unicode, the first step is Unicode 3.0 (the first UAX #14), as one change: a small
+## Unicode 3.0 design (done 2026-12-06)
+
+Unicode 3.0 (the first UAX #14) went in as one change: a small
 table of the characters Gum breaks on and whether each breaks before, after or both, matching Unicode 3.0
-classes, behind `SpaceHyphenLineBreaker` and shaped like RichTextKit's `LineBreaker` so later versions can
-follow in lockstep.
+classes, replacing `SpaceHyphenLineBreaker` behind the seam, shaped like RichTextKit's `LineBreaker` so a later version
+can replace it the same way.
 
 - UAX #14's default algorithm is locale-independent: it uses character classes only. Locale matters only
   for optional tailoring.
@@ -139,3 +143,4 @@ mapped to 3.0-style flags, net8 Release):
   (`TextWrapAllocationTests`); breaker about 5 to 7 ns/char on Latin text against 3.6 to 5.4 before (about
   +2 ns/char), about 39 to 48 ns/char on CJK. Timing is a Stopwatch loop in a Release test run, 3 rounds,
   noisy.
+- 2026-12-07: decided to stay at 3.0; plan reordered (share the breaker before any upgrade, then one jump).
