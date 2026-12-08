@@ -11,15 +11,17 @@ namespace MonoGameGum.TestsCommon;
 /// share or cache lazily on first use, spread across the batch), not an exact object graph.
 /// </summary>
 /// <remarks>
-/// The heap reading covers the whole process, so this relies on the test assembly running its tests one at a time.
+/// The heap reading covers the whole process, so this relies on the test assembly running its tests one at a time;
+/// background threads are tolerated by repeating each batch until two readings agree.
 /// Run it with more than one count: the per-instance figures agree when nothing is shared, and drift with the count
 /// when the instances share something allocated once.
 /// </remarks>
 public static class RetainedMemoryMeasurer
 {
     /// <summary>
-    /// Builds <paramref name="create"/>'s instances three times per count in <paramref name="counts"/>, each batch
-    /// rooted together, and returns the median estimated bytes per instance for each count.
+    /// Builds batches of <paramref name="create"/>'s instances for each count in <paramref name="counts"/>, each batch
+    /// rooted together, until two batches of that count grow the heap by the same bytes, and returns that growth per
+    /// instance for each count (the median batch if no two agree).
     /// </summary>
     public static RetainedMemoryResult Measure(Func<object> create, params int[] counts)
     {
@@ -39,22 +41,46 @@ public static class RetainedMemoryMeasurer
         List<RetainedMemoryRun> runs = new();
         foreach (int count in counts)
         {
-            // The heap reading is process-wide, so memory another part of the process frees during one batch
-            // skews that batch alone. The median of three batches drops one such outlier.
-            List<RetainedMemoryRun> batchRuns = new();
-            for (int attempt = 0; attempt < BatchesPerCount; attempt++)
-            {
-                batchRuns.Add(MeasureBatch(create, count));
-            }
+            List<RetainedMemoryRun> batchRuns = MeasureUntilTwoBatchesAgree(create, count);
             runs.AddRange(batchRuns);
-            RetainedMemoryRun median = batchRuns.OrderBy(run => run.BytesPerInstance).ElementAt(BatchesPerCount / 2);
-            samples.Add(new RetainedMemorySample(count, median.BytesPerInstance));
+            samples.Add(new RetainedMemorySample(count, PickBatch(batchRuns).BytesPerInstance));
         }
 
         return new RetainedMemoryResult(samples, runs);
     }
 
-    private const int BatchesPerCount = 3;
+    private const int MaxBatchesPerCount = 9;
+
+    // The heap reading is process-wide, so a background thread that allocates or frees while a batch is built
+    // skews that batch by an arbitrary amount in either direction. Building the same batch is deterministic, so two
+    // batches that grow the heap by exactly the same bytes are undisturbed, while disturbed batches almost never
+    // match each other. Batches are built until two agree.
+    private static List<RetainedMemoryRun> MeasureUntilTwoBatchesAgree(Func<object> create, int count)
+    {
+        List<RetainedMemoryRun> batchRuns = new();
+        for (int attempt = 0; attempt < MaxBatchesPerCount; attempt++)
+        {
+            RetainedMemoryRun run = MeasureBatch(create, count);
+            batchRuns.Add(run);
+            if (batchRuns.Count(other => other.GrowthBytes == run.GrowthBytes) >= 2)
+            {
+                break;
+            }
+        }
+        return batchRuns;
+    }
+
+    // The agreed batch when two agree; otherwise (noise in every batch, or a create that is not deterministic)
+    // the median batch.
+    private static RetainedMemoryRun PickBatch(List<RetainedMemoryRun> batchRuns)
+    {
+        RetainedMemoryRun last = batchRuns[batchRuns.Count - 1];
+        if (batchRuns.Count(run => run.GrowthBytes == last.GrowthBytes) >= 2)
+        {
+            return last;
+        }
+        return batchRuns.OrderBy(run => run.GrowthBytes).ElementAt(batchRuns.Count / 2);
+    }
     private const int MaxBaselineReadings = 10;
 
     // Its own frame, so a Debug build's extended local lifetimes cannot keep the previous batch alive into the next
@@ -113,8 +139,11 @@ public readonly record struct RetainedMemorySample(int Count, double BytesPerIns
 /// <param name="AfterBytes">Live heap bytes with the batch rooted.</param>
 public readonly record struct RetainedMemoryRun(int Count, long BaselineBytes, long AfterBytes)
 {
+    /// <summary>Heap growth across the batch.</summary>
+    public long GrowthBytes => AfterBytes - BaselineBytes;
+
     /// <summary>Heap growth across the batch, divided by <see cref="Count"/>.</summary>
-    public double BytesPerInstance => (double)(AfterBytes - BaselineBytes) / Count;
+    public double BytesPerInstance => (double)GrowthBytes / Count;
 }
 
 /// <summary>The outcome of a <see cref="RetainedMemoryMeasurer.Measure"/> call, one sample per batch size.</summary>
@@ -127,7 +156,7 @@ public sealed class RetainedMemoryResult
         Runs = runs;
     }
 
-    /// <summary>One sample per batch size (the median of its batches), in the order measured.</summary>
+    /// <summary>One sample per batch size (the growth two of its batches agreed on), in the order measured.</summary>
     public IReadOnlyList<RetainedMemorySample> Samples { get; }
 
     /// <summary>Every measured batch with its raw heap readings, in the order measured.</summary>
