@@ -240,15 +240,24 @@ internal static class DesignTokenChip
     // #RRGGBBAA (CSS order) to #AARRGGBB (Avalonia order).
     private static string ToArgb(string hex) => hex.Length == 9 ? "#" + hex.Substring(7, 2) + hex.Substring(1, 6) : hex;
 
+    // The pill's host asks for no size of its own: it is laid over the editor cell, and its margin is set from the
+    // editor's layout, so a host that measured its content (or a minimum height) would resize the row it is fitted to
+    // and loop the layout.
+    private sealed class PillHostBorder : Border
+    {
+        protected override Type StyleKeyOverride => typeof(Border);
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            base.MeasureOverride(availableSize);
+            return default;
+        }
+    }
+
     // Covers the value field with the field's own (opaque) color, so the bound value shows only as the pill.
     private static Border CreatePillHost()
     {
-        Border host = new Border
-        {
-            // At least the field and its bottom underline.
-            MinHeight = 25,
-            IsVisible = false,
-        };
+        Border host = new PillHostBorder { IsVisible = false };
         host.Classes.Add(PillClass);
         void ApplySolidColors()
         {
