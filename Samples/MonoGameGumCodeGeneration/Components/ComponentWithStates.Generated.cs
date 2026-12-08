@@ -10,20 +10,21 @@ using MonoGameGumCodeGeneration.Components;
 using RenderingLibrary.Graphics;
 using System.Linq;
 namespace MonoGameGumCodeGeneration.Components;
+[global::Gum.DataTypes.GumElement("ComponentWithStates")]
 partial class ComponentWithStates
 {
-    #if UNITY_5_3_OR_NEWER
-    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
     #else
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
     #endif
     public static void RegisterRuntimeType()
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
             var visual = new global::Gum.GueDeriving.ContainerRuntime();
-            var element = ObjectFinder.Self.GetElementSave("ComponentWithStates") ?? throw new System.InvalidOperationException("Could not find an element named ComponentWithStates - did you forget to load a Gum project?");
-            element.SetGraphicalUiElement(visual, RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("ComponentWithStates");
+            element.SetGraphicalUiElement(visual, global::RenderingLibrary.SystemManagers.Default);
             if(createForms) visual.FormsControlAsObject = new ComponentWithStates(visual);
             return visual;
         });
@@ -48,27 +49,23 @@ partial class ComponentWithStates
         set
         {
             _colorCategoryState = value;
-            var appliedDynamically = false;
-            if(!appliedDynamically)
+            switch (value)
             {
-                switch (value)
-                {
-                    case ColorCategory.RedState:
-                        this.ColoredRectangleInstance.FillBlue = 0;
-                        this.ColoredRectangleInstance.FillGreen = 0;
-                        this.ColoredRectangleInstance.FillRed = 255;
-                        break;
-                    case ColorCategory.GreenState:
-                        this.ColoredRectangleInstance.FillBlue = 0;
-                        this.ColoredRectangleInstance.FillGreen = 255;
-                        this.ColoredRectangleInstance.FillRed = 0;
-                        break;
-                    case ColorCategory.BlueState:
-                        this.ColoredRectangleInstance.FillBlue = 255;
-                        this.ColoredRectangleInstance.FillGreen = 0;
-                        this.ColoredRectangleInstance.FillRed = 0;
-                        break;
-                }
+                case ColorCategory.RedState:
+                    this.ColoredRectangleInstance.FillBlue = 0;
+                    this.ColoredRectangleInstance.FillGreen = 0;
+                    this.ColoredRectangleInstance.FillRed = 255;
+                    break;
+                case ColorCategory.GreenState:
+                    this.ColoredRectangleInstance.FillBlue = 0;
+                    this.ColoredRectangleInstance.FillGreen = 255;
+                    this.ColoredRectangleInstance.FillRed = 0;
+                    break;
+                case ColorCategory.BlueState:
+                    this.ColoredRectangleInstance.FillBlue = 255;
+                    this.ColoredRectangleInstance.FillGreen = 0;
+                    this.ColoredRectangleInstance.FillRed = 0;
+                    break;
             }
         }
     }
@@ -80,16 +77,61 @@ partial class ComponentWithStates
         ReactToGeneratedVisual();
         CustomInitialize();
     }
-    public ComponentWithStates() : base(new ContainerRuntime())
+    private static ContainerRuntime CreateRootVisual()
     {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
+            return new ContainerRuntime();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+    }
+    public ComponentWithStates() : base(CreateRootVisual())
+    {
+        var wasSuspended = global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended;
+        global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = true;
+        try
+        {
 
-         
+            var elementSave = GetGumElementSave();
+            if (elementSave != null)
+            {
+                this.Visual.Tag = elementSave;
+                this.Visual.ElementSave = elementSave;
+                global::GumRuntime.ElementSaveExtensions.AddStatesAndCategoriesRecursivelyToGue(this.Visual, elementSave);
+            }
+            if (this.Visual.ElementSave != null)
+            {
+                ((global::Gum.GueDeriving.ContainerRuntime)this.Visual).IsRenderTarget = false;
+            }
+             
 
-        InitializeInstances();
+            InitializeInstances();
 
-        ApplyDefaultVariables();
-        AssignParents();
-        ReactToGeneratedVisual();
+            ApplyDefaultVariables();
+            AssignParents();
+            if (elementSave != null)
+            {
+                var referenceGraph = global::GumRuntime.VariableReferenceGraph.GetFor(elementSave);
+                if (referenceGraph.HasRows) referenceGraph.ApplyAll(elementSave, this.Visual);
+            }
+            this.Visual.AfterFullCreation();
+            ReactToGeneratedVisual();
+        }
+        finally
+        {
+            global::Gum.Wireframe.GraphicalUiElement.IsAllLayoutSuspended = wasSuspended;
+        }
+        if (!wasSuspended)
+        {
+            this.Visual.UpdateFontRecursive();
+            this.Visual.UpdateLayout();
+            this.Visual.ReevaluateLiveLayoutReferences();
+        }
         CustomInitialize();
     }
     protected virtual void InitializeInstances()
@@ -100,12 +142,16 @@ partial class ComponentWithStates
         if (ColoredRectangleInstance.ElementSave != null) ColoredRectangleInstance.SetInitialState();
         ColoredRectangleInstance.IsFilled = true;
         ColoredRectangleInstance.StrokeWidth = 0f;
+        ColoredRectangleInstance.AfterFullCreation();
+        ColoredRectangleInstance.Tag = this.Visual.ElementSave?.GetInstance("ColoredRectangleInstance");
+        ColoredRectangleInstance.ElementGueContainingThis = this.Visual;
         ColoredRectangleInstance.Name = "ColoredRectangleInstance";
     }
     protected virtual void InitializeInstancesFromVisual()
     {
         ColoredRectangleInstance = this.Visual?.GetGraphicalUiElementByName("ColoredRectangleInstance") as global::Gum.GueDeriving.RectangleRuntime;
     }
+    protected virtual global::Gum.DataTypes.ElementSave GetGumElementSave() => global::Gum.Managers.ObjectFinder.Self.GetElementSave("ComponentWithStates");
     protected virtual void AssignParents()
     {
         this.Visual.AddChild(this.ColoredRectangleInstance);
