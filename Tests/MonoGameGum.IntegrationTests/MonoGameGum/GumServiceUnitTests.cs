@@ -12,6 +12,9 @@ using Xunit;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
+// The enclosing MonoGameGum namespace holds an obsolete GumService shim; bind to the real type.
+using GumService = global::Gum.GumService;
+
 [Collection(SharedGame.CollectionName)]
 public class GumServiceUnitTests : BaseTestClass
 {
@@ -111,7 +114,7 @@ public class GumServiceUnitTests : BaseTestClass
 
     public class Game1 : SharedGameLease
     {
-        global::Gum.GumService GumUI => global::Gum.GumService.Default;
+        GumService GumUI => GumService.Default;
 
         protected override void OnInitialize()
         {
