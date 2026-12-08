@@ -412,15 +412,13 @@ public class DesignTokenPicker : IDesignTokenPicker
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
         TokenValue value = ReadValue(row, type);
 
-        // A color goes in the top-level colors group, so the prompt asks for the name inside it.
-        string group = type == "color" ? ColorsGroup + "." : string.Empty;
-        string message = type == "color"
-            ? $"Name of the color in the {ColorsGroup} group of {Path.GetFileName(fullPath)}."
-            : $"Save this value as a token in {Path.GetFileName(fullPath)}.";
+        // A token goes in its type's top-level group, so the prompt asks for the name inside it.
+        string group = TypeGroups[type] + ".";
+        string message = $"Name of the token in the {TypeGroups[type]} group of {Path.GetFileName(fullPath)}.";
         string? name = _dialogService.GetUserString(message, "Save as Token",
             new GetUserStringOptions
             {
-                InitialValue = type == "color" ? string.Empty : type + ".",
+                InitialValue = string.Empty,
                 Validator = candidate => TryAddToken(before, group + candidate, value, out _, out string? refusal) ? null : refusal,
             });
         if (name == null || !TryAddToken(before, group + name, value, out byte[]? after, out _))
@@ -473,8 +471,26 @@ public class DesignTokenPicker : IDesignTokenPicker
         _ => false,
     };
 
-    // The top-level group a saved color goes in, typed "color" when Gum creates it.
-    private const string ColorsGroup = "colors";
+    // The top-level group a saved token of each type goes in, created with that $type.
+    private static readonly Dictionary<string, string> TypeGroups = new Dictionary<string, string>
+    {
+        ["color"] = "colors",
+        ["dimension"] = "dimensions",
+        ["number"] = "numbers",
+        ["string"] = "strings",
+        ["boolean"] = "booleans",
+        ["fontFamily"] = "fontFamilies",
+        ["fontWeight"] = "fontWeights",
+    };
+
+    // Whether the group's $type is already this text: SetType on a copy changes no text then (AmberIndex counts only
+    // edits that change the text in Version).
+    private static bool HasType(TokenDocument document, string group, string type)
+    {
+        TokenDocument copy = TokenDocument.Load(document.ToUtf8Bytes());
+        int version = copy.Version;
+        return copy.SetType(group, type).Applied && copy.Version == version;
+    }
 
     // A token's $type, the $value AddToken writes, and the typed SetValue that replaces it with the row's value. AmberIndex
     // 0.3.0 has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
@@ -506,25 +522,19 @@ public class DesignTokenPicker : IDesignTokenPicker
     {
         after = null;
         TokenDocument document = before == null ? TokenDocument.Create() : TokenDocument.Load(before);
-        TokenEditResult result;
-        if (value.Type == "color")
+        // A new type group carries the $type, so its tokens have none. An existing group keeps its own $type (other tokens
+        // may depend on it); when that is missing or another type, the token says its type itself.
+        string group = TypeGroups[value.Type];
+        string? tokenType = null;
+        if (document.AddGroup(group).Applied)
         {
-            // A new colors group carries "$type": "color", so its tokens have none. An existing group keeps its own $type
-            // (other tokens may depend on it); when that is missing or another type, the token says "color" itself.
-            if (document.AddGroup(ColorsGroup).Applied)
-            {
-                document.SetType(ColorsGroup, "color");
-            }
-            result = document.AddToken(path, null, value.AddJson, null);
-            if (result.Error?.Kind is TokenErrorKind.MissingType or TokenErrorKind.TypeMismatch)
-            {
-                result = document.AddToken(path, value.Type, value.AddJson, null);
-            }
+            document.SetType(group, value.Type);
         }
-        else
+        else if (!HasType(document, group, value.Type))
         {
-            result = document.AddToken(path, value.Type, value.AddJson, null);
+            tokenType = value.Type;
         }
+        TokenEditResult result = document.AddToken(path, tokenType, value.AddJson, null);
         if (result.Applied && value.SetValue != null)
         {
             result = value.SetValue(document, path);

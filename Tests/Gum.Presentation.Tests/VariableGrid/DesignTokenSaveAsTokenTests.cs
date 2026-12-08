@@ -133,6 +133,31 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         { "Visible", false, null, null, new[] { "boolean" }, "boolean", "false" },
     };
 
+    private static readonly Dictionary<string, string> GroupNames = new()
+    {
+        ["color"] = "colors", ["dimension"] = "dimensions", ["number"] = "numbers", ["string"] = "strings",
+        ["boolean"] = "booleans", ["fontFamily"] = "fontFamilies", ["fontWeight"] = "fontWeights",
+    };
+
+    // An existing group whose $type is missing or another type keeps it; the token says its type itself, for every type.
+    [Fact]
+    public void SaveAsToken_IntoAnExistingGroupOfAnotherType_GivesTheTokenItsOwnType()
+    {
+        File.WriteAllText(BrandPath, """{ "numbers": { "$type": "dimension", "gap": { "$value": "4px" } } }""");
+        _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        _button.DefaultState!.SetValue("Label.FontSize", 20, "int");
+        _promptAnswer = "size";
+
+        _sut.SaveAsToken(new DesignTokenRow("FontSize", new[] { "number", "dimension" }, _button, _label, _button.DefaultState!));
+
+        using System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(BrandPath));
+        System.Text.Json.JsonElement numbers = json.RootElement.GetProperty("numbers");
+        numbers.GetProperty("$type").GetString().ShouldBe("dimension");
+        numbers.GetProperty("size").GetProperty("$type").GetString().ShouldBe("number");
+        SavedToken("numbers.size").Value.ShouldBe("20");
+        Lines().ShouldBe(new[] { "FontSize = {Brand:numbers.size}" });
+    }
+
     [Theory]
     [MemberData(nameof(TypedRows))]
     public void SaveAsToken_ShouldSaveEachRowTypeAsItsTokenType_AndBindTheRow(string leftSide, object value, string? unitsVariable,
@@ -143,17 +168,25 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         {
             _button.DefaultState!.SetValue("Label." + unitsVariable, units, units!.GetType().Name);
         }
-        _promptAnswer = savedType + ".saved";
+        _promptAnswer = "saved";
         DesignTokenRow row = new DesignTokenRow(leftSide, types, _button, _label, _button.DefaultState!);
+        string group = GroupNames[savedType];
 
         _sut.CanSaveAsToken(row).ShouldBeTrue();
         _sut.SaveAsToken(row);
 
-        _promptOptions!.InitialValue.ShouldBe(savedType + ".");
-        DesignTokenInfo token = SavedToken(savedType + ".saved");
+        // The prompt asks for the name inside the type's top-level group, which carries the $type.
+        _promptOptions!.InitialValue.ShouldBe("");
+        using (System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(DesignPath)))
+        {
+            System.Text.Json.JsonElement groupElement = json.RootElement.GetProperty(group);
+            groupElement.GetProperty("$type").GetString().ShouldBe(savedType);
+            groupElement.GetProperty("saved").TryGetProperty("$type", out _).ShouldBeFalse();
+        }
+        DesignTokenInfo token = SavedToken(group + ".saved");
         token.Type.ShouldBe(savedType);
         token.Value.ShouldBe(shownValue);
-        Lines().ShouldBe(new[] { $"{leftSide} = {{Design:{savedType}.saved}}" });
+        Lines().ShouldBe(new[] { $"{leftSide} = {{Design:{group}.saved}}" });
         _sut.CanSaveAsToken(row).ShouldBeFalse("the row is bound now");
     }
 
