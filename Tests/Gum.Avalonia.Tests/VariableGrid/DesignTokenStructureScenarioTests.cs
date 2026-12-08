@@ -636,12 +636,12 @@ public class DesignTokenStructureScenarioTests
         Lines(element, "Label.VariableReferences", bigNow).ShouldBe(new[] { "Color = {Brand:color.primary}" });
         Lines(element, "Label.VariableReferences").ShouldBe(new[] { "X = {Brand:spacing.md}" });
 
-        // The pill's x removes the token (#8996).
-        global::Avalonia.Controls.Border pillHost = global::Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(grid.Row("Color"))
+        // The bound box's detach icon removes the token (#8996).
+        global::Avalonia.Controls.Border boundBox = global::Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(grid.Row("Color"))
             .OfType<global::Avalonia.Controls.Grid>().First().Children.OfType<global::Avalonia.Controls.Border>()
-            .Single(border => border.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.PillClass));
-        global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(pillHost).OfType<global::Avalonia.Controls.Button>()
-            .Single(button => button.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.PillRemoveClass))
+            .Single(border => border.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.BoundBoxClass));
+        global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(boundBox).OfType<global::Avalonia.Controls.Button>()
+            .Single(button => button.Classes.Contains(Gum.Avalonia.Plugins.VariableGrid.DesignTokenChip.DetachClass))
             .RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
         grid.Settle();
         element = grid.SelectedState.SelectedElement!;

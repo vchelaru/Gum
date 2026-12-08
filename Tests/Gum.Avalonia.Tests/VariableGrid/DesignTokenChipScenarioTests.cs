@@ -44,10 +44,10 @@ public class DesignTokenChipScenarioTests
         return frame.Children.OfType<Border>().Single(border => border.Classes.Contains(DesignTokenChip.ChipClass));
     }
 
-    private static Border Pill(VariableGridHarness grid, string memberName)
+    private static Border BoundBox(VariableGridHarness grid, string memberName)
     {
         Grid frame = grid.Row(memberName).GetVisualAncestors().OfType<Grid>().First();
-        return frame.Children.OfType<Border>().Single(border => border.Classes.Contains(DesignTokenChip.PillClass));
+        return frame.Children.OfType<Border>().Single(border => border.Classes.Contains(DesignTokenChip.BoundBoxClass));
     }
 
     private static void HoverRow(VariableGridHarness grid, string memberName)
@@ -191,7 +191,7 @@ public class DesignTokenChipScenarioTests
         Chip(grid, "X").IsVisible.ShouldBeTrue();
     }
     [AvaloniaFact]
-    public void PickingAColorToken_ShowsAPillWithNoSetByLine_AndItsXRemovesTheToken()
+    public void PickingAColorToken_ShowsABoxInPlaceOfTheEditor_AndItsDetachIconRemovesTheToken()
     {
         (VariableGridHarness grid, _, _) = Create();
         using (grid)
@@ -201,33 +201,50 @@ public class DesignTokenChipScenarioTests
             menu.Hide();
             grid.Settle();
 
-            Border pill = Pill(grid, "Color");
-            pill.IsVisible.ShouldBeTrue();
-            ToolTip.GetTip((Control)pill.Child!).ShouldBe("#3366FF");
-            pill.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "primary");
+            Border host = BoundBox(grid, "Color");
+            host.IsVisible.ShouldBeTrue();
+            Border box = (Border)host.Child!;
+            ToolTip.GetTip(box).ShouldBe("#3366FF");
+            host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "primary");
             string.IsNullOrEmpty(grid.Member("Color").DetailText).ShouldBeTrue();
             string.IsNullOrEmpty(grid.Member("Alpha").DetailText).ShouldBeTrue();
-            // The pill covers the whole value editor: the Alpha slider's "0" and "255" labels do not show under it.
-            Border alphaHost = Pill(grid, "Alpha");
-            alphaHost.IsVisible.ShouldBeTrue();
-            Rect covered = new Rect(alphaHost.Bounds.Size);
-            foreach (TextBlock label in grid.Row("Alpha").GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text is "0" or "255" && text.IsEffectivelyVisible))
+            // The box covers the whole value editor: the Color row's swatch, "#" and hex field, and the Alpha
+            // slider's "0" and "255" labels and its field, do not show beside or under it.
+            foreach (string member in new[] { "Color", "Alpha" })
             {
-                Point topLeft = label.TranslatePoint(new Point(0, 0), alphaHost)!.Value;
-                covered.Contains(new Rect(topLeft, label.Bounds.Size)).ShouldBeTrue($"label {label.Text} at {topLeft} outside {covered}");
+                Border memberHost = BoundBox(grid, member);
+                memberHost.IsVisible.ShouldBeTrue();
+                Rect covered = new Rect(memberHost.Bounds.Size);
+                List<Control> editorParts = grid.Row(member).GetVisualDescendants().OfType<Control>()
+                    .Where(control => control.IsEffectivelyVisible && (control is TextBox or Button || control is TextBlock { Text: "0" or "255" or "#" }))
+                    .ToList();
+                editorParts.ShouldNotBeEmpty();
+                foreach (Control part in editorParts)
+                {
+                    Point topLeft = part.TranslatePoint(new Point(0, 0), memberHost)!.Value;
+                    covered.Contains(new Rect(topLeft, part.Bounds.Size)).ShouldBeTrue($"{member}: {part.GetType().Name} at {topLeft} outside {covered}");
+                }
             }
+            // Shaped like the field it replaces: as tall as the hex text box.
+            box.Bounds.Height.ShouldBe(grid.Row("Color").GetVisualDescendants().OfType<TextBox>().First(text => text.IsEffectivelyVisible).Bounds.Height, 0.5);
 
-            pill.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains(DesignTokenChip.PillRemoveClass))
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Button detach = box.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains(DesignTokenChip.DetachClass));
+            // The detach icon shows only while the row is hovered.
+            HoverRow(grid, "Visible");
+            detach.IsVisible.ShouldBeFalse();
+            HoverRow(grid, "Color");
+            detach.IsVisible.ShouldBeTrue();
+
+            detach.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             grid.Settle();
 
             (grid.SelectedState.SelectedElement!.DefaultState!.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
-            Pill(grid, "Color").IsVisible.ShouldBeFalse();
+            BoundBox(grid, "Color").IsVisible.ShouldBeFalse();
         }
     }
 
     [AvaloniaFact]
-    public void PickingANumberToken_ShowsAPill_AndItsXKeepsOtherLines_AndMakesTheFieldEditableAgain()
+    public void PickingANumberToken_ShowsABox_AndDetachingKeepsOtherLines_AndMakesTheFieldEditableAgain()
     {
         (VariableGridHarness grid, ComponentSave button, _) = Create();
         using (grid)
@@ -255,22 +272,22 @@ public class DesignTokenChipScenarioTests
             // A non-token reference keeps its "Set by" line.
             grid.Member("Y").DetailText!.ShouldContain("Set by 3");
 
-            Border host = Pill(grid, "Width");
+            Border host = BoundBox(grid, "Width");
             host.IsVisible.ShouldBeTrue();
             host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "md");
 
-            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.PillRemoveClass))
+            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.DetachClass))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             grid.Settle();
 
             Lines().ShouldBe(new[] { "Y = 3" });
-            Pill(grid, "Width").IsVisible.ShouldBeFalse();
+            BoundBox(grid, "Width").IsVisible.ShouldBeFalse();
             grid.Member("Width").IsReadOnly.ShouldBeFalse();
         }
     }
 
     [AvaloniaFact]
-    public void MixedMultiSelect_ShowsAMixedPill_ItsMenuChecksNothing_AndItsXUnbindsEveryInstance()
+    public void MixedMultiSelect_ShowsAMixedBox_ItsMenuChecksNothing_AndDetachingUnbindsEveryInstance()
     {
         (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
         using (grid)
@@ -285,7 +302,7 @@ public class DesignTokenChipScenarioTests
             grid.Select(button);
             grid.Select(label, caption);
 
-            Border host = Pill(grid, "X");
+            Border host = BoundBox(grid, "X");
             host.IsVisible.ShouldBeTrue();
             host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "Mixed");
 
@@ -295,7 +312,7 @@ public class DesignTokenChipScenarioTests
             menu.Items.OfType<MenuItem>().ShouldAllBe(item => item.Icon == null);
             menu.Hide();
 
-            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.PillRemoveClass))
+            host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.DetachClass))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             grid.Settle();
 
@@ -304,12 +321,12 @@ public class DesignTokenChipScenarioTests
             {
                 (element.DefaultState!.GetVariableListSave(name + ".VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
             }
-            Pill(grid, "X").IsVisible.ShouldBeFalse();
+            BoundBox(grid, "X").IsVisible.ShouldBeFalse();
         }
     }
 
     [AvaloniaFact]
-    public void ClickingThePill_OpensTheFlatMenu_WithTheBoundTokenChecked()
+    public void ClickingTheBox_OpensTheFlatMenu_WithTheBoundTokenChecked()
     {
         (VariableGridHarness grid, _, _) = Create();
         using (grid)
@@ -319,9 +336,9 @@ public class DesignTokenChipScenarioTests
             menu.Hide();
             grid.Settle();
 
-            Border pill = (Border)Pill(grid, "Color").Child!;
+            Border pill = (Border)BoundBox(grid, "Color").Child!;
             grid.Input.ClickAt(pill.TranslatePoint(new Point(8, pill.Bounds.Height / 2), grid.Input.Window)!.Value);
-            menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(Pill(grid, "Color"))!;
+            menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(BoundBox(grid, "Color"))!;
 
             menu.Items.OfType<MenuItem>().ShouldAllBe(item => item.ItemsSource == null);
             Find(menu.Items, "primary").Icon.ShouldNotBeNull();
