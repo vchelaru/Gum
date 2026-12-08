@@ -456,7 +456,8 @@ public sealed class VariableReferenceGraph
 
                         string left = line.Substring(0, equalsIndex).Trim();
                         string right = line.Substring(equalsIndex + 1).Trim();
-                        if (left.Length == 0 || right.Length == 0)
+                        // A design token row is resolved and baked by the tool; the runtime never evaluates it.
+                        if (left.Length == 0 || right.Length == 0 || DesignTokenReferences.IsTokenReference(right))
                         {
                             continue;
                         }

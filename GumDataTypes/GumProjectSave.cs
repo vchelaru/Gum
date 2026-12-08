@@ -217,6 +217,15 @@ public class GumProjectSave
         /// <c>ReversesChildren</c> variable shares this slot.
         /// </summary>
         ExplicitAnimationFileReferences = 11,
+
+        /// <summary>
+        /// A <c>VariableReferences</c> row may read a design token from a DTCG token file (<c>Color = {Brand:color.primary}</c>,
+        /// #8975). The tool resolves the token and bakes its value into the save; the runtime skips the row and keeps that value
+        /// (<c>DesignTokenReferences.IsTokenReference</c>). Files saved at this version use the same XML
+        /// format as <see cref="ExplicitAnimationFileReferences"/>; the bump exists so a tool that does not know tokens refuses
+        /// the file instead of reporting each token row as a broken reference and dropping its value on the next apply.
+        /// </summary>
+        DesignTokens = 12,
     }
 
     /// <summary>
@@ -233,7 +242,7 @@ public class GumProjectSave
     /// explicitly stamp this version. Marking them at the native version is honest — the project
     /// genuinely uses those features — and lets the gate show those variables immediately.
     /// </remarks>
-    public const int NativeVersion = (int)GumxVersions.ExplicitAnimationFileReferences;
+    public const int NativeVersion = (int)GumxVersions.DesignTokens;
 
     #region Fields
 

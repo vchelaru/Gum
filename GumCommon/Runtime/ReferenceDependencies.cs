@@ -215,8 +215,9 @@ public static class ReferenceDependencies
         }
 
         string right = referenceLine.Substring(equalsIndex + 1);
-        // Every element path has a folder prefix, so this skips the common row cheaply.
-        if (right.IndexOf('/') < 0)
+        // Every element path has a folder prefix, so this skips the common row cheaply. A design token row is never
+        // evaluated at runtime, so it reads nothing.
+        if (right.IndexOf('/') < 0 || DesignTokenReferences.IsTokenReference(right))
         {
             return null;
         }

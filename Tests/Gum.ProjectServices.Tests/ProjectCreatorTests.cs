@@ -178,14 +178,14 @@ public class ProjectCreatorTests : IDisposable
     }
 
     [Fact]
-    public void Create_ShouldStampVersionEleven()
+    public void Create_ShouldStampVersionTwelve()
     {
         string filePath = Path.Combine(_tempDirectory, "TestProject.gumx");
 
         GumProjectSave project = _sut.Create(filePath);
 
-        project.Version.ShouldBe(11);
-        File.ReadAllText(filePath).ShouldContain("<Version>11</Version>");
+        project.Version.ShouldBe(12);
+        File.ReadAllText(filePath).ShouldContain("<Version>12</Version>");
     }
 
     [Fact]
