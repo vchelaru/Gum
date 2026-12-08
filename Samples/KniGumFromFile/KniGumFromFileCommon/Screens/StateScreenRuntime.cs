@@ -8,7 +8,7 @@ using RenderingLibrary.Graphics;
 using System.Linq;
 
 using Gum.GueDeriving;
-partial class StateScreenRuntime : Gum.Wireframe.BindableGue
+partial class StateScreenRuntime : Gum.Wireframe.GraphicalUiElement
 {
     partial void CustomInitialize()
     {

@@ -8,7 +8,7 @@ using RenderingLibrary.Graphics;
 using System.Linq;
 
 using Gum.GueDeriving;
-partial class OffsetLayerScreenRuntime : Gum.Wireframe.BindableGue
+partial class OffsetLayerScreenRuntime : Gum.Wireframe.GraphicalUiElement
 {
     partial void CustomInitialize()
     {

@@ -1,21 +1,24 @@
 //Code for ComponentWithState (Container)
-using GumRuntime;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using Gum.GueDeriving;
-public partial class ComponentWithStateRuntime:ContainerRuntime
+[global::Gum.DataTypes.GumElement("ComponentWithState")]
+partial class ComponentWithStateRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ComponentWithState", typeof(ComponentWithStateRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ComponentWithState", typeof(ComponentWithStateRuntime));
     }
     public enum LeftSideCategory
     {
@@ -28,40 +31,74 @@ public partial class ComponentWithStateRuntime:ContainerRuntime
         Blue,
     }
 
-    public LeftSideCategory LeftSideCategoryState
+    LeftSideCategory? _leftSideCategoryState;
+    public LeftSideCategory? LeftSideCategoryState
     {
+        get => _leftSideCategoryState;
         set
         {
-            if(Categories.ContainsKey("LeftSideCategory"))
+            _leftSideCategoryState = value;
+            if(value != null)
             {
-                var category = Categories["LeftSideCategory"];
-                var state = category.States.Find(item => item.Name == value.ToString());
-                this.ApplyState(state);
-            }
-            else
-            {
-                var category = ((Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "LeftSideCategory");
-                var state = category.States.Find(item => item.Name == value.ToString());
-                this.ApplyState(state);
+                string stateName;
+                switch (value.Value)
+                {
+                    case LeftSideCategory.Red: stateName = @"Red"; break;
+                    case LeftSideCategory.Green: stateName = @"Green"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
+                if(Categories.ContainsKey("LeftSideCategory"))
+                {
+                    this.ApplyState("LeftSideCategory", stateName);
+                }
+                else
+                {
+                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "LeftSideCategory");
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
 
-    public RightSideCategory RightSideCategoryState
+    RightSideCategory? _rightSideCategoryState;
+    public RightSideCategory? RightSideCategoryState
     {
+        get => _rightSideCategoryState;
         set
         {
-            if(Categories.ContainsKey("RightSideCategory"))
+            _rightSideCategoryState = value;
+            if(value != null)
             {
-                var category = Categories["RightSideCategory"];
-                var state = category.States.Find(item => item.Name == value.ToString());
-                this.ApplyState(state);
-            }
-            else
-            {
-                var category = ((Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "RightSideCategory");
-                var state = category.States.Find(item => item.Name == value.ToString());
-                this.ApplyState(state);
+                string stateName;
+                switch (value.Value)
+                {
+                    case RightSideCategory.Yellow: stateName = @"Yellow"; break;
+                    case RightSideCategory.Blue: stateName = @"Blue"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
+                if(Categories.ContainsKey("RightSideCategory"))
+                {
+                    this.ApplyState("RightSideCategory", stateName);
+                }
+                else
+                {
+                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "RightSideCategory");
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
@@ -72,8 +109,8 @@ public partial class ComponentWithStateRuntime:ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("ComponentWithState");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("ComponentWithState");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -81,8 +118,8 @@ public partial class ComponentWithStateRuntime:ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        LeftSideRectangle = this.GetGraphicalUiElementByName("LeftSideRectangle") as ColoredRectangleRuntime;
-        RightSideRectangle = this.GetGraphicalUiElementByName("RightSideRectangle") as ColoredRectangleRuntime;
+        LeftSideRectangle = this.GetGraphicalUiElementByName("LeftSideRectangle") as global::Gum.GueDeriving.ColoredRectangleRuntime;
+        RightSideRectangle = this.GetGraphicalUiElementByName("RightSideRectangle") as global::Gum.GueDeriving.ColoredRectangleRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

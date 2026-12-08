@@ -1,21 +1,24 @@
 //Code for ComponentWithExposedVariable (Container)
-using GumRuntime;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-
-using Gum.GueDeriving;
-public partial class ComponentWithExposedVariableRuntime:ContainerRuntime
+[global::Gum.DataTypes.GumElement("ComponentWithExposedVariable")]
+partial class ComponentWithExposedVariableRuntime : ContainerRuntime
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ComponentWithExposedVariable", typeof(ComponentWithExposedVariableRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("ComponentWithExposedVariable", typeof(ComponentWithExposedVariableRuntime));
     }
     public TextRuntime TextInstance { get; protected set; }
 
@@ -29,8 +32,8 @@ public partial class ComponentWithExposedVariableRuntime:ContainerRuntime
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("ComponentWithExposedVariable");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("ComponentWithExposedVariable");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 
@@ -38,7 +41,7 @@ public partial class ComponentWithExposedVariableRuntime:ContainerRuntime
     }
     public override void AfterFullCreation()
     {
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as TextRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

@@ -1,19 +1,24 @@
 //Code for StartScreen
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
-using Gum;
-using Gum.GueDeriving;
 using RenderingLibrary.Graphics;
 using System.Linq;
-partial class StartScreenRuntime : Gum.Wireframe.BindableGue
+[global::Gum.DataTypes.GumElement("StartScreen")]
+partial class StartScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
 {
-    [System.Runtime.CompilerServices.ModuleInitializer]
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
     public static void RegisterRuntimeType()
     {
-        GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("StartScreen", typeof(StartScreenRuntime));
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("StartScreen", typeof(StartScreenRuntime));
     }
     public TextRuntime TextInstance { get; protected set; }
 
@@ -21,8 +26,8 @@ partial class StartScreenRuntime : Gum.Wireframe.BindableGue
     {
         if(fullInstantiation)
         {
-            var element = ObjectFinder.Self.GetElementSave("StartScreen");
-            element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+            var element = ObjectFinder.Self.GetRequiredElementSave("StartScreen");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
         }
 
 

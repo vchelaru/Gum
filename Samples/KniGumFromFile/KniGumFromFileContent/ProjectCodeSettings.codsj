@@ -1,12 +1,12 @@
 {
-  "CommonUsingStatements": "using Gum.Converters;\r\nusing Gum.DataTypes;\r\nusing Gum.Managers;\r\nusing Gum.Wireframe;\r\n\r\nusing RenderingLibrary.Graphics;\r\n\r\nusing SkiaGum;\r\nusing SkiaGum.GueDeriving;\r\nusing SkiaGum.Renderables;\r\n",
-  "CodeProjectRoot": null,
+  "CommonUsingStatements": "using Gum.Converters;\r\nusing Gum.DataTypes;\r\nusing Gum.Managers;\r\nusing Gum.Wireframe;\r\n\r\nusing RenderingLibrary.Graphics;\r\n\r\nusing System.Linq;\r\n\nusing Gum.GueDeriving;",
+  "CodeProjectRoot": "..\\KniGumFromFileCommon\\",
   "RootNamespace": null,
   "AppendFolderToNamespace": false,
   "InheritanceLocation": 1,
   "ObjectInstantiationType": 1,
-  "DefaultScreenBase": "SkiaGum.GueDeriving.ContainerRuntime",
-  "OutputLibrary": 1,
+  "DefaultScreenBase": "Gum.Wireframe.BindableGue",
+  "OutputLibrary": 4,
   "AdjustPixelValuesForDensity": false,
   "BaseTypesNotCodeGenerated": null,
   "GenerateGumDataTypes": false
