@@ -19,13 +19,16 @@ for attempt in $(seq 1 "$max_attempts"); do
   echo "apt-install: attempt $attempt of $max_attempts failed with exit code $rc" >&2
   if [ "$attempt" -lt "$max_attempts" ]; then
     delay=${delays[$((attempt - 1))]}
-    # A slow runner mirror (azure.archive.ubuntu.com) times out every attempt the same way, so
-    # retries put the main Ubuntu archive first in the runner's mirror list.
+    # A slow runner mirror (azure or ec2 archive.ubuntu.com) stalls every attempt the same way.
+    # Putting the main archive first in the list did not stop apt from using the runner mirror,
+    # so retries replace the list with the main Ubuntu archive alone.
     mirrors=/etc/apt/apt-mirrors.txt
-    if [ -f "$mirrors" ] && ! head -n 1 "$mirrors" | grep -q '^http://archive.ubuntu.com/'; then
-      echo "apt-install: putting http://archive.ubuntu.com/ubuntu/ first in $mirrors" >&2
-      { echo "http://archive.ubuntu.com/ubuntu/"; cat "$mirrors"; } | sudo tee "$mirrors.new" > /dev/null &&
-        sudo mv "$mirrors.new" "$mirrors"
+    main_archive=http://archive.ubuntu.com/ubuntu/
+    if [ -f "$mirrors" ] && [ "$(cat "$mirrors")" != "$main_archive" ]; then
+      echo "apt-install: mirror list was:" >&2
+      sed 's/^/  /' "$mirrors" >&2
+      echo "apt-install: replacing it with $main_archive only" >&2
+      echo "$main_archive" | sudo tee "$mirrors" > /dev/null
     fi
     echo "apt-install: retrying in ${delay}s" >&2
     sleep "$delay"
