@@ -74,6 +74,10 @@ MIT License
     notices (code it incorporates from other projects) are published at:
         https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
 
+AmberIndex — Copyright (c) 2026 Jeremy Swartwood
+    https://github.com/kaltinril/AmberIndex
+    NuGet: AmberIndex
+
 Avalonia — Copyright (c) AvaloniaUI OÜ
     https://github.com/AvaloniaUI/Avalonia
     NuGet: Avalonia, Avalonia.Controls.ColorPicker, Avalonia.Desktop,
