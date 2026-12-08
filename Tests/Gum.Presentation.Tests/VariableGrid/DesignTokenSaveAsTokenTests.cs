@@ -80,7 +80,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     {
         foreach ((string channel, int value) in new[] { ("Red", red), ("Green", green), ("Blue", blue), ("Alpha", alpha) })
         {
-            _button.DefaultState.SetValue($"Label.{prefix}{channel}", value, "int");
+            _button.DefaultState!.SetValue($"Label.{prefix}{channel}", value, "int");
         }
     }
 
@@ -91,10 +91,10 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     }
 
     private DesignTokenRow ColorRow(string leftSide = "Color") =>
-        new DesignTokenRow(leftSide, new[] { "color" }, _button, _label, _button.DefaultState);
+        new DesignTokenRow(leftSide, new[] { "color" }, _button, _label, _button.DefaultState!);
 
     private List<string> Lines() =>
-        ((VariableListSave<string>)_button.DefaultState.VariableLists.Single(list => list.Name == "Label.VariableReferences")).Value;
+        ((VariableListSave<string>)_button.DefaultState!.VariableLists.Single(list => list.Name == "Label.VariableReferences")).Value;
 
     private DesignTokenInfo SavedToken(string path)
     {
@@ -138,13 +138,13 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     public void SaveAsToken_ShouldSaveEachRowTypeAsItsTokenType_AndBindTheRow(string leftSide, object value, string? unitsVariable,
         object? units, string[] types, string savedType, string shownValue)
     {
-        _button.DefaultState.SetValue("Label." + leftSide, value, value is string ? "string" : value is bool ? "bool" : value is int ? "int" : "float");
+        _button.DefaultState!.SetValue("Label." + leftSide, value, value is string ? "string" : value is bool ? "bool" : value is int ? "int" : "float");
         if (unitsVariable != null)
         {
-            _button.DefaultState.SetValue("Label." + unitsVariable, units, units!.GetType().Name);
+            _button.DefaultState!.SetValue("Label." + unitsVariable, units, units!.GetType().Name);
         }
         _promptAnswer = savedType + ".saved";
-        DesignTokenRow row = new DesignTokenRow(leftSide, types, _button, _label, _button.DefaultState);
+        DesignTokenRow row = new DesignTokenRow(leftSide, types, _button, _label, _button.DefaultState!);
 
         _sut.CanSaveAsToken(row).ShouldBeTrue();
         _sut.SaveAsToken(row);
@@ -206,7 +206,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         _sut.SaveAsToken(ColorRow());
 
         File.ReadAllText(BrandPath).ShouldBe(BrandJson);
-        _button.DefaultState.VariableLists.ShouldBeEmpty();
+        _button.DefaultState!.VariableLists.ShouldBeEmpty();
         _undoManager.Verify(undo => undo.RequestLock(), Times.Never);
     }
 
@@ -278,7 +278,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     public void SaveAsToken_ShouldNotBeOffered_OnAColorRowAlreadyBoundToAToken()
     {
         ListBrand();
-        _button.DefaultState.VariableLists.Add(new VariableListSave<string>
+        _button.DefaultState!.VariableLists.Add(new VariableListSave<string>
         {
             Name = "Label.VariableReferences",
             Type = "string",
@@ -295,7 +295,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         File.WriteAllText(BrandPath, """{ "space": { "md": { "$type": "number", "$value": 4 } } }""");
         _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
 
-        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number", "dimension" }, _button, _label, _button.DefaultState));
+        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number", "dimension" }, _button, _label, _button.DefaultState!));
 
         menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
     }

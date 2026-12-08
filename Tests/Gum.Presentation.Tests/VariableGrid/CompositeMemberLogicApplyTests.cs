@@ -320,7 +320,7 @@ public class CompositeMemberLogicApplyTests : BaseTestClass
     public void Apply_ColorRow_ShouldOfferSaveAsToken_WhichSavesTheRowsToken()
     {
         ComponentSave component = MakeColorComponent();
-        DesignTokenRow row = new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState);
+        DesignTokenRow row = new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState!);
         Mock<IDesignTokenPicker> picker = new();
         picker.Setup(x => x.GetRow(It.IsAny<InstanceMember>())).Returns(row);
         picker.Setup(x => x.CanSaveAsToken(row)).Returns(true);
@@ -345,7 +345,7 @@ public class CompositeMemberLogicApplyTests : BaseTestClass
         ComponentSave component = MakeColorComponent();
         Mock<IDesignTokenPicker> picker = new();
         picker.Setup(x => x.GetRow(It.IsAny<InstanceMember>()))
-            .Returns(new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState));
+            .Returns(new DesignTokenRow("Color", new[] { "color" }, component, null, component.DefaultState!));
         CompositeMemberLogic logic = new(_selectedState.Object, _exposeVariableService.Object, _undoManager.Object, _guiCommands.Object,
             ObjectFinder.Self, new CompositeMemberRegistry(), _dialogService.Object, _nameVerifier.Object, _clipboardService.Object,
             new Lazy<IDesignTokenPicker>(() => picker.Object));

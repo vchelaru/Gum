@@ -52,7 +52,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
         _button.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = _button });
         foreach ((string channel, int value) in new[] { ("Red", 34), ("Green", 85), ("Blue", 255), ("Alpha", 255) })
         {
-            _button.DefaultState.SetValue("Label." + channel, value, "int");
+            _button.DefaultState!.SetValue("Label." + channel, value, "int");
         }
         _project.Components.Add(_button);
         ObjectFinder.Self.GumProjectSave = _project;
@@ -64,7 +64,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
         Mock<ISelectedState> selectedState = new();
         selectedState.Setup(x => x.SelectedElement).Returns(_button);
         selectedState.Setup(x => x.SelectedComponent).Returns(_button);
-        selectedState.Setup(x => x.SelectedStateSave).Returns(_button.DefaultState);
+        selectedState.Setup(x => x.SelectedStateSave).Returns(_button.DefaultState!);
         Mock<IReferenceFinderProjectProvider> projectProvider = new();
         projectProvider.Setup(x => x.GumProjectSave).Returns(_project);
         _undo = new UndoManager(selectedState.Object, new Mock<IUndoRenameLogic>().Object, new Mock<IGuiCommands>().Object,
@@ -98,10 +98,10 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
     private string DesignPath => Path.Combine(_directory, "Design.tokens.json");
 
     private DesignTokenRow ColorRow() =>
-        new DesignTokenRow("Color", new[] { "color" }, _button, _button.Instances[0], _button.DefaultState);
+        new DesignTokenRow("Color", new[] { "color" }, _button, _button.Instances[0], _button.DefaultState!);
 
     private List<string> Lines() =>
-        (_button.DefaultState.VariableLists.FirstOrDefault(list => list.Name == "Label.VariableReferences") as VariableListSave<string>)?.Value
+        (_button.DefaultState!.VariableLists.FirstOrDefault(list => list.Name == "Label.VariableReferences") as VariableListSave<string>)?.Value
         ?? new List<string>();
 
     [Fact]
