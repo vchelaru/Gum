@@ -26,6 +26,7 @@ Gum supports importing one or more elements from an existing Gum project (.gumj 
 * Elements referenced by instances or through inheritance
 * Referenced behaviors
 * Referenced files, such as .png or .ganx (Gum Animation Xml)
+* Entries for the [design token files](design-tokens.md#importing-elements-that-use-tokens) that imported elements read
 
 This option is useful if you would like to import a set of components, such as a restyled set of Forms controls.
 

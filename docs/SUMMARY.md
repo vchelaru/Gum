@@ -154,6 +154,7 @@
   * [Inheritance Location](gum-tool/code-tab/inheritance-location.md)
   * [Orphaned Code Files](gum-tool/code-tab/orphaned-code-files.md)
 * [Localization](gum-tool/localization.md)
+* [Design Tokens](gum-tool/design-tokens.md)
 * [Importing Elements](gum-tool/importing-elements.md)
 * [Menu](gum-tool/menu/README.md)
   * [Content](gum-tool/menu/content.md)

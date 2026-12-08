@@ -21,6 +21,10 @@ Docs are for people who want to get something done and will not read more than t
 1. **Before writing prose:** read the page you are editing and one or two sibling pages in the same folder, and match their sentence length and voice.
 2. **Before committing:** re-read every new paragraph against those pages and the **Prose Style** and **Tone and Style** sections below. Cut explanation the neighbors would not include.
 
+## Open With the Happy Path
+
+A feature page opens with the happy path: the numbered steps most users take in the tool or API to use the feature. How it works underneath, file formats, manual edits and options come after those steps, so a reader never thinks the optional details are required.
+
 ## Organize by Functionality, Not API Type
 
 A page's home is the functional section a user browses when they have the problem it solves, not a type-indexed folder chosen because that's where the class lives. A new feature's primary explanation goes in its task-based section (e.g. cursor hit-testing for scaled/render-target rendering under `events-and-interactivity/`); the `gum-code-reference/<Type>/` folders hold only terse per-member stubs that link back to it.
@@ -116,6 +120,8 @@ The docs have two top-level sections — **Gum Tool** (`docs/gum-tool/`) and **C
 - **Code docs** (`docs/code/`) describe using Gum at runtime in game code — C# APIs, Forms controls, layout in code, etc. They should not describe how to use the Gum tool UI.
 
 When writing a tool doc page (e.g., a property page under `gum-elements/`), focus entirely on the tool experience: what the property does visually, where it appears in the UI, and screenshots showing the effect. Do not add code examples showing how to set the property in C#. Conversely, code doc pages should not walk through the tool's UI.
+
+Variable reference rows on tool pages are fenced as `csharp`, as `variable-references.md` does. They are reference syntax, not runtime C#, so they do not break the no-C# rule.
 
 Per-runtime supported-file facts live on the one code page `docs/code/files-and-fonts/supported-files.md`; tool pages describe what the tool supports, and a code page never links to a tool page for runtime facts.
 
@@ -291,3 +297,4 @@ For adding or updating XnaFiddle interactive links, see [xnafiddle.md](xnafiddle
 - Some README.md section pages contain only a brief intro paragraph and a figure — that is intentional; sub-pages provide detail.
 - Page titles use `# Title` (H1) at the top. Sections within a page use `##` and `###` — avoid jumping heading levels.
 - **Image/gif placeholders must be visible** — never use HTML comments (`<!-- TODO -->`) for placeholders because they are invisible in the rendered docs. Instead use a warning hint block so the placeholder is obvious when browsing the docs.
+- A collapsed `<details><summary>Title</summary>` block renders only at the top level of a page. Inside a numbered list item GitBook drops it, so put it before or after the list.

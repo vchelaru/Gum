@@ -39,6 +39,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <None Include="VariableGrid/Fixtures/DarkProSlider.gucj" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The sample token file the design tokens docs page offers; its screenshots are taken from it. -->
+    <None Include="..\..\docs\.gitbook\assets\Brand.tokens.json" Link="DesignTokens/Brand.tokens.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!--
     The end-to-end scenarios run the tool as it ships, so the test output gets the two folders the

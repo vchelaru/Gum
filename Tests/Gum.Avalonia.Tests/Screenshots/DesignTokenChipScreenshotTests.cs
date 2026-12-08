@@ -23,13 +23,8 @@ namespace Gum.Avalonia.Tests.Screenshots;
 [Trait("Category", PrScreenshot.Category)]
 public class DesignTokenChipScreenshotTests
 {
-    private const string TokenJson = """
-        {
-          "spacing": { "md": { "$type": "dimension", "$value": "16px", "$description": "Medium gap" }, "lg": { "$type": "dimension", "$value": "24px" } },
-          "size": { "body": { "$type": "number", "$value": 18 } },
-          "color": { "primary": { "$type": "color", "$value": "#3366ff", "$description": "Main brand color" }, "danger": { "$type": "color", "$value": "#e03030" }, "white": { "$type": "color", "$value": "#ffffff" }, "black": { "$type": "color", "$value": "#000000" } }
-        }
-        """;
+    // The sample file docs/gum-tool/design-tokens.md offers for download, so the docs screenshots match it.
+    private static readonly string TokenFile = Path.Combine(AppContext.BaseDirectory, "DesignTokens", "Brand.tokens.json");
 
     [Fact]
     public void States() => PrScreenshot.Run(() =>
@@ -89,9 +84,22 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
+    // The chip on a hovered row, for the docs page.
+    [Fact]
+    public void HoverChip() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        ScreenshotWindow.Pump(window);
+        using SKBitmap image = Shoot(window, "FontSize", openMenu: false);
+        using SKData data = SKImage.FromBitmap(image).Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, "hover-fontsize-dark.png"), data.ToArray());
+    });
+
     private static MainWindow ShowLabel(ProjectTreeHarness tree)
     {
-        File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Brand.tokens.json"), TokenJson);
+        File.Copy(TokenFile, Path.Combine(tree.Project.ProjectFolder, "Brand.tokens.json"), overwrite: true);
         tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
         ComponentSave button = tree.Project.AddComponent("Button");
         InstanceSave label = tree.Project.AddInstance(button, "Label", "Text");
