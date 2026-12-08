@@ -1,6 +1,7 @@
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Plugins;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
 using Gum.Services;
@@ -52,7 +53,8 @@ public class DesignTokenPickerTests : BaseTestClass
 
         Mock<IProjectState> projectState = new();
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
-        _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object);
+        _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object,
+            Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>));
     }
 
     public override void Dispose()
@@ -201,6 +203,8 @@ public class DesignTokenPickerTests : BaseTestClass
         Lines().ShouldBe(new[] { "Y = 3" });
         _setVariableLogic.Verify(logic => logic.PropertyValueChanged("VariableReferences", It.IsAny<object?>(), _label, _button.DefaultState,
             true, true, true, true), Times.Once);
+        // One undo step, under a lock like a pick.
+        _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
     [Fact]

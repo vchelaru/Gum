@@ -163,6 +163,20 @@ public class DesignTokenLifecycleEdgeTests : IDisposable
         TokenErrors(_screen).Single().Kind.ShouldBe("WrongType");
     }
 
+    [Theory]
+    [InlineData("Font = {Brand:type.body}")]
+    [InlineData("Font = {Brand:color.primary}")]
+    public void GetErrorsFor_TokenWhoseTypeCannotSetTheVariable_ReportsWrongType(string row)
+    {
+        ChangeFile(TokenJson.Replace("\"color\":", """
+            "type": { "body": { "$type": "typography", "$value": { "fontFamily": "Arial", "fontSize": { "value": 16, "unit": "px" }, "fontWeight": 700, "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.5 } } },
+            "color":
+            """));
+        AddInstance("Label", "Text", row);
+
+        TokenErrors(_screen).Single().Kind.ShouldBe("WrongType");
+    }
+
     [Fact]
     public void Reapply_FileDeletedThenRestored_ReportsThenClears()
     {

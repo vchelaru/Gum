@@ -14,17 +14,18 @@ namespace Gum.Presentation.Tests.VariableGrid;
 /// #8023: names offered while typing the right side of a VariableReferences line, on a project made
 /// from the DarkPro Forms theme (Slider declares Minimum/Maximum as Forms properties).
 /// </summary>
-public class VariableReferenceSuggestionsTests : BaseTestClass
+public partial class VariableReferenceSuggestionsTests : BaseTestClass
 {
     private readonly string _directory;
     private readonly GumProjectSave _project;
     private readonly ComponentSave _component;
     private readonly StateSave _defaultState;
-    private readonly VariableReferenceSuggestions _suggestions = new VariableReferenceSuggestions();
+    private readonly VariableReferenceSuggestions _suggestions;
     private readonly HeadlessErrorChecker _checker = new HeadlessErrorChecker(new DefaultTypeResolver());
 
     public VariableReferenceSuggestionsTests()
     {
+        _suggestions = new VariableReferenceSuggestions(() => _tokens);
         _directory = Path.Combine(Path.GetTempPath(), "Gum8023_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         StandardElementsManager.Self.Initialize();

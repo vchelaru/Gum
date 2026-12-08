@@ -33,7 +33,32 @@ public class ReferenceSuggestionScreenshotTests
         grid.Project.AddInstance(button, "Legend", "Text");
         InstanceSave follower = grid.Project.AddInstance(button, "Follower", "Container");
         grid.Select(follower);
+        Capture(grid, new[] { ("instances", "X = Le"), ("members", "X = Leader.Wi"), ("owner", "X = @Wi"), ("function", "X = 1 + Cl"), ("localization", "X = Loc") });
+    });
 
+    [Fact]
+    public void TokenSuggestionList() => PrScreenshot.Run(() =>
+    {
+        using DiscardingScope scope = new DiscardingScope(new VariableGridHarness());
+        VariableGridHarness grid = scope.Grid;
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            {
+              "color": { "primary": { "$type": "color", "$value": "#3366ff" }, "danger": { "$type": "color", "$value": "#e5484d" } },
+              "spacing": { "sm": { "$type": "dimension", "$value": "8px" }, "md": { "$type": "dimension", "$value": "16px" } },
+              "size": { "body": { "$type": "number", "$value": 14 } }
+            }
+            """);
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Theme.tokens.json"), """
+            { "gap": { "$type": "number", "$value": 4 } }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(label);
+        Capture(grid, new[] { ("token-aliases", "FontSize = {"), ("token-paths", "FontSize = {Brand:") });
+    });
+
+    private static void Capture(VariableGridHarness grid, (string State, string Typed)[] cases)
+    {
         // The real main window, so the panel, background and theme resources are the tool's own; the
         // harness window is emptied so the Variables tab can present its content there.
         grid.Input.Window.Content = null;
@@ -48,7 +73,7 @@ public class ReferenceSuggestionScreenshotTests
         }
         Dispatcher.UIThread.RunJobs();
 
-        foreach ((string state, string typed) in new[] { ("instances", "X = Le"), ("members", "X = Leader.Wi"), ("owner", "X = @Wi"), ("function", "X = 1 + Cl"), ("localization", "X = Loc") })
+        foreach ((string state, string typed) in cases)
         {
             foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
             {
@@ -80,5 +105,5 @@ public class ReferenceSuggestionScreenshotTests
                 }
             }
         }
-    });
+    }
 }

@@ -116,6 +116,61 @@ public class DesignTokenChipScenarioTests
                 .ShouldBe(new[] { "X = {Brand:spacing.md}" });
         }
     }
+
+    [AvaloniaFact]
+    public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared_AndNoTokenUnbindsAll()
+    {
+        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        using (grid)
+        {
+            InstanceSave caption = grid.Project.AddInstance(button, "Caption", "Text");
+            grid.Select(label, caption);
+
+            MenuFlyout menu = OpenMenu(grid, "X");
+            Chip(grid, "X").IsVisible.ShouldBeTrue();
+            Find(menu.Items, "md").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            ElementSave element = grid.SelectedState.SelectedElement!;
+            foreach (string name in new[] { "Label", "Caption" })
+            {
+                VariableGridHarness.StoredValue(element, name + ".X").ShouldBe(16f);
+                element.DefaultState.GetVariableListSave(name + ".VariableReferences")!.ValueAsIList.Cast<string>()
+                    .ShouldBe(new[] { "X = {Brand:spacing.md}" });
+            }
+            menu = OpenMenu(grid, "X");
+            Find(menu.Items, "md").Icon.ShouldNotBeNull();
+            Find(menu.Items, "No token").Icon.ShouldBeNull();
+            menu.Hide();
+
+            grid.Undo();
+
+            element = grid.SelectedState.SelectedElement!;
+            foreach (string name in new[] { "Label", "Caption" })
+            {
+                (element.DefaultState.GetVariableListSave(name + ".VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+            }
+
+            // Only Label bound: the instances differ, so nothing is checked, and No token unbinds Label.
+            element.DefaultState.VariableLists.Add(new VariableListSave<string>
+            {
+                Name = "Label.VariableReferences",
+                Type = "string",
+                Value = new List<string> { "X = {Brand:spacing.md}" },
+            });
+            grid.Select(label, caption);
+            menu = OpenMenu(grid, "X");
+            Find(menu.Items, "md").Icon.ShouldBeNull();
+            Find(menu.Items, "No token").Icon.ShouldBeNull();
+            Find(menu.Items, "No token").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Hide();
+            grid.Settle();
+
+            grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Count.ShouldBe(0);
+        }
+    }
+
     [AvaloniaFact]
     public void TokenFileAddedAfterFirstHover_ChipAppears_OnceTheWatcherReportsIt()
     {

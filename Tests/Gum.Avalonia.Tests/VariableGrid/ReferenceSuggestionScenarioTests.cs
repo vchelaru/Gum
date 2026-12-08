@@ -199,6 +199,85 @@ public class ReferenceSuggestionScenarioTests
             .Any(list => list.Name == "Follower.VariableReferences").ShouldBeTrue();
     }
 
+    [AvaloniaFact]
+    public void TypingABrace_OffersTokenFiles_ThenTheirTokens_AndAcceptingClosesTheToken()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            {
+              "color": { "primary": { "$type": "color", "$value": "#3366ff" } },
+              "spacing": { "md": { "$type": "dimension", "$value": "16px" } }
+            }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+        TextBox box = grid.Editor<StringListTextBoxDisplay>("VariableReferences").EditorTextBox;
+
+        grid.TypeLines("VariableReferences", "FontSize = {");
+        ReferenceSuggestionPopup popup = PopupFor(grid);
+        popup.Items.Select(item => item.Text).ShouldBe(new[] { "Brand" });
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+        box.Text.ShouldBe("FontSize = {Brand:");
+        popup.Items.Select(item => item.Text).ShouldBe(new[] { "spacing.md", "color.primary" });
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+
+        box.Text.ShouldBe("FontSize = {Brand:spacing.md}");
+        popup.IsOpen.ShouldBeFalse();
+    }
+
+    [AvaloniaFact]
+    public void AcceptingATokenFromAnUnlistedFile_ThenApplying_ListsTheFile_AndUndoesBothInOneStep()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            { "spacing": { "md": { "$type": "dimension", "$value": "16px" } } }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+        grid.TypeLines("VariableReferences", "X = {");
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+        Press(grid, Key.Enter, PhysicalKey.Enter);
+
+        Press(grid, Key.Enter, PhysicalKey.Enter, RawInputModifiers.Control);
+
+        ElementSave element = grid.SelectedState.SelectedElement!;
+        element.DefaultState.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Cast<string>()
+            .ShouldBe(new[] { "X = {Brand:spacing.md}" });
+        VariableGridHarness.StoredValue(element, "Label.X").ShouldBe(16f);
+        grid.Project.Project.DesignTokenFiles.Single().Alias.ShouldBe("Brand");
+
+        grid.Undo();
+
+        grid.Project.Project.DesignTokenFiles.ShouldBeEmpty();
+        (grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
+    }
+
+    [AvaloniaFact]
+    public void TypedTypographyRow_SetsTheTextVariables_AsPickingDoes()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            {
+              "typo": { "$type": "typography", "$value": { "fontFamily": "Arial", "fontSize": "20px", "fontWeight": 700,
+                "letterSpacing": "0px", "lineHeight": 1.5 } }
+            }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(button);
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+
+        grid.TypeLinesAndApply("VariableReferences", "Typography = {Brand:typo}");
+
+        ElementSave element = grid.SelectedState.SelectedElement!;
+        VariableGridHarness.StoredValue(element, "Label.Font").ShouldBe("Arial");
+        VariableGridHarness.StoredValue(element, "Label.FontSize").ShouldBe(20);
+    }
 }
 
 /// <summary>Empties the reference editor before the harness goes, so unapplied text never reaches focus-loss apply.</summary>

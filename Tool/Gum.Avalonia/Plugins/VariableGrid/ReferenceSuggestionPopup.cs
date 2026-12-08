@@ -46,7 +46,16 @@ public sealed class ReferenceSuggestionPopup
 
         _list = new ListBox { Focusable = false, MinWidth = 180, MaxHeight = 180 };
         _list.ItemTemplate = new global::Avalonia.Controls.Templates.FuncDataTemplate<VariableReferenceSuggestion>(
-            (item, _) => new TextBlock { Text = item.DisplayText, Focusable = false, Opacity = item.IsTypeMismatch ? 0.55 : 1 });
+            (item, _) =>
+            {
+                // A design token shows like it does in the picker menu: swatch, group and value.
+                Control content = item.Value == null && item.Group == null && item.SwatchColor == null
+                    ? new TextBlock { Text = item.DisplayText }
+                    : DesignTokenChip.CreateTokenHeader(item.DisplayText, item.Group, item.Value, item.SwatchColor);
+                content.Focusable = false;
+                content.Opacity = item.IsTypeMismatch ? 0.55 : 1;
+                return content;
+            });
         _list.AddHandler(InputElement.PointerPressedEvent, HandleListPointerPressed, RoutingStrategies.Tunnel);
 
         Border frame = new Border
