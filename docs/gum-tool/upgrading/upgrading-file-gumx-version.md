@@ -221,3 +221,17 @@ Version 11 uses the **same XML format** as Version 10. There is no **Save All** 
 {% hint style="info" %}
 Available in January 2027, or now if building Gum from source. New projects created with the 2027 January tool (or later) are stamped Version 11 automatically.
 {% endhint %}
+
+## Version 12
+
+**Required Gum Tool Version**: 2027 January (or later)
+
+This version lets a variable reference read a design token from a `.tokens.json` file, such as `Color = {Brand:color.primary}`. The Gum tool saves the token's value, and your game uses that saved value.
+
+Version 12 uses the **same XML format** as Version 11. There is no **Save All** step.
+
+❗Be sure that your entire team is using the new version of Gum (2027 January or later) before making this upgrade.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. New projects created with the 2027 January tool (or later) are stamped Version 12 automatically.
+{% endhint %}

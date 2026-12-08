@@ -64,7 +64,8 @@ namespace GumRuntime
         /// </summary>
         public static string? FindEvaluationProblem(StateSave stateSave, string rightSide)
         {
-            if (CustomEvaluateExpression == null)
+            // A design token is resolved by the tool, never by the evaluator.
+            if (CustomEvaluateExpression == null || DesignTokenReferences.IsTokenReference(rightSide))
             {
                 return null;
             }
@@ -2181,6 +2182,13 @@ namespace GumRuntime
                     ? left
                     : instanceLeft.Name + "." + left;
                 right = split[1];
+
+                // A design token row is resolved and baked by the tool: the runtime keeps the baked value and reports
+                // nothing. A graph row is never one, since VariableReferenceGraph.Create skips them.
+                if (DesignTokenReferences.IsTokenReference(right))
+                {
+                    return false;
+                }
             }
 
             VariableSave? leftVariableOnState = null;

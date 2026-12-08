@@ -614,7 +614,7 @@ public class GumProjectSaveTests : BaseTestClass
     }
 
     [Fact]
-    public void NativeVersion_MatchesExplicitAnimationFileReferences()
+    public void NativeVersion_MatchesDesignTokens()
     {
         // The v5 slot is reserved for the Sprite/NineSlice ColorOperation variable (#4880). Files
         // saved at v5 use the same XML format as v4; the bump only changes the rejection ceiling and
@@ -632,7 +632,9 @@ public class GumProjectSaveTests : BaseTestClass
         ((int)GumProjectSave.GumxVersions.PolygonFillExpansion).ShouldBe(10);
         // The v11 slot (#7981) makes elements list their animation files instead of being found by name.
         ((int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences).ShouldBe(11);
-        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences);
+        // The v12 slot (#8975) lets a reference row read a design token, which the tool bakes and the runtime skips.
+        ((int)GumProjectSave.GumxVersions.DesignTokens).ShouldBe(12);
+        GumProjectSave.NativeVersion.ShouldBe((int)GumProjectSave.GumxVersions.DesignTokens);
     }
 
     [Fact]
