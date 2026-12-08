@@ -44,8 +44,9 @@ namespace GumRuntime
 
         /// <summary>
         /// Replaces each design token (<c>{Brand:color.primary}</c>) in a reference's right side with a literal of its
-        /// value before the right side is evaluated. The Gum tool and gumcli set it; while it is null (a game) a row
-        /// holding a token is skipped and keeps its baked value. See <see cref="DesignTokenReferences"/>.
+        /// value before the right side is evaluated. The Gum tool and gumcli set it (<c>DesignTokenResolution</c>), and so
+        /// does a game whose .gumx lists token files (<c>RuntimeDesignTokens</c>); while it is null a row holding a token
+        /// is skipped and keeps its baked value. See <see cref="DesignTokenReferences"/>.
         /// </summary>
         public static DesignTokenResolveHandler? CustomResolveDesignTokens;
 

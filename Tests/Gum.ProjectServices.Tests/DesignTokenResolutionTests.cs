@@ -74,6 +74,7 @@ public class DesignTokenResolutionTests : IDisposable
     public void Dispose()
     {
         ElementSaveExtensions.CustomResolveDesignTokens = null;
+        DesignTokenFileSet.CustomGetCurrent = null;
         ObjectFinder.Self.GumProjectSave = null;
         try { Directory.Delete(_directory, true); } catch { }
     }
@@ -89,6 +90,44 @@ public class DesignTokenResolutionTests : IDisposable
     }
 
     private object? Value(string name) => _screen.DefaultState.GetValue(name);
+
+    [Fact]
+    public void CustomGetDesignTokenFiles_Installed_GivesTypedValues()
+    {
+        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+
+        files.TryGetColor("{Brand:color.primary}", out System.Drawing.Color color, out _).ShouldBeTrue();
+        color.ShouldBe(System.Drawing.Color.FromArgb(51, 255, 0, 0));
+        files.TryGetNumber("{Brand:spacing.lg}", out float rem, out _).ShouldBeTrue();
+        rem.ShouldBe(20f);
+        files.TryGetNumber("{Brand:opacity}", out float opacity, out _).ShouldBeTrue();
+        opacity.ShouldBe(0.25f);
+        files.TryGetString("{Brand:label}", out string label, out _).ShouldBeTrue();
+        label.ShouldBe("Hello \"there\"");
+        files.TryGetString("{Brand:family}", out string family, out _).ShouldBeTrue();
+        family.ShouldBe("Inter");
+        files.TryGetBool("{Brand:hidden}", out bool hidden, out _).ShouldBeTrue();
+        hidden.ShouldBeFalse();
+        files.TryGetTypography("{Brand:type.body}", out DesignTokenTypography? typography, out _).ShouldBeTrue();
+        typography!.FontFamily.ShouldBe("Inter");
+        typography.FontSize.ShouldBe(10f);
+        typography.IsBold.ShouldBeTrue();
+        typography.LetterSpacing.ShouldBe(2f);
+        typography.LineHeight.ShouldBe(1.5f);
+    }
+
+    [Fact]
+    public void CustomGetDesignTokenFiles_WrongTypeOrMissingToken_FailsWithKind()
+    {
+        DesignTokenFileSet files = DesignTokenFileSet.CustomGetCurrent!()!;
+
+        files.TryGetColor("{Brand:spacing.md}", out _, out DesignTokenFailure? wrongType).ShouldBeFalse();
+        wrongType!.Kind.ShouldBe("WrongType");
+        files.TryGetNumber("{Brand:spacing.nope}", out _, out DesignTokenFailure? missing).ShouldBeFalse();
+        missing.ShouldNotBeNull();
+        files.TryGetTypography("{Nope:type.body}", out _, out DesignTokenFailure? alias).ShouldBeFalse();
+        alias.ShouldNotBeNull();
+    }
 
     [Fact]
     public void Apply_ColorToken_SetsRedGreenBlueAndAlpha()

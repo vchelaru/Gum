@@ -21,12 +21,14 @@ public static class DesignTokenResolution
 
     /// <summary>
     /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
-    /// <see cref="ObjectFinder.GumProjectSave"/>. A project below <see cref="GumProjectSave.GumxVersions.DesignTokens"/>
+    /// <see cref="ObjectFinder.GumProjectSave"/>, and <see cref="DesignTokenFileSet.CustomGetCurrent"/> to give its token
+    /// files for typed lookups. A project below <see cref="GumProjectSave.GumxVersions.DesignTokens"/>
     /// resolves nothing and fails with the ProjectVersion kind.
     /// </summary>
     public static void Install()
     {
         ElementSaveExtensions.CustomResolveDesignTokens = Resolve;
+        DesignTokenFileSet.CustomGetCurrent = GetCurrent;
     }
 
     /// <summary>
@@ -80,6 +82,12 @@ public static class DesignTokenResolution
             return false;
         }
         return Resolve(project, rightSide, out resolved, out failure);
+    }
+
+    private static DesignTokenFileSet? GetCurrent()
+    {
+        GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
+        return project == null || !project.UsesDesignTokens ? null : GetFiles(project);
     }
 
     // A fresh set for each project and token file list, and after Invalidate: a reused AmberIndex context returns the
