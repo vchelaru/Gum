@@ -1,8 +1,8 @@
 //Code for Controls/CheckBox (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 partial class CheckBoxRuntime : ContainerRuntime
 {
     [System.Runtime.CompilerServices.ModuleInitializer]
@@ -91,10 +90,10 @@ partial class CheckBoxRuntime : ContainerRuntime
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.CheckBox(this);
         }
-        CheckboxBackground = this.GetGraphicalUiElementByName("CheckboxBackground") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        CheckboxBackground = this.GetGraphicalUiElementByName("CheckboxBackground") as global::Gum.GueDeriving.NineSliceRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         Check = this.GetGraphicalUiElementByName("Check") as IconRuntime;
-        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
+        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

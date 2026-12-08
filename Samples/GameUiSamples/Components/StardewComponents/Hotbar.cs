@@ -7,11 +7,11 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
+using Gum.GueDeriving;
 using System;
 using Gum;
 using Gum.Forms.Controls;
-using MonoGameGum.ExtensionMethods;
+using Gum.ExtensionMethods;
 namespace GameUiSamples.Components;
 
 partial class Hotbar

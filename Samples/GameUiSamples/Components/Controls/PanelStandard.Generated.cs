@@ -1,8 +1,8 @@
 //Code for Controls/PanelStandard (Container)
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using Gum.Converters;
 using Gum.DataTypes;
 using Gum.Managers;
@@ -12,7 +12,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GameUiSamples.Components;
 partial class PanelStandard : global::Gum.Forms.Controls.Panel
 {
@@ -21,7 +20,7 @@ partial class PanelStandard : global::Gum.Forms.Controls.Panel
     {
         var template = new global::Gum.Forms.VisualTemplate((vm, createForms) =>
         {
-            var visual = new global::MonoGameGum.GueDeriving.ContainerRuntime();
+            var visual = new global::Gum.GueDeriving.ContainerRuntime();
             var element = ObjectFinder.Self.GetElementSave("Controls/PanelStandard");
 #if DEBUG
 if(element == null) throw new System.InvalidOperationException("Could not find an element named Controls/PanelStandard - did you forget to load a Gum project?");

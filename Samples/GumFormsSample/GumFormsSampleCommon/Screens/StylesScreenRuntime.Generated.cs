@@ -1,8 +1,8 @@
 //Code for StylesScreen
 using GumRuntime;
 using System.Linq;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using GumFormsSample.Components;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 
 using System.Linq;
 
-using MonoGameGum.GueDeriving;
 namespace GumFormsSample.Screens;
 partial class StylesScreenRuntime : Gum.Wireframe.BindableGue
 {
@@ -102,27 +101,27 @@ partial class StylesScreenRuntime : Gum.Wireframe.BindableGue
     }
     public override void AfterFullCreation()
     {
-        TextStyleContainer = this.GetGraphicalUiElementByName("TextStyleContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        TextTitle = this.GetGraphicalUiElementByName("TextTitle") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextH1 = this.GetGraphicalUiElementByName("TextH1") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextH2 = this.GetGraphicalUiElementByName("TextH2") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextH3 = this.GetGraphicalUiElementByName("TextH3") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextNormal = this.GetGraphicalUiElementByName("TextNormal") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextStrong = this.GetGraphicalUiElementByName("TextStrong") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextEmphasis = this.GetGraphicalUiElementByName("TextEmphasis") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextSmall = this.GetGraphicalUiElementByName("TextSmall") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextTiny = this.GetGraphicalUiElementByName("TextTiny") as global::MonoGameGum.GueDeriving.TextRuntime;
-        Solid = this.GetGraphicalUiElementByName("Solid") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        Bordered = this.GetGraphicalUiElementByName("Bordered") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        BracketHorizontal = this.GetGraphicalUiElementByName("BracketHorizontal") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        BracketVertical = this.GetGraphicalUiElementByName("BracketVertical") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        Tab = this.GetGraphicalUiElementByName("Tab") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        TabBordered = this.GetGraphicalUiElementByName("TabBordered") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        Outlined = this.GetGraphicalUiElementByName("Outlined") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        OutlinedHeavy = this.GetGraphicalUiElementByName("OutlinedHeavy") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        Panel = this.GetGraphicalUiElementByName("Panel") as global::MonoGameGum.GueDeriving.NineSliceRuntime;
-        NineSliceStyleContainer = this.GetGraphicalUiElementByName("NineSliceStyleContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        ButtonsContainer = this.GetGraphicalUiElementByName("ButtonsContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        TextStyleContainer = this.GetGraphicalUiElementByName("TextStyleContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        TextTitle = this.GetGraphicalUiElementByName("TextTitle") as global::Gum.GueDeriving.TextRuntime;
+        TextH1 = this.GetGraphicalUiElementByName("TextH1") as global::Gum.GueDeriving.TextRuntime;
+        TextH2 = this.GetGraphicalUiElementByName("TextH2") as global::Gum.GueDeriving.TextRuntime;
+        TextH3 = this.GetGraphicalUiElementByName("TextH3") as global::Gum.GueDeriving.TextRuntime;
+        TextNormal = this.GetGraphicalUiElementByName("TextNormal") as global::Gum.GueDeriving.TextRuntime;
+        TextStrong = this.GetGraphicalUiElementByName("TextStrong") as global::Gum.GueDeriving.TextRuntime;
+        TextEmphasis = this.GetGraphicalUiElementByName("TextEmphasis") as global::Gum.GueDeriving.TextRuntime;
+        TextSmall = this.GetGraphicalUiElementByName("TextSmall") as global::Gum.GueDeriving.TextRuntime;
+        TextTiny = this.GetGraphicalUiElementByName("TextTiny") as global::Gum.GueDeriving.TextRuntime;
+        Solid = this.GetGraphicalUiElementByName("Solid") as global::Gum.GueDeriving.NineSliceRuntime;
+        Bordered = this.GetGraphicalUiElementByName("Bordered") as global::Gum.GueDeriving.NineSliceRuntime;
+        BracketHorizontal = this.GetGraphicalUiElementByName("BracketHorizontal") as global::Gum.GueDeriving.NineSliceRuntime;
+        BracketVertical = this.GetGraphicalUiElementByName("BracketVertical") as global::Gum.GueDeriving.NineSliceRuntime;
+        Tab = this.GetGraphicalUiElementByName("Tab") as global::Gum.GueDeriving.NineSliceRuntime;
+        TabBordered = this.GetGraphicalUiElementByName("TabBordered") as global::Gum.GueDeriving.NineSliceRuntime;
+        Outlined = this.GetGraphicalUiElementByName("Outlined") as global::Gum.GueDeriving.NineSliceRuntime;
+        OutlinedHeavy = this.GetGraphicalUiElementByName("OutlinedHeavy") as global::Gum.GueDeriving.NineSliceRuntime;
+        Panel = this.GetGraphicalUiElementByName("Panel") as global::Gum.GueDeriving.NineSliceRuntime;
+        NineSliceStyleContainer = this.GetGraphicalUiElementByName("NineSliceStyleContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        ButtonsContainer = this.GetGraphicalUiElementByName("ButtonsContainer") as global::Gum.GueDeriving.ContainerRuntime;
         ButtonStandardInstance = this.GetGraphicalUiElementByName("ButtonStandardInstance") as GumFormsSample.Components.ButtonStandardRuntime;
         ButtonStandardIconInstance = this.GetGraphicalUiElementByName("ButtonStandardIconInstance") as GumFormsSample.Components.ButtonStandardIconRuntime;
         ButtonTabInstance = this.GetGraphicalUiElementByName("ButtonTabInstance") as GumFormsSample.Components.ButtonTabRuntime;
@@ -130,14 +129,14 @@ partial class StylesScreenRuntime : Gum.Wireframe.BindableGue
         ButtonConfirmInstance = this.GetGraphicalUiElementByName("ButtonConfirmInstance") as GumFormsSample.Components.ButtonConfirmRuntime;
         ButtonDenyInstance = this.GetGraphicalUiElementByName("ButtonDenyInstance") as GumFormsSample.Components.ButtonDenyRuntime;
         ButtonCloseInstance = this.GetGraphicalUiElementByName("ButtonCloseInstance") as GumFormsSample.Components.ButtonCloseRuntime;
-        ElementsContainer = this.GetGraphicalUiElementByName("ElementsContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        ElementsContainer = this.GetGraphicalUiElementByName("ElementsContainer") as global::Gum.GueDeriving.ContainerRuntime;
         PercentBarPrimary = this.GetGraphicalUiElementByName("PercentBarPrimary") as GumFormsSample.Components.PercentBarRuntime;
         PercentBarLinesDecor = this.GetGraphicalUiElementByName("PercentBarLinesDecor") as GumFormsSample.Components.PercentBarRuntime;
         PercentBarCautionDecor = this.GetGraphicalUiElementByName("PercentBarCautionDecor") as GumFormsSample.Components.PercentBarRuntime;
         PercentBarIconPrimary = this.GetGraphicalUiElementByName("PercentBarIconPrimary") as GumFormsSample.Components.PercentBarIconRuntime;
         PercentBarIconLinesDecor = this.GetGraphicalUiElementByName("PercentBarIconLinesDecor") as GumFormsSample.Components.PercentBarIconRuntime;
         PercentBarIconCautionDecor = this.GetGraphicalUiElementByName("PercentBarIconCautionDecor") as GumFormsSample.Components.PercentBarIconRuntime;
-        ControlsContainer = this.GetGraphicalUiElementByName("ControlsContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        ControlsContainer = this.GetGraphicalUiElementByName("ControlsContainer") as global::Gum.GueDeriving.ContainerRuntime;
         LabelInstance = this.GetGraphicalUiElementByName("LabelInstance") as GumFormsSample.Components.LabelRuntime;
         CheckBoxInstance = this.GetGraphicalUiElementByName("CheckBoxInstance") as GumFormsSample.Components.CheckBoxRuntime;
         RadioButtonInstance = this.GetGraphicalUiElementByName("RadioButtonInstance") as GumFormsSample.Components.RadioButtonRuntime;
@@ -151,21 +150,21 @@ partial class StylesScreenRuntime : Gum.Wireframe.BindableGue
         IconInstance = this.GetGraphicalUiElementByName("IconInstance") as GumFormsSample.Components.IconRuntime;
         CautionLinesInstance = this.GetGraphicalUiElementByName("CautionLinesInstance") as GumFormsSample.Components.CautionLinesRuntime;
         VerticalLinesInstance = this.GetGraphicalUiElementByName("VerticalLinesInstance") as GumFormsSample.Components.VerticalLinesRuntime;
-        ColorContainer = this.GetGraphicalUiElementByName("ColorContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
-        TextBlack = this.GetGraphicalUiElementByName("TextBlack") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextDarkGray = this.GetGraphicalUiElementByName("TextDarkGray") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextGray = this.GetGraphicalUiElementByName("TextGray") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextLightGray = this.GetGraphicalUiElementByName("TextLightGray") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextWhite = this.GetGraphicalUiElementByName("TextWhite") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextPrimaryDark = this.GetGraphicalUiElementByName("TextPrimaryDark") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextPrimary = this.GetGraphicalUiElementByName("TextPrimary") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextPrimaryLight = this.GetGraphicalUiElementByName("TextPrimaryLight") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextAccent = this.GetGraphicalUiElementByName("TextAccent") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextSuccess = this.GetGraphicalUiElementByName("TextSuccess") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextWarning = this.GetGraphicalUiElementByName("TextWarning") as global::MonoGameGum.GueDeriving.TextRuntime;
-        TextWarning1 = this.GetGraphicalUiElementByName("TextWarning1") as global::MonoGameGum.GueDeriving.TextRuntime;
+        ColorContainer = this.GetGraphicalUiElementByName("ColorContainer") as global::Gum.GueDeriving.ContainerRuntime;
+        TextBlack = this.GetGraphicalUiElementByName("TextBlack") as global::Gum.GueDeriving.TextRuntime;
+        TextDarkGray = this.GetGraphicalUiElementByName("TextDarkGray") as global::Gum.GueDeriving.TextRuntime;
+        TextGray = this.GetGraphicalUiElementByName("TextGray") as global::Gum.GueDeriving.TextRuntime;
+        TextLightGray = this.GetGraphicalUiElementByName("TextLightGray") as global::Gum.GueDeriving.TextRuntime;
+        TextWhite = this.GetGraphicalUiElementByName("TextWhite") as global::Gum.GueDeriving.TextRuntime;
+        TextPrimaryDark = this.GetGraphicalUiElementByName("TextPrimaryDark") as global::Gum.GueDeriving.TextRuntime;
+        TextPrimary = this.GetGraphicalUiElementByName("TextPrimary") as global::Gum.GueDeriving.TextRuntime;
+        TextPrimaryLight = this.GetGraphicalUiElementByName("TextPrimaryLight") as global::Gum.GueDeriving.TextRuntime;
+        TextAccent = this.GetGraphicalUiElementByName("TextAccent") as global::Gum.GueDeriving.TextRuntime;
+        TextSuccess = this.GetGraphicalUiElementByName("TextSuccess") as global::Gum.GueDeriving.TextRuntime;
+        TextWarning = this.GetGraphicalUiElementByName("TextWarning") as global::Gum.GueDeriving.TextRuntime;
+        TextWarning1 = this.GetGraphicalUiElementByName("TextWarning1") as global::Gum.GueDeriving.TextRuntime;
         KeyboardInstance = this.GetGraphicalUiElementByName("KeyboardInstance") as GumFormsSample.Components.KeyboardRuntime;
-        KeyboardContainer = this.GetGraphicalUiElementByName("KeyboardContainer") as global::MonoGameGum.GueDeriving.ContainerRuntime;
+        KeyboardContainer = this.GetGraphicalUiElementByName("KeyboardContainer") as global::Gum.GueDeriving.ContainerRuntime;
         TreeViewInstance = this.GetGraphicalUiElementByName("TreeViewInstance") as GumFormsSample.Components.TreeViewRuntime;
         DialogBoxInstance = this.GetGraphicalUiElementByName("DialogBoxInstance") as GumFormsSample.Components.DialogBoxRuntime;
         CustomInitialize();

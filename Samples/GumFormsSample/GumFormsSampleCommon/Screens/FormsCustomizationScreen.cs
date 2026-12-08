@@ -69,11 +69,11 @@ internal class FormsCustomizationScreen : ContainerRuntime
         // this template could be used to create list box items purely in code:
 
         //listBox.VisualTemplate =
-        //    new MonoGameGum.Forms.VisualTemplate(() =>
+        //    new Gum.Forms.VisualTemplate(() =>
         //        new CustomListBoxItemRuntime(tryCreateFormsObject: false));
 
         // ... or we can make a visual templte using gum-defined components:
-        //listBox.VisualTemplate = new MonoGameGum.Forms.VisualTemplate(typeof(FancyListBoxItemRuntime));
+        //listBox.VisualTemplate = new Gum.Forms.VisualTemplate(typeof(FancyListBoxItemRuntime));
         listBox.VisualTemplate = new Gum.Forms.VisualTemplate(() => new FancyListBoxItemRuntime());
 
         for (int i = 0; i < 20; i++)

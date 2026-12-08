@@ -17,7 +17,7 @@ public class Game1 : Game
     private GraphicsDeviceManager _graphics;
     private SpriteBatch _spriteBatch;
 
-    GumService GumUI => MonoGameGum.GumService.Default;
+    GumService GumUI => GumService.Default;
 
     public static GameServiceContainer ServiceContainer { get; private set; }
 

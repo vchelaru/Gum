@@ -4,8 +4,8 @@ using Gum.DataTypes;
 using Gum.Managers;
 using Gum.Wireframe;
 using GumRuntime;
-using MonoGameGum;
-using MonoGameGum.GueDeriving;
+using Gum;
+using Gum.GueDeriving;
 using RenderingLibrary.Graphics;
 using System.Linq;
 partial class StartScreenRuntime : Gum.Wireframe.BindableGue
@@ -30,7 +30,7 @@ partial class StartScreenRuntime : Gum.Wireframe.BindableGue
     }
     public override void AfterFullCreation()
     {
-        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::MonoGameGum.GueDeriving.TextRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
