@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.GueDeriving;
+using RenderingLibrary.Graphics;
 using Shouldly;
 using Xunit;
 using Text = RenderingLibrary.Graphics.Text;
@@ -84,5 +85,70 @@ public class TextRelativeToChildrenNegativeWidthTests : BaseTestClass
         text.Width = 40;
 
         renderable.WrappedText.Count.ShouldBeGreaterThan(1);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(20f)]
+    public void WrapWidthOverride_ShouldClear_WhenWidthChangesFromNegative(float newWidth)
+    {
+        TextRuntime text = MakeText(-74, "a a a a a aa a a a a a a a a");
+        Text renderable = (Text)text.RenderableComponent!;
+
+        text.Width = newWidth;
+
+        ((IWrappedText)renderable).WrapWidthOverride.ShouldBeNull();
+        renderable.WrappedText.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void WrapWidthOverride_ShouldClear_WhenOnlyWidthUnitsChange()
+    {
+        TextRuntime text = MakeText(-74, "a a a a a aa a a a a a a a a");
+        Text renderable = (Text)text.RenderableComponent!;
+
+        text.WidthUnits = DimensionUnitType.Absolute;
+
+        ((IWrappedText)renderable).WrapWidthOverride.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Lines_ShouldUnwrap_WhenMaxWidthClearedWhileNegative()
+    {
+        string content = "a a a a a aa a a a a a a a a";
+        float unwrappedWidth = MakeText(0, content).AbsoluteWidth;
+        TextRuntime text = MakeText(-40, content, unwrappedWidth - 5);
+        Text renderable = (Text)text.RenderableComponent!;
+        renderable.WrappedText.Count.ShouldBe(2);
+
+        text.MaxWidth = null;
+
+        renderable.WrappedText.Count.ShouldBe(1);
+        text.AbsoluteWidth.ShouldBe(unwrappedWidth - 40);
+    }
+
+    [Fact]
+    public void Lines_ShouldWrapAtNewMaxWidth_WhenMaxWidthSetWhileNegative()
+    {
+        string content = "a a a a a aa a a a a a a a a";
+        float unwrappedWidth = MakeText(0, content).AbsoluteWidth;
+        TextRuntime reference = MakeText(0, content, unwrappedWidth - 5);
+        TextRuntime text = MakeText(-40, content);
+        Text renderable = (Text)text.RenderableComponent!;
+
+        text.MaxWidth = unwrappedWidth - 5;
+
+        renderable.WrappedText.ShouldBe(((Text)reference.RenderableComponent!).WrappedText);
+    }
+
+    [Fact]
+    public void Lines_ShouldStayUnwrapped_WhenFontScaleChangesWhileNegative()
+    {
+        TextRuntime text = MakeText(-74, "a a a a a aa a a a a a a a a");
+        Text renderable = (Text)text.RenderableComponent!;
+
+        text.FontScale = 2;
+
+        renderable.WrappedText.Count.ShouldBe(1);
     }
 }
