@@ -94,3 +94,16 @@ jobs:
       - name: Compare what the sweep left behind on each OS
         shell: pwsh
         run: ./Tools/project-sweep-compare.ps1 -Manifest (Get-ChildItem sweeps -Recurse -Filter manifest.txt).FullName
+
+  # A failed or cancelled scheduled run files an issue labeled `nightly-project-sweep`, or comments on the open one.
+  Report-Nightly-Failure:
+    needs: [Project-Sweep, Compare-OS-Results]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yaml
+    with:
+      label: nightly-project-sweep
+      title: Nightly Project Sweep is failing

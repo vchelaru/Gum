@@ -1,0 +1,42 @@
+name: Report Nightly Failure
+
+# Called by every scheduled workflow from a last job that runs only on the schedule event and only
+# when a job it needs failed or was cancelled. Files an issue with the given label, or comments on
+# the open one (.github/scripts/report-nightly-failure.sh). The caller grants
+# `contents: read, actions: read, issues: write`.
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: Issue label, one per workflow; created if missing
+        required: true
+        type: string
+      title:
+        description: Title of the issue when none with the label is open
+        required: true
+        type: string
+      label-description:
+        required: false
+        type: string
+        default: Scheduled workflow failure
+      job-name:
+        description: Report only this job of the run (default every failed or cancelled job)
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  Report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: File or update the ${{ inputs.label }} issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
+          TITLE: ${{ inputs.title }}
+          LABEL_DESCRIPTION: ${{ inputs.label-description }}
+          JOB_NAME: ${{ inputs.job-name }}
+        run: bash .github/scripts/report-nightly-failure.sh

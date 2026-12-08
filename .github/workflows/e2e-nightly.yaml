@@ -8,7 +8,7 @@ name: End-to-End Nightly
 # Linux runs under Xvfb with the device tests opted in, so the canvas scenarios run there; they
 # skip on the other two OSes, which have no GL driver on the runner.
 #
-# Not a required check. A failure only fails the run; nothing files an issue.
+# Not a required check. A failed scheduled run files an issue (Report-Nightly-Failure).
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -53,3 +53,16 @@ jobs:
             TestResults/**/*.dmp
             TestResults/**/Sequence_*.xml
           if-no-files-found: ignore
+
+  # A failed or cancelled scheduled run files an issue labeled `nightly-end-to-end`, or comments on the open one.
+  Report-Nightly-Failure:
+    needs: [End-to-End]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yaml
+    with:
+      label: nightly-end-to-end
+      title: End-to-End Nightly is failing
