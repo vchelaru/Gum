@@ -332,6 +332,17 @@ public class DialogBoxTests : BaseTestClass
     }
 
     [Fact]
+    public void Show_String_PageWithNewlines_HasNoBlankLinesBetweenLines()
+    {
+        var (dialogBox, visual) = CreateDialogBox(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+
+        dialogBox.Show("a\nb\nc\nd\ne\nf");
+
+        visual.TextInstance.Text.ShouldNotContain("\n\n");
+    }
+
+    [Fact]
     public void Dismiss_ShouldClearPagesAndDropFocus_BeforeFinishedShowingFires()
     {
         var (dialogBox, visual) = CreateDialogBox();
