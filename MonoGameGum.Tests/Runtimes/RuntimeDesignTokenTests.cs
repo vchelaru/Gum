@@ -146,26 +146,32 @@ public class RuntimeDesignTokenTests : BaseTestClass
     }
 
     [Fact]
-    public void HotReload_TokenFileOutsideTheProjectFolder_IsWatchedAndReapplies()
+    public void HotReload_TokenFileOutsideTheProjectFolder_ReappliesFromTheFileWatcher()
     {
         _tokenPath = "../Shared/Brand.tokens.json";
         WriteProject(bakedWidth: 33);
         Directory.CreateDirectory(Path.GetDirectoryName(TokenFile)!);
         File.WriteAllText(TokenFile, TokenJson(24));
         GraphicalUiElement screen = LoadAndBuild();
+        // The real clock and the real watcher, as in a game: a fake clock would let a late watcher event restart the
+        // debounce after the test advanced it.
         _manager = new GumHotReloadManager(
             Gum.GumService.ApplyProjectTextureFilter,
             GumAnimationLoader.LoadAnimationsFromProvider,
             _ => { },
-            () => _now);
-
+            () => DateTime.UtcNow);
         _manager.Start(Gumx);
 
-        _manager.WatchedDirectories.ShouldContain(Path.GetDirectoryName(TokenFile)!);
-        // The edit is reported by hand below; a live watcher would race the fake clock.
-        _manager.Stop();
-        EditTokenFile(_manager, screen, 50);
-        screen.GetGraphicalUiElementByName("Box")!.Width.ShouldBe(50f);
+        File.WriteAllText(TokenFile, TokenJson(50));
+        GraphicalUiElement box = screen.GetGraphicalUiElementByName("Box")!;
+        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
+        while (box.Width != 50f && waited.ElapsedMilliseconds < 5000)
+        {
+            System.Threading.Thread.Sleep(20);
+            _manager.Update(new[] { screen });
+        }
+
+        box.Width.ShouldBe(50f);
     }
 
     private void EditTokenFile(GumHotReloadManager manager, GraphicalUiElement screen, int pixels)
