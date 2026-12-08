@@ -194,7 +194,8 @@ public class DesignTokenPicker : IDesignTokenPicker
             }
             return CreateRow(composite.Name, new[] { "color" }, channel);
         }
-        if (member is not StateReferencingInstanceMember variable || variable.IsStateSelection)
+        // A reference row sets only variables, so properties such as Name and BaseType take no tokens.
+        if (member is not StateReferencingInstanceMember variable || variable.IsStateSelection || variable.GetRootVariableSave() == null)
         {
             return null;
         }

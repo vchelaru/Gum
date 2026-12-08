@@ -149,6 +149,29 @@ public class DesignTokenChipScenarioTests
         }
     }
 
+    // Name and BaseType are properties of the element or instance, not variables, so a reference row cannot set them:
+    // no chip and no Save as Token, whichever is selected.
+    [AvaloniaFact]
+    public void RowsThatAreNotVariables_TakeNoTokens()
+    {
+        const string saveAsToken = Gum.Plugins.InternalPlugins.VariableGrid.DesignTokenPicker.SaveAsTokenHeader;
+        (VariableGridHarness grid, ComponentSave button, InstanceSave label) = Create();
+        using (grid)
+        {
+            Gum.Plugins.InternalPlugins.VariableGrid.IDesignTokenPicker picker =
+                TestAppBuilder.Services.GetRequiredService<Gum.Plugins.InternalPlugins.VariableGrid.IDesignTokenPicker>();
+            foreach (Action select in new Action[] { () => grid.Select(button), () => grid.Select(label) })
+            {
+                select();
+                foreach (string row in new[] { "Name", "BaseType" })
+                {
+                    picker.GetRow(grid.Member(row)).ShouldBeNull(row);
+                    grid.Member(row).ContextMenuEvents.Keys.ShouldNotContain(saveAsToken, row);
+                }
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void MultiSelect_PickBindsEveryInstanceInOneUndoStep_CheckShowsOnlyAShared()
     {
