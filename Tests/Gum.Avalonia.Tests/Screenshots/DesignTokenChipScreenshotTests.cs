@@ -84,6 +84,36 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
+    // The bound Color row and its open menu, for a before/after review of #8996. Compiles against main, which opens the
+    // "color" submenu (no-op once the menu is flat). The second run adds a second token file with a color group.
+    [Fact]
+    public void BoundRowAndMenu() => PrScreenshot.Run(() =>
+    {
+        foreach (bool twoFiles in new[] { false, true })
+        {
+            using ProjectTreeHarness tree = new ProjectTreeHarness();
+            if (twoFiles)
+            {
+                File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Theme.tokens.json"),
+                    """{ "color": { "accent": { "$type": "color", "$value": "#22aa66" }, "muted": { "$type": "color", "$value": "#888888" } } }""");
+                tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Theme", Path = "Theme.tokens.json" });
+            }
+            MainWindow window = ShowLabel(tree);
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            ScreenshotWindow.Pump(window);
+            string suffix = twoFiles ? "-twofiles" : "";
+            if (!twoFiles)
+            {
+                using SKBitmap row = Shoot(window, "Color", openMenu: false);
+                using SKData rowData = SKImage.FromBitmap(row).Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, "8996-bound-row.png"), rowData.ToArray());
+            }
+            using SKBitmap menu = Shoot(window, "Color", openMenu: true, openGroup: "color");
+            using SKData menuData = SKImage.FromBitmap(menu).Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"8996-menu{suffix}.png"), menuData.ToArray());
+        }
+    });
+
     // The chip on a hovered row, for the docs page.
     [Fact]
     public void HoverChip() => PrScreenshot.Run(() =>

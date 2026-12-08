@@ -218,7 +218,8 @@ internal static class DesignTokenChip
         Border host = new Border
         {
             VerticalAlignment = VerticalAlignment.Top,
-            Height = 22,
+            // The field and its bottom underline.
+            Height = 25,
             IsVisible = false,
         };
         host.Classes.Add(PillClass);
