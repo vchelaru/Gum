@@ -160,6 +160,69 @@ public class TextRotatedLinesDrawTests : BaseTestClass
         Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(180f, 0)]
+    [InlineData(270f, 0)]
+    [InlineData(-90f, 0)]
+    [InlineData(-45f, 0)]
+    [InlineData(90f, 3)]
+    public void Draw_RotatedDropshadow_OtherAnglesAndOutline_MatchTheUnrotatedDrawTurned(float rotation, int outline)
+    {
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> unrotated = Draw(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Center, 1.9f, 0, outline)),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+        List<Glyph> rotated = Draw(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Center, 1.9f, rotation, outline)),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(-45f)]
+    public void Draw_RotatedDropshadowWithStyledRun_MatchesTheUnrotatedDrawTurned(float rotation)
+    {
+        // A styled run draws through the inline-variable path, both for its own line and the plain lines around it.
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> unrotated = Draw(WithColorRun(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Left, VerticalAlignment.Top, 1, 0))),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+        List<Glyph> rotated = Draw(WithColorRun(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Left, VerticalAlignment.Top, 1, rotation))),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        Compare(unrotated, rotated, rotation, zoom: 1).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Draw_DropshadowInRotatedParent_MatchesTheUnrotatedDrawTurned()
+    {
+        string lines = "AVAVA AV\nA\nAV AVAV\nVA";
+        List<Glyph> unrotated = Draw(WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, 0)),
+            TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        ContainerRuntime parent = new() { X = OriginX, Y = OriginY, Rotation = 90 };
+        TextRuntime child = WithDropshadow(CreateRuntime(lines, HorizontalAlignment.Center, VerticalAlignment.Top, 1, 0));
+        child.X = 0;
+        child.Y = 0;
+        parent.AddChild(child);
+        List<Glyph> inParent = Draw(child, TextRenderingPositionMode.SnapToPixel, zoom: 1);
+
+        Compare(unrotated, inParent, 90, zoom: 1).ShouldBeEmpty();
+    }
+
+    // Colors "VAV" on the first line, like [Color=Red]VAV[/Color].
+    static TextRuntime WithColorRun(TextRuntime runtime)
+    {
+        Text text = (Text)runtime.RenderableComponent!;
+        text.InlineVariables.Add(new InlineVariable
+        {
+            VariableName = "Color",
+            Value = System.Drawing.Color.Red,
+            StartIndex = 1,
+            CharacterCount = 3
+        });
+        return runtime;
+    }
+
     static TextRuntime WithDropshadow(TextRuntime runtime)
     {
         Text text = (Text)runtime.RenderableComponent!;

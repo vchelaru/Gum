@@ -1642,13 +1642,14 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                         // stays proportional when the text is scaled.
                         // The shadow's lines get their own visible range from where the shadow draws, so a
                         // shadow line shows whenever it is inside the clip, whether or not its line is.
-                        float shadowTop = absoluteTop + DropshadowOffsetY * EffectiveFontScale;
+                        Vector2 shadowOffset = GetDropshadowOffset(absoluteRotation, EffectiveFontScale);
+                        float shadowTop = absoluteTop + shadowOffset.Y;
                         GetVisibleLineRange(fontToUse.ShadowFont, shadowTop, visibleSpan, out int firstShadowLine, out int endShadowLine);
                         fontToUse.ShadowFont.DrawTextLineRange(firstShadowLine, endShadowLine, WrappedText,
                             HorizontalAlignment,
                             this,
                             requiredWidth, widths, spriteRenderer, DropshadowColor,
-                            absoluteLeft + DropshadowOffsetX * EffectiveFontScale,
+                            absoluteLeft + shadowOffset.X,
                             shadowTop,
                             absoluteRotation,
                             EffectiveFontScale, EffectiveFontScale, maxLettersToShow,
@@ -1671,6 +1672,14 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
             }
 
         }
+    }
+
+    // The drop shadow's offset from what it shadows, at scale, turned with the text so the shadow keeps its
+    // place against the glyphs (#9004). At zero rotation the axes are exact units, so this is the plain offset.
+    private Vector2 GetDropshadowOffset(float rotation, float scale)
+    {
+        BitmapFont.GetRotatedAxes(rotation, out Vector2 xAxis, out Vector2 yAxis);
+        return (DropshadowOffsetX * scale * xAxis) + (DropshadowOffsetY * scale * yAxis);
     }
 
     // The lines of WrappedText, drawn with font from a first line starting at originY, whose glyphs can reach
@@ -1789,11 +1798,12 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                 {
                     if (HasDropshadow && fontToUse.ShadowFont != null)
                     {
+                        Vector2 shadowPosition = startOfLine + GetDropshadowOffset(rotation, EffectiveFontScale);
                         fontToUse.ShadowFont.DrawTextLines(lineByLineList, HorizontalAlignment,
                             this,
                             requiredWidth, widths, spriteRenderer, DropshadowColor,
-                            startOfLine.X + DropshadowOffsetX * EffectiveFontScale,
-                            startOfLine.Y + DropshadowOffsetY * EffectiveFontScale,
+                            shadowPosition.X,
+                            shadowPosition.Y,
                             rotation, EffectiveFontScale,
                             EffectiveFontScale, lettersLeft, OverrideTextRenderingPositionMode, lineHeightMultiplier: LineHeightMultiplier,
                             overlapDirection: OverlapDirection, letterSpacing: DrawnLetterSpacing);
@@ -1992,14 +2002,15 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
                     // this.HasDropshadow, so this check is equivalent to the old one in that case.
                     if (effectiveFont.ShadowFont != null)
                     {
+                        Vector2 shadowPosition = runPosition + GetDropshadowOffset(rotation, fontScale);
                         effectiveFont.ShadowFont.DrawTextLines(lineByLineList, HorizontalAlignment,
                             this,
                             requiredWidth,
                             individualLineWidth,
                             spriteRenderer,
                             DropshadowColor,
-                            runPosition.X + DropshadowOffsetX * fontScale,
-                            runPosition.Y + DropshadowOffsetY * fontScale,
+                            shadowPosition.X,
+                            shadowPosition.Y,
                             rotation + rotationOffset,
                             fontScale * scaleX,
                             fontScale * scaleY,
