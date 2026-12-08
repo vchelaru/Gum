@@ -39,8 +39,12 @@ public static class DesignTokenResolution
         lock (Gate)
         {
             _current = null;
+            Generation++;
         }
     }
+
+    /// <summary>Goes up each time <see cref="Invalidate"/> runs, so a cache of token lists (the picker's) knows to re-read.</summary>
+    public static int Generation { get; private set; }
 
     /// <summary>
     /// Replaces each token in <paramref name="rightSide"/> with a C# literal of its value, read from the token files of
@@ -66,6 +70,13 @@ public static class DesignTokenResolution
     /// that cannot be read lists nothing.
     /// </summary>
     public static IReadOnlyList<DesignTokenInfo> GetTokens(GumProjectSave project) => GetFiles(project).GetTokens();
+
+    /// <summary>
+    /// Every token in <paramref name="files"/>, read fresh (nothing cached) against <paramref name="project"/>'s folder and rem
+    /// base: the picker lists files the project does not list yet.
+    /// </summary>
+    public static IReadOnlyList<DesignTokenInfo> GetTokens(GumProjectSave project, IEnumerable<DesignTokenFileReference> files) =>
+        new TokenFiles(project, files, string.Empty).GetTokens();
 
     private static bool Resolve(string rightSide, out string resolved, out DesignTokenFailure? failure)
     {
@@ -115,14 +126,18 @@ public static class DesignTokenResolution
         public GumProjectSave Project { get; }
         public string Key { get; }
 
-        public TokenFiles(GumProjectSave project, string key)
+        public TokenFiles(GumProjectSave project, string key) : this(project, project.DesignTokenFiles, key)
+        {
+        }
+
+        public TokenFiles(GumProjectSave project, IEnumerable<DesignTokenFileReference> files, string key)
         {
             Project = project;
             Key = key;
             _remBase = project.DesignTokenRemBase;
             string directory = Path.GetDirectoryName(project.FullFileName) ?? Directory.GetCurrentDirectory();
             _context = new TokenReferenceContext(directory);
-            foreach (DesignTokenFileReference file in project.DesignTokenFiles)
+            foreach (DesignTokenFileReference file in files)
             {
                 if (string.IsNullOrEmpty(file.Alias) || _context.Files.ContainsKey(file.Alias))
                 {
@@ -152,11 +167,39 @@ public static class DesignTokenResolution
                 {
                     if (!info.IsGroup)
                     {
-                        tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type));
+                        tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(alias, info), info.Description));
                     }
                 }
             }
             return tokens;
+        }
+
+        // The value as the picker shows it: a color as #RRGGBB (AA when not opaque), a number or string as its literal,
+        // nothing for a composite such as typography.
+        private string? DisplayValue(string alias, TokenInfo info)
+        {
+            string token = "{" + alias + ":" + info.Path + "}";
+            if (info.Type == "color")
+            {
+                if (!TokenReference.TryParse(token, out TokenReference? reference) || reference == null ||
+                    !_context.TryResolveColor(reference, out TokenColor color, out _) ||
+                    !color.TryToSrgbBytes(out byte red, out byte green, out byte blue, out byte alpha))
+                {
+                    return null;
+                }
+                string hex = "#" + red.ToString("X2") + green.ToString("X2") + blue.ToString("X2");
+                return alpha == 255 ? hex : hex + alpha.ToString("X2");
+            }
+            if (info.Type == "typography")
+            {
+                return null;
+            }
+            string? literal = Resolve(token, null, out _);
+            if (literal != null && literal.Length > 1 && literal[0] == '(' && literal[literal.Length - 1] == ')')
+            {
+                literal = literal.Substring(1, literal.Length - 2);
+            }
+            return literal;
         }
 
         public string? Resolve(string token, string? member, out DesignTokenFailure? failure)
@@ -356,7 +399,10 @@ public static class DesignTokenResolution
 /// <param name="Path">The token's dot path, such as <c>color.primary</c>.</param>
 /// <param name="Type">The DTCG <c>$type</c> (<c>color</c>, <c>dimension</c>, ...), or a vendor type such as <c>string</c>
 /// or <c>boolean</c>; null when the token has none.</param>
-public record DesignTokenInfo(string Alias, string Path, string? Type)
+/// <param name="Value">The value as a picker shows it (<c>#3366FF</c>, <c>16</c>, <c>"Inter"</c>); null for a composite such as
+/// typography or a token that gives no value.</param>
+/// <param name="Description">The token's <c>$description</c>, or null.</param>
+public record DesignTokenInfo(string Alias, string Path, string? Type, string? Value = null, string? Description = null)
 {
     /// <summary>The token as a row writes it, such as <c>{Brand:color.primary}</c>.</summary>
     public string Reference => "{" + Alias + ":" + Path + "}";

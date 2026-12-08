@@ -23,11 +23,22 @@ public class HistoryAction
     /// </summary>
     public List<CrossElementAnimationRename>? AnimationRenames { get; set; }
 
+    /// <summary>
+    /// Changes this action made to the project (not to an element), such as a token file added to the .gumx. Undo runs
+    /// each one's undo in reverse order; redo runs each one's redo. Null when this action has none.
+    /// </summary>
+    public List<ProjectUndoChange>? ProjectChanges { get; set; }
+
     public override string ToString()
     {
         return $"Undo:{UndoState}";
     }
 }
+
+/// <summary>A change to the project an undo step reverses and redoes, as a pair of callbacks.</summary>
+/// <param name="Undo">Reverses the change.</param>
+/// <param name="Redo">Makes the change again.</param>
+public record ProjectUndoChange(System.Action Undo, System.Action Redo);
 
 public class ElementHistory
 {

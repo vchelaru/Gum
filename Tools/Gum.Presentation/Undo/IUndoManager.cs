@@ -79,6 +79,13 @@ public interface IUndoManager
     /// </summary>
     void RecordAnimationRename(string oldName, string newName);
 
+    /// <summary>
+    /// Notes a change to the project (not to an element) made under the held <see cref="RequestLock()"/>, so undoing the
+    /// action recorded when the lock is released runs <paramref name="undo"/> and redoing it runs <paramref name="redo"/>.
+    /// Ignored when no lock is held.
+    /// </summary>
+    void RecordProjectChange(System.Action undo, System.Action redo);
+
     void PerformUndo();
 
     void PerformRedo();

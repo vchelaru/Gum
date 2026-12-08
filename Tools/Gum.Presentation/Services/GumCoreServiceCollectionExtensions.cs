@@ -271,6 +271,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IEditCommands, EditCommands>();
         services.AddSingleton<IVariableInCategoryPropagationLogic, VariableInCategoryPropagationLogic>();
         services.AddSingleton<IFileSystemRevealService, FileSystemRevealService>();
+        services.AddSingleton<IDesignTokenPicker, DesignTokenPicker>();
         services.AddSingleton<Diagnostics.IDiagnosticsEnvironment, Diagnostics.DiagnosticsEnvironment>();
         services.AddSingleton<Diagnostics.IDiagnosticsContentSource, Diagnostics.DiagnosticsContentSource>();
         // The property grid's file pickers, through the head's dialog service (phase 70).

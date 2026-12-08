@@ -25,10 +25,12 @@ public class AvaloniaVariableGridHead : IVariableGridHead
     private readonly IVariableReferenceSuggestions _referenceSuggestions;
     private readonly IHotkeyManager _hotkeyManager;
     private readonly IKeyCombinationFormatter _keyFormatter;
+    private readonly IDesignTokenPicker? _tokenPicker;
 
     /// <summary>Creates the head with the standard and Gum displayers registered.</summary>
-    public AvaloniaVariableGridHead(IHotkeyManager hotkeyManager, IKeyCombinationFormatter keyFormatter)
+    public AvaloniaVariableGridHead(IHotkeyManager hotkeyManager, IKeyCombinationFormatter keyFormatter, IDesignTokenPicker? tokenPicker = null)
     {
+        _tokenPicker = tokenPicker;
         _hotkeyManager = hotkeyManager;
         _keyFormatter = keyFormatter;
         _referenceHandlers = new ConditionalWeakTable<StringListTextBoxDisplay, EventHandler<KeyEventArgs>>();
@@ -47,7 +49,7 @@ public class AvaloniaVariableGridHead : IVariableGridHead
     /// <inheritdoc/>
     public IVariablesTabView CreateVariablesTabView(MainControlViewModel viewModel)
     {
-        return new VariablesTabView(Displayers, _keyFormatter.Format(_hotkeyManager.FocusVariableFilter)) { DataContext = viewModel };
+        return new VariablesTabView(Displayers, _keyFormatter.Format(_hotkeyManager.FocusVariableFilter), _tokenPicker) { DataContext = viewModel };
     }
 
     /// <summary>Registers this head's editors for the Gum-specific displayer keys.</summary>

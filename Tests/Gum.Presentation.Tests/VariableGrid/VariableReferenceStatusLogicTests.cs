@@ -181,4 +181,28 @@ public class VariableReferenceStatusLogicTests : BaseTestClass
         _status.GetNote("Width", null, _reader, _reader.DefaultState!)
             .ShouldBe("Not updating: it reads \"Inner.Nope\", which Reader does not have.");
     }
+    [Fact]
+    public void GetNote_ShouldBeNull_ForADesignTokenRowThatResolves()
+    {
+        _reader.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "Inner.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Width = {Brand:spacing.md}" },
+        });
+        ElementSaveExtensions.CustomResolveDesignTokens = (string rightSide, out string resolved, out DesignTokenFailure? failure) =>
+        {
+            resolved = "(16)";
+            failure = null;
+            return true;
+        };
+        try
+        {
+            _status.GetNote("Width", _reader.GetInstance("Inner"), _reader, _reader.DefaultState).ShouldBeNull();
+        }
+        finally
+        {
+            ElementSaveExtensions.CustomResolveDesignTokens = null;
+        }
+    }
 }

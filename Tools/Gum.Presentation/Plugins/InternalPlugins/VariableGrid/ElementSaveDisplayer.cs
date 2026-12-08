@@ -360,6 +360,14 @@ public class ElementSaveDisplayer
     /// Red/Green/Blue, and only the channel rows exist in the grid - without expanding here the
     /// swatch stays editable and silently loses its value on the next apply (issue #4942).
     /// </summary>
+    // The right side a row's caption shows. A composite token line (Color = {Brand:c}) expands to channel reads of the
+    // token ({Brand:c}.Alpha) that only the resolver understands, so its rows show the token the user wrote.
+    private static string CaptionRightSide(string line, string expanded, int expandedEquals)
+    {
+        string written = line.Substring(line.IndexOf('=') + 1).Trim();
+        return DesignTokenReferences.IsSingleToken(written) ? written : expanded.Substring(expandedEquals + 1).Trim();
+    }
+
     public static Dictionary<string, string> GetVariablesSetThroughReferences(ElementSave elementSave, StateSave? currentState, string variableListName)
     {
         Dictionary<string, string> variablesSetThroughReference = new Dictionary<string, string>();
@@ -380,8 +388,7 @@ public class ElementSaveDisplayer
                             continue;
                         }
                         var variableName = expanded.Substring(0, indexOfEquals).Trim();
-                        var rightSideEquals = expanded.Substring(indexOfEquals + 1).Trim();
-                        variablesSetThroughReference[variableName] = rightSideEquals;
+                        variablesSetThroughReference[variableName] = CaptionRightSide(assignment, expanded, indexOfEquals);
                     }
                 }
             }
@@ -432,8 +439,7 @@ public class ElementSaveDisplayer
                         try
                         {
                             var variableName = instanceWithExposedVariables.Name + "." + expanded.Substring(0, indexOfEquals).Trim();
-                            var rightSideEquals = expanded.Substring(indexOfEquals + 1).Trim();
-                            variablesSetThroughReference[variableName] = rightSideEquals;
+                            variablesSetThroughReference[variableName] = CaptionRightSide(item, expanded, indexOfEquals);
                         }
                         // swallow this exception, anything could be typed in this text box, and we don't
                         // want to crash here because of it.

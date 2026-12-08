@@ -491,14 +491,19 @@ namespace Gum.Managers
         }
 
         /// <summary>
-        /// True when <paramref name="file"/> is a design token file the loaded project lists (#8975).
+        /// True when <paramref name="file"/> is a design token file the loaded project lists, or a <c>*.tokens.json</c> in its
+        /// folder, which the token picker lists too (#8975).
         /// </summary>
         public bool IsDesignTokenFile(FilePath file)
         {
             GumProjectSave? project = _projectState.GumProjectSave;
-            if (project == null || project.DesignTokenFiles.Count == 0 || _projectState.ProjectDirectory is not { } projectDirectory)
+            if (project == null || _projectState.ProjectDirectory is not { } projectDirectory)
             {
                 return false;
+            }
+            if (file.FullPath.EndsWith(".tokens.json", StringComparison.OrdinalIgnoreCase) && new FilePath(projectDirectory).IsRootOf(file))
+            {
+                return true;
             }
             foreach (DesignTokenFileReference tokenFile in project.DesignTokenFiles)
             {

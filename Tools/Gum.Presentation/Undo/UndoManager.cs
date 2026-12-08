@@ -131,6 +131,10 @@ public class UndoManager : IUndoManager
     public void RecordAnimationRename(string oldName, string newName)
         => _elementStrategy.RecordAnimationRename(oldName, newName);
 
+    /// <inheritdoc/>
+    public void RecordProjectChange(Action undo, Action redo)
+        => _elementStrategy.RecordProjectChange(undo, redo);
+
     public UndoLock RequestLock()
     {
         // UndoLock lives in the headless Gum.Presentation assembly and can no longer reach back

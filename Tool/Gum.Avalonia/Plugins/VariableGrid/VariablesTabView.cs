@@ -49,13 +49,14 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
     /// <summary>
     /// Builds the view; its grids use <paramref name="displayers"/>. <paramref name="filterShortcut"/> is the
     /// focus-the-filter shortcut as the platform writes it ("Ctrl+E" or "⌘E"), shown as the box's hint and tooltip.
+    /// <paramref name="tokenPicker"/> adds the design token chip to the variables grid's rows.
     /// </summary>
-    public VariablesTabView(DisplayerRegistry displayers, string filterShortcut)
+    public VariablesTabView(DisplayerRegistry displayers, string filterShortcut, IDesignTokenPicker? tokenPicker = null)
     {
         _variablesGrid = new DataUiGrid(displayers);
         _behaviorGrid = new DataUiGrid(displayers);
         // The WPF Variables grid's rows: separators and the set-value marker, no stripes.
-        _variablesGrid.RowDecorator = VariableGridRows.Frame;
+        _variablesGrid.RowDecorator = editor => VariableGridRows.Frame(editor, tokenPicker);
         _variablesGrid.RowPairs = VariableGridRows.Pairs;
         _variablesGrid.AlternatesRowBackgrounds = false;
 

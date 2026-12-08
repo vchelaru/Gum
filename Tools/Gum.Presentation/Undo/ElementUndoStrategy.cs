@@ -55,6 +55,7 @@ public class ElementUndoStrategy : IUndoStrategy
     // when the last lock is released, then discarded.
     private readonly List<CrossElementVariableChange> _pendingCrossElementChanges;
     private readonly List<CrossElementAnimationRename> _pendingAnimationRenames = new List<CrossElementAnimationRename>();
+    private readonly List<ProjectUndoChange> _pendingProjectChanges = new List<ProjectUndoChange>();
 
     public UndoSnapshot? RecordedSnapshot => recordedSnapshot;
 
@@ -315,6 +316,12 @@ public class ElementUndoStrategy : IUndoStrategy
                     _pendingAnimationRenames.Clear();
                 }
 
+                if (_pendingProjectChanges.Count > 0)
+                {
+                    history.Actions[history.Actions.Count - 1].ProjectChanges = _pendingProjectChanges.ToList();
+                    _pendingProjectChanges.Clear();
+                }
+
                 CaptureBaseline();
 
                 _raiseUndosChanged(UndoOperation.HistoryAppended);
@@ -529,6 +536,7 @@ public class ElementUndoStrategy : IUndoStrategy
 
             ReplayCrossElementVariableChanges(undoSnapshot.CrossElementVariableChanges, isUndo: true);
             ReplayAnimationRenames(undoSnapshot.AnimationRenames, toApplyTo, isUndo: true);
+            ReplayProjectChanges(undoSnapshot.ProjectChanges, isUndo: true);
 
             //if (undoSnapshot.UndoState.CategoryName != _selectedState.SelectedStateCategorySave?.Name ||
             //    undoSnapshot.UndoState.StateName != _selectedState.SelectedStateSave?.Name)
@@ -700,6 +708,7 @@ public class ElementUndoStrategy : IUndoStrategy
 
             ReplayCrossElementVariableChanges(actionToRedo!.CrossElementVariableChanges, isUndo: false);
             ReplayAnimationRenames(actionToRedo.AnimationRenames, toApplyTo, isUndo: false);
+            ReplayProjectChanges(actionToRedo.ProjectChanges, isUndo: false);
 
             ReselectRestoredState(toApplyTo, redoSnapshot);
 
@@ -756,6 +765,31 @@ public class ElementUndoStrategy : IUndoStrategy
         _pendingCrossElementChangesMakeAction = false;
         _pendingCrossElementChanges.Clear();
         _pendingAnimationRenames.Clear();
+        _pendingProjectChanges.Clear();
+    }
+
+    /// <summary>
+    /// Queues a project change to be attached to the action recorded when the last undo lock is released. Ignored when
+    /// no lock is held, since no action would record it.
+    /// </summary>
+    public void RecordProjectChange(Action undo, Action redo)
+    {
+        if (_areUndoLocksActive())
+        {
+            _pendingProjectChanges.Add(new ProjectUndoChange(undo, redo));
+        }
+    }
+
+    private static void ReplayProjectChanges(List<ProjectUndoChange>? changes, bool isUndo)
+    {
+        if (changes == null)
+        {
+            return;
+        }
+        foreach (ProjectUndoChange change in isUndo ? Enumerable.Reverse(changes) : changes)
+        {
+            (isUndo ? change.Undo : change.Redo)();
+        }
     }
 
     /// <summary>
