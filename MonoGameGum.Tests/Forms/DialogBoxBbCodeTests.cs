@@ -245,6 +245,146 @@ public class DialogBoxBbCodeTests : BaseTestClass
         ShowEveryPage(dialogBox, visual).ShouldBe(expectedPages);
     }
 
+    // A page holds one '\n' between its lines, as the source text did (#9002).
+    [Theory]
+    [InlineData("a\nb\nc\nd\ne\nf", new[] { "a\nb", "c\nd", "e\nf" })]
+    [InlineData("a\r\nb\r\nc\r\nd\r\ne\r\nf", new[] { "a\nb", "c\nd", "e\nf" })]
+    public void Show_PaginatedTextWithNewlines_PageHasOneNewlineBetweenLines(string text, string[] expectedPages)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+
+        dialogBox.Show(text);
+
+        ShowEveryPageText(dialogBox, visual).ShouldBe(expectedPages);
+    }
+
+    // A page's text joins its drawn lines, wrapped or broken by '\n', with exactly one '\n' (#9002).
+    [Fact]
+    public void Show_PaginatedWrappedTextWithNewlines_PageTextMatchesItsDrawnLines()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+
+        dialogBox.Show("one two three four five six seven eight nine ten\neleven\ntwelve thirteen fourteen fifteen sixteen seventeen\neighteen");
+
+        int pages = 0;
+        while (true)
+        {
+            string drawn = string.Join("\n", visual.Core.WrappedText.Select(line => line.TrimEnd('\n', '\r').TrimEnd(' ')));
+            Strip(visual.Core.RawText ?? string.Empty).TrimEnd('\n').ShouldBe(drawn, $"page {pages}");
+            pages++;
+            if (dialogBox.PagesRemaining == 0 || pages > 20)
+            {
+                break;
+            }
+            visual.CallClick();
+        }
+        pages.ShouldBeGreaterThan(1);
+    }
+
+    // A tag spanning lines broken by '\n' styles the same letters on every page as in the whole text (#9002).
+    [Theory]
+    [InlineData("[Color=Red]a\nb[/Color]\nc\n[Color=Blue]d\ne[/Color]\nf")]
+    [InlineData("[Color=Red]a\r\nb[/Color]\r\nc\r\n[Color=Blue]d\r\ne[/Color]\r\nf")]
+    public void Show_PaginatedTagsSpanningNewlines_StyleTheSameLetters(string markup)
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+
+        dialogBox.Show(markup);
+
+        string[] expected = { "[Color=Red]a\nb[/Color]", "c\n[Color=Blue]d[/Color]", "[Color=Blue]e[/Color]\nf" };
+        for (int i = 0; i < expected.Length; i++)
+        {
+            AssertPageMarkup(visual, expected[i], $"page {i}");
+            if (i < expected.Length - 1)
+            {
+                visual.CallClick();
+            }
+        }
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
+    // Typing a multi-page '\n' text reveals each page letter by letter, finishes each page once, and
+    // each page keeps one '\n' and its color at the same letters.
+    [Fact]
+    public void TypingPaginatedTagsSpanningNewlines_TypesEachPageWithItsColors()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 10;
+        int finished = 0;
+        dialogBox.FinishedTypingPage += (_, _) => finished++;
+
+        dialogBox.Show("[Color=Red]ab\ncd[/Color]\nef\n[Color=Blue]gh\nij[/Color]\nkl");
+
+        string[] expected = { "[Color=Red]ab\ncd[/Color]", "ef\n[Color=Blue]gh[/Color]", "[Color=Blue]ij[/Color]\nkl" };
+        for (int i = 0; i < expected.Length; i++)
+        {
+            visual.Core.MaxLettersToShow.ShouldBe(0, $"page {i} starts hidden");
+            Tick(dialogBox, 0.15);
+            visual.Core.MaxLettersToShow.ShouldBe(1, $"page {i} one letter in");
+            finished.ShouldBe(i, $"page {i} not finished after one letter");
+            Tick(dialogBox, 0.5);
+            finished.ShouldBe(i + 1, $"page {i} finished once its 4 letters are out");
+            AssertPageMarkup(visual, expected[i], $"page {i}");
+            Strip(visual.Core.RawText ?? string.Empty).ShouldNotContain("\n\n");
+            if (i < expected.Length - 1)
+            {
+                visual.CallClick();
+            }
+        }
+        dialogBox.PagesRemaining.ShouldBe(0);
+    }
+
+    // Text with no newline still pages and keeps every word.
+    [Fact]
+    public void PaginatedTextWithoutNewlines_KeepsEveryWord()
+    {
+        var (dialogBox, visual) = Create(paginating: true);
+        dialogBox.LettersPerSecond = 0;
+        string text = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen";
+
+        dialogBox.Show(text);
+
+        var pages = ShowEveryPageText(dialogBox, visual);
+        pages.Count.ShouldBeGreaterThan(1);
+        string.Join(" ", pages.Select(p => p.Replace("\n", " ").Trim())).ShouldBe(text);
+    }
+
+    private static List<string> ShowEveryPageText(DialogBox dialogBox, TaggedDialogBoxVisual visual)
+    {
+        List<string> pages = new();
+        int guard = 0;
+        while (true)
+        {
+            pages.Add(Strip(visual.Core.RawText ?? string.Empty).TrimEnd('\n'));
+            if (dialogBox.PagesRemaining == 0 || ++guard > 20)
+            {
+                break;
+            }
+            visual.CallClick();
+        }
+        return pages;
+    }
+
+    // Skia's RawText holds the markup; MonoGame's holds the stripped text and the tags as inline variables, so it is
+    // compared against a Text given the expected markup directly.
+    private static void AssertPageMarkup(TaggedDialogBoxVisual visual, string expectedMarkup, string because)
+    {
+#if SKIA_LINKED_TESTS
+        (visual.Core.RawText ?? string.Empty).TrimEnd('\n').ShouldBe(expectedMarkup, because);
+#else
+        var reference = new TextRuntime { Text = expectedMarkup };
+        var expectedCore = (RenderingLibrary.Graphics.Text)reference.RenderableComponent!;
+        var actualCore = (RenderingLibrary.Graphics.Text)visual.TextInstance.RenderableComponent!;
+        (actualCore.RawText ?? string.Empty).TrimEnd('\n').ShouldBe(expectedCore.RawText, because);
+        string Describe(RenderingLibrary.Graphics.Text core) => string.Join(";", core.InlineVariables
+            .Select(variable => $"{variable.VariableName}={variable.Value}@{variable.StartIndex}+{variable.CharacterCount}"));
+        Describe(actualCore).ShouldBe(Describe(expectedCore), because);
+#endif
+    }
+
     // Each page's drawn lines, newline-free and joined by '\n', without the blank lines it ends in.
 #if !SKIA_LINKED_TESTS
     // Each page re-adds the tags that span it (BbCodeParser.AddTags), so an effect keeps its parameters on every page.
