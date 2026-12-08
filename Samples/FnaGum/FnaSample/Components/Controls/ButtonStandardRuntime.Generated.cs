@@ -1,88 +1,113 @@
 //Code for Controls/ButtonStandard (Container)
-using GumRuntime;
+using Gum;
 using Gum.Converters;
 using Gum.DataTypes;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
-
+using GumRuntime;
 using RenderingLibrary.Graphics;
-
 using System.Linq;
-using Gum.GueDeriving;
-
-namespace FnaSample.Components
+namespace FnaSample.Components;
+[global::Gum.DataTypes.GumElement("Controls/ButtonStandard", FormsType = typeof(global::Gum.Forms.Controls.Button))]
+partial class ButtonStandardRuntime : ContainerRuntime
 {
-    public partial class ButtonStandardRuntime:ContainerRuntime
+    #if UNITY_5_3_OR_NEWER && !GUM_NO_UNITY_ENGINE
+    [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    #else
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    #endif
+    public static void RegisterRuntimeType()
     {
-        [System.Runtime.CompilerServices.ModuleInitializer]
-        public static void RegisterRuntimeType()
-        {
-            GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/ButtonStandard", typeof(ButtonStandardRuntime));
-            Gum.Forms.Controls.FrameworkElement.DefaultFormsComponents[typeof(Gum.Forms.Controls.Button)] = typeof(ButtonStandardRuntime);
-        }
-        public Gum.Forms.Controls.Button FormsControl => FormsControlAsObject as Gum.Forms.Controls.Button;
-        public enum ButtonCategory
-        {
-            Enabled,
-            Disabled,
-            Highlighted,
-            Pushed,
-            HighlightedFocused,
-            Focused,
-            DisabledFocused,
-        }
+        global::GumRuntime.ElementSaveExtensions.RegisterGueInstantiationType("Controls/ButtonStandard", typeof(ButtonStandardRuntime));
+        global::Gum.Forms.Controls.FrameworkElement.DefaultFormsTemplates[typeof(global::Gum.Forms.Controls.Button)] = new global::Gum.Forms.VisualTemplate((vm, createForms) => new ButtonStandardRuntime(fullInstantiation: true, tryCreateFormsObject: createForms));
+    }
+    public global::Gum.Forms.Controls.Button FormsControl => FormsControlAsObject as global::Gum.Forms.Controls.Button;
+    private bool _tryCreateFormsObject = true;
+    public enum ButtonCategory
+    {
+        Enabled,
+        Disabled,
+        Highlighted,
+        Pushed,
+        HighlightedFocused,
+        Focused,
+        DisabledFocused,
+    }
 
-        public ButtonCategory ButtonCategoryState
+    ButtonCategory? _buttonCategoryState;
+    public ButtonCategory? ButtonCategoryState
+    {
+        get => _buttonCategoryState;
+        set
         {
-            set
+            _buttonCategoryState = value;
+            if(value != null)
             {
+                string stateName;
+                switch (value.Value)
+                {
+                    case ButtonCategory.Enabled: stateName = @"Enabled"; break;
+                    case ButtonCategory.Disabled: stateName = @"Disabled"; break;
+                    case ButtonCategory.Highlighted: stateName = @"Highlighted"; break;
+                    case ButtonCategory.Pushed: stateName = @"Pushed"; break;
+                    case ButtonCategory.HighlightedFocused: stateName = @"HighlightedFocused"; break;
+                    case ButtonCategory.Focused: stateName = @"Focused"; break;
+                    case ButtonCategory.DisabledFocused: stateName = @"DisabledFocused"; break;
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(value));
+                }
                 if(Categories.ContainsKey("ButtonCategory"))
                 {
-                    var category = Categories["ButtonCategory"];
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    this.ApplyState("ButtonCategory", stateName);
                 }
                 else
                 {
-                    var category = ((Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
-                    var state = category.States.Find(item => item.Name == value.ToString());
-                    this.ApplyState(state);
+                    var category = ((global::Gum.DataTypes.ElementSave)this.Tag).Categories.FirstOrDefault(item => item.Name == "ButtonCategory");
+                    foreach (var state in category.States)
+                    {
+                        if (state.Name == stateName)
+                        {
+                            this.ApplyState(state);
+                            break;
+                        }
+                    }
                 }
             }
         }
-        public NineSliceRuntime Background { get; protected set; }
-        public TextRuntime TextInstance { get; protected set; }
-        public NineSliceRuntime FocusedIndicator { get; protected set; }
-
-        public string ButtonDisplayText
-        {
-            get => TextInstance.Text;
-            set => TextInstance.Text = value;
-        }
-
-        public ButtonStandardRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
-        {
-            if(fullInstantiation)
-            {
-                var element = ObjectFinder.Self.GetElementSave("Controls/ButtonStandard");
-                element?.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
-            }
-
-
-
-        }
-        public override void AfterFullCreation()
-        {
-            if (FormsControl == null)
-            {
-                FormsControlAsObject = new Gum.Forms.Controls.Button(this);
-            }
-            Background = this.GetGraphicalUiElementByName("Background") as NineSliceRuntime;
-            TextInstance = this.GetGraphicalUiElementByName("TextInstance") as TextRuntime;
-            FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as NineSliceRuntime;
-            CustomInitialize();
-        }
-        //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
-        partial void CustomInitialize();
     }
+    public NineSliceRuntime Background { get; protected set; }
+    public TextRuntime TextInstance { get; protected set; }
+    public NineSliceRuntime FocusedIndicator { get; protected set; }
+
+    public string ButtonDisplayText
+    {
+        get => TextInstance.Text;
+        set => TextInstance.Text = value;
+    }
+
+    public ButtonStandardRuntime(bool fullInstantiation = true, bool tryCreateFormsObject = true)
+    {
+        _tryCreateFormsObject = tryCreateFormsObject;
+        if(fullInstantiation)
+        {
+            var element = ObjectFinder.Self.GetRequiredElementSave("Controls/ButtonStandard");
+            element.SetGraphicalUiElement(this, global::RenderingLibrary.SystemManagers.Default);
+        }
+
+
+
+    }
+    public override void AfterFullCreation()
+    {
+        if (FormsControl == null && _tryCreateFormsObject)
+        {
+            FormsControlAsObject = new global::Gum.Forms.Controls.Button(this);
+        }
+        Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
+        TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
+        FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
+        CustomInitialize();
+    }
+    //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code
+    partial void CustomInitialize();
 }
