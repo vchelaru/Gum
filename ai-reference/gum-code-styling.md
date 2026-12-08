@@ -108,7 +108,7 @@ Common states across most controls: `Enabled`, `Disabled`, `Highlighted`, `Pushe
 
 ## Adding Visual Children (Advanced)
 
-You can add standard visuals (from `MonoGameGum.GueDeriving`) as children of a control's Visual to add decorative elements:
+You can add standard visuals (from `Gum.GueDeriving`) as children of a control's Visual to add decorative elements:
 
 ```csharp
 var button = new Button();
