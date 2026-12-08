@@ -695,7 +695,15 @@ namespace RenderingLibrary
         /// degenerate container yields a non-positive size (<see cref="RenderTargetBounds.HasVisibleArea"/>
         /// is false).
         /// </summary>
-        public static RenderTargetBounds GetRenderTargetBounds(this Camera camera, IRenderableIpso renderable)
+        public static RenderTargetBounds GetRenderTargetBounds(this Camera camera, IRenderableIpso renderable) =>
+            camera.GetRenderTargetBounds(renderable, clampToCamera: true);
+
+        /// <summary>
+        /// The bounds a render-target container bakes at. With <paramref name="clampToCamera"/> false it is the
+        /// whole rectangle at the current zoom, used when something else reads the baked image and needs all of
+        /// it (#8987).
+        /// </summary>
+        public static RenderTargetBounds GetRenderTargetBounds(this Camera camera, IRenderableIpso renderable, bool clampToCamera)
         {
             float left = renderable.GetAbsoluteLeft();
             float right = renderable.GetAbsoluteRight();
@@ -703,7 +711,7 @@ namespace RenderingLibrary
             float bottom = renderable.GetAbsoluteBottom();
             // Clamping to the camera only works on screen axes; a turned container's rectangle is
             // not on them, so it bakes whole (#6602).
-            if (!renderable.IsRenderTargetTurned())
+            if (clampToCamera && !renderable.IsRenderTargetTurned())
             {
                 left = System.Math.Max(camera.AbsoluteLeft, left);
                 right = System.Math.Min(camera.AbsoluteRight, right);
