@@ -35,7 +35,13 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
 
     private static IServiceProvider Services => TestAppBuilder.Services;
 
+    // One 60 Hz frame of the canvas clock per drawn frame.
+    private static readonly TimeSpan FrameTime = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60);
+
     private readonly HeadlessWindowDriver _driver;
+    // The canvas's clock, which times the double-click window. It moves one frame per Frame(), so how
+    // fast this machine draws can neither split a double click nor join two separate clicks.
+    private readonly ManualTimeProvider _clock = new ManualTimeProvider();
     private Exception? _frameError;
     private Point _pointer;
 
@@ -227,6 +233,7 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
     public void Frame()
     {
         _driver.Layout();
+        _clock.Advance(FrameTime);
         CanvasControl.RenderFrameNow();
         if (_frameError != null)
         {
@@ -256,12 +263,12 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
             $"camera ({camera.X}, {camera.Y}) zoom {camera.Zoom}, selectors [{string.Join(", ", selectors)}]";
     }
 
-    // The canvas, its clock and its cursor outlive each test, so an earlier test's frozen clock or its
-    // last click could make this test's first click a double click. Put the clock back on real time,
-    // then click a corner no scenario aims at, so the cursor's last click is this one.
+    // The canvas and its cursor outlive each test, and SetTimeProvider restarts the clock at zero, so an
+    // earlier test's last click could make this test's first click a double click. Click a corner no
+    // scenario aims at, then move the clock a second on, so the cursor's last click is this one and long past.
     private void ForgetEarlierTestsClick()
     {
-        Canvas.TimeManager.SetTimeProvider(TimeProvider.System);
+        Canvas.TimeManager.SetTimeProvider(_clock);
         Point corner = CanvasControl.TranslatePoint(new Point(CanvasControl.Bounds.Width - 1, CanvasControl.Bounds.Height - 1), _driver.Window)
             ?? throw new InvalidOperationException("The canvas is not in the window.");
         MoveTo(corner);
@@ -269,6 +276,7 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
         Frame();
         _driver.Window.MouseUp(corner, MouseButton.Left, RawInputModifiers.None);
         Frame();
+        _clock.Advance(TimeSpan.FromSeconds(1));
     }
 
     private void HandleFrameError(Exception exception) => _frameError ??= exception;
