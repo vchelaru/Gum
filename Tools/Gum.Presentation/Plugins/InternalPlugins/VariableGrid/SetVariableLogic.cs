@@ -236,7 +236,7 @@ public class SetVariableLogic : ISetVariableLogic
                 if (typedRows.Count > 0)
                 {
                     tokenFileLock = _undoManager.RequestLock();
-                    DesignTokenFileDiscovery.AddFilesReadBy(project, typedRows, _fileCommands, _undoManager);
+                    DesignTokenFileAdder.AddFilesReadBy(project, typedRows, _fileCommands, _undoManager);
                 }
             }
 

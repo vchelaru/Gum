@@ -295,7 +295,7 @@ public class DesignTokenPicker : IDesignTokenPicker
             {
                 return;
             }
-            DesignTokenFileDiscovery.Add(project, new DesignTokenFileReference
+            DesignTokenFileAdder.Add(project, new DesignTokenFileReference
             {
                 Alias = token.Alias,
                 Path = RelativeToProject(project, discovered.Value.FullPath),
