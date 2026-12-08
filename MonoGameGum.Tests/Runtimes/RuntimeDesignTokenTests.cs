@@ -24,16 +24,20 @@ public class RuntimeDesignTokenTests : BaseTestClass
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "Gum8984_" + Guid.NewGuid().ToString("N"));
     private DateTime _now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    private string Gumx => Path.Combine(_directory, "Project.gumx");
-    private string TokenFile => Path.Combine(_directory, "Tokens", "Brand.tokens.json");
+    private string _tokenPath = "Tokens/Brand.tokens.json";
+    private GumHotReloadManager? _manager;
+
+    private string Gumx => Path.Combine(_directory, "Project", "Project.gumx");
+    private string TokenFile => Path.GetFullPath(Path.Combine(_directory, "Project", _tokenPath));
 
     public RuntimeDesignTokenTests()
     {
-        Directory.CreateDirectory(_directory);
+        Directory.CreateDirectory(Path.Combine(_directory, "Project"));
     }
 
     public override void Dispose()
     {
+        _manager?.Stop();
         RuntimeDesignTokens.Uninstall();
         ObjectFinder.Self.GumProjectSave = null;
         try { Directory.Delete(_directory, true); } catch { }
@@ -55,7 +59,7 @@ public class RuntimeDesignTokenTests : BaseTestClass
             project.StandardElements.Add(standardElement);
             project.StandardElementReferences.Add(new ElementReference { Name = standard, ElementType = ElementType.Standard });
         }
-        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Tokens/Brand.tokens.json" });
+        project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = _tokenPath });
 
         ScreenSave screen = new ScreenSave { Name = "MainScreen" };
         screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
@@ -75,7 +79,7 @@ public class RuntimeDesignTokenTests : BaseTestClass
     {
         GumProjectSave loaded = GumProjectSave.Load(Gumx);
         ObjectFinder.Self.GumProjectSave = loaded;
-        RuntimeDesignTokens.Install(_directory);
+        RuntimeDesignTokens.Install(Path.GetDirectoryName(Gumx));
         loaded.Initialize();
         loaded.ApplyAllVariableReferencesBeforeFirstBuild();
         ElementSaveExtensions.RegisterGueInstantiation("ColoredRectangle", () => new ColoredRectangleRuntime());
@@ -138,6 +142,27 @@ public class RuntimeDesignTokenTests : BaseTestClass
         // The first edit gave the baked value, so the second reload finds every element as the first pass left it;
         // the token edit alone must make it apply the rows again.
         EditTokenFile(manager, screen, 50);
+        screen.GetGraphicalUiElementByName("Box")!.Width.ShouldBe(50f);
+    }
+
+    [Fact]
+    public void HotReload_TokenFileOutsideTheProjectFolder_IsWatchedAndReapplies()
+    {
+        _tokenPath = "../Shared/Brand.tokens.json";
+        WriteProject(bakedWidth: 33);
+        Directory.CreateDirectory(Path.GetDirectoryName(TokenFile)!);
+        File.WriteAllText(TokenFile, TokenJson(24));
+        GraphicalUiElement screen = LoadAndBuild();
+        _manager = new GumHotReloadManager(
+            Gum.GumService.ApplyProjectTextureFilter,
+            GumAnimationLoader.LoadAnimationsFromProvider,
+            _ => { },
+            () => _now);
+
+        _manager.Start(Gumx);
+
+        _manager.WatchedDirectories.ShouldContain(Path.GetDirectoryName(TokenFile)!);
+        EditTokenFile(_manager, screen, 50);
         screen.GetGraphicalUiElementByName("Box")!.Width.ShouldBe(50f);
     }
 
