@@ -83,12 +83,24 @@ public class TextTruncateLineDrawnHeightTests : BaseTestClass
     [InlineData("a\nb\nc\nd\ne\nf", 0.5f, 1f, 2, 4)]
     [InlineData("a\nb\nc\nd\ne\nf", 1f, 2f, 4, 2)]
     [InlineData("a\n[FontScale=2]b[/FontScale]\nc\nd", 1.5f, 1f, 4, 2)]
-    public void TruncateLine_LineHeightMultiplierAndFontScale_KeepTheLinesThatFit(string markup, float multiplier, float fontScale, float unscaledLines, int expectedLines)
+    [InlineData("a\nb\nc\nd\ne\nf", 0.6f, 1f, 2, 3)]
+    [InlineData("a\nb\nc\nd\ne\nf", 0.6f, 1f, 4, 6)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1f, 1.5f, 4, 2)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1.9f, 0.5f, 4, 4)]
+    // A size run is never multiplied, so its line advances 2 base lines at any multiplier (TextLineHeight.Compute).
+    [InlineData("a\n[FontScale=2]b[/FontScale]\nc\nd\ne\nf", 0.6f, 1f, 4, 4)]
+    [InlineData("a\n[FontScale=2]b[/FontScale]\nc\nd\ne\nf", 1.9f, 1f, 4, 2)]
+    [InlineData("a\nb\nc\nd\ne\nf", 1.9f, 1f, 4, 2, true)]
+    public void TruncateLine_LineHeightMultiplierAndFontScale_KeepTheLinesThatFit(string markup, float multiplier, float fontScale, float unscaledLines, int expectedLines, bool centered = false)
     {
         TextRuntime runtime = new();
         Text renderable = (Text)runtime.RenderableComponent!;
         runtime.HeightUnits = DimensionUnitType.Absolute;
         runtime.Height = renderable.LineHeightInPixels * unscaledLines;
+        if (centered)
+        {
+            runtime.VerticalAlignment = VerticalAlignment.Center;
+        }
         runtime.LineHeightMultiplier = multiplier;
         runtime.FontScale = fontScale;
         runtime.TextOverflowVerticalMode = TextOverflowVerticalMode.TruncateLine;

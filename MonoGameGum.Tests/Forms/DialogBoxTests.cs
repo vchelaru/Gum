@@ -331,6 +331,25 @@ public class DialogBoxTests : BaseTestClass
         dialogBox.PagesRemaining.ShouldBe(2);
     }
 
+    // #8997: a page holds the lines whose multiplied height fits the text box.
+    [Theory]
+    [InlineData(1f, 1)]
+    [InlineData(1.9f, 3)]
+    public void Show_String_PagesHoldTheLinesThatFitWithLineHeightMultiplier(float multiplier, int pagesRemaining)
+    {
+        var (dialogBox, visual) = CreateDialogBox(paginating: true);
+        Text text = (Text)visual.TextInstance.RenderableComponent!;
+        visual.TextInstance.Width = 300;
+        visual.TextInstance.Height = text.LineHeightInPixels * 4;
+        visual.TextInstance.LineHeightMultiplier = multiplier;
+        dialogBox.LettersPerSecond = 0;
+
+        dialogBox.Show("a\nb\nc\nd\ne\nf\ng\nh");
+
+        // 8 lines: 4 per page at multiplier 1, 2 per page at 1.9; the first page is popped.
+        dialogBox.PagesRemaining.ShouldBe(pagesRemaining);
+    }
+
     [Fact]
     public void Dismiss_ShouldClearPagesAndDropFocus_BeforeFinishedShowingFires()
     {
