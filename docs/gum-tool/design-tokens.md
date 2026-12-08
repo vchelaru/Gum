@@ -1,0 +1,171 @@
+# Design Tokens
+
+## Introduction
+
+A design token file (`.tokens.json`) holds named colors, sizes and fonts in the [DTCG](https://www.designtokens.org/) format, so one file can style Gum and other tools that read the format.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+## Using a Token
+
+The screenshots on this page use the sample file [Brand.tokens.json](../.gitbook/assets/Brand.tokens.json). Download it to follow along.
+
+<details>
+
+<summary>Brand.tokens.json</summary>
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "primary": {
+      "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "#3366ff" },
+      "$description": "Main brand color"
+    },
+    "danger": {
+      "$value": { "colorSpace": "srgb", "components": [0.878, 0.188, 0.188], "hex": "#e03030" }
+    },
+    "white": {
+      "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" }
+    },
+    "black": {
+      "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "hex": "#000000" }
+    },
+    "overlay": {
+      "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5, "hex": "#000000" },
+      "$description": "Half-transparent black behind popups"
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "md": {
+      "$value": { "value": 16, "unit": "px" },
+      "$description": "Medium gap"
+    },
+    "lg": {
+      "$value": { "value": 24, "unit": "px" }
+    }
+  },
+  "size": {
+    "body": {
+      "$type": "number",
+      "$value": 18
+    }
+  },
+  "type": {
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": ["Arial", "sans-serif"],
+        "fontSize": { "value": 18, "unit": "px" },
+        "fontWeight": 400,
+        "letterSpacing": { "value": 0, "unit": "px" },
+        "lineHeight": 1.2
+      },
+      "$description": "Body text"
+    }
+  }
+}
+```
+
+</details>
+
+To set a variable from a token:
+
+1. Put a `.tokens.json` file, such as the sample above, in the project folder or one of its subfolders.
+2. Hover a row in the **Variables** tab. A token chip appears at the left of the row if a token file has a token that fits the variable.
+
+    <figure><img src="../.gitbook/assets/08_05 57 00.png" alt=""><figcaption><p>Token chip on the hovered Font Size row</p></figcaption></figure>
+
+3. Click the chip to open the token menu.
+4. Pick a token. The menu lists tokens by path, with each value and a swatch for colors. Hovering a token shows its `$description`.
+
+    <figure><img src="../.gitbook/assets/08_05 57 10.png" alt=""><figcaption><p>Token menu for the Color row</p></figcaption></figure>
+
+{% hint style="info" %}
+A project older than `.gumx` version 12 shows no token chip until it is upgraded. See [Upgrading File (GUMX) Version](upgrading/upgrading-file-gumx-version.md#version-12).
+{% endhint %}
+
+The variable now takes the token's value and becomes read-only, and its **Set by** caption names the token.
+
+<figure><img src="../.gitbook/assets/08_05 57 20.png" alt=""><figcaption><p>Alpha and Color set by a color token</p></figcaption></figure>
+
+The rest of the token menu:
+
+* **No token** removes the row's token binding.
+* **Used in this element** lists tokens other rows of this element already use.
+* **Open \<file> in Editor** opens the token file in your system's default app for that file type.
+
+Typing `{` in the **Variable References** box lists the project's token files, and typing `{Alias:` lists that file's tokens, with the ones that fit the variable first. With several instances selected, picking a token from the chip binds all of them at once.
+
+## Token Types
+
+Each token type sets these variables:
+
+* `color` sets `Red`, `Green`, `Blue` and `Alpha` through a `Color =` row, or a prefixed row such as `DropshadowColor =`.
+* `dimension` sets the number of pixels, whatever units the variable uses. A `rem` value is multiplied by the rem base.
+* `number`, `string` and `boolean` set their value.
+* `fontFamily` sets the first font in its list.
+* `fontWeight` sets `IsBold`, which is true at 600 and above.
+* `typography` sets `Font`, `FontSize`, `IsBold`, `LetterSpacing` and `LineHeightMultiplier` through a `Typography =` row.
+
+The older string forms written by Tokens Studio, such as `"#ff0000"` and `"16px"`, work too.
+
+Some values change on the way in, with no warning: a color outside sRGB is clipped, a font list keeps only its first font, a font weight becomes bold or not bold, and a number set on a whole-number variable is rounded.
+
+## Typing Token Rows
+
+Picking a token writes a [variable reference](gum-elements/general-properties/variable-references.md) row into the element's **Variable References**, such as `Color = {Brand:color.primary}`. `Brand` is the token file's alias and `color.primary` is the token's path in that file. A token row can also be typed by hand, including as part of an expression:
+
+```csharp
+Color = {Brand:color.primary}
+Width = {Brand:spacing.md} * 2 + 10
+Typography = {Brand:type.body}
+```
+
+## Composite Rows and Single Variables
+
+A row that names one variable wins over a `Color =` or `Typography =` row that also sets it, whatever their order. These rows set `Red`, `Green` and `Blue` from the token and `Alpha` to 128:
+
+```csharp
+Alpha = 128
+Color = {Brand:color.primary}
+```
+
+The **Set by** captions, the token menu's check mark and **No token** all follow the row that wins. Two rows that name the same variable are reported as [GUM0052](gum-elements/general-properties/variable-references.md#rows-that-set-the-same-variable-gum0052).
+
+## Token Files in the .gumx
+
+Picking or typing a token from a file in the project folder adds the file to the `.gumx` in the same undo step. The alias is the file name without `.tokens.json`, so `Brand.tokens.json` gets the alias `Brand`.
+
+Editing the `.gumx` by hand is optional, and only needed for a token file outside the project folder, a different alias, or a different rem base. Each entry gives the alias and the path relative to the `.gumx`:
+
+```xml
+<DesignTokenFiles>
+  <DesignTokenFileReference Alias="Brand" Path="../Shared/Brand.tokens.json" />
+</DesignTokenFiles>
+<DesignTokenRemBase>16</DesignTokenRemBase>
+```
+
+`DesignTokenRemBase` sets how many pixels one `rem` is. It is 16 when the `.gumx` leaves it out.
+
+## When Values Update
+
+Gum saves each token's value into the project like any other variable reference value. Gum reads the token files again and saves new values:
+
+* when a project loads, in the Gum tool or in a `gumcli` command that loads and saves the project
+* when a listed token file changes while Gum is open. This change can be undone in one step.
+
+A game uses the values Gum saved and does not read the token file. After editing a token file, open the project in Gum (or run a `gumcli` command that saves it) so the game gets the new values.
+
+## Errors
+
+### Design Token With No Value (GUM0051)
+
+Gum reports a **GUM0051** warning in the **Errors** tab and in `gumcli check` when a token row gives no value. The variable keeps its current value. To fix it, correct the alias or path in the row, list the file in the `.gumx`, or fix the token file.
+
+## Importing Elements That Use Tokens
+
+[Importing elements](importing-elements.md) from another project adds the token files their rows read to this project's `.gumx`. The entry points at the source project's token file instead of copying it, so the imported elements keep following the shared file. An alias this project already uses for a different file is not changed; the import lists it as skipped.

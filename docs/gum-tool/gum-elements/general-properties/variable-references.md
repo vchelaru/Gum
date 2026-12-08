@@ -514,35 +514,14 @@ Blue = Components/Styles.PrimaryColor.Blue
 
 ### Design Tokens
 
-A reference can read a token from a [DTCG](https://www.designtokens.org/) design token file (`.tokens.json`), so one file of colors, sizes and fonts can be shared by Gum and other tools. A token is written as `{Alias:path}`, where the alias names a token file the project lists and the path is the token's dot path in that file:
+A reference can read a token from a design token file (`.tokens.json`), written as `{Alias:path}`:
 
 ```csharp
 Color = {Brand:color.primary}
 Width = {Brand:spacing.md} * 2 + 10
-Typography = {Brand:type.body}
 ```
 
-The token files are listed once per project in the `.gumx`, each with its alias and its path relative to the `.gumx`. `DesignTokenRemBase` sets how many pixels one `rem` is (16 by default):
-
-```xml
-<DesignTokenFiles>
-  <DesignTokenFileReference Alias="Brand" Path="Tokens/Brand.tokens.json" />
-</DesignTokenFiles>
-<DesignTokenRemBase>16</DesignTokenRemBase>
-```
-
-Token rows need a project at `.gumx` version 12 or newer. Gum resolves each token and stores the value like any other reference. A game keeps that stored value and does not read the token file. Gum applies the tokens again when the project loads and when a listed token file changes while Gum is open.
-
-How each token type is used:
-
-* `color` sets `Red`, `Green`, `Blue` and `Alpha` through `Color =` (or a prefixed name such as `DropshadowColor =`). A color outside sRGB is clipped.
-* `dimension` writes its number of pixels, with `rem` multiplied by the rem base, whatever units the variable uses.
-* `number`, `string` and `boolean` write their value.
-* `fontFamily` writes the first font of its list.
-* `fontWeight` sets `IsBold`, true at 600 and above.
-* `typography` sets `Font`, `FontSize`, `IsBold`, `LetterSpacing` and `LineHeightMultiplier` through `Typography =`.
-
-The older string forms written by Tokens Studio, such as `"#ff0000"` and `"16px"`, are read too.
+[Design Tokens](../../design-tokens.md) covers adding token files, the token picker, what each token type sets and the GUM0051 error.
 
 ## Rows That Set the Same Variable (GUM0052)
 
@@ -554,12 +533,6 @@ Color = {Brand:color.primary}
 ```
 
 Two rows that name the same variable leave the result to their order, so Gum reports a **GUM0052** warning in the **Errors** tab and in `gumcli check`. Remove one of the rows.
-
-## Design Token With No Value (GUM0051)
-
-A token reference gives no value when its alias is not listed in the project, its file is missing or cannot be read, the file has no token at that path, or the token is the wrong type for the variable (a color token assigned to `Width`). The variable keeps its current value.
-
-Gum reports a **GUM0051** warning in the **Errors** tab and in `gumcli check`, naming the line, the token and the reason. To fix it, correct the alias or path, or fix the token file.
 
 ## Missing Reference Target (GUM0009)
 

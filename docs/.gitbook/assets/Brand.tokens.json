@@ -1,0 +1,51 @@
+{
+  "color": {
+    "$type": "color",
+    "primary": {
+      "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "#3366ff" },
+      "$description": "Main brand color"
+    },
+    "danger": {
+      "$value": { "colorSpace": "srgb", "components": [0.878, 0.188, 0.188], "hex": "#e03030" }
+    },
+    "white": {
+      "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" }
+    },
+    "black": {
+      "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "hex": "#000000" }
+    },
+    "overlay": {
+      "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5, "hex": "#000000" },
+      "$description": "Half-transparent black behind popups"
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "md": {
+      "$value": { "value": 16, "unit": "px" },
+      "$description": "Medium gap"
+    },
+    "lg": {
+      "$value": { "value": 24, "unit": "px" }
+    }
+  },
+  "size": {
+    "body": {
+      "$type": "number",
+      "$value": 18
+    }
+  },
+  "type": {
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": ["Arial", "sans-serif"],
+        "fontSize": { "value": 18, "unit": "px" },
+        "fontWeight": 400,
+        "letterSpacing": { "value": 0, "unit": "px" },
+        "lineHeight": 1.2
+      },
+      "$description": "Body text"
+    }
+  }
+}

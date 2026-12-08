@@ -226,7 +226,7 @@ Available in January 2027, or now if building Gum from source. New projects crea
 
 **Required Gum Tool Version**: 2027 January (or later)
 
-This version lets a variable reference read a design token from a `.tokens.json` file, such as `Color = {Brand:color.primary}`. The Gum tool saves the token's value, and your game uses that saved value.
+This version lets a variable reference read a design token from a `.tokens.json` file, such as `Color = {Brand:color.primary}`. The Gum tool saves the token's value, and your game uses that saved value. See [Design Tokens](../design-tokens.md).
 
 Version 12 uses the **same XML format** as Version 11. There is no **Save All** step.
 
