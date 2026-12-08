@@ -62,6 +62,7 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
             // The zoom is the tool's for the session, so it outlives each test; start where the tool does.
             ViewModel.SelectedZoomLevel = 100;
             Frame();
+            ForgetEarlierTestsClick();
         }
         catch
         {
@@ -253,6 +254,21 @@ internal sealed class TextureCoordinateTabHarness : IDisposable
         return $"plugin on {container.IsEnabled} {container.FailureDetails}, tab visible {Tab.IsVisible}, in shell {IsTabInShell} " +
             $"(listed {TabManager.AllTabs.Contains(Tab)}), texture {Canvas.CurrentTexture?.Width}x{Canvas.CurrentTexture?.Height}, " +
             $"camera ({camera.X}, {camera.Y}) zoom {camera.Zoom}, selectors [{string.Join(", ", selectors)}]";
+    }
+
+    // The canvas, its clock and its cursor outlive each test, so an earlier test's frozen clock or its
+    // last click could make this test's first click a double click. Put the clock back on real time,
+    // then click a corner no scenario aims at, so the cursor's last click is this one.
+    private void ForgetEarlierTestsClick()
+    {
+        Canvas.TimeManager.SetTimeProvider(TimeProvider.System);
+        Point corner = CanvasControl.TranslatePoint(new Point(CanvasControl.Bounds.Width - 1, CanvasControl.Bounds.Height - 1), _driver.Window)
+            ?? throw new InvalidOperationException("The canvas is not in the window.");
+        MoveTo(corner);
+        _driver.Window.MouseDown(corner, MouseButton.Left, RawInputModifiers.None);
+        Frame();
+        _driver.Window.MouseUp(corner, MouseButton.Left, RawInputModifiers.None);
+        Frame();
     }
 
     private void HandleFrameError(Exception exception) => _frameError ??= exception;

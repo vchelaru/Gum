@@ -1,5 +1,6 @@
 using TextureCoordinateSelectionPlugin.Logic;
 using Avalonia;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Managers;
 using Gum.Plugins;
@@ -283,6 +284,30 @@ public class TextureRegionScenarioTests
             Value(button, "Icon.TextureLeft").ShouldBe(8, "the current rectangle is untouched");
             tab.Camera.X.ShouldBe(cameraX);
             tab.Camera.Y.ShouldBe(cameraY);
+        });
+    }
+
+    [Fact]
+    public void AnEarlierTestsClickOnTheSameSpot_DoesNotMakeTheFirstClickADoubleClick()
+    {
+        // The tab and its cursor outlive each test; a test that froze the tab's clock and clicked
+        // the same spot must not turn the next test's first click into a double click.
+        Assert.SkipUnless(TextureCoordinateTabHarness.CanRun, TextureCoordinateTabHarness.SkipReason);
+        TextureCoordinateTabHarness.OnUiThread(() =>
+        {
+            using (TextureCoordinateTabHarness earlier = new TextureCoordinateTabHarness())
+            {
+                SelectSheetSprite(earlier);
+                earlier.Canvas.TimeManager.SetTimeProvider(new ManualTimeProvider());
+                Click(earlier, 300, 170);
+            }
+
+            using TextureCoordinateTabHarness tab = new TextureCoordinateTabHarness();
+            ComponentSave button = SelectSheetSprite(tab);
+
+            Click(tab, 300, 170);
+
+            Value(button, "Icon.TextureLeft").ShouldBe(8, "a single click outside every region changes nothing; " + tab.Describe());
         });
     }
 
