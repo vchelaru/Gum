@@ -5,7 +5,10 @@ using Gum.Wireframe;
 using GumRuntime;
 using Shouldly;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using Gum.Bundle;
+using ToolsUtilities;
 
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
@@ -34,8 +37,10 @@ public class GumServiceDesignTokenTests : BaseTestClass, IDisposable
         }
     }
 
-    [Fact]
-    public void Initialize_TokenRow_ResolvesFromTheTokenFileAndUninitializeRemovesTheResolver()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Initialize_TokenRow_ResolvesFromTheTokenFileAndUninitializeRemovesTheResolver(bool fromBundle)
     {
         _tempDirectory = Path.Combine(Path.GetTempPath(), "GumServiceTokens8984_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(_tempDirectory, "Tokens"));
@@ -44,16 +49,44 @@ public class GumServiceDesignTokenTests : BaseTestClass, IDisposable
         File.WriteAllText(Path.Combine(_tempDirectory, "Tokens", "Brand.tokens.json"),
             "{ \"spacing\": { \"md\": { \"$type\": \"dimension\", \"$value\": { \"value\": 24, \"unit\": \"px\" } } } }");
 
+        string loadPath = fromBundle ? Pack(_tempDirectory) : gumxPath;
+        Func<string, Stream>? previousHook = FileManager.CustomGetStreamFromFile;
+
         float width;
-        using (GameForTokens game = new GameForTokens(gumxPath))
+        try
         {
-            game.RunOneFrame();
-            GraphicalUiElement visual = game.Project!.Screens[0].ToGraphicalUiElement(game.GumService.SystemManagers!, addToManagers: false);
-            width = visual.GetGraphicalUiElementByName("Box")!.Width;
+            using (GameForTokens game = new GameForTokens(loadPath))
+            {
+                game.RunOneFrame();
+                GraphicalUiElement visual = game.Project!.Screens[0].ToGraphicalUiElement(game.GumService.SystemManagers!, addToManagers: false);
+                width = visual.GetGraphicalUiElementByName("Box")!.Width;
+            }
+        }
+        finally
+        {
+            FileManager.CustomGetStreamFromFile = previousHook;
         }
 
         width.ShouldBe(24f);
         ElementSaveExtensions.CustomResolveDesignTokens.ShouldBeNull();
+    }
+
+    // Packs every file of the project folder into a .gumpkg in a folder of its own, so no loose token file sits beside it.
+    private static string Pack(string sourceDirectory)
+    {
+        List<(string path, byte[] content)> entries = new List<(string path, byte[] content)>();
+        foreach (string file in Directory.GetFiles(sourceDirectory, "*", SearchOption.AllDirectories))
+        {
+            entries.Add((Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/'), File.ReadAllBytes(file)));
+        }
+        string bundleDirectory = Path.Combine(sourceDirectory, "Packed");
+        Directory.CreateDirectory(bundleDirectory);
+        string bundlePath = Path.Combine(bundleDirectory, "Project.gumpkg");
+        using (FileStream stream = File.Create(bundlePath))
+        {
+            GumBundleWriter.Write(stream, entries);
+        }
+        return bundlePath;
     }
 
     private static void WriteProject(string gumxPath, float bakedWidth)

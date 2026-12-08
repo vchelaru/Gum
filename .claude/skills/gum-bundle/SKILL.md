@@ -14,7 +14,7 @@ A `.gumpkg` is one file holding a project's loose files. Code lives in `GumCommo
 
 ## Pack flow
 
-1. `GumProjectDependencyWalker.Walk` lists every file the project references (Core, FontCache, External). It is the one place that decides what a project depends on, so a new file type must be recognized there first.
+1. `GumProjectDependencyWalker.Walk` lists every file the project references (Core, FontCache, External). Project-level lists (`LocalizationFiles`, `DesignTokenFiles`) go to Core through `CollectLocalizationFiles`/`CollectDesignTokenFiles`, and a listed file not on disk is reported missing. It is the one place that decides what a project depends on, so a new file type must be recognized there first.
 2. `PackCommand` rewrites PNG entries: it decodes them with StbImageSharp and stores raw RGBA (`GumRawTexture`, optionally premultiplied with `--premultiplied-alpha`) under the same path. A runtime tells a raw texture from a PNG by `GumRawTexture.IsRawTexture`, so the texture upload skips decoding.
 3. `GumBundleLoader` picks bundle or loose mode from the project's extension (`.gumpkg` versus `.gumx`/`.gumj`). Bundle entries reach the runtime through `FileManager`'s host stream hook, which wins over loose files.
 
