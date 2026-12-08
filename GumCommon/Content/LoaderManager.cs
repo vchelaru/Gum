@@ -187,15 +187,15 @@ public class LoaderManager
     /// <param name="existingContentBehavior">Whether to throw or replace when <paramref name="name"/> is already cached.</param>
     public void AddDisposable(string name, IDisposable disposable, ExistingContentBehavior existingContentBehavior = ExistingContentBehavior.ThrowException)
     {
-#if FULL_DIAGNOSTICS
-        if (mCachedDisposables.ContainsKey(name) && existingContentBehavior == ExistingContentBehavior.ThrowException)
-        {
-            throw new ArgumentException(
-                $"The cached disposable already contains an entry for {name}:{mCachedDisposables[name]}");
-        }
-#endif
         lock (mCacheLock)
         {
+#if FULL_DIAGNOSTICS
+            if (existingContentBehavior == ExistingContentBehavior.ThrowException &&
+                mCachedDisposables.TryGetValue(name, out IDisposable? existing))
+            {
+                throw new ArgumentException($"The cached disposable already contains an entry for {name}:{existing}");
+            }
+#endif
             if (existingContentBehavior == ExistingContentBehavior.ThrowException)
             {
                 mCachedDisposables.Add(name, disposable);
