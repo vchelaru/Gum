@@ -8,9 +8,11 @@
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
   </PropertyGroup>
   <ItemGroup>
-    <AndroidAsset Include="Content\**\*.*" />
+    <!-- The Gum project lives in the desktop sample; the Link keeps asset paths at Content/... -->
+    <AndroidAsset Include="..\MonoGameGumFromFile\Content\**\*.*" Link="Content\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\MonoGameGumFromFile\ComponentRuntimes\ClickableButton.cs" Link="ComponentRuntimes\ClickableButton.cs" />
     <Compile Include="..\MonoGameGumFromFile\Components\ComponentWithExposedVariableRuntime.cs" Link="Components\ComponentWithExposedVariableRuntime.cs" />
     <Compile Include="..\MonoGameGumFromFile\Components\ComponentWithExposedVariableRuntime.Generated.cs" Link="Components\ComponentWithExposedVariableRuntime.Generated.cs" />
     <Compile Include="..\MonoGameGumFromFile\Game1.cs" Link="Game1.cs" />
@@ -29,13 +31,6 @@
 		<ProjectReference Include="..\..\..\GumCommon\GumCommon.csproj" />
 		<ProjectReference Include="..\..\..\MonoGameGum\MonoGameGum.csproj" />
 	</ItemGroup>
-  <ItemGroup>
-    <Folder Include="Managers\" />
-    <Folder Include="Components\" />
-    <Folder Include="ViewModels\" />
-    <Folder Include="Screens\" />
-    <Folder Include="ScreenRuntimes\" />
-  </ItemGroup>
 	<Target Name="RunContentBuilder" BeforeTargets="Build" Condition="'$(IsCIBuild)' != 'true'">
 		<!-- Intentionally empty to override -->
 		<Message Text="Skipping RunContentBuilder" Importance="High" />
