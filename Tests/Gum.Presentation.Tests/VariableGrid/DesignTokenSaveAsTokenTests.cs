@@ -73,7 +73,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         base.Dispose();
     }
 
-    private string TokensPath => Path.Combine(_directory, "Tokens.tokens.json");
+    private string DesignPath => Path.Combine(_directory, "Design.tokens.json");
     private string BrandPath => Path.Combine(_directory, "Brand.tokens.json");
 
     private void SetChannels(string prefix, int red, int green, int blue, int alpha)
@@ -107,14 +107,14 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
     {
         _sut.SaveAsToken(ColorRow());
 
-        File.Exists(TokensPath).ShouldBeTrue();
+        File.Exists(DesignPath).ShouldBeTrue();
         DesignTokenFileReference listed = _project.DesignTokenFiles.Single();
-        listed.Alias.ShouldBe("Tokens");
-        listed.Path.ShouldBe("Tokens.tokens.json");
+        listed.Alias.ShouldBe("Design");
+        listed.Path.ShouldBe("Design.tokens.json");
         DesignTokenInfo token = SavedToken("color.accent");
         token.Type.ShouldBe("color");
         token.Value.ShouldBe("#2255FF80");
-        Lines().ShouldBe(new[] { "Color = {Tokens:color.accent}" });
+        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
         _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
@@ -125,7 +125,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         _sut.SaveAsToken(ColorRow());
 
-        File.Exists(TokensPath).ShouldBeFalse();
+        File.Exists(DesignPath).ShouldBeFalse();
         _project.DesignTokenFiles.Count.ShouldBe(1);
         SavedToken("color.primary").Value.ShouldBe("#3366FF");
         SavedToken("color.accent").Value.ShouldBe("#2255FF80");
@@ -140,7 +140,7 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         _sut.SaveAsToken(ColorRow("FillColor"));
 
         SavedToken("color.accent").Value.ShouldBe("#010203");
-        Lines().ShouldBe(new[] { "FillColor = {Tokens:color.accent}" });
+        Lines().ShouldBe(new[] { "FillColor = {Design:color.accent}" });
     }
 
     [Fact]
@@ -205,9 +205,9 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         // The file write, then the .gumx entry.
         _projectChanges.Count.ShouldBe(2);
         _projectChanges[0].Undo();
-        File.Exists(TokensPath).ShouldBeFalse();
+        File.Exists(DesignPath).ShouldBeFalse();
         _projectChanges[0].Redo();
-        File.Exists(TokensPath).ShouldBeTrue();
+        File.Exists(DesignPath).ShouldBeTrue();
     }
 
     [Fact]

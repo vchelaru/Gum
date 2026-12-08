@@ -64,7 +64,7 @@ public interface IDesignTokenPicker
 
     /// <summary>
     /// Asks for a name, adds the row's color as a token to the project's first token file (creating and listing
-    /// <c>Tokens.tokens.json</c> when it has none), and binds the row to it, all as one undo step (#9016).
+    /// <c>Design.tokens.json</c> when it has none), and binds the row to it, all as one undo step (#9016).
     /// </summary>
     void SaveAsToken(DesignTokenRow row);
 }
@@ -409,7 +409,7 @@ public class DesignTokenPicker : IDesignTokenPicker
             return;
         }
         DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault();
-        DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Tokens", Path = "Tokens.tokens.json" };
+        DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" };
         string fullPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, file.Path));
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
         TokenColor color = ReadColor(row);

@@ -95,7 +95,7 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
     }
 
     private string BrandPath => Path.Combine(_directory, "Brand.tokens.json");
-    private string TokensPath => Path.Combine(_directory, "Tokens.tokens.json");
+    private string DesignPath => Path.Combine(_directory, "Design.tokens.json");
 
     private DesignTokenRow ColorRow() =>
         new DesignTokenRow("Color", new[] { "color" }, _button, _button.Instances[0], _button.DefaultState);
@@ -109,22 +109,22 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
     {
         _picker.SaveAsToken(ColorRow());
 
-        Lines().ShouldBe(new[] { "Color = {Tokens:color.accent}" });
-        File.Exists(TokensPath).ShouldBeTrue();
-        _project.DesignTokenFiles.Single().Alias.ShouldBe("Tokens");
+        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
+        File.Exists(DesignPath).ShouldBeTrue();
+        _project.DesignTokenFiles.Single().Alias.ShouldBe("Design");
 
         _undo.PerformUndo();
 
         Lines().ShouldBeEmpty();
-        File.Exists(TokensPath).ShouldBeFalse();
+        File.Exists(DesignPath).ShouldBeFalse();
         _project.DesignTokenFiles.ShouldBeEmpty();
         _undo.CanUndo().ShouldBeFalse("the file write, the .gumx entry and the binding are one step");
 
         _undo.PerformRedo();
 
-        Lines().ShouldBe(new[] { "Color = {Tokens:color.accent}" });
-        File.ReadAllText(TokensPath).ShouldContain("accent");
-        _project.DesignTokenFiles.Single().Alias.ShouldBe("Tokens");
+        Lines().ShouldBe(new[] { "Color = {Design:color.accent}" });
+        File.ReadAllText(DesignPath).ShouldContain("accent");
+        _project.DesignTokenFiles.Single().Alias.ShouldBe("Design");
     }
 
     [Fact]

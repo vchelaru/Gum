@@ -109,7 +109,7 @@ To turn a color you already set into a token:
 
     <figure><img src="../.gitbook/assets/save-color-as-token-menu.png" alt=""><figcaption><p>Save as Token on the Color row's right-click menu</p></figcaption></figure>
 
-Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Tokens.tokens.json` beside the `.gumx`, listed under the alias `Tokens`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
+Gum adds the token to the project's first token file and binds the row to it. A project with no token file gets a new `Design.tokens.json` beside the `.gumx`, listed under the alias `Design`. Undo removes the binding and the token. If the token file was edited outside Gum since, undo keeps the file as it is.
 
 ## Token Types
 
