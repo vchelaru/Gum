@@ -162,6 +162,8 @@ public class RuntimeDesignTokenTests : BaseTestClass
         _manager.Start(Gumx);
 
         _manager.WatchedDirectories.ShouldContain(Path.GetDirectoryName(TokenFile)!);
+        // The edit is reported by hand below; a live watcher would race the fake clock.
+        _manager.Stop();
         EditTokenFile(_manager, screen, 50);
         screen.GetGraphicalUiElementByName("Box")!.Width.ShouldBe(50f);
     }
