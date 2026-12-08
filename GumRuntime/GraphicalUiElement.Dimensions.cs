@@ -44,6 +44,12 @@ public partial class GraphicalUiElement
 
     private void UpdateDimensions(float parentWidth, float parentHeight, XOrY? xOrY, bool considerWrappedStacked)
     {
+        if (mContainedObjectAsIpso is IWrappedText wrappedText)
+        {
+            wrappedText.WrapWidthOverride = GetTextWrapWidthOverride();
+        }
+
+
         // special case - if the user has set both values to depend on the other value, we don't want to have an infinite recursion so we'll just apply the width and height values as pixel values.
         // This really doesn't make much sense but...the alternative would be an object that may grow or shrink infinitely, which may cause lots of other problems:
         if (IsSizedFromOtherDimension(mWidthUnit) && IsSizedFromOtherDimension(mHeightUnit))
@@ -962,6 +968,17 @@ public partial class GraphicalUiElement
         return maxCellHeight;
     }
 
+    /// <summary>
+    /// The wrap width a contained text uses in place of its box width (see <see cref="IWrappedText.WrapWidthOverride"/>).
+    /// A RelativeToChildren text with a negative Width is narrower than its lines, so its lines stay unwrapped
+    /// (or wrapped at MaxWidth) and draw past the box rather than wrapping at it (#8993). A zero or positive
+    /// Width makes a box at least as wide as the lines, so they wrap at the box as before.
+    /// </summary>
+    private float? GetTextWrapWidthOverride() =>
+        mWidthUnit == DimensionUnitType.RelativeToChildren && mWidth < 0
+            ? EffectiveMaxWidth ?? float.PositiveInfinity
+            : null;
+
     public void UpdateWidth(float parentWidth, bool considerWrappedStacked)
     {
         float pixelWidthToSet = mWidth;
@@ -1019,7 +1036,18 @@ public partial class GraphicalUiElement
                                     asText.Width = null;
                                 }
 
-                                maxWidth = asText.WrappedTextWidth;
+                                // The width is measured unwrapped even when the lines wrap at MaxWidth.
+                                float? wrapWidthOverride = (asText as IWrappedText)?.WrapWidthOverride;
+                                if (wrapWidthOverride != null && !float.IsPositiveInfinity(wrapWidthOverride.Value))
+                                {
+                                    ((IWrappedText)asText).WrapWidthOverride = float.PositiveInfinity;
+                                    maxWidth = asText.WrappedTextWidth;
+                                    ((IWrappedText)asText).WrapWidthOverride = wrapWidthOverride;
+                                }
+                                else
+                                {
+                                    maxWidth = asText.WrappedTextWidth;
+                                }
                             }
                             catch (BadImageFormatException)
                             {

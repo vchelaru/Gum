@@ -29,6 +29,16 @@ public interface IWrappedText : IText
     /// </summary>
     bool IsHeightDependentOnLines { get; set; }
 
+    /// <summary>
+    /// The width the lines wrap at in place of <see cref="IText.Width"/>, or null to wrap at Width.
+    /// <see cref="float.PositiveInfinity"/> means no wrapping. Pushed by the layout (GraphicalUiElement) when
+    /// the element's Width is RelativeToChildren and negative: the box is then narrower than the lines it was
+    /// measured from, so the lines keep their unwrapped (or MaxWidth) shape and draw past the box instead of
+    /// wrapping at it (#8993). Read it through <see cref="IWrappedTextExtensions.GetLineWrapWidth"/>.
+    /// Default: always null, for a text that does not support it.
+    /// </summary>
+    float? WrapWidthOverride { get => null; set { } }
+
     float MeasureString(string text);
 
     /// <summary>
@@ -143,6 +153,16 @@ public static class IWrappedTextExtensions
             }
         }
         return letters > 1 ? letters - 1 : 0;
+    }
+
+    /// <summary>
+    /// The width <paramref name="textInstance"/>'s lines wrap at, or null for no wrapping:
+    /// <see cref="IWrappedText.WrapWidthOverride"/> when set, otherwise <see cref="IText.Width"/>.
+    /// </summary>
+    public static float? GetLineWrapWidth(this IWrappedText textInstance)
+    {
+        float? width = textInstance.WrapWidthOverride ?? textInstance.Width;
+        return width == null || float.IsPositiveInfinity(width.Value) ? null : width;
     }
 
     // A word of the raw text as a range into it, so tokenizing makes no strings. SeparatorLength is the run of
@@ -301,9 +321,10 @@ public static class IWrappedTextExtensions
 
 
         int wrappingWidth = int.MaxValue;
-        if (textInstance.Width != null && !float.IsPositiveInfinity(textInstance.Width.Value) && textInstance.WordWrapFontScale > 0)
+        float? lineWrapWidth = textInstance.GetLineWrapWidth();
+        if (lineWrapWidth != null && textInstance.WordWrapFontScale > 0)
         {
-            wrappingWidth = MathFunctions.RoundToInt(System.Math.Ceiling(textInstance.Width.Value / textInstance.WordWrapFontScale));
+            wrappingWidth = MathFunctions.RoundToInt(System.Math.Ceiling(lineWrapWidth.Value / textInstance.WordWrapFontScale));
         }
 
         wrappingWidth = System.Math.Max(0, wrappingWidth);

@@ -727,6 +727,22 @@ public class Text : IVisible, IRenderableIpso,
     /// <inheritdoc/>
     public bool IsHeightDependentOnLines { get; set; }
 
+    float? _wrapWidthOverride;
+    /// <inheritdoc/>
+    public float? WrapWidthOverride
+    {
+        get => _wrapWidthOverride;
+        set
+        {
+            if (_wrapWidthOverride != value)
+            {
+                _wrapWidthOverride = value;
+                UpdateWrappedText();
+                UpdatePreRenderDimensions();
+            }
+        }
+    }
+
     public string? Name
     {
         get;

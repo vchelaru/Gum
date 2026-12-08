@@ -323,6 +323,13 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     /// <inheritdoc/>
     public bool IsHeightDependentOnLines { get; set; }
 
+    /// <inheritdoc/>
+    /// <remarks>The cached block is keyed on <see cref="LineWrapWidth"/>, so a change lays the lines out again.</remarks>
+    public float? WrapWidthOverride { get; set; }
+
+    // The width the TextBlock wraps at, or null for no wrapping.
+    private float? LineWrapWidth => ((IWrappedText)this).GetLineWrapWidth();
+
     /// <summary>
     /// The maximum number of characters to display visually. Characters beyond this count
     /// are hidden but remain in <see cref="RawText"/>. Intended for typewriter-style reveal
@@ -1547,7 +1554,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
     public TextBlock GetCachedTextBlock(float? forcedWidth = null)
     {
-        var effectiveWidth = forcedWidth ?? this.Width;
+        var effectiveWidth = forcedWidth ?? LineWrapWidth;
         // Height only feeds layout when TruncateLine is active, so keying the cache on the
         // effective max height (null under SpillOver) avoids rebuilding every layout frame just
         // because Height changed while overflow is unbounded (issue #3677).
@@ -1790,7 +1797,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         {
             // RichTextKit adds the spacing after a line's last letter too, and wraps a line that does not fit with
             // it, so the limit grows by one spacing to wrap on the letters' own width, as MonoGame does (#8587).
-            float? maxWidth = forcedWidth ?? this.Width;
+            float? maxWidth = forcedWidth ?? LineWrapWidth;
             textBlock.MaxWidth = maxWidth + ScaledLetterSpacing;
             int codePointIndex = 0;
             foreach (var run in runs)
@@ -2051,7 +2058,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         if (_revealBlock != null
             && ReferenceEquals(_revealBlockSource, fullBlock)
             && _revealBlockLetters == MaxLettersToShow.Value
-            && _revealBlockWidth == this.Width)
+            && _revealBlockWidth == LineWrapWidth)
         {
             return _revealBlock;
         }
@@ -2067,11 +2074,11 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
         }
         TextMarkupBuffers buffers = MarkupBuffers;
         FillVisibleStyledRuns(fullBlock, buffers.VisibleRuns, buffers.VisibleSourceRuns, buffers.VisibleFittedRuns);
-        _revealBlock = BuildTextBlockFromRuns(buffers.VisibleRuns, this.Width, _revealBlock);
+        _revealBlock = BuildTextBlockFromRuns(buffers.VisibleRuns, LineWrapWidth, _revealBlock);
         buffers.ReleaseVisibleRuns();
         _revealBlockSource = fullBlock;
         _revealBlockLetters = MaxLettersToShow.Value;
-        _revealBlockWidth = this.Width;
+        _revealBlockWidth = LineWrapWidth;
         return _revealBlock;
     }
 
