@@ -45,6 +45,10 @@ Files reached through another file: each copied `.achx`/`.achj` is loaded with `
 
 `SourceProjectContainment.GetRefusal` refuses what resolves outside THROUGH a link (symlink or junction on the file or any parent folder) and is applied to every asset read and the element animation file. Behavior and Standard file paths are not checked: a project may reference them anywhere. An in-project chain whose texture climbs out of the project is still refused.
 
+## Design token files
+
+`DesignTokenFileImport` lists in the destination `.gumx` each source `DesignTokenFiles` entry that a written element's `VariableReferences` rows read (`{Brand:color.primary}`), with the path made relative to the destination and the file never copied. An alias the destination already has for another file, an alias the source does not list, a web source, and a destination below `GumxVersions.DesignTokens` are reported through `AddSkipped`; the same alias for the same file is left alone. The Add Forms themes have no token rows.
+
 ## Tree rows
 
 Each row is a check box plus a "Details..." `HyperlinkButton`, visible only on flagged-Standard rows (`ImportTreeNodeViewModel.IsDetailsButtonVisible`). The link opens `StandardDiffDetailsView` as a separate modal showing the row's `StandardDiffRows`; the diff is not expanded inline in the tree. A force-included Standard's check box is disabled, with `RequiredReason` as its tooltip.

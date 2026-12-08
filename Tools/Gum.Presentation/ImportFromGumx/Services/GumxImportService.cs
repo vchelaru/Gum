@@ -339,7 +339,14 @@ public class GumxImportService : IGumxImportService
                     removeWhenSourceHasNone: true);
             }
 
-            // 8. Save project then reload (standards take effect only after reload)
+            // 8. The source's design token files that written elements read are listed in the destination (#8975).
+            if (_projectState.GumProjectSave is { } destinationProject)
+            {
+                DesignTokenFileImport.AddUsedTokenFiles(allCandidateElements.Where(IsWritten), source, sourceBase,
+                    destinationProject, projectDir, result);
+            }
+
+            // 9. Save project then reload (standards take effect only after reload)
             string? fileName = _projectState.GumProjectSave?.FullFileName;
             bool wasSaved = _fileCommands.TryAutoSaveProject();
             // Saving the registered elements is the project's job, and a failed write there only shows
