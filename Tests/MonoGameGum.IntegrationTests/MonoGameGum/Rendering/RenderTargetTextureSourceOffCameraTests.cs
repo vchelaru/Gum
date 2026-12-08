@@ -152,6 +152,145 @@ public class RenderTargetTextureSourceOffCameraTests : BaseTestClass
         AssertGreen(PixelAt(pixels, 118, 32));
     }
 
+    [Fact]
+    public void RenderTargetNestedInReferencedSourceOverSizeLimit_KeepsCameraClampToo()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+        Renderer renderer = managers.Renderer;
+
+        // The referenced outer is over every profile's texture limit, so it bakes clamped; the small inner one,
+        // drawn inside that clamped bake, must bake clamped as well.
+        ContainerRuntime outer = new();
+        outer.X = -1000;
+        outer.Y = 0;
+        outer.Width = 9000;
+        outer.Height = 64;
+        outer.IsRenderTarget = true;
+        ContainerRuntime inner = CreateRedGreenRenderTarget();
+        inner.X = 968;
+        outer.AddChild(inner);
+        outer.AddToManagers(managers, null);
+        outer.UpdateLayout();
+
+        SpriteRuntime sprite = CreateSpriteReading(outer, x: 64);
+        sprite.AddToManagers(managers, null);
+        sprite.UpdateLayout();
+
+        Capture(gd, renderer, managers);
+
+        renderer.TryGetBakedRenderTargetFor(inner)!.Width.ShouldBe(32);
+    }
+
+    [Fact]
+    public void ReferenceHiddenNextFrame_ReturnsToCameraClamp_AndDrawsInPlace()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+        Renderer renderer = managers.Renderer;
+
+        ContainerRuntime source = CreateRedGreenRenderTarget();
+        source.X = -32;
+        source.AddToManagers(managers, null);
+        source.UpdateLayout();
+        SpriteRuntime sprite = CreateSpriteReading(source, x: 64);
+        sprite.AddToManagers(managers, null);
+        sprite.UpdateLayout();
+
+        Capture(gd, renderer, managers);
+        sprite.Visible = false;
+        Color[] pixels = Capture(gd, renderer, managers);
+
+        renderer.TryGetBakedRenderTargetFor((IRenderableIpso)source.RenderableComponent!)!.Width.ShouldBe(32);
+        AssertGreen(PixelAt(pixels, 10, 32));
+        PixelAt(pixels, 40, 32).G.ShouldBeLessThan((byte)50);
+        PixelAt(pixels, 100, 32).R.ShouldBeLessThan((byte)50);
+    }
+
+    [Theory]
+    [InlineData(2f, 0f)]
+    [InlineData(1f, 32f)]
+    [InlineData(2f, 16f)]
+    public void ReferencedSourcePartlyOffCamera_WithZoomOrScroll_SpriteShowsWholeSource_ContainerDrawsInPlace(
+        float zoom, float cameraLeft)
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+        Renderer renderer = managers.Renderer;
+        Camera camera = renderer.Camera;
+        float oldZoom = camera.Zoom;
+        float oldX = camera.X;
+        float oldY = camera.Y;
+        try
+        {
+            camera.Zoom = zoom;
+            // The source's left 16 world units are off camera; the sprite sits at the camera's right edge.
+            ContainerRuntime source = CreateRedGreenRenderTarget();
+            source.X = cameraLeft - 16;
+            source.AddToManagers(managers, null);
+            source.UpdateLayout();
+            float viewWidth = CaptureSize / zoom;
+            SpriteRuntime sprite = CreateSpriteReading(source, x: cameraLeft + viewWidth - 32);
+            sprite.Width = 32;
+            sprite.Height = 32;
+            sprite.AddToManagers(managers, null);
+            sprite.UpdateLayout();
+
+            Color[] pixels = Capture(gd, renderer, managers, cameraLeft);
+
+            int spriteLeftPx = (int)((viewWidth - 32) * zoom);
+            int spriteWidthPx = (int)(32 * zoom);
+            // 0.4 across is red in the whole image but green in a clamped one (red is a third of the visible part).
+            AssertRed(PixelAt(pixels, spriteLeftPx + spriteWidthPx * 4 / 10, 8));
+            AssertGreen(PixelAt(pixels, spriteLeftPx + spriteWidthPx * 9 / 10, 8));
+            // The container itself: its visible red part is the first 16 world units of the camera.
+            AssertRed(PixelAt(pixels, (int)(8 * zoom), 8));
+            AssertGreen(PixelAt(pixels, (int)(24 * zoom), 8));
+        }
+        finally
+        {
+            camera.Zoom = oldZoom;
+            camera.X = oldX;
+            camera.Y = oldY;
+        }
+    }
+
+    [Fact]
+    public void ManualReferencedSourcePartlyOffCamera_SpriteShowsWholeSource_ContainerDrawsInPlace()
+    {
+        using MinimalGame game = new();
+        game.RunOneFrame();
+
+        GraphicsDevice gd = game.GraphicsDevice;
+        SystemManagers managers = SystemManagers.Default;
+        Renderer renderer = managers.Renderer;
+
+        ContainerRuntime source = CreateRedGreenRenderTarget();
+        source.RenderTargetRefreshMode = RenderTargetRefreshMode.Manual;
+        source.X = -32;
+        source.AddToManagers(managers, null);
+        source.UpdateLayout();
+        SpriteRuntime sprite = CreateSpriteReading(source, x: 64);
+        sprite.AddToManagers(managers, null);
+        sprite.UpdateLayout();
+
+        Color[] pixels = Capture(gd, renderer, managers);
+
+        AssertRed(PixelAt(pixels, 74, 32));
+        AssertGreen(PixelAt(pixels, 118, 32));
+        AssertGreen(PixelAt(pixels, 10, 32));
+        PixelAt(pixels, 40, 32).G.ShouldBeLessThan((byte)50);
+    }
+
     private static double _hostTime;
 
     private static ContainerRuntime CreateRedGreenRenderTarget()
@@ -211,20 +350,28 @@ public class RenderTargetTextureSourceOffCameraTests : BaseTestClass
 
     // Draws twice into a 128x128 capture: the first draw sets SpriteRenderer.CurrentZoom, which the bake's
     // pixel snap reads (see NestedRenderTargetTextureSourceTests).
-    private static Color[] Capture(GraphicsDevice gd, Renderer renderer, SystemManagers managers)
+    private static Color[] Capture(GraphicsDevice gd, Renderer renderer, SystemManagers managers) =>
+        Capture(gd, renderer, managers, cameraLeft: null);
+
+    // With cameraLeft the camera's left edge is set before each draw (Draw sizes the camera from the viewport).
+    private static Color[] Capture(GraphicsDevice gd, Renderer renderer, SystemManagers managers, float? cameraLeft)
     {
         using RenderTarget2D capture = new(gd, CaptureSize, CaptureSize, false, SurfaceFormat.Color, DepthFormat.None, 0,
             RenderTargetUsage.PreserveContents);
 
         gd.SetRenderTarget(capture);
-        gd.Clear(Color.Black);
-        _hostTime += 1.0;
-        managers.Activity(_hostTime);
-        renderer.Draw(managers);
-        gd.Clear(Color.Black);
-        _hostTime += 1.0;
-        managers.Activity(_hostTime);
-        renderer.Draw(managers);
+        for (int i = 0; i < 2; i++)
+        {
+            gd.Clear(Color.Black);
+            _hostTime += 1.0;
+            managers.Activity(_hostTime);
+            if (cameraLeft != null)
+            {
+                renderer.Camera.AbsoluteLeft = cameraLeft.Value;
+                renderer.Camera.AbsoluteTop = 0;
+            }
+            renderer.Draw(managers);
+        }
         gd.SetRenderTarget(null);
 
         Color[] pixels = new Color[CaptureSize * CaptureSize];

@@ -1572,8 +1572,9 @@ public class Renderer : IRenderer
     // An every-frame container normally bakes only its on-camera part. One read by a visible
     // RenderTargetTextureSource bakes its whole bounds, because the reader shows all of it wherever the
     // container is (#8987); so does one inside such a container's bake, whose camera is that container's whole
-    // rectangle rather than the screen. Past the profile's texture size limit the camera clamp stays.
-    // The bake and the draw both ask this, so the target size and the draw origin agree.
+    // rectangle rather than the screen. Past the profile's texture size limit the camera clamp stays, and a
+    // container inside a clamped bake is clamped too. The bake and the draw both ask this, so the target size
+    // and the draw origin agree.
     private bool BakesWholeBounds(IRenderableIpso renderable)
     {
         EnsureReferencedRenderTargetsCollected();
@@ -1582,25 +1583,30 @@ public class Renderer : IRenderer
             return false;
         }
 
-        bool isReferenced = false;
+        int maxSize = GetMaxManualRenderTargetSize(InitializedGraphicsDevice.GraphicsProfile);
+        float zoom = Camera.Zoom;
+        // Walks the chain of enclosing render targets: each one bakes inside the next, so every one up to the
+        // referenced container must fit the limit.
         for (IRenderableIpso? current = renderable; current != null; current = current.Parent)
         {
-            if (current.IsRenderTarget && _referencedRenderTargetOwners.Contains(ResolveRenderTargetCacheOwner(current)))
+            if (!current.IsRenderTarget)
             {
-                isReferenced = true;
-                break;
+                continue;
+            }
+
+            if (Math.MathFunctions.RoundToInt((current.GetAbsoluteRight() - current.GetAbsoluteLeft()) * zoom) > maxSize
+                || Math.MathFunctions.RoundToInt((current.GetAbsoluteBottom() - current.GetAbsoluteTop()) * zoom) > maxSize)
+            {
+                return false;
+            }
+
+            if (_referencedRenderTargetOwners.Contains(ResolveRenderTargetCacheOwner(current)))
+            {
+                return true;
             }
         }
 
-        if (!isReferenced)
-        {
-            return false;
-        }
-
-        int maxSize = GetMaxManualRenderTargetSize(InitializedGraphicsDevice.GraphicsProfile);
-        float zoom = Camera.Zoom;
-        return Math.MathFunctions.RoundToInt((renderable.GetAbsoluteRight() - renderable.GetAbsoluteLeft()) * zoom) <= maxSize
-            && Math.MathFunctions.RoundToInt((renderable.GetAbsoluteBottom() - renderable.GetAbsoluteTop()) * zoom) <= maxSize;
+        return false;
     }
 
     /// <summary>
