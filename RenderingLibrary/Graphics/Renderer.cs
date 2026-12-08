@@ -1558,14 +1558,49 @@ public class Renderer : IRenderer
         // GraphicalUiElement wrapper a nested container is walked as (#816). Unresolved, a nested
         // source bakes under the wrapper while the referencing Sprite looks up the raw renderable
         // and misses.
+        bool wholeBounds = BakesWholeBounds(renderable);
         var renderTarget = renderTargetService.GetRenderTargetFor(
             InitializedGraphicsDevice, ResolveRenderTargetCacheOwner(renderable), Camera,
-            needsStencil: SubtreeRequiresStencil(renderable));
+            needsStencil: SubtreeRequiresStencil(renderable), clampToCamera: !wholeBounds);
 
         if(renderTarget != null)
         {
-            BakeSubtreeInto(renderable, systemManagers, renderTarget, clampToCamera: true, effectSource: null);
+            BakeSubtreeInto(renderable, systemManagers, renderTarget, clampToCamera: !wholeBounds, effectSource: null);
         }
+    }
+
+    // An every-frame container normally bakes only its on-camera part. One read by a visible
+    // RenderTargetTextureSource bakes its whole bounds, because the reader shows all of it wherever the
+    // container is (#8987); so does one inside such a container's bake, whose camera is that container's whole
+    // rectangle rather than the screen. Past the profile's texture size limit the camera clamp stays.
+    // The bake and the draw both ask this, so the target size and the draw origin agree.
+    private bool BakesWholeBounds(IRenderableIpso renderable)
+    {
+        EnsureReferencedRenderTargetsCollected();
+        if (_referencedRenderTargetOwners.Count == 0)
+        {
+            return false;
+        }
+
+        bool isReferenced = false;
+        for (IRenderableIpso? current = renderable; current != null; current = current.Parent)
+        {
+            if (current.IsRenderTarget && _referencedRenderTargetOwners.Contains(ResolveRenderTargetCacheOwner(current)))
+            {
+                isReferenced = true;
+                break;
+            }
+        }
+
+        if (!isReferenced)
+        {
+            return false;
+        }
+
+        int maxSize = GetMaxManualRenderTargetSize(InitializedGraphicsDevice.GraphicsProfile);
+        float zoom = Camera.Zoom;
+        return Math.MathFunctions.RoundToInt((renderable.GetAbsoluteRight() - renderable.GetAbsoluteLeft()) * zoom) <= maxSize
+            && Math.MathFunctions.RoundToInt((renderable.GetAbsoluteBottom() - renderable.GetAbsoluteTop()) * zoom) <= maxSize;
     }
 
     /// <summary>
@@ -1962,12 +1997,13 @@ public class Renderer : IRenderer
         }
 
         // Resolved cache key — see the matching comment in RenderToRenderTarget (#3451).
+        bool wholeBounds = BakesWholeBounds(renderable);
         var renderTarget = renderTargetService.GetRenderTargetFor(
-            InitializedGraphicsDevice, ResolveRenderTargetCacheOwner(renderable), Camera);
+            InitializedGraphicsDevice, ResolveRenderTargetCacheOwner(renderable), Camera, clampToCamera: !wholeBounds);
 
         if (renderTarget != null)
         {
-            DrawRenderTargetToScreen(renderable, renderTarget, managers, layer);
+            DrawRenderTargetToScreen(renderable, renderTarget, wholeBounds, managers, layer);
         }
     }
 
@@ -1976,14 +2012,15 @@ public class Renderer : IRenderer
     /// <see cref="RenderableBase.RenderTargetEffect"/>, that shader is bound for this single
     /// draw so it post-processes the whole container; otherwise the texture is drawn normally.
     /// </summary>
-    private void DrawRenderTargetToScreen(IRenderableIpso renderable, RenderTarget2D renderTarget, SystemManagers managers, Layer layer)
+    private void DrawRenderTargetToScreen(IRenderableIpso renderable, RenderTarget2D renderTarget, bool wholeBounds,
+        SystemManagers managers, Layer layer)
     {
         // The bake is upright and unclamped for a turned container, so the blit turns it by the
         // container's absolute rotation about its origin (#6602). Inside a parent's bake the parent's
-        // undo matrix takes its share back off.
-        bool isTurned = renderable.IsRenderTargetTurned();
-        float x = isTurned ? renderable.GetAbsoluteX() : System.Math.Max(renderable.GetAbsoluteX(), Camera.AbsoluteLeft);
-        float y = isTurned ? renderable.GetAbsoluteY() : System.Math.Max(renderable.GetAbsoluteY(), Camera.AbsoluteTop);
+        // undo matrix takes its share back off. A whole-bounds bake (#8987) also starts at the container's origin.
+        bool isUnclamped = wholeBounds || renderable.IsRenderTargetTurned();
+        float x = isUnclamped ? renderable.GetAbsoluteX() : System.Math.Max(renderable.GetAbsoluteX(), Camera.AbsoluteLeft);
+        float y = isUnclamped ? renderable.GetAbsoluteY() : System.Math.Max(renderable.GetAbsoluteY(), Camera.AbsoluteTop);
 
         // The main-pass walk yields the contained renderable for a top-level render target, but the
         // GraphicalUiElement wrapper for a nested one. The effect slot lives on the shared
@@ -2688,12 +2725,17 @@ class RenderTargetService : RenderTargetServiceBase<RenderTarget2D>
     /// A cached target without one is replaced; a target that already has one keeps it (including
     /// across a resize), so a container never thrashes between the two. Blit-only callers pass false
     /// and get whatever the bake made.</param>
-    public RenderTarget2D? GetRenderTargetFor(GraphicsDevice graphicsDevice, IRenderableIpso renderable, Camera camera, bool needsStencil = false)
+    /// <param name="graphicsDevice">The device a new target is created on.</param>
+    /// <param name="renderable">The container's cache owner.</param>
+    /// <param name="camera">The camera the target is clamped to.</param>
+    /// <param name="clampToCamera">False sizes the target to the container's whole bounds (#8987).</param>
+    public RenderTarget2D? GetRenderTargetFor(GraphicsDevice graphicsDevice, IRenderableIpso renderable, Camera camera,
+        bool needsStencil = false, bool clampToCamera = true)
     {
         // Shared clamp+size helper (#3478) — the same one raylib's bake/composite path uses — so the
         // camera-visible-bounds math can't drift between backends. GetFor returns null for a
         // non-positive size (off-camera / degenerate), which the callers treat as "render nothing".
-        var bounds = camera.GetRenderTargetBounds(renderable);
+        var bounds = camera.GetRenderTargetBounds(renderable, clampToCamera);
 
         // A container that left manual mode drops its cached image; the target is rebuilt for the
         // camera-clamped size this path bakes at.

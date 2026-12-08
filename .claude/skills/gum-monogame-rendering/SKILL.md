@@ -57,6 +57,8 @@ Practical consequence: any new "runtime resolves a property in `PreRender` and p
 
 Optional explicit API: `SystemManagers.PreRenderLayers(layers)` / `Renderer.PreRenderLayers(layers)` — bake+bind without drawing (for hosts that want to separate pre-render from compositing).
 
+**Whole bounds for referenced containers.** An every-frame container bakes only its on-camera part, except when `Renderer.BakesWholeBounds` finds it (or a render-target ancestor) in the referenced set: then the bake, the target size and the composite origin all use the unclamped rectangle, so a reader sees the whole image wherever the container is. The bake and the draw must ask the same question, or `GetRenderTargetFor` resizes (and empties) the target between them. Past the profile's texture limit (`GetMaxManualRenderTargetSize`) the clamp stays. SkiaGum never clamps.
+
 `ResolveRenderTargetCacheOwner` maps a `GraphicalUiElement` `RenderTargetTextureSource` to its `RenderableComponent` for cache lookup — the cache key is always the contained `IRenderableIpso`, not the GUE wrapper.
 
 **Integration tests:** `CrossLayerRenderTargetTextureSourceTests` (per-layer draw, consumer-first and source-first order) + `RenderTargetSweepTests` (#3416 sweep). Tests share `SystemManagers.Default`; advance Activity time uniquely each frame (`AdvanceHostFrame`) so once-per-frame tokens reset.
