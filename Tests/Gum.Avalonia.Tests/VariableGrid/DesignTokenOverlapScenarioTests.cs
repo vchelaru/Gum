@@ -112,6 +112,10 @@ public class DesignTokenOverlapScenarioTests
         return host.IsVisible ? (host.Child as Border)?.Tag as string : null;
     }
 
+    /// <summary>The resolved value the row's bound box shows after the token's name, or null when it shows none.</summary>
+    private static string? BoundValue(VariableGridHarness grid, string member) =>
+        BoundBox(grid, member).GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Classes.Contains(DesignTokenChip.BoundValueClass))?.Text;
+
     /// <summary>Clicks the row's detach icon, which removes the token binding the row.</summary>
     private static void Detach(VariableGridHarness grid, string member)
     {
@@ -197,6 +201,11 @@ public class DesignTokenOverlapScenarioTests
             BoundToken(grid, member).ShouldBe("{Brand:type.body}", member);
             grid.Member(member).IsReadOnly.ShouldBeTrue(member);
         }
+        // Each box reads as the token's name with the value it resolves to; the bool shows a read-only check box.
+        BoundValue(grid, "Font").ShouldBe("· Inter");
+        BoundValue(grid, "FontSize").ShouldBe("· 20");
+        BoundValue(grid, "IsBold").ShouldBeNull();
+        BoundBox(grid, "IsBold").GetVisualDescendants().OfType<CheckBox>().Single().IsChecked.ShouldBe(true);
     }
 
     #endregion

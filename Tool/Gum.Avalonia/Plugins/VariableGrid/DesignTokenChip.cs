@@ -35,6 +35,9 @@ internal static class DesignTokenChip
     /// <summary>The style class that marks the bound box's host over the value editor, for tests and screenshots.</summary>
     public const string BoundBoxClass = "design-token-bound-box";
 
+    /// <summary>The style class that marks the resolved value shown after the token's name in the bound box.</summary>
+    public const string BoundValueClass = "design-token-bound-value";
+
     /// <summary>The style class that marks the bound box's detach button.</summary>
     public const string DetachClass = "design-token-detach";
 
@@ -115,7 +118,7 @@ internal static class DesignTokenChip
                 detach = null;
                 return;
             }
-            Border box = CreateBoundBox(token, () => OpenMenu(host, tokenRow), () =>
+            Border box = CreateBoundBox(token, member.Value, () => OpenMenu(host, tokenRow), () =>
             {
                 picker.Remove(tokenRow);
                 UpdateBoundBox();
@@ -162,11 +165,11 @@ internal static class DesignTokenChip
                 }
             }
             // The box starts at the label column's full width, so bound rows line up with each other and with the unbound
-            // editors, even where a large font squeezed this row's label (trimmed) and its editor moved left. A compact label
-            // (a paired row such as Width/Height) is not trimmed, and the box starts at its editor.
-            bool isLabelTrimmed = editorCell.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.IsEffectivelyVisible && text.TextTrimming != TextTrimming.None && text.TextLayout.TextLines.Any(line => line.HasCollapsed));
-            double boxLeft = isLabelTrimmed ? Math.Max(left, member.FirstGridLength) : left;
+            // editors, even where a large font squeezed this row's label and its editor moved left. A compact label column (a
+            // paired row such as Width/Height) is only as wide as its text, so there the box starts at its editor.
+            bool hasFullLabelColumn = editorCell.GetVisualDescendants().OfType<Grid>()
+                .Any(grid => grid.ColumnDefinitions.Count > 1 && grid.ColumnDefinitions[0].MaxWidth == member.FirstGridLength);
+            double boxLeft = hasFullLabelColumn ? member.FirstGridLength : left;
             CheckBox? checkBox = editorCell.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(control => control.IsEffectivelyVisible && control.Bounds.Width > 0);
             TextBlock? checkText = checkBox?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text));
             Point? checkTextStart = checkText?.TranslatePoint(new Point(0, 0), editorCell);
@@ -378,19 +381,61 @@ internal static class DesignTokenChip
     }
     // The box drawn like the editor's own field (its background, border and corner radius), with the token's swatch and name
     // inside and the detach icon at its right end. A null token is the "Mixed" box of a selection bound differently.
-    private static Border CreateBoundBox(DesignTokenInfo? token, System.Action openMenu, System.Action remove, out Control detach)
+    // The token's name reads with the value it resolves to: "body · 18", a read-only check box for a bool, and for a color
+    // the swatch, with the hex after the name only when it fits whole.
+    private static Border CreateBoundBox(DesignTokenInfo? token, object? value, System.Action openMenu, System.Action remove, out Control detach)
     {
-        Grid content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        Border? swatch = CreateSwatch(token?.Type == "color" ? token.Value : null);
-        if (swatch != null)
+        Grid content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto") };
+        bool isColor = token?.Type == "color";
+        Border? swatch = CreateSwatch(isColor ? token!.Value : null);
+        CheckBox? check = token != null && !isColor && value is bool isChecked
+            ? new CheckBox { IsChecked = isChecked, IsHitTestVisible = false, Focusable = false, MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center }
+            : null;
+        Control? lead = (Control?)swatch ?? check;
+        if (lead != null)
         {
-            swatch.Margin = new Thickness(0, 0, 6, 0);
-            content.Children.Add(swatch);
+            lead.Margin = new Thickness(0, 0, 6, 0);
+            content.Children.Add(lead);
         }
         string name = token == null ? "Mixed" : token.Path.Substring(token.Path.LastIndexOf('.') + 1);
-        TextBlock text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        TextBlock text = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
         content.Children.Add(text);
+        string? shownValue = token == null || check != null ? null
+            : isColor ? token.Value?.ToUpperInvariant()
+            : value switch
+            {
+                null => null,
+                float number => number.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                double number => number.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+                _ => value.ToString(),
+            };
+        if (!string.IsNullOrEmpty(shownValue))
+        {
+            TextBlock valueText = new TextBlock
+            {
+                Text = "· " + shownValue,
+                Margin = new Thickness(5, 0, 0, 0),
+                Opacity = 0.75,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            valueText.Classes.Add(BoundValueClass);
+            Grid.SetColumn(valueText, 2);
+            content.Children.Add(valueText);
+            if (isColor)
+            {
+                // The swatch already shows the color; a cut-off hex would only crowd the name.
+                valueText.SizeChanged += (_, _) =>
+                {
+                    if (valueText.IsVisible && valueText.TextLayout.TextLines.Any(line => line.HasCollapsed))
+                    {
+                        valueText.IsVisible = false;
+                    }
+                };
+            }
+        }
 
         FluentIcons.Avalonia.FluentIcon icon = GumFluentIcons.Create(FluentIcons.Common.Icon.Dismiss, 12);
         icon.WithThemeResource(TextElement.ForegroundProperty, "Frb.Brushes.Foreground");
@@ -413,7 +458,7 @@ internal static class DesignTokenChip
             e.Handled = true;
             remove();
         };
-        Grid.SetColumn(detachButton, 2);
+        Grid.SetColumn(detachButton, 3);
         content.Children.Add(detachButton);
         detach = detachButton;
 

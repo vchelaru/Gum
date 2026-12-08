@@ -124,6 +124,10 @@ public class DesignTokenChipScreenshotTests
         ComponentSave button = tree.Project.Project.Components.First(c => c.Name == "Button");
         InstanceSave label = button.Instances.First(i => i.Name == "Label");
         button.DefaultState!.GetVariableListSave("Label.VariableReferences")!.ValueAsIList.Add("Typography = {Brand:type.body}");
+        // The values the typography token bakes, as picking it in the tool would.
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.Font", Type = "string", Value = "Arial", SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.FontSize", Type = "int", Value = 18, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Label.IsBold", Type = "bool", Value = false, SetsValue = true });
         InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Text");
         button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Red", Type = "int", Value = 60, SetsValue = true });
         button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Green", Type = "int", Value = 120, SetsValue = true });

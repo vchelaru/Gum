@@ -209,6 +209,8 @@ public class DesignTokenChipScenarioTests
             Border box = (Border)host.Child!;
             ToolTip.GetTip(box).ShouldBe("#3366FF");
             host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "primary");
+            // A color shows its swatch, with the hex after the name when it fits.
+            host.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains(DesignTokenChip.BoundValueClass)).Text.ShouldBe("· #3366FF");
             string.IsNullOrEmpty(grid.Member("Color").DetailText).ShouldBeTrue();
             string.IsNullOrEmpty(grid.Member("Alpha").DetailText).ShouldBeTrue();
             // The box covers the whole value editor: the Color row's swatch, "#" and hex field, and the Alpha
@@ -283,6 +285,8 @@ public class DesignTokenChipScenarioTests
             Border host = BoundBox(grid, "Width");
             host.IsVisible.ShouldBeTrue();
             host.GetVisualDescendants().OfType<TextBlock>().ShouldContain(text => text.Text == "md");
+            // The token's name reads with the value it resolves to.
+            host.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains(DesignTokenChip.BoundValueClass)).Text.ShouldBe("· 16");
 
             host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.DetachClass))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
