@@ -479,6 +479,23 @@ public class HotReloadShaderFileTests : BaseTestClass
     }
 
     [Fact]
+    public void Update_DisposesAnEffectOnlyAFailedContainerKept_OnceALaterSaveMovesItOff()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime first = harness.ShadedContainer(shaderPath);
+        ContainerRuntime second = harness.ShadedContainer(shaderPath);
+        harness.FailWith = new InvalidOperationException("device lost");
+        harness.FailCount = 1;
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        EffectOf(first).ShouldNotBeSameAs(harness.Effects[0]);
+        harness.Effects[0].IsDisposed.ShouldBeTrue("no container draws with it anymore");
+    }
+
+    [Fact]
     public void Update_ReportsInsteadOfThrowing_WhenTheResolverWasRemovedAfterLoad()
     {
         using Harness harness = new Harness();

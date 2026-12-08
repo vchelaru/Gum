@@ -131,6 +131,9 @@ public class GumHotReloadManager : IGumHotReloadManager
     private HotReloadIssue? _loopIssue;
     // Changed font sources and shaders that failed to load, waiting to be reported with the next result; game thread only.
     private readonly List<HotReloadIssue> _queuedFileIssues = new List<HotReloadIssue>();
+    // Old shader effects a container kept after its reload failed while the cache moved on to a new one; disposed
+    // by a later shader reload once no container draws them. Game thread only.
+    private readonly List<IDisposable> _heldShaderEffects = new List<IDisposable>();
     // Changed files that are not project/element/font files. Each is checked against what the loaded
     // visuals reference once the debounce passes; guarded by _pendingReloadLock.
     private readonly HashSet<string> _changedOtherFiles = new HashSet<string>();
@@ -516,11 +519,26 @@ public class GumHotReloadManager : IGumHotReloadManager
                     {
                         loader.AddDisposable(key, effect);
                     }
+                    else if (!_heldShaderEffects.Contains(effect))
+                    {
+                        // Another container loaded the new effect under this key; this one is disposed once unused.
+                        _heldShaderEffects.Add(effect);
+                    }
                 }
                 else
                 {
                     effect.Dispose();
                 }
+            }
+        }
+
+        for (int i = _heldShaderEffects.Count - 1; i >= 0; i--)
+        {
+            IDisposable held = _heldShaderEffects[i];
+            if (!renderTargets.Any(renderTarget => ReferenceEquals(renderTarget.RenderTargetEffect, held)))
+            {
+                _heldShaderEffects.RemoveAt(i);
+                held.Dispose();
             }
         }
 
