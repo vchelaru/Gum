@@ -265,6 +265,130 @@ public class HotReloadResultTests : BaseTestClass
         _world.Reloads.ShouldBe(1);
     }
 
+    // #8980: the retry finds the font already reported once, so the failure must come from the first attempt.
+    [Fact]
+    public void FontLockedByTheEditor_WhileTheProjectIsHalfWritten_ReportsFontFailureAfterTheRetry()
+    {
+        _originalRelativeDirectory = global::ToolsUtilities.FileManager.RelativeDirectory;
+        string bin = Path.Combine(_world.Dir, "bin") + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(bin);
+        global::ToolsUtilities.FileManager.RelativeDirectory = bin;
+        Boot(Reader);
+        string fontCache = Path.Combine(_world.Dir, "FontCache");
+        Directory.CreateDirectory(fontCache);
+        string fnt = Path.Combine(fontCache, "Font18Arial.fnt");
+        File.WriteAllText(fnt, "info");
+        _world.Notify(fnt);
+        _world.EditInPlace(_world.ScreenFile, "<GumScreen");
+
+        using (new FileStream(fnt, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _world.NotifyAndSettle(_world.ScreenFile);
+            _results.ShouldBeEmpty();
+            _world.EditInPlace(_world.ScreenFile, _world.ElementText(Reader with { BoxX = 70 }, "MainScreen"));
+            _world.Advance(300);
+            _world.Update();
+        }
+
+        HotReloadIssue issue = Single(_results.Single(), HotReloadIssueKind.FontFailure);
+        issue.Message.ShouldContain("Font18Arial.fnt");
+        _world.Reloads.ShouldBe(1);
+    }
+
+    private string BootWithBin()
+    {
+        _originalRelativeDirectory = global::ToolsUtilities.FileManager.RelativeDirectory;
+        string bin = Path.Combine(_world.Dir, "bin") + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(bin);
+        global::ToolsUtilities.FileManager.RelativeDirectory = bin;
+        Boot(Reader);
+        string fontCache = Path.Combine(_world.Dir, "FontCache");
+        Directory.CreateDirectory(fontCache);
+        return fontCache;
+    }
+
+    [Fact]
+    public void LoopNotice_OnAFontOnlyReloadWhoseProjectLoadFails_IsInTheFinalResult()
+    {
+        string fnt = Path.Combine(BootWithBin(), "Font99Unused.fnt");
+        for (int i = 1; i <= 5; i++)
+        {
+            File.WriteAllText(fnt, "info" + new string('x', i));
+            _world.NotifyAndSettle(fnt);
+        }
+        _results.Count.ShouldBe(5);
+        _results.SelectMany(r => r.Issues).ShouldBeEmpty();
+
+        _world.EditInPlace(_world.ScreenFile, "<GumScreen");
+        File.WriteAllText(fnt, "info" + new string('x', 6));
+        _world.NotifyAndSettle(fnt);
+        _results.Count.ShouldBe(5);
+        _world.Advance(300);
+        _world.Update();
+
+        _results.Count.ShouldBe(6);
+        HotReloadResult last = _results.Last();
+        last.Issues.Count(issue => issue.Message.Contains("stopped queueing font files")).ShouldBe(1);
+        last.Issues.Count(issue => issue.Kind == HotReloadIssueKind.ReloadFailed).ShouldBe(2);
+        last.MatchesRestart.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void FontFailureHandedToTheRetry_IsReportedOnce_AndNotByALaterReload()
+    {
+        string fnt = Path.Combine(BootWithBin(), "Font18Arial.fnt");
+        File.WriteAllText(fnt, "info");
+        _world.Notify(fnt);
+        _world.EditInPlace(_world.ScreenFile, "<GumScreen");
+
+        using (new FileStream(fnt, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _world.NotifyAndSettle(_world.ScreenFile);
+            _world.EditInPlace(_world.ScreenFile, _world.ElementText(Reader with { BoxX = 70 }, "MainScreen"));
+            _world.Advance(300);
+            _world.Update();
+        }
+
+        HotReloadResult first = _results.Single();
+        first.Issues.Count.ShouldBe(1);
+        Single(first, HotReloadIssueKind.FontFailure).Message.Split("Could not copy font file").Length.ShouldBe(2);
+        first.MatchesRestart.ShouldBeFalse();
+
+        _world.EditInPlace(_world.ScreenFile, _world.ElementText(Reader with { BoxX = 71 }, "MainScreen"));
+        _world.NotifyAndSettle(_world.ScreenFile);
+
+        _results.Count.ShouldBe(2);
+        _results[1].Issues.ShouldBeEmpty();
+        _results[1].MatchesRestart.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void FontFailureHandedToARetryThatAlsoFails_IsInTheReloadFailedOnce_AndNotByALaterReload()
+    {
+        string fnt = Path.Combine(BootWithBin(), "Font18Arial.fnt");
+        File.WriteAllText(fnt, "info");
+        _world.Notify(fnt);
+        _world.EditInPlace(_world.ScreenFile, "<GumScreen");
+
+        using (new FileStream(fnt, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            _world.NotifyAndSettle(_world.ScreenFile);
+            _world.Advance(300);
+            _world.Update();
+        }
+
+        HotReloadResult first = _results.Single();
+        HotReloadIssue failed = Single(first, HotReloadIssueKind.ReloadFailed);
+        failed.Message.Split("Could not copy font file").Length.ShouldBe(2);
+        first.Issues.Any(issue => issue.Kind == HotReloadIssueKind.FontFailure).ShouldBeFalse();
+
+        _world.EditInPlace(_world.ScreenFile, _world.ElementText(Reader with { BoxX = 71 }, "MainScreen"));
+        _world.NotifyAndSettle(_world.ScreenFile);
+
+        _results.Count.ShouldBe(2);
+        _results[1].Issues.ShouldBeEmpty();
+    }
+
     // #8979: Update runs on the game's thread, so a step that throws outside the reload's own catch is a result too.
     [Fact]
     public void FailureWhileEvictingAChangedFont_RaisesReloadFailedInsteadOfThrowing()

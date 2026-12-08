@@ -30,6 +30,42 @@ public partial class PreviewAccuracy2Tests
         });
     }
 
+    // #8980: a .fnt saved unreadable is a font a restart cannot load; the reload must say so, not report clean.
+    [Theory]
+    [InlineData("")]
+    [InlineData("info face=\"Pixel\" size=-30\ncommon lineHeight=abc pages=1\npage id=0 file=")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void Font_RegeneratedUnderTheSameNameAsAnUnreadableFile_IsReported(string content)
+    {
+        PreviewAccuracy2World world = Boot(separateBin: true);
+        File.WriteAllText(Fnt(world.Dir, "Font20Pixel"), content);
+
+        // A failed reload is tried once more before it is reported.
+        Tick(world, Fnt(world.Dir, "Font20Pixel"));
+        HotReloadResult? result = Tick(world);
+
+        result.ShouldNotBeNull();
+        result.Issues.Select(issue => issue.Kind).ShouldContain(HotReloadIssueKind.ReloadFailed);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void UnreadableFont_EndsInOneReloadFailed_ThatDoesNotMatchARestart(string content)
+    {
+        PreviewAccuracy2World world = Boot(separateBin: true);
+        File.WriteAllText(Fnt(world.Dir, "Font20Pixel"), content);
+
+        HotReloadResult? retried = Tick(world, Fnt(world.Dir, "Font20Pixel"));
+        HotReloadResult? result = Tick(world);
+
+        retried.ShouldBeNull();
+        result.ShouldNotBeNull();
+        result.Issues.Count(issue => issue.Kind == HotReloadIssueKind.ReloadFailed).ShouldBe(1);
+        result.IsClean.ShouldBeFalse();
+        result.MatchesRestart.ShouldBeFalse();
+    }
+
     [Fact]
     public void Font_RegeneratedWithItsPageImageMissing_DoesNotThrow()
     {
