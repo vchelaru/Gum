@@ -307,6 +307,34 @@ public class HotReloadShaderFileTests : BaseTestClass
         harness.SingleFailure().Message.ShouldContain("effect.slang");
     }
 
+    [Fact]
+    public void Update_PrintsTheFileAndTheCompilerError_WhenTheChangedShaderDoesNotCompile()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.slang");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+        TextWriter originalError = Console.Error;
+        StringWriter captured = new StringWriter();
+        Console.SetError(captured);
+        try
+        {
+            harness.ChangeAndUpdate(shaderPath, container);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // The message spans lines; the "[Gum] " prefix starts its first one.
+        string output = captured.ToString();
+        int start = output.IndexOf("[Gum] Hot reload could not load the changed shader", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, output);
+        string printed = output.Substring(start);
+        printed.Split('\n')[0].ShouldContain("effect.slang");
+        printed.ShouldContain("expected ')'");
+    }
+
     [Theory]
     [InlineData(typeof(InvalidOperationException))]
     [InlineData(typeof(NotSupportedException))]
