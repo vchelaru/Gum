@@ -34,7 +34,12 @@ public class HotReloadShaderFileTests : BaseTestClass
         public List<FakeEffect> Effects = new List<FakeEffect>();
         public GumHotReloadManager Manager;
         public string GumxPath = "";
+        public List<HotReloadResult> Results = new List<HotReloadResult>();
+        // Thrown by the next resolves instead of compiling, as many times as FailCount says.
+        public Exception? FailWith;
+        public int FailCount = int.MaxValue;
         private readonly bool _previousCacheTextures = LoaderManager.Self.CacheTextures;
+        private readonly MissingFileBehavior? _previousMissingFileBehavior = GraphicalUiElement.AssignedMissingFileBehavior;
 
         public Harness()
         {
@@ -43,10 +48,22 @@ public class HotReloadShaderFileTests : BaseTestClass
             new Gum.DataTypes.GumProjectSave().Save(gumxPath, saveElements: false);
 
             LoaderManager.Self.CacheTextures = true;
+            // What every runtime's Initialize sets.
+            GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ThrowException;
             Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = path =>
             {
                 ResolveCount++;
                 Sequence.Add("resolve");
+                if (FailWith != null && FailCount > 0)
+                {
+                    FailCount--;
+                    throw FailWith;
+                }
+                // Compiles only the text "shader", the way a real compiler rejects anything else.
+                if (File.ReadAllText(path) != "shader")
+                {
+                    throw new InvalidOperationException($"Could not compile {path}: expected ')'");
+                }
                 FakeEffect effect = new FakeEffect();
                 Effects.Add(effect);
                 return effect;
@@ -57,16 +74,33 @@ public class HotReloadShaderFileTests : BaseTestClass
                 GumAnimationLoader.LoadAnimationsFromProvider,
                 path => LoaderManager.Self.Dispose(path),
                 () => Now);
+            Manager.ReloadFinished += Results.Add;
             GumxPath = gumxPath;
             Manager.Start(gumxPath);
             Manager.Stop();
         }
 
-        public string WriteFile(string name)
+        public string WriteFile(string name, string content = "shader")
         {
             string path = System.IO.Path.Combine(Directory, name);
-            File.WriteAllText(path, "shader");
+            File.WriteAllText(path, content);
             return path;
+        }
+
+        public ContainerRuntime ShadedContainer(string shaderPath)
+        {
+            ContainerRuntime container = new ContainerRuntime();
+            container.IsRenderTarget = true;
+            container.SourceShaderFile = shaderPath;
+            return container;
+        }
+
+        public HotReloadIssue SingleFailure()
+        {
+            HotReloadResult result = Results.ShouldHaveSingleItem();
+            HotReloadIssue issue = result.Issues.ShouldHaveSingleItem();
+            issue.Kind.ShouldBe(HotReloadIssueKind.ReloadFailed);
+            return issue;
         }
 
         public void ChangeAndUpdate(string path, params GraphicalUiElement[] roots)
@@ -79,6 +113,7 @@ public class HotReloadShaderFileTests : BaseTestClass
         public void Dispose()
         {
             Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+            GraphicalUiElement.AssignedMissingFileBehavior = _previousMissingFileBehavior;
             ShaderIncludeTracker.Clear();
             LoaderManager.Self.DisposeAndClear();
             LoaderManager.Self.CacheTextures = _previousCacheTextures;
@@ -250,5 +285,348 @@ public class HotReloadShaderFileTests : BaseTestClass
         harness.ChangeAndUpdate(oldInclude, container);
 
         harness.ResolveCount.ShouldBe(1);
+    }
+
+    private static object? EffectOf(ContainerRuntime container) =>
+        ((RenderingLibrary.Graphics.InvisibleRenderable)container.RenderableComponent!).RenderTargetEffect;
+
+    // #8979: a save that does not compile must not end the game; it is a hot reload issue.
+    [Theory]
+    [InlineData("float4 MainPS() : COLOR0 { return float4(1.0, 0..0, 0, 1); }")]
+    [InlineData("")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void Update_ReportsTheFileInsteadOfThrowing_WhenTheChangedShaderDoesNotCompile(string content)
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.slang");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, content);
+
+        Should.NotThrow(() => harness.ChangeAndUpdate(shaderPath, container));
+
+        harness.SingleFailure().Message.ShouldContain("effect.slang");
+    }
+
+    [Fact]
+    public void Update_PrintsTheFileAndTheCompilerError_WhenTheChangedShaderDoesNotCompile()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.slang");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+        TextWriter originalError = Console.Error;
+        StringWriter captured = new StringWriter();
+        Console.SetError(captured);
+        try
+        {
+            harness.ChangeAndUpdate(shaderPath, container);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        // The message spans lines; the "[Gum] " prefix starts its first one.
+        string output = captured.ToString();
+        int start = output.IndexOf("[Gum] Hot reload could not load the changed shader", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, output);
+        string printed = output.Substring(start);
+        printed.Split('\n')[0].ShouldContain("effect.slang");
+        printed.ShouldContain("expected ')'");
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(NotSupportedException))]
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(IOException))]
+    public void Update_ReportsInsteadOfThrowing_WhateverTheResolverThrows(Type exceptionType)
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        harness.FailWith = (Exception)Activator.CreateInstance(exceptionType, "resolver boom")!;
+
+        Should.NotThrow(() => harness.ChangeAndUpdate(shaderPath, container));
+
+        harness.SingleFailure().Message.ShouldContain("resolver boom");
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+    }
+
+    [Fact]
+    public void Update_KeepsTheLastGoodEffectUndisposedAndCached_WhenTheChangedShaderDoesNotCompile()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+        harness.Effects[0].IsDisposed.ShouldBeFalse();
+        LoaderManager.Self.GetDisposable(shaderPath).ShouldBeSameAs(harness.Effects[0],
+            "a container assigned the file later gets the last good effect too");
+    }
+
+    [Fact]
+    public void Update_AppliesTheFixedShader_WhenTheFileIsSavedAgainAfterAFailedSave()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        File.WriteAllText(shaderPath, "shader");
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[1]);
+        harness.Effects[0].IsDisposed.ShouldBeTrue();
+        harness.Results.Count.ShouldBe(2);
+        harness.Results[1].IsClean.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Update_KeepsReportingAndKeepsTheEffect_WhenTwoSavesInARowDoNotCompile()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+
+        File.WriteAllText(shaderPath, "broken");
+        harness.ChangeAndUpdate(shaderPath, container);
+        File.WriteAllText(shaderPath, "still broken");
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        harness.Results.Count.ShouldBe(2);
+        harness.Results[1].Issues.ShouldHaveSingleItem().Kind.ShouldBe(HotReloadIssueKind.ReloadFailed);
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+        harness.Effects[0].IsDisposed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Update_KeepsTheEffectAndReports_WhenTheShaderFileIsDeleted()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.Delete(shaderPath);
+
+        Should.NotThrow(() => harness.ChangeAndUpdate(shaderPath, container));
+
+        harness.SingleFailure().Message.ShouldContain("effect.fx");
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+    }
+
+    [Fact]
+    public void Update_AppliesTheShader_WhenAFileRenamedAwayIsRenamedBack()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        string movedPath = Path.Combine(harness.Directory, "moved.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.Move(shaderPath, movedPath);
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        File.Move(movedPath, shaderPath);
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[1]);
+    }
+
+    [Fact]
+    public void Update_ReportsAndAppliesOnTheNextSave_WhenTheShaderFileIsLockedByTheEditor()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        using (FileStream locked = new FileStream(shaderPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Should.NotThrow(() => harness.ChangeAndUpdate(shaderPath, container));
+        }
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[1]);
+    }
+
+    [Fact]
+    public void Update_ReportsASharedShaderOnce_AndEveryContainerKeepsTheLastGoodEffect()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime first = harness.ShadedContainer(shaderPath);
+        ContainerRuntime second = harness.ShadedContainer(shaderPath);
+        harness.Effects.Count.ShouldBe(1, "the second container gets the cached effect");
+        File.WriteAllText(shaderPath, "broken");
+
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        harness.SingleFailure();
+        EffectOf(first).ShouldBeSameAs(harness.Effects[0]);
+        EffectOf(second).ShouldBeSameAs(harness.Effects[0]);
+    }
+
+    [Fact]
+    public void Update_StillAppliesAnotherChangedShader_WhenOneShaderInTheBurstFails()
+    {
+        using Harness harness = new Harness();
+        string brokenPath = harness.WriteFile("broken.fx");
+        string goodPath = harness.WriteFile("good.fx");
+        ContainerRuntime broken = harness.ShadedContainer(brokenPath);
+        ContainerRuntime good = harness.ShadedContainer(goodPath);
+        File.WriteAllText(brokenPath, "broken");
+
+        harness.Manager.NotifyFileChanged(brokenPath);
+        harness.Manager.NotifyFileChanged(goodPath);
+        harness.Now = harness.Now.AddMilliseconds(300);
+        harness.Manager.Update(new GraphicalUiElement[] { broken, good });
+
+        EffectOf(good).ShouldBeSameAs(harness.Effects[2]);
+        EffectOf(broken).ShouldBeSameAs(harness.Effects[0]);
+        harness.SingleFailure().Message.ShouldContain("broken.fx");
+    }
+
+    [Fact]
+    public void Update_GivesTheOtherContainerTheNewEffect_WhenOnlyOneReapplyOfASharedShaderFails()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime first = harness.ShadedContainer(shaderPath);
+        ContainerRuntime second = harness.ShadedContainer(shaderPath);
+        harness.FailWith = new InvalidOperationException("device lost");
+        harness.FailCount = 1;
+
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        EffectOf(first).ShouldBeSameAs(harness.Effects[0]);
+        EffectOf(second).ShouldBeSameAs(harness.Effects[1]);
+        harness.Effects[0].IsDisposed.ShouldBeFalse("the first container still draws with it");
+    }
+
+    [Fact]
+    public void Update_DisposesAnEffectOnlyAFailedContainerKept_OnceALaterSaveMovesItOff()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime first = harness.ShadedContainer(shaderPath);
+        ContainerRuntime second = harness.ShadedContainer(shaderPath);
+        harness.FailWith = new InvalidOperationException("device lost");
+        harness.FailCount = 1;
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        harness.ChangeAndUpdate(shaderPath, first, second);
+
+        EffectOf(first).ShouldNotBeSameAs(harness.Effects[0]);
+        harness.Effects[0].IsDisposed.ShouldBeTrue("no container draws with it anymore");
+    }
+
+    [Fact]
+    public void Update_ReportsInsteadOfThrowing_WhenTheResolverWasRemovedAfterLoad()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        Gum.Wireframe.CustomSetPropertyOnRenderable.RenderTargetEffectResolver = null;
+
+        Should.NotThrow(() => harness.ChangeAndUpdate(shaderPath, container));
+
+        harness.SingleFailure();
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+    }
+
+    [Fact]
+    public void Update_KeepsTheLastGoodEffectAndReports_WhenMissingFileBehaviorIsConsumeSilently()
+    {
+        using Harness harness = new Harness();
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+        harness.SingleFailure().Message.ShouldContain("effect.fx");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(MissingFileBehavior.ThrowException)]
+    [InlineData(MissingFileBehavior.ConsumeSilently)]
+    public void Update_LeavesMissingFileBehaviorAsItWas_AfterAFailedReapply(MissingFileBehavior? assigned)
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+        GraphicalUiElement.AssignedMissingFileBehavior = assigned;
+
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        GraphicalUiElement.AssignedMissingFileBehavior.ShouldBe(assigned);
+    }
+
+    [Fact]
+    public void Update_AppliesTheShader_WhenItDidNotCompileAtLoadAndIsThenFixed()
+    {
+        using Harness harness = new Harness();
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ConsumeSilently;
+        string shaderPath = harness.WriteFile("effect.fx", "broken");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        EffectOf(container).ShouldBeNull();
+
+        File.WriteAllText(shaderPath, "shader");
+        harness.ChangeAndUpdate(shaderPath, container);
+
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+        harness.Results.ShouldHaveSingleItem().IsClean.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Update_ReportsInsteadOfThrowing_WhenAnEditedIncludeBreaksTheShader()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        string includePath = harness.WriteFile("common.fxh");
+        ShaderIncludeTracker.Record(shaderPath, new[] { includePath });
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        harness.FailWith = new InvalidOperationException("common.fxh(3,1): unexpected token");
+
+        Should.NotThrow(() => harness.ChangeAndUpdate(includePath, container));
+
+        harness.SingleFailure().Message.ShouldContain("unexpected token");
+        EffectOf(container).ShouldBeSameAs(harness.Effects[0]);
+    }
+
+    [Fact]
+    public void Update_ReportsTheFailedShader_WhenAProjectFileChangesInTheSameBurst()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx");
+        ContainerRuntime container = harness.ShadedContainer(shaderPath);
+        File.WriteAllText(shaderPath, "broken");
+
+        harness.Manager.NotifyFileChanged(harness.GumxPath);
+        harness.Manager.NotifyFileChanged(shaderPath);
+        harness.Now = harness.Now.AddMilliseconds(300);
+        Should.NotThrow(() => harness.Manager.Update(new GraphicalUiElement[] { container }));
+
+        harness.ProjectReloadCount.ShouldBe(1, "the project still reloads");
+        harness.SingleFailure().Message.ShouldContain("effect.fx");
+    }
+
+    // Not hot reload: a SourceShaderFile set in code honors MissingFileBehavior (documented in gum-monogame-rendering).
+    [Fact]
+    public void SettingSourceShaderFileInCode_Throws_WhenTheShaderDoesNotCompileUnderThrowException()
+    {
+        using Harness harness = new Harness();
+        string shaderPath = harness.WriteFile("effect.fx", "broken");
+        ContainerRuntime container = new ContainerRuntime();
+        container.IsRenderTarget = true;
+
+        Should.Throw<FileNotFoundException>(() => container.SourceShaderFile = shaderPath);
     }
 }

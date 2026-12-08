@@ -129,8 +129,11 @@ public class GumHotReloadManager : IGumHotReloadManager
     private int _fontOnlyReloads;
     private bool _fontEventsIgnored;
     private HotReloadIssue? _loopIssue;
-    // Font source files that changed and are waiting to be reported with the next result; game thread only.
-    private readonly List<HotReloadIssue> _sourceFontIssues = new List<HotReloadIssue>();
+    // Changed font sources and shaders that failed to load, waiting to be reported with the next result; game thread only.
+    private readonly List<HotReloadIssue> _queuedFileIssues = new List<HotReloadIssue>();
+    // Old shader effects a container kept after its reload failed while the cache moved on to a new one; disposed
+    // by a later shader reload once no container draws them. Game thread only.
+    private readonly List<IDisposable> _heldShaderEffects = new List<IDisposable>();
     // Changed files that are not project/element/font files. Each is checked against what the loaded
     // visuals reference once the debounce passes; guarded by _pendingReloadLock.
     private readonly HashSet<string> _changedOtherFiles = new HashSet<string>();
@@ -268,25 +271,38 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
         }
 
-        List<GraphicalUiElement> rootList = roots.ToList();
-        if (otherFiles.Count > 0)
+        try
         {
-            ReassignShaderFiles(rootList, otherFiles);
-            ReportChangedFontSources(otherFiles);
+            List<GraphicalUiElement> rootList = roots.ToList();
+            bool shadersApplied = false;
+            if (otherFiles.Count > 0)
+            {
+                shadersApplied = ReassignShaderFiles(rootList, otherFiles);
+                ReportChangedFontSources(otherFiles);
+            }
+            if (reload)
+            {
+                PerformReload(rootList, otherFiles);
+            }
+            else if (otherFiles.Count > 0)
+            {
+                PerformFileReload(rootList, otherFiles, shadersApplied);
+            }
+            else if (_queuedFileIssues.Count > 0)
+            {
+                List<HotReloadIssue> issues = new List<HotReloadIssue>();
+                AddQueuedFileIssues(issues);
+                RaiseIsolated(ReloadFinished, new HotReloadResult(issues), nameof(ReloadFinished));
+            }
         }
-        if (reload)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            PerformReload(rootList, otherFiles);
-        }
-        else if (otherFiles.Count > 0)
-        {
-            PerformFileReload(rootList, otherFiles);
-        }
-        else if (_sourceFontIssues.Count > 0)
-        {
+            // Update runs on the game's thread: a bad save must never end the game (#8979).
             List<HotReloadIssue> issues = new List<HotReloadIssue>();
-            AddSourceFontIssues(issues);
-            RaiseIsolated(ReloadFinished, new HotReloadResult(issues), nameof(ReloadFinished));
+            Report(issues, new HotReloadIssue(
+                HotReloadIssueKind.ReloadFailed,
+                $"Hot reload failed: {exception.Message}\nThe UI may be partially updated; the next save reloads."));
+            RaiseResult(applied: false, issues);
         }
     }
 
@@ -383,25 +399,28 @@ public class GumHotReloadManager : IGumHotReloadManager
             string extension = Path.GetExtension(file).ToLowerInvariant();
             if (extension is ".ttf" or ".otf")
             {
-                _sourceFontIssues.Add(new HotReloadIssue(
+                _queuedFileIssues.Add(new HotReloadIssue(
                     HotReloadIssueKind.FontSourceChanged,
                     $"Font source file {Path.GetFileName(file)} changed. Fonts already generated from it keep the old glyphs; restart to apply."));
             }
         }
     }
 
-    private void AddSourceFontIssues(List<HotReloadIssue> issues)
+    private void AddQueuedFileIssues(List<HotReloadIssue> issues)
     {
-        foreach (HotReloadIssue issue in _sourceFontIssues)
+        foreach (HotReloadIssue issue in _queuedFileIssues)
         {
             Report(issues, issue);
         }
-        _sourceFontIssues.Clear();
+        _queuedFileIssues.Clear();
     }
 
     // Re-assigns SourceShaderFile on every container using a changed file, so each looks its effect up
     // again. The tree is not rebuilt. The rule is "an element references the file", so no extension list.
-    private void ReassignShaderFiles(List<GraphicalUiElement> roots, List<string> changedFiles)
+    // A shader that does not load (compile error, empty, deleted, locked) is reported once per file and every
+    // container using it keeps the effect it had (#8979): the old effect leaves the cache undisposed and is
+    // disposed only when no container still draws with it. Returns whether any container was re-assigned.
+    private bool ReassignShaderFiles(List<GraphicalUiElement> roots, List<string> changedFiles)
     {
         HashSet<string> changed = new HashSet<string>(
             changedFiles.Select(file => ToolsUtilities.FileManager.Standardize(file, preserveCase: false, makeAbsolute: true)));
@@ -412,29 +431,126 @@ public class GumHotReloadManager : IGumHotReloadManager
             CollectDescendants(root, visited);
         }
 
-        foreach (GraphicalUiElement element in visited)
+        global::RenderingLibrary.Content.LoaderManager loader = global::RenderingLibrary.Content.LoaderManager.Self;
+        // The effects each changed shader had in the cache, under every key that held them.
+        Dictionary<string, List<(string Key, IDisposable Effect)>> staleByCacheKey = new Dictionary<string, List<(string, IDisposable)>>();
+        HashSet<string> failed = new HashSet<string>();
+        List<IRenderTargetRenderable> renderTargets = new List<IRenderTargetRenderable>();
+        bool applied = false;
+
+        // A failure must reach the catch below whatever the game chose: under ConsumeSilently the dispatcher
+        // would clear the effect instead of keeping the last good one.
+        MissingFileBehavior? assignedBehavior = GraphicalUiElement.AssignedMissingFileBehavior;
+        GraphicalUiElement.MissingFileBehavior = MissingFileBehavior.ThrowException;
+        try
         {
-            if (element.RenderableComponent is not IRenderTargetRenderable renderTarget)
+            foreach (GraphicalUiElement element in visited)
             {
-                continue;
-            }
+                if (element.RenderableComponent is not IRenderTargetRenderable renderTarget)
+                {
+                    continue;
+                }
+                renderTargets.Add(renderTarget);
 
-            string? shaderFile = ShaderParameterVariables.GetShaderFile(renderTarget);
-            if (shaderFile == null)
+                string? shaderFile = ShaderParameterVariables.GetShaderFile(renderTarget);
+                if (shaderFile == null)
+                {
+                    continue;
+                }
+
+                if (!TryResolveReference(shaderFile, out string cacheKey, out string standardized)
+                    || !(changed.Contains(standardized) || ShaderIncludeTracker.Includes(standardized, changed)))
+                {
+                    continue;
+                }
+
+                // The effect is cached by the path the container resolved; take it out so the assignment compiles again.
+                if (!staleByCacheKey.ContainsKey(cacheKey))
+                {
+                    List<(string, IDisposable)> stale = new List<(string, IDisposable)>();
+                    foreach (string key in new[] { cacheKey, shaderFile })
+                    {
+                        IDisposable? cached = loader.GetDisposable(key);
+                        if (cached != null && !stale.Any(entry => ReferenceEquals(entry.Item2, cached)))
+                        {
+                            loader.RemoveWithoutDisposing(cached);
+                            stale.Add((key, cached));
+                        }
+                    }
+                    staleByCacheKey[cacheKey] = stale;
+                }
+
+                try
+                {
+                    // Throws before it replaces the container's effect, so a failure keeps the last good one.
+                    element.SetProperty("SourceShaderFile", shaderFile);
+                    applied = true;
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    if (failed.Add(cacheKey))
+                    {
+                        // The dispatcher's missing-file wording leaves out the resolver's own reason.
+                        string reason = exception.InnerException == null || exception.Message.Contains(exception.InnerException.Message)
+                            ? exception.Message
+                            : exception.Message + "\n" + exception.InnerException.Message;
+                        QueueFileIssue(new HotReloadIssue(
+                            HotReloadIssueKind.ReloadFailed,
+                            $"Hot reload could not load the changed shader {shaderFile}: {reason}\n" +
+                            "Containers using it keep the last shader that loaded; the next save tries again.",
+                            instanceName: element.Name));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            GraphicalUiElement.AssignedMissingFileBehavior = assignedBehavior;
+        }
+
+        foreach (List<(string Key, IDisposable Effect)> stale in staleByCacheKey.Values)
+        {
+            foreach ((string key, IDisposable effect) in stale)
             {
-                continue;
+                if (renderTargets.Any(renderTarget => ReferenceEquals(renderTarget.RenderTargetEffect, effect)))
+                {
+                    // Still drawn by a container whose reload failed: it stays the cached effect until one loads.
+                    if (loader.GetDisposable(key) == null)
+                    {
+                        loader.AddDisposable(key, effect);
+                    }
+                    else if (!_heldShaderEffects.Contains(effect))
+                    {
+                        // Another container loaded the new effect under this key; this one is disposed once unused.
+                        _heldShaderEffects.Add(effect);
+                    }
+                }
+                else
+                {
+                    effect.Dispose();
+                }
             }
+        }
 
-            if (!TryResolveReference(shaderFile, out string cacheKey, out string standardized)
-                || !(changed.Contains(standardized) || ShaderIncludeTracker.Includes(standardized, changed)))
+        for (int i = _heldShaderEffects.Count - 1; i >= 0; i--)
+        {
+            IDisposable held = _heldShaderEffects[i];
+            if (!renderTargets.Any(renderTarget => ReferenceEquals(renderTarget.RenderTargetEffect, held)))
             {
-                continue;
+                _heldShaderEffects.RemoveAt(i);
+                held.Dispose();
             }
+        }
 
-            // The effect is cached by the path the container resolved; drop it so the assignment compiles again.
-            _disposeCachedAsset(cacheKey);
-            _disposeCachedAsset(shaderFile);
-            element.SetProperty("SourceShaderFile", shaderFile);
+        return applied;
+    }
+
+    // A file's issue rides the next result; a retried reload re-reports the same failure, which is said once.
+    private void QueueFileIssue(HotReloadIssue issue)
+    {
+        if (!_queuedFileIssues.Any(queued => queued.Message == issue.Message))
+        {
+            _queuedFileIssues.Add(issue);
         }
     }
 
@@ -900,16 +1016,17 @@ public class GumHotReloadManager : IGumHotReloadManager
         {
             ApplyChangedFiles(rootList, changedFiles, issues, shownBefore);
         }
-        AddSourceFontIssues(issues);
+        AddQueuedFileIssues(issues);
 
         RaiseResult(applied, issues);
     }
 
     // A change to files the project does not own (localization, animation chains, images) with no project save beside it. Raises a result only when something was applied or has to be reported.
-    internal void PerformFileReload(IEnumerable<GraphicalUiElement> roots, IReadOnlyCollection<string> changedFiles)
+    // shadersApplied: Update already re-assigned a changed shader, which counts as applying the change.
+    internal void PerformFileReload(IEnumerable<GraphicalUiElement> roots, IReadOnlyCollection<string> changedFiles, bool shadersApplied = false)
     {
         List<HotReloadIssue> issues = new List<HotReloadIssue>();
-        bool applied = false;
+        bool applied = shadersApplied;
         try
         {
             List<GraphicalUiElement> rootList = roots.ToList();
@@ -951,7 +1068,7 @@ public class GumHotReloadManager : IGumHotReloadManager
                 $"Hot reload failed while applying the changed files: {exception.Message}\nThe UI may be partially updated; the next save reloads."));
         }
 
-        AddSourceFontIssues(issues);
+        AddQueuedFileIssues(issues);
         if (applied || issues.Count > 0)
         {
             RaiseResult(applied, issues);

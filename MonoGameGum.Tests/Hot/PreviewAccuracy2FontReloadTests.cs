@@ -1,4 +1,5 @@
 #pragma warning disable CS0618
+using Gum;
 using Shouldly;
 using System.IO;
 using System.Linq;
@@ -11,6 +12,44 @@ namespace MonoGameGum.Tests.Hot;
 // there the font a reload "copies" is already where the runtime loads it from (#7168).
 public partial class PreviewAccuracy2Tests
 {
+    // #8979: a font saved broken must not end the game.
+    [Theory]
+    [InlineData("")]
+    [InlineData("info face=\"Pixel\" size=-30\ncommon lineHeight=abc pages=1\npage id=0 file=")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void Font_RegeneratedUnderTheSameNameAsAnUnreadableFile_DoesNotThrow(string content)
+    {
+        PreviewAccuracy2World world = Boot(separateBin: true);
+        File.WriteAllText(Fnt(world.Dir, "Font20Pixel"), content);
+
+        // A failed reload is tried once more.
+        Should.NotThrow(() =>
+        {
+            Tick(world, Fnt(world.Dir, "Font20Pixel"));
+            Tick(world);
+        });
+    }
+
+    [Fact]
+    public void Font_RegeneratedWithItsPageImageMissing_DoesNotThrow()
+    {
+        PreviewAccuracy2World world = Boot(separateBin: true);
+        WriteFont(world.Dir, "Font20Pixel", advance: 13, lineHeight: 30);
+        foreach (string folder in new[] { world.Dir, world.Bin })
+        {
+            string page = Path.Combine(folder, "FontCache", "Font20Pixel.png");
+            if (File.Exists(page))
+            {
+                File.Delete(page);
+            }
+        }
+
+        HotReloadResult? result = null;
+        Should.NotThrow(() => result = Tick(world, Fnt(world.Dir, "Font20Pixel")));
+
+        result.ShouldNotBeNull();
+    }
+
     [Fact]
     public void Font_SizeChanged_AndTheNewFontFileIsOnDisk_InPreview()
     {

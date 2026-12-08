@@ -228,6 +228,40 @@ public partial class PreviewAccuracy2Tests
         return world;
     }
 
+    // #8979: a chain file saved broken must not end the game; it is reported.
+    [Theory]
+    [InlineData("<?xml version=\"1.0\"?><AnimationChainArraySave><AnimationChain><Name>Run")]
+    [InlineData("")]
+    [InlineData("\0\u0001ÿþ garbage")]
+    public void Texture_AnimationChainFile_SavedUnreadable_ReportsInsteadOfThrowing(string content)
+    {
+        PreviewAccuracy2World world = BootWithChain();
+        File.WriteAllText(Content(world.Dir, "run.achx"), content);
+
+        PreviewVerdict2? verdict = null;
+        Should.NotThrow(() => verdict = world.Reload(Content(world.Dir, "run.achx")));
+
+        verdict!.Result.ShouldNotBeNull();
+        verdict.Result.Issues.Select(issue => issue.Kind).ShouldContain(HotReloadIssueKind.ReloadFailed);
+    }
+
+    // #8979: an image saved broken must not end the game; it is reported.
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0, 1, 2, 3 })]
+    [InlineData(new byte[] { 0, 1, 255, 254, 7, 7, 7 })]
+    public void Texture_ImageSavedUnreadable_ReportsInsteadOfThrowing(byte[] content)
+    {
+        PreviewAccuracy2World world = Boot();
+        File.WriteAllBytes(Content(world.Dir, "red.png"), content);
+
+        PreviewVerdict2? verdict = null;
+        Should.NotThrow(() => verdict = world.Reload(Content(world.Dir, "red.png")));
+
+        verdict!.Result.ShouldNotBeNull();
+        verdict.Result.Issues.Select(issue => issue.Kind).ShouldContain(HotReloadIssueKind.ReloadFailed);
+    }
+
     [Fact]
     public void Texture_AnimationChainFile_EditedOnDisk_IsReloadedAndReapplied()
     {
