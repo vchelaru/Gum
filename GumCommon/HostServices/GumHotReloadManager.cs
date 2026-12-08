@@ -217,6 +217,13 @@ public class GumHotReloadManager : IGumHotReloadManager
     /// </summary>
     public Func<string, CachedImageReplacement>? ReplaceCachedImage { get; set; }
 
+    /// <summary>
+    /// Parses a Text's BBCode markup (<see cref="IText.StoredMarkupText"/>) again and lays its element out, given the
+    /// renderable and the element that owns it. The parser is a host type, so each host supplies it; without it, text
+    /// whose tags use a design token (<c>[Color={Design:colors.level}]</c>) keeps the old token values after a reload.
+    /// </summary>
+    public Action<IText, GraphicalUiElement>? ReparseTextMarkup { get; set; }
+
     /// <inheritdoc/>
     public event Action? ReloadCompleted;
 
@@ -1323,6 +1330,8 @@ public class GumHotReloadManager : IGumHotReloadManager
             {
                 ReapplyFonts(rootList);
             }
+
+            ReparseTokenMarkup(rootList);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -1371,6 +1380,31 @@ public class GumHotReloadManager : IGumHotReloadManager
             if (element.RenderableComponent is IText)
             {
                 element.UpdateToFontValues();
+            }
+        }
+    }
+
+    // The diff sets only Text whose variable changed, but a token in a BBCode tag reads the token files, which this
+    // reload may have changed (a token file edit, or the project's token file list) while the Text stayed the same
+    // string. Any '{' counts, as in the same-string parse cache.
+    private void ReparseTokenMarkup(List<GraphicalUiElement> roots)
+    {
+        if (ReparseTextMarkup == null)
+        {
+            return;
+        }
+
+        List<GraphicalUiElement> visited = new List<GraphicalUiElement>();
+        foreach (GraphicalUiElement root in roots)
+        {
+            CollectDescendants(root, visited);
+        }
+
+        foreach (GraphicalUiElement element in visited)
+        {
+            if (element.RenderableComponent is IText text && text.StoredMarkupText?.IndexOf('{') >= 0)
+            {
+                ReparseTextMarkup(text, element);
             }
         }
     }

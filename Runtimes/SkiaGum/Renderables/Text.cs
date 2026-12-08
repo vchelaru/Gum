@@ -3821,6 +3821,16 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
     private static string? BlankControlCharacters(string? text) =>
         text == null ? null : ControlCharacterBlanker.Blank(text, expandTabs: false).Replace("\r\n", " \n");
 
+    /// <summary>
+    /// Parses <see cref="RawText"/> again although it did not change, for tags whose value comes from outside the
+    /// string (a design token). The caller lays the element out.
+    /// </summary>
+    internal void ReparseMarkup()
+    {
+        ParseMarkup();
+        _cachedTextBlock = null;
+    }
+
     private void ParseMarkup()
     {
         ParseMarkupCore();

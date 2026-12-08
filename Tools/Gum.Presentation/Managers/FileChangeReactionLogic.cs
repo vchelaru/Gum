@@ -554,7 +554,12 @@ namespace Gum.Managers
             {
                 RefreshCanvasAndVariables();
             }
-            return changed.Count == 0 ? "Design tokens unchanged" : $"Re-applied design tokens in {changed.Count} element(s)";
+            else
+            {
+                // A BBCode tag can read a token no row holds ([Color={Brand:color}]), so the canvas is rebuilt anyway.
+                _wireframeObjectManager.RefreshAll(forceLayout: true);
+            }
+            return changed.Count == 0 ? "Design token rows unchanged" : $"Re-applied design tokens in {changed.Count} element(s)";
         }
 
         /// <summary>

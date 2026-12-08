@@ -163,7 +163,28 @@ public class DesignTokenFileWatchTests : BaseTestClass
         reader.DefaultState.GetValue("Bar.Height").ShouldBe(40f);
     }
 
-    private (FileChangeReactionLogic Sut, UndoManager Undo, Mock<IFileCommands> FileCommands) CreateSut(ComponentSave selected)
+    // The canvas reads token values the rows do not hold (a BBCode tag such as [Color={Brand:color}]), so a token file
+    // change rebuilds it even when no row's value changed (#6672).
+    [Fact]
+    public void ReactToFileChanged_TokenFileChangeThatMovesNoRow_RebuildsTheCanvas()
+    {
+        ComponentSave selected = AddComponent("Card", withTokenRow: true);
+        DesignTokenReapplier.Reapply(_project);
+        Mock<IWireframeObjectManager> wireframe = new();
+        (FileChangeReactionLogic sut, _, _) = CreateSut(selected, wireframe);
+
+        File.WriteAllText(_tokenPath, """
+            { "spacing": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+              "color": { "$type": "color", "$value": "#112233" } }
+            """);
+        sut.ReactToFileChanged(new FilePath(_tokenPath));
+
+        selected.DefaultState.GetValue("Label.Width").ShouldBe(16f);
+        wireframe.Verify(w => w.RefreshAll(true, It.IsAny<bool>()), Times.Once);
+    }
+
+    private (FileChangeReactionLogic Sut, UndoManager Undo, Mock<IFileCommands> FileCommands) CreateSut(
+        ComponentSave selected, Mock<IWireframeObjectManager>? wireframe = null)
     {
         Mock<ISelectedState> selectedState = new();
         selectedState.Setup(x => x.SelectedElement).Returns(selected);
@@ -184,7 +205,7 @@ public class DesignTokenFileWatchTests : BaseTestClass
             new Mock<IGuiCommands>().Object,
             fileCommands.Object,
             new Mock<IOutputManager>().Object,
-            new Mock<IWireframeObjectManager>().Object,
+            (wireframe ?? new Mock<IWireframeObjectManager>()).Object,
             _projectState.Object,
             new Mock<IStandardElementsManagerGumTool>().Object,
             new Mock<IPluginManager>().Object,

@@ -437,7 +437,8 @@ public partial class GumService : IGumService
             ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
-            ReplaceCachedImage = ReplaceCachedTexture
+            ReplaceCachedImage = ReplaceCachedTexture,
+            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);

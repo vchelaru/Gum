@@ -7,6 +7,7 @@ using Gum.Wireframe;
 using GumRuntime;
 using MonoGameGum.GueDeriving;
 using RenderingLibrary;
+using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
 using System.IO;
@@ -44,14 +45,16 @@ public class RuntimeDesignTokenTests : BaseTestClass
         base.Dispose();
     }
 
+    // colors.level's blue channel is the same number, so a test can tell which edit a color run came from.
     private static string TokenJson(int pixels) =>
-        "{ \"spacing\": { \"md\": { \"$type\": \"dimension\", \"$value\": { \"value\": " + pixels + ", \"unit\": \"px\" } } } }";
+        "{ \"spacing\": { \"md\": { \"$type\": \"dimension\", \"$value\": { \"value\": " + pixels + ", \"unit\": \"px\" } } }, " +
+        "\"colors\": { \"level\": { \"$type\": \"color\", \"$value\": \"#0000" + pixels.ToString("X2") + "\" } } }";
 
-    private void WriteProject(float bakedWidth)
+    private void WriteProject(float bakedWidth, string? labelText = null)
     {
         StandardElementsManager.Self.Initialize();
         GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.DesignTokens };
-        foreach (string standard in new[] { "Container", "ColoredRectangle" })
+        foreach (string standard in new[] { "Container", "ColoredRectangle", "Text" })
         {
             StandardElementSave standardElement = new StandardElementSave { Name = standard };
             standardElement.States.Add(StandardElementsManager.Self.GetDefaultStateFor(standard)!.Clone());
@@ -68,6 +71,11 @@ public class RuntimeDesignTokenTests : BaseTestClass
         VariableListSave<string> rows = new VariableListSave<string> { Name = "Box.VariableReferences", Type = "string" };
         rows.Value.Add("Width = {Brand:spacing.md}");
         screen.DefaultState!.VariableLists.Add(rows);
+        if (labelText != null)
+        {
+            screen.Instances.Add(new InstanceSave { Name = "Label", BaseType = "Text", ParentContainer = screen });
+            screen.DefaultState!.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", Value = labelText, SetsValue = true });
+        }
         project.Screens.Add(screen);
         project.ScreenReferences.Add(new ElementReference { Name = screen.Name, ElementType = ElementType.Screen });
 
@@ -84,6 +92,7 @@ public class RuntimeDesignTokenTests : BaseTestClass
         loaded.ApplyAllVariableReferencesBeforeFirstBuild();
         ElementSaveExtensions.RegisterGueInstantiation("ColoredRectangle", () => new ColoredRectangleRuntime());
         ElementSaveExtensions.RegisterGueInstantiation("Container", () => new ContainerRuntime());
+        ElementSaveExtensions.RegisterGueInstantiation("Text", () => new TextRuntime());
         return loaded.Screens.Single().ToGraphicalUiElement(SystemManagers.Default, addToManagers: false);
     }
 
@@ -185,6 +194,36 @@ public class RuntimeDesignTokenTests : BaseTestClass
         EditTokenFile(manager, screen, 50);
         screen.GetGraphicalUiElementByName("Box")!.Width.ShouldBe(50f);
     }
+
+    [Fact]
+    public void HotReload_TokenFileEdited_ReparsesBbCodeThatUsesAToken()
+    {
+        // The Text variable is the same string before and after, so only a re-parse picks up the new color (#6672).
+        WriteProject(bakedWidth: 33, labelText: "[Color={Brand:colors.level}]a[/Color]");
+        Directory.CreateDirectory(Path.GetDirectoryName(TokenFile)!);
+        File.WriteAllText(TokenFile, TokenJson(24));
+        GraphicalUiElement screen = LoadAndBuild();
+        GumHotReloadManager manager = new GumHotReloadManager(
+            Gum.GumService.ApplyProjectTextureFilter,
+            GumAnimationLoader.LoadAnimationsFromProvider,
+            _ => { },
+            () => _now)
+        {
+            // As GumService.EnableHotReload wires it.
+            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup
+        };
+        manager.Start(Gumx);
+        manager.Stop();
+        Text label = (Text)screen.GetGraphicalUiElementByName("Label")!.RenderableComponent!;
+        ColorRunBlue(label).ShouldBe(24);
+
+        EditTokenFile(manager, screen, 50);
+
+        ColorRunBlue(label).ShouldBe(50);
+    }
+
+    private static int ColorRunBlue(Text text) =>
+        ((System.Drawing.Color)text.InlineVariables.Single(run => run.VariableName == "Color").Value!).B;
 
     [Fact]
     public void HotReload_TokenFileOutsideTheProjectFolder_ReappliesFromTheFileWatcher()

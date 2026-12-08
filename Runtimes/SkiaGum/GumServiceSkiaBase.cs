@@ -360,7 +360,8 @@ public abstract class GumServiceSkiaBase : IGumService
             disposeCachedAsset: path => LoaderManager.Self.Dispose(path))
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
-            ReplaceCachedImage = global::RenderingLibrary.Content.ContentLoader.ReplaceCachedBitmap
+            ReplaceCachedImage = global::RenderingLibrary.Content.ContentLoader.ReplaceCachedBitmap,
+            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);

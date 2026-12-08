@@ -1330,6 +1330,23 @@ public partial class CustomSetPropertyOnRenderable
     }
 
     /// <summary>
+    /// Parses the BBCode markup <paramref name="text"/> shows again and lays the element out, so tags whose value
+    /// comes from outside the string (a design token, a <c>[State=Name]</c>) pick up a change. Hot reload calls it
+    /// after a reload for text whose markup has a token. Does nothing for text with no stored markup.
+    /// </summary>
+    public static void ReparseTextMarkup(IText text, GraphicalUiElement graphicalUiElement)
+    {
+        if (text is not Text textRenderable || string.IsNullOrEmpty(textRenderable.StoredMarkupText))
+        {
+            return;
+        }
+
+        string markup = textRenderable.StoredMarkupText;
+        graphicalUiElement.AssignTextAndUpdateLayout(textRenderable, (textRenderable, graphicalUiElement, markup),
+            static state => ApplyDisplayText(state.textRenderable, state.graphicalUiElement, state.markup));
+    }
+
+    /// <summary>
     /// Turns BBCode parsing of <paramref name="textRenderable"/> on or off and re-applies the text it shows under
     /// the new setting, laying the element out again as a Text assignment does. Text-input controls turn it off
     /// so the characters they edit are the characters drawn (#8329).

@@ -36,6 +36,23 @@ namespace MonoGameGumShapes;
 
 public partial class CustomSetPropertyOnRenderable
 {
+#if SKIA
+    /// <summary>
+    /// Parses the BBCode markup <paramref name="text"/> shows again and lays the element out, so tags whose value
+    /// comes from outside the string (a design token) pick up a change. Hot reload calls it after a reload for text
+    /// whose markup has a token. Mirrors Gum/Wireframe/CustomSetPropertyOnRenderable.cs.
+    /// </summary>
+    public static void ReparseTextMarkup(IText text, GraphicalUiElement graphicalUiElement)
+    {
+        if (text is not Text textRenderable || textRenderable.StoredMarkupText == null)
+        {
+            return;
+        }
+
+        graphicalUiElement.AssignTextAndUpdateLayout(textRenderable, textRenderable, static state => state.ReparseMarkup());
+    }
+#endif
+
     #region Localization
 
     // Mirrors Gum/Wireframe/CustomSetPropertyOnRenderable.cs. Nullable-oblivious so it stays valid in
