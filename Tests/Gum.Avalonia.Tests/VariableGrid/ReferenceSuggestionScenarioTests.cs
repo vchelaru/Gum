@@ -255,6 +255,29 @@ public class ReferenceSuggestionScenarioTests
         grid.Project.Project.DesignTokenFiles.ShouldBeEmpty();
         (grid.SelectedState.SelectedElement!.DefaultState.GetVariableListSave("Label.VariableReferences")?.ValueAsIList.Count ?? 0).ShouldBe(0);
     }
+
+    [AvaloniaFact]
+    public void TypedTypographyRow_SetsTheTextVariables_AsPickingDoes()
+    {
+        VariableGridHarness grid = new VariableGridHarness();
+        File.WriteAllText(Path.Combine(grid.Project.ProjectFolder, "Brand.tokens.json"), """
+            {
+              "typo": { "$type": "typography", "$value": { "fontFamily": "Arial", "fontSize": "20px", "fontWeight": 700,
+                "letterSpacing": "0px", "lineHeight": 1.5 } }
+            }
+            """);
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave label = grid.Project.AddInstance(button, "Label", "Text");
+        grid.Select(button);
+        grid.Select(label);
+        using DiscardingScope owned = new DiscardingScope(grid);
+
+        grid.TypeLinesAndApply("VariableReferences", "Typography = {Brand:typo}");
+
+        ElementSave element = grid.SelectedState.SelectedElement!;
+        VariableGridHarness.StoredValue(element, "Label.Font").ShouldBe("Arial");
+        VariableGridHarness.StoredValue(element, "Label.FontSize").ShouldBe(20);
+    }
 }
 
 /// <summary>Empties the reference editor before the harness goes, so unapplied text never reaches focus-loss apply.</summary>

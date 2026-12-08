@@ -213,13 +213,18 @@ public class VariableReferenceSuggestions : IVariableReferenceSuggestions
         return new VariableReferenceSuggestionResult(openBrace, beforeCaret.Length - openBrace, items);
     }
 
-    // The DTCG types the left side takes, as the picker's chip decides them; null when the left side is unknown.
+    // The DTCG types the typed left side takes, null when it is unknown. A typed row is taken literally: a typography
+    // token fits Typography =, not Font = (the chip on the Font row writes Typography =, but a typed Font row sets Font only).
     private static IReadOnlyCollection<string>? GetLeftSideTokenTypes(ElementSave owner, string? owningInstanceName, string leftName)
     {
         string leftType = GetLeftSideType(owner, owningInstanceName, leftName);
         if (leftType.Length > 0)
         {
-            return DesignTokenRow.TypesFor(leftType, leftName);
+            return DesignTokenRow.TypesFor(leftType, leftName).Where(type => type != "typography").ToList();
+        }
+        if (leftName == DesignTokenRow.Typography && GetLeftSideType(owner, owningInstanceName, "Font").Length > 0)
+        {
+            return new[] { "typography" };
         }
         // A composite color (Color, FillColor) has no variable of its own, only its channels.
         if (leftName.EndsWith("Color", StringComparison.Ordinal) &&

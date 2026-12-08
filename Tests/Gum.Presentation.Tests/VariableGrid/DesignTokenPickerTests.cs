@@ -203,6 +203,8 @@ public class DesignTokenPickerTests : BaseTestClass
         Lines().ShouldBe(new[] { "Y = 3" });
         _setVariableLogic.Verify(logic => logic.PropertyValueChanged("VariableReferences", It.IsAny<object?>(), _label, _button.DefaultState,
             true, true, true, true), Times.Once);
+        // One undo step, under a lock like a pick.
+        _undoManager.Verify(undo => undo.RequestLock(), Times.Once);
     }
 
     [Fact]

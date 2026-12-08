@@ -69,6 +69,22 @@ public partial class VariableReferenceSuggestionsTests
         result.Items[1].IsTypeMismatch.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("Font = {Brand:", "fam", "typo")]
+    [InlineData("Typography = {Brand:", "typo", "fam")]
+    public void GetSuggestions_ShouldFitTokensByTheTypedLeftSide_NotTheRowThePickerWouldWrite(string line, string fits, string dimmed)
+    {
+        _tokens = new List<DesignTokenInfo>
+        {
+            new DesignTokenInfo("Brand", "fam", "fontFamily", "Arial"),
+            new DesignTokenInfo("Brand", "typo", "typography"),
+        };
+
+        VariableReferenceSuggestionResult result = _suggestions.GetSuggestions(_component, "MinText", line, line.Length);
+
+        result.Items.Select(item => (item.Text, item.IsTypeMismatch)).ShouldBe(new[] { (fits, false), (dimmed, true) });
+    }
+
     [Fact]
     public void GetSuggestions_ShouldOfferVariables_AfterAClosedToken()
     {
