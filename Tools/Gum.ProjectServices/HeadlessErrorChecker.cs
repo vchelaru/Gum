@@ -193,6 +193,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         errors.AddRange(GetInvalidEnumValueErrorsFor(element));
         errors.AddRange(GetAchxOriginErrorsFor(element, project));
         errors.AddRange(GetVariableReferenceConflictErrorsFor(element));
+        errors.AddRange(GetDuplicateDirectRowErrorsFor(element));
         errors.AddRange(GetUnresolvableVariableReferenceErrorsFor(element));
         errors.AddRange(GetCircularVariableReferenceErrorsFor(element));
         errors.AddRange(GetCrossElementCircularVariableReferenceErrorsFor(element));
@@ -249,7 +250,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 // A collapsed composite line (e.g. "Color = Other.Color") never materializes a
                 // literal "Color" scalar - only Red/Green/Blue do - so expand to the underlying
                 // channels first, the same way ApplyVariableReferences does at apply time.
-                foreach (string expandedReferenceString in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner))
+                foreach (string expandedReferenceString in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                 {
                     loopRows ??= GetLoopRowKeys(element, state);
                     if (loopRows.Contains(sourceObject + "|" + expandedReferenceString))
@@ -304,7 +305,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(matchedState, sourceObject: null);
                 foreach (string referenceString in variableList.ValueAsIList)
                 {
-                    foreach (string expandedReferenceString in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner))
+                    foreach (string expandedReferenceString in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                     {
                         if (TryParseReference(expandedReferenceString, sourceObject: null, out string leftOnInstance, out string right))
                         {
@@ -409,6 +410,51 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
         value is float || value is double || value is int || value is long || value is decimal;
 
     private static string FormatValue(object? value) => value?.ToString() ?? "(null)";
+
+    #endregion
+
+    #region GUM0052 — Two rows name the same variable
+
+    // A row naming a variable wins over a composite row (Color =, Typography =) that also sets it, whatever the order,
+    // so only two rows naming one variable directly leave the result to line order.
+    private static List<ErrorResult> GetDuplicateDirectRowErrorsFor(ElementSave element)
+    {
+        var errors = new List<ErrorResult>();
+        foreach (var state in element.AllStates)
+        {
+            foreach (var variableList in state.VariableLists)
+            {
+                if (variableList.GetRootName() != "VariableReferences" || variableList.ValueAsIList == null || variableList.ValueAsIList.Count < 2)
+                {
+                    continue;
+                }
+                ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(state, variableList.SourceObject);
+                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+                HashSet<string> reported = new HashSet<string>(StringComparer.Ordinal);
+                foreach (object? item in variableList.ValueAsIList)
+                {
+                    if (item is not string line || line.TrimStart().StartsWith("//") || line.IndexOf('=') < 0
+                        || !ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).SequenceEqual(new[] { line }))
+                    {
+                        continue;
+                    }
+                    string left = line.Substring(0, line.IndexOf('=')).Trim();
+                    if (!seen.Add(left) && reported.Add(left))
+                    {
+                        errors.Add(new ErrorResult
+                        {
+                            ElementName = element.Name,
+                            Code = "GUM0052",
+                            Severity = ErrorSeverity.Warning,
+                            Message = $"{state.Name}: the {variableList.Name} list has more than one row setting {left}, so which one applies depends on their order. Remove all but one.",
+                            Details = new VariableReferenceLineDetails { StateName = state.Name, VariableListName = variableList.Name, Line = line }
+                        });
+                    }
+                }
+            }
+        }
+        return errors;
+    }
 
     #endregion
 
@@ -618,7 +664,7 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                     {
                         continue;
                     }
-                    List<string> expandedLines = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner).ToList();
+                    List<string> expandedLines = ElementSaveExtensions.ExpandCompositeReferenceLine(line, channelOwner, variableList.ValueAsIList).ToList();
                     if (!TryResolveTokenLines(expandedLines, channelOwner, state, out DesignTokenFailure? tokenFailure))
                     {
                         if (tokenFailure != null)

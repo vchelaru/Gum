@@ -1023,7 +1023,7 @@ namespace GumRuntime
                         continue;
                     }
 
-                    foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner))
+                    foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                     {
                         var split = expandedReferenceString
                             .Split(equalsArray, 2, StringSplitOptions.RemoveEmptyEntries);
@@ -1225,7 +1225,7 @@ namespace GumRuntime
                         ElementSave? channelOwner = stateSave.ParentContainer;
                         foreach (string referenceString in variableList.ValueAsIList)
                         {
-                            foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner))
+                            foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                             {
                                 if (cyclicRows?.Contains(CyclicRowKey(null, expandedReferenceString)) == true)
                                 {
@@ -1257,7 +1257,7 @@ namespace GumRuntime
                                 : null;
                             foreach (string referenceString in variableList.ValueAsIList)
                             {
-                                foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner))
+                                foreach (string expandedReferenceString in ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                                 {
                                     if (cyclicRows?.Contains(CyclicRowKey(variableList.SourceObject, expandedReferenceString)) == true)
                                     {
@@ -1558,6 +1558,51 @@ namespace GumRuntime
             }
 
             yield return referenceString;
+        }
+
+        /// <summary>
+        /// <see cref="ExpandCompositeReferenceLine(string, ElementSave?)"/> for one row of a <c>VariableReferences</c> list,
+        /// minus each channel line whose variable another row of <paramref name="listRows"/> names directly: the more
+        /// specific row wins whatever the order (<c>Alpha = 5</c> beats the Alpha that <c>Color = {Brand:color.half}</c>
+        /// sets). Every reader of the list (apply, graph, checker, Variables tab) expands through this, so they agree.
+        /// </summary>
+        public static IEnumerable<string> ExpandCompositeReferenceLine(string referenceString, ElementSave? channelOwner, System.Collections.IEnumerable? listRows)
+        {
+            List<string> expanded = ExpandCompositeReferenceLine(referenceString, channelOwner).ToList();
+            if (listRows == null || (expanded.Count == 1 && expanded[0] == referenceString))
+            {
+                return expanded;
+            }
+            HashSet<string> direct = GetDirectlySetNames(listRows, channelOwner);
+            return direct.Count == 0 ? expanded : expanded.Where(line => !direct.Contains(GetLeftSide(line))).ToList();
+        }
+
+        /// <summary>
+        /// The variables rows of <paramref name="listRows"/> name directly, not through a composite (<c>Alpha</c> in
+        /// <c>Alpha = 5</c>, never the channels of <c>Color = Other.Color</c>).
+        /// </summary>
+        public static HashSet<string> GetDirectlySetNames(System.Collections.IEnumerable listRows, ElementSave? channelOwner)
+        {
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (object? item in listRows)
+            {
+                if (item is not string row || row.TrimStart().StartsWith("//") || row.IndexOf('=') < 0)
+                {
+                    continue;
+                }
+                List<string> expanded = ExpandCompositeReferenceLine(row, channelOwner).ToList();
+                if (expanded.Count == 1 && expanded[0] == row)
+                {
+                    names.Add(GetLeftSide(row));
+                }
+            }
+            return names;
+        }
+
+        private static string GetLeftSide(string line)
+        {
+            int equals = line.IndexOf('=');
+            return equals < 0 ? string.Empty : line.Substring(0, equals).Trim();
         }
 
         private static readonly string[] TypographyChannelNames = { "Font", "FontSize", "IsBold", "LetterSpacing", "LineHeightMultiplier" };

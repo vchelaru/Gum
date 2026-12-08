@@ -380,7 +380,7 @@ public class ElementSaveDisplayer
                 var assignment = item as string;
                 if (assignment?.Contains("=") == true)
                 {
-                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(assignment, elementSave))
+                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(assignment, elementSave, value))
                     {
                         var indexOfEquals = expanded.IndexOf("=");
                         if (indexOfEquals == -1)
@@ -427,7 +427,7 @@ public class ElementSaveDisplayer
                         continue;
                     }
 
-                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(item, channelOwner))
+                    foreach (var expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(item, channelOwner, variable.ValueAsIList))
                     {
                         var indexOfEquals = expanded.IndexOf("=");
 

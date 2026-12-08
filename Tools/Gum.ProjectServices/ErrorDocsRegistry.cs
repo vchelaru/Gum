@@ -62,6 +62,7 @@ public class ErrorDocsRegistry : IErrorDocsRegistry
             ["GUM0049"] = "gum-tool/project-files#component-variable-naming-a-missing-component-gum0049",
             ["GUM0050"] = "gum-tool/project-files#visible-sprite-or-nineslice-with-no-texture-gum0050",
             ["GUM0051"] = "gum-tool/gum-elements/general-properties/variable-references#design-token-with-no-value-gum0051",
+            ["GUM0052"] = "gum-tool/gum-elements/general-properties/variable-references#rows-that-set-the-same-variable-gum0052",
         };
     }
 
