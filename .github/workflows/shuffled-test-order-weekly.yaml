@@ -12,7 +12,7 @@ name: Shuffled Test Order Weekly
 #   GUM_TEST_SHUFFLE_SEED=<seed> GUM_ALLOW_FULL_TESTS=1 dotnet test <project>
 # The run's class order is in the shuffle-order artifact.
 #
-# Not a required check. A failure only fails the run; nothing files an issue.
+# Not a required check. A failed scheduled run files an issue (Report-Nightly-Failure).
 on:
   schedule:
     - cron: '41 4 * * 0'
@@ -97,3 +97,16 @@ jobs:
           name: shuffle-order-${{ strategy.job-index }}
           path: TestResults/*-order.txt
           if-no-files-found: ignore
+
+  # A failed or cancelled scheduled run files an issue labeled `weekly-shuffled-order`, or comments on the open one.
+  Report-Nightly-Failure:
+    needs: [Shuffled-Order]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yaml
+    with:
+      label: weekly-shuffled-order
+      title: Shuffled Test Order Weekly is failing

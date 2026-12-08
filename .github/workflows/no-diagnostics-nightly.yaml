@@ -7,7 +7,7 @@ name: No Diagnostics Nightly
 # (#6202). Run it by hand before a release. A test that only holds with the checks on belongs under
 # #if FULL_DIAGNOSTICS.
 #
-# Not a required check. A failure only fails the run; nothing files an issue.
+# Not a required check. A failed scheduled run files an issue (Report-Nightly-Failure).
 on:
   schedule:
     - cron: '53 3 * * *'
@@ -39,3 +39,16 @@ jobs:
           path: "TestResults/*.trx"
           reporter: dotnet-trx
           fail-on-error: true
+
+  # A failed or cancelled scheduled run files an issue labeled `nightly-no-diagnostics`, or comments on the open one.
+  Report-Nightly-Failure:
+    needs: [Test-No-Diagnostics]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/report-nightly-failure.yaml
+    with:
+      label: nightly-no-diagnostics
+      title: No Diagnostics Nightly is failing

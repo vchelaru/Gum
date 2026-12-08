@@ -1068,16 +1068,13 @@ jobs:
   Report-macOS-Nightly:
     needs: Build-and-Test
     if: ${{ always() && github.event_name == 'schedule' && needs.Build-and-Test.result != 'success' }}
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
       issues: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/scripts
-      - name: File or update the macos-nightly issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/report-macos-nightly-failure.sh
+    uses: ./.github/workflows/report-nightly-failure.yaml
+    with:
+      label: macos-nightly
+      title: Nightly macOS Build-and-Test is failing
+      label-description: Nightly macOS Build-and-Test failure (#8164)
+      job-name: Build-and-Test (macos-15)
