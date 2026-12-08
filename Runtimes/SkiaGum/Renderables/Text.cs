@@ -3880,7 +3880,7 @@ public class Text : IRenderableIpso, IVisible, IFormsText, ICloneable
 
         _hasMarkup = true;
         _layoutText = BlankControlCharacters(BbCodeParser.RemoveTags(normalized, tags, ref buffers.SortScratch, buffers.Builder));
-        BuildInlineVariables(BbCodeFontStacks.ExpandStateTags(tags, FindState));
+        BuildInlineVariables(BbCodeFontStacks.ExpandTags(tags, FindState));
         foreach (InlineVariable variable in _inlineVariables)
         {
             _hasHeightRun |= variable.VariableName == "FontSize" || variable.VariableName == "FontScale" || variable.VariableName == "Font";

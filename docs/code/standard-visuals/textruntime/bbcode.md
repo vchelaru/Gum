@@ -32,7 +32,7 @@ text.AddToRoot();
 
 [Try on XnaFiddle.NET](https://xnafiddle.net/#snippet=H4sIAAAAAAAACkWOTQvCMAyG7_sVoSeF4cCjsoMfODx4mbt1PXQ2zEDXQtdOUfzvdoMphECe5CHvOwFg574IHduAdwHTEZAhT1LTCyNlg3Tg8ekhB4MPuFhjC9lhdFZFwCM6Gsi0qyqelMF46nCx3NZmVCYYvZpVd-ohFj9YbV1eohIOFc-mUaQz3-uAoontv5FGAT9Z4683qTFfi4Zanv2AmLLVbP64U6qypbU-hmDJ5wu5H0Ud4QAAAA)
 
-BBCode tags can be nested and combined. Tags are written as `[TagName=Value]text[/TagName]`. The supported tags include `Color`, `Red`, `Green`, `Blue`, `Alpha` (see [Alpha](#alpha)), `FontScale`, `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` (see [Font Smoothing](#font-smoothing)), `HasDropshadow`, `Custom`, `Glyph` (see [Inline Glyphs](#inline-glyphs)), `Link` (see [Links](#links)), and `State` (see [States](#states)).
+BBCode tags can be nested and combined. Tags are written as `[TagName=Value]text[/TagName]`. The supported tags include `Color`, `Red`, `Green`, `Blue`, `Alpha` (see [Alpha](#alpha)), `FontScale`, `Font`, `FontSize`, `IsBold`, `IsItalic`, `OutlineThickness`, `UseFontSmoothing` (see [Font Smoothing](#font-smoothing)), `HasDropshadow`, `Custom`, `Glyph` (see [Inline Glyphs](#inline-glyphs)), `Link` (see [Links](#links)), `State` (see [States](#states)), and `Typography` (see [Design Tokens](#design-tokens)).
 
 Tag names are not case sensitive, and a closing tag matches its opening tag whatever the case, so `[color=Red]red[/COLOR]` works the same as `[Color=Red]red[/Color]`.
 
@@ -165,6 +165,16 @@ text.AddStates(new System.Collections.Generic.List<Gum.DataTypes.Variables.State
 text.Text = "Plain text with a [State=Highlighted]bold gold run[/State] in it.";
 text.AddToRoot();
 ```
+
+## Design Tokens
+
+A tag's value can be a [design token](../../../gum-tool/design-tokens.md) from the project's token files, written the same way as in a variable reference. The `Typography` tag applies a typography token's font family, size and weight to the text it wraps. To style a run with a color and a typography token, use both tags:
+
+```csharp
+text.Text = "Level [Color={Design:colors.level}][Typography={Design:typography.title}]12[/Typography][/Color]";
+```
+
+A typography token's letter spacing and line height apply only to a whole Text, so the `Typography` tag ignores them. A token that does not resolve, such as a misspelled path or a token of the wrong type, leaves the text unstyled, like any other value a tag cannot read. Tokens resolve from the token files listed in the loaded `.gumx`; a project created only in code has none.
 
 ## Text Effects
 

@@ -46,6 +46,7 @@ public class BbCodeFontStacks
             ["IsItalic"] = "IsItalic",
             ["IsBold"] = "IsBold",
             ["HasDropshadow"] = "HasDropshadow",
+            ["Typography"] = "Typography",
         };
 
     public static string CanonicalTagName(string name) =>
@@ -238,25 +239,7 @@ public class BbCodeFontStacks
                     string? argument = FormatStateVariableArgument(variable.Value);
                     if (argument != null)
                     {
-                        expanded.Add(new FoundTag
-                        {
-                            Name = variable.Name,
-                            Open = new TagInfo
-                            {
-                                StartIndex = tag.Open.StartIndex,
-                                Count = tag.Open.Count,
-                                StartStrippedIndex = tag.Open.StartStrippedIndex,
-                                Argument = argument,
-                                Name = variable.Name,
-                            },
-                            Close = new TagInfo
-                            {
-                                StartIndex = tag.Close.StartIndex,
-                                Count = tag.Close.Count,
-                                StartStrippedIndex = tag.Close.StartStrippedIndex,
-                                Name = variable.Name,
-                            },
-                        });
+                        expanded.Add(SyntheticTag(tag, variable.Name, argument));
                     }
                 }
             }
@@ -264,6 +247,163 @@ public class BbCodeFontStacks
 
         return expanded ?? results;
     }
+
+    /// <summary>
+    /// Runs <see cref="ExpandStateTags"/> and then <see cref="ExpandDesignTokenTags"/>: everything a renderer or
+    /// <c>FontReferenceCollector</c> must do to a parsed tag list before applying it. Same ordering rule as
+    /// <see cref="ExpandStateTags"/>: call it after <c>BbCodeParser.RemoveTags</c>.
+    /// </summary>
+    public static List<FoundTag> ExpandTags(List<FoundTag> results, Func<string, StateSave?> findState) =>
+        ExpandDesignTokenTags(ExpandStateTags(results, findState));
+
+    /// <summary>
+    /// Resolves design token tag values through <c>DesignTokenFileSet.CustomGetCurrent</c>: a tag
+    /// whose whole value is one token (<c>[Color={Design:colors.level}]</c>) gets the token's value written the way
+    /// the tag expects it, and <c>[Typography={Design:typography.title}]</c> becomes Font, FontSize and IsBold tags
+    /// over the same range (letter spacing and line height apply to a whole Text, so a run ignores them). A token
+    /// that does not resolve (no token files, a missing token, a token of the wrong type) drops its tag, so the run
+    /// keeps the enclosing style the way an unparseable value does. Tags without a token come back unchanged.
+    /// </summary>
+    public static List<FoundTag> ExpandDesignTokenTags(List<FoundTag> results)
+    {
+        List<FoundTag>? expanded = null;
+#if !FRB
+        GumRuntime.DesignTokenFileSet? files = null;
+        bool readFiles = false;
+#endif
+
+        for (int i = 0; i < results.Count; i++)
+        {
+            FoundTag tag = results[i];
+            string name = CanonicalTagName(tag.Name);
+            bool isTypography = name == "Typography";
+            string? argument = tag.Open.Argument;
+            if (!isTypography && (!TokenValueTags.Contains(name) || argument == null || argument.IndexOf('{') < 0
+                || !GumRuntime.DesignTokenReferences.IsSingleToken(argument)))
+            {
+                expanded?.Add(tag);
+                continue;
+            }
+
+            if (expanded == null)
+            {
+                expanded = new List<FoundTag>(results.Count + 2);
+                for (int j = 0; j < i; j++)
+                {
+                    expanded.Add(results[j]);
+                }
+            }
+
+#if !FRB
+            if (!readFiles)
+            {
+                files = GumRuntime.DesignTokenFileSet.CustomGetCurrent?.Invoke();
+                readFiles = true;
+            }
+            if (files == null || !GumRuntime.DesignTokenReferences.IsSingleToken(argument))
+            {
+                continue;
+            }
+            string token = argument!.Trim();
+
+            if (isTypography)
+            {
+                if (files.TryGetTypography(token, out GumRuntime.DesignTokenTypography? typography, out _))
+                {
+                    expanded.Add(SyntheticTag(tag, "Font", typography!.FontFamily));
+                    expanded.Add(SyntheticTag(tag, "FontSize", typography.FontSize.ToString(CultureInfo.InvariantCulture)));
+                    expanded.Add(SyntheticTag(tag, "IsBold", typography.IsBold.ToString(CultureInfo.InvariantCulture)));
+                }
+                continue;
+            }
+
+            if (TryResolveTokenArgument(files, name, token, out string? value))
+            {
+                expanded.Add(SyntheticTag(tag, tag.Name, value!));
+            }
+#endif
+        }
+
+        return expanded ?? results;
+    }
+
+    // Tags whose value can be a token. [Link], [Custom] and [State] take their text as written.
+    private static readonly HashSet<string> TokenValueTags = new HashSet<string>
+    {
+        "Color", "Red", "Green", "Blue", "Alpha", "FontScale", "FontSize", "OutlineThickness", "Font",
+        "IsItalic", "IsBold", "UseFontSmoothing", "HasDropshadow",
+    };
+
+#if !FRB
+    // True with the tag's argument text when the token gives a value of the tag's type.
+    private static bool TryResolveTokenArgument(GumRuntime.DesignTokenFileSet files, string canonicalName, string token, out string? argument)
+    {
+        argument = null;
+        switch (canonicalName)
+        {
+            case "Color":
+                if (!files.TryGetColor(token, out System.Drawing.Color color, out _))
+                {
+                    return false;
+                }
+                argument = FormatStateVariableArgument(color);
+                return true;
+            case "Red":
+            case "Green":
+            case "Blue":
+            case "Alpha":
+            case "FontScale":
+            case "FontSize":
+            case "OutlineThickness":
+                if (!files.TryGetNumber(token, out float number, out _))
+                {
+                    return false;
+                }
+                argument = number.ToString(CultureInfo.InvariantCulture);
+                return true;
+            case "Font":
+                if (!files.TryGetString(token, out string text, out _))
+                {
+                    return false;
+                }
+                argument = text;
+                return true;
+            case "IsItalic":
+            case "IsBold":
+            case "UseFontSmoothing":
+            case "HasDropshadow":
+                if (!files.TryGetBool(token, out bool flag, out _))
+                {
+                    return false;
+                }
+                argument = flag.ToString(CultureInfo.InvariantCulture);
+                return true;
+            default:
+                return false;
+        }
+    }
+#endif
+
+    // A tag named name with argument, spanning source's open and close range.
+    private static FoundTag SyntheticTag(FoundTag source, string name, string argument) => new FoundTag
+    {
+        Name = name,
+        Open = new TagInfo
+        {
+            StartIndex = source.Open.StartIndex,
+            Count = source.Open.Count,
+            StartStrippedIndex = source.Open.StartStrippedIndex,
+            Argument = argument,
+            Name = name,
+        },
+        Close = new TagInfo
+        {
+            StartIndex = source.Close.StartIndex,
+            Count = source.Close.Count,
+            StartStrippedIndex = source.Close.StartStrippedIndex,
+            Name = name,
+        },
+    };
 
     // Returns whether the font can have changed; an unparseable opening tag re-pushes the enclosing value.
     private static bool PushOrPop<T>(Stack<T> stack, bool isOpening, bool parsed, T value)
