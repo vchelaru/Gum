@@ -104,6 +104,13 @@ public interface IWrappedText : IText
     bool HasSizeRun => false;
 
     /// <summary>
+    /// How far a line with no size run advances when drawn, in the units of <see cref="Height"/>: the line height
+    /// times the font scale times the line height multiplier. <see cref="TextOverflowVerticalMode.TruncateLine"/>
+    /// keeps the lines whose advances fit within Height (#8997). Default: <see cref="LineHeightInPixels"/>.
+    /// </summary>
+    float PlainLineAdvance => LineHeightInPixels;
+
+    /// <summary>
     /// How many base lines tall <paramref name="line"/> (starting at
     /// <paramref name="absoluteStartIndexInStrippedText"/> in the stripped text) is drawn: 1 for a line with no
     /// size run, more for a line a larger run makes taller. Default: 1.
@@ -249,7 +256,11 @@ public static class IWrappedTextExtensions
 
             // An infinite Height is no limit, as an infinite Width is no wrapping below. Cast as is, the result
             // depends on the platform (#6478).
-            float linesFromHeight = textInstance.Height / textInstance.LineHeightInPixels;
+            // Counted in plain line advances, so the font scale and line height multiplier are included (#8997),
+            // and GetDrawnLineHeightInBaseLines is relative to the same advance.
+            // A zero advance (FontScale 0) draws nothing, so it is no limit rather than a division by zero.
+            float plainLineAdvance = textInstance.PlainLineAdvance;
+            float linesFromHeight = plainLineAdvance > 0 ? textInstance.Height / plainLineAdvance : float.PositiveInfinity;
             if (textInstance.HasSizeRun && !float.IsPositiveInfinity(linesFromHeight))
             {
                 // A size run makes lines differ in height, and which lines it lands on is known only after
