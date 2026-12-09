@@ -33,7 +33,14 @@ public class TokensTabPlugin : PluginBase
     public override void StartUp()
     {
         _tab = _tabManager.AddControl(_viewModel, "Tokens", TabLocation.RightBottom);
-        _tab.TabShown += _viewModel.RefreshIfStale;
+        // Shown: recount Used by, which any element edit made while hidden can change.
+        _tab.TabShown += () =>
+        {
+            _viewModel.IsShown = true;
+            _viewModel.RefreshIfStale(recountUsages: true);
+        };
+        _tab.TabHidden += () => _viewModel.IsShown = false;
+        _viewModel.IsShown = _tab.IsSelected;
         _viewModel.ShowRequested += () =>
         {
             _tab.IsVisible = true;
@@ -43,9 +50,20 @@ public class TokensTabPlugin : PluginBase
         ProjectLoad += _ => _viewModel.ReactToProjectLoaded();
         // A token file edited outside Gum (the file watcher invalidates the token files first), Save as Token's write,
         // and their undo all change DesignTokenResolution.Generation; the check is a string compare when nothing did.
-        ReactToFileChanged += _ => _viewModel.RefreshIfStale();
-        VariableSet += (_, _, _, _, _) => _viewModel.RefreshIfStale();
-        AfterUndo += _viewModel.RefreshIfStale;
+        // Edits that can change a Used by count recount only while the tab is shown; a hidden tab recounts when shown.
+        ReactToFileChanged += _ => RefreshIfStale();
+        VariableSet += (_, _, _, _, _) => RefreshIfStale();
+        ElementAdd += _ => RefreshIfStale();
+        ElementDelete += _ => RefreshIfStale();
+        ElementReloaded += _ => RefreshIfStale();
+        InstanceDelete += (_, _) => RefreshIfStale();
+        InstancesDelete += (_, _) => RefreshIfStale();
+        // Element undo and redo recount through IUndoManager.UndosChanged in the view model.
+    }
+
+    private void RefreshIfStale()
+    {
+        _viewModel.RefreshIfStale(recountUsages: _viewModel.IsShown);
     }
 
     /// <inheritdoc/>

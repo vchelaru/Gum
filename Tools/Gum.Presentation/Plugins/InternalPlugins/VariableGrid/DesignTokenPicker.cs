@@ -501,8 +501,8 @@ public class DesignTokenPicker : IDesignTokenPicker
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
 
         // A token goes in its type's top-level group, so the prompt asks for the name inside it.
-        string group = TypeGroups[type] + ".";
-        string message = $"Name of the token in the {TypeGroups[type]} group of {Path.GetFileName(fullPath)}.";
+        string group = DesignTokenTypeGroups.GroupOf(type) + ".";
+        string message = $"Name of the token in the {DesignTokenTypeGroups.GroupOf(type)} group of {Path.GetFileName(fullPath)}.";
         string? name = _dialogService.GetUserString(message, "Save as Token",
             new GetUserStringOptions
             {
@@ -552,25 +552,6 @@ public class DesignTokenPicker : IDesignTokenPicker
 
     private static string Owner(DesignTokenRow row) => row.Instance == null ? string.Empty : row.Instance.Name + ".";
 
-    // The top-level group a saved token of each type goes in, created with that $type.
-    private static readonly Dictionary<string, string> TypeGroups = new Dictionary<string, string>
-    {
-        ["color"] = "colors",
-        ["number"] = "numbers",
-        ["string"] = "strings",
-        ["boolean"] = "booleans",
-        ["typography"] = "typography",
-    };
-
-    // Whether the group's $type is already this text: SetType on a copy changes no text then (AmberIndex counts only
-    // edits that change the text in Version).
-    private static bool HasType(TokenDocument document, string group, string type)
-    {
-        TokenDocument copy = TokenDocument.Load(document.ToUtf8Bytes());
-        int version = copy.Version;
-        return copy.SetType(group, type).Applied && copy.Version == version;
-    }
-
     // A token's $type, the $value AddToken writes, and the typed SetValue that replaces it with the row's value. AmberIndex
     // has no typed SetValue for string and boolean, so those go in AddToken's value, serialized by System.Text.Json.
     private sealed record TokenValue(string Type, string AddJson, Func<TokenDocument, string, TokenEditResult>? SetValue);
@@ -597,19 +578,7 @@ public class DesignTokenPicker : IDesignTokenPicker
     {
         after = null;
         TokenDocument document = before == null ? TokenDocument.Create() : TokenDocument.Load(before);
-        // A new type group carries the $type, so its tokens have none. An existing group keeps its own $type (other tokens
-        // may depend on it); when that is missing or another type, the token says its type itself.
-        string group = TypeGroups[value.Type];
-        string? tokenType = null;
-        if (document.AddGroup(group).Applied)
-        {
-            document.SetType(group, value.Type);
-        }
-        else if (!HasType(document, group, value.Type))
-        {
-            tokenType = value.Type;
-        }
-        TokenEditResult result = document.AddToken(path, tokenType, value.AddJson, null);
+        TokenEditResult result = DesignTokenTypeGroups.AddToken(document, value.Type, path, value.AddJson);
         if (result.Applied && value.SetValue != null)
         {
             result = value.SetValue(document, path);

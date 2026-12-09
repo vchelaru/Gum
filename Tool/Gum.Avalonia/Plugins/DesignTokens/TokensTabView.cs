@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -21,7 +22,7 @@ namespace Gum.Avalonia.Plugins.DesignTokens;
 /// </summary>
 public sealed class TokensTabView : Grid
 {
-    private const string Columns = "170,260,*";
+    private const string Columns = "150,250,70,*";
 
     /// <summary>Builds the view.</summary>
     public TokensTabView()
@@ -54,6 +55,24 @@ public sealed class TokensTabView : Grid
         DockPanel.SetDock(files, Dock.Left);
         toolbar.Children.Add(files);
 
+        // + Token: the type first, then the name, into the type's group (proposal-v3).
+        Button addToken = new Button { Content = "+ Token", Padding = new Thickness(8, 1), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        ContextMenu addMenu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            PlacementTarget = addToken,
+            ItemsSource = TokensTabViewModel.AddableTypes.Select(item =>
+            {
+                MenuItem menuItem = new MenuItem { Header = item.Header };
+                menuItem.Click += (_, _) => ViewModel?.AddToken(item.Type);
+                return menuItem;
+            }).ToList(),
+        };
+        addToken.ContextMenu = addMenu;
+        addToken.Click += (_, _) => addMenu.Open(addToken);
+        DockPanel.SetDock(addToken, Dock.Left);
+        toolbar.Children.Add(addToken);
+
         Button openInEditor = new Button { Content = "Open in Editor", Padding = new Thickness(8, 1), VerticalAlignment = VerticalAlignment.Center };
         openInEditor.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.OpenInEditorCommand)));
         DockPanel.SetDock(openInEditor, Dock.Right);
@@ -71,7 +90,8 @@ public sealed class TokensTabView : Grid
         Grid header = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(4, 2, 4, 2) };
         header.Children.Add(HeaderCell("Name", 0));
         header.Children.Add(HeaderCell("Value", 1));
-        header.Children.Add(HeaderCell("Description", 2));
+        header.Children.Add(HeaderCell("Used by", 2));
+        header.Children.Add(HeaderCell("Description", 3));
         DockPanel.SetDock(header, Dock.Top);
         table.Children.Add(header);
 
@@ -118,7 +138,8 @@ public sealed class TokensTabView : Grid
             return group;
         }
 
-        Grid cells = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns) };
+        // Transparent, so a right-click anywhere on the row opens its menu.
+        Grid cells = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Background = Brushes.Transparent };
         cells.Children.Add(new TextBlock { Text = row.Name, Margin = new Thickness(16, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
 
         DockPanel value = new DockPanel { Margin = new Thickness(4, 0) };
@@ -133,11 +154,16 @@ public sealed class TokensTabView : Grid
         Grid.SetColumn(value, 1);
         cells.Children.Add(value);
 
+        TextBlock usedBy = new TextBlock { Name = "UsedBy", Text = row.UsedBy.ToString(), Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = row.UsedBy == 0 ? 0.5 : 1 };
+        Grid.SetColumn(usedBy, 2);
+        cells.Children.Add(usedBy);
+        cells.ContextMenu = CreateRowMenu(row);
+
         TextBox description = CreateTextEditor(row.Description ?? string.Empty, text => ViewModel?.TrySetDescription(row, text));
         description.PlaceholderText = "Add a description";
         description.Opacity = 0.85;
         description.Margin = new Thickness(4, 0);
-        Grid.SetColumn(description, 2);
+        Grid.SetColumn(description, 3);
         cells.Children.Add(description);
 
         if (row.HasError)
@@ -147,10 +173,17 @@ public sealed class TokensTabView : Grid
                 .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Error");
             Grid.SetRow(error, 1);
             Grid.SetColumn(error, 1);
-            Grid.SetColumnSpan(error, 2);
+            Grid.SetColumnSpan(error, 3);
             cells.Children.Add(error);
         }
         return cells;
+    }
+
+    private ContextMenu CreateRowMenu(DesignTokenTableRow row)
+    {
+        MenuItem delete = new MenuItem { Header = "Delete" };
+        delete.Click += (_, _) => ViewModel?.DeleteToken(row);
+        return new ContextMenu { ItemsSource = new[] { delete } };
     }
 
     // The color row's swatch opens the Variables tab's compact picker. Dragging only previews on the swatch; the pick is

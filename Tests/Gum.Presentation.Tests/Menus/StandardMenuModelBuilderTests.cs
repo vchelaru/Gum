@@ -36,13 +36,39 @@ public class StandardMenuModelBuilderTests
             Mock.Of<IFileSystemRevealService>(),
             Mock.Of<IDispatcher>(),
             hotkeyManager.Object,
-            Mock.Of<IUiSettingsService>());
+            Mock.Of<IUiSettingsService>(),
+            Mock.Of<IUndoContext>());
 
         MenuModel model = builder.Build();
 
         MenuItemModel edit = model.GetItem("Edit").ShouldNotBeNull();
         edit.Items.Single(i => i.Header == "Undo").Gesture.ShouldBeSameAs(undo);
         edit.Items.Single(i => i.Header == "Redo").Gesture.ShouldBeSameAs(redo);
+    }
+
+    [Fact]
+    public void Build_UndoAndRedo_StepTheActiveViewHistory_AndFollowItsEnabledState()
+    {
+        AutoMocker mocker = new AutoMocker();
+        mocker.GetMock<IDispatcher>().Setup(d => d.Post(It.IsAny<Action>())).Callback<Action>(action => action());
+        UndoContext context = new UndoContext(mocker.GetMock<IUndoManager>().Object);
+        mocker.Use<IUndoContext>(context);
+        Mock<IUndoTarget> target = new Mock<IUndoTarget>();
+        target.Setup(t => t.CanUndo).Returns(true);
+        StandardMenuModelBuilder builder = mocker.CreateInstance<StandardMenuModelBuilder>();
+        MenuItemModel edit = builder.Build().GetItem("Edit")!;
+        MenuItemModel undo = edit.Items.Single(i => i.Header == "Undo");
+        MenuItemModel redo = edit.Items.Single(i => i.Header == "Redo");
+
+        context.ActiveTarget = target.Object;
+        undo.Invoke();
+        redo.Invoke();
+
+        undo.IsEnabled.ShouldBeTrue();
+        redo.IsEnabled.ShouldBeFalse();
+        target.Verify(t => t.PerformUndo(), Times.Once);
+        target.Verify(t => t.PerformRedo(), Times.Once);
+        mocker.GetMock<IUndoManager>().Verify(u => u.PerformUndo(), Times.Never);
     }
 
     [Fact]

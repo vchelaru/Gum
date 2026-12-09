@@ -14,6 +14,7 @@ using Gum.Mvvm;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
 using Gum.Services;
+using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Gum.Undo;
 
@@ -46,8 +47,9 @@ public record DesignTokenFileItem(string Alias, string Path, string FullPath)
 /// <param name="Description">The token's <c>$description</c>.</param>
 /// <param name="IsEditable">Whether the value is edited in place: a color, number, string or boolean that is not an alias.</param>
 /// <param name="Error">Why the last edit of this row was refused; null when none.</param>
+/// <param name="UsedBy">How many rows in the project read the token.</param>
 public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string? Type, string? Value = null,
-    string? SwatchColor = null, string? Description = null, bool IsEditable = false, string? Error = null)
+    string? SwatchColor = null, string? Description = null, bool IsEditable = false, string? Error = null, int UsedBy = 0)
 {
     /// <summary>Whether this is a token row, not a heading.</summary>
     public bool IsToken => !IsGroup;
@@ -67,7 +69,8 @@ public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string
 
 /// <summary>
 /// The Tokens tab (#9018): the project's token files, one at a time, as a table grouped by top-level group, and the empty
-/// state that creates <c>Design.tokens.json</c>. Color, number, string and boolean values and every description are edited in
+/// state that creates <c>Design.tokens.json</c>. + Token adds a token, Delete removes one after naming the rows that use it,
+/// and color, number, string and boolean values and every description are edited in
 /// place, with one undo history per file. Rows are keyed by alias and path, so a later override
 /// layer per alias (a mode) changes the values shown, not the shape.
 /// </summary>
@@ -78,22 +81,36 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private readonly IDesignTokenWriter _writer;
     private readonly IFileSystemRevealService _revealService;
     private readonly IUndoManager _undoManager;
+    private readonly IDialogService _dialogService;
     private string? _shownKey;
     private bool _isRefreshing;
     private (string Path, string Message)? _refusal;
 
     /// <summary>Creates the view model.</summary>
     public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IDesignTokenWriter writer,
-        IFileSystemRevealService revealService, IUndoManager undoManager)
+        IFileSystemRevealService revealService, IUndoManager undoManager, IDialogService dialogService)
     {
         _projectState = projectState;
         _fileCommands = fileCommands;
         _writer = writer;
         _revealService = revealService;
         _undoManager = undoManager;
+        _dialogService = dialogService;
+        _writer.HistoryChanged += _ => HistoryChanged?.Invoke();
+        // An element undo or redo can add or drop a token usage; recount while the tab is shown.
+        _undoManager.UndosChanged += (_, e) =>
+        {
+            if (e.Operation is UndoOperation.Undo or UndoOperation.Redo)
+            {
+                RefreshIfStale(recountUsages: IsShown);
+            }
+        };
         Files = new ObservableCollection<DesignTokenFileItem>();
         Rows = new ObservableCollection<DesignTokenTableRow>();
     }
+
+    /// <summary>Whether the tab is on screen; the plugin keeps it current. Used by is recounted only while it is.</summary>
+    public bool IsShown { get; set; }
 
     /// <summary>Raised by <see cref="ShowToken"/>; the plugin selects the tab.</summary>
     public event Action? ShowRequested;
@@ -222,14 +239,28 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     /// <summary>
     /// <see cref="Refresh"/> when the project, its token file list, or a token file (<see cref="DesignTokenResolution.Generation"/>)
-    /// changed since the table was filled.
+    /// changed since the table was filled; with <paramref name="recountUsages"/>, also when a Used by count did. Any element
+    /// edit can change a count, so the tab recounts when it is shown and after edits while it is shown, never while hidden.
     /// </summary>
-    public void RefreshIfStale()
+    public void RefreshIfStale(bool recountUsages = false)
     {
-        if (KeyOf(_projectState.GumProjectSave) != _shownKey)
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (KeyOf(project) != _shownKey)
         {
             Refresh();
         }
+        else if (recountUsages && project != null && IsTableVisible && UsagesChanged(project))
+        {
+            RefreshKeepingRow(SelectedRow?.Path);
+        }
+    }
+
+    private bool UsagesChanged(GumProjectSave project)
+    {
+        IReadOnlyDictionary<string, int> counts = DesignTokenUsages.CountByReference(project);
+        string prefix = "{" + SelectedFile?.Alias + ":";
+        return Rows.Where(row => row.IsToken)
+            .Any(row => (counts.TryGetValue(prefix + row.Path + "}", out int count) ? count : 0) != row.UsedBy);
     }
 
     /// <inheritdoc/>
@@ -286,7 +317,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             return false;
         }
         string? error = TryParseValue(row.Path, row.Type, text, out Func<TokenDocument, TokenEditResult>? edit);
-        return error == null ? TryEdit(row, edit!) : Refuse(row, error);
+        return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!) : Refuse(row.Path, error);
     }
 
     /// <summary>Sets <paramref name="row"/>'s description; an empty one removes it.</summary>
@@ -297,7 +328,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return !row.IsGroup;
         }
-        return TryEdit(row, document => document.SetDescription(row.Path, description));
+        return TryEdit(row.Path, $"Set description of {row.Path}", document => document.SetDescription(row.Path, description));
     }
 
     /// <summary>Undoes the selected file's last edit.</summary>
@@ -305,6 +336,96 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     /// <summary>Redoes the selected file's last undone edit.</summary>
     public void PerformRedo() => StepHistory(_writer.Redo);
+
+    /// <summary>The shown file, as the History tab names it above the steps.</summary>
+    public string? HistoryName => SelectedFile?.DisplayName;
+
+    /// <summary>The selected file's steps, oldest first, as the History tab lists them while the tab has focus.</summary>
+    public IReadOnlyList<string> HistoryItems => SelectedFile == null ? Array.Empty<string>() : _writer.GetHistory(SelectedFile.FullPath, out _);
+
+    /// <summary>The index in <see cref="HistoryItems"/> of the last applied step; -1 when none is.</summary>
+    public int UndoIndex
+    {
+        get
+        {
+            if (SelectedFile == null)
+            {
+                return -1;
+            }
+            _writer.GetHistory(SelectedFile.FullPath, out int undoIndex);
+            return undoIndex;
+        }
+    }
+
+    /// <summary>Raised when a token file's history changes.</summary>
+    public event Action? HistoryChanged;
+
+    /// <summary>The types + Token offers, in menu order, with their menu text.</summary>
+    public static IReadOnlyList<(string Type, string Header)> AddableTypes { get; } = new[]
+    {
+        ("color", "Color"), ("number", "Number"), ("string", "String"), ("boolean", "Boolean"),
+    };
+
+    /// <summary>
+    /// + Token: asks for a name and adds a token of <paramref name="type"/> to its group (<c>colors</c>, <c>numbers</c>...)
+    /// of the shown file, with a starting value (white, 0, empty, false), as one step. The prompt refuses a name the file
+    /// would refuse, with AmberIndex's reason.
+    /// </summary>
+    public void AddToken(string type)
+    {
+        if (SelectedFile == null)
+        {
+            return;
+        }
+        string group = DesignTokenTypeGroups.GroupOf(type);
+        string header = AddableTypes.First(item => item.Type == type).Header;
+        string valueJson = type switch
+        {
+            "color" => "\"#ffffff\"",
+            "number" => "0",
+            "string" => "\"\"",
+            _ => "false",
+        };
+        Func<TokenDocument, TokenEditResult> Add(string name) => document => DesignTokenTypeGroups.AddToken(document, type, group + "." + name, valueJson);
+        string fullPath = SelectedFile.FullPath;
+        string? name = _dialogService.GetUserString($"Name of the token in the {group} group of {Path.GetFileName(SelectedFile.Path)}.",
+            $"New {header} Token", new GetUserStringOptions
+            {
+                InitialValue = string.Empty,
+                Validator = candidate => File.Exists(fullPath)
+                    ? Add(candidate ?? string.Empty)(TokenDocument.LoadFile(fullPath)).Error?.Message
+                    : Path.GetFileName(fullPath) + " was not found.",
+            });
+        if (name != null)
+        {
+            TryEdit(group + "." + name, $"Add {group}.{name}", Add(name));
+        }
+    }
+
+    /// <summary>
+    /// Deletes <paramref name="row"/>'s token as one step. When rows of the project read it, asks first, naming them; a
+    /// token another token aliases is refused by AmberIndex and the row shows why.
+    /// </summary>
+    public void DeleteToken(DesignTokenTableRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (row.IsGroup || SelectedFile == null || project == null)
+        {
+            return;
+        }
+        IReadOnlyList<DesignTokenUsage> usages = DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+        if (usages.Count > 0)
+        {
+            string message = $"Delete {row.Path}? These rows will lose their value and show GUM0051:\n" +
+                string.Join("\n", usages.Select(usage => "• " + usage.Describe()));
+            MessageDialogStyle style = new MessageDialogStyle { AffirmativeText = "Delete", NegativeText = "Cancel" };
+            if (_dialogService.ShowMessage(message, "Delete Token", style) != MessageDialogResult.Affirmative)
+            {
+                return;
+            }
+        }
+        TryEdit(row.Path, $"Delete {row.Path}", document => document.Delete(row.Path));
+    }
 
     /// <summary>Opens the selected file in the OS's default app for it.</summary>
     [RelayCommand]
@@ -316,25 +437,25 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
     }
 
-    private bool TryEdit(DesignTokenTableRow row, Func<TokenDocument, TokenEditResult> edit)
+    private bool TryEdit(string path, string description, Func<TokenDocument, TokenEditResult> edit)
     {
         if (SelectedFile == null)
         {
             return false;
         }
-        if (!_writer.TryEdit(SelectedFile.FullPath, edit, out string? refusal))
+        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal))
         {
-            return Refuse(row, refusal ?? "The token file refused the change.");
+            return Refuse(path, refusal ?? "The token file refused the change.");
         }
         _refusal = null;
-        RefreshKeepingRow(row.Path);
+        RefreshKeepingRow(path);
         return true;
     }
 
-    private bool Refuse(DesignTokenTableRow row, string message)
+    private bool Refuse(string path, string message)
     {
-        _refusal = (row.Path, message);
-        RefreshKeepingRow(row.Path);
+        _refusal = (path, message);
+        RefreshKeepingRow(path);
         return false;
     }
 
@@ -413,6 +534,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         FileError = ReadFileError(file);
         DesignTokenFileReference reference = new DesignTokenFileReference { Alias = file.Alias, Path = file.Path };
         IReadOnlyList<DesignTokenInfo> tokens = DesignTokenResolution.GetTokenTable(project, new[] { reference });
+        IReadOnlyDictionary<string, int> usedBy = DesignTokenUsages.CountByReference(project);
 
         // Top-level tokens come first, with no heading, so none reads as part of the group above it; the groups follow
         // in file order.
@@ -429,7 +551,8 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                 bool isEditable = !token.IsAlias && token.Type is "color" or "number" or "string" or "boolean";
                 string? error = _refusal is { } refusal && refusal.Path == token.Path ? refusal.Message : null;
                 Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
-                    token.Type == "color" ? token.Value : null, token.Description, isEditable, error));
+                    token.Type == "color" ? token.Value : null, token.Description, isEditable, error,
+                    usedBy.TryGetValue(token.Reference, out int count) ? count : 0));
             }
         }
     }

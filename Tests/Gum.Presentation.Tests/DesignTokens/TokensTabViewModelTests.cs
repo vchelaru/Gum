@@ -29,7 +29,7 @@ public class TokensTabViewModelTests : BaseTestClass
         _projectState.Setup(state => state.GumProjectSave).Returns(_project);
         DesignTokenWriter writer = new DesignTokenWriter(_projectState.Object, _fileCommands.Object, Mock.Of<IGuiCommands>(),
             Mock.Of<Gum.Wireframe.IWireframeObjectManager>(), Mock.Of<IUndoManager>(), Mock.Of<IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>());
-        _sut = new TokensTabViewModel(_projectState.Object, _fileCommands.Object, writer, _revealService.Object, Mock.Of<IUndoManager>());
+        _sut = new TokensTabViewModel(_projectState.Object, _fileCommands.Object, writer, _revealService.Object, Mock.Of<IUndoManager>(), Mock.Of<Gum.Services.Dialogs.IDialogService>());
     }
 
     public override void Dispose()

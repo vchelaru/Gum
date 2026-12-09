@@ -8,6 +8,7 @@ using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Plugins.InternalPlugins.DesignTokens;
 using Microsoft.Extensions.DependencyInjection;
+using Gum.Services.Dialogs;
 
 namespace Gum.Avalonia.Tests.Screenshots;
 
@@ -59,6 +60,57 @@ public class TokensTabScreenshotTests
         viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32");
         Dispatcher.UIThread.RunJobs();
         Save(window, "9018-pr2-number-applied");
+
+        // #9018 PR3: + Token's type menu, its name prompt, the added row; the delete warning naming the rows that use a
+        // token; and the History tab listing the file's steps while the Tokens tab is the view in use.
+        Gum.Avalonia.Plugins.DesignTokens.TokensTabView view = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single();
+        ComponentSave card = new ComponentSave { Name = "Card", BaseType = "Container" };
+        card.States.Add(new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = card });
+        tree.Project.Project.Components.Add(card);
+        card.DefaultState!.VariableLists.Add(new Gum.DataTypes.Variables.VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Design:numbers.padding}", "Height = {Design:numbers.padding}" },
+        });
+        viewModel.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr3-used-by");
+
+        global::Avalonia.Controls.Button addToken = view.GetVisualDescendants().OfType<global::Avalonia.Controls.Button>().Single(button => button.Content as string == "+ Token");
+        addToken.ContextMenu!.Open(addToken);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr3-add-token-menu");
+        addToken.ContextMenu.Close();
+
+        tree.Dialogs.AnswerNextUserString("accent");
+        viewModel.AddToken("color");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr3-add-token-added");
+        (string message, string? title, GetUserStringOptions? options) = tree.Dialogs.LastUserStringPrompt!.Value;
+        GetUserStringDialogViewModel prompt = new GetUserStringDialogViewModel(options) { Title = title, Message = message, Value = "primary" };
+        prompt.Validate();
+        SaveDialog(prompt, "9018-pr3-add-token-name-taken");
+        prompt.Value = "accent";
+        prompt.Validate();
+        SaveDialog(prompt, "9018-pr3-add-token-name");
+
+        tree.Dialogs.AnswerNextMessageInWindow(dialog =>
+        {
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                dialog.Window.RequestedThemeVariant = theme;
+                ScreenshotWindow.Pump(dialog.Window);
+                PrScreenshot.SaveWindow(dialog.Window, $"9018-pr3-delete-warning-{theme.Key.ToString()!.ToLowerInvariant()}");
+            }
+            dialog.ClickButton("Delete");
+        });
+        viewModel.DeleteToken(viewModel.Rows.Single(row => row.Path == "numbers.padding"));
+        Dispatcher.UIThread.RunJobs();
+
+        ValueBox(window, "#FFFFFF").Focus();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        tabs.Select(tabs.RightBottom.Single(tab => tab.Title == "History"));
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr3-history-tab");
     });
 
     private static global::Avalonia.Controls.TextBox ValueBox(MainWindow window, string text) =>
@@ -93,6 +145,15 @@ public class TokensTabScreenshotTests
             window.RequestedThemeVariant = theme;
             ScreenshotWindow.Pump(window);
             PrScreenshot.SaveWindow(window, $"{name}-{theme.Key.ToString()!.ToLowerInvariant()}");
+        }
+    }
+
+    private static void SaveDialog(Gum.Services.Dialogs.DialogViewModel viewModel, string name)
+    {
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            using ScreenshotWindow dialog = PrScreenshot.ShowDialog(viewModel, theme);
+            dialog.Save($"{name}-{theme.Key.ToString()!.ToLowerInvariant()}");
         }
     }
 }

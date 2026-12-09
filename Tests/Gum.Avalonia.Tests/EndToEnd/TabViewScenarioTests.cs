@@ -117,7 +117,7 @@ public class TabViewScenarioTests
         // does not move the undo position.
         using (HeadlessWindowDriver historyWindow = HostTab("History"))
         {
-            UndosView history = (UndosView)Tab("History").Content;
+            UndosView history = ((HistoryTabView)Tab("History").Content).History;
             UndosViewModel historyViewModel = (UndosViewModel)history.DataContext!;
             historyViewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[]
             {

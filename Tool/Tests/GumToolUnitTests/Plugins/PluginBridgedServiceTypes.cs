@@ -51,6 +51,7 @@ internal static class PluginBridgedServiceTypes
         typeof(ISelectedState),
         typeof(IElementCommands),
         typeof(IUndoManager),
+        typeof(IUndoContext),
         typeof(ISelectionHistory),
         typeof(IProjectManager),
 
