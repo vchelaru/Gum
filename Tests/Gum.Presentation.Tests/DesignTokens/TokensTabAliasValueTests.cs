@@ -93,6 +93,6 @@ public class TokensTabAliasValueTests : BaseTestClass
         _sut.ClearAlias(Row("sizes.gap")).ShouldBeTrue();
 
         string text = File.ReadAllText(_tokenPath);
-        text.Substring(text.IndexOf("\"gap\"")).Split('\n')[0].ShouldBe("\"gap\": { \"$value\": { \"value\": 16, \"unit\": \"px\" } } },");
+        text.Substring(text.IndexOf("\"gap\"")).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None)[0].ShouldBe("\"gap\": { \"$value\": { \"value\": 16, \"unit\": \"px\" } } },");
     }
 }
