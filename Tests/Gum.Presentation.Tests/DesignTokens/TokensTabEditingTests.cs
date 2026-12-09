@@ -111,15 +111,16 @@ public class TokensTabEditingTests : BaseTestClass
     }
 
     [Fact]
-    public void Rows_ShouldBeEditable_OnlyForColorNumberStringAndBooleanValues_NotAliases()
+    public void Rows_ShouldBeEditable_ForColorNumberStringBooleanAndTypographyValues_NotAliases()
     {
         Row("colors.primary").IsEditable.ShouldBeTrue();
         Row("numbers.padding").IsEditable.ShouldBeTrue();
         Row("strings.title").IsEditable.ShouldBeTrue();
         Row("booleans.shadow").IsEditable.ShouldBeTrue();
         Row("booleans.shadow").IsBooleanEditor.ShouldBeTrue();
-        Row("colors.link").IsEditable.ShouldBeFalse("aliases are set in a later phase");
-        Row("typography.body").IsEditable.ShouldBeFalse("typography is edited in a later phase");
+        Row("colors.link").IsEditable.ShouldBeFalse("an alias is changed through Set alias, not typed");
+        Row("typography.body").IsTypographyEditor.ShouldBeTrue();
+        Row("typography.body").IsTextEditor.ShouldBeFalse();
         _sut.TrySetValue(Row("colors.link"), "#000000").ShouldBeFalse();
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
     }

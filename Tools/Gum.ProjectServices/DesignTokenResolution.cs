@@ -74,6 +74,18 @@ public static class DesignTokenResolution
     public static IReadOnlyList<DesignTokenInfo> GetTokenTable(GumProjectSave project, IEnumerable<DesignTokenFileReference> files) =>
         GetTokens(Create(project, files, string.Empty), forTokensTab: true);
 
+    /// <summary>
+    /// The typography value of <paramref name="path"/> in <paramref name="file"/> as written (units, every font name), read
+    /// fresh, for the Tokens tab's typography editor. False when the token gives no typography value.
+    /// </summary>
+    public static bool TryGetTypographyValue(GumProjectSave project, DesignTokenFileReference file, string path, out TokenTypography value)
+    {
+        value = default;
+        DesignTokenFileSet files = Create(project, new[] { file }, string.Empty);
+        return TokenReference.TryParse("{" + file.Alias + ":" + path + "}", out TokenReference? reference) && reference != null
+            && files.Context.TryResolveTypography(reference, out value, out _);
+    }
+
     private static bool Resolve(string rightSide, out string resolved, out DesignTokenFailure? failure)
     {
         GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
@@ -136,7 +148,7 @@ public static class DesignTokenResolution
                 if (!info.IsGroup)
                 {
                     tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(files, alias, info, forTokensTab), info.Description,
-                        info.ReferencedPath != null));
+                        info.ReferencedPath != null, info.ReferencedPath));
                 }
             }
         }
@@ -192,8 +204,9 @@ public static class DesignTokenResolution
 /// typography or a token that gives no value.</param>
 /// <param name="Description">The token's <c>$description</c>, or null.</param>
 /// <param name="IsAlias">Whether the value is a reference to another token, such as <c>{color.primary}</c>.</param>
+/// <param name="AliasTarget">The path of the token an alias names (<c>color.primary</c>); null when the value is not an alias.</param>
 public record DesignTokenInfo(string Alias, string Path, string? Type, string? Value = null, string? Description = null,
-    bool IsAlias = false)
+    bool IsAlias = false, string? AliasTarget = null)
 {
     /// <summary>The token as a row writes it, such as <c>{Brand:color.primary}</c>.</summary>
     public string Reference => "{" + Alias + ":" + Path + "}";

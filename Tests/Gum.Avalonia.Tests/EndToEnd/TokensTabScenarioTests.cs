@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -298,6 +299,81 @@ public class TokensTabScenarioTests
     private sealed class ReleaseChildren(Panel panel) : IDisposable
     {
         public void Dispose() => panel.Children.Clear();
+    }
+
+    [AvaloniaFact]
+    public void SetAliasMenu_ListsSameTypeTokens_WritesTheAlias_AndALoopIsShownOnTheRow()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabAlias9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "colors": { "$type": "color", "primary": { "$value": "#2255ff" }, "accent": { "$value": "{colors.primary}" },
+                "danger": { "$value": "#e03030" } },
+              "numbers": { "$type": "number", "gap": { "$value": 8 } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 760, height: 420, framesFolderName: "GumTokensTabAlias9018");
+
+        view.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ShouldContain("→ colors.primary");
+
+        input.RightClick(view.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "danger"));
+        PickAlias(input, "colors.primary");
+        File.ReadAllText(tokenPath).ShouldContain("\"danger\": { \"$value\": \"{colors.primary}\" }");
+
+        input.Layout();
+        input.RightClick(view.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "primary"));
+        PickAlias(input, "colors.accent");
+        input.Layout();
+        view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "RowError").ShouldBeTrue();
+
+        input.RightClick(view.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "accent"));
+        input.ContextMenuHeaders().ShouldContain("Use a value instead");
+        input.PickContextMenuItem("Use a value instead");
+        File.ReadAllText(tokenPath).ShouldContain("\"accent\": { \"$value\": \"#2255ff\" }");
+    }
+
+    [AvaloniaFact]
+    public void TypographyRow_ExpandsIntoItsValues_AndARefusedValueStaysInItsBox()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabTypography9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "typography": { "$type": "typography", "body": { "$value": {
+                "fontFamily": "Arial", "fontSize": { "value": 18, "unit": "px" }, "fontWeight": 400,
+                "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.2 } } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 760, height: 420, framesFolderName: "GumTokensTabTypography9018");
+
+        input.Click(view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TypographyExpander"));
+        input.Layout();
+        input.TypeAndEnter(ValueBox(view, "18"), "20");
+        File.ReadAllText(tokenPath).ShouldContain("\"fontSize\": { \"value\": 20, \"unit\": \"px\" }");
+
+        input.Layout();
+        input.TypeAndEnter(ValueBox(view, "1.2"), "tall");
+        input.Layout();
+        ValueBox(view, "tall").ShouldNotBeNull();
+        view.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RowError").Text.ShouldBe("Enter a number.");
+    }
+
+    private static void PickAlias(HeadlessWindowDriver input, string path)
+    {
+        MenuItem setAlias = input.OpenContextMenu!.Items.OfType<MenuItem>().Single(item => item.Header as string == "Set alias");
+        MenuItem target = setAlias.Items.OfType<MenuItem>().Single(item => item.Header as string == path);
+        target.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        input.OpenContextMenu?.Close();
+        input.Layout();
     }
 
     private static TextBox ValueBox(TokensTabView view, string text) =>

@@ -39,6 +39,27 @@ public sealed class TokensTabView : Grid
         base.OnDataContextChanged(e);
         // Ctrl+Z and Ctrl+Y step the shown file's history while focus is in the tab (#9018).
         UndoScope.SetTarget(this, ViewModel);
+        if (_subscribed != null)
+        {
+            _subscribed.PropertyChanged -= HandleViewModelPropertyChanged;
+        }
+        _subscribed = ViewModel;
+        if (_subscribed != null)
+        {
+            _subscribed.PropertyChanged += HandleViewModelPropertyChanged;
+        }
+    }
+
+    private TokensTabViewModel? _subscribed;
+
+    // Open typography values belong to the file shown; another file (or project) starts with them closed.
+    private void HandleViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(TokensTabViewModel.SelectedFile) && _subscribed?.SelectedFile is { } file && file.FullPath != _expandedFile)
+        {
+            _expandedTypography.Clear();
+            _expandedFile = file.FullPath;
+        }
     }
 
     private Control CreateTable()
@@ -166,12 +187,20 @@ public sealed class TokensTabView : Grid
         Grid.SetColumn(description, 3);
         cells.Children.Add(description);
 
-        if (row.HasError)
+        cells.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+        // A refused typography value opens the editor, so the kept text shows beside its reason.
+        if (row.IsTypographyEditor && (_expandedTypography.Contains(row.Path) || row.RefusedField != null))
         {
-            cells.RowDefinitions = new RowDefinitions("Auto,Auto");
-            TextBlock error = new TextBlock { Text = row.Error, Margin = new Thickness(4, 2, 4, 0), FontSize = 11, TextWrapping = TextWrapping.Wrap }
-                .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Error");
-            Grid.SetRow(error, 1);
+            Control fields = CreateTypographyFields(row);
+            Grid.SetRow(fields, 1);
+            Grid.SetColumn(fields, 1);
+            Grid.SetColumnSpan(fields, 3);
+            cells.Children.Add(fields);
+        }
+        if (row.HasError && !(row.IsTypographyEditor && row.RefusedField != null))
+        {
+            TextBlock error = CreateRowError(row.Error!);
+            Grid.SetRow(error, 2);
             Grid.SetColumn(error, 1);
             Grid.SetColumnSpan(error, 3);
             cells.Children.Add(error);
@@ -179,11 +208,92 @@ public sealed class TokensTabView : Grid
         return cells;
     }
 
+    private static TextBlock CreateRowError(string message) =>
+        new TextBlock { Name = "RowError", Text = message, Margin = new Thickness(4, 2, 4, 0), FontSize = 11, TextWrapping = TextWrapping.Wrap }
+            .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Error");
+
+    // The typography tokens whose values are open. Rows are rebuilt on every refresh, so the view keeps this, not the row.
+    private readonly System.Collections.Generic.HashSet<string> _expandedTypography = new();
+    private string? _expandedFile;
+
+    // The values Gum applies to a Text, one labeled box each; Bold is a check box. Each commit writes only its value.
+    private Control CreateTypographyFields(DesignTokenTableRow row)
+    {
+        DesignTokenTypographyFields values = row.Typography!;
+        Grid fields = new Grid { ColumnDefinitions = new ColumnDefinitions("120,220"), Margin = new Thickness(18, 2, 4, 2), HorizontalAlignment = HorizontalAlignment.Left };
+        (DesignTokenTypographyField Field, string? Text)[] items =
+        {
+            (DesignTokenTypographyField.Font, values.Font),
+            (DesignTokenTypographyField.Size, values.Size),
+            (DesignTokenTypographyField.Bold, null),
+            (DesignTokenTypographyField.LetterSpacing, values.LetterSpacing),
+            (DesignTokenTypographyField.LineHeight, values.LineHeight),
+        };
+        int gridRow = 0;
+        for (int i = 0; i < items.Length; i++)
+        {
+            (DesignTokenTypographyField field, string? text) = items[i];
+            fields.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            string unit = field is DesignTokenTypographyField.Size or DesignTokenTypographyField.LetterSpacing ? " (px)" : string.Empty;
+            TextBlock label = new TextBlock { Text = TokensTabViewModel.FieldLabel(field) + unit, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(label, gridRow);
+            fields.Children.Add(label);
+            Control editor;
+            if (field == DesignTokenTypographyField.Bold)
+            {
+                CheckBox check = new CheckBox { IsChecked = values.IsBold, MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+                check.IsCheckedChanged += (_, _) => ViewModel?.TrySetTypography(row, field, check.IsChecked == true ? "true" : "false");
+                editor = check;
+            }
+            else
+            {
+                string? refused = row.RefusedField == field ? row.RefusedText : null;
+                editor = CreateTextEditor(text ?? string.Empty, typed => ViewModel?.TrySetTypography(row, field, typed), refused);
+            }
+            editor.Margin = new Thickness(0, 1);
+            Grid.SetRow(editor, gridRow);
+            Grid.SetColumn(editor, 1);
+            fields.Children.Add(editor);
+            gridRow++;
+            // A refused value's reason sits under its own box.
+            if (row.HasError && row.RefusedField == field)
+            {
+                fields.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                TextBlock error = CreateRowError(row.Error!);
+                Grid.SetRow(error, gridRow);
+                Grid.SetColumn(error, 1);
+                fields.Children.Add(error);
+                gridRow++;
+            }
+        }
+        return fields;
+    }
+
+    // Set alias lists the file's other tokens of the row's type, read when the menu opens; an alias row adds Use a value
+    // instead, which writes the value the alias gives now.
     private ContextMenu CreateRowMenu(DesignTokenTableRow row)
     {
+        MenuItem setAlias = new MenuItem { Header = "Set alias" };
+        MenuItem useValue = new MenuItem { Header = "Use a value instead", IsVisible = row.IsAlias };
+        useValue.Click += (_, _) => ViewModel?.ClearAlias(row);
         MenuItem delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => ViewModel?.DeleteToken(row);
-        return new ContextMenu { ItemsSource = new[] { delete } };
+        ContextMenu menu = new ContextMenu { ItemsSource = row.IsAlias ? new[] { setAlias, useValue, delete } : new[] { setAlias, delete } };
+        // Opened, not Opening: a menu opened from code raises no Opening.
+        menu.Opened += (_, _) =>
+        {
+            System.Collections.Generic.List<MenuItem> targets = (ViewModel?.AliasCandidates(row) ?? Array.Empty<string>())
+                .Select(path =>
+                {
+                    MenuItem target = new MenuItem { Header = path, Icon = DesignTokenChip.CreateSwatch(ViewModel!.Rows.First(item => item.Path == path).SwatchColor) };
+                    target.Click += (_, _) => ViewModel?.SetAlias(row, path);
+                    return target;
+                })
+                .ToList();
+            setAlias.ItemsSource = targets;
+            setAlias.IsEnabled = targets.Count > 0;
+        };
+        return menu;
     }
 
     // The color row's swatch opens the Variables tab's compact picker. Dragging only previews on the swatch; the pick is
@@ -241,27 +351,61 @@ public sealed class TokensTabView : Grid
         }
         if (row.IsTextEditor)
         {
-            return CreateTextEditor(row.Value ?? string.Empty, text => ViewModel?.TrySetValue(row, text));
+            return CreateTextEditor(row.Value ?? string.Empty, text => ViewModel?.TrySetValue(row, text), row.RefusedField == null ? row.RefusedText : null);
+        }
+        if (row.IsAlias)
+        {
+            return new TextBlock { Text = "→ " + row.AliasTarget, VerticalAlignment = VerticalAlignment.Center }
+                .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Primary");
+        }
+        if (row.IsTypographyEditor)
+        {
+            DockPanel summary = new DockPanel();
+            ToggleButton expander = new ToggleButton
+            {
+                Name = "TypographyExpander",
+                Content = _expandedTypography.Contains(row.Path) ? "▾" : "▸",
+                IsChecked = _expandedTypography.Contains(row.Path),
+                Padding = new Thickness(4, 0),
+                Margin = new Thickness(0, 0, 4, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            expander.Classes.Add(GumChromeStyles.FlatButtonClass);
+            expander.Click += (_, _) =>
+            {
+                if (!_expandedTypography.Remove(row.Path))
+                {
+                    _expandedTypography.Add(row.Path);
+                }
+                ViewModel?.Refresh();
+            };
+            DockPanel.SetDock(expander, Dock.Left);
+            summary.Children.Add(expander);
+            summary.Children.Add(new TextBlock { Text = row.Value ?? string.Empty, VerticalAlignment = VerticalAlignment.Center });
+            return summary;
         }
         return new TextBlock { Text = row.Value ?? string.Empty, VerticalAlignment = VerticalAlignment.Center };
     }
 
     // Commits on Enter or when focus leaves, only when the text changed; Escape puts the shown text back. While the text
     // differs from the shown value, Ctrl+Z and Ctrl+Y are the box's own, so they revert typing, not a file step.
-    private static TextBox CreateTextEditor(string text, Action<string> commit)
+    // A refused edit's text starts in the box (#9018), so it can be fixed in place; Escape puts the file's value back.
+    private static TextBox CreateTextEditor(string text, Action<string> commit, string? refusedText = null)
     {
         TextBox box = new TextBox
         {
-            Text = text,
+            Text = refusedText ?? text,
             MinHeight = 0,
             Padding = new Thickness(4, 1),
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
+        string start = box.Text ?? string.Empty;
+        UndoScope.SetHasUncommittedText(box, start != text);
         bool isCommitted = false;
         void Commit()
         {
-            if (isCommitted || (box.Text ?? string.Empty) == text)
+            if (isCommitted || (box.Text ?? string.Empty) == start)
             {
                 return;
             }
