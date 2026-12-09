@@ -373,6 +373,9 @@ public class ToggleButtonOptionDisplay : DataUiDisplayBase
                 MinWidth = 30,
                 MinHeight = 30,
                 Padding = new Thickness(2),
+                // Pressing takes focus from a text field, whose commit runs on that press; applying
+                // the option on the same press keeps the canvas from drawing the in-between state.
+                ClickMode = ClickMode.Press,
             };
             ToolTip.SetTip(button, option.Name);
             button.Classes.Add(OptionClass);
