@@ -35,6 +35,21 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, boo
         return found;
     }
 
+    /// <summary>
+    /// The declaration of the list the row of <paramref name="instance"/> reads in <paramref name="state"/> when the
+    /// instance's type (or a base of it) declares it, so the row's lines resolve in that type's scope; otherwise null.
+    /// </summary>
+    public static ReferenceListDeclaration? FindInInstanceType(InstanceSave? instance, ElementSave owner, StateSave state, IObjectFinder objectFinder)
+    {
+        if (instance == null)
+        {
+            return null;
+        }
+        VariableListSave? list = state.GetVariableListRecursive(instance.Name + ".VariableReferences");
+        ReferenceListDeclaration? found = Find(list, instance, owner, objectFinder);
+        return found?.IsInstanceType == true ? found : null;
+    }
+
     private static ReferenceListDeclaration? FindIn(VariableListSave list, ElementSave element, IObjectFinder objectFinder, bool isInstanceType)
     {
         foreach (ElementSave candidate in new List<ElementSave> { element }.Concat(objectFinder.GetBaseElements(element)))

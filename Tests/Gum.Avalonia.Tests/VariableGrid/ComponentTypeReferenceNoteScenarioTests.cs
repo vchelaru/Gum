@@ -35,6 +35,26 @@ public class ComponentTypeReferenceNoteScenarioTests
     }
 
     [AvaloniaFact]
+    public void AnInstanceOfAComponentWithAReference_TheSetByLinkSelectsTheSourceInTheComponent()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave leader = grid.Project.AddInstance(button, "Leader", "Container");
+        grid.Select(button);
+        grid.TypeLinesAndApply("VariableReferences", "Y = Leader.Y");
+        ScreenSave screen = grid.Project.AddScreen("MainScreen");
+        InstanceSave buttonInstance = grid.Project.AddInstance(screen, "ButtonInstance", "Button");
+        grid.Select(screen);
+        grid.Select(buttonInstance);
+
+        grid.ClickDetailLink("Y");
+
+        grid.SelectedState.SelectedElement.ShouldBe(button);
+        grid.SelectedState.SelectedInstance.ShouldBe(leader);
+        grid.FocusedMemberName().ShouldBe("Leader.Y");
+    }
+
+    [AvaloniaFact]
     public void AnInstanceInAComponent_WhoseTypeInheritsTheReference_SaysSetInTheBaseOfItsType()
     {
         using VariableGridHarness grid = new VariableGridHarness();

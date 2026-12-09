@@ -922,7 +922,10 @@ public class ElementSaveDisplayer
             bool isToken = DesignTokenReferences.IsSingleToken(propertyData.ReferenceSource);
             if (!isToken)
             {
-                entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, instanceOwner);
+                // A line the instance's type declares names that type's instances (#9073).
+                ElementSave linkScope = stateSave == null ? instanceOwner
+                    : ReferenceListDeclaration.FindInInstanceType(instance, instanceOwner, stateSave, ObjectFinder.Self)?.Element ?? instanceOwner;
+                entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, linkScope);
             }
             if (stateSave != null)
             {
