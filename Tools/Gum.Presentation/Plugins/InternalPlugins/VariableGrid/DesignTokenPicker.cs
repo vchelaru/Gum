@@ -515,10 +515,16 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
         name = group + name;
 
+        // A file Gum cannot write (read-only, locked) is refused before anything else changes.
+        if (!_writer.TryWriteFile(fullPath, after, out string? writeError))
+        {
+            _dialogService.ShowMessage(writeError!);
+            return;
+        }
+
         // The file write, the .gumx entry and the binding are one undo step: the binding records the element step the
         // project changes attach to.
         using IDisposable undoScope = BeginEdit(row);
-        _writer.WriteFile(fullPath, after);
         _undoManager.RecordProjectChange(() => _writer.ReplaceFile(fullPath, after, before), () => _writer.ReplaceFile(fullPath, before, after));
         DesignTokenResolution.Invalidate();
         if (listed == null)

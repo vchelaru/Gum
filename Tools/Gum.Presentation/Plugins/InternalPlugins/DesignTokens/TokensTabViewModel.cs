@@ -256,9 +256,11 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
         DesignTokenFileReference reference = DesignTokenFileAdder.CreateDefaultFile();
         string fullPath = FullPathOf(project, reference.Path);
-        if (!File.Exists(fullPath))
+        if (!File.Exists(fullPath) && !_writer.TryWriteFile(fullPath, TokenDocument.Create().ToUtf8Bytes(), out string? error))
         {
-            _writer.WriteFile(fullPath, TokenDocument.Create().ToUtf8Bytes());
+            // The empty state stays, saying why (a read-only project folder).
+            EmptyStateMessage = error!;
+            return;
         }
         // No undo lock is held, so the adder's undo record is dropped: creating the file is not an undo step.
         DesignTokenFileAdder.Add(project, reference, _fileCommands, _undoManager);

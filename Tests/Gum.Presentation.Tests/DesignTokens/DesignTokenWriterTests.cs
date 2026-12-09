@@ -72,6 +72,7 @@ public class DesignTokenWriterTests : BaseTestClass
     {
         ElementSaveExtensions.CustomResolveDesignTokens = null;
         ElementSaveExtensions.CustomEvaluateExpression = null;
+        try { File.SetAttributes(_tokenPath, FileAttributes.Normal); } catch { }
         try { Directory.Delete(_directory, true); } catch { }
         base.Dispose();
     }
@@ -169,5 +170,38 @@ public class DesignTokenWriterTests : BaseTestClass
 
         applied.ShouldBeFalse();
         refusal.ShouldBe("Design.tokens.json was not found.");
+    }
+
+    [Fact]
+    public void TryEdit_ReadOnlyFile_ShouldRefuseWithTheReason_AndNotIgnoreTheNextOutsideChange()
+    {
+        FileWatchIgnoreList ignoreList = new FileWatchIgnoreList();
+        DesignTokenWriter sut = new DesignTokenWriter(Mock.Of<IProjectState>(), _fileCommands.Object, Mock.Of<IGuiCommands>(),
+            Mock.Of<IWireframeObjectManager>(), _undoManager.Object, ignoreList, _outputManager.Object);
+        File.SetAttributes(_tokenPath, FileAttributes.ReadOnly);
+        bool applied = true;
+        string? refusal = null;
+
+        Should.NotThrow(() => applied = sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out refusal));
+
+        applied.ShouldBeFalse();
+        refusal.ShouldBe("Could not write Design.tokens.json: it is read-only or Gum may not write it.");
+        sut.CanUndo(_tokenPath).ShouldBeFalse();
+        File.SetAttributes(_tokenPath, FileAttributes.Normal);
+        File.WriteAllText(_tokenPath, Tokens.Replace("24", "60"));
+        ignoreList.TryGetIgnoreFileChange(new FilePath(_tokenPath)).ShouldBeFalse("the failed write must not hide an outside edit");
+    }
+
+    [Fact]
+    public void Undo_AfterAnOutsideEditThenANewEdit_ShouldNotRestoreBytesOlderThanTheOutsideEdit()
+    {
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        File.WriteAllText(_tokenPath, Tokens.Replace("24", "99"));
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 40.0), out _);
+
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldContain("99");
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldContain("99");
     }
 }

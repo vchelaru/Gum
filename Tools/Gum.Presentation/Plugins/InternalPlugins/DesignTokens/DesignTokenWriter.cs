@@ -23,9 +23,10 @@ public interface IDesignTokenWriter
 {
     /// <summary>
     /// Writes <paramref name="bytes"/> to the token file at <paramref name="fullPath"/> (null deletes it), telling the file
-    /// watcher to ignore the change, so it is not re-read as an outside edit.
+    /// watcher to ignore the change, so it is not re-read as an outside edit. False with the reason when the file cannot be
+    /// written (read-only, locked, disk full); the watcher then ignores nothing.
     /// </summary>
-    void WriteFile(string fullPath, byte[]? bytes);
+    bool TryWriteFile(string fullPath, byte[]? bytes, out string? error);
 
     /// <summary>
     /// Writes <paramref name="replacement"/> only while the file still holds <paramref name="expected"/> (null: no file),
@@ -36,7 +37,7 @@ public interface IDesignTokenWriter
     /// <summary>
     /// Applies <paramref name="edit"/> to the file at <paramref name="fullPath"/>; when AmberIndex applies it, writes the
     /// file, re-bakes the rows that read tokens, and records the step in that file's history. False with AmberIndex's
-    /// <paramref name="refusal"/> when it refuses, leaving the file as it was.
+    /// <paramref name="refusal"/> when it refuses, or with why the file could not be written, leaving it as it was.
     /// </summary>
     bool TryEdit(string fullPath, Func<TokenDocument, TokenEditResult> edit, out string? refusal);
 
@@ -84,17 +85,34 @@ public class DesignTokenWriter : IDesignTokenWriter
     }
 
     /// <inheritdoc/>
-    public void WriteFile(string fullPath, byte[]? bytes)
+    public bool TryWriteFile(string fullPath, byte[]? bytes, out string? error)
     {
         FilePath filePath = new FilePath(fullPath);
         _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
-        if (bytes == null)
+        try
         {
-            File.Delete(fullPath);
-            return;
+            if (bytes == null)
+            {
+                File.Delete(fullPath);
+            }
+            else
+            {
+                File.WriteAllBytes(fullPath, bytes);
+                _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+            }
+            error = null;
+            return true;
         }
-        File.WriteAllBytes(fullPath, bytes);
-        _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Nothing was written, so only the bytes on disk now are the tool's own: an outside edit is not ignored.
+            _fileWatchIgnoreList.RecordWrittenContent(filePath);
+            string name = Path.GetFileName(fullPath);
+            error = exception is UnauthorizedAccessException
+                ? $"Could not write {name}: it is read-only or Gum may not write it."
+                : $"Could not write {name}: {exception.Message}";
+            return false;
+        }
     }
 
     /// <inheritdoc/>
@@ -107,7 +125,11 @@ public class DesignTokenWriter : IDesignTokenWriter
             _outputManager.AddOutput($"Kept {Path.GetFileName(fullPath)}: it changed outside Gum since the token was saved.");
             return false;
         }
-        WriteFile(fullPath, replacement);
+        if (!TryWriteFile(fullPath, replacement, out string? error))
+        {
+            _outputManager.AddError(error!);
+            return false;
+        }
         DesignTokenResolution.Invalidate();
         return true;
     }
@@ -133,7 +155,10 @@ public class DesignTokenWriter : IDesignTokenWriter
         {
             return true;
         }
-        WriteFile(fullPath, after);
+        if (!TryWriteFile(fullPath, after, out refusal))
+        {
+            return false;
+        }
         HistoryOf(fullPath).Record(before, after);
         Rebake();
         return true;

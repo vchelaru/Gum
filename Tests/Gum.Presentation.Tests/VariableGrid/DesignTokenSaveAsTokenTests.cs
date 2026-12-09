@@ -384,4 +384,24 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
 
         menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
     }
+
+    [Fact]
+    public void SaveAsToken_ReadOnlyTokenFile_ShouldSayWhy_AndBindNothing()
+    {
+        ListBrand();
+        File.SetAttributes(BrandPath, FileAttributes.ReadOnly);
+        try
+        {
+            _sut.SaveAsToken(ColorRow());
+        }
+        finally
+        {
+            File.SetAttributes(BrandPath, FileAttributes.Normal);
+        }
+
+        File.ReadAllText(BrandPath).ShouldBe(BrandJson);
+        _dialogService.Verify(dialog => dialog.ShowMessage(It.Is<string>(text => text.Contains("Brand.tokens.json")), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()));
+        _button.DefaultState!.VariableLists.ShouldBeEmpty();
+        _undoManager.Verify(undo => undo.RequestLock(), Times.Never);
+    }
 }

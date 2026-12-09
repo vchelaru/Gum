@@ -65,7 +65,7 @@ public class TokensTabScenarioTests
     }
 
     [AvaloniaFact]
-    public void TypingANumber_WritesTheFile_RebakesTheRow_AndCtrlZInTheTab_UndoesIt()
+    public void TypingANumber_WritesTheFile_RebakesTheRow_AndCtrlZInTheTab_RevertsTypingThenUndoesIt()
     {
         using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabEdit9018");
         string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
@@ -99,8 +99,15 @@ public class TokensTabScenarioTests
         File.ReadAllText(tokenPath).ShouldContain("\"$value\": 32");
         CardWidth().ShouldBe(32f);
 
-        // Focus inside the tab, so Ctrl+Z steps the token file, not the element history.
-        input.Click(ValueBox(view, "32"));
+        // Uncommitted typing: Ctrl+Z is the text box's, reverting the typing and leaving the file alone.
+        TextBox box = ValueBox(view, "32");
+        input.TypeInto(box, "50");
+        input.Press(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
+
+        box.Text.ShouldBe("32");
+        File.ReadAllText(tokenPath).ShouldContain("\"$value\": 32");
+
+        // Nothing uncommitted and focus inside the tab, so Ctrl+Z steps the token file, not the element history.
         input.Press(Key.Z, PhysicalKey.Z, RawInputModifiers.Control);
 
         File.ReadAllText(tokenPath).ShouldBe(tokens);

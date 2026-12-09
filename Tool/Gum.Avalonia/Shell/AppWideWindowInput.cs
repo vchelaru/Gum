@@ -23,6 +23,12 @@ internal static class AppWideWindowInput
         {
             modifierKeyState.HandleKey(e.Key, e.KeyModifiers, isDown: true);
             GumKeyEventArgs keyArgs = e.ToGumKeyEventArgs();
+            // A text box with uncommitted typing keeps undo and redo for itself, so Ctrl+Z reverts the typing (#9018).
+            if (UndoScope.IsTextEditUncommitted(e.Source) &&
+                (hotkeyManager.Undo.IsPressed(keyArgs) || hotkeyManager.Redo.IsPressed(keyArgs) || hotkeyManager.RedoAlt.IsPressed(keyArgs)))
+            {
+                return;
+            }
             // Ctrl+= / Ctrl+- zoom the whole app unless a canvas that owns them has focus (phase 50).
             // Undo and redo step the history of the view holding focus when it has one, such as the Tokens tab (#9018).
             hotkeyManager.PreviewKeyDownAppWide(keyArgs, enableEntireAppZoom: CameraZoomScope.IsEntireAppZoomEnabledFor(e.Source),

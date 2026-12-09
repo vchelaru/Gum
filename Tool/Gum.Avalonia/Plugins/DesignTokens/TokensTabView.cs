@@ -169,7 +169,8 @@ public sealed class TokensTabView : Grid
         return new TextBlock { Text = row.Value ?? string.Empty, VerticalAlignment = VerticalAlignment.Center };
     }
 
-    // Commits on Enter or when focus leaves, only when the text changed; Escape puts the shown text back.
+    // Commits on Enter or when focus leaves, only when the text changed; Escape puts the shown text back. While the text
+    // differs from the shown value, Ctrl+Z and Ctrl+Y are the box's own, so they revert typing, not a file step.
     private static TextBox CreateTextEditor(string text, Action<string> commit)
     {
         TextBox box = new TextBox
@@ -189,6 +190,7 @@ public sealed class TokensTabView : Grid
             }
             // The commit refills the table, which drops this box; it must not commit again when it loses focus.
             isCommitted = true;
+            UndoScope.SetHasUncommittedText(box, false);
             commit(box.Text ?? string.Empty);
         }
         box.KeyDown += (_, e) =>
@@ -204,6 +206,7 @@ public sealed class TokensTabView : Grid
                 e.Handled = true;
             }
         };
+        box.TextChanged += (_, _) => UndoScope.SetHasUncommittedText(box, (box.Text ?? string.Empty) != text);
         box.LostFocus += (_, _) => Commit();
         return box;
     }
