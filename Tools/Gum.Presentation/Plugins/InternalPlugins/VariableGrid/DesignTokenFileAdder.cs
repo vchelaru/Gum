@@ -1,5 +1,8 @@
 using System.Collections.Generic;
+using System.IO;
 using Gum.Commands;
+using Gum.Logic.FileWatch;
+using ToolsUtilities;
 using Gum.DataTypes;
 using Gum.ProjectServices;
 using Gum.Undo;
@@ -12,6 +15,30 @@ namespace Gum.Plugins.InternalPlugins.VariableGrid;
 /// </summary>
 public static class DesignTokenFileAdder
 {
+    /// <summary>
+    /// The file Save as Token and the Tokens tab's New token file create when the project has none:
+    /// <c>Design.tokens.json</c> beside the <c>.gumx</c>, alias <c>Design</c>.
+    /// </summary>
+    public static DesignTokenFileReference CreateDefaultFile() =>
+        new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" };
+
+    /// <summary>
+    /// Writes <paramref name="bytes"/> to the token file at <paramref name="fullPath"/> (null deletes it), telling the file
+    /// watcher to ignore the change, so it is not re-read as an outside edit.
+    /// </summary>
+    public static void WriteFile(IFileWatchIgnoreList fileWatchIgnoreList, string fullPath, byte[]? bytes)
+    {
+        FilePath filePath = new FilePath(fullPath);
+        fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
+        if (bytes == null)
+        {
+            File.Delete(fullPath);
+            return;
+        }
+        File.WriteAllBytes(fullPath, bytes);
+        fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+    }
+
     /// <summary>
     /// Adds <paramref name="file"/> to the project's list, saves the project, and records the change on the undo step being
     /// built (the caller holds an undo lock, so it joins the row edit that needed it).

@@ -5,6 +5,7 @@ using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.ProjectServices;
 using Gum.Services;
 using Gum.ToolStates;
+using Gum.Undo;
 using Moq;
 using Shouldly;
 
@@ -26,7 +27,8 @@ public class TokensTabViewModelTests : BaseTestClass
         Directory.CreateDirectory(_directory);
         _project = new GumProjectSave { FullFileName = Path.Combine(_directory, "Project.gumx"), Version = GumProjectSave.NativeVersion };
         _projectState.Setup(state => state.GumProjectSave).Returns(_project);
-        _sut = new TokensTabViewModel(_projectState.Object, _fileCommands.Object, Mock.Of<IFileWatchIgnoreList>(), _revealService.Object);
+        _sut = new TokensTabViewModel(_projectState.Object, _fileCommands.Object, Mock.Of<IFileWatchIgnoreList>(), _revealService.Object,
+            Mock.Of<IUndoManager>());
     }
 
     public override void Dispose()
@@ -158,6 +160,70 @@ public class TokensTabViewModelTests : BaseTestClass
 
         _sut.SelectedFile!.Alias.ShouldBe("Spacing");
         _sut.Rows.Single(row => !row.IsGroup).Value.ShouldBe("12");
+    }
+
+    [Theory]
+    // A top-level token after a group, before it, and between two groups: never under a group's heading.
+    [InlineData("""{ "colors": { "$type": "color", "primary": { "$value": "#ff0000" } }, "base": { "$type": "number", "$value": 4 } }""")]
+    [InlineData("""{ "base": { "$type": "number", "$value": 4 }, "colors": { "$type": "color", "primary": { "$value": "#ff0000" } } }""")]
+    [InlineData("""{ "colors": { "$type": "color", "primary": { "$value": "#ff0000" } }, "base": { "$type": "number", "$value": 4 }, "numbers": { "$type": "number", "gap": { "$value": 8 } } }""")]
+    public void Refresh_ShouldListTopLevelTokensFirst_WithNoHeading(string json)
+    {
+        ListFile("Design", json);
+
+        _sut.Refresh();
+
+        _sut.Rows[0].ShouldBe(_sut.Rows.Single(row => row.Path == "base"));
+        _sut.Rows[0].Name.ShouldBe("base");
+        _sut.Rows.Skip(1).First().IsGroup.ShouldBeTrue();
+        _sut.Rows.Single(row => row.Path == "colors.primary").ShouldBe(_sut.Rows[2]);
+    }
+
+    [Fact]
+    public void Refresh_OnAMalformedTokenFile_ShouldNotThrow_AndShowTheParseError()
+    {
+        ListFile("Broken", """{ "colors": { "$type": "color", "primary": { "$value": """);
+
+        Should.NotThrow(() => _sut.Refresh());
+
+        _sut.SelectedFile!.Alias.ShouldBe("Broken");
+        _sut.Rows.ShouldBeEmpty();
+        _sut.HasFileError.ShouldBeTrue();
+        _sut.FileError.ShouldStartWith("Broken.tokens.json, line 1:");
+    }
+
+    [Fact]
+    public void Refresh_OnAListedFileThatIsMissing_ShouldSaySo()
+    {
+        _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Gone", Path = "Gone.tokens.json" });
+
+        _sut.Refresh();
+
+        _sut.FileError.ShouldBe("Gone.tokens.json was not found.");
+    }
+
+    [Fact]
+    public void Refresh_OnAWellFormedFile_ShouldShowNoError()
+    {
+        ListFile("Brand", """{ "numbers": { "$type": "number", "gap": { "$value": 8 } } }""");
+
+        _sut.Refresh();
+
+        _sut.HasFileError.ShouldBeFalse();
+        _sut.FileError.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void RefreshIfStale_AfterTheProjectVersionIsUpgradedInPlace_ShouldOfferNewTokenFile()
+    {
+        _project.Version = (int)GumProjectSave.GumxVersions.DesignTokens - 1;
+        _sut.Refresh();
+        _sut.CanCreateTokenFile.ShouldBeFalse();
+
+        _project.Version = GumProjectSave.NativeVersion;
+        _sut.RefreshIfStale();
+
+        _sut.CanCreateTokenFile.ShouldBeTrue();
     }
 
     [Fact]

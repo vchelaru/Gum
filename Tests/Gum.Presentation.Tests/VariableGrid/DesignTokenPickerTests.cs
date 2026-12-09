@@ -23,6 +23,7 @@ public class DesignTokenPickerTests : BaseTestClass
     private readonly Mock<IFileCommands> _fileCommands = new();
     private readonly Mock<IFileSystemRevealService> _revealService = new();
     private readonly Mock<IUndoManager> _undoManager = new();
+    private readonly Mock<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab> _tokensTab = new();
     private readonly DesignTokenPicker _sut;
 
     private const string BrandJson = """
@@ -55,7 +56,8 @@ public class DesignTokenPickerTests : BaseTestClass
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
         _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object,
             Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
-            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>());
+            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>(),
+            _tokensTab.Object);
     }
 
     public override void Dispose()
@@ -106,23 +108,16 @@ public class DesignTokenPickerTests : BaseTestClass
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
         // One source (Brand, spacing): no section header, no "No token", no "Used in this element", no submenu.
-        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Open Brand.tokens.json in Editor" });
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open Brand.tokens.json in Editor" });
         menu[0].IsChecked.ShouldBeTrue();
         menu[1].IsChecked.ShouldBeFalse();
-        menu[3].Execute!();
+        menu[4].Execute!();
         _revealService.Verify(service => service.OpenFile(Path.Combine(_directory, "Tokens", "Brand.tokens.json")));
     }
 
     [Fact]
     public void BuildMenu_OnABoundRow_ShouldOfferShowInTokensTab_BeforeOpenInEditor_OnlyWhileTheTokenExists()
     {
-        Mock<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab> tokensTab = new();
-        Mock<IProjectState> projectState = new();
-        projectState.Setup(state => state.GumProjectSave).Returns(_project);
-        DesignTokenPicker sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object,
-            _undoManager.Object, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
-            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>(),
-            tokensTab.Object);
         VariableListSave<string> references = new VariableListSave<string>
         {
             Name = "Label.VariableReferences",
@@ -131,19 +126,19 @@ public class DesignTokenPickerTests : BaseTestClass
         };
         _button.DefaultState!.VariableLists.Add(references);
 
-        IReadOnlyList<DesignTokenMenuItem> menu = sut.BuildMenu(Row("X", "number", "dimension"));
+        IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(Row("X", "number", "dimension"));
 
         menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open Brand.tokens.json in Editor" });
         menu[3].Execute!();
-        tokensTab.Verify(tab => tab.ShowToken(It.Is<DesignTokenInfo>(token => token.Alias == "Brand" && token.Path == "spacing.md")), Times.Once);
+        _tokensTab.Verify(tab => tab.ShowToken(It.Is<DesignTokenInfo>(token => token.Alias == "Brand" && token.Path == "spacing.md")), Times.Once);
 
         // A binding to a token its file no longer has: nothing to show.
         references.Value[0] = "X = {Brand:spacing.gone}";
-        sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
+        _sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
 
         // An unbound row: nothing to show either.
         references.Value.Clear();
-        sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
+        _sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
     }
 
     [Fact]

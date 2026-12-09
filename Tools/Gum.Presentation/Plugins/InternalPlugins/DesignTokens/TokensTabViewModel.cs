@@ -9,10 +9,11 @@ using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
 using Gum.Mvvm;
+using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
 using Gum.Services;
 using Gum.ToolStates;
-using ToolsUtilities;
+using Gum.Undo;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -55,34 +56,46 @@ public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string
 /// </summary>
 public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
 {
-    /// <summary>The file New token file creates, beside the <c>.gumx</c>, as Save as Token does.</summary>
-    public const string NewFileAlias = "Design";
-
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
     private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
     private readonly IFileSystemRevealService _revealService;
+    private readonly IUndoManager _undoManager;
     private string? _shownKey;
     private bool _isRefreshing;
 
     /// <summary>Creates the view model.</summary>
     public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IFileWatchIgnoreList fileWatchIgnoreList,
-        IFileSystemRevealService revealService)
+        IFileSystemRevealService revealService, IUndoManager undoManager)
     {
         _projectState = projectState;
         _fileCommands = fileCommands;
         _fileWatchIgnoreList = fileWatchIgnoreList;
         _revealService = revealService;
+        _undoManager = undoManager;
+        Files = new ObservableCollection<DesignTokenFileItem>();
+        Rows = new ObservableCollection<DesignTokenTableRow>();
     }
 
     /// <summary>Raised by <see cref="ShowToken"/>; the plugin selects the tab.</summary>
     public event Action? ShowRequested;
 
     /// <summary>The project's token files: the listed ones, then those found in its folder.</summary>
-    public ObservableCollection<DesignTokenFileItem> Files { get; } = new();
+    public ObservableCollection<DesignTokenFileItem> Files { get; }
 
     /// <summary>The selected file's groups and tokens.</summary>
-    public ObservableCollection<DesignTokenTableRow> Rows { get; } = new();
+    public ObservableCollection<DesignTokenTableRow> Rows { get; }
+
+    /// <summary>Why the selected file shows no tokens or only some: its first parse error, or that it is missing. Empty when none.</summary>
+    public string FileError
+    {
+        get => Get<string>() ?? string.Empty;
+        private set => Set(value);
+    }
+
+    /// <summary>Whether <see cref="FileError"/> has text, so the error line shows.</summary>
+    [DependsOn(nameof(FileError))]
+    public bool HasFileError => FileError.Length > 0;
 
     /// <summary>The file the table shows.</summary>
     public DesignTokenFileItem? SelectedFile
@@ -213,18 +226,14 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
         {
             return;
         }
-        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = NewFileAlias, Path = NewFileAlias + ".tokens.json" };
+        DesignTokenFileReference reference = DesignTokenFileAdder.CreateDefaultFile();
         string fullPath = FullPathOf(project, reference.Path);
         if (!File.Exists(fullPath))
         {
-            byte[] bytes = TokenDocument.Create().ToUtf8Bytes();
-            FilePath filePath = new FilePath(fullPath);
-            _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
-            File.WriteAllBytes(fullPath, bytes);
-            _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+            DesignTokenFileAdder.WriteFile(_fileWatchIgnoreList, fullPath, TokenDocument.Create().ToUtf8Bytes());
         }
-        project.DesignTokenFiles.Add(reference);
-        _fileCommands.TryAutoSaveProject();
+        // No undo lock is held, so the adder's undo record is dropped: creating the file is not an undo step.
+        DesignTokenFileAdder.Add(project, reference, _fileCommands, _undoManager);
         DesignTokenResolution.Invalidate();
         Refresh();
     }
@@ -242,17 +251,20 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
     private void FillRows()
     {
         Rows.Clear();
+        FileError = string.Empty;
         GumProjectSave? project = _projectState.GumProjectSave;
         DesignTokenFileItem? file = SelectedFile;
         if (project == null || file == null)
         {
             return;
         }
+        FileError = ReadFileError(file);
         DesignTokenFileReference reference = new DesignTokenFileReference { Alias = file.Alias, Path = file.Path };
         IReadOnlyList<DesignTokenInfo> tokens = DesignTokenResolution.GetTokenTable(project, new[] { reference });
 
-        // A token at the top level has no group heading; the others follow their group, in file order.
-        foreach (IGrouping<string, DesignTokenInfo> group in tokens.GroupBy(token => GroupOf(token.Path)))
+        // Top-level tokens come first, with no heading, so none reads as part of the group above it; the groups follow
+        // in file order.
+        foreach (IGrouping<string, DesignTokenInfo> group in tokens.GroupBy(token => GroupOf(token.Path)).OrderBy(group => group.Key.Length > 0))
         {
             if (group.Key.Length > 0)
             {
@@ -266,6 +278,18 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
                     token.Type == "color" ? token.Value : null, token.Description));
             }
         }
+    }
+
+    // The file's first parse error with its line, or that it is missing; empty when it reads cleanly.
+    private static string ReadFileError(DesignTokenFileItem file)
+    {
+        string name = Path.GetFileName(file.Path);
+        if (!File.Exists(file.FullPath))
+        {
+            return name + " was not found.";
+        }
+        TokenError? error = TokenDocument.LoadFile(file.FullPath).Errors.FirstOrDefault(item => item.Severity == TokenErrorSeverity.Error);
+        return error == null ? string.Empty : $"{name}, line {error.Line}: {error.Message}";
     }
 
     private static string GroupOf(string path)
@@ -291,6 +315,6 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
 
     private static string? KeyOf(GumProjectSave? project) => project == null
         ? null
-        : project.FullFileName + "|" + string.Join("|", project.DesignTokenFiles.Select(file => file.Alias + "=" + file.Path)) + "|" +
+        : project.FullFileName + "|" + project.Version + "|" + string.Join("|", project.DesignTokenFiles.Select(file => file.Alias + "=" + file.Path)) + "|" +
           DesignTokenResolution.Generation;
 }

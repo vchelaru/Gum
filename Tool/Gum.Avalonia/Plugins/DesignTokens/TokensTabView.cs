@@ -48,6 +48,13 @@ public sealed class TokensTabView : Grid
         DockPanel.SetDock(toolbar, Dock.Top);
         table.Children.Add(toolbar);
 
+        TextBlock error = new TextBlock { Margin = new Thickness(8, 2), TextWrapping = TextWrapping.Wrap }
+            .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Error");
+        error.Bind(TextBlock.TextProperty, new Binding(nameof(TokensTabViewModel.FileError)));
+        error.Bind(IsVisibleProperty, new Binding(nameof(TokensTabViewModel.HasFileError)));
+        DockPanel.SetDock(error, Dock.Top);
+        table.Children.Add(error);
+
         Grid header = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(4, 2, 4, 2) };
         header.Children.Add(HeaderCell("Name", 0));
         header.Children.Add(HeaderCell("Value", 1));
@@ -58,7 +65,7 @@ public sealed class TokensTabView : Grid
         ListBox rows = new ListBox { Background = Brushes.Transparent };
         rows.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(TokensTabViewModel.Rows)));
         rows.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(nameof(TokensTabViewModel.SelectedRow)) { Mode = BindingMode.TwoWay });
-        rows.ItemTemplate = new FuncDataTemplate<DesignTokenTableRow>((row, _) => row == null ? new Panel() : CreateRow(row));
+        rows.ItemTemplate = new FuncDataTemplate<DesignTokenTableRow>((row, _) => row == null ? new Panel() : WithSeparator(CreateRow(row)));
         table.Children.Add(rows);
         return table;
     }
@@ -69,6 +76,14 @@ public sealed class TokensTabView : Grid
         Grid.SetColumn(cell, column);
         return cell;
     }
+
+    // A line under each row, as the Variables tab draws between its rows, so the eye can follow a row across the columns.
+    private static Border WithSeparator(Control content) => new Border
+    {
+        Padding = new Thickness(0, 1),
+        BorderThickness = new Thickness(0, 0, 0, 1),
+        Child = content,
+    }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
 
     // Rows are records rebuilt on each refresh, so a row's controls are made from its values once.
     private static Control CreateRow(DesignTokenTableRow row)
