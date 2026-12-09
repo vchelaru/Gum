@@ -4,6 +4,9 @@ using Avalonia.Input;
 using AvaloniaDataUi.Controls;
 using Gum.Avalonia.Tests.VariableGrid;
 using Gum.DataTypes;
+using Gum.Localization;
+using Gum.Plugins.PropertiesWindowPlugin;
+using Microsoft.Extensions.DependencyInjection;
 using Gum.Wireframe;
 using Shouldly;
 
@@ -108,24 +111,62 @@ public class LiveTextPreviewCanvasScenarioTests
     }
 
     [Fact]
-    public void SelectingTheElement_MidTyping_LeavesTheCanvasShowingWhatTheDataHolds()
+    public void SelectingTheElement_MidTyping_CommitsThePreviewedText()
     {
         OnCanvas((canvas, button) =>
         {
             ProjectTreeHarness tree = canvas.Tree;
             tree.Click(tree.NodeFor(Instance(button, "Label")));
-            string? before = ShownText(canvas, "Label");
 
             StartTyping(tree.Grid, "Text", selectAll: true);
             tree.Grid.Input.Window.KeyTextInput("Mid");
+            canvas.Frame();
+            ShownText(canvas, "Label").ShouldBe("Mid", "the edit is previewed before the selection changes");
+
             // A selection change that does not move focus first (the grid rebuilds under the field).
             tree.Grid.Select(button);
             tree.Grid.Settle();
             canvas.Frame();
 
-            object? stored = VariableGridHarness.StoredValue(button, "Label.Text");
-            ShownText(canvas, "Label").ShouldBe((string?)stored ?? before, "no stale preview");
-            canvas.SavedValue(button, "Label.Text").ShouldBe(stored, "the data and the file agree");
+            // The field's focus loss applies the edit, so the preview becomes the data.
+            VariableGridHarness.StoredValue(button, "Label.Text").ShouldBe("Mid");
+            canvas.SavedValue(button, "Label.Text").ShouldBe("Mid");
+            ShownText(canvas, "Label").ShouldBe("Mid");
+        });
+    }
+
+    [Fact]
+    public void LocalizedProject_TextRowIsTheKeyCombo_WithNoPreview_AndPickingAKeyCommits()
+    {
+        OnCanvas((canvas, button) =>
+        {
+            LocalizationService localization = TestAppBuilder.Services.GetRequiredService<LocalizationService>();
+            try
+            {
+                File.WriteAllText(Path.Combine(canvas.Project.ProjectFolder, "Strings.csv"),
+                    "String ID,English,French\nT_Play,Play,Jouer\n");
+                ProjectPropertiesViewModel properties = SettingsPagesForTests.ProjectProperties();
+                properties.LocalizationFiles = new List<string> { "Strings.csv" };
+                properties.LanguageName = "French";
+                ProjectTreeHarness tree = canvas.Tree;
+                tree.Click(tree.NodeFor(Instance(button, "Label")));
+                int undoCount = UndoCount(canvas);
+
+                tree.Grid.Member("Text").ValuePreview.ShouldBeNull();
+                tree.Grid.Combo("Text").ShouldNotBeNull();
+                tree.Grid.PickComboItem("Text", "T_Play");
+                canvas.Frame();
+
+                canvas.SavedValue(button, "Label.Text").ShouldBe("T_Play");
+                ShownText(canvas, "Label").ShouldBe("Jouer");
+                UndoCount(canvas).ShouldBe(undoCount + 1);
+            }
+            finally
+            {
+                // The service is the tool's for the session; the next test's project has no strings.
+                localization.Clear();
+                localization.CurrentLanguage = 0;
+            }
         });
     }
 

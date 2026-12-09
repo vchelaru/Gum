@@ -175,8 +175,16 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         if ((_textBox.Text ?? string.Empty) != _appliedText)
         {
             result = this.TrySetValueOnInstance();
-            // The commit may rewrite the text (reference expansion), which refreshes it.
-            _appliedText = _textBox.Text ?? string.Empty;
+            if (result is ApplyValueResult.Success or ApplyValueResult.Skipped)
+            {
+                // The commit may rewrite the text (reference expansion), which refreshes it.
+                _appliedText = _textBox.Text ?? string.Empty;
+            }
+            else if (InstanceMember != null)
+            {
+                // Refused: the box, the Apply button and the preview all go back to what the data holds.
+                TrySetValueOnUi(InstanceMember.Value);
+            }
         }
         if (result == ApplyValueResult.Success)
         {
