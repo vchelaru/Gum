@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Managers;
+using Gum.PropertyGridHelpers;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
@@ -66,7 +67,11 @@ public class ShaderVectorRow
             SupportsMakeDefault = false,
         };
 
-        row.ContextMenuEvents.Add("Make Default", (_, _) => MakeDefault(components));
+        // Like an ordinary row a reference sets, a row with any reference-set component has no Make Default.
+        if (!components.OfType<StateReferencingInstanceMember>().Any(component => component.IsAssignedByReference))
+        {
+            row.ContextMenuEvents.Add("Make Default", (_, _) => MakeDefault(components));
+        }
 
         ElementSave? element = _selectedState.SelectedElement;
         List<VariableSave> exposed = new List<VariableSave>();
