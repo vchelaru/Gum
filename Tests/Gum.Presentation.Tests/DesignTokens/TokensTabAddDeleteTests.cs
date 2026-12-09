@@ -22,6 +22,7 @@ public class TokensTabAddDeleteTests : BaseTestClass
     private readonly string _tokenPath;
     private readonly GumProjectSave _project;
     private readonly Mock<IDialogService> _dialogService = new();
+    private readonly Mock<IUndoManager> _undoManager = new();
     private readonly TokensTabViewModel _sut;
     private GetUserStringOptions? _promptOptions;
     private string? _promptMessage;
@@ -78,7 +79,7 @@ public class TokensTabAddDeleteTests : BaseTestClass
         DesignTokenWriter writer = new DesignTokenWriter(projectState.Object, Mock.Of<IFileCommands>(), Mock.Of<IGuiCommands>(),
             Mock.Of<IWireframeObjectManager>(), Mock.Of<IUndoManager>(), Mock.Of<IFileWatchIgnoreList>(), Mock.Of<IOutputManager>());
         _sut = new TokensTabViewModel(projectState.Object, Mock.Of<IFileCommands>(), writer, Mock.Of<IFileSystemRevealService>(),
-            Mock.Of<IUndoManager>(), _dialogService.Object);
+            _undoManager.Object, _dialogService.Object);
         _sut.Refresh();
     }
 
@@ -215,5 +216,19 @@ public class TokensTabAddDeleteTests : BaseTestClass
         Row("numbers.padding").UsedBy.ShouldBe(2);
         DesignTokenResolution.GetTokenTable(_project, _project.DesignTokenFiles)
             .Single(token => token.Path == "numbers.padding").Value.ShouldBe("24");
+    }
+
+    [Theory]
+    [InlineData(UndoOperation.Undo)]
+    [InlineData(UndoOperation.Redo)]
+    public void ElementUndoOrRedo_WhileShown_ShouldRecountUsedBy(UndoOperation operation)
+    {
+        _sut.IsShown = true;
+        StateSave state = _project.Components[0].States[0];
+        ((VariableListSave<string>)state.VariableLists.Single(list => list.Name == "VariableReferences")).Value.Add("X = {Design:colors.link}");
+
+        _undoManager.Raise(manager => manager.UndosChanged += null, _undoManager.Object, new UndoOperationEventArgs { Operation = operation });
+
+        Row("colors.link").UsedBy.ShouldBe(1);
     }
 }

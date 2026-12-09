@@ -34,7 +34,13 @@ public class TokensTabPlugin : PluginBase
     {
         _tab = _tabManager.AddControl(_viewModel, "Tokens", TabLocation.RightBottom);
         // Shown: recount Used by, which any element edit made while hidden can change.
-        _tab.TabShown += () => _viewModel.RefreshIfStale(recountUsages: true);
+        _tab.TabShown += () =>
+        {
+            _viewModel.IsShown = true;
+            _viewModel.RefreshIfStale(recountUsages: true);
+        };
+        _tab.TabHidden += () => _viewModel.IsShown = false;
+        _viewModel.IsShown = _tab.IsSelected;
         _viewModel.ShowRequested += () =>
         {
             _tab.IsVisible = true;
@@ -52,12 +58,12 @@ public class TokensTabPlugin : PluginBase
         ElementReloaded += _ => RefreshIfStale();
         InstanceDelete += (_, _) => RefreshIfStale();
         InstancesDelete += (_, _) => RefreshIfStale();
-        AfterUndo += RefreshIfStale;
+        // Element undo and redo recount through IUndoManager.UndosChanged in the view model.
     }
 
     private void RefreshIfStale()
     {
-        _viewModel.RefreshIfStale(recountUsages: _tab.IsSelected);
+        _viewModel.RefreshIfStale(recountUsages: _viewModel.IsShown);
     }
 
     /// <inheritdoc/>

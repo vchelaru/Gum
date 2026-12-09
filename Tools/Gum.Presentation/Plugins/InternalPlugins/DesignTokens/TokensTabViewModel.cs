@@ -97,9 +97,20 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         _undoManager = undoManager;
         _dialogService = dialogService;
         _writer.HistoryChanged += _ => HistoryChanged?.Invoke();
+        // An element undo or redo can add or drop a token usage; recount while the tab is shown.
+        _undoManager.UndosChanged += (_, e) =>
+        {
+            if (e.Operation is UndoOperation.Undo or UndoOperation.Redo)
+            {
+                RefreshIfStale(recountUsages: IsShown);
+            }
+        };
         Files = new ObservableCollection<DesignTokenFileItem>();
         Rows = new ObservableCollection<DesignTokenTableRow>();
     }
+
+    /// <summary>Whether the tab is on screen; the plugin keeps it current. Used by is recounted only while it is.</summary>
+    public bool IsShown { get; set; }
 
     /// <summary>Raised by <see cref="ShowToken"/>; the plugin selects the tab.</summary>
     public event Action? ShowRequested;
