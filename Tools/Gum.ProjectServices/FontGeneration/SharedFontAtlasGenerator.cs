@@ -133,6 +133,8 @@ public class SharedFontAtlasGenerator
                 }
             }
 
+            DeleteFntsFromOtherSets(atlasDirectory, stamp);
+
             _callbacks.OnOutput($"KernSmith: packed {built.Count} fonts into {pageFiles.Count} shared atlas page(s) " +
                 $"of {atlas.PageWidth}x{atlas.PageHeight} in {atlasDirectory}");
             return GeneralResponse.SuccessfulResponse;
@@ -203,6 +205,24 @@ public class SharedFontAtlasGenerator
         File.WriteAllText(fntPath, text, new UTF8Encoding(false));
         FontRangesStamp.Write(fntPath, ranges);
         File.AppendAllText(fntPath, StampPrefix + stamp + "\"\n", new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// Deletes every .fnt in <paramref name="atlasDirectory"/> built for an earlier set (a font no longer
+    /// in the project). Its glyph rectangles point into pages that now hold other glyphs; once deleted,
+    /// a lookup of that font (a font set in code) finds no file and generates it again.
+    /// </summary>
+    private void DeleteFntsFromOtherSets(string atlasDirectory, string stamp)
+    {
+        foreach (string fntPath in Directory.GetFiles(atlasDirectory, "*.fnt"))
+        {
+            string? recorded = ReadStamp(fntPath);
+            if (recorded != null && recorded != stamp)
+            {
+                _callbacks.OnIgnoreFileChange(fntPath);
+                File.Delete(fntPath);
+            }
+        }
     }
 
     private static string ShadowPath(string fntPath) => Path.ChangeExtension(fntPath, null) + "-shadow.fnt";

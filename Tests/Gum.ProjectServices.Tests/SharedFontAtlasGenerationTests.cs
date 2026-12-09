@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using ToolsUtilities;
 
@@ -155,6 +156,79 @@ public class SharedFontAtlasGenerationTests : BaseTestClass
 
         generator.Calls.ShouldBe(1);
         File.Exists(Path.Combine(directory, "FontCache", "FontAtlas_0.png")).ShouldBeFalse();
+    }
+
+    private void UseSharedAtlas()
+    {
+        Project.FontGenerator = FontGeneratorType.KernSmith;
+        Project.PackFontsIntoSharedAtlas = true;
+        Project.FontRanges = "32-126";
+    }
+
+    private static string Stamp(string fnt) => File.ReadLines(fnt).Single(line => line.StartsWith("gum atlas="));
+
+    [Fact]
+    public async Task RemovedFont_StaleFntShouldNotNameTheRebuiltAtlas()
+    {
+        UseSharedAtlas();
+        string dir = CreateProjectDirectory();
+        ExtraFontRequest small = new(FontFile, 18), large = new(FontFile, 40);
+        HeadlessFontGenerationService service = new(new KernSmithFileGenerator());
+        await service.CreateAllMissingFontFiles(Project, dir, new[] { small, large });
+        await service.CreateAllMissingFontFiles(Project, dir, new[] { small });
+
+        string largeFnt = FntPath(dir, Project, large);
+        bool staleNamesAtlas = File.Exists(largeFnt) && File.ReadAllText(largeFnt).Contains("FontAtlas_0.png")
+            && Stamp(largeFnt) != Stamp(FntPath(dir, Project, small));
+        staleNamesAtlas.ShouldBeFalse("removed font's .fnt still exists, names FontAtlas_0.png, built from the old set");
+    }
+
+    [Fact]
+    public async Task RemovedFont_ThenSingleFontPath_ShouldNotTreatStaleFntAsCurrent()
+    {
+        UseSharedAtlas();
+        string dir = CreateProjectDirectory();
+        ExtraFontRequest small = new(FontFile, 18), large = new(FontFile, 40);
+        HeadlessFontGenerationService service = new(new KernSmithFileGenerator());
+        await service.CreateAllMissingFontFiles(Project, dir, new[] { small, large });
+        string largeFnt = FntPath(dir, Project, large);
+        string before = File.ReadAllText(largeFnt);
+        await service.CreateAllMissingFontFiles(Project, dir, new[] { small });
+
+        BmfcSave bmfc = large.ToBmfcSave(Project);
+        bmfc.FontFileAsReferenced = bmfc.FontFile;
+        bmfc.FontFile = Path.Combine(dir, FontFile);
+        FontFileStatus status = service.CreateFontIfNecessary(bmfc, dir, autoSizeFontOutputs: false);
+
+        status.ShouldBe(FontFileStatus.Ready);
+        File.ReadAllText(largeFnt).ShouldNotBe(before, "stale .fnt left in place and treated as current");
+    }
+
+    [Fact]
+    public async Task SingleFontPath_FontNotInAtlas_WritesLoadableMix_AndSharedFntScaleMatchesPage()
+    {
+        UseSharedAtlas();
+        string dir = CreateProjectDirectory();
+        ExtraFontRequest small = new(FontFile, 18), extra = new(FontFile, 26);
+        HeadlessFontGenerationService service = new(new KernSmithFileGenerator());
+        await service.CreateAllMissingFontFiles(Project, dir, new[] { small });
+        BmfcSave bmfc = extra.ToBmfcSave(Project);
+        bmfc.FontFileAsReferenced = bmfc.FontFile;
+        bmfc.FontFile = Path.Combine(dir, FontFile);
+        FontFileStatus status = service.CreateFontIfNecessary(bmfc, dir, autoSizeFontOutputs: false);
+
+        string fontCache = Path.Combine(dir, "FontCache");
+        ParsedFontFile parsed = new ParsedFontFile(File.ReadAllText(FntPath(dir, Project, extra)));
+        foreach (string page in parsed.GetPagesAsArrayOfStrings)
+        {
+            File.Exists(Path.Combine(fontCache, page)).ShouldBeTrue($"status={status} page {page}");
+        }
+        File.Exists(Path.Combine(fontCache, "FontAtlas_0.png")).ShouldBeTrue();
+        // scaleW in the shared .fnt matches the written page.
+        string smallText = File.ReadAllText(FntPath(dir, Project, small));
+        int scaleW = int.Parse(Regex.Match(smallText, @"scaleW=(\d+)").Groups[1].Value);
+        using SkiaSharp.SKBitmap atlas = SkiaSharp.SKBitmap.Decode(Path.Combine(fontCache, "FontAtlas_0.png"));
+        scaleW.ShouldBe(atlas.Width);
     }
 
     private sealed class RecordingGenerator : IFontFileGenerator
