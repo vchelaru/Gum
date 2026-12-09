@@ -78,7 +78,22 @@ public class VariableGridToggleOptions
             new ToggleButtonOption("Absolute Multiplied by Font Scale", DimensionUnitType.AbsoluteMultipliedByFontScale) { GumIconName = "HeightUnitsAbsoluteMultipliedByFontScale" },
             new ToggleButtonOption("Relative to Max of Children or Parent", DimensionUnitType.RelativeToMaxParentOrChildren) { GumIconName = "HeightRelativeToMaxChildrenOrParent" },
         };
-        GradientYUnits = YUnits.Where(option => !Equals(option.Value, PositionUnitType.PixelsFromBaseline)).ToArray();
+        // A gradient point's percentage is of the shape's own size, not its parent's. The icons stay: the strip's
+        // other buttons draw the outer box as the shape too.
+        GradientXUnits = new[]
+        {
+            XUnits[0],
+            XUnits[1],
+            XUnits[2],
+            new ToggleButtonOption("Percentage of Width", PositionUnitType.PercentageWidth) { GumIconName = "XUnitsPercentageParent" },
+        };
+        GradientYUnits = new[]
+        {
+            YUnits[0],
+            YUnits[1],
+            YUnits[2],
+            new ToggleButtonOption("Percentage of Height", PositionUnitType.PercentageHeight) { GumIconName = "YUnitsPercentageParent" },
+        };
         GradientRadiusUnits = new[]
         {
             new ToggleButtonOption("Absolute", DimensionUnitType.Absolute) { GumIconName = "WidthUnitsAbsolute" },
@@ -132,7 +147,10 @@ public class VariableGridToggleOptions
     public ToggleButtonOption[] YUnits { get; }
     public ToggleButtonOption[] XOrigin { get; }
 
-    /// <summary>The Y units a gradient point honors: every Y unit except baseline.</summary>
+    /// <summary>The X units of a gradient point; its percentage is of the shape's width.</summary>
+    public ToggleButtonOption[] GradientXUnits { get; }
+
+    /// <summary>The Y units a gradient point honors: every Y unit except baseline; its percentage is of the shape's height.</summary>
     public ToggleButtonOption[] GradientYUnits { get; }
 
     /// <summary>The gradient radius units the renderers honor (the radius is measured against the shape's width).</summary>
