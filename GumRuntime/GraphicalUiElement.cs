@@ -342,6 +342,9 @@ public partial class GraphicalUiElement : IRenderableIpso, IVisible, INotifyProp
     // Null until a categorical state is applied, so a visual that never uses one pays nothing.
     Dictionary<string, string>? _appliedCategoryStates;
 
+    /// <summary>The state last applied in each category, keyed by category name; null if none was.</summary>
+    internal IReadOnlyDictionary<string, string>? AppliedCategoryStates => _appliedCategoryStates;
+
     // the row or column index when anobject is sorted.
     // This is used by the stacking logic to properly sort objects
     public int StackedRowOrColumnIndex { get; set; } = -1;
