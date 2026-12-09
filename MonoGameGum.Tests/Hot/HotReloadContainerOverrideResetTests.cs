@@ -35,13 +35,15 @@ public class HotReloadContainerOverrideResetTests : BaseTestClass
         Action<StateSave>? configureButtonDefault = null,
         Action<StateSave>? configureEnabled = null,
         Action<StateSave>? configureOuter = null,
-        bool nested = false)
+        bool nested = false,
+        Action<StateSave>? configureScreen = null)
     {
         GumProjectSave project = new GumProjectSave();
 
         StandardElementSave container = new StandardElementSave { Name = "Container" };
         StateSave containerDefault = new StateSave { Name = "Default", ParentContainer = container };
         SetVariable(containerDefault, "Width", 100f, "float");
+        SetVariable(containerDefault, "Height", 100f, "float");
         container.States.Add(containerDefault);
         project.StandardElements.Add(container);
 
@@ -77,6 +79,7 @@ public class HotReloadContainerOverrideResetTests : BaseTestClass
             screen.Instances.Add(new InstanceSave { Name = "Button1", BaseType = "ButtonComp", ParentContainer = screen });
             configureOuter?.Invoke(screenDefault);
         }
+        configureScreen?.Invoke(screenDefault);
 
         return (project, screen);
     }
@@ -170,5 +173,58 @@ public class HotReloadContainerOverrideResetTests : BaseTestClass
         (_, GraphicalUiElement fresh) = Show(after, afterScreen, "Enabled", nested: true);
         fresh.Width.ShouldBe(200f, "sanity: Enabled no longer sets Width, so PanelComp's value shows");
         background.Width.ShouldBe(fresh.Width);
+    }
+
+    [Fact]
+    public void VariableRemovedFromComponentCategoryState_KeepsTheScreensOverrideThroughANestedComponent()
+    {
+        (GumProjectSave before, ScreenSave beforeScreen) = BuildProject(
+            configureEnabled: state => SetVariable(state, "Background.Width", 321f, "float"),
+            nested: true,
+            configureScreen: state => SetVariable(state, "Panel1.Button1.Background.Width", 200f, "float"));
+        (GraphicalUiElement screenGue, GraphicalUiElement background) = Show(before, beforeScreen, "Enabled", nested: true);
+        background.Width.ShouldBe(321f, "sanity: Enabled is set after the build, so it wins");
+
+        (GumProjectSave after, ScreenSave afterScreen) = BuildProject(
+            nested: true,
+            configureScreen: state => SetVariable(state, "Panel1.Button1.Background.Width", 200f, "float"));
+        Reload(screenGue, after, before);
+
+        (_, GraphicalUiElement fresh) = Show(after, afterScreen, "Enabled", nested: true);
+        fresh.Width.ShouldBe(200f, "sanity: Enabled no longer sets Width, so the screen's value shows");
+        background.Width.ShouldBe(fresh.Width);
+    }
+
+    [Fact]
+    public void ResetOfOneVariable_DoesNotReapplyTheScreensOtherUnchangedOverride()
+    {
+        (GumProjectSave before, ScreenSave beforeScreen) = BuildProject(
+            configureButtonDefault: state => SetVariable(state, "Background.Width", 321f, "float"),
+            configureOuter: state => SetVariable(state, "Button1.Background.Height", 200f, "float"));
+        (GraphicalUiElement screenGue, GraphicalUiElement background) = Show(before, beforeScreen, stateName: null);
+        background.Height = 77f;
+
+        (GumProjectSave after, _) = BuildProject(
+            configureOuter: state => SetVariable(state, "Button1.Background.Height", 200f, "float"));
+        Reload(screenGue, after, before);
+
+        background.Height.ShouldBe(77f, "the file did not change Height, so the value set in code stays (#6980)");
+    }
+
+    [Fact]
+    public void ResetOfChildWidth_DoesNotReapplyTheScreensUnchangedInstanceWidth()
+    {
+        (GumProjectSave before, ScreenSave beforeScreen) = BuildProject(
+            configureButtonDefault: state => SetVariable(state, "Background.Width", 321f, "float"),
+            configureOuter: state => SetVariable(state, "Button1.Width", 200f, "float"));
+        (GraphicalUiElement screenGue, _) = Show(before, beforeScreen, stateName: null);
+        GraphicalUiElement button1 = FindButton(screenGue, nested: false);
+        button1.Width = 77f;
+
+        (GumProjectSave after, _) = BuildProject(
+            configureOuter: state => SetVariable(state, "Button1.Width", 200f, "float"));
+        Reload(screenGue, after, before);
+
+        button1.Width.ShouldBe(77f, "only Background.Width was reset, so Button1's own Width set in code stays");
     }
 }
