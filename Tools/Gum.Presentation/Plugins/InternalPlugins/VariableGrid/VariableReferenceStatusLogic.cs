@@ -34,6 +34,19 @@ public class VariableReferenceStatusLogic : IVariableReferenceStatusLogic
     /// <inheritdoc/>
     public string? GetNote(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
+        // A list the instance's type declares is evaluated where it is written, in that type's scope (#9073).
+        if (instance != null)
+        {
+            VariableListSave? list = state.GetVariableListRecursive(instance.Name + ".VariableReferences");
+            ReferenceListDeclaration? declaration = ReferenceListDeclaration.Find(list, instance, owner, ObjectFinder.Self);
+            if (declaration?.IsInstanceType == true)
+            {
+                instance = null;
+                owner = declaration.Element;
+                state = declaration.State;
+            }
+        }
+
         string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
         if (state.GetValueRecursive(listName) is not IList lines)
         {
