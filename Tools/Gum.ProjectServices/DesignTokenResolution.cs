@@ -57,21 +57,22 @@ public static class DesignTokenResolution
     /// Every token (not group) in the token files of <paramref name="project"/>, with its DTCG type, for a picker. A file
     /// that cannot be read lists nothing.
     /// </summary>
-    public static IReadOnlyList<DesignTokenInfo> GetTokens(GumProjectSave project) => GetTokens(GetFiles(project), describeTypography: false);
+    public static IReadOnlyList<DesignTokenInfo> GetTokens(GumProjectSave project) => GetTokens(GetFiles(project), forTokensTab: false);
 
     /// <summary>
     /// Every token in <paramref name="files"/>, read fresh (nothing cached) against <paramref name="project"/>'s folder and rem
     /// base: the picker lists files the project does not list yet.
     /// </summary>
     public static IReadOnlyList<DesignTokenInfo> GetTokens(GumProjectSave project, IEnumerable<DesignTokenFileReference> files) =>
-        GetTokens(Create(project, files, string.Empty), describeTypography: false);
+        GetTokens(Create(project, files, string.Empty), forTokensTab: false);
 
     /// <summary>
     /// <see cref="GetTokens(GumProjectSave, IEnumerable{DesignTokenFileReference})"/> for the Tokens tab, which also shows a
-    /// typography token's values as its <see cref="DesignTokenInfo.Value"/> (<c>Arial · 18 px · Bold</c>).
+    /// typography token's values as its <see cref="DesignTokenInfo.Value"/> (<c>Arial · 18 px · Bold</c>) and a string token's
+    /// text without the quotes of a C# literal.
     /// </summary>
     public static IReadOnlyList<DesignTokenInfo> GetTokenTable(GumProjectSave project, IEnumerable<DesignTokenFileReference> files) =>
-        GetTokens(Create(project, files, string.Empty), describeTypography: true);
+        GetTokens(Create(project, files, string.Empty), forTokensTab: true);
 
     private static bool Resolve(string rightSide, out string resolved, out DesignTokenFailure? failure)
     {
@@ -121,7 +122,7 @@ public static class DesignTokenResolution
         return new DesignTokenFileSet(project, files, key, directory, open: null, caseChecker.FindCaseMismatch);
     }
 
-    private static IReadOnlyList<DesignTokenInfo> GetTokens(DesignTokenFileSet files, bool describeTypography)
+    private static IReadOnlyList<DesignTokenInfo> GetTokens(DesignTokenFileSet files, bool forTokensTab)
     {
         List<DesignTokenInfo> tokens = new List<DesignTokenInfo>();
         foreach (string alias in files.Context.Files.Keys)
@@ -134,7 +135,7 @@ public static class DesignTokenResolution
             {
                 if (!info.IsGroup)
                 {
-                    tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(files, alias, info, describeTypography), info.Description));
+                    tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(files, alias, info, forTokensTab), info.Description));
                 }
             }
         }
@@ -142,11 +143,15 @@ public static class DesignTokenResolution
     }
 
     // The value as the picker shows it: a color as #RRGGBB (AA when not opaque), a number or string as its literal,
-    // nothing for a composite such as typography, unless the Tokens tab asks for its summary.
-    private static string? DisplayValue(DesignTokenFileSet files, string alias, TokenInfo info, bool describeTypography)
+    // nothing for a composite such as typography. The Tokens tab shows a string's text and a typography token's summary.
+    private static string? DisplayValue(DesignTokenFileSet files, string alias, TokenInfo info, bool forTokensTab)
     {
         string token = "{" + alias + ":" + info.Path + "}";
-        if (info.Type == "typography" && describeTypography)
+        if (info.Type == "string" && forTokensTab)
+        {
+            return files.TryGetString(token, out string text, out _) ? text : null;
+        }
+        if (info.Type == "typography" && forTokensTab)
         {
             return files.TryGetTypography(token, out DesignTokenTypography? typography, out _) && typography != null
                 ? typography.FontFamily + " · " + typography.FontSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + " px"

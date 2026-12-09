@@ -48,6 +48,7 @@ public class TokensTabViewModelTests : BaseTestClass
             {
               "colors": { "$type": "color", "primary": { "$value": "#2255ff", "$description": "Main brand color" } },
               "numbers": { "$type": "number", "padding": { "$value": 24 } },
+              "strings": { "$type": "string", "title": { "$value": "Say \"hi\"" } },
               "typography": { "$type": "typography", "body": { "$value": {
                 "fontFamily": "Arial", "fontSize": { "value": 18, "unit": "px" }, "fontWeight": 700,
                 "letterSpacing": { "value": 0, "unit": "px" }, "lineHeight": 1.2 } } }
@@ -65,6 +66,9 @@ public class TokensTabViewModelTests : BaseTestClass
             (false, "primary", "#2255FF", "#2255FF", "Main brand color"),
             (true, "numbers", null, null, null),
             (false, "padding", "24", null, null),
+            // The text itself, not the C# literal a row's value would bake.
+            (true, "strings", null, null, null),
+            (false, "title", "Say \"hi\"", null, null),
             (true, "typography", null, null, null),
             (false, "body", "Arial · 18 px · Bold", null, null),
         });
