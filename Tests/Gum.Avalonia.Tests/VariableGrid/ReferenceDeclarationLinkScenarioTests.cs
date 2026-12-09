@@ -89,4 +89,30 @@ public class ReferenceDeclarationLinkScenarioTests
         grid.FocusedMemberName().ShouldBe("Follower.Y");
         grid.Member("Y").DetailAction.ShouldNotBeNull();
     }
+
+    [AvaloniaFact]
+    public void ARowWhoseDetailRecomputesOnAValueChange_KeepsTheSetInLineAndItsLink()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        grid.Project.AddInstance(button, "Leader", "Container");
+        InstanceSave follower = grid.Project.AddInstance(button, "Follower", "Container");
+        StateSaveCategory category = grid.Project.AddCategory(button, "ButtonCategory");
+        StateSave enabled = grid.Project.AddState(button, category, "Enabled");
+        grid.Select(button);
+        grid.Select(follower);
+        grid.TypeLinesAndApply("VariableReferences", "XUnits = Leader.XUnits");
+        grid.Select(enabled);
+        string builtText = grid.Member("XUnits").DetailText.ShouldNotBeNull();
+        builtText.ShouldContain("Set in Default state");
+
+        // XUnits recomputes its detail text whenever its value changes.
+        grid.Member("XUnits").SimulateValueChanged();
+        grid.Settle();
+
+        grid.Member("XUnits").DetailText.ShouldBe(builtText);
+        grid.ClickDetailLink("XUnits", "Default state");
+        grid.SelectedState.SelectedStateSave.ShouldBe(button.DefaultState);
+        grid.FocusedMemberName().ShouldBe("Follower.XUnits");
+    }
 }
