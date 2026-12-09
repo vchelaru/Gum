@@ -907,6 +907,16 @@ public class ElementSaveDisplayer
                     entry.DetailAction = _referenceLinkLogic.GetUnlinkAction(propertyData.OriginalName, instance, instanceOwner, stateSave);
                 }
 
+                // A reference declared in another state or a base element is unlinked there, so the row says where (#9070).
+                ReferenceDeclaration? declaration = !isToken && entry.DetailAction == null
+                    ? _referenceLinkLogic.GetDeclaration(propertyData.OriginalName, instance, instanceOwner, stateSave)
+                    : null;
+                if (declaration != null)
+                {
+                    (entry.DetailText, DetailTextLink link) = declaration.AppendTo(entry.DetailText);
+                    entry.MoreDetailLinks = new[] { link };
+                }
+
                 // The note is a second line under "Set by ...": the row keeps its last value (#7512).
                 string? note = _referenceStatusLogic.GetNote(propertyData.OriginalName, instance, instanceOwner, stateSave);
                 if (!string.IsNullOrEmpty(note))
@@ -931,7 +941,11 @@ public class ElementSaveDisplayer
         if (propertyData.SetBy != null)
         {
             // Placed on the finished text: lines added later only follow the "Set by" line, so its position holds.
-            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName, entry.DetailText);
+            IReadOnlyList<DetailTextLink>? categoryLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName, entry.DetailText);
+            if (categoryLinks != null)
+            {
+                entry.MoreDetailLinks = entry.MoreDetailLinks == null ? categoryLinks : entry.MoreDetailLinks.Concat(categoryLinks).ToList();
+            }
         }
 
         return entry;
