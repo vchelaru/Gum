@@ -39,4 +39,22 @@ public class ReferenceDeclarationScreenshotTests
         grid.Settle();
         PrScreenshot.SaveWindowAtZoomLevels(grid.Input.Window, "9070-derived-component");
     });
+
+    [Fact]
+    public void ReferenceInTheInstanceType_SaysWhereItIsSet() => PrScreenshot.Run(() =>
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        grid.Project.AddInstance(button, "Leader", "Container");
+        grid.Select(button);
+        grid.TypeLinesAndApply("VariableReferences", "Y = Leader.Y");
+        ScreenSave screen = grid.Project.AddScreen("MainScreen");
+        InstanceSave buttonInstance = grid.Project.AddInstance(screen, "ButtonInstance", "Button");
+        grid.Select(screen);
+        grid.Select(buttonInstance);
+        grid.Input.TypeInto(grid.View.FilterTextBox, "Y");
+        grid.Settle();
+
+        PrScreenshot.SaveWindow(grid.Input.Window, "9073-instance-type");
+    });
 }

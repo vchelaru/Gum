@@ -48,8 +48,9 @@ public interface IVariableReferenceLinkLogic
     /// <summary>
     /// Returns where the reference assigning <paramref name="variableName"/> is declared when <paramref name="state"/>
     /// only inherits it: another state of <paramref name="owner"/> ("Set in Default state") or a base element
-    /// ("Set in base Button"). The link selects that element, instance and state and focuses the row there, where its
-    /// Unlink is. Null when the state's own list holds the reference, or no state of the element or its bases does.
+    /// ("Set in base Button"), or the instance's type or a base of it ("Set in Button, Default state"). The link selects
+    /// that element, instance and state and focuses the row there, where its Unlink is. Null when the state's own list
+    /// holds the reference, or none of those elements does.
     /// </summary>
     /// <param name="variableName">The unqualified variable the row shows, such as <c>X</c> or <c>Red</c>.</param>
     /// <param name="instance">The instance the row belongs to; null on an element-level row.</param>
@@ -146,6 +147,14 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     /// <inheritdoc/>
     public ReferenceDeclaration? GetDeclaration(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
+        // The instance's type (or a base of it) holds the line on its own element-level row (#9073).
+        ReferenceListDeclaration? typeDeclaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, variableName, _objectFinder);
+        if (typeDeclaration != null)
+        {
+            return Declaration("Set in ", typeDeclaration.Element.Name + ", " + typeDeclaration.State.Name + " state",
+                typeDeclaration.Element, null, typeDeclaration.State, variableName);
+        }
+
         string listName = GetListName(instance);
         // A state's own list replaces inherited ones, so a row it holds is unlinked here, not elsewhere.
         if (state.VariableLists.Any(item => item.Name == listName))
@@ -161,26 +170,23 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
             return null;
         }
 
-        foreach (ElementSave element in new[] { owner }.Concat(_objectFinder.GetBaseElements(owner)))
+        ReferenceListDeclaration? found = ReferenceListDeclaration.Find(list, instance, owner, _objectFinder);
+        if (found == null || found.IsInstanceType)
         {
-            StateSave? declaring = element.AllStates.FirstOrDefault(candidate => candidate.VariableLists.Contains(list));
-            if (declaring == null)
-            {
-                continue;
-            }
-
-            string stateText = declaring.Name + " state";
-            if (element == owner)
-            {
-                return Declaration("Set in ", stateText, element, instance, declaring, variableName);
-            }
-
-            InstanceSave? baseInstance = instance == null ? null : element.GetInstance(instance.Name);
-            string location = declaring == element.DefaultState ? element.Name : element.Name + ", " + stateText;
-            return Declaration("Set in base ", location, element, baseInstance, declaring, variableName);
+            return null;
         }
 
-        return null;
+        ElementSave element = found.Element;
+        StateSave declaring = found.State;
+        string stateText = declaring.Name + " state";
+        if (element == owner)
+        {
+            return Declaration("Set in ", stateText, element, instance, declaring, variableName);
+        }
+
+        InstanceSave? baseInstance = instance == null ? null : element.GetInstance(instance.Name);
+        string location = declaring == element.DefaultState ? element.Name : element.Name + ", " + stateText;
+        return Declaration("Set in base ", location, element, baseInstance, declaring, variableName);
     }
 
     private ReferenceDeclaration Declaration(string prefix, string location, ElementSave element, InstanceSave? instance,
