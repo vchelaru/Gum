@@ -297,12 +297,28 @@ public sealed class TokensTabView : Grid
         MenuItem setAlias = new MenuItem { Header = "Set alias" };
         MenuItem useValue = new MenuItem { Header = "Use a value instead", IsVisible = row.IsAlias };
         useValue.Click += (_, _) => ViewModel?.ClearAlias(row);
+        MenuItem rename = new MenuItem { Header = "Rename" };
+        rename.Click += (_, _) => ViewModel?.RenameToken(row);
+        MenuItem move = new MenuItem { Header = "Move to group" };
         MenuItem delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => ViewModel?.DeleteToken(row);
-        ContextMenu menu = new ContextMenu { ItemsSource = row.IsAlias ? new[] { setAlias, useValue, delete } : new[] { setAlias, delete } };
+        ContextMenu menu = new ContextMenu
+        {
+            ItemsSource = row.IsAlias ? new[] { setAlias, useValue, rename, move, delete } : new[] { setAlias, rename, move, delete },
+        };
         // Opened, not Opening: a menu opened from code raises no Opening.
         menu.Opened += (_, _) =>
         {
+            System.Collections.Generic.List<MenuItem> groups = (ViewModel?.MoveTargets(row) ?? Array.Empty<string>())
+                .Select(path =>
+                {
+                    MenuItem group = new MenuItem { Header = path };
+                    group.Click += (_, _) => ViewModel?.TryMove(row, path);
+                    return group;
+                })
+                .ToList();
+            move.ItemsSource = groups;
+            move.IsEnabled = groups.Count > 0;
             System.Collections.Generic.List<MenuItem> targets = (ViewModel?.AliasCandidates(row) ?? Array.Empty<string>())
                 .Select(path =>
                 {

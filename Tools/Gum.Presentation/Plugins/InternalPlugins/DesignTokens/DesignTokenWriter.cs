@@ -40,8 +40,11 @@ public interface IDesignTokenWriter
     /// file, re-bakes the rows that read tokens, and records the step in that file's history. False with AmberIndex's
     /// <paramref name="refusal"/> when it refuses, or with why the file could not be written, leaving it as it was.
     /// <paramref name="description"/> names the step in the History tab, such as <c>Set colors.primary to #33CC99</c>.
+    /// <paramref name="rewrites"/> are element rows a rename or move rewrites; they join the same step, so undo and redo
+    /// move the file and the rows together.
     /// </summary>
-    bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal);
+    bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
+        IReadOnlyList<DesignTokenRowRewrite>? rewrites = null);
 
     /// <summary>
     /// The descriptions of the file's steps, oldest first, and the index of the last applied one (-1 when none is), for
@@ -146,7 +149,8 @@ public class DesignTokenWriter : IDesignTokenWriter
     }
 
     /// <inheritdoc/>
-    public bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal)
+    public bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
+        IReadOnlyList<DesignTokenRowRewrite>? rewrites = null)
     {
         if (!File.Exists(fullPath))
         {
@@ -170,7 +174,9 @@ public class DesignTokenWriter : IDesignTokenWriter
         {
             return false;
         }
-        HistoryOf(fullPath).Record(description, before, after);
+        IReadOnlyList<DesignTokenRowRewrite> rows = rewrites ?? Array.Empty<DesignTokenRowRewrite>();
+        ApplyRows(rows, forward: true);
+        HistoryOf(fullPath).Record(description, before, after, rows);
         HistoryChanged?.Invoke(fullPath);
         Rebake();
         return true;
@@ -190,9 +196,10 @@ public class DesignTokenWriter : IDesignTokenWriter
             return;
         }
         TokenFileHistory history = HistoryOf(fullPath);
-        (_, byte[] before, byte[] after) = history.Steps[history.Index - 1];
+        (_, byte[] before, byte[] after, IReadOnlyList<DesignTokenRowRewrite> rows) = history.Steps[history.Index - 1];
         if (ReplaceFile(fullPath, after, before))
         {
+            ApplyRows(rows, forward: false);
             history.Index--;
             HistoryChanged?.Invoke(fullPath);
             Rebake();
@@ -207,9 +214,10 @@ public class DesignTokenWriter : IDesignTokenWriter
             return;
         }
         TokenFileHistory history = HistoryOf(fullPath);
-        (_, byte[] before, byte[] after) = history.Steps[history.Index];
+        (_, byte[] before, byte[] after, IReadOnlyList<DesignTokenRowRewrite> rows) = history.Steps[history.Index];
         if (ReplaceFile(fullPath, before, after))
         {
+            ApplyRows(rows, forward: true);
             history.Index++;
             HistoryChanged?.Invoke(fullPath);
             Rebake();
@@ -258,6 +266,32 @@ public class DesignTokenWriter : IDesignTokenWriter
         _undoManager.RecordState();
     }
 
+    // Writes the rows of a rename or move (or puts them back) and saves their elements; Rebake follows and re-applies values.
+    private void ApplyRows(IReadOnlyList<DesignTokenRowRewrite> rows, bool forward)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (rows.Count == 0 || project == null)
+        {
+            return;
+        }
+        IReadOnlyList<ElementSave> changed = DesignTokenUsages.ApplyRewrites(project, rows, forward, out int skipped);
+        foreach (ElementSave element in changed)
+        {
+            _fileCommands.TryAutoSaveElement(element);
+        }
+        if (skipped > 0)
+        {
+            _outputManager.AddOutput($"Kept {skipped} token row(s) that changed since the rename.");
+        }
+        UpdateElementHistories(rows, forward);
+    }
+
+    // The seam for the element undo histories, whose snapshots still hold the rows' old text: what they should do is an
+    // open design decision (#9018 PR5), so for now they are left as they are.
+    private void UpdateElementHistories(IReadOnlyList<DesignTokenRowRewrite> rows, bool forward)
+    {
+    }
+
     private TokenFileHistory HistoryOf(string fullPath)
     {
         string key = Key(fullPath);
@@ -271,15 +305,16 @@ public class DesignTokenWriter : IDesignTokenWriter
 
     private static string Key(string fullPath) => new FilePath(fullPath).StandardizedCaseSensitive;
 
-    // One file's steps, each its description and the bytes before and after; Index is how many are applied.
+    // One file's steps, each its description, the bytes before and after, and the element rows a rename or move rewrote;
+    // Index is how many are applied.
     private sealed class TokenFileHistory
     {
         public TokenFileHistory()
         {
-            Steps = new List<(string Description, byte[] Before, byte[] After)>();
+            Steps = new List<(string Description, byte[] Before, byte[] After, IReadOnlyList<DesignTokenRowRewrite> Rows)>();
         }
 
-        public List<(string Description, byte[] Before, byte[] After)> Steps { get; }
+        public List<(string Description, byte[] Before, byte[] After, IReadOnlyList<DesignTokenRowRewrite> Rows)> Steps { get; }
 
         public int Index { get; set; }
 
@@ -287,10 +322,10 @@ public class DesignTokenWriter : IDesignTokenWriter
 
         public bool CanRedo => Index < Steps.Count;
 
-        public void Record(string description, byte[] before, byte[] after)
+        public void Record(string description, byte[] before, byte[] after, IReadOnlyList<DesignTokenRowRewrite> rows)
         {
             Steps.RemoveRange(Index, Steps.Count - Index);
-            Steps.Add((description, before, after));
+            Steps.Add((description, before, after, rows));
             Index = Steps.Count;
         }
     }

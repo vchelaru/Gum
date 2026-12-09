@@ -219,4 +219,43 @@ public class DesignTokenWriterTests : BaseTestClass
         _sut.GetHistory(Path.Combine(_directory, "Other.tokens.json"), out int none).ShouldBeEmpty();
         none.ShouldBe(-1);
     }
+
+    private string ReferenceLine => (string)_card.DefaultState!.VariableLists.Single().ValueAsIList![0]!;
+
+    [Fact]
+    public void TryEdit_WithRowRewrites_ShouldRewriteTheRowsWithTheFile_AndUndoAndRedoShouldMoveBothAsOneStep()
+    {
+        IReadOnlyList<DesignTokenRowRewrite> rewrites = DesignTokenUsages.PlanRewrite(_project, "{Design:numbers.padding}", "{Design:numbers.gap}");
+
+        _sut.TryEdit(_tokenPath, "Rename numbers.padding to gap", document => DesignTokenStructure.Rename(document, "numbers.padding", "gap"),
+            out string? refusal, rewrites).ShouldBeTrue(refusal);
+
+        File.ReadAllText(_tokenPath).ShouldContain("\"gap\": { \"$value\": 24 }");
+        ReferenceLine.ShouldBe("Width = {Design:numbers.gap}");
+        CardWidth.ShouldBe(24f);
+        _fileCommands.Verify(commands => commands.TryAutoSaveElement(_card), Times.AtLeastOnce);
+        _sut.GetHistory(_tokenPath, out _).ShouldBe(new[] { "Rename numbers.padding to gap" });
+
+        _sut.Undo(_tokenPath);
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
+        CardWidth.ShouldBe(24f);
+
+        _sut.Redo(_tokenPath);
+
+        ReferenceLine.ShouldBe("Width = {Design:numbers.gap}");
+        File.ReadAllText(_tokenPath).ShouldContain("\"gap\"");
+    }
+
+    [Fact]
+    public void TryEdit_WithRowRewrites_WhenTheFileRefuses_ShouldLeaveTheRows()
+    {
+        IReadOnlyList<DesignTokenRowRewrite> rewrites = DesignTokenUsages.PlanRewrite(_project, "{Design:numbers.padding}", "{Design:numbers.gap}");
+
+        _sut.TryEdit(_tokenPath, "Rename", document => DesignTokenStructure.Rename(document, "numbers.missing", "gap"), out _, rewrites)
+            .ShouldBeFalse();
+
+        ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
+    }
 }
