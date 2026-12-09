@@ -318,7 +318,8 @@ internal static class DesignTokenChip
         return header;
     }
 
-    private static Border? CreateSwatch(string? swatchColor)
+    /// <summary>A token swatch for a <c>#RRGGBB</c> or <c>#RRGGBBAA</c> value; null when there is none. The Tokens tab shows the same.</summary>
+    internal static Border? CreateSwatch(string? swatchColor)
     {
         if (swatchColor == null || !Color.TryParse(ToArgb(swatchColor), out Color color))
         {

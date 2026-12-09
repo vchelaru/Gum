@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using AmberIndex;
+using CommunityToolkit.Mvvm.Input;
+using Gum.Commands;
+using Gum.DataTypes;
+using Gum.Logic.FileWatch;
+using Gum.Mvvm;
+using Gum.ProjectServices;
+using Gum.Services;
+using Gum.ToolStates;
+using ToolsUtilities;
+
+namespace Gum.Plugins.InternalPlugins.DesignTokens;
+
+/// <summary>Opens the Tokens tab on a token; the chip menu's Show in Tokens tab calls it (#9018).</summary>
+public interface IDesignTokensTab
+{
+    /// <summary>Selects <paramref name="token"/>'s file and row and brings the Tokens tab forward.</summary>
+    void ShowToken(DesignTokenInfo token);
+}
+
+/// <summary>A token file the Tokens tab can show, listed in the <c>.gumx</c> or found in the project folder.</summary>
+/// <param name="Alias">The alias rows read it by, such as <c>Design</c>.</param>
+/// <param name="Path">The path relative to the project folder.</param>
+/// <param name="FullPath">The absolute path.</param>
+public record DesignTokenFileItem(string Alias, string Path, string FullPath)
+{
+    /// <summary>The file picker's text, such as <c>Design · Design.tokens.json</c>.</summary>
+    public string DisplayName => Alias + " · " + System.IO.Path.GetFileName(Path);
+}
+
+/// <summary>A row of the Tokens tab: a top-level group heading, or a token in it.</summary>
+/// <param name="IsGroup">Whether this is a group heading.</param>
+/// <param name="Name">The group's name, or the token's path inside its group (<c>primary</c>, <c>brand.primary</c>).</param>
+/// <param name="Path">The full dot path (<c>colors.primary</c>), or the group's name.</param>
+/// <param name="Type">The token's DTCG type; on a heading, the type its tokens share, or null when they differ.</param>
+/// <param name="Value">The value as shown (<c>#2255FF</c>, <c>24</c>, <c>Arial · 18 px</c>); null for a heading.</param>
+/// <param name="SwatchColor">A color token's value, shown as a swatch.</param>
+/// <param name="Description">The token's <c>$description</c>.</param>
+public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string? Type, string? Value = null,
+    string? SwatchColor = null, string? Description = null)
+{
+    /// <summary>Whether this is a token row, not a heading.</summary>
+    public bool IsToken => !IsGroup;
+}
+
+/// <summary>
+/// The Tokens tab (#9018): the project's token files, one at a time, as a table grouped by top-level group, and the empty
+/// state that creates <c>Design.tokens.json</c>. Read-only for now; rows are keyed by alias and path, so a later override
+/// layer per alias (a mode) changes the values shown, not the shape.
+/// </summary>
+public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
+{
+    /// <summary>The file New token file creates, beside the <c>.gumx</c>, as Save as Token does.</summary>
+    public const string NewFileAlias = "Design";
+
+    private readonly IProjectState _projectState;
+    private readonly IFileCommands _fileCommands;
+    private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
+    private readonly IFileSystemRevealService _revealService;
+    private string? _shownKey;
+    private bool _isRefreshing;
+
+    /// <summary>Creates the view model.</summary>
+    public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IFileWatchIgnoreList fileWatchIgnoreList,
+        IFileSystemRevealService revealService)
+    {
+        _projectState = projectState;
+        _fileCommands = fileCommands;
+        _fileWatchIgnoreList = fileWatchIgnoreList;
+        _revealService = revealService;
+    }
+
+    /// <summary>Raised by <see cref="ShowToken"/>; the plugin selects the tab.</summary>
+    public event Action? ShowRequested;
+
+    /// <summary>The project's token files: the listed ones, then those found in its folder.</summary>
+    public ObservableCollection<DesignTokenFileItem> Files { get; } = new();
+
+    /// <summary>The selected file's groups and tokens.</summary>
+    public ObservableCollection<DesignTokenTableRow> Rows { get; } = new();
+
+    /// <summary>The file the table shows.</summary>
+    public DesignTokenFileItem? SelectedFile
+    {
+        get => Get<DesignTokenFileItem?>();
+        set
+        {
+            if (Set(value) && !_isRefreshing)
+            {
+                FillRows();
+            }
+        }
+    }
+
+    /// <summary>The selected row.</summary>
+    public DesignTokenTableRow? SelectedRow
+    {
+        get => Get<DesignTokenTableRow?>();
+        set => Set(value);
+    }
+
+    /// <summary>Whether a project is loaded.</summary>
+    public bool HasProject
+    {
+        get => Get<bool>();
+        private set => Set(value);
+    }
+
+    /// <summary>Whether the project has more than one token file, so the file picker shows.</summary>
+    public bool IsFilePickerVisible
+    {
+        get => Get<bool>();
+        private set => Set(value);
+    }
+
+    /// <summary>Whether a file is selected, so the table and its toolbar show.</summary>
+    [DependsOn(nameof(SelectedFile))]
+    public bool IsTableVisible => SelectedFile != null;
+
+    /// <summary>Whether a loaded project has no token file.</summary>
+    [DependsOn(nameof(SelectedFile))]
+    [DependsOn(nameof(HasProject))]
+    public bool IsEmptyStateVisible => HasProject && SelectedFile == null;
+
+    /// <summary>Whether New token file is offered: the project's version reads token files.</summary>
+    public bool CanCreateTokenFile
+    {
+        get => Get<bool>();
+        private set
+        {
+            if (Set(value))
+            {
+                NewTokenFileCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>The empty state's explanation.</summary>
+    public string EmptyStateMessage
+    {
+        get => Get<string>() ?? string.Empty;
+        private set => Set(value);
+    }
+
+    /// <summary>Reads the token files again and refills the table, keeping the selected file when it is still there.</summary>
+    public void Refresh()
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        _shownKey = KeyOf(project);
+        string? selectedAlias = SelectedFile?.Alias;
+        List<DesignTokenFileItem> files = ReadFiles(project);
+
+        _isRefreshing = true;
+        try
+        {
+            Files.Clear();
+            foreach (DesignTokenFileItem file in files)
+            {
+                Files.Add(file);
+            }
+            SelectedFile = files.FirstOrDefault(file => file.Alias == selectedAlias) ?? files.FirstOrDefault();
+        }
+        finally
+        {
+            _isRefreshing = false;
+        }
+
+        HasProject = project != null && !string.IsNullOrEmpty(project.FullFileName);
+        IsFilePickerVisible = files.Count > 1;
+        CanCreateTokenFile = HasProject && project!.UsesDesignTokens;
+        EmptyStateMessage = !HasProject || project!.UsesDesignTokens
+            ? "Tokens are named colors, sizes and fonts that Gum and other tools can share."
+            : $"Design tokens need project version {(int)GumProjectSave.GumxVersions.DesignTokens}, and this project is version {project.Version}.";
+        FillRows();
+    }
+
+    /// <summary>
+    /// <see cref="Refresh"/> when the project, its token file list, or a token file (<see cref="DesignTokenResolution.Generation"/>)
+    /// changed since the table was filled.
+    /// </summary>
+    public void RefreshIfStale()
+    {
+        if (KeyOf(_projectState.GumProjectSave) != _shownKey)
+        {
+            Refresh();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ShowToken(DesignTokenInfo token)
+    {
+        Refresh();
+        DesignTokenFileItem? file = Files.FirstOrDefault(item => item.Alias == token.Alias);
+        if (file != null)
+        {
+            SelectedFile = file;
+            SelectedRow = Rows.FirstOrDefault(row => row.IsToken && row.Path == token.Path);
+        }
+        ShowRequested?.Invoke();
+    }
+
+    /// <summary>Creates <c>Design.tokens.json</c> beside the <c>.gumx</c> with no tokens, lists it under alias <c>Design</c>, and shows it.</summary>
+    [RelayCommand(CanExecute = nameof(CanCreateTokenFile))]
+    private void NewTokenFile()
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || !CanCreateTokenFile)
+        {
+            return;
+        }
+        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = NewFileAlias, Path = NewFileAlias + ".tokens.json" };
+        string fullPath = FullPathOf(project, reference.Path);
+        if (!File.Exists(fullPath))
+        {
+            byte[] bytes = TokenDocument.Create().ToUtf8Bytes();
+            FilePath filePath = new FilePath(fullPath);
+            _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
+            File.WriteAllBytes(fullPath, bytes);
+            _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+        }
+        project.DesignTokenFiles.Add(reference);
+        _fileCommands.TryAutoSaveProject();
+        DesignTokenResolution.Invalidate();
+        Refresh();
+    }
+
+    /// <summary>Opens the selected file in the OS's default app for it.</summary>
+    [RelayCommand]
+    private void OpenInEditor()
+    {
+        if (SelectedFile != null)
+        {
+            _revealService.OpenFile(SelectedFile.FullPath);
+        }
+    }
+
+    private void FillRows()
+    {
+        Rows.Clear();
+        GumProjectSave? project = _projectState.GumProjectSave;
+        DesignTokenFileItem? file = SelectedFile;
+        if (project == null || file == null)
+        {
+            return;
+        }
+        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = file.Alias, Path = file.Path };
+        IReadOnlyList<DesignTokenInfo> tokens = DesignTokenResolution.GetTokenTable(project, new[] { reference });
+
+        // A token at the top level has no group heading; the others follow their group, in file order.
+        foreach (IGrouping<string, DesignTokenInfo> group in tokens.GroupBy(token => GroupOf(token.Path)))
+        {
+            if (group.Key.Length > 0)
+            {
+                List<string?> types = group.Select(token => token.Type).Distinct().ToList();
+                Rows.Add(new DesignTokenTableRow(true, group.Key, group.Key, types.Count == 1 ? types[0] : null));
+            }
+            foreach (DesignTokenInfo token in group)
+            {
+                string name = group.Key.Length == 0 ? token.Path : token.Path.Substring(group.Key.Length + 1);
+                Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
+                    token.Type == "color" ? token.Value : null, token.Description));
+            }
+        }
+    }
+
+    private static string GroupOf(string path)
+    {
+        int dot = path.IndexOf('.');
+        return dot < 0 ? string.Empty : path.Substring(0, dot);
+    }
+
+    private static List<DesignTokenFileItem> ReadFiles(GumProjectSave? project)
+    {
+        if (project == null || string.IsNullOrEmpty(project.FullFileName))
+        {
+            return new List<DesignTokenFileItem>();
+        }
+        IEnumerable<DesignTokenFileReference> files = project.UsesDesignTokens
+            ? project.DesignTokenFiles.Concat(DesignTokenFileDiscovery.FindUnlistedFiles(project))
+            : project.DesignTokenFiles;
+        return files.Select(file => new DesignTokenFileItem(file.Alias, file.Path, FullPathOf(project, file.Path))).ToList();
+    }
+
+    private static string FullPathOf(GumProjectSave project, string path) =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, path));
+
+    private static string? KeyOf(GumProjectSave? project) => project == null
+        ? null
+        : project.FullFileName + "|" + string.Join("|", project.DesignTokenFiles.Select(file => file.Alias + "=" + file.Path)) + "|" +
+          DesignTokenResolution.Generation;
+}

@@ -114,6 +114,39 @@ public class DesignTokenPickerTests : BaseTestClass
     }
 
     [Fact]
+    public void BuildMenu_OnABoundRow_ShouldOfferShowInTokensTab_BeforeOpenInEditor_OnlyWhileTheTokenExists()
+    {
+        Mock<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab> tokensTab = new();
+        Mock<IProjectState> projectState = new();
+        projectState.Setup(state => state.GumProjectSave).Returns(_project);
+        DesignTokenPicker sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object,
+            _undoManager.Object, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
+            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>(),
+            tokensTab.Object);
+        VariableListSave<string> references = new VariableListSave<string>
+        {
+            Name = "Label.VariableReferences",
+            Type = "string",
+            Value = new List<string> { "X = {Brand:spacing.md}" },
+        };
+        _button.DefaultState!.VariableLists.Add(references);
+
+        IReadOnlyList<DesignTokenMenuItem> menu = sut.BuildMenu(Row("X", "number", "dimension"));
+
+        menu.Select(item => item.Header).ShouldBe(new[] { "md", "lg", "", "Show in Tokens tab", "Open Brand.tokens.json in Editor" });
+        menu[3].Execute!();
+        tokensTab.Verify(tab => tab.ShowToken(It.Is<DesignTokenInfo>(token => token.Alias == "Brand" && token.Path == "spacing.md")), Times.Once);
+
+        // A binding to a token its file no longer has: nothing to show.
+        references.Value[0] = "X = {Brand:spacing.gone}";
+        sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
+
+        // An unbound row: nothing to show either.
+        references.Value.Clear();
+        sut.BuildMenu(Row("X", "number", "dimension")).Select(item => item.Header).ShouldNotContain("Show in Tokens tab");
+    }
+
+    [Fact]
     public void BuildMenu_ShouldHeadEachSet_WhenTokensComeFromSeveralFilesOrGroups()
     {
         File.WriteAllText(Path.Combine(_directory, "Tokens", "Theme.tokens.json"),

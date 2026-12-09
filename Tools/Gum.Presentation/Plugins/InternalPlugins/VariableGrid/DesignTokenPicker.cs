@@ -7,6 +7,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
+using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.ProjectServices;
 using Gum.Services.Dialogs;
 using AmberIndex;
@@ -165,7 +166,12 @@ public class DesignTokenPicker : IDesignTokenPicker
     private readonly IDialogService _dialogService;
     private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
     private readonly IOutputManager _outputManager;
+    // Null only in tests that build the picker without the Tokens tab; the tool always registers it.
+    private readonly IDesignTokensTab? _tokensTab;
     private CachedTokens? _cache;
+
+    /// <summary>The menu item, on a bound row's chip, that opens the Tokens tab on the bound token (#9018).</summary>
+    public const string ShowInTokensTabHeader = "Show in Tokens tab";
 
     /// <summary>The menu item, on the chip and the row's right-click menu, that runs <see cref="SaveAsToken"/>.</summary>
     public const string SaveAsTokenHeader = "Save as Token...";
@@ -177,8 +183,9 @@ public class DesignTokenPicker : IDesignTokenPicker
     public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
         IFileSystemRevealService revealService, IUndoManager undoManager, IPluginManager pluginManager,
         Lazy<IVariableReferenceLogic> variableReferenceLogic, IDialogService dialogService, IFileWatchIgnoreList fileWatchIgnoreList,
-        IOutputManager outputManager)
+        IOutputManager outputManager, IDesignTokensTab? tokensTab = null)
     {
+        _tokensTab = tokensTab;
         _dialogService = dialogService;
         _fileWatchIgnoreList = fileWatchIgnoreList;
         _outputManager = outputManager;
@@ -296,9 +303,14 @@ public class DesignTokenPicker : IDesignTokenPicker
         List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
         bool canSave = CanSaveAsToken(row);
         bool canSaveTextStyle = CanSaveTextStyleAsToken(row);
+        DesignTokenInfo? bound = binding == null ? null : GetTokens(refresh: false).FirstOrDefault(token => token.Reference == binding);
         if ((files.Count > 0 || canSave || canSaveTextStyle) && items.Count > 0)
         {
             items.Add(DesignTokenMenuItem.Separator());
+        }
+        if (bound != null && _tokensTab != null)
+        {
+            items.Add(new DesignTokenMenuItem(ShowInTokensTabHeader, () => _tokensTab.ShowToken(bound)));
         }
         if (canSave)
         {

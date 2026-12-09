@@ -274,6 +274,10 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IVariableInCategoryPropagationLogic, VariableInCategoryPropagationLogic>();
         services.AddSingleton<IFileSystemRevealService, FileSystemRevealService>();
         services.AddSingleton<IDesignTokenPicker, DesignTokenPicker>();
+        // The Tokens tab's view model; the picker's Show in Tokens tab reaches it through IDesignTokensTab (#9018).
+        services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>();
+        services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>(provider =>
+            provider.GetRequiredService<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>());
         services.AddSingleton<Diagnostics.IDiagnosticsEnvironment, Diagnostics.DiagnosticsEnvironment>();
         services.AddSingleton<Diagnostics.IDiagnosticsContentSource, Diagnostics.DiagnosticsContentSource>();
         // The property grid's file pickers, through the head's dialog service (phase 70).
