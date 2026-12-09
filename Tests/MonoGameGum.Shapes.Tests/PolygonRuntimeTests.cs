@@ -105,4 +105,22 @@ public class PolygonRuntimeTests : RegistrationIsolatedTest
         source.GetPointAt(0).ShouldBe(new NumericsVector2(0, 0));
         ((FilledPolygon)source.RenderableComponent!).Points[0].ShouldBe(new NumericsVector2(0, 0));
     }
+
+    // #8605: the tool's Polygon variables reach the runtime by name.
+    [Fact]
+    public void SetProperty_FillVariables_ReachFillSlot()
+    {
+        PolygonRuntime sut = new();
+        FilledPolygon fill = (FilledPolygon)sut.RenderableComponent!;
+
+        sut.SetProperty("IsFilled", true);
+        sut.SetProperty("FillRed", 10);
+        sut.SetProperty("FillGreen", 20);
+        sut.SetProperty("FillBlue", 30);
+        sut.SetProperty("FillAlpha", 40);
+
+        sut.IsFilled.ShouldBeTrue();
+        sut.FillColor.ShouldBe(new Color(10, 20, 30, 40));
+        fill.Color.ShouldBe(new Color(10, 20, 30, 40));
+    }
 }

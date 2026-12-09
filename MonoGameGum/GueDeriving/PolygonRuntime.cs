@@ -114,6 +114,34 @@ public class PolygonRuntime : InteractiveGue
         }
     }
 
+    /// <summary>Red channel of <see cref="FillColor"/>.</summary>
+    public int FillRed
+    {
+        get => _fillColor.R;
+        set => FillColor = new Color((byte)value, _fillColor.G, _fillColor.B, _fillColor.A);
+    }
+
+    /// <summary>Green channel of <see cref="FillColor"/>.</summary>
+    public int FillGreen
+    {
+        get => _fillColor.G;
+        set => FillColor = new Color(_fillColor.R, (byte)value, _fillColor.B, _fillColor.A);
+    }
+
+    /// <summary>Blue channel of <see cref="FillColor"/>.</summary>
+    public int FillBlue
+    {
+        get => _fillColor.B;
+        set => FillColor = new Color(_fillColor.R, _fillColor.G, (byte)value, _fillColor.A);
+    }
+
+    /// <summary>Alpha channel of <see cref="FillColor"/>.</summary>
+    public int FillAlpha
+    {
+        get => _fillColor.A;
+        set => FillColor = new Color(_fillColor.R, _fillColor.G, _fillColor.B, (byte)value);
+    }
+
     void PushFillColor()
     {
         if (_fill != null)

@@ -460,4 +460,20 @@ public class StandardElementBackfillVersionGateTests : BaseTestClass
 
         Should.NotThrow(() => project.FixStandardVariables());
     }
+
+    [Theory]
+    [InlineData((int)GumProjectSave.GumxVersions.BbCodeTextEffects, false)]
+    [InlineData((int)GumProjectSave.GumxVersions.PolygonFill, true)]
+    public void Initialize_InjectsPolygonFill_OnlyFromV10(int version, bool expected)
+    {
+        // #8605: an older project's polygon keeps loading unfilled, and older runtimes lack the fill.
+        GumProjectSave project = MakeProjectWithBareStandard("Polygon", version, "X", "Y", "Visible");
+
+        StateSave defaultState = DefaultStateAfterInitialize(project, "Polygon");
+
+        foreach (string name in new[] { "IsFilled", "FillRed", "FillGreen", "FillBlue", "FillAlpha" })
+        {
+            defaultState.Variables.Any(v => v.Name == name).ShouldBe(expected, name);
+        }
+    }
 }

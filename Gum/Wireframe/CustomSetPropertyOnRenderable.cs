@@ -3384,6 +3384,21 @@ public partial class CustomSetPropertyOnRenderable
             handled = true;
         }
 
+#if XNALIKE
+        // #8605: the fill exists only on the runtime, so it is routed there.
+        else if (polygonRuntime != null && propertyName is "IsFilled" or "FillRed" or "FillGreen" or "FillBlue" or "FillAlpha")
+        {
+            switch (propertyName)
+            {
+                case "IsFilled": polygonRuntime.IsFilled = (bool)value; break;
+                case "FillRed": polygonRuntime.FillRed = (int)value; break;
+                case "FillGreen": polygonRuntime.FillGreen = (int)value; break;
+                case "FillBlue": polygonRuntime.FillBlue = (int)value; break;
+                case "FillAlpha": polygonRuntime.FillAlpha = (int)value; break;
+            }
+            handled = true;
+        }
+#endif
 
         else if (propertyName == "Points")
         {

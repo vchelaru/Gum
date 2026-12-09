@@ -544,6 +544,8 @@ public class StandardElementsManager
 
             stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = true, Name = "Visible", Category = "States and Visibility" });
             AddColorVariables(stateSave, true);
+            // #8605: fill under the outline; Red/Green/Blue/Alpha stay the outline color.
+            AddFillVariables(stateSave, "Rendering", (int)GumProjectSave.GumxVersions.PolygonFill);
 
             AddRotationVariable(stateSave);
 
@@ -1507,7 +1509,19 @@ public class StandardElementsManager
         stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "int", Value = 255, Name = "StrokeGreen", Category = category });
         stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "int", Value = 255, Name = "StrokeBlue", Category = category });
 
-        // Fill section
+        TagMinimumGumxVersion(stateSave, startIndex, minimumGumxVersion);
+
+        AddFillVariables(stateSave, category, minimumGumxVersion);
+    }
+
+    /// <summary>
+    /// Adds the fill section shared by Circle, Rectangle and Polygon: <c>IsFilled</c> (off by default)
+    /// and the opaque white <c>FillAlpha/FillRed/FillGreen/FillBlue</c> channels.
+    /// </summary>
+    public static void AddFillVariables(StateSave stateSave, string category, int minimumGumxVersion)
+    {
+        int startIndex = stateSave.Variables.Count;
+
         stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "bool", Value = false, Name = "IsFilled", Category = category });
 
         stateSave.Variables.Add(new VariableSave { SetsValue = true, Type = "int", Value = 255, Name = "FillAlpha", Category = category });

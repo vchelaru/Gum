@@ -137,4 +137,19 @@ public class StandardVariableVersionGridTests : BaseTestClass
 
         shownTooEarly.ShouldBeEmpty();
     }
+
+    [Theory]
+    [InlineData((int)GumProjectSave.GumxVersions.BbCodeTextEffects, false)]
+    [InlineData(GumProjectSave.NativeVersion, true)]
+    public void GetCategories_ShouldShowPolygonFill_OnlyFromV10(int version, bool expected)
+    {
+        _project.Version = version;
+
+        List<string> names = GetRootNames("Polygon");
+
+        foreach (string name in new[] { "IsFilled", "FillRed", "FillGreen", "FillBlue", "FillAlpha" })
+        {
+            names.Contains(name).ShouldBe(expected, name);
+        }
+    }
 }

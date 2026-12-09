@@ -297,4 +297,20 @@ public class PolygonRuntimeTests : BaseTestClass
         PolygonRuntime sut = new();
         sut.Visible.ShouldBeTrue();
     }
+
+    // #8605: raylib draws no polygon fill, so a project's fill variables are ignored without error.
+    [Fact]
+    public void SetProperty_FillVariables_AreIgnored()
+    {
+        PolygonRuntime sut = new();
+
+        Should.NotThrow(() =>
+        {
+            sut.SetProperty("IsFilled", true);
+            sut.SetProperty("FillRed", 10);
+            sut.SetProperty("FillAlpha", 40);
+        });
+
+        sut.Color.ShouldBe(new Color(255, 255, 255, 255));
+    }
 }

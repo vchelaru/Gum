@@ -341,4 +341,20 @@ public class PolygonRuntimeTests
         asBase.Color.ShouldBe(SKColors.Orange);
 #pragma warning restore CS0618
     }
+
+    // #8605: the tool's Polygon fill variables reach the runtime by name.
+    [Fact]
+    public void Dispatch_FillVariables_RouteToRuntime()
+    {
+        PolygonRuntime sut = new();
+
+        sut.SetProperty("IsFilled", true);
+        sut.SetProperty("FillRed", 10);
+        sut.SetProperty("FillGreen", 20);
+        sut.SetProperty("FillBlue", 30);
+        sut.SetProperty("FillAlpha", 40);
+
+        sut.IsFilled.ShouldBeTrue();
+        sut.FillColor.ShouldBe(new SKColor(10, 20, 30, 40));
+    }
 }
