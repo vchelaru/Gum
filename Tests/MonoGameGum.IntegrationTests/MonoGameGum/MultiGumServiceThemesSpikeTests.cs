@@ -44,9 +44,10 @@ public class MultiGumServiceThemesSpikeTests : BaseTestClass, IClassFixture<Them
     private static readonly XnaColor BubblegumAccent = new XnaColor(255, 107, 157);
     private static readonly XnaColor HazardAccent = new XnaColor(244, 200, 26);
 
-    // Panel fills, from each theme's Screens/<Theme>/DemoScreenGum.gusx (Background.Fill*).
+    // Panel fills, from each theme's Screens/<Theme>/DemoScreenGum.gusx (Background.Fill*). Hazard's comes from
+    // the Raised swatch, which the code-only HazardColors mirrors by name and value.
     private static readonly XnaColor BubblegumPanel = new XnaColor(255, 231, 242);
-    private static readonly XnaColor HazardPanel = new XnaColor(18, 16, 7);
+    private static readonly XnaColor HazardPanel = new Gum.Themes.Hazard.HazardColors().Raised;
 
     private static readonly XnaColor ClearColor = XnaColor.CornflowerBlue;
 
