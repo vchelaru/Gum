@@ -630,7 +630,6 @@ public class ElementSaveDisplayer
                 List<CategorySetting> settings = _subtextLogic.GetCategorySettings(variableList, variableList.Name, instanceOwner, instance);
                 List<StateSaveCategory> settingCategories = settings.Select(setting => setting.Category).ToList();
                 entry.DetailText = SubtextLogic.AppendSetBy(entry.DetailText, settingCategories);
-                entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(settings, variableName);
                 entry.CategoryColorName = CategoryColors.GetFirstName(settingCategories);
 
                 if (instance == null && instanceOwner.VariablesHiddenFromInstances?.Contains(variableList.Name) == true)
@@ -640,6 +639,7 @@ public class ElementSaveDisplayer
                         ? hiddenText
                         : entry.DetailText + "\n" + hiddenText;
                 }
+                entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(settings, variableName, entry.DetailText);
 
                 string? category = variableList.Category;
 
@@ -879,10 +879,6 @@ public class ElementSaveDisplayer
 
         entry.ToolTipText = propertyData.ToolTipText;
         entry.CategoryColorName = propertyData.CategoryColorName;
-        if (propertyData.SetBy != null)
-        {
-            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName);
-        }
 
         if (propertyData.PropertiesToSetOnDisplayer != null)
         {
@@ -930,6 +926,12 @@ public class ElementSaveDisplayer
                 // re-reads DetailText whenever its own "Value" PropertyChanged fires.
                 entry.RecomputeDetailTextOnValueChanged = () => SetSubtext(stateSave, propertyData.Subtext, entry, variableName);
             }
+        }
+
+        if (propertyData.SetBy != null)
+        {
+            // Placed on the finished text: lines added later only follow the "Set by" line, so its position holds.
+            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName, entry.DetailText);
         }
 
         return entry;

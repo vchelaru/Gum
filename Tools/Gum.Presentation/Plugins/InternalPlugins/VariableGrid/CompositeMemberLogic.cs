@@ -194,7 +194,6 @@ public class CompositeMemberLogic
         if (setByLine != null)
         {
             detailSegments.Add(setByLine);
-            composite.MoreDetailLinks = _referenceLinkLogic?.GetCategoryLinks(compositeSettings, triple.ChannelMembers[0].Name);
         }
         composite.DetailAction = BuildUnlinkAction(triple.ChannelMembers);
 
@@ -210,6 +209,10 @@ public class CompositeMemberLogic
         if (detailSegments.Count > 0)
         {
             composite.DetailText = string.Join("\n", detailSegments);
+            if (setByLine != null)
+            {
+                composite.MoreDetailLinks = _referenceLinkLogic?.GetCategoryLinks(compositeSettings, triple.ChannelMembers[0].Name, composite.DetailText);
+            }
         }
 
         // Single undo for the whole composite write. The undo lock must live here because the grid's

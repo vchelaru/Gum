@@ -37,11 +37,13 @@ public interface IVariableReferenceLinkLogic
 
     /// <summary>
     /// Returns one link per category in a "Set by A, B" line, in that order; a click selects the category's
-    /// first state that sets the variable and focuses the row <paramref name="memberName"/>. Null when there are none.
+    /// first state that sets the variable and focuses the row <paramref name="memberName"/>. Each link is placed on
+    /// that line of <paramref name="detailText"/>. Null when there are none or the text has no such line.
     /// </summary>
     /// <param name="settings">The categories the line names, each with its first state setting the variable.</param>
     /// <param name="memberName">The row's name in the grid, such as <c>X</c> or <c>Instance.X</c>.</param>
-    IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName);
+    /// <param name="detailText">The row's finished detail text.</param>
+    IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName, string? detailText);
 }
 
 /// <inheritdoc/>
@@ -66,19 +68,20 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName)
+    public IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName, string? detailText)
     {
-        if (settings.Count == 0)
+        int[]? starts = SubtextLogic.GetSetByNameStarts(detailText, settings.Select(setting => setting.Category).ToList());
+        if (starts == null)
         {
             return null;
         }
 
         // Navigation, not an edit: selecting a state records no undo.
-        return settings.Select(setting => new DetailTextLink(setting.Category.Name, () =>
+        return settings.Select((setting, index) => new DetailTextLink(setting.Category.Name, () =>
         {
             _selectedState.SelectedStateSave = setting.FirstState;
             _focusRow?.Invoke(memberName);
-        }, ToolTip: $"Select {setting.Category.Name}/{setting.FirstState.Name}")).ToList();
+        }, ToolTip: $"Select {setting.Category.Name}/{setting.FirstState.Name}", Start: starts[index])).ToList();
     }
 
     /// <inheritdoc/>

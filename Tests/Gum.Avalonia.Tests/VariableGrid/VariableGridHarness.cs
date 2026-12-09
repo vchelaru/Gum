@@ -193,6 +193,23 @@ internal sealed class VariableGridHarness : IDisposable
         _driver.ClickAt(HintTextPoint(memberName, link.Text));
     }
 
+    /// <summary>The detail text shown before the link drawn as <paramref name="linkText"/> in <paramref name="memberName"/>'s row.</summary>
+    public string TextBeforeLink(string memberName, string linkText)
+    {
+        TextBlock hint = Row(memberName).GetVisualDescendants().OfType<TextBlock>()
+            .First(text => text.IsVisible && text.Inlines is { Count: > 0 });
+        string before = "";
+        foreach (Run run in hint.Inlines!.OfType<Run>())
+        {
+            if (run.TextDecorations != null && run.Text == linkText)
+            {
+                return before;
+            }
+            before += run.Text;
+        }
+        throw new InvalidOperationException($"The {memberName} row draws no {linkText} link.");
+    }
+
     /// <summary>Clicks the text <paramref name="linkText"/> (such as a category name in "Set by X") in <paramref name="memberName"/>'s detail text.</summary>
     public void ClickDetailLink(string memberName, string linkText)
     {

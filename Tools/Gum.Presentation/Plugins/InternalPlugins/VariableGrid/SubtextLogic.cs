@@ -60,6 +60,41 @@ public class SubtextLogic
     }
 
     /// <summary>
+    /// Where each category name of the "Set by A, B" line <see cref="AppendSetBy"/> writes for
+    /// <paramref name="settingCategories"/> starts in <paramref name="detailText"/>, or null when no line of the
+    /// text is that line. The line is matched whole, last first, so a description that mentions a category is skipped.
+    /// </summary>
+    public static int[]? GetSetByNameStarts(string? detailText, IReadOnlyList<StateSaveCategory> settingCategories)
+    {
+        string? setByLine = AppendSetBy(null, settingCategories.ToList());
+        if (detailText == null || setByLine == null)
+        {
+            return null;
+        }
+
+        string[] lines = detailText.Split('\n');
+        int lineStart = detailText.Length + 1;
+        for (int i = lines.Length - 1; i >= 0; i--)
+        {
+            lineStart -= lines[i].Length + 1;
+            if (lines[i] != setByLine)
+            {
+                continue;
+            }
+
+            int[] starts = new int[settingCategories.Count];
+            int position = lineStart + "Set by ".Length;
+            for (int category = 0; category < starts.Length; category++)
+            {
+                starts[category] = position;
+                position += settingCategories[category].Name.Length + ", ".Length;
+            }
+            return starts;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// The categories, in category order, in which any state sets the variable: the ones the row's
     /// "Set by X, Y" line names. Parameters are as for <see cref="GetDefaultSubtext(VariableSave, string?, string, ElementSave, InstanceSave?)"/>.
     /// </summary>

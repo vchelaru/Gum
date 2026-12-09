@@ -505,6 +505,8 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
         {
             // The action (such as Unlink) closes the first line of the text, after the source it acts on.
             DetailTextLink? action = InstanceMember?.DetailAction;
+            int insertedAt = int.MaxValue;
+            int insertedLength = 0;
             if (action != null)
             {
                 int firstLineEnd = detailText.IndexOf('\n');
@@ -513,11 +515,11 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
                 string actionText = icon != null ? InlineControlPlaceholder : action.Text;
                 string separator = icon != null ? " " : ActionSeparator;
                 displayed = detailText.Insert(firstLineEnd, separator + actionText);
+                insertedAt = firstLineEnd;
+                insertedLength = separator.Length + actionText.Length;
                 links.Add(new HintLink(firstLineEnd + separator.Length, actionText.Length, action, icon));
             }
 
-            // Each link is looked for after the one before it, so "Set by A, B" finds A then B.
-            int searchFrom = 0;
             IEnumerable<DetailTextLink> textLinks = InstanceMember?.MoreDetailLinks ?? Enumerable.Empty<DetailTextLink>();
             if (InstanceMember?.DetailLink is { } source)
             {
@@ -525,11 +527,13 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
             }
             foreach (DetailTextLink link in textLinks)
             {
-                int start = displayed!.IndexOf(link.Text, searchFrom, StringComparison.Ordinal);
-                if (start >= 0)
+                // A placed link sits where its builder put it (shifted past the inserted action); others take their text's first occurrence.
+                int start = link.Start is int placed
+                    ? placed + (placed >= insertedAt ? insertedLength : 0)
+                    : displayed!.IndexOf(link.Text, StringComparison.Ordinal);
+                if (start >= 0 && start + link.Text.Length <= displayed!.Length && string.CompareOrdinal(displayed, start, link.Text, 0, link.Text.Length) == 0)
                 {
                     links.Add(new HintLink(start, link.Text.Length, link));
-                    searchFrom = start + link.Text.Length;
                 }
             }
         }

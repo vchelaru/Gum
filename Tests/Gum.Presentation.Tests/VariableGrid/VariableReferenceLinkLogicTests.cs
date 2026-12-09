@@ -103,14 +103,18 @@ public class VariableReferenceLinkLogicTests : BaseTestClass
         List<string> focused = new List<string>();
         VariableReferenceLinkLogic sut = new VariableReferenceLinkLogic(_selectedState.Object, ObjectFinder.Self, _setVariableLogic.Object, focused.Add);
 
+        // The description mentions Size too; the links sit on the "Set by" line.
+        string detailText = "Size of the box.\nSet by Size, Looks";
         IReadOnlyList<DetailTextLink>? links = sut.GetCategoryLinks(
-            new[] { new CategorySetting(size, big), new CategorySetting(looks, dim) }, "Leader.Width");
+            new[] { new CategorySetting(size, big), new CategorySetting(looks, dim) }, "Leader.Width", detailText);
 
         links.ShouldNotBeNull().Select(link => link.Text).ShouldBe(new[] { "Size", "Looks" });
+        links.Select(link => link.Start).ShouldBe(new int?[] { 24, 30 });
         links[1].Navigate();
         _selectedState.VerifySet(state => state.SelectedStateSave = dim);
         focused.ShouldBe(new[] { "Leader.Width" });
-        sut.GetCategoryLinks(Array.Empty<CategorySetting>(), "Leader.Width").ShouldBeNull();
+        sut.GetCategoryLinks(Array.Empty<CategorySetting>(), "Leader.Width", detailText).ShouldBeNull();
+        sut.GetCategoryLinks(new[] { new CategorySetting(size, big) }, "Leader.Width", "Size of the box.").ShouldBeNull();
     }
 
     [Theory]

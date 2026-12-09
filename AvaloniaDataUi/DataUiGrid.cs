@@ -351,11 +351,23 @@ public class DataUiGrid : UserControl, IDataUiGrid
         row.BringIntoView();
         InputElement? field = row.GetVisualDescendants().OfType<InputElement>()
             .FirstOrDefault(element => element.Focusable && element.IsEffectivelyEnabled && element.IsEffectivelyVisible);
-        if (field == null && row.Displayer is InputElement displayer)
+        if (field == null && row.Displayer is InputElement displayer && !displayer.Focusable)
         {
-            // A read-only row disables its fields but not the editor that hosts them.
+            // A read-only row disables its fields but not the editor that hosts them. The editor takes
+            // focus only for this navigation, so tabbing never stops on it later.
             displayer.Focusable = true;
-            field = displayer;
+            void Restore(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+            {
+                displayer.LostFocus -= Restore;
+                displayer.Focusable = false;
+            }
+            if (displayer.Focus())
+            {
+                displayer.LostFocus += Restore;
+                return true;
+            }
+            displayer.Focusable = false;
+            return false;
         }
         return field?.Focus() == true;
     }

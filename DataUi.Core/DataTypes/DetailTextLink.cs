@@ -10,4 +10,5 @@ namespace WpfDataUi.DataTypes;
 /// <param name="Navigate">Runs when the user clicks the link.</param>
 /// <param name="IconName">A head-neutral icon name (such as <c>Delete</c>) drawn instead of <paramref name="Text"/> when the view can supply it; null for a text link.</param>
 /// <param name="ToolTip">Tooltip shown while the pointer is over the link; null for none.</param>
-public record DetailTextLink(string Text, Action Navigate, string? IconName = null, string? ToolTip = null);
+/// <param name="Start">Where <paramref name="Text"/> starts in the detail text, for text that may also appear elsewhere in it; null to use its first occurrence.</param>
+public record DetailTextLink(string Text, Action Navigate, string? IconName = null, string? ToolTip = null, int? Start = null);
