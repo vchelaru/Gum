@@ -34,6 +34,7 @@ public class WireframeEditorFactory : IWireframeEditorFactory
     private readonly IProjectManager _projectManager;
     private readonly ICanvasDisplayScale _displayScale;
     private readonly IProjectRestrictions _projectRestrictions;
+    private readonly IVariableHighlightState _variableHighlightState;
 
     public WireframeEditorFactory(
         IHotkeyManager hotkeyManager,
@@ -50,8 +51,10 @@ public class WireframeEditorFactory : IWireframeEditorFactory
         IPluginManager pluginManager,
         IProjectManager projectManager,
         ICanvasDisplayScale displayScale,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        IVariableHighlightState variableHighlightState)
     {
+        _variableHighlightState = variableHighlightState;
         _projectRestrictions = projectRestrictions;
         _displayScale = displayScale;
         _hotkeyManager = hotkeyManager;
@@ -99,7 +102,8 @@ public class WireframeEditorFactory : IWireframeEditorFactory
             _toolFontService,
             _pluginManager,
             _displayScale,
-            _projectRestrictions);
+            _projectRestrictions,
+            _variableHighlightState);
     }
 
     public WireframeEditor CreatePolygonEditor(ISelectionManager selectionManager, Layer layer, Camera camera, IGumCursorState cursor)

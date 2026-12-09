@@ -63,6 +63,7 @@ internal static class PluginBridgedServiceTypes
         typeof(IWireframeCommands),
         typeof(IFontManager),
         typeof(IProjectState),
+        typeof(IVariableHighlightState),
         typeof(IImportLogic),
         typeof(IFileWatchManager),
         typeof(IFileWatchIgnoreList),

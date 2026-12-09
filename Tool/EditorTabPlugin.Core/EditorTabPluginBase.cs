@@ -278,7 +278,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         IPluginManager pluginManager,
         IFileWatchIgnoreList fileWatchIgnoreList,
         IProjectState projectState,
-        INameVerifier nameVerifier)
+        INameVerifier nameVerifier,
+        IVariableHighlightState variableHighlightState)
     {
         _nameVerifier = nameVerifier;
         _addInstanceLogic = addInstanceLogic;
@@ -342,7 +343,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             _pluginManager,
             _projectManager,
             _canvasDisplayScale,
-            _projectRestrictions);
+            _projectRestrictions,
+            variableHighlightState);
 
         _selectionManager = new SelectionManager(
             _selectedState,

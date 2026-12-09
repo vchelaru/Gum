@@ -50,7 +50,8 @@ public class OverlayLineWidthTests : BaseTestClass
         EditorContext context = EditorContextTestHelper.Create(displayScale: displayScale);
         ResizeInputHandler resizeInputHandler = new ResizeInputHandler(context, Mock.Of<IResizeHandlesVisual>());
         DimensionDisplayVisual visual = new DimensionDisplayVisual(
-            context, WidthOrHeight.Width, resizeInputHandler, Mock.Of<IToolFontService>());
+            context, WidthOrHeight.Width, resizeInputHandler, Mock.Of<IToolFontService>(),
+            new VariableHighlightMatcher(new Gum.ToolStates.VariableHighlightState()));
 
         visual.UpdateToSelection(new List<GraphicalUiElement> { new GraphicalUiElement() });
 

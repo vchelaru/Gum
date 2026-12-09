@@ -67,7 +67,8 @@ public class SelectionOutlineVisualTests : BaseTestClass
             Mock.Of<IToolFontService>(),
             Mock.Of<IPluginManager>(),
             new CanvasDisplayScale(),
-            TestProjectRestrictions.Create());
+            TestProjectRestrictions.Create(),
+            new VariableHighlightState());
     }
 
     public override void Dispose()

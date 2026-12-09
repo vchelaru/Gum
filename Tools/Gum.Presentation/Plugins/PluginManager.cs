@@ -1006,6 +1006,8 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
         batch.AddExportedValue<IWireframeCommands>(Locator.GetRequiredService<IWireframeCommands>());
         batch.AddExportedValue<IFontManager>(Locator.GetRequiredService<IFontManager>());
         batch.AddExportedValue<IProjectState>(Locator.GetRequiredService<IProjectState>());
+        // The editor tab's canvas visuals read the Variables tab's hovered and focused rows (#9050).
+        batch.AddExportedValue<IVariableHighlightState>(Locator.GetRequiredService<IVariableHighlightState>());
         batch.AddExportedValue<IImportLogic>(Locator.GetRequiredService<IImportLogic>());
         batch.AddExportedValue<IFileWatchManager>(Locator.GetRequiredService<IFileWatchManager>());
         // MainConvertToJsonPlugin (#4219): mutes the file watcher for each JSON file it writes
