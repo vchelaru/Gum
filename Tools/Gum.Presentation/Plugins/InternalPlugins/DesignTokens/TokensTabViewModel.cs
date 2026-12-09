@@ -45,12 +45,27 @@ public record DesignTokenFileItem(string Alias, string Path, string FullPath)
 /// <param name="Value">The value as shown (<c>#2255FF</c>, <c>24</c>, <c>Arial · 18 px</c>); null for a heading.</param>
 /// <param name="SwatchColor">A color token's value, shown as a swatch.</param>
 /// <param name="Description">The token's <c>$description</c>.</param>
-/// <param name="IsEditable">Whether the value is edited in place: a color, number, string or boolean that is not an alias.</param>
+/// <param name="IsEditable">Whether the value is edited in place: a color, number, string, boolean or typography that is not an alias.</param>
 /// <param name="Error">Why the last edit of this row was refused; null when none.</param>
 /// <param name="UsedBy">How many rows in the project read the token.</param>
+/// <param name="AliasTarget">The path of the token this one aliases (<c>colors.primary</c>); null when it holds a value.</param>
+/// <param name="Typography">A typography token's values as its editor shows them; null for other types.</param>
+/// <param name="RefusedField">The typography value the refused edit was for; null for the row's value.</param>
+/// <param name="RefusedText">The text of the refused edit, kept in its box so it can be fixed in place; null when none.</param>
 public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string? Type, string? Value = null,
-    string? SwatchColor = null, string? Description = null, bool IsEditable = false, string? Error = null, int UsedBy = 0)
+    string? SwatchColor = null, string? Description = null, bool IsEditable = false, string? Error = null, int UsedBy = 0,
+    string? AliasTarget = null, DesignTokenTypographyFields? Typography = null, DesignTokenTypographyField? RefusedField = null,
+    string? RefusedText = null)
 {
+    /// <summary>Whether the value is an alias of another token.</summary>
+    public bool IsAlias => AliasTarget != null;
+
+    /// <summary>Whether the value is edited with the typography editor.</summary>
+    public bool IsTypographyEditor => IsEditable && Type == "typography";
+
+    /// <summary>The text the value box starts with: a refused edit's text, else the value.</summary>
+    public string? ValueText => RefusedField == null && RefusedText != null ? RefusedText : Value;
+
     /// <summary>Whether this is a token row, not a heading.</summary>
     public bool IsToken => !IsGroup;
 
@@ -58,13 +73,34 @@ public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string
     public bool IsBooleanEditor => IsEditable && Type == "boolean";
 
     /// <summary>Whether the value is edited as text.</summary>
-    public bool IsTextEditor => IsEditable && Type != "boolean";
+    public bool IsTextEditor => IsEditable && Type is not ("boolean" or "typography");
 
     /// <summary>Whether the value is shown, not edited.</summary>
     public bool IsReadOnlyValue => !IsEditable;
 
     /// <summary>Whether <see cref="Error"/> has text.</summary>
     public bool HasError => Error != null;
+}
+
+/// <summary>
+/// The typography values Gum applies to a Text (#9018, decision 2): the first font name, the size and letter spacing in
+/// pixels, bold (a weight of 600 and up) and the line height. Fallback font names and the exact weight are kept as written.
+/// </summary>
+public record DesignTokenTypographyFields(string Font, string Size, bool IsBold, string LetterSpacing, string LineHeight);
+
+/// <summary>A value of the typography editor.</summary>
+public enum DesignTokenTypographyField
+{
+    /// <summary>The first font name.</summary>
+    Font,
+    /// <summary>The font size, in pixels.</summary>
+    Size,
+    /// <summary>Bold: a weight of 700, else 400.</summary>
+    Bold,
+    /// <summary>The letter spacing, in pixels.</summary>
+    LetterSpacing,
+    /// <summary>The line height, a multiplier of the size.</summary>
+    LineHeight,
 }
 
 /// <summary>
@@ -84,7 +120,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private readonly IDialogService _dialogService;
     private string? _shownKey;
     private bool _isRefreshing;
-    private (string Path, string Message)? _refusal;
+    private (string Path, string Message, DesignTokenTypographyField? Field, string? Text)? _refusal;
 
     /// <summary>Creates the view model.</summary>
     public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IDesignTokenWriter writer,
@@ -317,7 +353,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             return false;
         }
         string? error = TryParseValue(row.Path, row.Type, text, out Func<TokenDocument, TokenEditResult>? edit);
-        return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!) : Refuse(row.Path, error);
+        return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!, null, text) : Refuse(row.Path, error, null, text);
     }
 
     /// <summary>Sets <paramref name="row"/>'s description; an empty one removes it.</summary>
@@ -330,6 +366,155 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
         return TryEdit(row.Path, $"Set description of {row.Path}", document => document.SetDescription(row.Path, description));
     }
+
+    /// <summary>The tokens <paramref name="row"/> can alias: the shown file's other tokens of its type, in file order.</summary>
+    public IReadOnlyList<string> AliasCandidates(DesignTokenTableRow row) => Rows
+        .Where(item => item.IsToken && item.Type == row.Type && item.Path != row.Path)
+        .Select(item => item.Path)
+        .ToList();
+
+    /// <summary>
+    /// Makes <paramref name="row"/> an alias of <paramref name="targetPath"/>, as one step. A token of another type is refused
+    /// here, as is a loop: AmberIndex lets a token without its own <c>$type</c> take its target's, which would silently change the type of a
+    /// token in a typed group. AmberIndex refuses a missing token. The row then shows why and the file is unchanged.
+    /// </summary>
+    public bool SetAlias(DesignTokenTableRow row, string targetPath)
+    {
+        if (row.IsGroup)
+        {
+            return false;
+        }
+        DesignTokenTableRow? target = Rows.FirstOrDefault(item => item.IsToken && item.Path == targetPath);
+        if (target != null && target.Type != row.Type)
+        {
+            return Refuse(row.Path, $"{row.Path} can't point at {targetPath}: it is a {target.Type} token, and {row.Path} is a {row.Type}.");
+        }
+        // A loop is caught here so the row says it plainly; AmberIndex would refuse it too, in spec terms.
+        List<string> chain = new List<string> { row.Path, targetPath };
+        for (DesignTokenTableRow? step = target; step?.AliasTarget != null && chain.Count <= Rows.Count; step = Rows.FirstOrDefault(item => item.IsToken && item.Path == step.AliasTarget))
+        {
+            chain.Add(step.AliasTarget);
+            if (step.AliasTarget == row.Path)
+            {
+                return Refuse(row.Path, $"{row.Path} can't point at {targetPath}: that makes a loop ({string.Join(" → ", chain)}).");
+            }
+        }
+        return TryEdit(row.Path, $"Alias {row.Path} to {targetPath}", document => document.SetAlias(row.Path, targetPath));
+    }
+
+    /// <summary>"Use a value instead": replaces <paramref name="row"/>'s alias with the value it resolves to now, as one step.</summary>
+    public bool ClearAlias(DesignTokenTableRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (!row.IsAlias || SelectedFile == null || project == null)
+        {
+            return false;
+        }
+        // Copies the target's value as JSON, so every type keeps its own shape (a dimension stays { value, unit }).
+        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = SelectedFile.Alias, Path = SelectedFile.Path };
+        if (!DesignTokenResolution.TryGetResolvedValueJson(project, reference, row.Path, out string json))
+        {
+            return Refuse(row.Path, $"{row.AliasTarget} gives no value to copy.");
+        }
+        string description = row.Value == null ? $"Set {row.Path} to its value" : $"Set {row.Path} to {row.Value}";
+        return TryEdit(row.Path, description, document => document.SetRawValue(row.Path, json));
+    }
+
+    /// <summary>
+    /// Sets one value of a typography token from <paramref name="text"/>, rewriting only that value: the others keep their
+    /// units and the font's fallback names stay. A refused value stays in its box with the reason.
+    /// </summary>
+    public bool TrySetTypography(DesignTokenTableRow row, DesignTokenTypographyField field, string text)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (!row.IsTypographyEditor || SelectedFile == null || project == null)
+        {
+            return false;
+        }
+        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = SelectedFile.Alias, Path = SelectedFile.Path };
+        if (!DesignTokenResolution.TryGetTypographyValue(project, reference, row.Path, out TokenTypography current))
+        {
+            return Refuse(row.Path, "The token gives no typography value.", field, text);
+        }
+        string trimmed = text.Trim();
+        TokenTypography? updated = null;
+        string? error = null;
+        switch (field)
+        {
+            case DesignTokenTypographyField.Font:
+                if (trimmed.Length == 0)
+                {
+                    error = "Enter a font name.";
+                    break;
+                }
+                List<string> names = current.FontFamily.Names.ToList();
+                names[0] = trimmed;
+                updated = new TokenTypography(new TokenFontFamily(names.ToArray()), current.FontSize, current.FontWeight, current.LetterSpacing, current.LineHeight);
+                break;
+            case DesignTokenTypographyField.Bold:
+                if (!bool.TryParse(trimmed, out bool bold))
+                {
+                    error = "Enter true or false.";
+                    break;
+                }
+                // Gum reads 600 and up as bold; a weight already on the asked side (800, 500) stays as written.
+                if (current.FontWeight.Value >= 600 == bold)
+                {
+                    _refusal = null;
+                    RefreshKeepingRow(row.Path);
+                    return true;
+                }
+                updated = new TokenTypography(current.FontFamily, current.FontSize, new TokenFontWeight(bold ? 700 : 400), current.LetterSpacing, current.LineHeight);
+                break;
+            default:
+                if (!double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || !double.IsFinite(number))
+                {
+                    error = "Enter a number.";
+                    break;
+                }
+                TokenDimension pixels = new TokenDimension(number, TokenDimensionUnit.Px);
+                updated = field switch
+                {
+                    DesignTokenTypographyField.Size => new TokenTypography(current.FontFamily, pixels, current.FontWeight, current.LetterSpacing, current.LineHeight),
+                    DesignTokenTypographyField.LetterSpacing => new TokenTypography(current.FontFamily, current.FontSize, current.FontWeight, pixels, current.LineHeight),
+                    _ => new TokenTypography(current.FontFamily, current.FontSize, current.FontWeight, current.LetterSpacing, number),
+                };
+                break;
+        }
+        if (error != null)
+        {
+            return Refuse(row.Path, error, field, text);
+        }
+        TokenTypography value = updated!.Value;
+        return TryEdit(row.Path, $"Set {FieldLabel(field)} of {row.Path} to {trimmed}", document => document.SetValue(row.Path, value), field, text);
+    }
+
+    /// <summary>The editor's label for <paramref name="field"/>.</summary>
+    public static string FieldLabel(DesignTokenTypographyField field) => field switch
+    {
+        DesignTokenTypographyField.Font => "Font",
+        DesignTokenTypographyField.Size => "Size",
+        DesignTokenTypographyField.Bold => "Bold",
+        DesignTokenTypographyField.LetterSpacing => "Letter spacing",
+        _ => "Line height",
+    };
+
+    private static DesignTokenTypographyFields? ReadTypography(GumProjectSave project, DesignTokenFileReference reference, string path, out TokenTypography value)
+    {
+        if (!DesignTokenResolution.TryGetTypographyValue(project, reference, path, out value))
+        {
+            return null;
+        }
+        double remBase = project.DesignTokenRemBase;
+        return new DesignTokenTypographyFields(
+            value.FontFamily.Names[0],
+            NumberText(value.FontSize.ToPixels(remBase)),
+            value.FontWeight.Value >= 600,
+            NumberText(value.LetterSpacing.ToPixels(remBase)),
+            NumberText(value.LineHeight));
+    }
+
+    private static string NumberText(double value) => value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Undoes the selected file's last edit.</summary>
     public void PerformUndo() => StepHistory(_writer.Undo);
@@ -437,7 +622,8 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
     }
 
-    private bool TryEdit(string path, string description, Func<TokenDocument, TokenEditResult> edit)
+    private bool TryEdit(string path, string description, Func<TokenDocument, TokenEditResult> edit,
+        DesignTokenTypographyField? field = null, string? text = null)
     {
         if (SelectedFile == null)
         {
@@ -445,16 +631,16 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
         if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal))
         {
-            return Refuse(path, refusal ?? "The token file refused the change.");
+            return Refuse(path, refusal ?? "The token file refused the change.", field, text);
         }
         _refusal = null;
         RefreshKeepingRow(path);
         return true;
     }
 
-    private bool Refuse(string path, string message)
+    private bool Refuse(string path, string message, DesignTokenTypographyField? field = null, string? text = null)
     {
-        _refusal = (path, message);
+        _refusal = (path, message, field, text);
         RefreshKeepingRow(path);
         return false;
     }
@@ -548,11 +734,15 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             foreach (DesignTokenInfo token in group)
             {
                 string name = group.Key.Length == 0 ? token.Path : token.Path.Substring(group.Key.Length + 1);
-                bool isEditable = !token.IsAlias && token.Type is "color" or "number" or "string" or "boolean";
-                string? error = _refusal is { } refusal && refusal.Path == token.Path ? refusal.Message : null;
+                bool isEditable = !token.IsAlias && token.Type is "color" or "number" or "string" or "boolean" or "typography";
+                (string Path, string Message, DesignTokenTypographyField? Field, string? Text)? refused =
+                    _refusal is { } refusal && refusal.Path == token.Path ? refusal : null;
+                DesignTokenTypographyFields? typography = token.Type == "typography" && !token.IsAlias
+                    ? ReadTypography(project, reference, token.Path, out _) : null;
                 Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
-                    token.Type == "color" ? token.Value : null, token.Description, isEditable, error,
-                    usedBy.TryGetValue(token.Reference, out int count) ? count : 0));
+                    token.Type == "color" ? token.Value : null, token.Description, isEditable && (token.Type != "typography" || typography != null),
+                    refused?.Message, usedBy.TryGetValue(token.Reference, out int count) ? count : 0, token.AliasTarget, typography,
+                    refused?.Field, refused?.Text));
             }
         }
     }

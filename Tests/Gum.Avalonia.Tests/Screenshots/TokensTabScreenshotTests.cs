@@ -111,7 +111,55 @@ public class TokensTabScreenshotTests
         tabs.Select(tabs.RightBottom.Single(tab => tab.Title == "History"));
         Dispatcher.UIThread.RunJobs();
         Save(window, "9018-pr3-history-tab");
+
+        // #9018 PR4: a row's Set alias menu lists the file's other tokens of its type; a loop is refused on the row; a
+        // typography row opens into the values Gum applies, and a refused value stays in its box.
+        tabs.Select(tabs.RightBottom.Single(tab => tab.Title == "Tokens"));
+        Dispatcher.UIThread.RunJobs();
+        global::Avalonia.Controls.Grid accentRow = view.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBlock>()
+            .First(text => text.Text == "accent").GetVisualAncestors().OfType<global::Avalonia.Controls.Grid>().First();
+        // Headless input has no pointer to open at, so the menu opens under the row as it would under the cursor.
+        global::Avalonia.Controls.ContextMenu rowMenu = accentRow.ContextMenu!;
+        rowMenu.Placement = global::Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft;
+        rowMenu.PlacementTarget = accentRow;
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            // A theme switch closes open menus, so each theme opens the menu and its Set alias list again.
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            rowMenu.Open(accentRow);
+            ScreenshotWindow.Pump(window);
+            rowMenu.Items.OfType<global::Avalonia.Controls.MenuItem>().First().IsSubMenuOpen = true;
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9018-pr4-alias-picker-{theme.Key.ToString()!.ToLowerInvariant()}");
+            rowMenu.Close();
+            ScreenshotWindow.Pump(window);
+        }
+
+        viewModel.SetAlias(viewModel.Rows.Single(row => row.Path == "colors.accent"), "colors.primary");
+        viewModel.SetAlias(viewModel.Rows.Single(row => row.Path == "colors.primary"), "colors.accent");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr4-alias-refused");
+
+        ScrollToTypography(view, viewModel);
+        global::Avalonia.Controls.Button expander = view.GetVisualDescendants().OfType<global::Avalonia.Controls.Button>()
+            .Single(button => button.Name == "TypographyExpander");
+        expander.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        ScrollToTypography(view, viewModel);
+        Save(window, "9018-pr4-typography");
+        viewModel.TrySetTypography(viewModel.Rows.Single(row => row.Path == "typography.body"), DesignTokenTypographyField.LineHeight, "tall");
+        Dispatcher.UIThread.RunJobs();
+        ScrollToTypography(view, viewModel);
+        Save(window, "9018-pr4-typography-refused");
     });
+
+    private static void ScrollToTypography(Gum.Avalonia.Plugins.DesignTokens.TokensTabView view, TokensTabViewModel viewModel)
+    {
+        global::Avalonia.Controls.ListBox rows = view.GetVisualDescendants().OfType<global::Avalonia.Controls.ListBox>().First();
+        rows.ScrollIntoView(viewModel.Rows.Single(row => row.Path == "typography.body"));
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static global::Avalonia.Controls.TextBox ValueBox(MainWindow window, string text) =>
         window.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBox>().First(box => box.Text == text);
