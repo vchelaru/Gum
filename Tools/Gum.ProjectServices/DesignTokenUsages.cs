@@ -66,10 +66,7 @@ public static class DesignTokenUsages
         List<DesignTokenRowRewrite> rewrites = new List<DesignTokenRowRewrite>();
         foreach (Row row in AllRows(project))
         {
-            string after = row.IsTextTag
-                ? row.Text.Replace(oldReference, newReference)
-                : row.Text.Substring(0, row.EqualsAt + 1) + DesignTokenReferences.ReplaceTokens(row.Text.Substring(row.EqualsAt + 1),
-                    (token, member) => (token == oldReference ? newReference : token) + (member == null ? string.Empty : "." + member));
+            string after = Rewrite(row, oldReference, newReference);
             if (after != row.Text)
             {
                 rewrites.Add(new DesignTokenRowRewrite(row.Element.Name, Folder(row.Element), CategoryOf(row.Element, row.State),
@@ -78,6 +75,35 @@ public static class DesignTokenUsages
         }
         return rewrites;
     }
+
+    /// <summary>
+    /// Writes <paramref name="newReference"/> over <paramref name="oldReference"/> in every row of <paramref name="element"/>,
+    /// for an undo snapshot of it, whose States and Categories may be null.
+    /// </summary>
+    public static void RewriteInElement(ElementSave element, string oldReference, string newReference)
+    {
+        foreach (Row row in ElementRows(element).ToList())
+        {
+            string after = Rewrite(row, oldReference, newReference);
+            if (after == row.Text)
+            {
+                continue;
+            }
+            if (row.List != null)
+            {
+                row.List.ValueAsIList![row.Index] = after;
+            }
+            else
+            {
+                row.Variable!.Value = after;
+            }
+        }
+    }
+
+    private static string Rewrite(Row row, string oldReference, string newReference) => row.IsTextTag
+        ? row.Text.Replace(oldReference, newReference)
+        : row.Text.Substring(0, row.EqualsAt + 1) + DesignTokenReferences.ReplaceTokens(row.Text.Substring(row.EqualsAt + 1),
+            (token, member) => (token == oldReference ? newReference : token) + (member == null ? string.Empty : "." + member));
 
     /// <inheritdoc cref="ApplyRewrites(GumProjectSave, IReadOnlyList{DesignTokenRowRewrite}, bool, out int)"/>
     public static IReadOnlyList<ElementSave> ApplyRewrites(GumProjectSave project, IReadOnlyList<DesignTokenRowRewrite> rewrites, bool forward) =>
@@ -126,7 +152,8 @@ public static class DesignTokenUsages
         return changed;
     }
 
-    private static string Folder(ElementSave element) => element switch
+    /// <summary>The folder an element is listed under: Screens, Components or Standards.</summary>
+    public static string Folder(ElementSave element) => element switch
     {
         ScreenSave => "Screens",
         ComponentSave => "Components",
@@ -140,32 +167,33 @@ public static class DesignTokenUsages
     private sealed record Row(ElementSave Element, StateSave State, VariableListSave? List, int Index, VariableSave? Variable,
         string Text, int EqualsAt, bool IsTextTag);
 
-    private static IEnumerable<Row> AllRows(GumProjectSave project)
+    private static IEnumerable<Row> AllRows(GumProjectSave project) => project.AllElements.SelectMany(ElementRows);
+
+    private static IEnumerable<Row> ElementRows(ElementSave element)
     {
-        foreach (ElementSave element in project.AllElements)
+        IEnumerable<StateSave> states = (element.States ?? new List<StateSave>())
+            .Concat((element.Categories ?? new List<StateSaveCategory>()).SelectMany(category => category.States ?? new List<StateSave>()));
+        foreach (StateSave state in states)
         {
-            foreach (StateSave state in element.AllStates)
+            foreach (VariableListSave list in state.VariableLists)
             {
-                foreach (VariableListSave list in state.VariableLists)
+                if (list.GetRootName() != "VariableReferences" || list.ValueAsIList == null)
                 {
-                    if (list.GetRootName() != "VariableReferences" || list.ValueAsIList == null)
+                    continue;
+                }
+                for (int i = 0; i < list.ValueAsIList.Count; i++)
+                {
+                    if (list.ValueAsIList[i] is string line && !line.TrimStart().StartsWith("//") && line.IndexOf('=') is int equals and > 0)
                     {
-                        continue;
-                    }
-                    for (int i = 0; i < list.ValueAsIList.Count; i++)
-                    {
-                        if (list.ValueAsIList[i] is string line && !line.TrimStart().StartsWith("//") && line.IndexOf('=') is int equals and > 0)
-                        {
-                            yield return new Row(element, state, list, i, null, line, equals, false);
-                        }
+                        yield return new Row(element, state, list, i, null, line, equals, false);
                     }
                 }
-                foreach (VariableSave variable in state.Variables)
+            }
+            foreach (VariableSave variable in state.Variables)
+            {
+                if (variable.Value is string text && text.IndexOf('{') >= 0)
                 {
-                    if (variable.Value is string text && text.IndexOf('{') >= 0)
-                    {
-                        yield return new Row(element, state, null, 0, variable, text, -1, true);
-                    }
+                    yield return new Row(element, state, null, 0, variable, text, -1, true);
                 }
             }
         }

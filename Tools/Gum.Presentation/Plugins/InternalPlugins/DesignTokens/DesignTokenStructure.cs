@@ -36,3 +36,6 @@ public static class DesignTokenStructure
         return set;
     }
 }
+
+/// <summary>A rename or move of a token as the rows of elements read it: <c>{Design:colors.primary}</c> to <c>{Design:colors.base}</c>.</summary>
+public record DesignTokenReferenceRename(string OldReference, string NewReference);

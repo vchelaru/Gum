@@ -703,19 +703,16 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private string? DryRun(Func<TokenDocument, TokenEditResult> edit) =>
         SelectedFile == null || !File.Exists(SelectedFile.FullPath) ? null : edit(TokenDocument.LoadFile(SelectedFile.FullPath)).Error?.Message;
 
-    private IReadOnlyList<DesignTokenRowRewrite> PlanRewrite(GumProjectSave project, string oldPath, string newPath) =>
-        DesignTokenUsages.PlanRewrite(project, "{" + SelectedFile!.Alias + ":" + oldPath + "}", "{" + SelectedFile.Alias + ":" + newPath + "}");
-
     // A rename or move: the file edit and the rewrite of every element row, as one step of the file's history.
     private bool Restructure(string oldPath, string newPath, string description, Func<TokenDocument, TokenEditResult> edit)
     {
-        GumProjectSave? project = _projectState.GumProjectSave;
-        if (project == null || SelectedFile == null)
+        if (SelectedFile == null)
         {
             return false;
         }
-        IReadOnlyList<DesignTokenRowRewrite> rewrites = PlanRewrite(project, oldPath, newPath);
-        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal, rewrites))
+        DesignTokenReferenceRename rename = new DesignTokenReferenceRename(
+            "{" + SelectedFile.Alias + ":" + oldPath + "}", "{" + SelectedFile.Alias + ":" + newPath + "}");
+        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal, rename))
         {
             return Refuse(oldPath, refusal ?? "The token file refused the change.");
         }

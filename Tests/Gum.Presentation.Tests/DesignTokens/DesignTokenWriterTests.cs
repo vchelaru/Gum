@@ -225,22 +225,25 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void TryEdit_WithRowRewrites_ShouldRewriteTheRowsWithTheFile_AndUndoAndRedoShouldMoveBothAsOneStep()
     {
-        IReadOnlyList<DesignTokenRowRewrite> rewrites = DesignTokenUsages.PlanRewrite(_project, "{Design:numbers.padding}", "{Design:numbers.gap}");
+        DesignTokenReferenceRename rename = new DesignTokenReferenceRename("{Design:numbers.padding}", "{Design:numbers.gap}");
 
         _sut.TryEdit(_tokenPath, "Rename numbers.padding to gap", document => DesignTokenStructure.Rename(document, "numbers.padding", "gap"),
-            out string? refusal, rewrites).ShouldBeTrue(refusal);
+            out string? refusal, rename).ShouldBeTrue(refusal);
 
         File.ReadAllText(_tokenPath).ShouldContain("\"gap\": { \"$value\": 24 }");
         ReferenceLine.ShouldBe("Width = {Design:numbers.gap}");
         CardWidth.ShouldBe(24f);
         _fileCommands.Verify(commands => commands.TryAutoSaveElement(_card), Times.AtLeastOnce);
         _sut.GetHistory(_tokenPath, out _).ShouldBe(new[] { "Rename numbers.padding to gap" });
+        // Older element undo steps take the new name too, and the token undo puts the old one back in them.
+        _undoManager.Verify(manager => manager.RewriteTokenReferenceInSnapshots("{Design:numbers.padding}", "{Design:numbers.gap}"), Times.Once);
 
         _sut.Undo(_tokenPath);
 
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
         ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
         CardWidth.ShouldBe(24f);
+        _undoManager.Verify(manager => manager.RewriteTokenReferenceInSnapshots("{Design:numbers.gap}", "{Design:numbers.padding}"), Times.Once);
 
         _sut.Redo(_tokenPath);
 
@@ -251,11 +254,29 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void TryEdit_WithRowRewrites_WhenTheFileRefuses_ShouldLeaveTheRows()
     {
-        IReadOnlyList<DesignTokenRowRewrite> rewrites = DesignTokenUsages.PlanRewrite(_project, "{Design:numbers.padding}", "{Design:numbers.gap}");
+        DesignTokenReferenceRename rename = new DesignTokenReferenceRename("{Design:numbers.padding}", "{Design:numbers.gap}");
 
-        _sut.TryEdit(_tokenPath, "Rename", document => DesignTokenStructure.Rename(document, "numbers.missing", "gap"), out _, rewrites)
+        _sut.TryEdit(_tokenPath, "Rename", document => DesignTokenStructure.Rename(document, "numbers.missing", "gap"), out _, rename)
             .ShouldBeFalse();
 
+        ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
+    }
+
+    [Fact]
+    public void TryEdit_WithRowRewrites_WhenAnElementFileIsReadOnly_ShouldRefuseBeforeWritingAnything()
+    {
+        string cardPath = Path.Combine(_directory, "Card.gucx");
+        File.WriteAllText(cardPath, "<ComponentSave />");
+        File.SetAttributes(cardPath, FileAttributes.ReadOnly);
+        _fileCommands.Setup(commands => commands.GetFullPathXmlFile(_card, "Card")).Returns(new FilePath(cardPath));
+        DesignTokenReferenceRename rename = new DesignTokenReferenceRename("{Design:numbers.padding}", "{Design:numbers.gap}");
+
+        bool applied = _sut.TryEdit(_tokenPath, "Rename", document => DesignTokenStructure.Rename(document, "numbers.padding", "gap"), out string? refusal, rename);
+
+        File.SetAttributes(cardPath, FileAttributes.Normal);
+        applied.ShouldBeFalse();
+        refusal.ShouldBe("Card.gucx is read-only, so its token rows can't be rewritten.");
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
         ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
     }
 }

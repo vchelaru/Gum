@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ToolsUtilities;
+using Gum.ProjectServices;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Gum.Undo;
@@ -1291,6 +1292,36 @@ public class ElementUndoStrategy : IUndoStrategy
                         Rebase(action.RedoState.Element, change);
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="newReference"/> over <paramref name="oldReference"/> in the token rows and BBCode tags of every
+    /// snapshot taken of every element, as <see cref="RenameBehaviorInSnapshots"/> does for behaviors (#9018).
+    /// </summary>
+    public void RewriteTokenReferenceInSnapshots(string oldReference, string newReference)
+    {
+        void Rewrite(ElementSave? snapshotElement)
+        {
+            if (snapshotElement != null)
+            {
+                DesignTokenUsages.RewriteInElement(snapshotElement, oldReference, newReference);
+            }
+        }
+
+        Rewrite(recordedSnapshot?.Element);
+        foreach (UndoSnapshot targeted in _targetedBaselines.Values)
+        {
+            Rewrite(targeted.Element);
+        }
+        foreach (ElementHistory history in mUndos.Values)
+        {
+            Rewrite(history.FinalState);
+            foreach (HistoryAction action in history.Actions)
+            {
+                Rewrite(action.UndoState.Element);
+                Rewrite(action.RedoState?.Element);
             }
         }
     }

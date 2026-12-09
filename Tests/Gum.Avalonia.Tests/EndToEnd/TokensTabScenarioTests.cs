@@ -338,6 +338,56 @@ public class TokensTabScenarioTests
     }
 
     [AvaloniaFact]
+    public void RenamingAToken_ThenUndoingAnOlderCardEdit_KeepsTheNewName_AndAfterTheTokenUndoTheOldOne()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabRenameUndo9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        const string tokens = """
+            {
+              "numbers": { "$type": "number", "size": { "$value": 16 } }
+            }
+            """;
+        File.WriteAllText(tokenPath, tokens);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave card = fixture.AddComponent("Card");
+        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Brand:numbers.size}" },
+        });
+        fixture.SaveAndReload();
+        TokensTabViewModel viewModel = TestAppBuilder.Services.GetRequiredService<TokensTabViewModel>();
+        viewModel.Refresh();
+        ComponentSave Card() => fixture.Project.Components.Single(item => item.Name == "Card");
+        string Line() => (string)Card().DefaultState!.VariableLists.Single(list => list.Name == "VariableReferences").ValueAsIList![0]!;
+        object? Value(string name) => Card().DefaultState!.Variables.FirstOrDefault(variable => variable.Name == name)?.Value;
+        fixture.SelectedState.SelectedElement = Card();
+
+        // An older Card edit, then the rename.
+        fixture.UndoManager.RecordState();
+        Card().DefaultState!.Variables.Add(new VariableSave { Name = "Height", Type = "float", SetsValue = true, Value = 50f });
+        fixture.UndoManager.RecordUndo();
+        viewModel.TryRename(viewModel.Rows.Single(row => row.Path == "numbers.size"), "base").ShouldBeTrue();
+
+        fixture.UndoManager.PerformUndo();
+
+        Value("Height").ShouldBeNull();
+        Line().ShouldBe("Width = {Brand:numbers.base}");
+        Value("Width").ShouldBe(16f);
+        viewModel.Refresh();
+        viewModel.Rows.Single(row => row.Path == "numbers.base").UsedBy.ShouldBe(1);
+
+        fixture.UndoManager.PerformRedo();
+        viewModel.PerformUndo();
+
+        File.ReadAllText(tokenPath).ShouldBe(tokens);
+        Line().ShouldBe("Width = {Brand:numbers.size}");
+        fixture.UndoManager.PerformUndo();
+        Value("Height").ShouldBeNull();
+        Line().ShouldBe("Width = {Brand:numbers.size}");
+        Value("Width").ShouldBe(16f);
+    }
+
+    [AvaloniaFact]
     public void AliasingATokenAnElementUses_TheElementGetsTheNewTargetsValue_AndUsedByStaysOnTheTokenItReads()
     {
         using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabAliasUsed9018");
