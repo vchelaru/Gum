@@ -205,4 +205,31 @@ public class HotReloadCategoryStateVariableTests : BaseTestClass
 
         background.Width.ShouldBe(100f, "a restart cannot apply a state that no longer exists");
     }
+
+    [Fact]
+    public void VariableRemovedFromABaseTypesCategoryState_ResetsOnTheDerivedVisual()
+    {
+        // The category lives on ButtonComp, the screen holds a DerivedButton.
+        static (GumProjectSave, ScreenSave) BuildDerived(bool enabledSetsWidth)
+        {
+            (GumProjectSave project, ScreenSave screen) = BuildProject(
+                configureEnabled: enabledSetsWidth ? state => SetVariable(state, "Background.Width", 321f, "float") : null);
+            ComponentSave derived = new ComponentSave { Name = "DerivedButton", BaseType = "ButtonComp" };
+            derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+            derived.Instances.Add(new InstanceSave { Name = "Background", BaseType = "Container", ParentContainer = derived, DefinedByBase = true });
+            project.Components.Add(derived);
+            screen.Instances[0].BaseType = "DerivedButton";
+            return (project, screen);
+        }
+
+        (GumProjectSave before, ScreenSave beforeScreen) = BuildDerived(enabledSetsWidth: true);
+        (GraphicalUiElement screenGue, GraphicalUiElement background) = Show(before, beforeScreen, "Enabled");
+        background.Width.ShouldBe(321f, "sanity: the base type's Enabled state sets the width");
+
+        (GumProjectSave after, _) = BuildDerived(enabledSetsWidth: false);
+        ObjectFinder.Self.GumProjectSave = after;
+        GumHotReloadManager.ApplyDiff(new[] { screenGue }, after, SystemManagers.Default, before);
+
+        background.Width.ShouldBe(100f);
+    }
 }
