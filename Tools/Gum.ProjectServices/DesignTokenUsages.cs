@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using AmberIndex;
 using GumRuntime;
 
 namespace Gum.ProjectServices;
@@ -51,7 +52,7 @@ public static class DesignTokenUsages
 
     /// <summary>The rows that read <paramref name="reference"/>, such as <c>{Design:colors.primary}</c>.</summary>
     public static IReadOnlyList<DesignTokenUsage> Find(GumProjectSave project, string reference) =>
-        FindAll(project).Where(item => item.Reference == reference).Select(item => item.Usage).ToList();
+        FindAll(project).Where(item => item.Reference == Canonical(reference)).Select(item => item.Usage).ToList();
 
     /// <summary>How many rows read each token, keyed by reference; a token no row reads is absent.</summary>
     public static IReadOnlyDictionary<string, int> CountByReference(GumProjectSave project) =>
@@ -100,10 +101,16 @@ public static class DesignTokenUsages
         }
     }
 
+    // A reference as AmberIndex reads it, so one written with spaces (`{ Design: colors.primary }`) matches its plain form.
+    private static string Canonical(string token) =>
+        TokenReference.TryParse(token, out TokenReference? reference) && reference != null && reference.Property == null
+            ? "{" + reference.Alias + ":" + reference.Path + "}"
+            : token;
+
     private static string Rewrite(Row row, string oldReference, string newReference) => row.IsTextTag
-        ? row.Text.Replace(oldReference, newReference)
+        ? TextToken.Replace(row.Text, match => Canonical(match.Value) == Canonical(oldReference) ? newReference : match.Value)
         : row.Text.Substring(0, row.EqualsAt + 1) + DesignTokenReferences.ReplaceTokens(row.Text.Substring(row.EqualsAt + 1),
-            (token, member) => (token == oldReference ? newReference : token) + (member == null ? string.Empty : "." + member));
+            (token, member) => (Canonical(token) == Canonical(oldReference) ? newReference : token) + (member == null ? string.Empty : "." + member));
 
     /// <inheritdoc cref="ApplyRewrites(GumProjectSave, IReadOnlyList{DesignTokenRowRewrite}, bool, out int)"/>
     public static IReadOnlyList<ElementSave> ApplyRewrites(GumProjectSave project, IReadOnlyList<DesignTokenRowRewrite> rewrites, bool forward) =>
@@ -205,7 +212,7 @@ public static class DesignTokenUsages
         {
             if (row.IsTextTag)
             {
-                foreach (string token in TextToken.Matches(row.Text).Select(match => match.Value).Distinct())
+                foreach (string token in TextToken.Matches(row.Text).Select(match => Canonical(match.Value)).Distinct())
                 {
                     yield return (token, new DesignTokenUsage(row.Element, row.State, row.Variable!.Name, true));
                 }
@@ -214,7 +221,7 @@ public static class DesignTokenUsages
             HashSet<string> tokens = new HashSet<string>();
             DesignTokenReferences.ReplaceTokens(row.Text.Substring(row.EqualsAt + 1), (token, _) =>
             {
-                tokens.Add(token);
+                tokens.Add(Canonical(token));
                 return token;
             });
             string prefix = string.IsNullOrEmpty(row.List!.SourceObject) ? string.Empty : row.List.SourceObject + ".";

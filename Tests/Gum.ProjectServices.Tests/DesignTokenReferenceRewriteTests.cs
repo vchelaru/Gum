@@ -103,4 +103,42 @@ public class DesignTokenReferenceRewriteTests
         Lines(_card.DefaultState!, "Background.VariableReferences")[0].ShouldBe("FillColor = Red");
         TitleText.ShouldStartWith("[Color={Design:brand.main}]");
     }
+
+    [Theory]
+    [InlineData("{ Design:colors.primary }")]
+    [InlineData("{Design: colors.primary}")]
+    [InlineData("{Design :colors.primary}")]
+    public void Plan_ShouldMatchAReferenceWrittenWithSpaces_AndWriteTheNewOneWithout(string written)
+    {
+        GumProjectSave project = new GumProjectSave();
+        ComponentSave button = new ComponentSave { Name = "Button", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = button };
+        button.States.Add(state);
+        AddReferences(state, null, $"Red = {written}.Red");
+        state.Variables.Add(new VariableSave { Name = "Label.Text", Type = "string", SetsValue = true, Value = $"[Color={written}]a[/Color]" });
+        project.Components.Add(button);
+
+        DesignTokenUsages.Find(project, "{Design:colors.primary}").Count.ShouldBe(2);
+        DesignTokenUsages.CountByReference(project)["{Design:colors.primary}"].ShouldBe(2);
+        DesignTokenUsages.ApplyRewrites(project, DesignTokenUsages.PlanRewrite(project, "{Design:colors.primary}", "{Design:colors.base}"), forward: true);
+
+        Lines(state, "VariableReferences")[0].ShouldBe("Red = {Design:colors.base}.Red");
+        state.Variables.Single().Value.ShouldBe("[Color={Design:colors.base}]a[/Color]");
+    }
+
+    [Fact]
+    public void Plan_ShouldLeaveTokensThatOnlyShareAPrefix_OtherAliases_AndStringLiterals()
+    {
+        AddReferences(_highlighted, null,
+            "X = {Design:colors.primary}.Red + {Design:colors.primary2}.Red + {Design:colorsDark.primary}.Red + {Brand:colors.primary}.Red",
+            "Y = \"{Design:colors.primary}\"");
+
+        DesignTokenUsages.ApplyRewrites(_project, DesignTokenUsages.PlanRewrite(_project, "{Design:colors.primary}", "{Design:colors.base}"), forward: true);
+
+        Lines(_highlighted, "VariableReferences").ShouldBe(new[]
+        {
+            "X = {Design:colors.base}.Red + {Design:colors.primary2}.Red + {Design:colorsDark.primary}.Red + {Brand:colors.primary}.Red",
+            "Y = \"{Design:colors.primary}\"",
+        });
+    }
 }
