@@ -81,6 +81,8 @@ public class PropertyGridManagerTests
 
         public void FocusVariableFilter() => FocusCount++;
 
+        public void FocusVariableRow(Func<InstanceMember?> findMember) { }
+
         public void RaiseAddVariableClicked() => AddVariableClicked?.Invoke(this, EventArgs.Empty);
         public void RaiseSelectedBehaviorVariableChanged() => SelectedBehaviorVariableChanged?.Invoke(this, EventArgs.Empty);
     }

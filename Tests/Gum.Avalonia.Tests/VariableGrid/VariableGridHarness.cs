@@ -193,6 +193,26 @@ internal sealed class VariableGridHarness : IDisposable
         _driver.ClickAt(HintTextPoint(memberName, link.Text));
     }
 
+    /// <summary>Clicks the text <paramref name="linkText"/> (such as a category name in "Set by X") in <paramref name="memberName"/>'s detail text.</summary>
+    public void ClickDetailLink(string memberName, string linkText)
+    {
+        _driver.ClickAt(HintTextPoint(memberName, linkText));
+        Settle();
+    }
+
+    /// <summary>
+    /// The name of the member whose row holds keyboard focus, after posted work (a link click focuses
+    /// its row once the rebuilt grid is laid out) has run; null when no row has focus.
+    /// </summary>
+    public string? FocusedMemberName()
+    {
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _driver.Layout();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Visual? focused = _driver.Window.FocusManager?.GetFocusedElement() as Visual;
+        return focused?.GetSelfAndVisualAncestors().OfType<SingleDataUiContainer>().FirstOrDefault()?.Member?.Name;
+    }
+
     /// <summary>Clicks the action (such as Unlink) shown after <paramref name="memberName"/>'s detail text.</summary>
     public void ClickDetailAction(string memberName) => _driver.ClickAt(DetailActionPoint(memberName));
 

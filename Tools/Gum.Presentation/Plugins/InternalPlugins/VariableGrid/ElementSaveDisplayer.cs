@@ -19,6 +19,7 @@ using System.Collections;
 using Gum.Commands;
 using Gum.Reflection;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.Plugins.InternalPlugins.StatePlugin;
 using WpfDataUi.DataTypes;
 
 namespace Gum.PropertyGridHelpers;
@@ -91,7 +92,8 @@ public class ElementSaveDisplayer
         string? ToolTipText = null,
         Dictionary<string, object>? PropertiesToSetOnDisplayer = null,
         string? ReferenceSource = null,
-        string? CategoryColorName = null);
+        string? CategoryColorName = null,
+        IReadOnlyList<CategorySetting>? SetBy = null);
 
     #endregion
 
@@ -625,9 +627,11 @@ public class ElementSaveDisplayer
                     entry.PreferredDisplayerKindOverride = VariableDisplayerKind.ListBox;
                 }
 
-                List<StateSaveCategory> settingCategories = _subtextLogic.GetCategoriesSettingVariable(variableList, variableList.Name, instanceOwner, instance);
+                List<CategorySetting> settings = _subtextLogic.GetCategorySettings(variableList, variableList.Name, instanceOwner, instance);
+                List<StateSaveCategory> settingCategories = settings.Select(setting => setting.Category).ToList();
                 entry.DetailText = SubtextLogic.AppendSetBy(entry.DetailText, settingCategories);
-                entry.CategoryColorName = _subtextLogic.GetCategoryColorName(variableList, variableList.Name, instanceOwner, instance);
+                entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(settings, variableName);
+                entry.CategoryColorName = CategoryColors.GetFirstName(settingCategories);
 
                 if (instance == null && instanceOwner.VariablesHiddenFromInstances?.Contains(variableList.Name) == true)
                 {
@@ -875,6 +879,10 @@ public class ElementSaveDisplayer
 
         entry.ToolTipText = propertyData.ToolTipText;
         entry.CategoryColorName = propertyData.CategoryColorName;
+        if (propertyData.SetBy != null)
+        {
+            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName);
+        }
 
         if (propertyData.PropertiesToSetOnDisplayer != null)
         {
@@ -1234,7 +1242,8 @@ public class ElementSaveDisplayer
 
             return new PropertyData(name, type, customAttributes, typeConverter, category, forceReadOnly, isAssignedByReference, propertySubtext,
                 ToolTipText: defaultVariable.ToolTipText, ReferenceSource: referenceSource,
-                CategoryColorName: _subtextLogic.GetCategoryColorName(defaultVariable, name, elementSave, instanceSave));
+                CategoryColorName: _subtextLogic.GetCategoryColorName(defaultVariable, name, elementSave, instanceSave),
+                SetBy: _subtextLogic.GetCategorySettings(defaultVariable, name, elementSave, instanceSave));
         }
         return null;
     }

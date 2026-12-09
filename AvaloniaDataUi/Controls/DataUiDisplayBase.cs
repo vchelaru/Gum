@@ -164,6 +164,7 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.ChipText) ||
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.ToggleText) ||
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.DetailLink) ||
+            e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.MoreDetailLinks) ||
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.DetailAction))
         {
             Refresh();
@@ -515,11 +516,21 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
                 links.Add(new HintLink(firstLineEnd + separator.Length, actionText.Length, action, icon));
             }
 
-            DetailTextLink? source = InstanceMember?.DetailLink;
-            int sourceStart = source == null ? -1 : displayed!.IndexOf(source.Text, StringComparison.Ordinal);
-            if (source != null && sourceStart >= 0)
+            // Each link is looked for after the one before it, so "Set by A, B" finds A then B.
+            int searchFrom = 0;
+            IEnumerable<DetailTextLink> textLinks = InstanceMember?.MoreDetailLinks ?? Enumerable.Empty<DetailTextLink>();
+            if (InstanceMember?.DetailLink is { } source)
             {
-                links.Add(new HintLink(sourceStart, source.Text.Length, source));
+                textLinks = textLinks.Prepend(source);
+            }
+            foreach (DetailTextLink link in textLinks)
+            {
+                int start = displayed!.IndexOf(link.Text, searchFrom, StringComparison.Ordinal);
+                if (start >= 0)
+                {
+                    links.Add(new HintLink(start, link.Text.Length, link));
+                    searchFrom = start + link.Text.Length;
+                }
             }
         }
         links.Sort((a, b) => a.Start.CompareTo(b.Start));

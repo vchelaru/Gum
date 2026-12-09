@@ -521,6 +521,24 @@ namespace WpfDataUi.DataTypes
             }
         }
 
+        IReadOnlyList<DetailTextLink>? moreDetailLinks;
+        /// <summary>
+        /// Further parts of <see cref="DetailText"/> shown as links, such as each category in a "Set by A, B" line.
+        /// The view finds each in order, after <see cref="DetailLink"/> and the link before it.
+        /// </summary>
+        public IReadOnlyList<DetailTextLink>? MoreDetailLinks
+        {
+            get => moreDetailLinks;
+            set
+            {
+                if (moreDetailLinks != value)
+                {
+                    moreDetailLinks = value;
+                    OnPropertyChanged(nameof(MoreDetailLinks));
+                }
+            }
+        }
+
         DetailTextLink? detailAction;
         /// <summary>
         /// An action shown as a link at the end of the first line of <see cref="DetailText"/> (for example

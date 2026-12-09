@@ -24,11 +24,11 @@ public class VariableReferenceLinkLogicTests : BaseTestClass
         GumProjectSave project = new GumProjectSave();
         StandardElementsManager.Self.PopulateProjectWithDefaultStandards(project);
 
-        _button = new ComponentSave { Name = "Components/Button" };
+        _button = new ComponentSave { Name = "Button" };
         _leader = new InstanceSave { Name = "Leader", BaseType = "Container", ParentContainer = _button };
         _button.Instances.Add(_leader);
 
-        _styles = new ComponentSave { Name = "Components/Styles" };
+        _styles = new ComponentSave { Name = "Styles" };
         _primary = new InstanceSave { Name = "Primary", BaseType = "Container", ParentContainer = _styles };
         _styles.Instances.Add(_primary);
 
@@ -72,6 +72,45 @@ public class VariableReferenceLinkLogicTests : BaseTestClass
 
         _selectedState.VerifySet(state => state.SelectedElement = _styles);
         _selectedState.VerifySet(state => state.SelectedInstance = _primary);
+    }
+
+    [Fact]
+    public void GetLink_ShouldFocusTheVariableRow_WhenTheElementIsInASubfolder()
+    {
+        ComponentSave nested = new ComponentSave { Name = "Hazard/Styles" };
+        InstanceSave accent = new InstanceSave { Name = "Accent", BaseType = "Container", ParentContainer = nested };
+        nested.Instances.Add(accent);
+        ObjectFinder.Self.GumProjectSave!.Components.Add(nested);
+        List<string> focused = new List<string>();
+        VariableReferenceLinkLogic sut = new VariableReferenceLinkLogic(_selectedState.Object, ObjectFinder.Self, _setVariableLogic.Object, focused.Add);
+
+        DetailTextLink? link = sut.GetLink("Components/Hazard/Styles.Accent.FillRed", _button);
+
+        link.ShouldNotBeNull();
+        link.Navigate();
+        _selectedState.VerifySet(state => state.SelectedElement = nested);
+        _selectedState.VerifySet(state => state.SelectedInstance = accent);
+        focused.ShouldBe(new[] { "Accent.FillRed" });
+    }
+
+    [Fact]
+    public void GetCategoryLinks_ShouldSelectEachCategorysState_AndFocusTheRow()
+    {
+        StateSaveCategory size = new StateSaveCategory { Name = "Size" };
+        StateSave big = new StateSave { Name = "Big", ParentContainer = _button };
+        StateSaveCategory looks = new StateSaveCategory { Name = "Looks" };
+        StateSave dim = new StateSave { Name = "Dim", ParentContainer = _button };
+        List<string> focused = new List<string>();
+        VariableReferenceLinkLogic sut = new VariableReferenceLinkLogic(_selectedState.Object, ObjectFinder.Self, _setVariableLogic.Object, focused.Add);
+
+        IReadOnlyList<DetailTextLink>? links = sut.GetCategoryLinks(
+            new[] { new CategorySetting(size, big), new CategorySetting(looks, dim) }, "Leader.Width");
+
+        links.ShouldNotBeNull().Select(link => link.Text).ShouldBe(new[] { "Size", "Looks" });
+        links[1].Navigate();
+        _selectedState.VerifySet(state => state.SelectedStateSave = dim);
+        focused.ShouldBe(new[] { "Leader.Width" });
+        sut.GetCategoryLinks(Array.Empty<CategorySetting>(), "Leader.Width").ShouldBeNull();
     }
 
     [Theory]

@@ -10,6 +10,10 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace Gum.Plugins.InternalPlugins.VariableGrid;
+
+/// <summary>A category that sets a row's variable, and the first of its states (in category order) that does.</summary>
+public sealed record CategorySetting(StateSaveCategory Category, StateSave FirstState);
+
 public class SubtextLogic
 {
     /// <summary>
@@ -62,12 +66,8 @@ public class SubtextLogic
     public List<StateSaveCategory> GetCategoriesSettingVariable(VariableSave defaultVariable,
         string propertyName,
         ElementSave elementSave,
-        InstanceSave? instanceSave)
-    {
-        return GetCategoriesSetting(defaultVariable.Name, propertyName, elementSave, instanceSave,
-            (defaultState, name) => defaultState.GetVariableSave(name)?.Name,
-            state => state.Variables.Select(variable => variable.Name));
-    }
+        InstanceSave? instanceSave) =>
+        CategoriesOf(GetCategorySettings(defaultVariable, propertyName, elementSave, instanceSave));
 
     /// <summary>
     /// <see cref="GetCategoriesSettingVariable(VariableSave, string, ElementSave, InstanceSave?)"/> for a list variable.
@@ -75,12 +75,8 @@ public class SubtextLogic
     public List<StateSaveCategory> GetCategoriesSettingVariable(VariableListSave defaultVariable,
         string propertyName,
         ElementSave elementSave,
-        InstanceSave? instanceSave)
-    {
-        return GetCategoriesSetting(defaultVariable.Name, propertyName, elementSave, instanceSave,
-            (defaultState, name) => defaultState.GetVariableListSave(name)?.Name,
-            state => state.VariableLists.Select(list => list.Name));
-    }
+        InstanceSave? instanceSave) =>
+        CategoriesOf(GetCategorySettings(defaultVariable, propertyName, elementSave, instanceSave));
 
     /// <summary>
     /// The categories setting the variable a row shows as <paramref name="variableName"/> (unqualified, possibly
@@ -88,21 +84,55 @@ public class SubtextLogic
     /// </summary>
     public static List<StateSaveCategory> GetCategoriesSettingVariable(string variableName,
         ElementSave elementSave,
+        InstanceSave? instanceSave) =>
+        CategoriesOf(GetCategorySettings(variableName, elementSave, instanceSave));
+
+    private static List<StateSaveCategory> CategoriesOf(List<CategorySetting> settings) =>
+        settings.Select(setting => setting.Category).ToList();
+
+    /// <summary>
+    /// <see cref="GetCategoriesSettingVariable(VariableSave, string, ElementSave, InstanceSave?)"/> with the first
+    /// state, in category order, that sets the variable in each category.
+    /// </summary>
+    public List<CategorySetting> GetCategorySettings(VariableSave defaultVariable,
+        string propertyName,
+        ElementSave elementSave,
         InstanceSave? instanceSave)
     {
-        return GetCategoriesSetting(variableName, variableName, elementSave, instanceSave,
+        return GetSettings(defaultVariable.Name, propertyName, elementSave, instanceSave,
             (defaultState, name) => defaultState.GetVariableSave(name)?.Name,
             state => state.Variables.Select(variable => variable.Name));
     }
 
-    private static List<StateSaveCategory> GetCategoriesSetting(string defaultVariableName,
+    /// <summary><see cref="GetCategorySettings(VariableSave, string, ElementSave, InstanceSave?)"/> for a list variable.</summary>
+    public List<CategorySetting> GetCategorySettings(VariableListSave defaultVariable,
+        string propertyName,
+        ElementSave elementSave,
+        InstanceSave? instanceSave)
+    {
+        return GetSettings(defaultVariable.Name, propertyName, elementSave, instanceSave,
+            (defaultState, name) => defaultState.GetVariableListSave(name)?.Name,
+            state => state.VariableLists.Select(list => list.Name));
+    }
+
+    /// <summary><see cref="GetCategorySettings(VariableSave, string, ElementSave, InstanceSave?)"/> for a row with no single default variable.</summary>
+    public static List<CategorySetting> GetCategorySettings(string variableName,
+        ElementSave elementSave,
+        InstanceSave? instanceSave)
+    {
+        return GetSettings(variableName, variableName, elementSave, instanceSave,
+            (defaultState, name) => defaultState.GetVariableSave(name)?.Name,
+            state => state.Variables.Select(variable => variable.Name));
+    }
+
+    private static List<CategorySetting> GetSettings(string defaultVariableName,
         string propertyName,
         ElementSave elementSave,
         InstanceSave? instanceSave,
         Func<StateSave, string, string?> findNameInDefaultState,
         Func<StateSave, IEnumerable<string>> getNamesSetByState)
     {
-        List<StateSaveCategory> result = new List<StateSaveCategory>();
+        List<CategorySetting> result = new List<CategorySetting>();
         var variableOwner = instanceSave == null ? elementSave : instanceSave.ParentContainer;
 
         if(variableOwner != null)
@@ -116,10 +146,11 @@ public class SubtextLogic
             foreach (var category in InheritedCategories.GetCategories(variableOwner))
             {
                 // Any state counts, so a variable set only by Disabled still names the category.
-                if (category.States.Any(state => getNamesSetByState(state)
-                    .Any(name => name == nameInOwner || name == topLevelVariableName)))
+                StateSave? firstState = category.States.FirstOrDefault(state => getNamesSetByState(state)
+                    .Any(name => name == nameInOwner || name == topLevelVariableName));
+                if (firstState != null)
                 {
-                    result.Add(category);
+                    result.Add(new CategorySetting(category, firstState));
                 }
             }
         }

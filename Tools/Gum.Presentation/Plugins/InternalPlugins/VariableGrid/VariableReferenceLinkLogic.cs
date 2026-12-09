@@ -3,6 +3,7 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.ToolStates;
 using GumRuntime;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -33,6 +34,14 @@ public interface IVariableReferenceLinkLogic
     /// <param name="owner">The element that contains the reference list.</param>
     /// <param name="state">The state whose own reference list is edited.</param>
     DetailTextLink? GetUnlinkAction(string variableName, InstanceSave? instance, ElementSave owner, StateSave state);
+
+    /// <summary>
+    /// Returns one link per category in a "Set by A, B" line, in that order; a click selects the category's
+    /// first state that sets the variable and focuses the row <paramref name="memberName"/>. Null when there are none.
+    /// </summary>
+    /// <param name="settings">The categories the line names, each with its first state setting the variable.</param>
+    /// <param name="memberName">The row's name in the grid, such as <c>X</c> or <c>Instance.X</c>.</param>
+    IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName);
 }
 
 /// <inheritdoc/>
@@ -44,12 +53,32 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     private readonly ISelectedState _selectedState;
     private readonly IObjectFinder _objectFinder;
     private readonly ISetVariableLogic _setVariableLogic;
+    private readonly Action<string>? _focusRow;
 
-    public VariableReferenceLinkLogic(ISelectedState selectedState, IObjectFinder objectFinder, ISetVariableLogic setVariableLogic)
+    /// <param name="focusRow">Focuses the Variables tab row of the given name after a link has changed the selection; null to only select.</param>
+    public VariableReferenceLinkLogic(ISelectedState selectedState, IObjectFinder objectFinder, ISetVariableLogic setVariableLogic,
+        Action<string>? focusRow = null)
     {
         _selectedState = selectedState;
         _objectFinder = objectFinder;
         _setVariableLogic = setVariableLogic;
+        _focusRow = focusRow;
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName)
+    {
+        if (settings.Count == 0)
+        {
+            return null;
+        }
+
+        // Navigation, not an edit: selecting a state records no undo.
+        return settings.Select(setting => new DetailTextLink(setting.Category.Name, () =>
+        {
+            _selectedState.SelectedStateSave = setting.FirstState;
+            _focusRow?.Invoke(memberName);
+        }, ToolTip: $"Select {setting.Category.Name}/{setting.FirstState.Name}")).ToList();
     }
 
     /// <inheritdoc/>
@@ -112,19 +141,22 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         string[] segments = path.Split('.');
         string first = segments[0];
 
+        string variable = segments[segments.Length - 1];
         if (segments.Length == 1)
         {
             // A bare name is a variable on the containing element.
-            return first.Contains('/') ? null : CreateLink(path, owner, null);
+            return first.Contains('/') ? null : CreateLink(path, owner, null, variable);
         }
 
         InstanceSave? siblingInstance = owner.GetInstance(first);
         if (siblingInstance != null)
         {
-            return segments.Length == 2 ? CreateLink(path, owner, siblingInstance) : null;
+            return segments.Length == 2 ? CreateLink(path, owner, siblingInstance, variable) : null;
         }
 
-        ElementSave? element = _objectFinder.GetElementSave(first);
+        // An element path is its folder then its name: Components/Hazard/Styles names Hazard/Styles.
+        int folderEnd = first.IndexOf('/');
+        ElementSave? element = folderEnd < 0 ? null : _objectFinder.GetElementSave(first.Substring(folderEnd + 1));
         if (element == null)
         {
             return null;
@@ -132,22 +164,20 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
 
         if (segments.Length == 2)
         {
-            return CreateLink(path, element, null);
+            return CreateLink(path, element, null, variable);
         }
 
         InstanceSave? instance = segments.Length == 3 ? element.GetInstance(segments[1]) : null;
-        return instance == null ? null : CreateLink(path, element, instance);
+        return instance == null ? null : CreateLink(path, element, instance, variable);
     }
 
-    private DetailTextLink CreateLink(string text, ElementSave element, InstanceSave? instance)
+    private DetailTextLink CreateLink(string text, ElementSave element, InstanceSave? instance, string variable)
     {
         return new DetailTextLink(text, () =>
         {
             _selectedState.SelectedElement = element;
-            if (instance != null)
-            {
-                _selectedState.SelectedInstance = instance;
-            }
+            _selectedState.SelectedInstance = instance;
+            _focusRow?.Invoke(instance == null ? variable : instance.Name + "." + variable);
         });
     }
 }

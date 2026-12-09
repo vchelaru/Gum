@@ -213,6 +213,19 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
         }, DispatcherPriority.Loaded);
     }
 
+    /// <inheritdoc/>
+    public void FocusVariableRow(Func<WpfDataUi.DataTypes.InstanceMember?> findMember)
+    {
+        // Posted: the selection that came first rebuilds the rows, which exist only after layout.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (findMember() is { } member)
+            {
+                _variablesGrid.FocusMember(member);
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
     private void HandleFilterKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape)

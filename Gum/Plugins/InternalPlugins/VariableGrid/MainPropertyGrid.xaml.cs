@@ -90,6 +90,11 @@ namespace Gum
             }));
         }
 
+        /// <summary>Not supported in the frozen WPF head: a link click only selects its target.</summary>
+        public void FocusVariableRow(Func<WpfDataUi.DataTypes.InstanceMember?> findMember)
+        {
+        }
+
         private void HandleClearVariableFilterClicked(object? sender, RoutedEventArgs e)
         {
             ClearVariableFilter();
