@@ -125,6 +125,92 @@ public partial class StateSelectionCanvasPrecedenceTests
         result.Variables.Single().Value.ShouldBe("EnabledOff");
     }
 
+    [Fact]
+    public void RefreshAll_SelectedScreenCategoryStateSetsButtonInstanceState_ShowsThatState()
+    {
+        ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Menu" });
+        StateSave pressed = AddCategoryState(screen, "ModeCategory", "Pressed", s =>
+            s.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Pushed", Type = "ButtonCategory", SetsValue = true }));
+
+        ButtonInstanceColor(Show(screen, pressed)).ShouldBe(ButtonColors["Pushed"]);
+    }
+
+    [Fact]
+    public void RefreshAll_ScreenActivatesRowCategoryStateThatSetsNestedButtonState_ShowsThatState()
+    {
+        ScreenSave screen = BuildScreenWithRowOfButton(rowCategoryState: null);
+        ComponentSave row = (ComponentSave)ObjectFinder.Self.GetElementSave("Row")!;
+        AddCategoryState(row, "RowMode", "Busy", s =>
+            s.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Pushed", Type = "ButtonCategory", SetsValue = true }));
+        screen.DefaultState!.Variables.Add(new VariableSave { Name = "Row1.RowModeState", Value = "Busy", Type = "RowMode", SetsValue = true });
+
+        NestedButtonColor(Show(screen, screen.DefaultState!)).ShouldBe(ButtonColors["Pushed"]);
+    }
+
+    [Fact]
+    public void RefreshAll_BaseScreenDefaultSetsButtonInstanceState_DerivedScreenShowsThatState()
+    {
+        ScreenSave baseScreen = BuildContainerWithButton(new ScreenSave { Name = "MenuBase" });
+        baseScreen.DefaultState!.Variables.Add(new VariableSave { Name = "Play.ButtonCategoryState", Value = "Highlighted", Type = "ButtonCategory", SetsValue = true });
+        ScreenSave derived = new ScreenSave { Name = "Menu", BaseType = "MenuBase" };
+        derived.States.Add(new StateSave { Name = "Default", ParentContainer = derived });
+        derived.Instances.Add(new InstanceSave { Name = "Play", BaseType = "Controls/ButtonStandard", DefinedByBase = true, ParentContainer = derived });
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(derived);
+
+        ButtonInstanceColor(Show(derived, derived.DefaultState!)).ShouldBe(ButtonColors["Highlighted"]);
+    }
+
+    [Fact]
+    public void GetFormsDefaultCategoryStates_NonFormsComponentInstance_GivesNothing()
+    {
+        BuildWhiteDefaultButton();
+        ComponentSave plain = new ComponentSave { Name = "Plain", BaseType = "Container" };
+        plain.States.Add(new StateSave { Name = "Default", ParentContainer = plain });
+        AddCategoryState(plain, "LookCategory", "Big", s => { });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(plain);
+        ScreenSave screen = new ScreenSave { Name = "S" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "P", BaseType = "Plain", ParentContainer = screen });
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(screen);
+
+        BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(screen, selectedState: null).Variables.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void GetFormsDefaultCategoryStates_FiftyButtonInstances_GivesOneStateEach()
+    {
+        ScreenSave screen = BuildContainerWithButton(new ScreenSave { Name = "Big" });
+        for (int i = 0; i < 49; i++)
+        {
+            screen.Instances.Add(new InstanceSave { Name = "B" + i, BaseType = "Controls/ButtonStandard", ParentContainer = screen });
+        }
+
+        StateSave result = BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(screen, selectedState: null);
+
+        result.Variables.Count.ShouldBe(50);
+    }
+
+    /// <summary>A component that contains itself would recurse forever; the walk stops after 16 levels of nesting.</summary>
+    [Fact]
+    public void GetFormsDefaultCategoryStates_ComponentContainingItself_StopsAtTheDepthLimit()
+    {
+        BuildWhiteDefaultButton();
+        ComponentSave loop = new ComponentSave { Name = "Loop", BaseType = "Container" };
+        loop.States.Add(new StateSave { Name = "Default", ParentContainer = loop });
+        loop.Instances.Add(new InstanceSave { Name = "Play", BaseType = "Controls/ButtonStandard", ParentContainer = loop });
+        loop.Instances.Add(new InstanceSave { Name = "Inner", BaseType = "Loop", ParentContainer = loop });
+        ObjectFinder.Self.GumProjectSave!.Components.Add(loop);
+        ScreenSave screen = new ScreenSave { Name = "S" };
+        screen.States.Add(new StateSave { Name = "Default", ParentContainer = screen });
+        screen.Instances.Add(new InstanceSave { Name = "Loop1", BaseType = "Loop", ParentContainer = screen });
+        ObjectFinder.Self.GumProjectSave!.Screens.Add(screen);
+
+        StateSave result = BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(screen, selectedState: null);
+
+        result.Variables.Count.ShouldBe(16);
+        result.Variables[0].Name.ShouldBe("Loop1.Play.ButtonCategoryState");
+    }
+
     private static (int, int, int) NestedButtonColor(GraphicalUiElement root)
     {
         GraphicalUiElement background = FindByName(FindByName(FindByName(root, "Row1"), "Play"), "Background");
