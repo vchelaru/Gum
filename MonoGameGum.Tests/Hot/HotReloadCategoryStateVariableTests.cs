@@ -175,6 +175,24 @@ public class HotReloadCategoryStateVariableTests : BaseTestClass
     }
 
     [Fact]
+    public void VariableRemovedFromAnEarlierState_ResetsWhenSwitchingBack()
+    {
+        // Enabled set the width, then the visual moved to Pressed, which does not set it, so the value stays.
+        (GumProjectSave before, ScreenSave beforeScreen) =
+            BuildProject(configureEnabled: state => SetVariable(state, "Background.Width", 321f, "float"));
+        (GraphicalUiElement screenGue, GraphicalUiElement background) = Show(before, beforeScreen, "Enabled");
+        GraphicalUiElement button1 = Find(screenGue, "Button1");
+        button1.SetProperty("ButtonCategoryState", "Pressed");
+        background.Width.ShouldBe(321f, "sanity: Pressed does not set the width, so Enabled's value stays");
+
+        (GumProjectSave after, _) = BuildProject();
+        Reload(screenGue, after);
+        button1.SetProperty("ButtonCategoryState", "Enabled");
+
+        background.Width.ShouldBe(100f, "no state sets Width any more, so the Container default applies, as on a restart");
+    }
+
+    [Fact]
     public void AppliedCategoryStateDeleted_ResetsWhatItSet()
     {
         (GumProjectSave before, ScreenSave beforeScreen) =

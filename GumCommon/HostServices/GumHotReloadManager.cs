@@ -2132,7 +2132,7 @@ public class GumHotReloadManager : IGumHotReloadManager
                     context.OldByName[newEs.Name] = oldEs;
                 }
                 SetChangedVariablesRecursively(element, newEs, context);
-                ResetVariablesRemovedFromAppliedStates(element, newEs, context);
+                ResetVariablesRemovedFromCategoryStates(element, newEs, context);
             }
 
             // After variables, so Parent variables have already moved each instance to its
@@ -2685,18 +2685,18 @@ public class GumHotReloadManager : IGumHotReloadManager
     }
 
     /// <summary>
-    /// Puts back the default-state value of every variable that a category state the visual is in
-    /// (a Forms Button's Enabled) set before the reload and no longer sets, including when the state
-    /// itself is gone. Re-applying the state afterwards only sets what it still has, so without this
-    /// the removed value stays on the live visual (an undo in the tool, a variable reset to default).
-    /// States the visual is not in never reached it, so they are left alone.
+    /// Puts back the default-state value of every variable that any category state of the visual set
+    /// before the reload and no longer sets, including when the state itself is gone. States do not
+    /// undo each other, so a value set by a state the visual has left (Enabled, before moving to
+    /// Pressed) can still be on it. Re-applying the current states afterwards sets what they still
+    /// have, so without this the removed value stays on the live visual until a restart (an undo in
+    /// the tool, a variable reset to default).
     /// </summary>
-    private static void ResetVariablesRemovedFromAppliedStates(
+    private static void ResetVariablesRemovedFromCategoryStates(
         GraphicalUiElement element, ElementSave newEs, ReloadContext context)
     {
-        IReadOnlyDictionary<string, string>? applied = element.AppliedCategoryStates;
         StateSave? newDefault = newEs.DefaultState;
-        if (applied == null || applied.Count == 0 || newDefault == null)
+        if (newDefault == null)
         {
             return;
         }
@@ -2706,31 +2706,42 @@ public class GumHotReloadManager : IGumHotReloadManager
 
         ElementSave oldEs = ResolveOld(newEs.Name) ?? newEs;
 
-        foreach (KeyValuePair<string, string> pair in applied.ToArray())
+        HashSet<string> visitedElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seenCategories = new HashSet<string>(StringComparer.Ordinal);
+        ElementSave? current = oldEs;
+        while (current != null && visitedElements.Add(current.Name))
         {
-            StateSave? oldState = FindCategoryState(oldEs, pair.Key, pair.Value, ResolveOld);
-            if (oldState == null)
+            foreach (StateSaveCategory category in current.Categories)
             {
-                continue;
-            }
-            StateSave? newState = FindCategoryState(newEs, pair.Key, pair.Value, ObjectFinder.Self.GetElementSave);
-            if (ReferenceEquals(oldState, newState))
-            {
-                continue;
-            }
-
-            HashSet<string> stillSet = new HashSet<string>(
-                (newState?.Variables ?? new List<VariableSave>()).Where(AppliesAValue).Select(v => v.Name),
-                StringComparer.Ordinal);
-
-            foreach (VariableSave variable in oldState.Variables)
-            {
-                if (!AppliesAValue(variable) || stillSet.Contains(variable.Name) || variable.IsState(oldEs))
+                // The nearest element that has a category owns it, as a visual's categories are gathered.
+                if (!seenCategories.Add(category.Name))
                 {
                     continue;
                 }
-                ResetToDefault(element, newDefault, variable, context);
+
+                foreach (StateSave oldState in category.States)
+                {
+                    StateSave? newState = FindCategoryState(newEs, category.Name, oldState.Name, ObjectFinder.Self.GetElementSave);
+                    if (ReferenceEquals(oldState, newState))
+                    {
+                        continue;
+                    }
+
+                    HashSet<string> stillSet = new HashSet<string>(
+                        (newState?.Variables ?? new List<VariableSave>()).Where(AppliesAValue).Select(v => v.Name),
+                        StringComparer.Ordinal);
+
+                    foreach (VariableSave variable in oldState.Variables)
+                    {
+                        if (!AppliesAValue(variable) || stillSet.Contains(variable.Name) || variable.IsState(oldEs))
+                        {
+                            continue;
+                        }
+                        ResetToDefault(element, newDefault, variable, context);
+                    }
+                }
             }
+            current = string.IsNullOrEmpty(current.BaseType) ? null : ResolveOld(current.BaseType!);
         }
     }
 
