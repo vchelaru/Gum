@@ -199,5 +199,5 @@ GumUI.UseShadowDusk();
 
 After this call, `SourceShaderFile` also accepts `.fx` and `.slang` files, and `.sksl` files keep working. The package converts the shader to SkSL when it loads.
 
-The shader can sample at most one texture, named `SpriteTexture`, the same name MonoGame shaders use. A procedural shader that samples no texture also works. Shaders that read the sprite's vertex color or the size of the drawn image also work, because Gum supplies a white tint and the container's size for those. Values you set with `SetShaderParameter` apply to the container. A parameter you do not set reads as the default a `.fx` or `.slang` file declares, or as zero in an `.sksl` file.
+The shader can sample at most one texture, named `SpriteTexture`, the same name MonoGame shaders use. A procedural shader that samples no texture is fine too. Shaders that read the sprite's vertex color or the size of the drawn image also work, because Gum supplies a white tint and the container's size for those. Values you set with `SetShaderParameter` apply to the container. A parameter you do not set reads as the default a `.fx` or `.slang` file declares, or as zero in an `.sksl` file.
 
