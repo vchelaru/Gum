@@ -85,9 +85,27 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
 
     /// <summary>
     /// Whether the row is one cell of a shared row (see <see cref="DataUiGrid.RowPairs"/>), so a
-    /// displayer that can gives its label only the width its text needs. Set before the member is.
+    /// displayer that can gives its label only the width its text needs. A shared row that stacks its
+    /// cells clears it again, so stacked cells line up with single rows.
     /// </summary>
-    public bool IsCompact { get; set; }
+    public bool IsCompact
+    {
+        get => _isCompact;
+        set
+        {
+            if (_isCompact != value)
+            {
+                _isCompact = value;
+                OnIsCompactChanged();
+            }
+        }
+    }
+    private bool _isCompact;
+
+    /// <summary>Called when <see cref="IsCompact"/> changes.</summary>
+    protected virtual void OnIsCompactChanged()
+    {
+    }
 
     /// <summary>
     /// The least width a compact row needs to show its label and a usable field; a shared row stacks

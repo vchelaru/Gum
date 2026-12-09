@@ -23,8 +23,9 @@ internal static class VariableGridRows
     private static readonly IValueConverter DefaultToOpacity = new FuncValueConverter<bool, double>(isDefault => isDefault ? 0 : 1);
 
     /// <summary>
-    /// Variables that share a row: a position, a size and a gradient point read, and tab, as pairs. The nullable Min and
-    /// Max sizes stay single rows, since each carries an "Is Null" check box.
+    /// Variables that share a row: numeric text fields read, and tabbed, as a horizontal and vertical pair. The nullable
+    /// Min and Max sizes stay single rows, since each carries an "Is Null" check box; toggle, check box and angle rows
+    /// (units, origins, alignments, flips, arc angles) stay single, since their editors need the width.
     /// </summary>
     public static readonly RowPair[] Pairs =
     {
@@ -32,8 +33,12 @@ internal static class VariableGridRows
         new RowPair("Width", "Height"),
         new RowPair("TextureLeft", "TextureTop"),
         new RowPair("TextureWidth", "TextureHeight"),
+        new RowPair("TextureWidthScale", "TextureHeightScale"),
         new RowPair("GradientX1", "GradientY1"),
         new RowPair("GradientX2", "GradientY2"),
+        new RowPair("DropshadowOffsetX", "DropshadowOffsetY"),
+        new RowPair("AutoGridHorizontalCells", "AutoGridVerticalCells"),
+        new RowPair("StrokeDashLength", "StrokeGapLength"),
     };
 
     // The WPF IconInline size: 1.25 times the base font.

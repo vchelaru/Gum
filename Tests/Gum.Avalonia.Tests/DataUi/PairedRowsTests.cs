@@ -173,6 +173,52 @@ public class PairedRowsTests
         window.Close();
     }
 
+    private sealed class LongNamesFixture
+    {
+        public float ExtraordinarilyLongHorizontalOffsetValue { get; set; } = 1;
+        public float ExtraordinarilyLongVerticalOffsetValue { get; set; } = 2;
+        public float Blur { get; set; } = 3;
+    }
+
+    [AvaloniaFact]
+    public void StackedPairWithLongLabels_KeepsUsableFields_AlignedWithSingleRows()
+    {
+        LongNamesFixture fixture = new LongNamesFixture();
+        MemberCategory category = new MemberCategory("Shadow");
+        category.Members.Add(new InstanceMember(nameof(LongNamesFixture.ExtraordinarilyLongHorizontalOffsetValue), fixture));
+        category.Members.Add(new InstanceMember(nameof(LongNamesFixture.ExtraordinarilyLongVerticalOffsetValue), fixture));
+        category.Members.Add(new InstanceMember(nameof(LongNamesFixture.Blur), fixture));
+        DataUiGrid grid = new DataUiGrid
+        {
+            RowPairs = new[] { new RowPair(nameof(LongNamesFixture.ExtraordinarilyLongHorizontalOffsetValue), nameof(LongNamesFixture.ExtraordinarilyLongVerticalOffsetValue)) },
+            Width = 220,
+        };
+        grid.SetCategories(new List<MemberCategory> { category });
+        Window window = new Window { Content = grid, Width = 500, Height = 400 };
+        window.Show();
+        window.UpdateLayout();
+        window.UpdateLayout();
+
+        TextBox horizontal = ((TextBoxDisplay)Container(grid, nameof(LongNamesFixture.ExtraordinarilyLongHorizontalOffsetValue)).Displayer!).TextBox;
+        TextBox vertical = ((TextBoxDisplay)Container(grid, nameof(LongNamesFixture.ExtraordinarilyLongVerticalOffsetValue)).Displayer!).TextBox;
+        TextBox blur = ((TextBoxDisplay)Container(grid, nameof(LongNamesFixture.Blur)).Displayer!).TextBox;
+        TopOf(vertical, window).ShouldBeGreaterThan(TopOf(horizontal, window));
+        horizontal.Bounds.Width.ShouldBeGreaterThanOrEqualTo(44);
+        vertical.Bounds.Width.ShouldBeGreaterThanOrEqualTo(44);
+        double LeftOf(Visual visual) => visual.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        LeftOf(horizontal).ShouldBe(LeftOf(blur), 0.5);
+        LeftOf(vertical).ShouldBe(LeftOf(blur), 0.5);
+
+        grid.Width = 1000;
+        window.Width = 1100;
+        window.UpdateLayout();
+        window.UpdateLayout();
+        TopOf(vertical, window).ShouldBe(TopOf(horizontal, window), 0.5);
+        ((TextBoxDisplay)Container(grid, nameof(LongNamesFixture.ExtraordinarilyLongHorizontalOffsetValue)).Displayer!).IsCompact
+            .ShouldBeTrue("side by side, the cells use narrow labels again");
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void LongDetailText_DoesNotStackAPairThatFits()
     {

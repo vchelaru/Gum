@@ -91,7 +91,7 @@ Emptying a category hides its header only because each category `DataTemplate` b
 
 ### Paired Rows (X/Y, Width/Height, texture rectangle, gradient points)
 
-Avalonia only. `DataUiGrid.RowPairs` (the Variables tab sets `VariableGridRows.Pairs`) shows two members side by side, and it is purely a view concern: `category.Members` stays flat, so the filter, lookups by name, multi-select and copy/paste see ordinary rows. `RowProjection` folds a pair into one row at the first member's place, and `PairedRowView` hosts two ordinary rows, each framed by `RowDecorator`, so each cell keeps its own set-value marker and detail text. It stacks the cells when `DataUiDisplayBase.CompactMinimumWidth` says both cannot fit. Nullable members (the Min/Max sizes) stay out of pairs because their "Is Null" box needs the room.
+Avalonia only. `DataUiGrid.RowPairs` (the Variables tab sets `VariableGridRows.Pairs`) shows two members side by side, and it is purely a view concern: `category.Members` stays flat, so the filter, lookups by name, multi-select and copy/paste see ordinary rows. `RowProjection` folds a pair into one row at the first member's place, and `PairedRowView` hosts two ordinary rows, each framed by `RowDecorator`, so each cell keeps its own set-value marker and detail text. It stacks the cells when `DataUiDisplayBase.CompactMinimumWidth` says both cannot fit, and stacked cells clear `IsCompact` so they take the normal label column like single rows. Only plain numeric text fields in the same category that hide together belong in a pair; nullable members (the Min/Max sizes) stay out because their "Is Null" box needs the room.
 
 ### Structural Rebuild vs. Partial Refresh
 

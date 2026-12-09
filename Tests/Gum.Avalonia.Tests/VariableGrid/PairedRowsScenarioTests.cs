@@ -114,6 +114,71 @@ public class PairedRowsScenarioTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Circle")]
+    [InlineData("Rectangle")]
+    [InlineData("Text")]
+    public void DropshadowOffsets_ShareARow_WithBlurBelow(string baseType)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave shape = grid.Project.AddInstance(button, "Shape", baseType);
+        grid.Select(shape);
+        grid.Input.Click(grid.Editor<CheckBoxDisplay>("HasDropshadow").CheckBox);
+        grid.Settle();
+
+        TopOf(grid, "DropshadowOffsetY").ShouldBe(TopOf(grid, "DropshadowOffsetX"), 0.5);
+        LeftOf(grid, "DropshadowOffsetX").ShouldBeLessThan(LeftOf(grid, "DropshadowOffsetY"));
+        TopOf(grid, "DropshadowBlur").ShouldBeGreaterThan(TopOf(grid, "DropshadowOffsetX"));
+    }
+
+    [AvaloniaFact]
+    public void TextureScales_ShareARow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave sprite = grid.Project.AddInstance(button, "Icon", "Sprite");
+        grid.Select(sprite);
+        grid.PickComboItem("TextureAddress", "DimensionsBased");
+        grid.Input.Layout();
+
+        TopOf(grid, "TextureHeightScale").ShouldBe(TopOf(grid, "TextureWidthScale"), 0.5);
+        LeftOf(grid, "TextureWidthScale").ShouldBeLessThan(LeftOf(grid, "TextureHeightScale"));
+    }
+
+    [AvaloniaFact]
+    public void AutoGridCells_ShareARow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave container = grid.Project.AddInstance(button, "Grid", "Container");
+        grid.Select(container);
+        grid.PressToggle("ChildrenLayout", ChildrenLayout.AutoGridHorizontal);
+        grid.Input.Layout();
+
+        TopOf(grid, "AutoGridVerticalCells").ShouldBe(TopOf(grid, "AutoGridHorizontalCells"), 0.5);
+        LeftOf(grid, "AutoGridHorizontalCells").ShouldBeLessThan(LeftOf(grid, "AutoGridVerticalCells"));
+    }
+
+    /// <summary>
+    /// Dashed strokes exist only on the legacy Skia shapes, which the harness does not load (see
+    /// <see cref="GradientPairs_AreInTheListOfPairs_AndBothMembersExistOnTheShape"/>).
+    /// </summary>
+    [Theory]
+    [InlineData("ColoredCircle")]
+    [InlineData("RoundedRectangle")]
+    public void StrokeDashAndGap_AreInTheListOfPairs_AndBothMembersExistOnTheShape(string shape)
+    {
+        StateSave state = shape == "ColoredCircle"
+            ? StandardElementsManager.GetColoredCircleState()
+            : StandardElementsManager.GetRoundedRectangleState();
+        List<string> names = state.Variables.Select(variable => variable.Name).ToList();
+
+        VariableGridRows.Pairs.ShouldContain(new RowPair("StrokeDashLength", "StrokeGapLength"));
+        names.ShouldContain("StrokeDashLength");
+        names.ShouldContain("StrokeGapLength");
+    }
+
     [AvaloniaFact]
     public void EditingX_ShowsTheSetMarkerOnXAlone_AndTabReachesY()
     {
