@@ -27,8 +27,10 @@ public class ReferencedFileChoicesTests : BaseTestClass
         Mock<IProjectState> projectState = new Mock<IProjectState>();
         projectState.SetupGet(state => state.GumProjectSave).Returns(_project);
         projectState.SetupGet(state => state.ProjectDirectory).Returns(_projectDirectory);
-        _choices = new ReferencedFileChoices(projectState.Object);
+        _choices = new ReferencedFileChoices(projectState.Object, _changeVersion);
     }
+
+    private readonly ProjectChangeVersion _changeVersion = new ProjectChangeVersion();
 
     public override void Dispose()
     {
@@ -157,10 +159,59 @@ public class ReferencedFileChoicesTests : BaseTestClass
     public void GetChoices_WithNoProject_ListsOnlyTheCurrentValue()
     {
         Mock<IProjectState> noProject = new Mock<IProjectState>();
-        ReferencedFileChoices choices = new ReferencedFileChoices(noProject.Object);
+        ReferencedFileChoices choices = new ReferencedFileChoices(noProject.Object, new ProjectChangeVersion());
 
         choices.GetChoices(_ => true, currentValue: null).ShouldBeEmpty();
         choices.GetChoices(_ => true, currentValue: "a.png").ShouldBe(new[] { "a.png" });
+    }
+
+    [Fact]
+    public void GetChoices_ReusesTheProjectWalk_UntilTheProjectChanges()
+    {
+        AddSprite("First", "first.png");
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        // An edit that reported no change is not seen: the walk is reused.
+        AddSprite("Second", "second.png");
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        _changeVersion.MarkChanged();
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png", "second.png" });
+    }
+
+    [Fact]
+    public void GetChoices_LeavesOutAFileDeletedSinceTheWalk_WithoutAProjectChange()
+    {
+        AddSprite("First", "first.png");
+        AddSprite("Second", "second.png");
+        _choices.GetChoices(_ => true, currentValue: null).Count.ShouldBe(2);
+
+        File.Delete(_projectDirectory + "second.png");
+
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+    }
+
+    [Fact]
+    public void GetChoices_WalksAgain_WhenAnotherProjectIsLoaded()
+    {
+        AddSprite("First", "first.png");
+        GumProjectSave other = new GumProjectSave { FullFileName = _project.FullFileName };
+        ComponentSave otherComponent = new ComponentSave { Name = "Other" };
+        otherComponent.States.Add(new StateSave { Name = "Default", ParentContainer = otherComponent });
+        otherComponent.Instances.Add(new InstanceSave { Name = "S", BaseType = "Sprite", ParentContainer = otherComponent });
+        otherComponent.DefaultState.Variables.Add(new VariableSave { Name = "S.SourceFile", Type = "string", Value = "other.png", IsFile = true, SetsValue = true });
+        other.Components.Add(otherComponent);
+        File.WriteAllText(_projectDirectory + "other.png", "");
+        GumProjectSave? current = _project;
+        Mock<IProjectState> projectState = new Mock<IProjectState>();
+        projectState.SetupGet(state => state.GumProjectSave).Returns(() => current);
+        ReferencedFileChoices choices = new ReferencedFileChoices(projectState.Object, new ProjectChangeVersion());
+        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        current = other;
+        ObjectFinder.Self.GumProjectSave = other;
+
+        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "other.png" });
     }
 
     [Theory]

@@ -293,6 +293,7 @@ public static class GumCoreServiceCollectionExtensions
             provider.GetRequiredService<Lazy<IFileWatchManager>>()));
         services.AddSingleton<IInstalledFontProvider, SkiaInstalledFontProvider>();
         services.AddSingleton<VariableGridToggleOptions>();
+        services.AddSingleton<ReferencedFileChoices>();
         services.AddSingleton<PropertyGridManager>();
         // IBehaviorVariablePropertyGridSink: narrow port (#3875) resolving to the same PropertyGridManager.
         services.AddSingleton<IBehaviorVariablePropertyGridSink>(provider => provider.GetRequiredService<PropertyGridManager>());

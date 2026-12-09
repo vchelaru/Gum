@@ -154,7 +154,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IVariableReferenceLogic variableReferenceLogic,
         IProjectRestrictions projectRestrictions,
         Lazy<IDesignTokenPicker> designTokenPicker,
-        ICanvasValuePreviewService canvasValuePreviewService)
+        ICanvasValuePreviewService canvasValuePreviewService,
+        ReferencedFileChoices referencedFileChoices)
     {
         _canvasValuePreviewService = canvasValuePreviewService;
         _projectRestrictions = projectRestrictions;
@@ -174,7 +175,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _typeManager = typeManager;
         _pluginManager = pluginManager;
         _projectState = projectState;
-        _referencedFileChoices = new ReferencedFileChoices(projectState);
+        _referencedFileChoices = referencedFileChoices;
         _compositeMemberRegistry = compositeMemberRegistry;
         _nameVerifier = nameVerifier;
         _deleteVariableService = deleteVariableService;
