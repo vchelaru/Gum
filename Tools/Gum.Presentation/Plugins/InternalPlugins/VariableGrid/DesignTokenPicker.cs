@@ -7,6 +7,7 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
+using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.ProjectServices;
 using Gum.Services.Dialogs;
 using AmberIndex;
@@ -165,7 +166,11 @@ public class DesignTokenPicker : IDesignTokenPicker
     private readonly IDialogService _dialogService;
     private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
     private readonly IOutputManager _outputManager;
+    private readonly IDesignTokensTab _tokensTab;
     private CachedTokens? _cache;
+
+    /// <summary>The menu item, on a bound row's chip, that opens the Tokens tab on the bound token (#9018).</summary>
+    public const string ShowInTokensTabHeader = "Show in Tokens tab";
 
     /// <summary>The menu item, on the chip and the row's right-click menu, that runs <see cref="SaveAsToken"/>.</summary>
     public const string SaveAsTokenHeader = "Save as Token...";
@@ -177,8 +182,9 @@ public class DesignTokenPicker : IDesignTokenPicker
     public DesignTokenPicker(IProjectState projectState, ISetVariableLogic setVariableLogic, IFileCommands fileCommands,
         IFileSystemRevealService revealService, IUndoManager undoManager, IPluginManager pluginManager,
         Lazy<IVariableReferenceLogic> variableReferenceLogic, IDialogService dialogService, IFileWatchIgnoreList fileWatchIgnoreList,
-        IOutputManager outputManager)
+        IOutputManager outputManager, IDesignTokensTab tokensTab)
     {
+        _tokensTab = tokensTab;
         _dialogService = dialogService;
         _fileWatchIgnoreList = fileWatchIgnoreList;
         _outputManager = outputManager;
@@ -296,9 +302,14 @@ public class DesignTokenPicker : IDesignTokenPicker
         List<(string Alias, string FullPath)> files = _cache?.Files ?? new List<(string, string)>();
         bool canSave = CanSaveAsToken(row);
         bool canSaveTextStyle = CanSaveTextStyleAsToken(row);
+        DesignTokenInfo? bound = binding == null ? null : GetTokens(refresh: false).FirstOrDefault(token => token.Reference == binding);
         if ((files.Count > 0 || canSave || canSaveTextStyle) && items.Count > 0)
         {
             items.Add(DesignTokenMenuItem.Separator());
+        }
+        if (bound != null)
+        {
+            items.Add(new DesignTokenMenuItem(ShowInTokensTabHeader, () => _tokensTab.ShowToken(bound)));
         }
         if (canSave)
         {
@@ -487,7 +498,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
         string type = value.Type;
         DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault();
-        DesignTokenFileReference file = listed ?? new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" };
+        DesignTokenFileReference file = listed ?? DesignTokenFileAdder.CreateDefaultFile();
         string fullPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FullFileName)!, file.Path));
         byte[]? before = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
 
@@ -509,7 +520,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         // The file write, the .gumx entry and the binding are one undo step: the binding records the element step the
         // project changes attach to.
         using IDisposable undoScope = BeginEdit(row);
-        WriteTokenFile(fullPath, after);
+        DesignTokenFileAdder.WriteFile(_fileWatchIgnoreList, fullPath, after);
         _undoManager.RecordProjectChange(() => ReplaceTokenFile(fullPath, after, before), () => ReplaceTokenFile(fullPath, before, after));
         DesignTokenResolution.Invalidate();
         if (listed == null)
@@ -627,19 +638,6 @@ public class DesignTokenPicker : IDesignTokenPicker
         return new TokenColor(TokenColorSpace.Srgb, red / 255.0, green / 255.0, blue / 255.0, alpha / 255.0, $"#{red:x2}{green:x2}{blue:x2}");
     }
 
-    private void WriteTokenFile(string fullPath, byte[]? bytes)
-    {
-        FilePath filePath = new FilePath(fullPath);
-        _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
-        if (bytes == null)
-        {
-            File.Delete(fullPath);
-            return;
-        }
-        File.WriteAllBytes(fullPath, bytes);
-        _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
-    }
-
     // Undo and redo of a token file write: only while the file still holds what this action left (null: no file), so an
     // edit made outside Gum since is kept.
     private void ReplaceTokenFile(string fullPath, byte[]? expected, byte[]? replacement)
@@ -651,7 +649,7 @@ public class DesignTokenPicker : IDesignTokenPicker
             _outputManager.AddOutput($"Kept {Path.GetFileName(fullPath)}: it changed outside Gum since the token was saved.");
             return;
         }
-        WriteTokenFile(fullPath, replacement);
+        DesignTokenFileAdder.WriteFile(_fileWatchIgnoreList, fullPath, replacement);
         DesignTokenResolution.Invalidate();
     }
 

@@ -38,6 +38,9 @@ public class TabViewRegistry
         Register<AlignmentViewModel>(() => new AlignmentView());
         Register<BehaviorsViewModel>(() => new BehaviorsView());
 
+        // This head's own plugins.
+        Register<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>(() => new Gum.Avalonia.Plugins.DesignTokens.TokensTabView());
+
         // Plugins in their own projects that ship no views.
         Register<PerformanceViewModel>(() => new PerformanceView());
     }
