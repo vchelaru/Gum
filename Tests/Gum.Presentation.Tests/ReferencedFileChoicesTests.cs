@@ -278,6 +278,24 @@ public class ReferencedFileChoicesTests : BaseTestClass
     }
 
     [Fact]
+    public void GetChoices_FolderScan_IsReadAgain_WhenTheSameProjectIsReopened()
+    {
+        // The file watch is off between closing and reopening a project, so a file added then is
+        // reported by nobody.
+        WriteFile("first.png");
+        GumProjectSave? current = _project;
+        Mock<IProjectState> projectState = new Mock<IProjectState>();
+        projectState.SetupGet(state => state.GumProjectSave).Returns(() => current);
+        ReferencedFileChoices choices = new ReferencedFileChoices(projectState.Object, new ProjectChangeVersion(), new Lazy<IFileWatchManager>(Mock.Of<IFileWatchManager>));
+        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        WriteFile("second.png");
+        current = new GumProjectSave { FullFileName = _project.FullFileName };
+
+        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png", "second.png" });
+    }
+
+    [Fact]
     public void GetChoices_CurrentValueFoundByTheFolderScan_IsListedOnceInItsOwnSpelling()
     {
         AddSprite("Zebra", "zebra.png");

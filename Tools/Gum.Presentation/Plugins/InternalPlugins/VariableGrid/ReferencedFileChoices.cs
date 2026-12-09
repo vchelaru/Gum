@@ -73,7 +73,7 @@ public class ReferencedFileChoices
                 }
             }
 
-            foreach (ScannedFile file in GetFolderFiles(projectDirectory))
+            foreach (ScannedFile file in GetFolderFiles(project, projectDirectory))
             {
                 if (!referenced.ContainsKey(file.Path) && isAccepted(file.RelativePath))
                 {
@@ -102,10 +102,12 @@ public class ReferencedFileChoices
 
     private List<ScannedFile>? _folderFiles;
     private string? _scannedDirectory;
+    private GumProjectSave? _scannedProject;
 
     // The scan is kept until the file watch reports a file or folder added, removed or renamed (the
-    // project folder is always watched) or another project folder is loaded.
-    private List<ScannedFile> GetFolderFiles(string projectDirectory)
+    // project folder is always watched) or a project is loaded, the same one included: the watch is
+    // off while no project is open and until a load has set it up again.
+    private List<ScannedFile> GetFolderFiles(GumProjectSave project, string projectDirectory)
     {
         if (!_isWatchingFolder)
         {
@@ -113,7 +115,7 @@ public class ReferencedFileChoices
             _isWatchingFolder = true;
         }
 
-        if (_folderFiles != null && _scannedDirectory == projectDirectory)
+        if (_folderFiles != null && ReferenceEquals(_scannedProject, project) && _scannedDirectory == projectDirectory)
         {
             return _folderFiles;
         }
@@ -153,6 +155,7 @@ public class ReferencedFileChoices
 
         _folderFiles = files;
         _scannedDirectory = projectDirectory;
+        _scannedProject = project;
         return files;
     }
 
@@ -163,7 +166,21 @@ public class ReferencedFileChoices
             || SkippedFolderNames.Contains(name)
             // Generated bitmap fonts; the font rows point at the font, not its cache.
             || (isTopLevel && string.Equals(name, "FontCache", StringComparison.OrdinalIgnoreCase))
-            || (File.GetAttributes(folder) & FileAttributes.Hidden) != 0;
+            || IsHidden(folder);
+    }
+
+    // A folder whose attributes cannot be read (no access, deleted mid-scan) is skipped on its own,
+    // so its siblings are still scanned.
+    private static bool IsHidden(string folder)
+    {
+        try
+        {
+            return (File.GetAttributes(folder) & FileAttributes.Hidden) != 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     // The walk reads every element, which takes hundreds of milliseconds on a mid-sized project, so its
