@@ -49,6 +49,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private readonly ReferencedFileChoices _referencedFileChoices;
     private readonly IBuiltInShaderFiles _builtInShaderFiles;
     private readonly Gum.Managers.IProjectRestrictions _projectRestrictions;
+    private readonly ICanvasValuePreviewService _canvasValuePreviewService;
     private readonly IDialogService _dialogService;
     private readonly LocalizationService _localizationService;
     private readonly ITabManager _tabManager;
@@ -152,8 +153,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IBuiltInShaderFiles builtInShaderFiles,
         IVariableReferenceLogic variableReferenceLogic,
         IProjectRestrictions projectRestrictions,
-        Lazy<IDesignTokenPicker> designTokenPicker)
+        Lazy<IDesignTokenPicker> designTokenPicker,
+        ICanvasValuePreviewService canvasValuePreviewService)
     {
+        _canvasValuePreviewService = canvasValuePreviewService;
         _projectRestrictions = projectRestrictions;
         _designTokenPicker = designTokenPicker;
         _builtInShaderFiles = builtInShaderFiles;
@@ -1569,8 +1572,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         {
             foreach (var member in category.Members)
             {
-                var isStringMember = member.PreferredDisplayer == null &&
-                    member.PropertyType == typeof(string) &&
+                var isStringMember = member.PropertyType == typeof(string) &&
                     (member.CustomOptions?.Count > 0) == false;
 
                 if (!isStringMember)
@@ -1586,12 +1588,19 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     : null;
                 var rootName = baseVariable?.Name ?? GetTrailingName(member.Name);
 
-                if (IsEligibleStringDisplayerRootName(rootName))
+                if (member.PreferredDisplayer == null && IsEligibleStringDisplayerRootName(rootName))
                 {
                     ApplyLocalizedOrMultilineStringDisplayer(
                         member,
                         _localizationService.HasDatabase,
                         _localizationService.Keys.OrderBy(item => item).ToArray());
+                }
+
+                // Text previews on the canvas while it is typed, also through an exposed alias.
+                if (rootName == "Text" && member.PreferredDisplayer == typeof(StandardDisplayers.MultiLineTextBox)
+                    && member is StateReferencingInstanceMember { Entry: { } entry })
+                {
+                    entry.ValuePreview = _canvasValuePreviewService.CreatePreview(entry);
                 }
             }
         }

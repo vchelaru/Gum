@@ -265,6 +265,7 @@ public static class GumCoreServiceCollectionExtensions
         // IUndoRenameLogic: narrow headless rename port (ADR-0005 Phase 3). Resolves to the same RenameLogic singleton.
         services.AddSingleton<IUndoRenameLogic>(provider => provider.GetRequiredService<RenameLogic>());
         services.AddSingleton<ISetVariableLogic, SetVariableLogic>();
+        services.AddSingleton<ICanvasValuePreviewService, CanvasValuePreviewService>();
         services.AddSingleton<CommonControlLogic>();
 
         services.AddSingleton<WireframeCommands>();

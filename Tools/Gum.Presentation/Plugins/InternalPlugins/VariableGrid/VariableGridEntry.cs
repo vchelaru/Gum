@@ -175,6 +175,9 @@ public class VariableGridEntry
     /// <summary>Named property overrides a view-side displayer should reflectively apply after creating its control (e.g. "IsEditable").</summary>
     public Dictionary<string, object> PropertiesToSetOnDisplayer { get; } = new();
 
+    /// <summary>Shows this variable's typed, unapplied value on the canvas; null when the row has no preview.</summary>
+    public IValuePreview? ValuePreview { get; set; }
+
     /// <summary>
     /// Optional hook a headless caller can set so a live "Value changed" notification recomputes
     /// <see cref="DetailText"/> (e.g. the XUnits/YUnits parent-sizing hint, which depends on the

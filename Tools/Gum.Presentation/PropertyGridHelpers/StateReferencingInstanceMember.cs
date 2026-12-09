@@ -171,6 +171,13 @@ public class StateReferencingInstanceMember : InstanceMember
 
     public override object? MakeDefaultPreviewValue => _entry.GetMakeDefaultPreviewValue();
 
+    /// <summary>Read from the entry, so a retargeted row previews on the instance it now shows.</summary>
+    public override IValuePreview? ValuePreview
+    {
+        get => _entry.ValuePreview;
+        set => _entry.ValuePreview = value;
+    }
+
     /// <summary>
     /// Translates <see cref="VariableGridEntry.PreferredDisplayerKind"/>/<see cref="VariableGridEntry.PreferredDisplayerOverride"/>
     /// to the displayer the grid shows. An explicit override (a displayer key or a head control) is
