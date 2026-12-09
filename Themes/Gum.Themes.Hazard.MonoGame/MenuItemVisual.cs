@@ -85,7 +85,7 @@ public class MenuItemVisual : BaseMenuItemVisual
             fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background, outlined: true);
 
         States.Focused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.AccentHover, outlined: true);
+            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, outlined: true);
 
         States.Disabled.Apply = () => ApplyPalette(
             fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Border);

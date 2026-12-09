@@ -27,9 +27,10 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 public class SliderThumbVisual : InteractiveGue
 {
-    private const float Size = 16f;
-    private const float FocusRingInset = 2f;
-    private const float BorderThickness = 1f;
+    private const float Size = 20f;
+    // The tool content's thumb ring sits 3 px outside the body with a 4 px stroke.
+    private const float FocusRingInset = 3f;
+    private const float FocusRingThickness = 4f;
 
     private readonly CircleRuntime _focusRing;
     private readonly CircleRuntime _body;
@@ -44,7 +45,7 @@ public class SliderThumbVisual : InteractiveGue
         WidthUnits = DimensionUnitType.Absolute;
         HeightUnits = DimensionUnitType.Absolute;
 
-        _focusRing = HazardShapes.CircleFocusRing(HazardStyling.ActiveStyle.Colors.Accent, FocusRingInset, BorderThickness);
+        _focusRing = HazardShapes.CircleFocusRing(HazardStyling.ActiveStyle.Colors.Accent, FocusRingInset, FocusRingThickness);
         AddChild(_focusRing);
 
         _body = HazardShapes.FilledCircle(HazardStyling.ActiveStyle.Colors.Accent, "ThumbBody");

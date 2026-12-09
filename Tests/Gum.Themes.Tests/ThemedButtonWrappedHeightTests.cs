@@ -35,7 +35,7 @@ public class ThemedButtonWrappedHeightTests
             ("Bubblegum", Bubblegum.BubblegumTheme.ConfigureStyling, Bubblegum.BubblegumTheme.RegisterVisuals, 36, 32),
             ("DarkPro", DarkPro.DarkProTheme.ConfigureStyling, DarkPro.DarkProTheme.RegisterVisuals, 32, 32),
             ("ForestGlade", ForestGlade.ForestGladeTheme.ConfigureStyling, ForestGlade.ForestGladeTheme.RegisterVisuals, 32, 32),
-            ("Hazard", Hazard.HazardTheme.ConfigureStyling, Hazard.HazardTheme.RegisterVisuals, 32, 32),
+            ("Hazard", Hazard.HazardTheme.ConfigureStyling, Hazard.HazardTheme.RegisterVisuals, 34, 34),
             ("Meadow", Meadow.MeadowTheme.ConfigureStyling, Meadow.MeadowTheme.RegisterVisuals, 36, 32),
             ("Neon", Neon.NeonTheme.ConfigureStyling, Neon.NeonTheme.RegisterVisuals, 32, 32),
             ("Retro95", Retro95.Retro95Theme.ConfigureStyling, Retro95.Retro95Theme.RegisterVisuals, 24, 24),
@@ -48,7 +48,8 @@ public class ThemedButtonWrappedHeightTests
         }
     }
 
-    // Every theme's button is sized by its label: chrome padding (the Height) plus the one text line.
+    // Every theme's button is sized by its label: chrome padding (the Height, plus any padding on the
+    // label itself) plus the one text line.
     // The headless tests have no theme font, so the one-line sum is pinned with the real line height
     // of each theme's default font (lineHeight in the theme's FontCache .fnt).
     public static IEnumerable<object[]> LabelSizedCases() => Cases();
@@ -76,7 +77,8 @@ public class ThemedButtonWrappedHeightTests
             GraphicalUiElement visual = CreateVisual(kind, ShortLabel);
 
             visual.HeightUnits.ShouldBe(DimensionUnitType.RelativeToChildren, $"{theme} {kind}");
-            (visual.Height + realLineHeight).ShouldBe(expectedHeight, $"{theme} {kind}");
+            float textPadding = visual.GetGraphicalUiElementByName("TextInstance")!.Height;
+            (visual.Height + textPadding + realLineHeight).ShouldBe(expectedHeight, $"{theme} {kind}");
         });
     }
 
@@ -191,9 +193,10 @@ public class ThemedButtonWrappedHeightTests
         {
             GraphicalUiElement visual = CreateVisual(kind, "");
 
-            // With the real font the label collapses to exactly Height; the headless font adds up to 2.
+            // With the real font the label collapses to Height plus its own padding; the headless font adds up to 2.
+            float textPadding = visual.GetGraphicalUiElementByName("TextInstance")!.Height;
             float oneLine = CreateVisual(kind, ShortLabel).GetAbsoluteHeight();
-            visual.GetAbsoluteHeight().ShouldBeLessThanOrEqualTo(visual.Height + 2, $"{theme} {kind}");
+            visual.GetAbsoluteHeight().ShouldBeLessThanOrEqualTo(visual.Height + textPadding + 2, $"{theme} {kind}");
             visual.GetAbsoluteHeight().ShouldBeLessThan(oneLine - 10, $"{theme} {kind}");
         });
     }

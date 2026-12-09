@@ -6,9 +6,9 @@ namespace Gum.Themes.Hazard;
 
 /// <summary>
 /// Hazard-styled ScrollViewer visual. Same shell pattern as
-/// <see cref="ListBoxVisual"/> — 1 px-bordered rounded rectangle (CornerRadius=2,
+/// <see cref="ListBoxVisual"/> — 2 px-bordered square rectangle (
 /// built via <see cref="HazardShapes"/>) with an outer Accent focus ring — and
-/// the internal scroll/clip container inset 1 px on every side so the Hazard
+/// the vertical scroll bar nudged in by the border width so the Hazard
 /// ScrollBars don't sit flush against the border. The Forms-side
 /// <c>new ScrollBar()</c> calls in the V3 base ctor resolve through the Hazard
 /// template, so the scrollbar visuals themselves are already correct; this subclass
@@ -17,8 +17,6 @@ namespace Gum.Themes.Hazard;
 public class ScrollViewerVisual : BaseScrollViewerVisual
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
@@ -35,21 +33,21 @@ public class ScrollViewerVisual : BaseScrollViewerVisual
         FocusedIndicator.Parent = null;
         ScrollAndClipContainer.Parent = null;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);
 
         _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
+        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius);
         AddChild(_border);
 
         AddChild(ScrollAndClipContainer);
 
         // Hazard's ScrollBarVisual bakes its own thumb insets, so the bar
-        // only needs a 1 px nudge off the consumer's outer edge (the side
+        // only needs a nudge of the border width off the consumer's outer edge (the side
         // facing the border) on top of that.
-        VerticalScrollBarInstance.X = -1f;
+        VerticalScrollBarInstance.X = -HazardShapes.BorderThickness;
 
         WireStates();
     }

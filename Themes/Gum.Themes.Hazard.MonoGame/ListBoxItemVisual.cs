@@ -39,13 +39,13 @@ public class ListBoxItemVisual : BaseListBoxItemVisual
         AddChild(_fill);
 
         AddChild(TextInstance);
-        // Left-pad the text the same amount the V3 default does (-8 width split),
-        // but nudge it in from the row edge so the selected-row fill reads as a
+        // Pad the text 12 px on each side, as in the tool content,
+        // so the selected-row fill reads as a
         // band rather than text mashed against the list border.
-        TextInstance.X = 6f;
+        TextInstance.X = 12f;
         TextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
         TextInstance.XOrigin = HorizontalAlignment.Left;
-        TextInstance.Width = -12f;
+        TextInstance.Width = -24f;
 
         WireStates();
     }
@@ -53,7 +53,7 @@ public class ListBoxItemVisual : BaseListBoxItemVisual
     private void WireStates()
     {
         // Idle items show no fill — the ListBox's Raised reads through. Hover
-        // tints to Border with brightened text so the row reads as
+        // tints to Border (text unchanged, as in the tool content) so the row reads as
         // "interactable." Selected fills with full hazard Accent and flips the
         // text to near-black Background (.sv-lb-item.sel) — the same treatment as a selected
         // ComboBox option, so an unfocused list still shows what's selected.
@@ -61,7 +61,7 @@ public class ListBoxItemVisual : BaseListBoxItemVisual
             fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Text);
 
         States.Highlighted.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.AccentHover);
+            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text);
 
         States.Selected.Apply = () => ApplyPalette(
             fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background);

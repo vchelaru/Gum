@@ -32,6 +32,28 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 internal static class HazardShapes
 {
+    /// <summary>Stroke width of every outlined control's border, matching the tool content.</summary>
+    public const float BorderThickness = 2f;
+
+    /// <summary>How far a focus ring sits outside its control on each side.</summary>
+    public const float FocusRingInset = 2f;
+
+    /// <summary>Stroke width of a focus ring.</summary>
+    public const float FocusRingThickness = 3f;
+
+    /// <summary>Alpha of a focus ring: a soft accent halo rather than a hard outline.</summary>
+    public const int FocusRingAlpha = 90;
+
+    /// <summary>Returns <paramref name="color"/> with its alpha replaced, on every backend.</summary>
+    public static Color WithAlpha(Color color, int alpha)
+    {
+#if SKIA
+        return color.WithAlpha((byte)alpha);
+#else
+        return new Color((int)color.R, (int)color.G, (int)color.B, alpha);
+#endif
+    }
+
     /// <summary>A filled rounded rectangle that exactly fills its parent.</summary>
     public static RectangleRuntime Fill(Color color, float cornerRadius = 0f, string name = "Fill")
     {
@@ -45,7 +67,7 @@ internal static class HazardShapes
     }
 
     /// <summary>A stroked (outline-only) rounded rectangle that exactly fills its parent.</summary>
-    public static RectangleRuntime Border(Color color, float cornerRadius = 0f, float thickness = 1f, string name = "Border")
+    public static RectangleRuntime Border(Color color, float cornerRadius = 0f, float thickness = BorderThickness, string name = "Border")
     {
         RectangleRuntime rect = new RectangleRuntime { Name = name };
         Stretch(rect, extraSize: 0f);
@@ -58,20 +80,20 @@ internal static class HazardShapes
     }
 
     /// <summary>
-    /// A stroked rounded rectangle sized <paramref name="inset"/> pixels outside its
+    /// A translucent stroked rectangle sized <see cref="FocusRingInset"/> pixels outside its
     /// parent on every side, initially hidden - the standard focus ring. The corner
-    /// radius is bumped by <paramref name="inset"/> so the ring stays concentric with
+    /// radius is bumped by the inset so the ring stays concentric with
     /// a body of radius <paramref name="cornerRadius"/>.
     /// </summary>
-    public static RectangleRuntime FocusRing(Color color, float cornerRadius = 0f, float inset = 1f, float thickness = 1f, string name = "FocusRing")
+    public static RectangleRuntime FocusRing(Color color, float cornerRadius = 0f, string name = "FocusRing")
     {
         RectangleRuntime ring = new RectangleRuntime { Name = name };
-        Stretch(ring, extraSize: inset * 2f);
-        ring.CornerRadius = cornerRadius + inset;
+        Stretch(ring, extraSize: FocusRingInset * 2f);
+        ring.CornerRadius = cornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = thickness;
+        ring.StrokeWidth = FocusRingThickness;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
-        ring.StrokeColor = color;
+        ring.StrokeColor = WithAlpha(color, FocusRingAlpha);
         ring.Visible = false;
         return ring;
     }
@@ -103,14 +125,14 @@ internal static class HazardShapes
     /// A stroked circle sized <paramref name="inset"/> pixels outside its parent,
     /// initially hidden - the circular equivalent of <see cref="FocusRing"/>.
     /// </summary>
-    public static CircleRuntime CircleFocusRing(Color color, float inset = 2f, float thickness = 1f, string name = "FocusRing")
+    public static CircleRuntime CircleFocusRing(Color color, float inset, float thickness, string name = "FocusRing")
     {
         CircleRuntime ring = new CircleRuntime { Name = name };
         Stretch(ring, extraSize: inset * 2f);
         ring.IsFilled = false;
         ring.StrokeWidth = thickness;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
-        ring.StrokeColor = color;
+        ring.StrokeColor = WithAlpha(color, FocusRingAlpha);
         ring.Visible = false;
         return ring;
     }

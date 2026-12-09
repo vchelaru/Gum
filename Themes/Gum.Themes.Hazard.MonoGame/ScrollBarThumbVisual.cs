@@ -8,14 +8,14 @@ using RenderingLibrary.Graphics;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard scroll-bar thumb. An <see cref="InteractiveGue"/> with a rounded-rect
+/// Hazard scroll-bar thumb. An <see cref="InteractiveGue"/> with a square
 /// body sized so <c>ThumbRangeBase</c> can wrap it in a <see cref="Button"/> and drive
 /// its visual states via the "ButtonCategory" state set. Mirrors the
 /// <see cref="SliderThumbVisual"/> trick — the V3 ScrollBar instantiates
 /// <c>new ButtonVisual()</c> directly for its thumb, so the Hazard Button
 /// template never gets a chance to apply; the subclass swaps in this visual
-/// instead. Uses a de-emphasized gray palette (Border / Muted / Muted)
-/// so the scroll bar reads as navigation chrome rather than a primary control.
+/// instead. Uses the Button's hazard-yellow palette (Accent / AccentHover / AccentDark),
+/// matching the tool content.
 /// </summary>
 public class ScrollBarThumbVisual : InteractiveGue
 {
@@ -35,7 +35,7 @@ public class ScrollBarThumbVisual : InteractiveGue
         WidthUnits = DimensionUnitType.RelativeToParent;
         HeightUnits = DimensionUnitType.RelativeToParent;
 
-        _body = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, "HazardScrollThumbBody");
+        _body = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, "HazardScrollThumbBody");
         AddChild(_body);
 
         WireStates();
@@ -47,29 +47,19 @@ public class ScrollBarThumbVisual : InteractiveGue
         _buttonCategory.Name = Button.ButtonCategoryName;
         AddCategory(_buttonCategory);
 
-        Add(_buttonCategory, FrameworkElement.EnabledStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Border);
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
 
-        Add(_buttonCategory, FrameworkElement.HighlightedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
-
-        Add(_buttonCategory, FrameworkElement.PushedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
-
-        // No focus ring on a scroll-bar thumb — keyboard scroll focus lives
-        // on the scrollable container, not the thumb itself. Match the
-        // Enabled / Highlighted look so a focused thumb still de-emphasizes.
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Border);
-
-        Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
-
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Raised);
-
-        Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Raised);
+        // The tool content's Hazard/ScrollBarThumb is a hazard-yellow slab like the Button:
+        // Accent at rest, AccentHover on hover, AccentDark while dragged, Raised when disabled.
+        // No focus ring on a scroll-bar thumb — keyboard scroll focus lives on the scrollable
+        // container, not the thumb itself — so the focused states match their unfocused ones.
+        Add(_buttonCategory, FrameworkElement.EnabledStateName, () => _body.FillColor = c.Accent);
+        Add(_buttonCategory, FrameworkElement.HighlightedStateName, () => _body.FillColor = c.AccentHover);
+        Add(_buttonCategory, FrameworkElement.PushedStateName, () => _body.FillColor = c.AccentDark);
+        Add(_buttonCategory, FrameworkElement.FocusedStateName, () => _body.FillColor = c.Accent);
+        Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName, () => _body.FillColor = c.AccentHover);
+        Add(_buttonCategory, FrameworkElement.DisabledStateName, () => _body.FillColor = c.Raised);
+        Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName, () => _body.FillColor = c.Raised);
     }
 
     // Duplicated from SliderThumbVisual rather than shared — each thumb visual

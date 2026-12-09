@@ -16,7 +16,7 @@ namespace Gum.Themes.Hazard;
 
 /// <summary>
 /// Hazard-styled ComboBox visual. Closed control shell mirrors the TextBox /
-/// ListBox / ScrollViewer pattern (Raised fill + 1 px border at CornerRadius=2
+/// ListBox / ScrollViewer pattern (Raised fill + 2 px square border
 /// + outer Accent focus ring, all from <see cref="HazardShapes"/>). The V3
 /// sprite-sheet dropdown arrow is replaced with a <c>▼</c> glyph rendered through
 /// the bundled icon font.
@@ -29,17 +29,15 @@ namespace Gum.Themes.Hazard;
 public class ComboBoxVisual : BaseComboBoxVisual
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
     private const float GlyphRightMargin = 10f;
     private const float GlyphContainerSize = 16f;
-    private const int GlyphFontSize = 10;
+    private const int GlyphFontSize = 12;
     // Match the ListBoxItem TextInstance.X so the closed control's selected-item
     // text lines up vertically with the dropdown items below it.
-    private const float TextLeftPadding = 6f;
+    private const float TextLeftPadding = 12f;
     // Clearance between the right edge of the text frame and the left edge of
     // the dropdown glyph so long item names don't visually crash into the chevron.
-    private const float TextRightClearance = 4f;
+    private const float TextRightClearance = 6f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
@@ -57,20 +55,22 @@ public class ComboBoxVisual : BaseComboBoxVisual
         DropdownIndicator.Parent = null;
         TextInstance.Parent = null;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);
 
         _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
+        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius);
         AddChild(_border);
 
         _dropdownGlyph = CreateDropdownGlyph();
         AddChild(_dropdownGlyph);
 
         AddChild(TextInstance);
-        // Match the dropdown ListBoxItem layout: 6 px from the left border,
+        // The tool content shows the selected item in the regular body weight, not V3's Strong.
+        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
+        // Match the dropdown ListBoxItem layout: 12 px from the left border,
         // left-aligned, with the frame's right edge clearing the dropdown glyph.
         // V3's default centered layout left ~17 px on the left, which made the
         // closed-control text visibly out-of-line with the dropdown items.
@@ -104,49 +104,29 @@ public class ComboBoxVisual : BaseComboBoxVisual
         glyph.Font = HazardStyling.ActiveStyle.Text.IconFontFamily;
         glyph.FontSize = GlyphFontSize;
         glyph.Text = "▼";
-        glyph.Color = HazardStyling.ActiveStyle.Colors.Muted;
+        glyph.Color = HazardStyling.ActiveStyle.Colors.Accent;
         return glyph;
     }
 
     private void WireStates()
     {
-        // Shell border tracks interaction state, mirroring the CheckBox/RadioButton
-        // and TextBox conventions: gray at rest, gray-lighter on hover, accent on
-        // focus / press. The dropdown glyph dims to Muted at rest and brightens to
-        // full Text on hover/focus/press so the user gets visible "this is alive"
-        // feedback distinct from the border.
-        States.Enabled.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text,
-            glyph: HazardStyling.ActiveStyle.Colors.Muted, ring: false, fillDisabled: false);
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
 
-        States.Highlighted.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.Text,
-            glyph: HazardStyling.ActiveStyle.Colors.Text, ring: false, fillDisabled: false);
-
-        States.Focused.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text,
-            glyph: HazardStyling.ActiveStyle.Colors.Text, ring: true, fillDisabled: false);
-
-        States.HighlightedFocused.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text,
-            glyph: HazardStyling.ActiveStyle.Colors.Text, ring: true, fillDisabled: false);
-
-        States.Pushed.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text,
-            glyph: HazardStyling.ActiveStyle.Colors.Text, ring: false, fillDisabled: false);
-
-        States.Disabled.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border,
-            glyph: HazardStyling.ActiveStyle.Colors.Border, ring: false, fillDisabled: true);
-
-        States.DisabledFocused.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border,
-            glyph: HazardStyling.ActiveStyle.Colors.Border, ring: true, fillDisabled: true);
+        // Matches the tool content's Hazard/ComboBox: hover and focus turn the border Accent,
+        // pressing deepens border and glyph to AccentDark, and the dropdown glyph is Accent
+        // whenever the control is enabled. Disabled drops to Background with Muted text.
+        States.Enabled.Apply = () => Apply(c.Raised, c.Border, c.Text, c.Accent, ring: false);
+        States.Highlighted.Apply = () => Apply(c.Raised, c.Accent, c.Text, c.Accent, ring: false);
+        States.Focused.Apply = () => Apply(c.Raised, c.Accent, c.Text, c.Accent, ring: true);
+        States.HighlightedFocused.Apply = () => Apply(c.Raised, c.Accent, c.Text, c.Accent, ring: true);
+        States.Pushed.Apply = () => Apply(c.Raised, c.AccentDark, c.Text, c.AccentDark, ring: false);
+        States.Disabled.Apply = () => Apply(c.Background, c.Raised, c.Muted, c.Border, ring: false);
+        States.DisabledFocused.Apply = () => Apply(c.Background, c.Raised, c.Muted, c.Border, ring: true);
     }
 
-    private void Apply(Color border, Color text, Color glyph, bool ring, bool fillDisabled)
+    private void Apply(Color fill, Color border, Color text, Color glyph, bool ring)
     {
-        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.Background : HazardStyling.ActiveStyle.Colors.Raised;
+        _fill.FillColor = fill;
         _border.StrokeColor = border;
         TextInstance.Color = text;
         _dropdownGlyph.Color = glyph;

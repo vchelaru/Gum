@@ -17,7 +17,7 @@ namespace Gum.Themes.Hazard;
 /// <summary>
 /// Hazard-styled CheckBox visual. Replaces the V3 CheckBoxVisual's NineSlice
 /// box and underline focus indicator with an Apos.Shapes rounded-rect stack
-/// (focus ring, fill, 1px border). The check is rendered as a TextRuntime
+/// (focus ring, fill, 2px border). The check is rendered as a TextRuntime
 /// glyph and the indeterminate marker as a small Apos rounded rect.
 /// <para>
 /// The box, glyph, and dash are fixed-size sub-boxes anchored to the left of a
@@ -27,12 +27,12 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 public class CheckBoxVisual : BaseCheckBoxVisual
 {
-    private const float BoxSize = 16f;
+    private const float BoxSize = 20f;
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
+    private const float BorderThickness = HazardShapes.BorderThickness;
+    private const float FocusRingInset = HazardShapes.FocusRingInset;
     private const float BoxToLabelGap = 8f;
-    private const float DashWidth = 8f;
+    private const float DashWidth = 10f;
     private const float DashHeight = 2f;
     // Glyph runtime is sized larger than the box so icon-font glyphs whose advance
     // widths exceed the box don't get dropped (DejaVu Sans Mono is monospaced for
@@ -53,8 +53,8 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         CheckBoxBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // Match the CSS spec: 16px box + 8px gap = 24px from left to text origin.
-        // Base sets Width=-28 assuming a 24px box + 4px gap; adjust to our spec.
+        // 20px box + 8px gap = 28px from left to text origin, as in the tool content (the base
+        // right-anchors the label, so only its width changes).
         TextInstance.Width = -(BoxSize + BoxToLabelGap);
 
         _focusRing = CreateFocusRing();
@@ -73,9 +73,9 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         // into the icon font's atlas via BmfcSave.AddCharacters in
         // HazardTheme.Apply.
         _checkGlyph.Font = HazardStyling.ActiveStyle.Text.IconFontFamily;
-        _checkGlyph.FontSize = 22;
+        _checkGlyph.FontSize = 18;
         _checkGlyph.Text = "✓";
-        _checkGlyph.Color = HazardStyling.ActiveStyle.Colors.Accent;
+        _checkGlyph.Color = HazardStyling.ActiveStyle.Colors.Background;
         _checkGlyph.Visible = false;
 
         _dashIndicator = CreateDashIndicator();
@@ -130,8 +130,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
 
     private static RectangleRuntime CreateFocusRing()
     {
-        // (BoxSize + 2px) per axis, centered on the box, so the 1px stroke
-        // sits exactly one pixel outside the box border.
+        // A translucent ring FocusRingInset px outside the box on every side, centered on it.
         RectangleRuntime ring = new RectangleRuntime();
         ring.Name = "HazardBoxFocusRing";
         ring.X = -FocusRingInset;
@@ -144,11 +143,11 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         ring.Height = BoxSize + (FocusRingInset * 2f);
         ring.WidthUnits = DimensionUnitType.Absolute;
         ring.HeightUnits = DimensionUnitType.Absolute;
-        ring.CornerRadius = CornerRadius + FocusRingInset;
+        ring.CornerRadius = CornerRadius;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = HazardShapes.FocusRingThickness;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
-        ring.StrokeColor = HazardStyling.ActiveStyle.Colors.Accent;
+        ring.StrokeColor = HazardShapes.WithAlpha(HazardStyling.ActiveStyle.Colors.Accent, HazardShapes.FocusRingAlpha);
         ring.Visible = false;
         return ring;
     }
@@ -159,7 +158,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         // icon-font glyphs with advance widths wider than the box still render -
         // DejaVu Sans Mono is monospaced for ASCII Latin but its Dingbats (✓ ✕)
         // and Geometric Shapes (▾ ▴ ▲ ▼ ◀ ▶) glyphs are wider than the Latin cell.
-        // The container is centered over the 16-px box by offsetting X by the
+        // The container is centered over the box by offsetting X by the
         // overhang on the left side.
         const float overhang = (GlyphContainerSize - BoxSize) / 2f;
         TextRuntime glyph = new TextRuntime();
@@ -181,7 +180,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
 
     private static RectangleRuntime CreateDashIndicator()
     {
-        // Indeterminate dash from the CSS spec: 8x2 pill, accent-colored,
+        // Indeterminate dash: a 10x2 accent bar,
         // centered inside the box.
         RectangleRuntime dash = new RectangleRuntime();
         dash.Name = "HazardDashIndicator";
@@ -204,107 +203,39 @@ public class CheckBoxVisual : BaseCheckBoxVisual
 
     private void WireStates()
     {
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
+
+        // Matches the tool content's Hazard/CheckBox. The box stays Raised while unchecked or
+        // indeterminate; hover and focus turn its border Accent, and pressing deepens it to
+        // AccentDark. Checked fills the box with Accent and inks the check in Background.
+        // Disabled boxes drop to Background with a Raised border and Muted label text.
+
         // -------- Unchecked (Off) --------
-        States.EnabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.None, ring: false);
-
-        // Border tracks interaction state only — the inside glyph alone signals
-        // value. Hover/Highlighted gets Muted (matching TextBox's softer
-        // hover→focus progression), focus drives Accent + ring, and the same
-        // pattern is mirrored on On / Indeterminate below.
-        States.HighlightedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.None, ring: false);
-
-        States.FocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.None, ring: true);
-
-        States.HighlightedFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.None, ring: true);
-
-        States.PushedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.None, ring: false);
-
-        States.DisabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.None, ring: false);
-
-        States.DisabledFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.None, ring: true);
+        States.EnabledOff.Apply = () => Apply(c.Raised, c.Border, c.Text, GlyphKind.None, ring: false);
+        States.HighlightedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.None, ring: false);
+        States.FocusedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.None, ring: true);
+        States.HighlightedFocusedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.None, ring: true);
+        States.PushedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.None, ring: false);
+        States.DisabledOff.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.None, ring: false);
+        States.DisabledFocusedOff.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.None, ring: true);
 
         // -------- Checked (On) --------
-        // The box fills with full hazard Accent and the check glyph flips to black
-        // Background (.sv-chk.chk .sv-cbox) — the same "active = accent fill" language used
-        // by the pressed Button, the On ToggleButton, and selected list rows. Pressed
-        // deepens to AccentDark amber (.sv-chk.pre.chk).
-        States.EnabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Check, glyphColor: HazardStyling.ActiveStyle.Colors.Background,
-            ring: false);
-
-        States.HighlightedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.AccentHover, glyph: GlyphKind.Check, glyphColor: HazardStyling.ActiveStyle.Colors.Background,
-            ring: false);
-
-        States.FocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Check, glyphColor: HazardStyling.ActiveStyle.Colors.Background,
-            ring: true);
-
-        States.HighlightedFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.AccentHover, glyph: GlyphKind.Check, glyphColor: HazardStyling.ActiveStyle.Colors.Background,
-            ring: true);
-
-        States.PushedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.AccentDark, border: HazardStyling.ActiveStyle.Colors.AccentDark,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Check, glyphColor: HazardStyling.ActiveStyle.Colors.Background,
-            ring: false);
-
-        States.DisabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.Check,
-            glyphColor: HazardStyling.ActiveStyle.Colors.Border, ring: false);
-
-        States.DisabledFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.Check,
-            glyphColor: HazardStyling.ActiveStyle.Colors.Border, ring: true);
+        States.EnabledOn.Apply = () => Apply(c.Accent, c.Accent, c.Text, GlyphKind.Check, ring: false);
+        States.HighlightedOn.Apply = () => Apply(c.Accent, c.Accent, c.Text, GlyphKind.Check, ring: false);
+        States.FocusedOn.Apply = () => Apply(c.Accent, c.Accent, c.Text, GlyphKind.Check, ring: true);
+        States.HighlightedFocusedOn.Apply = () => Apply(c.Accent, c.Accent, c.Text, GlyphKind.Check, ring: true);
+        States.PushedOn.Apply = () => Apply(c.AccentDark, c.AccentDark, c.Text, GlyphKind.Check, ring: false);
+        States.DisabledOn.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.Check, ring: false, glyphColor: c.Border);
+        States.DisabledFocusedOn.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.Check, ring: true, glyphColor: c.Border);
 
         // -------- Indeterminate --------
-        States.EnabledIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Dash, ring: false);
-
-        States.HighlightedIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Dash, ring: false);
-
-        States.FocusedIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Dash, ring: true);
-
-        States.HighlightedFocusedIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Dash, ring: true);
-
-        States.PushedIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, glyph: GlyphKind.Dash, ring: false);
-
-        States.DisabledIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.Dash, ring: false);
-
-        States.DisabledFocusedIndeterminate.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, glyph: GlyphKind.Dash, ring: true);
+        States.EnabledIndeterminate.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.Dash, ring: false);
+        States.HighlightedIndeterminate.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.Dash, ring: false);
+        States.FocusedIndeterminate.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.Dash, ring: true);
+        States.HighlightedFocusedIndeterminate.Apply = () => Apply(c.Raised, c.Accent, c.Text, GlyphKind.Dash, ring: true);
+        States.PushedIndeterminate.Apply = () => Apply(c.Raised, c.AccentDark, c.Text, GlyphKind.Dash, ring: false);
+        States.DisabledIndeterminate.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.Dash, ring: false);
+        States.DisabledFocusedIndeterminate.Apply = () => Apply(c.Background, c.Raised, c.Muted, GlyphKind.Dash, ring: true);
     }
 
     private enum GlyphKind { None, Check, Dash }
@@ -318,9 +249,6 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         _focusRing.Visible = ring;
         _checkGlyph.Visible = glyph == GlyphKind.Check;
         _dashIndicator.Visible = glyph == GlyphKind.Dash;
-        if (glyphColor.HasValue)
-        {
-            _checkGlyph.Color = glyphColor.Value;
-        }
+        _checkGlyph.Color = glyphColor ?? HazardStyling.ActiveStyle.Colors.Background;
     }
 }

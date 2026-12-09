@@ -24,8 +24,6 @@ namespace Gum.Themes.Hazard;
 internal sealed class HazardTextInputDecoration
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
@@ -40,47 +38,46 @@ internal sealed class HazardTextInputDecoration
         host.FocusedIndicator.Parent = null;
         host.ClipContainer.Parent = null;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness, "TextInputFocusRing");
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, "TextInputFocusRing");
         host.AddChild(_focusRing);
 
         _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius, "TextInputFill");
         host.AddChild(_fill);
 
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, "TextInputBorder");
+        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, name: "TextInputBorder");
         host.AddChild(_border);
 
         // Re-attach the ClipContainer last so text / placeholder / caret / selection
         // render on top of the shape stack.
         host.AddChild(host.ClipContainer);
 
+        // The tool content's caret is a 2x14 bar.
+        host.CaretInstance.Width = 2;
+        host.CaretInstance.Height = 14;
+
         WireStates(host);
     }
 
     private void WireStates(TextBoxBaseVisual host)
     {
-        // TextBox/PasswordBox have no Pushed state - you click to focus, not press.
-        // The border transitions Border (rest) -> Muted (hover hint) -> Accent +
-        // focus ring (focused).
-        host.States.Enabled.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
 
-        host.States.Highlighted.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
-
-        host.States.Focused.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, ring: true);
-
-        host.States.Disabled.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, ring: false);
+        // Matches the tool content's Hazard/TextBox and Hazard/PasswordBox. They have no Pushed
+        // state - you click to focus, not press. Hover and focus both turn the border Accent;
+        // focus adds the ring. Disabled drops to Background with Muted text and a hidden caret.
+        host.States.Enabled.Apply = () => Apply(host, c.Raised, c.Border, c.Text, c.Accent, ring: false);
+        host.States.Highlighted.Apply = () => Apply(host, c.Raised, c.Accent, c.Text, c.Accent, ring: false);
+        host.States.Focused.Apply = () => Apply(host, c.Raised, c.Accent, c.Text, c.Accent, ring: true);
+        host.States.Disabled.Apply = () => Apply(host, c.Background, c.Raised, c.Muted, c.Background, ring: false);
     }
 
-    private void Apply(TextBoxBaseVisual host, Color fill, Color border, Color text, bool ring)
+    private void Apply(TextBoxBaseVisual host, Color fill, Color border, Color text, Color caret, bool ring)
     {
         _fill.FillColor = fill;
         _border.StrokeColor = border;
         host.TextInstance.Color = text;
         host.PlaceholderTextInstance.Color = HazardStyling.ActiveStyle.Colors.Muted;
-        host.CaretInstance.Color = text;
+        host.CaretInstance.Color = caret;
         host.SelectionInstance.Color = HazardStyling.ActiveStyle.Colors.Border;
         _focusRing.Visible = ring;
     }
