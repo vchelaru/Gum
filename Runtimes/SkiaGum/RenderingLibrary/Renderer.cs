@@ -1347,7 +1347,8 @@ namespace RenderingLibrary.Graphics
         {
             // Optional post-process shader (ContainerRuntime.RenderTargetEffect / SourceShaderFile,
             // #3998). The effect is image-independent (declares a `uniform shader SpriteTexture`
-            // child, the same texture name MonoGame .fx/.slang shaders use) -- the baked image is
+            // child, the same texture name MonoGame .fx/.slang shaders use, or no child at all when it
+            // is procedural) -- the baked image is
             // only known here, at composite time, so it is bound as that child shader input on this
             // call rather than cached on the effect.
             SKRuntimeEffect? effect = applyEffect ? (owner as IRenderTargetRenderable)?.RenderTargetEffect as SKRuntimeEffect : null;
@@ -1382,7 +1383,18 @@ namespace RenderingLibrary.Graphics
                 SKMatrix.CreateScale(1 / zoom, 1 / zoom));
             using SKRuntimeEffectUniforms uniforms = new SKRuntimeEffectUniforms(effect);
             using SKRuntimeEffectChildren children = new SKRuntimeEffectChildren(effect);
-            children["SpriteTexture"] = imageShader;
+            // A procedural effect declares no child. SkiaSharp's children indexer throws for a name the
+            // effect does not declare, so only a declared SpriteTexture is bound.
+            foreach (string childName in effect.Children)
+            {
+                if (childName != "SpriteTexture")
+                {
+                    throw new NotSupportedException(
+                        $"The shader declares a child shader named '{childName}', but Gum only has the container's image " +
+                        "to give, as a child named SpriteTexture.");
+                }
+                children["SpriteTexture"] = imageShader;
+            }
 
             // ShadowDusk converts a shader that reads COLOR0 or does UV arithmetic into SkSL that
             // declares these two uniforms, and an unset uniform reads as zero. White reproduces the
