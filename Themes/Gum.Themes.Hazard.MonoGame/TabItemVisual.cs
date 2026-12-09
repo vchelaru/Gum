@@ -30,7 +30,7 @@ public class TabItemVisual : BaseTabItemVisual
         TextInstance.Parent = null;
         FocusedIndicator.Parent = null;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, inset: 1f, thickness: 1f, name: "HazardTabFocusRing");
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, name: "HazardTabFocusRing");
         AddChild(_focusRing);
 
         _fill = CreateFill("HazardTabFill", HazardStyling.ActiveStyle.Colors.Border);
@@ -38,15 +38,51 @@ public class TabItemVisual : BaseTabItemVisual
         AddChild(CreateBorder("HazardTabBorder"));
         AddChild(TextInstance);
 
-        // The base visual's states derive every look (hover, pressed, disabled) from these colors.
         SelectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Accent;
         SelectedForegroundColor = HazardStyling.ActiveStyle.Colors.Background;
         UnselectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Border;
         ForegroundColor = HazardStyling.ActiveStyle.Colors.Text;
-        // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
         DisabledBackgroundColor = HazardStyling.ActiveStyle.Colors.Background;
         DisabledForegroundColor = HazardStyling.ActiveStyle.Colors.Border;
+        WireStates();
         ApplyColors(UnselectedBackgroundColor, ForegroundColor);
+    }
+
+    private void WireStates()
+    {
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
+
+        // The tool content's Hazard/TabItem picks each state's swatches directly instead of
+        // deriving hover and pressed tints the way the base visual does. A selected tab is
+        // Accent (AccentHover on hover, AccentDark while pressed, Border when disabled) with
+        // Background text; an unselected tab is Border with Text, Background while pressed, and
+        // Background with Border text when disabled.
+        Set(States.Selected, c.Accent, c.Background, focused: false);
+        Set(States.EnabledOn, c.Accent, c.Background, focused: false);
+        Set(States.HighlightedOn, c.AccentHover, c.Background, focused: false);
+        Set(States.PushedOn, c.AccentDark, c.Background, focused: false);
+        Set(States.DisabledOn, c.Border, c.Background, focused: false);
+        Set(States.FocusedOn, c.Accent, c.Background, focused: true);
+        Set(States.HighlightedFocusedOn, c.AccentHover, c.Background, focused: true);
+        Set(States.DisabledFocusedOn, c.Border, c.Background, focused: true);
+
+        Set(States.Unselected, c.Border, c.Text, focused: false);
+        Set(States.EnabledOff, c.Border, c.Text, focused: false);
+        Set(States.HighlightedOff, c.Border, c.Text, focused: false);
+        Set(States.PushedOff, c.Background, c.Text, focused: false);
+        Set(States.DisabledOff, c.Background, c.Border, focused: false);
+        Set(States.FocusedOff, c.Border, c.Text, focused: true);
+        Set(States.HighlightedFocusedOff, c.Border, c.Text, focused: true);
+        Set(States.DisabledFocusedOff, c.Background, c.Border, focused: true);
+    }
+
+    private void Set(Gum.DataTypes.Variables.StateSave state, Color background, Color foreground, bool focused)
+    {
+        state.Apply = () =>
+        {
+            ApplyColors(background, foreground);
+            ApplyFocus(focused);
+        };
     }
 
     // Shared with TabControlVisual so the strip and the content panel use one set of shapes.

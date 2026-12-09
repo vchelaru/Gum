@@ -18,8 +18,8 @@ namespace Gum.Themes.Hazard;
 /// Hazard-styled RadioButton visual. Replaces the V3 RadioButtonVisual's
 /// NineSlice circular background, sprite-based inner dot, and underline focus
 /// indicator with an Apos.Shapes CircleRuntime stack: filled outer
-/// circle, 1px stroked outer ring, filled inner dot (visible when selected),
-/// and a 1px focus ring sized one pixel outside the outer ring.
+/// circle, 2px stroked outer ring, filled inner dot (visible when selected),
+/// and a translucent focus ring just outside the outer ring.
 /// <para>
 /// The circles are fixed-size sub-boxes anchored to the left of a full-width
 /// control, so they're built inline rather than via <see cref="HazardShapes"/>
@@ -30,8 +30,8 @@ public class RadioButtonVisual : BaseRadioButtonVisual
 {
     private const float OuterSize = 16f;
     private const float InnerSize = 8f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
+    private const float BorderThickness = HazardShapes.BorderThickness;
+    private const float FocusRingInset = HazardShapes.FocusRingInset;
     private const float BoxToLabelGap = 8f;
 
     private readonly CircleRuntime _focusRing;
@@ -46,7 +46,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         RadioBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // Spec is 16-px circle + 8-px gap before the label; base assumed 24+4.
+        // The circle plus an 8-px gap before the label.
         TextInstance.X = OuterSize + BoxToLabelGap;
         TextInstance.Width = -(OuterSize + BoxToLabelGap);
 
@@ -90,8 +90,8 @@ public class RadioButtonVisual : BaseRadioButtonVisual
 
     private static CircleRuntime CreateFocusRing()
     {
-        // 18-px outer (16 + 2 for the 1-px ring overhang on each side).
-        // The outer rings sit on parent.Left; offset the focus ring by -1 so
+        // FocusRingInset px outside the outer circle on every side.
+        // The outer rings sit on parent.Left; offset the focus ring by the inset so
         // it's centered horizontally on the outer ring.
         CircleRuntime ring = new CircleRuntime();
         ring.Name = "HazardRadioFocusRing";
@@ -106,18 +106,18 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         ring.WidthUnits = DimensionUnitType.Absolute;
         ring.HeightUnits = DimensionUnitType.Absolute;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = HazardShapes.FocusRingThickness;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
-        ring.StrokeColor = HazardStyling.ActiveStyle.Colors.Accent;
+        ring.StrokeColor = HazardShapes.WithAlpha(HazardStyling.ActiveStyle.Colors.Accent, HazardShapes.FocusRingAlpha);
         ring.Visible = false;
         return ring;
     }
 
     private static CircleRuntime CreateInnerDot()
     {
-        // 8-px filled circle centered on the 16-px outer circle. Outer is at
+        // 8-px filled circle centered on the outer circle. Outer is at
         // parent.Left (Left origin), so the inner is offset by (Outer-Inner)/2
-        // = 4 from the left.
+        // from the left.
         const float inset = (OuterSize - InnerSize) / 2f;
         CircleRuntime dot = new CircleRuntime();
         dot.Name = "HazardRadioInnerDot";
@@ -140,78 +140,30 @@ public class RadioButtonVisual : BaseRadioButtonVisual
 
     private void WireStates()
     {
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
+
+        // Matches the tool content's Hazard/RadioButton. The circle stays Raised; hover and
+        // focus turn its ring Accent and pressing deepens it to AccentDark. The selected dot is
+        // Accent (AccentDark while pressed) and stays Accent when disabled. Disabled circles
+        // drop to Background with a Raised ring and Muted label text.
+
         // -------- Unselected (Off) --------
-        States.EnabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
-
-        // Border tracks interaction state only — the inner dot alone signals
-        // value. Hover/Highlighted gets Muted (matching TextBox's softer
-        // hover→focus progression), focus drives Accent + ring, and the same
-        // pattern is mirrored on On below.
-        States.HighlightedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
-
-        States.FocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: true);
-
-        States.HighlightedFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: true);
-
-        States.PushedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
-
-        States.DisabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: false, ring: false);
-
-        States.DisabledFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: false, ring: true);
+        States.EnabledOff.Apply = () => Apply(c.Raised, c.Border, c.Text, innerVisible: false, ring: false);
+        States.HighlightedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: false, ring: false);
+        States.FocusedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: false, ring: true);
+        States.HighlightedFocusedOff.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: false, ring: true);
+        States.PushedOff.Apply = () => Apply(c.Raised, c.AccentDark, c.Text, innerVisible: false, ring: false);
+        States.DisabledOff.Apply = () => Apply(c.Background, c.Raised, c.Muted, innerVisible: false, ring: false);
+        States.DisabledFocusedOff.Apply = () => Apply(c.Background, c.Raised, c.Muted, innerVisible: false, ring: true);
 
         // -------- Selected (On) --------
-        // Selecting brings the ring to full Accent and fills the inner dot with
-        // Accent (.sv-rad.sel) — unlike the CheckBox, the circle itself stays dark;
-        // the accent ring + dot signal the value. Pressed deepens the dot to
-        // AccentDark amber (.sv-rad.pre.sel).
-        States.EnabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
-            ring: false);
-
-        States.HighlightedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.AccentHover, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
-            ring: false);
-
-        States.FocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
-            ring: true);
-
-        States.HighlightedFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
-            ring: true);
-
-        States.PushedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.AccentDark,
-            ring: false);
-
-        States.DisabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: true,
-            innerColor: HazardStyling.ActiveStyle.Colors.Border, ring: false);
-
-        States.DisabledFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
-            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: true,
-            innerColor: HazardStyling.ActiveStyle.Colors.Border, ring: true);
+        States.EnabledOn.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: true, ring: false);
+        States.HighlightedOn.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: true, ring: false);
+        States.FocusedOn.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: true, ring: true);
+        States.HighlightedFocusedOn.Apply = () => Apply(c.Raised, c.Accent, c.Text, innerVisible: true, ring: true);
+        States.PushedOn.Apply = () => Apply(c.Raised, c.AccentDark, c.Text, innerVisible: true, ring: false, innerColor: c.AccentDark);
+        States.DisabledOn.Apply = () => Apply(c.Background, c.Raised, c.Muted, innerVisible: true, ring: false);
+        States.DisabledFocusedOn.Apply = () => Apply(c.Background, c.Raised, c.Muted, innerVisible: true, ring: true);
     }
 
     private void Apply(Color fill, Color border, Color text, bool innerVisible, bool ring,
@@ -221,10 +173,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         _outerFill.StrokeColor = border;
         TextInstance.Color = text;
         _innerDot.Visible = innerVisible;
-        if (innerColor.HasValue)
-        {
-            _innerDot.FillColor = innerColor.Value;
-        }
+        _innerDot.FillColor = innerColor ?? HazardStyling.ActiveStyle.Colors.Accent;
         _focusRing.Visible = ring;
     }
 }

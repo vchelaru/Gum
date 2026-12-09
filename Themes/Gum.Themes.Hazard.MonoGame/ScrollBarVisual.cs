@@ -33,6 +33,9 @@ public class ScrollBarVisual : BaseScrollBarVisual
     /// </summary>
     private const float ThumbInset = 2f;
 
+    /// <summary>Short-axis thickness of the bar, matching the tool content's Hazard/ScrollBar.</summary>
+    private const float BarThickness = 14f;
+
     /// <summary>Corner radius and stroke for the optional surrounding frame (see <see cref="ShowFrame"/>).</summary>
     private const float FrameCornerRadius = 0f;
     private const float FrameBorderThickness = 1f;
@@ -96,7 +99,7 @@ public class ScrollBarVisual : BaseScrollBarVisual
             _isHorizontal = false;
             Height = 128f;
             HeightUnits = DimensionUnitType.Absolute;
-            Width = 14f;
+            Width = BarThickness;
             WidthUnits = DimensionUnitType.Absolute;
 
             ThumbContainer.HeightUnits = DimensionUnitType.RelativeToParent;
@@ -119,7 +122,7 @@ public class ScrollBarVisual : BaseScrollBarVisual
         States.OrientationStates.Horizontal.Apply = () =>
         {
             _isHorizontal = true;
-            Height = 14f;
+            Height = BarThickness;
             HeightUnits = DimensionUnitType.Absolute;
             Width = 128f;
             WidthUnits = DimensionUnitType.Absolute;

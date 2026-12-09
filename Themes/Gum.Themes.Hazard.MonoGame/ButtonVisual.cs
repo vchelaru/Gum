@@ -12,21 +12,18 @@ using BaseButtonVisual = Gum.Forms.DefaultVisuals.V3.ButtonVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard-styled Button visual. Replaces the V3 ButtonVisual's NineSlice
-/// background and underline focus indicator with a stack of Apos.Shapes rounded
-/// rectangles built by <see cref="HazardShapes"/>: a filled body, a stroked
-/// border, and a focus ring that sits just outside the control and is only visible
-/// while focused. The text label is re-parented last so it renders on top.
+/// Hazard-styled Button visual: a borderless hazard-yellow slab with bold dark ink, matching the
+/// tool content's Hazard/Button. Replaces the V3 ButtonVisual's NineSlice background and underline
+/// focus indicator with a filled body and a translucent focus ring that sits just outside the
+/// control, built by <see cref="HazardShapes"/>. The text label is re-parented last so it renders
+/// on top.
 /// </summary>
 public class ButtonVisual : BaseButtonVisual
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
-    private readonly RectangleRuntime _border;
 
     public ButtonVisual(bool fullInstantiation = true, bool tryCreateFormsObject = true)
         : base(fullInstantiation, tryCreateFormsObject)
@@ -45,14 +42,11 @@ public class ButtonVisual : BaseButtonVisual
         HeightUnits = DimensionUnitType.RelativeToChildren;
         TextInstance.Height = 0;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_fill);
-
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
-        AddChild(_border);
 
         // Re-attach the base TextInstance on top of the new shape stack.
         AddChild(TextInstance);
@@ -63,37 +57,23 @@ public class ButtonVisual : BaseButtonVisual
 
     private void WireStates()
     {
+        HazardColors colors = HazardStyling.ActiveStyle.Colors;
+
         // Replace (=, not +=) the base callbacks: the base's SetValuesForState targets
         // the now-detached NineSlice background and underline indicator, neither of
         // which is in this visual's render tree any more.
-        States.Enabled.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
-
-        States.Highlighted.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.AccentHover, showFocusRing: false);
-
-        States.Focused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: true);
-
-        States.HighlightedFocused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.AccentHover, showFocusRing: true);
-
-        // Pressed flashes the full hazard-yellow accent with black ink text - the
-        // design's signature button-press feedback (.sv-btn.pre).
-        States.Pushed.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: false);
-
-        States.Disabled.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
-
-        States.DisabledFocused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: true);
+        States.Enabled.Apply = () => ApplyPalette(colors.Accent, colors.Background, showFocusRing: false);
+        States.Highlighted.Apply = () => ApplyPalette(colors.AccentHover, colors.Background, showFocusRing: false);
+        States.Pushed.Apply = () => ApplyPalette(colors.AccentDark, colors.Background, showFocusRing: false);
+        States.Focused.Apply = () => ApplyPalette(colors.Accent, colors.Background, showFocusRing: true);
+        States.HighlightedFocused.Apply = () => ApplyPalette(colors.AccentHover, colors.Background, showFocusRing: true);
+        States.Disabled.Apply = () => ApplyPalette(colors.Raised, colors.Border, showFocusRing: false);
+        States.DisabledFocused.Apply = () => ApplyPalette(colors.Raised, colors.Border, showFocusRing: true);
     }
 
-    private void ApplyPalette(Color fill, Color border, Color text, bool showFocusRing)
+    private void ApplyPalette(Color fill, Color text, bool showFocusRing)
     {
         _fill.FillColor = fill;
-        _border.StrokeColor = border;
         TextInstance.Color = text;
         _focusRing.Visible = showFocusRing;
     }

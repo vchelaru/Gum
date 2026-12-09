@@ -11,17 +11,15 @@ using BaseListBoxVisual = Gum.Forms.DefaultVisuals.V3.ListBoxVisual;
 
 namespace Gum.Themes.Hazard;
 
-/// <summary>
+//// <summary>
 /// Hazard-styled ListBox visual. Replaces the V3 ListBox's NineSlice background and
 /// underline focus indicator with the standard Hazard shell (built via
-/// <see cref="HazardShapes"/>): a 1px-bordered rounded rectangle (CornerRadius=2)
-/// plus an outer focus ring that lights up while the list has focus.
+/// <see cref="HazardShapes"/>): a 2px-bordered square rectangle plus an outer focus ring
+/// that lights up while the list has focus, matching the tool content's Hazard/ListBox.
 /// </summary>
 public class ListBoxVisual : BaseListBoxVisual
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
-    private const float FocusRingInset = 1f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
@@ -38,13 +36,13 @@ public class ListBoxVisual : BaseListBoxVisual
         FocusedIndicator.Parent = null;
         ClipAndScrollContainer.Parent = null;
 
-        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
+        _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);
 
         _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
+        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius);
         AddChild(_border);
 
         // Reattach the scroll/clip container last so list items render above the
@@ -53,11 +51,10 @@ public class ListBoxVisual : BaseListBoxVisual
 
         // The scroll bar's own thumb insets (baked into Hazard's ScrollBarVisual)
         // handle most of the visual breathing room from the border; the bar itself
-        // only needs a 1 px nudge off the consumer's outer edge (the side facing the
-        // border).
+        // only needs a nudge off the consumer's outer edge by the border's width.
         if (VerticalScrollBarInstance != null)
         {
-            VerticalScrollBarInstance.X = -1f;
+            VerticalScrollBarInstance.X = -HazardShapes.BorderThickness;
         }
 
         WireStates();
@@ -65,36 +62,22 @@ public class ListBoxVisual : BaseListBoxVisual
 
     private void WireStates()
     {
-        // ListBox has no Pushed-while-empty interaction — pushed/highlighted only
-        // become meaningful via the items themselves — so the shell stays calm
-        // and only reacts to focus. Hover uses Muted (gray) the same way
-        // TextBox does, since the natural progression is hover → focus and the
-        // gray→blue transition reads as a state shift.
-        States.Enabled.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
+        HazardColors c = HazardStyling.ActiveStyle.Colors;
 
-        States.Highlighted.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Muted, showFocusRing: false);
-
-        States.Focused.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Accent, showFocusRing: true);
-
-        States.HighlightedFocused.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Accent, showFocusRing: true);
-
-        States.Pushed.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Accent, showFocusRing: false);
-
-        States.Disabled.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Raised, showFocusRing: false, fillDisabled: true);
-
-        States.DisabledFocused.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.Raised, showFocusRing: true, fillDisabled: true);
+        // Matches the tool content's Hazard/ListBox: hover and focus turn the border Accent,
+        // pressing deepens it to AccentDark, and disabled drops the fill to Background.
+        States.Enabled.Apply = () => ApplyPalette(c.Raised, c.Border, showFocusRing: false);
+        States.Highlighted.Apply = () => ApplyPalette(c.Raised, c.Accent, showFocusRing: false);
+        States.Focused.Apply = () => ApplyPalette(c.Raised, c.Accent, showFocusRing: true);
+        States.HighlightedFocused.Apply = () => ApplyPalette(c.Raised, c.Accent, showFocusRing: true);
+        States.Pushed.Apply = () => ApplyPalette(c.Raised, c.AccentDark, showFocusRing: false);
+        States.Disabled.Apply = () => ApplyPalette(c.Background, c.Raised, showFocusRing: false);
+        States.DisabledFocused.Apply = () => ApplyPalette(c.Background, c.Raised, showFocusRing: true);
     }
 
-    private void ApplyPalette(Color border, bool showFocusRing, bool fillDisabled = false)
+    private void ApplyPalette(Color fill, Color border, bool showFocusRing)
     {
-        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.Background : HazardStyling.ActiveStyle.Colors.Raised;
+        _fill.FillColor = fill;
         _border.StrokeColor = border;
         _focusRing.Visible = showFocusRing;
     }

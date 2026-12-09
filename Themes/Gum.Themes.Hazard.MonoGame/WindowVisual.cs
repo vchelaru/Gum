@@ -8,8 +8,8 @@ using BaseWindowVisual = Gum.Forms.DefaultVisuals.V3.WindowVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard-styled Window visual. Same Raised + 1 px border shell as the
-/// other Hazard controls, plus a Border title bar fill so users can see
+/// Hazard-styled Window visual, matching the tool content's Hazard/Window: a borderless
+/// Raised panel with a hazard-yellow Accent title bar so users can see
 /// where to drag, and a 1 px Border-colored separator between the title bar
 /// and the content area.
 /// <para>
@@ -20,11 +20,9 @@ namespace Gum.Themes.Hazard;
 public class WindowVisual : BaseWindowVisual
 {
     private const float CornerRadius = 0f;
-    private const float BorderThickness = 1f;
     private const float TitleBarSeparatorHeight = 1f;
 
     private readonly RectangleRuntime _fill;
-    private readonly RectangleRuntime _border;
     private readonly RectangleRuntime _titleBarFill;
     private readonly RectangleRuntime _titleBarSeparator;
 
@@ -36,7 +34,7 @@ public class WindowVisual : BaseWindowVisual
         // The borders go LAST so they sit on top for resize hit testing, and
         // TitleBar goes AFTER InnerPanel so it sits on top for drag input.
         //
-        // To insert the Hazard chrome (fill + border) UNDER everything else,
+        // To insert the Hazard fill UNDER everything else,
         // detach the whole tree, add chrome first, then re-attach the V3
         // children in the original order. Skipping the re-attach order is what
         // caused the original Window drag bug — InnerPanel ended up on top of
@@ -56,9 +54,6 @@ public class WindowVisual : BaseWindowVisual
         _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius, "HazardWindowFill");
         AddChild(_fill);
 
-        _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, "HazardWindowBorder");
-        AddChild(_border);
-
         // V3 order from here on.
         AddChild(InnerPanelInstance.Visual);
         AddChild(TitleBarInstance.Visual);
@@ -71,10 +66,10 @@ public class WindowVisual : BaseWindowVisual
         AddChild(BorderLeftInstance.Visual);
         AddChild(BorderRightInstance.Visual);
 
-        // Border fill child of the title bar so the drag area is visibly
+        // Accent fill child of the title bar so the drag area is visibly
         // chrome (.sv-win-bar). GraphicalUiElement subclasses (RectangleRuntime)
         // don't intercept events, so this won't block the title bar's drag handling.
-        _titleBarFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Border, cornerRadius: 0f, "HazardWindowTitleBarFill");
+        _titleBarFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Accent, cornerRadius: 0f, "HazardWindowTitleBarFill");
         _titleBarFill.Parent = TitleBarInstance.Visual;
 
         // 1 px Border-colored separator pinned to the bottom edge of the
