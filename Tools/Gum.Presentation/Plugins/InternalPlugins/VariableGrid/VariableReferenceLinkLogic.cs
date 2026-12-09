@@ -147,6 +147,14 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     /// <inheritdoc/>
     public ReferenceDeclaration? GetDeclaration(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
+        // The instance's type (or a base of it) holds the line on its own element-level row (#9073).
+        ReferenceListDeclaration? typeDeclaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, variableName, _objectFinder);
+        if (typeDeclaration != null)
+        {
+            return Declaration("Set in ", typeDeclaration.Element.Name + ", " + typeDeclaration.State.Name + " state",
+                typeDeclaration.Element, null, typeDeclaration.State, variableName);
+        }
+
         string listName = GetListName(instance);
         // A state's own list replaces inherited ones, so a row it holds is unlinked here, not elsewhere.
         if (state.VariableLists.Any(item => item.Name == listName))
@@ -163,7 +171,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         }
 
         ReferenceListDeclaration? found = ReferenceListDeclaration.Find(list, instance, owner, _objectFinder);
-        if (found == null)
+        if (found == null || found.IsInstanceType)
         {
             return null;
         }
@@ -171,11 +179,6 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         ElementSave element = found.Element;
         StateSave declaring = found.State;
         string stateText = declaring.Name + " state";
-        // The instance's type (or a base of it) holds the line on its own element-level row (#9073).
-        if (found.IsInstanceType)
-        {
-            return Declaration("Set in ", element.Name + ", " + stateText, element, null, declaring, variableName);
-        }
         if (element == owner)
         {
             return Declaration("Set in ", stateText, element, instance, declaring, variableName);

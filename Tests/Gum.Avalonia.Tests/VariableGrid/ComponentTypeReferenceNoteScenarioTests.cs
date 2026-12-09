@@ -93,4 +93,50 @@ public class ComponentTypeReferenceNoteScenarioTests
         detail.ShouldStartWith("Set by 100 / Leader.Height\nSet in Button, Default state\nNot updating: ");
         detail.ShouldNotContain("MainScreen");
     }
+
+    private static (ComponentSave Button, ScreenSave Screen, InstanceSave ButtonInstance, InstanceSave Other) SelectInstanceOfButtonReferencingY(VariableGridHarness grid)
+    {
+        ComponentSave button = grid.Project.AddComponent("Button");
+        grid.Project.AddInstance(button, "Leader", "Container");
+        grid.Select(button);
+        grid.TypeLinesAndApply("VariableReferences", "Y = Leader.Y");
+        ScreenSave screen = grid.Project.AddScreen("MainScreen");
+        InstanceSave other = grid.Project.AddInstance(screen, "Other", "Container");
+        InstanceSave buttonInstance = grid.Project.AddInstance(screen, "ButtonInstance", "Button");
+        grid.Select(screen);
+        grid.Select(buttonInstance);
+        return (button, screen, buttonInstance, other);
+    }
+
+    [AvaloniaFact]
+    public void TheScreenAndTheTypeBothReferenceY_TheScreensLineWins()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (_, ScreenSave screen, InstanceSave buttonInstance, InstanceSave other) = SelectInstanceOfButtonReferencingY(grid);
+        grid.TypeLinesAndApply("VariableReferences", "Y = Other.Y");
+        grid.Select(screen);
+        grid.Select(buttonInstance);
+
+        grid.Member("Y").DetailText.ShouldBe("Set by Other.Y");
+        grid.ClickDetailLink("Y");
+        grid.SelectedState.SelectedElement.ShouldBe(screen);
+        grid.SelectedState.SelectedInstance.ShouldBe(other);
+    }
+
+    [AvaloniaFact]
+    public void TheScreenReferencesX_AndTheTypeReferencesY_TheYRowStillSaysSetInButton()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, ScreenSave screen, InstanceSave buttonInstance, _) = SelectInstanceOfButtonReferencingY(grid);
+        grid.TypeLinesAndApply("VariableReferences", "X = Other.X");
+        grid.Select(screen);
+        grid.Select(buttonInstance);
+
+        grid.Member("X").DetailText.ShouldBe("Set by Other.X");
+        grid.Member("Y").DetailText.ShouldBe("Set by Leader.Y\nSet in Button, Default state");
+        grid.Member("Y").IsReadOnly.ShouldBeTrue();
+        grid.Member("Y").DetailAction.ShouldBeNull();
+        grid.ClickDetailLink("Y");
+        grid.SelectedState.SelectedElement.ShouldBe(button);
+    }
 }

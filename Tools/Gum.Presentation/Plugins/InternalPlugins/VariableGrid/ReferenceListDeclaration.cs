@@ -1,6 +1,8 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
+using GumRuntime;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -36,18 +38,57 @@ public record ReferenceListDeclaration(ElementSave Element, StateSave State, boo
     }
 
     /// <summary>
-    /// The declaration of the list the row of <paramref name="instance"/> reads in <paramref name="state"/> when the
-    /// instance's type (or a base of it) declares it, so the row's lines resolve in that type's scope; otherwise null.
+    /// The declaration in the instance's type (or a base of it) of the line that sets <paramref name="variableName"/> on
+    /// <paramref name="instance"/>'s row in <paramref name="state"/>, so the line resolves in that type's scope; otherwise null.
+    /// The type's own list applies inside the instance even when the shown element has an instance list too
+    /// (lists of different elements merge), so a variable that list does not set falls through to the type's.
     /// </summary>
-    public static ReferenceListDeclaration? FindInInstanceType(InstanceSave? instance, ElementSave owner, StateSave state, IObjectFinder objectFinder)
+    public static ReferenceListDeclaration? FindInInstanceType(InstanceSave? instance, ElementSave owner, StateSave state,
+        string variableName, IObjectFinder objectFinder)
     {
         if (instance == null)
         {
             return null;
         }
+        ElementSave? instanceType = objectFinder.GetElementSave(instance);
         VariableListSave? list = state.GetVariableListRecursive(instance.Name + ".VariableReferences");
-        ReferenceListDeclaration? found = Find(list, instance, owner, objectFinder);
-        return found?.IsInstanceType == true ? found : null;
+        if (instanceType == null || (list != null && Assigns(list, variableName, instanceType)))
+        {
+            ReferenceListDeclaration? found = Find(list, instance, owner, objectFinder);
+            return found?.IsInstanceType == true ? found : null;
+        }
+        VariableListSave? typeList = GetInstanceTypeList(instanceType);
+        return typeList != null && Assigns(typeList, variableName, instanceType)
+            ? FindIn(typeList, instanceType, objectFinder, isInstanceType: true)
+            : null;
+    }
+
+    /// <summary>The element-level reference list of <paramref name="instanceType"/>'s default state or the nearest base's.</summary>
+    public static VariableListSave? GetInstanceTypeList(ElementSave instanceType) =>
+        instanceType.DefaultState?.GetVariableListRecursive("VariableReferences");
+
+    private static bool Assigns(VariableListSave list, string variableName, ElementSave lineOwner)
+    {
+        if (list.ValueAsIList is not IList lines)
+        {
+            return false;
+        }
+        foreach (string line in lines.OfType<string>())
+        {
+            if (line.TrimStart().StartsWith("//"))
+            {
+                continue;
+            }
+            foreach (string expanded in ElementSaveExtensions.ExpandCompositeReferenceLine(line, lineOwner, lines))
+            {
+                int equalsIndex = expanded.IndexOf('=');
+                if (equalsIndex > 0 && expanded.Substring(0, equalsIndex).Trim() == variableName)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static ReferenceListDeclaration? FindIn(VariableListSave list, ElementSave element, IObjectFinder objectFinder, bool isInstanceType)

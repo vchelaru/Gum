@@ -35,7 +35,7 @@ public class VariableReferenceStatusLogic : IVariableReferenceStatusLogic
     public string? GetNote(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
         // A list the instance's type declares is evaluated where it is written, in that type's scope (#9073).
-        ReferenceListDeclaration? declaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, ObjectFinder.Self);
+        ReferenceListDeclaration? declaration = ReferenceListDeclaration.FindInInstanceType(instance, owner, state, variableName, ObjectFinder.Self);
         if (declaration != null)
         {
             instance = null;

@@ -206,6 +206,10 @@ public class ElementSaveDisplayer
         }
 
         Dictionary<string, string> variablesSetThroughReference = GetVariablesSetThroughReferences(effectiveElementSave, currentState, variableListName);
+        if (instanceSave != null)
+        {
+            AddInstanceTypeReferences(variablesSetThroughReference, effectiveElementSave, currentState, variableListName);
+        }
 
         HashSet<string> addedNames = new HashSet<string>(propertyList.Select(p => p.OriginalName));
 
@@ -372,6 +376,25 @@ public class ElementSaveDisplayer
     {
         string written = line.Substring(line.IndexOf('=') + 1).Trim();
         return DesignTokenReferences.IsSingleToken(written) ? written : expanded.Substring(expandedEquals + 1).Trim();
+    }
+
+    // The instance type's own list applies inside the instance even when the shown element has a list for the instance,
+    // which hides it from the recursive walk; its lines fill in the variables that list does not set (#9073).
+    private static void AddInstanceTypeReferences(Dictionary<string, string> variablesSetThroughReference, ElementSave instanceType,
+        StateSave? currentState, string variableListName)
+    {
+        VariableListSave? typeList = ReferenceListDeclaration.GetInstanceTypeList(instanceType);
+        if (typeList == null || currentState?.GetVariableListRecursive(variableListName) == typeList)
+        {
+            return;
+        }
+        foreach (KeyValuePair<string, string> pair in GetVariablesSetThroughReferences(instanceType, instanceType.DefaultState, "VariableReferences"))
+        {
+            if (!pair.Key.Contains('.'))
+            {
+                variablesSetThroughReference.TryAdd(pair.Key, pair.Value);
+            }
+        }
     }
 
     public static Dictionary<string, string> GetVariablesSetThroughReferences(ElementSave elementSave, StateSave? currentState, string variableListName)
@@ -924,7 +947,7 @@ public class ElementSaveDisplayer
             {
                 // A line the instance's type declares names that type's instances (#9073).
                 ElementSave linkScope = stateSave == null ? instanceOwner
-                    : ReferenceListDeclaration.FindInInstanceType(instance, instanceOwner, stateSave, ObjectFinder.Self)?.Element ?? instanceOwner;
+                    : ReferenceListDeclaration.FindInInstanceType(instance, instanceOwner, stateSave, propertyData.OriginalName, ObjectFinder.Self)?.Element ?? instanceOwner;
                 entry.DetailLink = _referenceLinkLogic.GetLink(propertyData.ReferenceSource, linkScope);
             }
             if (stateSave != null)
