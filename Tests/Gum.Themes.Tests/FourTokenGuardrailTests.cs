@@ -21,8 +21,76 @@ namespace Gum.Themes.Tests;
 /// (e.g. Label) a theme leaves in place. This is the one shared contract across themes —
 /// see the "4-token guardrail" section of the theme styling design.
 /// </summary>
-public class FourTokenGuardrailTests
+public class FourTokenGuardrailTests : IDisposable
 {
+    // The tests below overwrite each theme's static palette and V3Styling's colors. xUnit
+    // creates one instance per test, so the constructor snapshots every settable Color and
+    // Dispose puts it back; otherwise later tests in the process see the test colors.
+    private readonly List<(object Owner, PropertyInfo Property, object? Value)> _savedColors = new();
+
+    public FourTokenGuardrailTests()
+    {
+        foreach (object palette in AllPalettes())
+        {
+            foreach (PropertyInfo property in palette.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (property.PropertyType == typeof(Color) && property.CanRead && property.CanWrite)
+                {
+                    _savedColors.Add((palette, property, property.GetValue(palette)));
+                }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach ((object owner, PropertyInfo property, object? value) in _savedColors)
+        {
+            property.SetValue(owner, value);
+        }
+    }
+
+    internal static IEnumerable<object> AllPalettes()
+    {
+        yield return DarkProStyling.ActiveStyle.Colors;
+        yield return BubblegumStyling.ActiveStyle.Colors;
+        yield return EditorStyling.ActiveStyle.Colors;
+        yield return Retro95Styling.ActiveStyle.Colors;
+        yield return ForestGladeStyling.ActiveStyle.Colors;
+        yield return MeadowStyling.ActiveStyle.Colors;
+        yield return NeonStyling.ActiveStyle.Colors;
+        yield return HazardStyling.ActiveStyle.Colors;
+        yield return TemplateStyling.ActiveStyle.Colors;
+        yield return V3Styling.ActiveStyle.Colors;
+    }
+
+    [Fact]
+    public void Dispose_RestoresEveryPaletteColorChangedByTheSyncTests()
+    {
+        List<(object, PropertyInfo, object?)> before = SnapshotPalettes();
+        MethodInfo[] syncTests = typeof(FourTokenGuardrailTests).GetMethods()
+            .Where(m => m.Name.EndsWith("_SyncsFourGuardrailTokensIntoV3Styling", StringComparison.Ordinal))
+            .ToArray();
+        syncTests.Length.ShouldBe(9);
+
+        foreach (MethodInfo syncTest in syncTests)
+        {
+            FourTokenGuardrailTests instance = new();
+            syncTest.Invoke(instance, null);
+            instance.Dispose();
+        }
+
+        List<(object, PropertyInfo, object?)> after = SnapshotPalettes();
+        after.Select(x => x.Item3).ShouldBe(before.Select(x => x.Item3));
+    }
+
+    private static List<(object, PropertyInfo, object?)> SnapshotPalettes() =>
+        AllPalettes()
+            .SelectMany(p => p.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(prop => prop.PropertyType == typeof(Color))
+                .Select(prop => (p, prop, prop.GetValue(p))))
+            .ToList();
+
     public static IEnumerable<object[]> ThemeColorsTypes()
     {
         yield return new object[] { typeof(DarkProColors), "DarkProColors" };
