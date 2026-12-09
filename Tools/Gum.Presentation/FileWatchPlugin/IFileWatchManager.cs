@@ -38,4 +38,11 @@ public interface IFileWatchManager
     /// </summary>
     bool IsRelevantToProject(FilePath file);
     void Flush();
+
+    /// <summary>
+    /// Raised on the UI thread when a file or folder in a watched folder is created, deleted or renamed,
+    /// so a list of the files on disk can be read again. Gum's own saves (the ignore list) and atomic-save
+    /// temp files do not raise it.
+    /// </summary>
+    event Action? FilesAddedOrRemoved;
 }

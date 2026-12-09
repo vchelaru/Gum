@@ -145,6 +145,75 @@ public class FileWatchManagerTests : BaseTestClass
         return condition();
     }
 
+    [Theory]
+    [InlineData(WatcherChangeTypes.Created, true)]
+    [InlineData(WatcherChangeTypes.Deleted, true)]
+    [InlineData(WatcherChangeTypes.Renamed, true)]
+    [InlineData(WatcherChangeTypes.Changed, false)]
+    public void FilesAddedOrRemoved_IsRaisedForCreateDeleteAndRename_NotForAContentChange(WatcherChangeTypes change, bool expected)
+    {
+        FileWatchManager sut = BuildSut(out _, out _, out _, new FilePath(_tempDirectory + "/"));
+        int raised = 0;
+        sut.FilesAddedOrRemoved += () => raised++;
+
+        switch (change)
+        {
+            case WatcherChangeTypes.Renamed:
+                sut.HandleRename(null, new RenamedEventArgs(change, _tempDirectory, "new.png", "old.png"));
+                break;
+            case WatcherChangeTypes.Deleted:
+                sut.HandleFileSystemDelete(null, new FileSystemEventArgs(change, _tempDirectory, "gone.png"));
+                break;
+            default:
+                sut.HandleFileSystemChange(null, new FileSystemEventArgs(change, _tempDirectory, "a.png"));
+                break;
+        }
+
+        (raised > 0).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(WatcherChangeTypes.Created)]
+    [InlineData(WatcherChangeTypes.Deleted)]
+    [InlineData(WatcherChangeTypes.Renamed)]
+    public void FilesAddedOrRemoved_IsNotRaisedForGumsOwnSaves(WatcherChangeTypes change)
+    {
+        // Every variable edit auto-saves its element, often as a delete-and-create or a rename, which
+        // must not make the file drop-downs read the project folder again.
+        FileWatchManager sut = BuildSut(out _, out _, out Mock<IFileWatchIgnoreList> ignoreList, new FilePath(_tempDirectory + "/"));
+        ignoreList.Setup(i => i.TryGetIgnoreFileChange(It.IsAny<FilePath>())).Returns(true);
+        int raised = 0;
+        sut.FilesAddedOrRemoved += () => raised++;
+
+        switch (change)
+        {
+            case WatcherChangeTypes.Renamed:
+                sut.HandleRename(null, new RenamedEventArgs(change, _tempDirectory, "Screen.gusj", "Screen.gusj.tmp.1.2"));
+                break;
+            case WatcherChangeTypes.Deleted:
+                sut.HandleFileSystemDelete(null, new FileSystemEventArgs(change, _tempDirectory, "Screen.gusj"));
+                break;
+            default:
+                sut.HandleFileSystemChange(null, new FileSystemEventArgs(change, _tempDirectory, "Screen.gusj"));
+                break;
+        }
+
+        raised.ShouldBe(0);
+    }
+
+    [Fact]
+    public void FilesAddedOrRemoved_IsNotRaisedForAnAtomicSaveTempFile()
+    {
+        FileWatchManager sut = BuildSut(out _, out _, out _, new FilePath(_tempDirectory + "/"));
+        int raised = 0;
+        sut.FilesAddedOrRemoved += () => raised++;
+
+        sut.HandleFileSystemChange(null, new FileSystemEventArgs(WatcherChangeTypes.Created, _tempDirectory, "Screen.gusj.tmp.1.2"));
+        sut.HandleFileSystemDelete(null, new FileSystemEventArgs(WatcherChangeTypes.Deleted, _tempDirectory, "Screen.gusj.tmp.1.2"));
+
+        raised.ShouldBe(0);
+    }
+
     [Fact]
     public void EnableWithDirectories_ShouldReportEachWatchersErrorToOutput()
     {

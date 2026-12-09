@@ -157,7 +157,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         IVariableReferenceLogic variableReferenceLogic,
         IProjectRestrictions projectRestrictions,
         Lazy<IDesignTokenPicker> designTokenPicker,
-        ICanvasValuePreviewService canvasValuePreviewService)
+        ICanvasValuePreviewService canvasValuePreviewService,
+        ReferencedFileChoices referencedFileChoices)
     {
         _canvasValuePreviewService = canvasValuePreviewService;
         _projectRestrictions = projectRestrictions;
@@ -177,7 +178,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _typeManager = typeManager;
         _pluginManager = pluginManager;
         _projectState = projectState;
-        _referencedFileChoices = new ReferencedFileChoices(projectState);
+        _referencedFileChoices = referencedFileChoices;
         _compositeMemberRegistry = compositeMemberRegistry;
         _nameVerifier = nameVerifier;
         _deleteVariableService = deleteVariableService;
@@ -1479,7 +1480,10 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                     if (rootVariableName == "SourceShaderFile")
                     {
                         // The shipped shaders are listed after the project's own; picking one copies it in.
-                        SetDisplayerProperty(member, "BuiltInChoices", (Func<IReadOnlyList<string>, IReadOnlyList<string>>)_builtInShaderFiles.GetOffered);
+                        // Only a copy the project uses hides its shipped shader: an unused copy found in the
+                        // folder stays beside it, so picking the shipped one can still offer to replace it.
+                        SetDisplayerProperty(member, "BuiltInChoices", (Func<IReadOnlyList<string>, IReadOnlyList<string>>)(shown =>
+                            _builtInShaderFiles.GetOffered(shown.Where(_referencedFileChoices.IsReferenced).ToList())));
                         SetDisplayerProperty(member, "ImportBuiltIn", (Func<string, string?>)_builtInShaderFiles.CopyIntoProject);
                     }
                 }

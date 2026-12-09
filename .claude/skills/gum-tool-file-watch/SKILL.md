@@ -131,6 +131,8 @@ The File Watch tab (hidden by default, toggled via **View > Show File Watch**) s
 
 **Watcher callbacks only check the ignore list, then post to the UI thread**: `HandleFileSystemChange`/`HandleRename`/`HandleFileSystemDelete` run on a watcher thread and hand their work to the UI thread through `IDispatcher`. New callback code goes inside the posted reaction; anything else runs off the UI thread against UI-owned state.
 
+**A cached list of files on disk listens to `IFileWatchManager.FilesAddedOrRemoved`**: raised on the UI thread for a create, delete or rename in a watched folder, except Gum's own saves (the ignore list) and atomic-save temp files, so an auto-saved edit does not raise it. `ReferencedFileChoices` (the file rows' drop-down) drops its project-folder scan on it.
+
 **FileWatchManager is a singleton**: Registered in `Tools/Gum.Presentation/Services/GumCoreServiceCollectionExtensions.cs` as both `FileWatchManager` and `IFileWatchManager`.
 
 ## Key Files
