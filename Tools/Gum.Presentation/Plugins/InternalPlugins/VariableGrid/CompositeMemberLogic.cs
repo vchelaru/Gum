@@ -171,7 +171,18 @@ public class CompositeMemberLogic
         // message on the swatch - otherwise the swatch is correctly disabled but with no explanation of why
         // (issue #3058). Prefixing with the channel root name reconstructs the per-channel assignment line
         // (e.g. "Red=A.Red") so the user sees every value being assigned individually.
-        List<string> detailSegments = BuildChannelDetailSegments(descriptor, triple, composite);
+        List<List<StateSaveCategory>> channelCategories = triple.ChannelMembers
+            .Select(channel => SubtextLogic.GetCategoriesSettingVariable(GetUnqualifiedName(channel, instance), element, instance))
+            .ToList();
+        List<string> detailSegments = BuildChannelDetailSegments(descriptor, triple, composite, channelCategories);
+        // Like a plain row, the swatch says which categories set it: any category setting any channel, listed once.
+        string? setByLine = SubtextLogic.AppendSetBy(null, InheritedCategories.GetCategories(element)
+            .Where(category => channelCategories.Any(categories => categories.Contains(category)))
+            .ToList());
+        if (setByLine != null)
+        {
+            detailSegments.Add(setByLine);
+        }
         composite.DetailAction = BuildUnlinkAction(triple.ChannelMembers);
 
         // When channels are exposed the swatch stays, but we surface the exposure as subtext so the user can
@@ -449,6 +460,12 @@ public class CompositeMemberLogic
         return qualifiedName + compositeName;
     }
 
+    // An instance's rows are named "Inner.Red"; the category lookup wants the name the instance shows ("Red").
+    private static string GetUnqualifiedName(InstanceMember member, InstanceSave? instance) =>
+        instance != null && member.Name.StartsWith(instance.Name + ".", StringComparison.Ordinal)
+            ? member.Name.Substring(instance.Name.Length + 1)
+            : member.Name;
+
     private string? GetRootVariableName(InstanceMember member, ElementSave element, InstanceSave? instance)
     {
         VariableSave? rootVariable = instance != null
@@ -460,13 +477,14 @@ public class CompositeMemberLogic
 
     /// <summary>
     /// Builds the swatch's detail lines from its disabled channels. A channel's text is a source line
-    /// ("Set by X") followed by shared lines (such as "Set by ButtonCategory"); shared lines are listed once.
+    /// ("Set by X") followed by shared lines; shared lines are listed once. Each channel's "Set by &lt;category&gt;"
+    /// line is dropped here because the caller adds one for all channels, editable ones included.
     /// When every channel links to the matching channel of one composite source (FillRed/FillGreen/FillBlue
     /// for a stored <c>Color = ...FillColor</c>), the three source lines collapse into one and the composite
     /// gets a <see cref="InstanceMember.DetailLink"/> to it.
     /// </summary>
     private static List<string> BuildChannelDetailSegments(CompositeMemberDescriptor descriptor, CompositeTriple triple,
-        CompositeInstanceMember composite)
+        CompositeInstanceMember composite, IReadOnlyList<List<StateSaveCategory>> channelCategories)
     {
         List<string> sourceLines = new();
         List<string> firstLines = new();
@@ -479,7 +497,15 @@ public class CompositeMemberLogic
                 continue;
             }
 
-            string[] lines = channelMember.DetailText.Split('\n');
+            // The channel's own "Set by <category>" line is left out; the caller adds one line for every channel.
+            string? channelSetByLine = SubtextLogic.AppendSetBy(null, channelCategories[i]);
+            string[] lines = channelMember.DetailText.Split('\n')
+                .Where(line => line != channelSetByLine)
+                .ToArray();
+            if (lines.Length == 0)
+            {
+                continue;
+            }
             sourceLines.Add(triple.ChannelRootNames[i] + ": " + lines[0]);
             firstLines.Add(lines[0]);
             foreach (string line in lines.Skip(1))

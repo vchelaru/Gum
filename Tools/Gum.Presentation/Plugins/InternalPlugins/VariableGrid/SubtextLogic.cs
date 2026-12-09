@@ -82,6 +82,19 @@ public class SubtextLogic
             state => state.VariableLists.Select(list => list.Name));
     }
 
+    /// <summary>
+    /// The categories setting the variable a row shows as <paramref name="variableName"/> (unqualified, possibly
+    /// exposed), for rows that have no single default variable, such as a composite's channels.
+    /// </summary>
+    public static List<StateSaveCategory> GetCategoriesSettingVariable(string variableName,
+        ElementSave elementSave,
+        InstanceSave? instanceSave)
+    {
+        return GetCategoriesSetting(variableName, variableName, elementSave, instanceSave,
+            (defaultState, name) => defaultState.GetVariableSave(name)?.Name,
+            state => state.Variables.Select(variable => variable.Name));
+    }
+
     private static List<StateSaveCategory> GetCategoriesSetting(string defaultVariableName,
         string propertyName,
         ElementSave elementSave,
