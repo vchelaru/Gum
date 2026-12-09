@@ -132,7 +132,9 @@ public class ReferencedFileChoices
                     {
                         break;
                     }
-                    files.Add(new ScannedFile(new FilePath(file), Path.GetRelativePath(projectDirectory, file).Replace('\\', '/')));
+                    // Every enumerated path starts with the folder it was enumerated from. Path.GetRelativePath
+                    // costs milliseconds per call on a path with a short (8.3) segment.
+                    files.Add(new ScannedFile(new FilePath(file), file.Substring(projectDirectory.Length).TrimStart('\\', '/').Replace('\\', '/')));
                 }
 
                 foreach (string subfolder in Directory.EnumerateDirectories(folder))

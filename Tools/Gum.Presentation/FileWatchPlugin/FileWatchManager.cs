@@ -168,14 +168,14 @@ public class FileWatchManager : IFileWatchManager
     internal void HandleRename(object? sender, RenamedEventArgs e)
         => RunOnUiThread(isOnIgnoreList =>
         {
-            FilesAddedOrRemoved?.Invoke();
+            RaiseFilesAddedOrRemoved(e.FullPath, isOnIgnoreList);
             ReactToRename(e, isOnIgnoreList);
         }, e.FullPath);
 
     internal void HandleFileSystemDelete(object? sender, FileSystemEventArgs e)
         => RunOnUiThread(isOnIgnoreList =>
         {
-            FilesAddedOrRemoved?.Invoke();
+            RaiseFilesAddedOrRemoved(e.FullPath, isOnIgnoreList);
             ReactToDelete(e, isOnIgnoreList);
         }, e.FullPath);
 
@@ -184,10 +184,19 @@ public class FileWatchManager : IFileWatchManager
         {
             if (e.ChangeType == WatcherChangeTypes.Created)
             {
-                FilesAddedOrRemoved?.Invoke();
+                RaiseFilesAddedOrRemoved(e.FullPath, isOnIgnoreList);
             }
             ReactToChangeOrCreate(e, isOnIgnoreList);
         }, e.FullPath);
+
+    // Gum's own saves (every auto-saved edit) and atomic-save temp files add or remove nothing anyone picks.
+    private void RaiseFilesAddedOrRemoved(string path, bool isOnIgnoreList)
+    {
+        if (!isOnIgnoreList && !IsTransientTempFile(new FilePath(path)))
+        {
+            FilesAddedOrRemoved?.Invoke();
+        }
+    }
 
     // Raised on a watcher thread when the watcher overflows its buffer or loses a watch (e.g. the
     // Linux inotify limit), after which external changes can go unnoticed.
