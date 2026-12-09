@@ -64,7 +64,9 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
         _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, Mock.Of<IFileSystemRevealService>(),
             _undoManager.Object, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
-            _dialogService.Object, _ignoreList.Object, _outputManager.Object, Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
+            _dialogService.Object,
+            new Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenWriter(projectState.Object, _fileCommands.Object, Mock.Of<IGuiCommands>(), Mock.Of<Gum.Wireframe.IWireframeObjectManager>(), _undoManager.Object, _ignoreList.Object, _outputManager.Object),
+            Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
     }
 
     public override void Dispose()
@@ -381,5 +383,25 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         IReadOnlyList<DesignTokenMenuItem> menu = _sut.BuildMenu(new DesignTokenRow("X", new[] { "number", "dimension" }, _button, _label, _button.DefaultState!));
 
         menu.Select(item => item.Header).ShouldBe(new[] { "md", "", DesignTokenPicker.SaveAsTokenHeader, "Open Brand.tokens.json in Editor" });
+    }
+
+    [Fact]
+    public void SaveAsToken_ReadOnlyTokenFile_ShouldSayWhy_AndBindNothing()
+    {
+        ListBrand();
+        File.SetAttributes(BrandPath, FileAttributes.ReadOnly);
+        try
+        {
+            _sut.SaveAsToken(ColorRow());
+        }
+        finally
+        {
+            File.SetAttributes(BrandPath, FileAttributes.Normal);
+        }
+
+        File.ReadAllText(BrandPath).ShouldBe(BrandJson);
+        _dialogService.Verify(dialog => dialog.ShowMessage(It.Is<string>(text => text.Contains("Brand.tokens.json")), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()));
+        _button.DefaultState!.VariableLists.ShouldBeEmpty();
+        _undoManager.Verify(undo => undo.RequestLock(), Times.Never);
     }
 }

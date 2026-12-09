@@ -40,7 +40,7 @@ public class TokensTabPlugin : PluginBase
             _tab.IsSelected = true;
         };
 
-        ProjectLoad += _ => _viewModel.Refresh();
+        ProjectLoad += _ => _viewModel.ReactToProjectLoaded();
         // A token file edited outside Gum (the file watcher invalidates the token files first), Save as Token's write,
         // and their undo all change DesignTokenResolution.Generation; the check is a string compare when nothing did.
         ReactToFileChanged += _ => _viewModel.RefreshIfStale();

@@ -41,7 +41,28 @@ public class TokensTabScreenshotTests
         tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
         viewModel.Refresh();
         Save(window, "9018-tokens-tab");
+
+        // #9018 PR2: a color row's swatch opens the Variables tab's compact picker; closing it unchanged writes nothing.
+        Save(window, "9018-pr2-color-picker-closed");
+        global::Avalonia.Controls.Button swatch = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single()
+            .GetVisualDescendants().OfType<global::Avalonia.Controls.Button>().First(button => button.Flyout != null);
+        swatch.Flyout!.ShowAt(swatch);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-color-picker-open");
+        swatch.Flyout.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        // A refused number keeps the old value and says why under the row; a valid one is written and clears it.
+        viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32px");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-number-refused");
+        viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-number-applied");
     });
+
+    private static global::Avalonia.Controls.TextBox ValueBox(MainWindow window, string text) =>
+        window.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBox>().First(box => box.Text == text);
 
     private static MainWindow ShowTokensTab(ProjectTreeHarness tree)
     {

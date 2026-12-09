@@ -163,19 +163,24 @@ public class HotkeyManager : IHotkeyManager
     #region App Wide Keys
 
 
+    public bool PreviewKeyDownAppWide(GumKeyEventArgs e, bool enableEntireAppZoom, IUndoTarget? undoTarget)
+    {
+        return PreviewKeyDownAppWideInternal(e, enableEntireAppZoom, undoTarget);
+    }
+
     public bool PreviewKeyDownAppWide(GumKeyEventArgs e, bool enableEntireAppZoom = true)
     {
         return PreviewKeyDownAppWideInternal(e, enableEntireAppZoom);
     }
 
-    private bool PreviewKeyDownAppWideInternal(GumKeyEventArgs e, bool enableEntireAppZoom = true)
+    private bool PreviewKeyDownAppWideInternal(GumKeyEventArgs e, bool enableEntireAppZoom = true, IUndoTarget? undoTarget = null)
     {
         Action? match = true switch
         {
             _ when Search.IsPressed(e)  => _guiCommands.FocusSearch,
             _ when FocusVariableFilter.IsPressed(e) => _guiCommands.FocusVariableFilter,
-            _ when RedoAlt.IsPressed(e) || Redo.IsPressed(e) => _undoManager.PerformRedo,
-            _ when Undo.IsPressed(e) => _undoManager.PerformUndo,
+            _ when RedoAlt.IsPressed(e) || Redo.IsPressed(e) => undoTarget != null ? undoTarget.PerformRedo : _undoManager.PerformRedo,
+            _ when Undo.IsPressed(e) => undoTarget != null ? undoTarget.PerformUndo : _undoManager.PerformUndo,
             _ when NavigateBack.IsPressed(e) => _selectionHistory.NavigateBack,
             _ when NavigateForward.IsPressed(e) => _selectionHistory.NavigateForward,
             _ when ShowHotkeys.IsPressed(e) => _guiCommands.ShowHotkeys,

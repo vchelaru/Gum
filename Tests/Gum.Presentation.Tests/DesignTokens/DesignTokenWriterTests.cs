@@ -1,0 +1,207 @@
+using AmberIndex;
+using Gum.Commands;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.Expressions;
+using Gum.Logic.FileWatch;
+using Gum.Managers;
+using Gum.Plugins.InternalPlugins.DesignTokens;
+using Gum.ProjectServices;
+using Gum.ToolStates;
+using Gum.Undo;
+using Gum.Wireframe;
+using GumRuntime;
+using Moq;
+using Shouldly;
+using ToolsUtilities;
+
+namespace Gum.Presentation.Tests.DesignTokens;
+
+/// <summary>
+/// The token file writer the Tokens tab edits through (#9018): an edit validated on a copy, the re-bake of the rows that
+/// read it with no element undo step, and one undo history per token file.
+/// </summary>
+public class DesignTokenWriterTests : BaseTestClass
+{
+    private readonly string _directory;
+    private readonly string _tokenPath;
+    private readonly GumProjectSave _project;
+    private readonly ComponentSave _card;
+    private readonly Mock<IFileCommands> _fileCommands = new();
+    private readonly Mock<IUndoManager> _undoManager = new();
+    private readonly Mock<IFileWatchIgnoreList> _ignoreList = new();
+    private readonly Mock<IOutputManager> _outputManager = new();
+    private readonly DesignTokenWriter _sut;
+
+    private const string Tokens = """
+        {
+          "numbers": { "$type": "number", "padding": { "$value": 24 } }
+        }
+        """;
+
+    public DesignTokenWriterTests()
+    {
+        _directory = Path.Combine(Path.GetTempPath(), "Gum9018w_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_directory);
+        _tokenPath = Path.Combine(_directory, "Design.tokens.json");
+        File.WriteAllText(_tokenPath, Tokens);
+        _project = new GumProjectSave { FullFileName = Path.Combine(_directory, "Project.gumx"), Version = GumProjectSave.NativeVersion };
+        _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+
+        _card = new ComponentSave { Name = "Card", BaseType = "Container" };
+        StateSave state = new StateSave { Name = "Default", ParentContainer = _card };
+        state.Variables.Add(new VariableSave { Name = "Width", Type = "float", Value = 24f, SetsValue = true });
+        state.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Design:numbers.padding}" },
+        });
+        _card.States.Add(state);
+        _project.Components.Add(_card);
+        ObjectFinder.Self.GumProjectSave = _project;
+        GumExpressionService.Initialize();
+        DesignTokenResolution.Install();
+        DesignTokenResolution.Invalidate();
+
+        Mock<IProjectState> projectState = new();
+        projectState.Setup(state => state.GumProjectSave).Returns(_project);
+        _sut = new DesignTokenWriter(projectState.Object, _fileCommands.Object, Mock.Of<IGuiCommands>(), Mock.Of<IWireframeObjectManager>(),
+            _undoManager.Object, _ignoreList.Object, _outputManager.Object);
+    }
+
+    public override void Dispose()
+    {
+        ElementSaveExtensions.CustomResolveDesignTokens = null;
+        ElementSaveExtensions.CustomEvaluateExpression = null;
+        try { File.SetAttributes(_tokenPath, FileAttributes.Normal); } catch { }
+        try { Directory.Delete(_directory, true); } catch { }
+        base.Dispose();
+    }
+
+    private float CardWidth => (float)_card.DefaultState!.GetValue("Width")!;
+
+    [Fact]
+    public void TryEdit_ShouldWriteTheFile_RebakeTheRowsThatReadIt_AndRecordNoElementStep()
+    {
+        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out string? refusal);
+
+        applied.ShouldBeTrue();
+        refusal.ShouldBeNull();
+        File.ReadAllText(_tokenPath).ShouldContain("\"$value\": 32");
+        _ignoreList.Verify(list => list.RecordWrittenContent(It.Is<FilePath>(path => path == new FilePath(_tokenPath)), It.IsAny<byte[]>()), Times.Once);
+        CardWidth.ShouldBe(32f);
+        _fileCommands.Verify(commands => commands.TryAutoSaveElement(_card), Times.Once);
+        // The re-bake is the token file's step, not the selected element's: its baseline is taken again, under no lock.
+        _undoManager.Verify(undo => undo.RecordState(), Times.Once);
+        _undoManager.Verify(undo => undo.RequestLock(), Times.Never);
+        _sut.CanUndo(_tokenPath).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void TryEdit_Refused_ShouldLeaveTheFile_AndGiveTheMessage()
+    {
+        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.missing", 1.0), out string? refusal);
+
+        applied.ShouldBeFalse();
+        refusal.ShouldNotBeNullOrEmpty();
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+        _undoManager.Verify(undo => undo.RecordState(), Times.Never);
+    }
+
+    [Fact]
+    public void UndoAndRedo_ShouldRestoreEachFileOnItsOwn_AndRebake()
+    {
+        string otherPath = Path.Combine(_directory, "Other.tokens.json");
+        File.WriteAllText(otherPath, Tokens);
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 40.0), out _);
+        _sut.TryEdit(otherPath, document => document.SetValue("numbers.padding", 99.0), out _);
+
+        _sut.Undo(_tokenPath);
+
+        File.ReadAllText(_tokenPath).ShouldContain("\"$value\": 32");
+        File.ReadAllText(otherPath).ShouldContain("\"$value\": 99");
+        CardWidth.ShouldBe(32f);
+
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+
+        _sut.Redo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldContain("\"$value\": 32");
+        CardWidth.ShouldBe(32f);
+        _sut.CanRedo(_tokenPath).ShouldBeTrue();
+
+        // A new edit drops what could be redone.
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 50.0), out _);
+        _sut.CanRedo(_tokenPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Undo_AfterTheFileChangedOutsideGum_ShouldKeepTheFile_AndSaySo()
+    {
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        string outside = Tokens.Replace("24", "60");
+        File.WriteAllText(_tokenPath, outside);
+
+        _sut.Undo(_tokenPath);
+
+        File.ReadAllText(_tokenPath).ShouldBe(outside);
+        _outputManager.Verify(output => output.AddOutput(It.Is<string>(text => text.Contains("Design.tokens.json"))), Times.Once);
+    }
+
+    [Fact]
+    public void ClearHistory_ShouldForgetEveryFile()
+    {
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+
+        _sut.ClearHistory();
+
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryEdit_FileDeletedOutsideGum_ShouldRefuse_NotThrow()
+    {
+        File.Delete(_tokenPath);
+
+        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out string? refusal);
+
+        applied.ShouldBeFalse();
+        refusal.ShouldBe("Design.tokens.json was not found.");
+    }
+
+    [Fact]
+    public void TryEdit_ReadOnlyFile_ShouldRefuseWithTheReason_AndNotIgnoreTheNextOutsideChange()
+    {
+        FileWatchIgnoreList ignoreList = new FileWatchIgnoreList();
+        DesignTokenWriter sut = new DesignTokenWriter(Mock.Of<IProjectState>(), _fileCommands.Object, Mock.Of<IGuiCommands>(),
+            Mock.Of<IWireframeObjectManager>(), _undoManager.Object, ignoreList, _outputManager.Object);
+        File.SetAttributes(_tokenPath, FileAttributes.ReadOnly);
+        bool applied = true;
+        string? refusal = null;
+
+        Should.NotThrow(() => applied = sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out refusal));
+
+        applied.ShouldBeFalse();
+        refusal.ShouldBe("Could not write Design.tokens.json: it is read-only or Gum may not write it.");
+        sut.CanUndo(_tokenPath).ShouldBeFalse();
+        File.SetAttributes(_tokenPath, FileAttributes.Normal);
+        File.WriteAllText(_tokenPath, Tokens.Replace("24", "60"));
+        ignoreList.TryGetIgnoreFileChange(new FilePath(_tokenPath)).ShouldBeFalse("the failed write must not hide an outside edit");
+    }
+
+    [Fact]
+    public void Undo_AfterAnOutsideEditThenANewEdit_ShouldNotRestoreBytesOlderThanTheOutsideEdit()
+    {
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        File.WriteAllText(_tokenPath, Tokens.Replace("24", "99"));
+        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 40.0), out _);
+
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldContain("99");
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldContain("99");
+    }
+}

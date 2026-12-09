@@ -56,7 +56,7 @@ public class DesignTokenPickerTests : BaseTestClass
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
         _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, _revealService.Object, _undoManager.Object,
             Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
-            Mock.Of<Gum.Services.Dialogs.IDialogService>(), Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>(),
+            Mock.Of<Gum.Services.Dialogs.IDialogService>(), new Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenWriter(projectState.Object, _fileCommands.Object, Mock.Of<Gum.Commands.IGuiCommands>(), Mock.Of<Gum.Wireframe.IWireframeObjectManager>(), _undoManager.Object, Mock.Of<Gum.Logic.FileWatch.IFileWatchIgnoreList>(), Mock.Of<Gum.Managers.IOutputManager>()),
             _tokensTab.Object);
     }
 

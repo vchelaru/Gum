@@ -135,7 +135,8 @@ public static class DesignTokenResolution
             {
                 if (!info.IsGroup)
                 {
-                    tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(files, alias, info, forTokensTab), info.Description));
+                    tokens.Add(new DesignTokenInfo(alias, info.Path, info.Type, DisplayValue(files, alias, info, forTokensTab), info.Description,
+                        info.ReferencedPath != null));
                 }
             }
         }
@@ -190,7 +191,9 @@ public static class DesignTokenResolution
 /// <param name="Value">The value as a picker shows it (<c>#3366FF</c>, <c>16</c>, <c>"Inter"</c>); null for a composite such as
 /// typography or a token that gives no value.</param>
 /// <param name="Description">The token's <c>$description</c>, or null.</param>
-public record DesignTokenInfo(string Alias, string Path, string? Type, string? Value = null, string? Description = null)
+/// <param name="IsAlias">Whether the value is a reference to another token, such as <c>{color.primary}</c>.</param>
+public record DesignTokenInfo(string Alias, string Path, string? Type, string? Value = null, string? Description = null,
+    bool IsAlias = false)
 {
     /// <summary>The token as a row writes it, such as <c>{Brand:color.primary}</c>.</summary>
     public string Reference => "{" + Alias + ":" + Path + "}";

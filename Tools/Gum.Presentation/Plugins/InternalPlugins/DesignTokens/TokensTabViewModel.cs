@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using AmberIndex;
 using CommunityToolkit.Mvvm.Input;
 using Gum.Commands;
 using Gum.DataTypes;
-using Gum.Logic.FileWatch;
 using Gum.Mvvm;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ProjectServices;
@@ -42,35 +44,51 @@ public record DesignTokenFileItem(string Alias, string Path, string FullPath)
 /// <param name="Value">The value as shown (<c>#2255FF</c>, <c>24</c>, <c>Arial · 18 px</c>); null for a heading.</param>
 /// <param name="SwatchColor">A color token's value, shown as a swatch.</param>
 /// <param name="Description">The token's <c>$description</c>.</param>
+/// <param name="IsEditable">Whether the value is edited in place: a color, number, string or boolean that is not an alias.</param>
+/// <param name="Error">Why the last edit of this row was refused; null when none.</param>
 public record DesignTokenTableRow(bool IsGroup, string Name, string Path, string? Type, string? Value = null,
-    string? SwatchColor = null, string? Description = null)
+    string? SwatchColor = null, string? Description = null, bool IsEditable = false, string? Error = null)
 {
     /// <summary>Whether this is a token row, not a heading.</summary>
     public bool IsToken => !IsGroup;
+
+    /// <summary>Whether the value is edited with a check box.</summary>
+    public bool IsBooleanEditor => IsEditable && Type == "boolean";
+
+    /// <summary>Whether the value is edited as text.</summary>
+    public bool IsTextEditor => IsEditable && Type != "boolean";
+
+    /// <summary>Whether the value is shown, not edited.</summary>
+    public bool IsReadOnlyValue => !IsEditable;
+
+    /// <summary>Whether <see cref="Error"/> has text.</summary>
+    public bool HasError => Error != null;
 }
 
 /// <summary>
 /// The Tokens tab (#9018): the project's token files, one at a time, as a table grouped by top-level group, and the empty
-/// state that creates <c>Design.tokens.json</c>. Read-only for now; rows are keyed by alias and path, so a later override
+/// state that creates <c>Design.tokens.json</c>. Color, number, string and boolean values and every description are edited in
+/// place, with one undo history per file. Rows are keyed by alias and path, so a later override
 /// layer per alias (a mode) changes the values shown, not the shape.
 /// </summary>
-public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
+public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarget
 {
     private readonly IProjectState _projectState;
     private readonly IFileCommands _fileCommands;
-    private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
+    private readonly IDesignTokenWriter _writer;
     private readonly IFileSystemRevealService _revealService;
     private readonly IUndoManager _undoManager;
     private string? _shownKey;
     private bool _isRefreshing;
+    private (string Path, string Message)? _refusal;
 
     /// <summary>Creates the view model.</summary>
-    public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IFileWatchIgnoreList fileWatchIgnoreList,
+    public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IDesignTokenWriter writer,
         IFileSystemRevealService revealService, IUndoManager undoManager)
     {
         _projectState = projectState;
         _fileCommands = fileCommands;
-        _fileWatchIgnoreList = fileWatchIgnoreList;
+        _writer = writer;
         _revealService = revealService;
         _undoManager = undoManager;
         Files = new ObservableCollection<DesignTokenFileItem>();
@@ -192,6 +210,16 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
         FillRows();
     }
 
+    /// <summary>Forgets every token file's undo history, as a project load does for elements, and shows the new project.</summary>
+    public void ReactToProjectLoaded()
+    {
+        _writer.ClearHistory();
+        _refusal = null;
+        Refresh();
+        NotifyPropertyChanged(nameof(CanUndo));
+        NotifyPropertyChanged(nameof(CanRedo));
+    }
+
     /// <summary>
     /// <see cref="Refresh"/> when the project, its token file list, or a token file (<see cref="DesignTokenResolution.Generation"/>)
     /// changed since the table was filled.
@@ -228,15 +256,55 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
         }
         DesignTokenFileReference reference = DesignTokenFileAdder.CreateDefaultFile();
         string fullPath = FullPathOf(project, reference.Path);
-        if (!File.Exists(fullPath))
+        if (!File.Exists(fullPath) && !_writer.TryWriteFile(fullPath, TokenDocument.Create().ToUtf8Bytes(), out string? error))
         {
-            DesignTokenFileAdder.WriteFile(_fileWatchIgnoreList, fullPath, TokenDocument.Create().ToUtf8Bytes());
+            // The empty state stays, saying why (a read-only project folder).
+            EmptyStateMessage = error!;
+            return;
         }
         // No undo lock is held, so the adder's undo record is dropped: creating the file is not an undo step.
         DesignTokenFileAdder.Add(project, reference, _fileCommands, _undoManager);
         DesignTokenResolution.Invalidate();
         Refresh();
     }
+
+    /// <summary>Whether the selected file has an edit to undo.</summary>
+    public bool CanUndo => SelectedFile != null && _writer.CanUndo(SelectedFile.FullPath);
+
+    /// <summary>Whether the selected file has an undone edit to redo.</summary>
+    public bool CanRedo => SelectedFile != null && _writer.CanRedo(SelectedFile.FullPath);
+
+    /// <summary>
+    /// Sets <paramref name="row"/>'s value from <paramref name="text"/>: a color as <c>#RRGGBB</c> or <c>#RRGGBBAA</c> (written
+    /// as hex), a number, any string, or <c>true</c>/<c>false</c>. When the text does not fit the type or the file refuses
+    /// it, the file is left as it was and the row shows why.
+    /// </summary>
+    public bool TrySetValue(DesignTokenTableRow row, string text)
+    {
+        if (!row.IsEditable)
+        {
+            return false;
+        }
+        string? error = TryParseValue(row.Path, row.Type, text, out Func<TokenDocument, TokenEditResult>? edit);
+        return error == null ? TryEdit(row, edit!) : Refuse(row, error);
+    }
+
+    /// <summary>Sets <paramref name="row"/>'s description; an empty one removes it.</summary>
+    public bool TrySetDescription(DesignTokenTableRow row, string text)
+    {
+        string? description = string.IsNullOrWhiteSpace(text) ? null : text;
+        if (row.IsGroup || description == row.Description)
+        {
+            return !row.IsGroup;
+        }
+        return TryEdit(row, document => document.SetDescription(row.Path, description));
+    }
+
+    /// <summary>Undoes the selected file's last edit.</summary>
+    public void PerformUndo() => StepHistory(_writer.Undo);
+
+    /// <summary>Redoes the selected file's last undone edit.</summary>
+    public void PerformRedo() => StepHistory(_writer.Redo);
 
     /// <summary>Opens the selected file in the OS's default app for it.</summary>
     [RelayCommand]
@@ -247,6 +315,90 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
             _revealService.OpenFile(SelectedFile.FullPath);
         }
     }
+
+    private bool TryEdit(DesignTokenTableRow row, Func<TokenDocument, TokenEditResult> edit)
+    {
+        if (SelectedFile == null)
+        {
+            return false;
+        }
+        if (!_writer.TryEdit(SelectedFile.FullPath, edit, out string? refusal))
+        {
+            return Refuse(row, refusal ?? "The token file refused the change.");
+        }
+        _refusal = null;
+        RefreshKeepingRow(row.Path);
+        return true;
+    }
+
+    private bool Refuse(DesignTokenTableRow row, string message)
+    {
+        _refusal = (row.Path, message);
+        RefreshKeepingRow(row.Path);
+        return false;
+    }
+
+    private void StepHistory(Action<string> step)
+    {
+        if (SelectedFile == null)
+        {
+            return;
+        }
+        string? path = SelectedRow?.Path;
+        _refusal = null;
+        step(SelectedFile.FullPath);
+        RefreshKeepingRow(path);
+    }
+
+    private void RefreshKeepingRow(string? path)
+    {
+        Refresh();
+        SelectedRow = Rows.FirstOrDefault(item => item.IsToken && item.Path == path);
+        NotifyPropertyChanged(nameof(CanUndo));
+        NotifyPropertyChanged(nameof(CanRedo));
+    }
+
+    // Null with the edit to run when the text fits the type; otherwise why it does not.
+    private static string? TryParseValue(string path, string? type, string text, out Func<TokenDocument, TokenEditResult>? edit)
+    {
+        edit = null;
+        string trimmed = text.Trim();
+        switch (type)
+        {
+            case "color":
+                string hex = trimmed.StartsWith('#') ? trimmed.Substring(1) : trimmed;
+                if ((hex.Length != 6 && hex.Length != 8) || !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint packed))
+                {
+                    return "Enter a color as #RRGGBB or #RRGGBBAA.";
+                }
+                uint rgba = hex.Length == 6 ? (packed << 8) | 0xFF : packed;
+                TokenColor color = new TokenColor(TokenColorSpace.Srgb, (rgba >> 24) / 255.0, ((rgba >> 16) & 0xFF) / 255.0,
+                    ((rgba >> 8) & 0xFF) / 255.0, (rgba & 0xFF) / 255.0, "#" + hex.Substring(0, 6).ToLowerInvariant());
+                edit = document => document.SetValue(path, color, TokenColorForm.Hex);
+                return null;
+            case "number":
+                if (!double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) || !double.IsFinite(number))
+                {
+                    return "Enter a number.";
+                }
+                edit = document => document.SetValue(path, number);
+                return null;
+            case "boolean":
+                if (!bool.TryParse(trimmed, out bool flag))
+                {
+                    return "Enter true or false.";
+                }
+                edit = document => document.SetRawValue(path, flag ? "true" : "false");
+                return null;
+            default:
+                string json = JsonSerializer.Serialize(text, RelaxedJson);
+                edit = document => document.SetRawValue(path, json);
+                return null;
+        }
+    }
+
+    // Escapes only what JSON requires, so a quote is written as \" and not ".
+    private static readonly JsonSerializerOptions RelaxedJson = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     private void FillRows()
     {
@@ -274,8 +426,10 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab
             foreach (DesignTokenInfo token in group)
             {
                 string name = group.Key.Length == 0 ? token.Path : token.Path.Substring(group.Key.Length + 1);
+                bool isEditable = !token.IsAlias && token.Type is "color" or "number" or "string" or "boolean";
+                string? error = _refusal is { } refusal && refusal.Path == token.Path ? refusal.Message : null;
                 Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
-                    token.Type == "color" ? token.Value : null, token.Description));
+                    token.Type == "color" ? token.Value : null, token.Description, isEditable, error));
             }
         }
     }
