@@ -120,6 +120,12 @@ namespace WpfDataUi.DataTypes
         /// </summary>
         public object? OldValue { get; set; }
 
+        /// <summary>
+        /// Shows an uncommitted value wherever the member's value is displayed (the canvas) without
+        /// setting it. Null when the member has no preview; an editor then shows edits only once applied.
+        /// </summary>
+        public virtual IValuePreview? ValuePreview { get; set; }
+
         public object? Value
         {
             get

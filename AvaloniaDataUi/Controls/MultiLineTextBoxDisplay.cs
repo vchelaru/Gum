@@ -7,13 +7,15 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using WpfDataUi;
 using WpfDataUi.Controls;
+using WpfDataUi.DataTypes;
 
 namespace AvaloniaDataUi.Controls;
 
 /// <summary>
 /// A multi-line string editor. Enter inserts a line; edits apply on focus loss, Ctrl+Enter (Cmd+Enter
 /// on macOS), or the Apply button, which shows only while edits are unapplied. Escape reverts
-/// unapplied edits.
+/// unapplied edits. A member with a <see cref="InstanceMember.ValuePreview"/> shows each unapplied
+/// edit through it as it is typed.
 /// Subclasses change how the member's value maps to and from the text.
 /// </summary>
 public class MultiLineTextBoxDisplay : DataUiDisplayBase
@@ -23,6 +25,9 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
     private readonly TextBox _textBox;
     private readonly TextBlock _hint;
     private string _appliedText;
+    // True while the member's preview shows text that is not applied.
+    private bool _isPreviewing;
+    private bool _isShowingValue;
 
     /// <summary>Builds the displayer.</summary>
     public MultiLineTextBoxDisplay()
@@ -47,6 +52,7 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
             if (e.Property == TextBox.TextProperty)
             {
                 RefreshApplyButton();
+                PreviewTypedText();
             }
         };
         _textBox.LostFocus += (_, _) => Apply();
@@ -105,6 +111,14 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
     protected virtual object? ConvertFromText(string text) => text;
 
     /// <inheritdoc/>
+    protected override void OnInstanceMemberChanging()
+    {
+        // The row moves to another member (or instance) with the edit unapplied: show the saved value again.
+        EndPreview();
+        base.OnInstanceMemberChanging();
+    }
+
+    /// <inheritdoc/>
     protected override void OnInstanceMemberChanged()
     {
         _textBox.ClearValue(TemplatedControl.BackgroundProperty);
@@ -144,8 +158,10 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
     public override ApplyValueResult TrySetValueOnUi(object? value)
     {
         // Set the baseline first so the text change this raises doesn't read as an edit.
+        // A new value replaces any unapplied edit, so the preview goes too.
+        EndPreview();
         _appliedText = ConvertToText(value);
-        _textBox.Text = _appliedText;
+        ShowText(_appliedText);
         RefreshApplyButton();
         return ApplyValueResult.Success;
     }
@@ -155,13 +171,56 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         // Compared against the applied text rather than tracked through TextChanged, so a
         // refresh's programmatic text never reads as a user edit (which would override an
         // inherited value).
+        ApplyValueResult result = ApplyValueResult.Skipped;
         if ((_textBox.Text ?? string.Empty) != _appliedText)
         {
-            this.TrySetValueOnInstance();
+            result = this.TrySetValueOnInstance();
             // The commit may rewrite the text (reference expansion), which refreshes it.
             _appliedText = _textBox.Text ?? string.Empty;
         }
+        if (result == ApplyValueResult.Success)
+        {
+            // The commit itself put the value on the canvas.
+            _isPreviewing = false;
+        }
+        else
+        {
+            EndPreview();
+        }
         RefreshApplyButton();
+    }
+
+    private void PreviewTypedText()
+    {
+        if (_isShowingValue || SuppressSettingProperty || InstanceMember?.ValuePreview is not { } preview
+            || !CanEdit(InstanceMember.PropertyType))
+        {
+            return;
+        }
+        _isPreviewing = true;
+        preview.Show(ConvertFromText(_textBox.Text ?? string.Empty));
+    }
+
+    private void EndPreview()
+    {
+        if (_isPreviewing)
+        {
+            _isPreviewing = false;
+            InstanceMember?.ValuePreview?.Revert();
+        }
+    }
+
+    private void ShowText(string text)
+    {
+        _isShowingValue = true;
+        try
+        {
+            _textBox.Text = text;
+        }
+        finally
+        {
+            _isShowingValue = false;
+        }
     }
 
     private void HandleTextBoxKeyDown(object? sender, KeyEventArgs e)
@@ -173,7 +232,9 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         }
         else if (e.Key == Key.Escape && (_textBox.Text ?? string.Empty) != _appliedText)
         {
-            _textBox.Text = _appliedText;
+            ShowText(_appliedText);
+            RefreshApplyButton();
+            EndPreview();
             e.Handled = true;
         }
     }
