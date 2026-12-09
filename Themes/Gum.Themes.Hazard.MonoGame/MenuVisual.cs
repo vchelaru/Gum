@@ -7,7 +7,7 @@ using BaseMenuVisual = Gum.Forms.DefaultVisuals.V3.MenuVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard-styled Menu visual. Surface1 fill matching the rest of the Hazard
+/// Hazard-styled Menu visual. Raised fill matching the rest of the Hazard
 /// chrome, plus a 1 px Border-colored hairline at the bottom to visually separate
 /// the top menu bar from the page body below. V3.Menu has no state callbacks
 /// (the MenuCategory state set is empty), so this is static chrome.
@@ -28,7 +28,7 @@ public class MenuVisual : BaseMenuVisual
         Background.Parent = null;
         InnerPanelInstance.Parent = null;
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, cornerRadius: 0f, "HazardMenuFill");
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, cornerRadius: 0f, "HazardMenuFill");
         AddChild(_fill);
 
         // Bottom hairline is an edge-anchored strip, not a full-parent shape, so

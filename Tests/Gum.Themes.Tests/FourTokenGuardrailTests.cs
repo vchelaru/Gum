@@ -277,7 +277,7 @@ public class FourTokenGuardrailTests : IDisposable
 
         HazardStyling.ActiveStyle.Colors.Text = textPrimary;
         HazardStyling.ActiveStyle.Colors.Muted = textMuted;
-        HazardStyling.ActiveStyle.Colors.Surface1 = primary;
+        HazardStyling.ActiveStyle.Colors.Raised = primary;
         HazardStyling.ActiveStyle.Colors.Accent = accent;
 
         HazardTheme.ConfigureStyling();

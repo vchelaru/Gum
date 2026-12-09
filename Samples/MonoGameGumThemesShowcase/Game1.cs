@@ -517,36 +517,23 @@ public class Game1 : Game
         var text = HazardStyling.ActiveStyle.Text;
         if (customized)
         {
-            // Selection is the ListBox/MenuItem selected-row fill and TextBright is its
-            // hover-row text — both defaulted to the same hazard-yellow as Accent, so only
-            // changing Accent left selected/hovered list rows still orange. AccentPressed is
-            // a separate explicit token (not derived from Accent), so the Slider thumb's
-            // pressed state was the same gap. Border/BorderHover are the shared muted-gold
-            // outline every restyled control uses (ListBox panel, Slider track, TextBox) —
-            // this is what was still reading "yellow" on all three even after Accent moved.
+            // AccentDark (pressed accent) is its own token, not derived from Accent, and Border
+            // is the outline every restyled control uses, so both move with Accent.
             colors.Accent = new Color(40, 140, 255);
+            colors.AccentDark = new Color(20, 100, 200);
             colors.Text = new Color(200, 230, 255);
             colors.Muted = new Color(90, 110, 140);
-            colors.Selection = new Color(40, 140, 255);
-            colors.TextBright = new Color(150, 200, 255);
-            colors.AccentPressed = new Color(20, 100, 200);
             colors.Border = new Color(30, 70, 130);
-            colors.BorderHover = new Color(70, 130, 200);
-            colors.Placeholder = new Color(100, 120, 150);
             text.FontFamily = "Consolas";
             text.FontSize = 17;
         }
         else
         {
             colors.Accent = new Color(244, 200, 26);
+            colors.AccentDark = new Color(201, 163, 12);
             colors.Text = new Color(227, 181, 40);
             colors.Muted = new Color(120, 102, 38);
-            colors.Selection = new Color(244, 200, 26);
-            colors.TextBright = new Color(248, 212, 59);
-            colors.AccentPressed = new Color(201, 163, 12);
             colors.Border = new Color(74, 63, 22);
-            colors.BorderHover = new Color(140, 117, 31);
-            colors.Placeholder = new Color(120, 102, 38);
             text.FontFamily = "Saira Condensed"; // HazardTheme.BundledFontFamily is internal; mirrors it
             text.FontSize = 15;
         }

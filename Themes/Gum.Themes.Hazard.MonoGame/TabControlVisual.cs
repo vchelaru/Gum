@@ -6,7 +6,7 @@ using BaseTabControlVisual = Gum.Forms.DefaultVisuals.V3.TabControlVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard styled TabControl visual: the content panel is a Surface1 fill with a 2px Border outline.
+/// Hazard styled TabControl visual: the content panel is a Raised fill with a 2px Border outline.
 /// </summary>
 public class TabControlVisual : BaseTabControlVisual
 {
@@ -18,7 +18,7 @@ public class TabControlVisual : BaseTabControlVisual
         ContentBackground.Parent = null;
         ContentPanelInstance.Parent = null;
 
-        AddBelowStrip(TabItemVisual.CreateFill("HazardTabControlFill", HazardStyling.ActiveStyle.Colors.Surface1));
+        AddBelowStrip(TabItemVisual.CreateFill("HazardTabControlFill", HazardStyling.ActiveStyle.Colors.Raised));
         AddBelowStrip(TabItemVisual.CreateBorder("HazardTabControlBorder"));
         AddChild(ContentPanelInstance);
     }

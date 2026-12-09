@@ -22,6 +22,24 @@
     <Variable Type="float" Name="Accent.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
+    <Variable Type="int" Name="AccentDark.FillBlue" SetsValue="true">
+      <Value xsi:type="xsd:int">12</Value>
+    </Variable>
+    <Variable Type="int" Name="AccentDark.FillGreen" SetsValue="true">
+      <Value xsi:type="xsd:int">163</Value>
+    </Variable>
+    <Variable Type="int" Name="AccentDark.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">201</Value>
+    </Variable>
+    <Variable Type="bool" Name="AccentDark.IsFilled" SetsValue="true">
+      <Value xsi:type="xsd:boolean">true</Value>
+    </Variable>
+    <Variable Type="string" Name="AccentDark.Parent" SetsValue="true">
+      <Value xsi:type="xsd:string">Colors</Value>
+    </Variable>
+    <Variable Type="float" Name="AccentDark.StrokeWidth" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
     <Variable Type="int" Name="AccentHover.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">60</Value>
     </Variable>
@@ -38,24 +56,6 @@
       <Value xsi:type="xsd:string">Colors</Value>
     </Variable>
     <Variable Type="float" Name="AccentHover.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="AccentPressed.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">12</Value>
-    </Variable>
-    <Variable Type="int" Name="AccentPressed.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">163</Value>
-    </Variable>
-    <Variable Type="int" Name="AccentPressed.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">201</Value>
-    </Variable>
-    <Variable Type="bool" Name="AccentPressed.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="AccentPressed.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="AccentPressed.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
@@ -76,24 +76,6 @@
     <Variable Type="float" Name="Background.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
-    <Variable Type="int" Name="Band.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
-    </Variable>
-    <Variable Type="int" Name="Band.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">40</Value>
-    </Variable>
-    <Variable Type="int" Name="Band.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">44</Value>
-    </Variable>
-    <Variable Type="bool" Name="Band.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="Band.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="Band.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
     <Variable Type="int" Name="Border.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">22</Value>
     </Variable>
@@ -110,24 +92,6 @@
       <Value xsi:type="xsd:string">Colors</Value>
     </Variable>
     <Variable Type="float" Name="Border.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="BorderHover.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">31</Value>
-    </Variable>
-    <Variable Type="int" Name="BorderHover.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">117</Value>
-    </Variable>
-    <Variable Type="int" Name="BorderHover.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">140</Value>
-    </Variable>
-    <Variable Type="bool" Name="BorderHover.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="BorderHover.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="BorderHover.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="ChildrenLayout" Name="Colors.ChildrenLayout" SetsValue="true">
@@ -162,78 +126,6 @@
     </Variable>
     <Variable Type="PositionUnitType" Name="Colors.YUnits" SetsValue="true">
       <Value xsi:type="xsd:int">1</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledAccent.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">26</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledAccent.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">57</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledAccent.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">69</Value>
-    </Variable>
-    <Variable Type="bool" Name="DisabledAccent.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="DisabledAccent.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="DisabledAccent.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledBorder.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledBorder.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">36</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledBorder.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">42</Value>
-    </Variable>
-    <Variable Type="bool" Name="DisabledBorder.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="DisabledBorder.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="DisabledBorder.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledFill.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">7</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledFill.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledFill.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
-    </Variable>
-    <Variable Type="bool" Name="DisabledFill.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="DisabledFill.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="DisabledFill.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledText.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">26</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledText.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">57</Value>
-    </Variable>
-    <Variable Type="int" Name="DisabledText.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">69</Value>
-    </Variable>
-    <Variable Type="bool" Name="DisabledText.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="DisabledText.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="DisabledText.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="string" Name="Emphasis.Font" SetsValue="true">
       <Value xsi:type="xsd:string">Fonts/SairaCondensed-Regular.ttf</Value>
@@ -301,24 +193,6 @@
     <Variable Type="DimensionUnitType" Name="HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
-    <Variable Type="int" Name="Ink.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">8</Value>
-    </Variable>
-    <Variable Type="int" Name="Ink.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
-    </Variable>
-    <Variable Type="int" Name="Ink.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
-    </Variable>
-    <Variable Type="bool" Name="Ink.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="Ink.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="Ink.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
     <Variable Type="int" Name="Muted.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">38</Value>
     </Variable>
@@ -349,76 +223,22 @@
     <Variable Type="string" Name="Normal.Text" SetsValue="true">
       <Value xsi:type="xsd:string">Normal</Value>
     </Variable>
-    <Variable Type="int" Name="Placeholder.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">38</Value>
-    </Variable>
-    <Variable Type="int" Name="Placeholder.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">102</Value>
-    </Variable>
-    <Variable Type="int" Name="Placeholder.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">120</Value>
-    </Variable>
-    <Variable Type="bool" Name="Placeholder.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="Placeholder.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="Placeholder.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="PressedFill.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">5</Value>
-    </Variable>
-    <Variable Type="int" Name="PressedFill.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">12</Value>
-    </Variable>
-    <Variable Type="int" Name="PressedFill.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">14</Value>
-    </Variable>
-    <Variable Type="bool" Name="PressedFill.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="PressedFill.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="PressedFill.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="PressedText.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">8</Value>
-    </Variable>
-    <Variable Type="int" Name="PressedText.FillGreen" SetsValue="true">
+    <Variable Type="int" Name="Raised.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">10</Value>
     </Variable>
-    <Variable Type="int" Name="PressedText.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
-    </Variable>
-    <Variable Type="bool" Name="PressedText.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="PressedText.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="PressedText.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="Selection.FillBlue" SetsValue="true">
+    <Variable Type="int" Name="Raised.FillGreen" SetsValue="true">
       <Value xsi:type="xsd:int">26</Value>
     </Variable>
-    <Variable Type="int" Name="Selection.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">200</Value>
+    <Variable Type="int" Name="Raised.FillRed" SetsValue="true">
+      <Value xsi:type="xsd:int">30</Value>
     </Variable>
-    <Variable Type="int" Name="Selection.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">244</Value>
-    </Variable>
-    <Variable Type="bool" Name="Selection.IsFilled" SetsValue="true">
+    <Variable Type="bool" Name="Raised.IsFilled" SetsValue="true">
       <Value xsi:type="xsd:boolean">true</Value>
     </Variable>
-    <Variable Type="string" Name="Selection.Parent" SetsValue="true">
+    <Variable Type="string" Name="Raised.Parent" SetsValue="true">
       <Value xsi:type="xsd:string">Colors</Value>
     </Variable>
-    <Variable Type="float" Name="Selection.StrokeWidth" SetsValue="true">
+    <Variable Type="float" Name="Raised.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="string" Name="Small.Font" SetsValue="true">
@@ -451,42 +271,6 @@
     <Variable Type="string" Name="Strong.Text" SetsValue="true">
       <Value xsi:type="xsd:string">Strong</Value>
     </Variable>
-    <Variable Type="int" Name="Surface1.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">7</Value>
-    </Variable>
-    <Variable Type="int" Name="Surface1.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
-    </Variable>
-    <Variable Type="int" Name="Surface1.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">18</Value>
-    </Variable>
-    <Variable Type="bool" Name="Surface1.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="Surface1.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="Surface1.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="Surface2.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
-    </Variable>
-    <Variable Type="int" Name="Surface2.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">26</Value>
-    </Variable>
-    <Variable Type="int" Name="Surface2.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">30</Value>
-    </Variable>
-    <Variable Type="bool" Name="Surface2.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="Surface2.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="Surface2.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
     <Variable Type="int" Name="Text.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">40</Value>
     </Variable>
@@ -503,42 +287,6 @@
       <Value xsi:type="xsd:string">Colors</Value>
     </Variable>
     <Variable Type="float" Name="Text.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="TextBright.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">59</Value>
-    </Variable>
-    <Variable Type="int" Name="TextBright.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">212</Value>
-    </Variable>
-    <Variable Type="int" Name="TextBright.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">248</Value>
-    </Variable>
-    <Variable Type="bool" Name="TextBright.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="TextBright.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="TextBright.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
-    </Variable>
-    <Variable Type="int" Name="TextSelection.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">6</Value>
-    </Variable>
-    <Variable Type="int" Name="TextSelection.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">88</Value>
-    </Variable>
-    <Variable Type="int" Name="TextSelection.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">110</Value>
-    </Variable>
-    <Variable Type="bool" Name="TextSelection.IsFilled" SetsValue="true">
-      <Value xsi:type="xsd:boolean">true</Value>
-    </Variable>
-    <Variable Type="string" Name="TextSelection.Parent" SetsValue="true">
-      <Value xsi:type="xsd:string">Colors</Value>
-    </Variable>
-    <Variable Type="float" Name="TextSelection.StrokeWidth" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="ChildrenLayout" Name="TextStyles.ChildrenLayout" SetsValue="true">
@@ -611,26 +359,12 @@
   </State>
   <Instance Name="Colors" BaseType="Container" Locked="true" />
   <Instance Name="Text" BaseType="Rectangle" />
-  <Instance Name="TextBright" BaseType="Rectangle" />
   <Instance Name="Muted" BaseType="Rectangle" />
-  <Instance Name="Placeholder" BaseType="Rectangle" />
-  <Instance Name="Ink" BaseType="Rectangle" />
-  <Instance Name="PressedText" BaseType="Rectangle" />
   <Instance Name="Border" BaseType="Rectangle" />
-  <Instance Name="BorderHover" BaseType="Rectangle" />
-  <Instance Name="Surface1" BaseType="Rectangle" />
-  <Instance Name="Surface2" BaseType="Rectangle" />
-  <Instance Name="Band" BaseType="Rectangle" />
+  <Instance Name="Raised" BaseType="Rectangle" />
   <Instance Name="Accent" BaseType="Rectangle" />
   <Instance Name="AccentHover" BaseType="Rectangle" />
-  <Instance Name="AccentPressed" BaseType="Rectangle" />
-  <Instance Name="Selection" BaseType="Rectangle" />
-  <Instance Name="TextSelection" BaseType="Rectangle" />
-  <Instance Name="PressedFill" BaseType="Rectangle" />
-  <Instance Name="DisabledFill" BaseType="Rectangle" />
-  <Instance Name="DisabledBorder" BaseType="Rectangle" />
-  <Instance Name="DisabledText" BaseType="Rectangle" />
-  <Instance Name="DisabledAccent" BaseType="Rectangle" />
+  <Instance Name="AccentDark" BaseType="Rectangle" />
   <Instance Name="Background" BaseType="Rectangle" />
   <Instance Name="Tiny" BaseType="Text" />
   <Instance Name="Small" BaseType="Text" />

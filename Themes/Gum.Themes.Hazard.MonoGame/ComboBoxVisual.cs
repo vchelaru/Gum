@@ -16,7 +16,7 @@ namespace Gum.Themes.Hazard;
 
 /// <summary>
 /// Hazard-styled ComboBox visual. Closed control shell mirrors the TextBox /
-/// ListBox / ScrollViewer pattern (Surface1 fill + 1 px border at CornerRadius=2
+/// ListBox / ScrollViewer pattern (Raised fill + 1 px border at CornerRadius=2
 /// + outer Accent focus ring, all from <see cref="HazardShapes"/>). The V3
 /// sprite-sheet dropdown arrow is replaced with a <c>▼</c> glyph rendered through
 /// the bundled icon font.
@@ -60,7 +60,7 @@ public class ComboBoxVisual : BaseComboBoxVisual
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
         AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius);
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
@@ -120,7 +120,7 @@ public class ComboBoxVisual : BaseComboBoxVisual
             glyph: HazardStyling.ActiveStyle.Colors.Muted, ring: false, fillDisabled: false);
 
         States.Highlighted.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.BorderHover, text: HazardStyling.ActiveStyle.Colors.Text,
+            border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.Text,
             glyph: HazardStyling.ActiveStyle.Colors.Text, ring: false, fillDisabled: false);
 
         States.Focused.Apply = () => Apply(
@@ -136,17 +136,17 @@ public class ComboBoxVisual : BaseComboBoxVisual
             glyph: HazardStyling.ActiveStyle.Colors.Text, ring: false, fillDisabled: false);
 
         States.Disabled.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.DisabledBorder, text: HazardStyling.ActiveStyle.Colors.DisabledText,
-            glyph: HazardStyling.ActiveStyle.Colors.DisabledText, ring: false, fillDisabled: true);
+            border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border,
+            glyph: HazardStyling.ActiveStyle.Colors.Border, ring: false, fillDisabled: true);
 
         States.DisabledFocused.Apply = () => Apply(
-            border: HazardStyling.ActiveStyle.Colors.DisabledBorder, text: HazardStyling.ActiveStyle.Colors.DisabledText,
-            glyph: HazardStyling.ActiveStyle.Colors.DisabledText, ring: true, fillDisabled: true);
+            border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border,
+            glyph: HazardStyling.ActiveStyle.Colors.Border, ring: true, fillDisabled: true);
     }
 
     private void Apply(Color border, Color text, Color glyph, bool ring, bool fillDisabled)
     {
-        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.DisabledFill : HazardStyling.ActiveStyle.Colors.Surface1;
+        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.Background : HazardStyling.ActiveStyle.Colors.Raised;
         _border.StrokeColor = border;
         TextInstance.Color = text;
         _dropdownGlyph.Color = glyph;

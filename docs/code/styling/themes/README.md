@@ -468,20 +468,13 @@ For the intended look, clear the back buffer to `HazardStyling.ActiveStyle.Color
 // Initialize
 using Gum.Themes.Hazard;
 
-// Selection (ListBox/MenuItem selected-row fill) and TextBright (its hover-row text)
-// default to the same hazard-yellow as Accent, and AccentPressed (Slider thumb press)
-// is a separate explicit token not derived from Accent — all three need to move with
-// it. Border/BorderHover is the shared outline every restyled control uses (ListBox
-// panel, Slider track, TextBox), so it has to move too or those three still read gold.
+// AccentDark (the pressed accent) is its own token, not derived from Accent, and Border
+// is the outline every restyled control uses, so both move with Accent.
 HazardStyling.ActiveStyle.Colors.Accent = new Color(40, 140, 255);
+HazardStyling.ActiveStyle.Colors.AccentDark = new Color(20, 100, 200);
 HazardStyling.ActiveStyle.Colors.Text = new Color(200, 230, 255);
 HazardStyling.ActiveStyle.Colors.Muted = new Color(90, 110, 140);
-HazardStyling.ActiveStyle.Colors.Selection = new Color(40, 140, 255);
-HazardStyling.ActiveStyle.Colors.TextBright = new Color(150, 200, 255);
-HazardStyling.ActiveStyle.Colors.AccentPressed = new Color(20, 100, 200);
 HazardStyling.ActiveStyle.Colors.Border = new Color(30, 70, 130);
-HazardStyling.ActiveStyle.Colors.BorderHover = new Color(70, 130, 200);
-HazardStyling.ActiveStyle.Colors.Placeholder = new Color(100, 120, 150);
 HazardStyling.ActiveStyle.Text.FontFamily = "Consolas";
 HazardStyling.ActiveStyle.Text.FontSize = 17;
 

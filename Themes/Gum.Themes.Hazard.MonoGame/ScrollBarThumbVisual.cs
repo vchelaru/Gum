@@ -14,7 +14,7 @@ namespace Gum.Themes.Hazard;
 /// <see cref="SliderThumbVisual"/> trick — the V3 ScrollBar instantiates
 /// <c>new ButtonVisual()</c> directly for its thumb, so the Hazard Button
 /// template never gets a chance to apply; the subclass swaps in this visual
-/// instead. Uses a de-emphasized gray palette (Border / BorderHover / Muted)
+/// instead. Uses a de-emphasized gray palette (Border / Muted / Muted)
 /// so the scroll bar reads as navigation chrome rather than a primary control.
 /// </summary>
 public class ScrollBarThumbVisual : InteractiveGue
@@ -51,7 +51,7 @@ public class ScrollBarThumbVisual : InteractiveGue
             () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Border);
 
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.BorderHover);
+            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
@@ -63,13 +63,13 @@ public class ScrollBarThumbVisual : InteractiveGue
             () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Border);
 
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.BorderHover);
+            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Muted);
 
         Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.DisabledBorder);
+            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Raised);
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
-            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.DisabledBorder);
+            () => _body.FillColor = HazardStyling.ActiveStyle.Colors.Raised);
     }
 
     // Duplicated from SliderThumbVisual rather than shared — each thumb visual

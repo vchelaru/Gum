@@ -12,7 +12,7 @@ using BaseTabItemVisual = Gum.Forms.DefaultVisuals.V3.TabItemVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard styled TabItem visual: a square-cornered rectangle with a 2px Border outline that is Surface2 when unselected and Accent (with Ink text) when selected.
+/// Hazard styled TabItem visual: a square-cornered rectangle with a 2px Border outline that is Border when unselected and Accent (with Background text) when selected.
 /// </summary>
 public class TabItemVisual : BaseTabItemVisual
 {
@@ -33,19 +33,19 @@ public class TabItemVisual : BaseTabItemVisual
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, inset: 1f, thickness: 1f, name: "HazardTabFocusRing");
         AddChild(_focusRing);
 
-        _fill = CreateFill("HazardTabFill", HazardStyling.ActiveStyle.Colors.Surface2);
+        _fill = CreateFill("HazardTabFill", HazardStyling.ActiveStyle.Colors.Border);
         AddChild(_fill);
         AddChild(CreateBorder("HazardTabBorder"));
         AddChild(TextInstance);
 
         // The base visual's states derive every look (hover, pressed, disabled) from these colors.
         SelectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Accent;
-        SelectedForegroundColor = HazardStyling.ActiveStyle.Colors.Ink;
-        UnselectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Surface2;
+        SelectedForegroundColor = HazardStyling.ActiveStyle.Colors.Background;
+        UnselectedBackgroundColor = HazardStyling.ActiveStyle.Colors.Border;
         ForegroundColor = HazardStyling.ActiveStyle.Colors.Text;
         // Disabled matches this theme's disabled RadioButton rather than a grayed copy.
-        DisabledBackgroundColor = HazardStyling.ActiveStyle.Colors.DisabledFill;
-        DisabledForegroundColor = HazardStyling.ActiveStyle.Colors.DisabledText;
+        DisabledBackgroundColor = HazardStyling.ActiveStyle.Colors.Background;
+        DisabledForegroundColor = HazardStyling.ActiveStyle.Colors.Border;
         ApplyColors(UnselectedBackgroundColor, ForegroundColor);
     }
 

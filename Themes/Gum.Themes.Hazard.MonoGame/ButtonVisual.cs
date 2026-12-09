@@ -48,7 +48,7 @@ public class ButtonVisual : BaseButtonVisual
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
         AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius);
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
@@ -67,27 +67,27 @@ public class ButtonVisual : BaseButtonVisual
         // the now-detached NineSlice background and underline indicator, neither of
         // which is in this visual's render tree any more.
         States.Enabled.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
 
         States.Highlighted.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.HoverFill, border: HazardStyling.ActiveStyle.Colors.BorderHover, text: HazardStyling.ActiveStyle.Colors.TextBright, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.AccentHover, showFocusRing: false);
 
         States.Focused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: true);
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: true);
 
         States.HighlightedFocused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.HoverFill, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.TextBright, showFocusRing: true);
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.AccentHover, showFocusRing: true);
 
         // Pressed flashes the full hazard-yellow accent with black ink text - the
         // design's signature button-press feedback (.sv-btn.pre).
         States.Pushed.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: false);
 
         States.Disabled.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder, text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
 
         States.DisabledFocused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder, text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: true);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: true);
     }
 
     private void ApplyPalette(Color fill, Color border, Color text, bool showFocusRing)

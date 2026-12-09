@@ -375,7 +375,7 @@ public class HazardTemplateTests
     [Theory]
     [InlineData("Hazard/TextBox")]
     [InlineData("Hazard/PasswordBox")]
-    public void SelectionHighlight_ShouldReferenceBand(string componentName)
+    public void SelectionHighlight_ShouldReferenceBorder(string componentName)
     {
         GumProjectSave project = LoadHazard();
         ComponentSave component = project.Components.Single(c => c.Name == componentName);
@@ -384,11 +384,11 @@ public class HazardTemplateTests
         VariableListSave references = defaultState.VariableLists
             .Single(v => v.Name == "SelectionInstance.VariableReferences");
         references.ValueAsIList.Cast<string>()
-            .ShouldBe(new[] { "FillColor = Components/Hazard/Styles.Band.FillColor" });
+            .ShouldBe(new[] { "FillColor = Components/Hazard/Styles.Border.FillColor" });
 
-        defaultState.GetValue("SelectionInstance.FillRed").ShouldBe(44);
-        defaultState.GetValue("SelectionInstance.FillGreen").ShouldBe(40);
-        defaultState.GetValue("SelectionInstance.FillBlue").ShouldBe(16);
+        defaultState.GetValue("SelectionInstance.FillRed").ShouldBe(74);
+        defaultState.GetValue("SelectionInstance.FillGreen").ShouldBe(63);
+        defaultState.GetValue("SelectionInstance.FillBlue").ShouldBe(22);
     }
 
     [Fact]
@@ -400,13 +400,11 @@ public class HazardTemplateTests
         // properties exactly, and carry no swatch beyond what that class defines - otherwise
         // the tool content silently drifts from the theme it's supposed to mirror. Excluded by
         // design (computed/alias properties with no distinct settable value of their own):
-        // HoverFill (pure alias of Surface2), TextPrimary/TextMuted/Primary (guardrail aliases).
+        // TextPrimary/TextMuted/Primary (guardrail aliases). AccentHover is computed in code and
+        // baked here as a swatch.
         string[] expectedColorSwatches =
         {
-            "Accent", "AccentHover", "AccentPressed", "Background", "Band", "Border",
-            "BorderHover", "DisabledAccent", "DisabledBorder", "DisabledFill", "DisabledText",
-            "Ink", "Muted", "Placeholder", "PressedFill", "PressedText", "Selection",
-            "Surface1", "Surface2", "Text", "TextBright", "TextSelection"
+            "Accent", "AccentDark", "AccentHover", "Background", "Border", "Muted", "Raised", "Text"
         };
         string[] expectedTextStyles = { "Tiny", "Small", "Normal", "Emphasis", "Strong", "H3", "H2", "H1", "Title" };
 
@@ -429,10 +427,10 @@ public class HazardTemplateTests
     }
 
     [Fact]
-    public void ListBoxItem_StatesWithSelectionFill_ShouldUseDarkPressedText()
+    public void ListBoxItem_StatesWithAccentFill_ShouldUseDarkBackgroundText()
     {
-        // A selected row fills with the yellow Selection swatch, so its text must be the dark
-        // PressedText ink (as the code-only ListBoxItemVisual and the tool's MenuItem do), not a
+        // A selected row fills with the yellow Accent swatch, so its text must be the dark
+        // Background ink (as the code-only ListBoxItemVisual and the tool's MenuItem do), not a
         // yellow that disappears into the fill (#8986). Every state with that fill is checked, so a
         // later SelectedHighlighted state is covered too; ComboBox dropdown rows use this component.
         GumProjectSave project = LoadHazard();
@@ -440,7 +438,7 @@ public class HazardTemplateTests
         List<StateSave> selectionFilled = listBoxItem.Categories.Single(c => c.Name == "ListBoxItemCategory")
             .States
             .Where(s => s.VariableLists.Any(l => l.Name == "Background.VariableReferences"
-                && l.ValueAsIList.Cast<string>().Contains("FillColor = Components/Hazard/Styles.Selection.FillColor")))
+                && l.ValueAsIList.Cast<string>().Contains("FillColor = Components/Hazard/Styles.Accent.FillColor")))
             .ToList();
 
         selectionFilled.Select(s => s.Name).ShouldBe(new[] { "Selected", "Focused" }, ignoreOrder: true);
@@ -448,7 +446,7 @@ public class HazardTemplateTests
         {
             state.VariableLists.Single(l => l.Name == "TextInstance.VariableReferences")
                 .ValueAsIList.Cast<string>()
-                .ShouldContain("Color = Components/Hazard/Styles.PressedText.FillColor", state.Name);
+                .ShouldContain("Color = Components/Hazard/Styles.Background.FillColor", state.Name);
 
             Convert.ToInt32(state.GetValue("TextInstance.Red")).ShouldBe(10, state.Name);
             Convert.ToInt32(state.GetValue("TextInstance.Green")).ShouldBe(10, state.Name);

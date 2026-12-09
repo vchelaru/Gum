@@ -122,7 +122,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+        <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
       </Value>
     </VariableList>
   </State>
@@ -149,7 +149,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -159,13 +159,13 @@
         <Value xsi:type="xsd:string">Disabled</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -174,7 +174,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -184,13 +184,13 @@
         <Value xsi:type="xsd:string">DisabledFocused</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -199,7 +199,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -224,7 +224,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -249,7 +249,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -274,7 +274,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -299,7 +299,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Selection.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>

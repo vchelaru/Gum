@@ -17,7 +17,7 @@ namespace Gum.Themes.Hazard;
 /// <summary>
 /// Hazard-styled ListBoxItem visual. Items tile flush inside the ListBox shell, so the
 /// background is a square (CornerRadius=0) fill that paints the row according to state:
-/// transparent when idle, Surface2 on hover, Selection when selected, and the brighter
+/// transparent when idle, Border on hover, Accent when selected, and the brighter
 /// Accent when selected and the list has keyboard focus.
 /// </summary>
 public class ListBoxItemVisual : BaseListBoxItemVisual
@@ -52,25 +52,25 @@ public class ListBoxItemVisual : BaseListBoxItemVisual
 
     private void WireStates()
     {
-        // Idle items show no fill — the ListBox's Surface1 reads through. Hover
-        // tints to Surface2 with brightened text so the row reads as
+        // Idle items show no fill — the ListBox's Raised reads through. Hover
+        // tints to Border with brightened text so the row reads as
         // "interactable." Selected fills with full hazard Accent and flips the
-        // text to black Ink (.sv-lb-item.sel) — the same treatment as a selected
+        // text to near-black Background (.sv-lb-item.sel) — the same treatment as a selected
         // ComboBox option, so an unfocused list still shows what's selected.
         States.Enabled.Apply = () => ApplyPalette(
             fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Text);
 
         States.Highlighted.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, text: HazardStyling.ActiveStyle.Colors.TextBright);
+            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.AccentHover);
 
         States.Selected.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Selection, text: HazardStyling.ActiveStyle.Colors.PressedText);
+            fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background);
 
         States.Focused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.PressedText);
+            fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background);
 
         States.Disabled.Apply = () => ApplyPalette(
-            fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.DisabledText);
+            fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Border);
     }
 
     private void ApplyPalette(Color fill, Color text)

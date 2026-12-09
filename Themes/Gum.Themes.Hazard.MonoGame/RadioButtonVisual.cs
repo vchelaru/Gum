@@ -81,7 +81,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         circle.WidthUnits = DimensionUnitType.Absolute;
         circle.HeightUnits = DimensionUnitType.Absolute;
         circle.IsFilled = true;
-        circle.FillColor = HazardStyling.ActiveStyle.Colors.Surface1;
+        circle.FillColor = HazardStyling.ActiveStyle.Colors.Raised;
         circle.StrokeWidth = BorderThickness;
         circle.StrokeWidthUnits = DimensionUnitType.Absolute;
         circle.StrokeColor = HazardStyling.ActiveStyle.Colors.Border;
@@ -142,76 +142,76 @@ public class RadioButtonVisual : BaseRadioButtonVisual
     {
         // -------- Unselected (Off) --------
         States.EnabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Border,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
 
         // Border tracks interaction state only — the inner dot alone signals
-        // value. Hover/Highlighted gets BorderHover (matching TextBox's softer
+        // value. Hover/Highlighted gets Muted (matching TextBox's softer
         // hover→focus progression), focus drives Accent + ring, and the same
         // pattern is mirrored on On below.
         States.HighlightedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, border: HazardStyling.ActiveStyle.Colors.BorderHover,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Muted,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
 
         States.FocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: true);
 
         States.HighlightedFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: true);
 
         States.PushedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.PressedFill, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: false, ring: false);
 
         States.DisabledOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, innerVisible: false, ring: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: false, ring: false);
 
         States.DisabledFocusedOff.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, innerVisible: false, ring: true);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: false, ring: true);
 
         // -------- Selected (On) --------
         // Selecting brings the ring to full Accent and fills the inner dot with
         // Accent (.sv-rad.sel) — unlike the CheckBox, the circle itself stays dark;
         // the accent ring + dot signal the value. Pressed deepens the dot to
-        // AccentPressed amber (.sv-rad.pre.sel).
+        // AccentDark amber (.sv-rad.pre.sel).
         States.EnabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
             ring: false);
 
         States.HighlightedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.TextBright, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
+            text: HazardStyling.ActiveStyle.Colors.AccentHover, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
             ring: false);
 
         States.FocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
             ring: true);
 
         States.HighlightedFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.Accent,
             ring: true);
 
         States.PushedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.PressedFill, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.AccentPressed,
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
+            text: HazardStyling.ActiveStyle.Colors.Text, innerVisible: true, innerColor: HazardStyling.ActiveStyle.Colors.AccentDark,
             ring: false);
 
         States.DisabledOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, innerVisible: true,
-            innerColor: HazardStyling.ActiveStyle.Colors.DisabledText, ring: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: true,
+            innerColor: HazardStyling.ActiveStyle.Colors.Border, ring: false);
 
         States.DisabledFocusedOn.Apply = () => Apply(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, innerVisible: true,
-            innerColor: HazardStyling.ActiveStyle.Colors.DisabledText, ring: true);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, innerVisible: true,
+            innerColor: HazardStyling.ActiveStyle.Colors.Border, ring: true);
     }
 
     private void Apply(Color fill, Color border, Color text, bool innerVisible, bool ring,

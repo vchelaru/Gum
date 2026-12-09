@@ -86,7 +86,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+        <string>Color = Components/Hazard/Styles.Background.FillColor</string>
       </Value>
     </VariableList>
   </State>

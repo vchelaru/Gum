@@ -114,13 +114,13 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">10</Value>
+      <Value xsi:type="xsd:int">22</Value>
     </Variable>
     <Variable Type="int" Name="TrackBackground.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">26</Value>
+      <Value xsi:type="xsd:int">63</Value>
     </Variable>
     <Variable Type="int" Name="TrackBackground.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">30</Value>
+      <Value xsi:type="xsd:int">74</Value>
     </Variable>
     <Variable Type="float" Name="TrackBackground.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -224,7 +224,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Hazard/Styles.Surface2.FillColor</string>
+        <string>FillColor = Components/Hazard/Styles.Border.FillColor</string>
       </Value>
     </VariableList>
   </State>

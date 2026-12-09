@@ -74,7 +74,7 @@ public class ScrollBarVisual : BaseScrollBarVisual
         // thumb. Used for free-floating scrollbars (not inside a ListBox /
         // ScrollViewer shell) to give the bar a visible container.
         ThumbContainer.Parent = null;
-        _frameFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, FrameCornerRadius, "HazardScrollBarFrameFill");
+        _frameFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, FrameCornerRadius, "HazardScrollBarFrameFill");
         _frameFill.Visible = false;
         AddChild(_frameFill);
         _frameBorder = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, FrameCornerRadius, FrameBorderThickness, "HazardScrollBarFrameBorder");
@@ -148,7 +148,7 @@ public class ScrollBarVisual : BaseScrollBarVisual
     }
 
     /// <summary>
-    /// When true, paints a Surface1 fill + 1 px Border stroke around the
+    /// When true, paints a Raised fill + 1 px Border stroke around the
     /// scroll bar (CornerRadius=2), matching the rest of the Hazard shell
     /// style. Use for free-floating scroll bars that aren't already nested
     /// inside a Hazard container (ListBox / ScrollViewer already provide

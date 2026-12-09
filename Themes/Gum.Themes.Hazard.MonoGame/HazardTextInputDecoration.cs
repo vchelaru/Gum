@@ -43,7 +43,7 @@ internal sealed class HazardTextInputDecoration
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness, "TextInputFocusRing");
         host.AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius, "TextInputFill");
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius, "TextInputFill");
         host.AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, "TextInputBorder");
@@ -59,19 +59,19 @@ internal sealed class HazardTextInputDecoration
     private void WireStates(TextBoxBaseVisual host)
     {
         // TextBox/PasswordBox have no Pushed state - you click to focus, not press.
-        // The border transitions Border (rest) -> BorderHover (hover hint) -> Accent +
+        // The border transitions Border (rest) -> Muted (hover hint) -> Accent +
         // focus ring (focused).
         host.States.Enabled.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
 
         host.States.Highlighted.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.BorderHover, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Muted, text: HazardStyling.ActiveStyle.Colors.Text, ring: false);
 
         host.States.Focused.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, ring: true);
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Text, ring: true);
 
         host.States.Disabled.Apply = () => Apply(host,
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder, text: HazardStyling.ActiveStyle.Colors.DisabledText, ring: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised, text: HazardStyling.ActiveStyle.Colors.Border, ring: false);
     }
 
     private void Apply(TextBoxBaseVisual host, Color fill, Color border, Color text, bool ring)
@@ -79,9 +79,9 @@ internal sealed class HazardTextInputDecoration
         _fill.FillColor = fill;
         _border.StrokeColor = border;
         host.TextInstance.Color = text;
-        host.PlaceholderTextInstance.Color = HazardStyling.ActiveStyle.Colors.Placeholder;
+        host.PlaceholderTextInstance.Color = HazardStyling.ActiveStyle.Colors.Muted;
         host.CaretInstance.Color = text;
-        host.SelectionInstance.Color = HazardStyling.ActiveStyle.Colors.Band;
+        host.SelectionInstance.Color = HazardStyling.ActiveStyle.Colors.Border;
         _focusRing.Visible = ring;
     }
 }

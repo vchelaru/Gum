@@ -49,7 +49,7 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
         AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius);
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
@@ -65,63 +65,63 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
     {
         // Off variants: same palette as the standard Hazard Button.
         States.EnabledOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Border,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Border,
             text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
 
         States.HighlightedOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.HoverFill, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
 
         States.PushedOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.PressedFill, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: false);
 
         States.FocusedOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface1, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Raised, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: true);
 
         States.HighlightedFocusedOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.HoverFill, border: HazardStyling.ActiveStyle.Colors.Accent,
+            fill: HazardStyling.ActiveStyle.Colors.Border, border: HazardStyling.ActiveStyle.Colors.Accent,
             text: HazardStyling.ActiveStyle.Colors.Text, showFocusRing: true);
 
         States.DisabledOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
 
         States.DisabledFocusedOff.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: true);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: true);
 
         // On variants: hazard-yellow accent-filled body so the active state is
-        // unmistakable. Text flips to PressedText (black ink) for legibility
+        // unmistakable. Text flips to Background (black ink) for legibility
         // against the saturated accent fill.
         States.EnabledOn.Apply = () => ApplyPalette(
             fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: false);
+            text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: false);
 
         States.HighlightedOn.Apply = () => ApplyPalette(
             fill: HazardStyling.ActiveStyle.Colors.AccentHover, border: HazardStyling.ActiveStyle.Colors.AccentHover,
-            text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: false);
+            text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: false);
 
         States.PushedOn.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.AccentPressed, border: HazardStyling.ActiveStyle.Colors.AccentPressed,
-            text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.AccentDark, border: HazardStyling.ActiveStyle.Colors.AccentDark,
+            text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: false);
 
         States.FocusedOn.Apply = () => ApplyPalette(
             fill: HazardStyling.ActiveStyle.Colors.Accent, border: HazardStyling.ActiveStyle.Colors.Accent,
-            text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: true);
+            text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: true);
 
         States.HighlightedFocusedOn.Apply = () => ApplyPalette(
             fill: HazardStyling.ActiveStyle.Colors.AccentHover, border: HazardStyling.ActiveStyle.Colors.AccentHover,
-            text: HazardStyling.ActiveStyle.Colors.PressedText, showFocusRing: true);
+            text: HazardStyling.ActiveStyle.Colors.Background, showFocusRing: true);
 
         States.DisabledOn.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: false);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
 
         States.DisabledFocusedOn.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.DisabledFill, border: HazardStyling.ActiveStyle.Colors.DisabledBorder,
-            text: HazardStyling.ActiveStyle.Colors.DisabledText, showFocusRing: true);
+            fill: HazardStyling.ActiveStyle.Colors.Background, border: HazardStyling.ActiveStyle.Colors.Raised,
+            text: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: true);
     }
 
     private void ApplyPalette(Color fill, Color border, Color text, bool showFocusRing)

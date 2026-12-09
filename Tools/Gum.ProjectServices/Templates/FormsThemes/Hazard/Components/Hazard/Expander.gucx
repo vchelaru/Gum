@@ -87,13 +87,13 @@
       <Value xsi:type="xsd:float">8</Value>
     </Variable>
     <Variable Type="int" Name="HeaderBackground.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">7</Value>
+      <Value xsi:type="xsd:int">10</Value>
     </Variable>
     <Variable Type="int" Name="HeaderBackground.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="int" Name="HeaderBackground.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">18</Value>
+      <Value xsi:type="xsd:int">30</Value>
     </Variable>
     <Variable Type="float" Name="HeaderBackground.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -228,7 +228,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+        <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
       </Value>
     </VariableList>
     <VariableList xsi:type="VariableListSaveOfString">
@@ -355,13 +355,13 @@
     <State>
       <Name>DisabledCollapsed</Name>
       <Variable Type="int" Name="ArrowIndicator.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="ArrowIndicator.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="ArrowIndicator.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="string" Name="ArrowIndicator.Text" SetsValue="true">
         <Value xsi:type="xsd:string">+</Value>
@@ -370,13 +370,13 @@
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -385,7 +385,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -395,20 +395,20 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledExpanded</Name>
       <Variable Type="int" Name="ArrowIndicator.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="ArrowIndicator.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="ArrowIndicator.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="string" Name="ArrowIndicator.Text" SetsValue="true">
         <Value xsi:type="xsd:string">-</Value>
@@ -417,13 +417,13 @@
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -432,7 +432,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -442,7 +442,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
     </State>

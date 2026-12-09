@@ -13,7 +13,7 @@ using BaseProgressBarVisual = Gum.Forms.DefaultVisuals.V3.ProgressBarVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard-styled ProgressBar visual. A square Surface2 track with a Border outline and an Accent indicator, the same look as the Slider track and fill.
+/// Hazard-styled ProgressBar visual. A square Border track with a Border outline and an Accent indicator, the same look as the Slider track and fill.
 /// </summary>
 public class ProgressBarVisual : BaseProgressBarVisual
 {
@@ -32,7 +32,7 @@ public class ProgressBarVisual : BaseProgressBarVisual
         // and the V3 NineSlice leaves the tree.
         IndicatorInstance.Parent = null;
 
-        _track = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface2, CornerRadius, "ProgressBarTrack");
+        _track = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, "ProgressBarTrack");
         TrackInstance.AddChild(_track);
 
         _indicator = new RectangleRuntime();
