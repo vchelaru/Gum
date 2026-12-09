@@ -116,7 +116,7 @@ public class FontsRowsTests
         member.IsReadOnly.ShouldBe(expectedReadOnly);
         member.DetailText.ShouldBe(expectedReadOnly
             ? "Only KernSmith packs fonts into a shared atlas. Set Font Generator to KernSmith to use it."
-            : "Packs every font into one PNG (more 4096 pixel pages when one fills), so text using several fonts draws from one texture.");
+            : "Packs every generated font into shared 4096x4096 PNG pages, adding a page when one fills, so text using several fonts draws from one texture.");
         viewModel.PackFontsIntoSharedAtlas.ShouldBeTrue();
     }
 

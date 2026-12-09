@@ -66,9 +66,9 @@ public sealed class FontsRows : IRowsSettingsPage
         }
 
         InstanceMember sharedAtlas = SettingsRows.Toggle(nameof(vm.PackFontsIntoSharedAtlas), "Shared font atlas",
-            "Packs every font into one PNG (more 4096 pixel pages when one fills), so text using several fonts draws from one texture.",
+            "Packs every generated font into shared 4096x4096 PNG pages, adding a page when one fills, so text using several fonts draws from one texture.",
             () => vm.PackFontsIntoSharedAtlas, value => vm.PackFontsIntoSharedAtlas = value,
-            toggleText: "Pack all fonts into one PNG");
+            toggleText: "Pack all fonts into a shared atlas");
         if (FontGeneratorResolver.Resolve(vm.FontGenerator, _operatingSystem.IsWindows) != FontGeneratorType.KernSmith)
         {
             sharedAtlas.IsReadOnly = true;
