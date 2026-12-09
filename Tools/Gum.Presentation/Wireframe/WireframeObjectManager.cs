@@ -376,6 +376,9 @@ public partial class WireframeObjectManager : IWireframeObjectManager
             {
                 rootGue.ApplyState(categoryState);
             }
+            // The same holds for every Forms control instance, nested ones included; the passes after this one
+            // override it where an instance's Forms values say otherwise.
+            rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(elementSave, selected));
             rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));
             // The saved data may lack what an instance's Forms values derive (a project saved before its behavior had the line, #8735).
             rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetInstanceFormsDerivedValues(elementSave, selected));
@@ -383,6 +386,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         }
 
         rootGue.ApplyState(selected);
+        rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetFormsDefaultCategoryStates(elementSave, selected));
         // An instance's Forms value reaches the control nested inside it through the component's exposed
         // variable; the canvas object gets what that control's behavior derives, the saved data does not (#7641).
         rootGue.ApplyState(BehaviorToolOnlyReferencesApplier.GetValuesThroughExposedVariables(elementSave, selected));

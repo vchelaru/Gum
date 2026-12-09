@@ -133,7 +133,7 @@ State-mapped (FormsProperty + ToolOnlyVariableReference, three-tier default reso
 
 `FormsPropertyCanvasPreviewTests` (Gum.Presentation.Tests) checks each previewed property against the runtime and fails when a new FormsProperty is neither previewed nor listed with the reason it draws nothing (or why the canvas cannot follow it yet).
 
-The canvas re-derives every instance line whose Forms value is authored each time it shows an element (`GetInstanceFormsDerivedValues`, applied in `WireframeObjectManager.ApplySelectedStateAfterCreation`), so saved data without the materialized value still previews. A project whose behavior copy predates a line still lacks it (see "Snapshot, not a live reference").
+The canvas re-derives every instance line whose Forms value is authored each time it shows an element (`GetInstanceFormsDerivedValues`, applied in `WireframeObjectManager.ApplySelectedStateAfterCreation`), so saved data without the materialized value still previews. Before that pass, `GetFormsDefaultCategoryStates` gives every Forms control instance (nested ones inside component instances too) the category state its Forms defaults choose (a Button instance with nothing authored shows Enabled, as at runtime, where the control always applies one), unless a state explicitly sets that instance's category state. A project whose behavior copy predates a line still lacks it (see "Snapshot, not a live reference").
 
 Logical-only (FormsProperty only — runtime reflects directly):
 - `ToolTip` — every standard Forms behavior.
