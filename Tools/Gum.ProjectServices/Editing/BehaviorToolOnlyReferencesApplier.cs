@@ -649,6 +649,9 @@ public static class BehaviorToolOnlyReferencesApplier
     public static ISet<string> GetDrivenVariableNames(ComponentSave component) =>
         new HashSet<string>(GetReferenceLines(component).Select(line => line.Left));
 
+    /// <param name="component">The component whose behaviors' lines are evaluated.</param>
+    /// <param name="instance">The instance of <paramref name="component"/> the lines write through, or null for the component itself.</param>
+    /// <param name="stateSave">The state the lines read from and write into.</param>
     /// <param name="written">Gets each name whose stored value this pass changed or removed; null when no caller asks.</param>
     private static void ApplyBehaviorsOf(ComponentSave component, InstanceSave? instance, StateSave stateSave, ISet<string>? written)
     {
