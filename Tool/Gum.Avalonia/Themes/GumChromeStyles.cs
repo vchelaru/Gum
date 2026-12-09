@@ -56,9 +56,9 @@ public static class GumChromeStyles
 
     /// <summary>
     /// The class for a button whose content <em>is</em> the value being displayed rather than
-    /// chrome around it - the Variables tab's color swatch, say. A disabled button is tinted so it
-    /// reads as unavailable, which for these renders a value the variable does not hold, so they
-    /// keep their full opacity when disabled.
+    /// chrome around it - the Variables tab's color swatch, say. A disabled button turns grey so it
+    /// reads as unavailable, which for these would render a value the variable does not hold, so they
+    /// keep their enabled look when disabled.
     /// </summary>
     public const string ValuePreviewButtonClass = "gumValuePreviewButton";
 
@@ -263,7 +263,7 @@ public static class GumChromeStyles
         ButtonPart<ToggleButton>(ToggleButtonOptionDisplay.OptionClass, new[] { ":checked", ":pointerover" }, Resource("Frb.Brushes.Surface.Fill"), Resource("Frb.Brushes.Primary")),
 
         // The WPF default Button (Frb.Styles.Defaults.xaml): a bold Primary fill, lighter when hovered,
-        // darker when pressed, dimmed when disabled. Declared before the flat and icon classes, which
+        // darker when pressed, grey when disabled. Declared before the flat and icon classes, which
         // override it.
         new Style(selector => selector.OfType<Button>())
         {
@@ -283,15 +283,9 @@ public static class GumChromeStyles
         },
         ButtonPart<Button>(null, new[] { ":pointerover" }, Resource("Frb.Brushes.Primary.Light"), Brushes.Transparent, Resource("Frb.Brushes.Primary.Contrast")),
         ButtonPart<Button>(null, new[] { ":pressed" }, Resource("Frb.Brushes.Primary.Dark"), Brushes.Transparent, Resource("Frb.Brushes.Primary.Contrast")),
-        ButtonPart<Button>(null, new[] { ":disabled" }, Resource("Frb.Brushes.Primary"), Brushes.Transparent, Resource("Frb.Brushes.Primary.Contrast")),
-        new Style(selector => selector.OfType<Button>().Class(":disabled"))
-        {
-            Setters = { new Setter(Visual.OpacityProperty, 0.75) },
-        },
-        new Style(selector => selector.OfType<Button>().Class(ValuePreviewButtonClass).Class(":disabled"))
-        {
-            Setters = { new Setter(Visual.OpacityProperty, 1.0) },
-        },
+        // A Primary fill reads as clickable even dimmed, so a disabled button is a neutral grey with muted text.
+        ButtonPart<Button>(null, new[] { ":disabled" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent, Resource("Frb.Brushes.Foreground.Disabled")),
+        ButtonPart<Button>(ValuePreviewButtonClass, new[] { ":disabled" }, Resource("Frb.Brushes.Primary"), Brushes.Transparent, Resource("Frb.Brushes.Primary.Contrast")),
 
         new Style(selector => selector.OfType<Button>().Class(IconButtonClass))
         {
@@ -342,6 +336,7 @@ public static class GumChromeStyles
         },
         ButtonPart<Button>(AlignmentButtonClass, new[] { ":pointerover" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent),
         ButtonPart<Button>(AlignmentButtonClass, new[] { ":pressed" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent),
+        ButtonPart<Button>(AlignmentButtonClass, new[] { ":disabled" }, Resource("Frb.Brushes.Contrast.Subtle"), Brushes.Transparent, Resource("Frb.Brushes.Foreground.Disabled")),
 
         // The WPF TreeViewItem's 19px expander column (Fluent pads its 12px chevron to 36px, so a
         // root row such as the states tree's "Default" sits far from the edge; #4694). The template

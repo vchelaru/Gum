@@ -235,4 +235,37 @@ public class ChromeStylesTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void DisabledButton_IsNeutralGreyWithMutedText_AndAValuePreviewKeepsItsLook()
+    {
+        // A disabled OK must not keep the Primary fill, which reads as clickable (#9081).
+        Button plain = new Button { Content = "OK", IsEnabled = false };
+        Button swatch = new Button { Content = "x", IsEnabled = false, Classes = { GumChromeStyles.ValuePreviewButtonClass } };
+        Window window = new Window { Content = new StackPanel { Children = { plain, swatch } }, Width = 300, Height = 200 };
+        window.Show();
+        window.UpdateLayout();
+        try
+        {
+            ContentPresenter plainPresenter = Presenter(plain);
+            plainPresenter.Background.ShouldBeSameAs(ThemeResource(plain, "Frb.Brushes.Contrast01"));
+            plainPresenter.Foreground.ShouldBeSameAs(ThemeResource(plain, "Frb.Brushes.Foreground.Disabled"));
+
+            Presenter(swatch).Background.ShouldBeSameAs(Application.Current!.Resources["Frb.Brushes.Primary"]);
+            swatch.Opacity.ShouldBe(1.0);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static ContentPresenter Presenter(Button button) =>
+        button.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+
+    private static object? ThemeResource(Control control, string key)
+    {
+        control.TryFindResource(key, control.ActualThemeVariant, out object? value).ShouldBeTrue();
+        return value;
+    }
 }
