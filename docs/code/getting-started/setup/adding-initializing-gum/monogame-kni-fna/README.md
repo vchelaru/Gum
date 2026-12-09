@@ -271,10 +271,6 @@ _graphics.GraphicsProfile = Microsoft.Xna.Framework.Graphics.GraphicsProfile.HiD
 ```
 
 {% hint style="warning" %}
-**MonoGame on web:** Shapes do not work yet. `Gum.Shapes.MonoGame` draws with Apos.Shapes, which unpacks its shaders with Brotli, and Brotli is not available in the browser. `UseShapes` throws, and every later `Draw` fails while a shape is on screen.
-{% endhint %}
-
-{% hint style="warning" %}
 **KNI or MonoGame on web:** KernSmith builds fonts with FreeType by default, which is native code and cannot run in a browser. Also add the `KernSmith.Rasterizers.StbTrueType` package, register it once in `Program.cs` before the host runs, and pass its backend to `UseKernSmith`. Otherwise Gum falls back to its built in 18 pixel font with no error.
 
 ```csharp
