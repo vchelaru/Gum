@@ -662,6 +662,42 @@ public class FormsThemeImporterTests
         }
     }
 
+    // The import reloads the project, and the reload queues generation of every missing font
+    // (FontCacheLogic.ScheduleMissingFontCreationForLoadedProject) which writes into FontCache while
+    // the cached fonts are being copied. The file watch ignore call sits between the copy's exists
+    // check and the copy itself, so writing the file there lands the generated font in that window.
+    [Fact]
+    public async Task ImportThemeAsync_Succeeds_WhenFontGenerationWritesACachedFontWhileItIsBeingCopied()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "GumImporterFontRace_" + Guid.NewGuid().ToString("N"));
+        string themeDirectory = Path.Combine(root, "theme");
+        string projectDirectory = Path.Combine(root, "project");
+        const string fontFile = "Font18DejaVuSansMono_ttf_48866d71.fnt";
+        Directory.CreateDirectory(Path.Combine(themeDirectory, "FontCache"));
+        Directory.CreateDirectory(Path.Combine(projectDirectory, "FontCache"));
+        try
+        {
+            File.WriteAllText(Path.Combine(themeDirectory, "FontCache", fontFile), "theme fnt");
+            _formsFileService.Setup(x => x.GetThemeDirectory(It.IsAny<string>())).Returns(themeDirectory);
+            _projectState.Setup(x => x.ProjectDirectory).Returns(projectDirectory);
+            _fileWatch
+                .Setup(x => x.IgnoreNextChangeUntil(It.Is<FilePath>(p => p.FullPath.EndsWith(fontFile)), It.IsAny<DateTime?>()))
+                .Callback(() => File.WriteAllText(Path.Combine(projectDirectory, "FontCache", fontFile), "generated fnt"));
+
+            bool result = await _importer.ImportThemeAsync("Neon", isIncludeDemoScreenGum: false);
+
+            _dialogService.Verify(
+                x => x.ShowMessage(It.Is<string>(m => m.Contains("Add Forms failed")), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()),
+                Times.Never);
+            result.ShouldBeTrue();
+            File.Exists(Path.Combine(projectDirectory, "FontCache", fontFile)).ShouldBeTrue();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ImportThemeAsync_CopiesTheFontLicenseFiles_ButNotOverOnesTheProjectHas()
     {
