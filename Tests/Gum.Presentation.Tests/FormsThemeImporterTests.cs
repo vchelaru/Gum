@@ -662,6 +662,54 @@ public class FormsThemeImporterTests
         }
     }
 
+    // The import ends by reloading the project, and the reload starts generating every missing font
+    // in the background. The theme's cached fonts must already be there by then, or generation and
+    // the copy race for the same files.
+    [Fact]
+    public async Task ImportThemeAsync_CopiesTheThemesCachedFonts_BeforeTheReloadGeneratesMissingFonts()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "GumImporterFontRace_" + Guid.NewGuid().ToString("N"));
+        string themeDirectory = Path.Combine(root, "theme");
+        string projectDirectory = Path.Combine(root, "project");
+        const string fontFile = "Font18DejaVuSansMono_ttf_48866d71.fnt";
+        Directory.CreateDirectory(Path.Combine(themeDirectory, "FontCache"));
+        Directory.CreateDirectory(Path.Combine(projectDirectory, "FontCache"));
+        try
+        {
+            File.WriteAllText(Path.Combine(themeDirectory, "FontCache", fontFile), "theme fnt");
+            _formsFileService.Setup(x => x.GetThemeDirectory(It.IsAny<string>())).Returns(themeDirectory);
+            _projectState.Setup(x => x.ProjectDirectory).Returns(projectDirectory);
+            string destination = Path.Combine(projectDirectory, "FontCache", fontFile);
+            _importService
+                .Setup(x => x.ImportAsync(
+                    It.IsAny<ImportSelections>(), It.IsAny<GumProjectSave>(), It.IsAny<string>(), It.IsAny<string>(),
+                    It.IsAny<ConflictResolution>(), It.IsAny<Action?>(), It.IsAny<bool>()))
+                .Callback((ImportSelections _, GumProjectSave _, string _, string _,
+                    ConflictResolution _, Action? beforeImport, bool _) =>
+                {
+                    beforeImport?.Invoke();
+                    // The reload's generation writes only the fonts that are missing.
+                    if (!File.Exists(destination))
+                    {
+                        File.WriteAllText(destination, "generated fnt");
+                    }
+                })
+                .ReturnsAsync(() => _importResult);
+
+            bool result = await _importer.ImportThemeAsync("Neon", isIncludeDemoScreenGum: false);
+
+            _dialogService.Verify(
+                x => x.ShowMessage(It.Is<string>(m => m.Contains("Add Forms failed")), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()),
+                Times.Never);
+            result.ShouldBeTrue();
+            File.ReadAllText(destination).ShouldBe("theme fnt");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ImportThemeAsync_CopiesTheFontLicenseFiles_ButNotOverOnesTheProjectHas()
     {
