@@ -58,7 +58,7 @@ internal static class VariableGridRows
     /// Frames <paramref name="editor"/>, a row of the grid whose DataContext is its member. With a
     /// <paramref name="tokenPicker"/>, hovering the row shows the design token chip over the marker.
     /// </summary>
-    public static Control Frame(Control editor, IDesignTokenPicker? tokenPicker = null)
+    public static Control Frame(Control editor, IDesignTokenPicker? tokenPicker = null, VariableRowHighlight? highlight = null)
     {
         FluentIcon setMarker = GumFluentIcons.Create(FluentIcons.Common.Icon.BoxEdit, new Binding(nameof(Window.FontSize))
         {
@@ -97,6 +97,10 @@ internal static class VariableGridRows
         if (tokenPicker != null)
         {
             DesignTokenChip.Attach(row, columns, markerColumn: 1, setMarker, tokenPicker);
+        }
+        if (highlight != null)
+        {
+            highlight.Attach(row);
         }
         return row;
     }

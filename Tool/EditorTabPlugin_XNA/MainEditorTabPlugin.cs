@@ -73,12 +73,13 @@ internal class MainEditorTabPlugin : EditorTabPluginBase
         IPluginManager pluginManager,
         IFileWatchIgnoreList fileWatchIgnoreList,
         IProjectState projectState,
-        INameVerifier nameVerifier)
+        INameVerifier nameVerifier,
+        IVariableHighlightState variableHighlightState)
         : base(selectedState, projectManager, guiCommands, outputManager, localizationService, reorderLogic,
             addInstanceLogic, variableInCategoryPropagationLogic, wireframeObjectManager, fileLocations, undoManager,
             dialogService, hotkeyManager, elementCommands, fileCommands, setVariableLogic, uiSettingsService,
             wireframeCommands, messenger, themingService, dragDropManager, circularReferenceManager,
-            favoriteComponentManager, pluginManager, fileWatchIgnoreList, projectState, nameVerifier)
+            favoriteComponentManager, pluginManager, fileWatchIgnoreList, projectState, nameVerifier, variableHighlightState)
     {
     }
 

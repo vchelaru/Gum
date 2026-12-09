@@ -182,6 +182,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<ILocalizationService>(provider => provider.GetRequiredService<LocalizationService>());
         services.AddSingleton<ISelectedState, SelectedState>();
+        services.AddSingleton<IVariableHighlightState, VariableHighlightState>();
         services.AddSingleton<INameVerifier, NameVerifier>();
         services.AddSingleton<IUndoManager, UndoManager>();
         services.AddSingleton<ISelectionHistory, SelectionHistoryService>();

@@ -16,86 +16,83 @@ using ToolsUtilitiesStandard.Helpers;
 namespace Gum.Wireframe.Editors.Visuals;
 
 /// <summary>
-/// Visual component that displays dimension measurements (width or height)
-/// with endcaps and text when hovering over resize handles.
+/// Visual component that displays dimension measurements (width or height) with endcaps and text:
+/// on the first selected object while its resize handle is hovered, and on every object whose
+/// Width or Height row is hovered or focused in the Variables tab.
 /// </summary>
 public class DimensionDisplayVisual : EditorVisualBase
 {
     #region Fields
 
     private readonly WidthOrHeight _dimensionType;
-    private readonly Line _endCap1;
-    private readonly Line _endCap2;
-    private readonly Line _middleLine;
-    private readonly Text _dimensionDisplayText;
+    private readonly string _variableName;
     private readonly IUiSettingsService _uiSettingsService;
     private readonly ResizeInputHandler _resizeInputHandler;
+    private readonly VariableHighlightMatcher _highlightMatcher;
+    private readonly IToolFontService _toolFontService;
+    private readonly List<DimensionGuide> _guides = new List<DimensionGuide>();
+    private readonly List<GraphicalUiElement> _shownObjects = new List<GraphicalUiElement>();
+    private Color _lineColor;
+    private Color _textColor;
 
     #endregion
 
     public DimensionDisplayVisual(EditorContext context,
         WidthOrHeight dimensionType,
         ResizeInputHandler resizeInputHandler,
-        IToolFontService toolFontService) : base(context)
+        IToolFontService toolFontService,
+        VariableHighlightMatcher highlightMatcher) : base(context)
     {
         _dimensionType = dimensionType;
+        _variableName = dimensionType == WidthOrHeight.Width ? "Width" : "Height";
         _resizeInputHandler = resizeInputHandler;
+        _highlightMatcher = highlightMatcher;
+        _toolFontService = toolFontService;
         _uiSettingsService = context.UiSettingsService;
+        _lineColor = context.LineColor;
+        _textColor = context.TextColor;
 
-        var systemManagers = SystemManagers.Default;
-
-        // Initialize middle line
-        _middleLine = new Line(systemManagers);
-        _middleLine.Name = "MiddleLine";
-        systemManagers.ShapeManager.Add(_middleLine, OverlayLayer);
-
-        // Initialize dimension display text
-        _dimensionDisplayText = new Text(systemManagers);
-        _dimensionDisplayText.RenderBoundary = false;
-        _dimensionDisplayText.Width = null;
-        _dimensionDisplayText.Height = 0;
-        _dimensionDisplayText.Name = "Dimension display text";
-        _dimensionDisplayText.BitmapFont = toolFontService.ToolFont;
-        systemManagers.TextManager.Add(_dimensionDisplayText, OverlayLayer);
-
-        // Initialize end caps
-        _endCap1 = new Line(systemManagers);
-        _endCap1.Name = "EndCap 1";
-        systemManagers.ShapeManager.Add(_endCap1, OverlayLayer);
-
-        _endCap2 = new Line(systemManagers);
-        _endCap2.Name = "EndCap 2";
-        systemManagers.ShapeManager.Add(_endCap2, OverlayLayer);
-
-        // Set colors
-        SetColor(context.LineColor, context.TextColor);
+        // One guide always exists, for the resize handle.
+        AddGuide();
     }
 
     protected override void OnVisibilityChanged(bool isVisible)
     {
-        _endCap1.Visible = isVisible;
-        _endCap2.Visible = isVisible;
-        _middleLine.Visible = isVisible;
-        _dimensionDisplayText.Visible = isVisible;
+        if (!isVisible)
+        {
+            foreach (DimensionGuide guide in _guides)
+            {
+                guide.Visible = false;
+            }
+        }
     }
 
     public override void Update()
     {
-        if (Context.SelectedObjects.Count == 0)
+        _shownObjects.Clear();
+        if (Context.SelectedObjects.Count > 0)
         {
-            Visible = false;
-            return;
+            if (ShouldShowForSide(_resizeInputHandler.SideOver))
+            {
+                _shownObjects.Add(Context.SelectedObjects[0]);
+            }
+            _highlightMatcher.AddHighlighted(Context.SelectedObjects, _variableName, _shownObjects);
         }
 
-        // Determine visibility based on which resize side is hovered
-        var sideOver = _resizeInputHandler.SideOver;
-        bool shouldBeVisible = ShouldShowForSide(sideOver);
+        Visible = _shownObjects.Count > 0;
 
-        Visible = shouldBeVisible;
-
-        if (shouldBeVisible)
+        while (_guides.Count < _shownObjects.Count)
         {
-            UpdateDimensionDisplay(Context.SelectedObjects.First());
+            AddGuide();
+        }
+        for (int i = 0; i < _guides.Count; i++)
+        {
+            bool isShown = i < _shownObjects.Count;
+            _guides[i].Visible = isShown;
+            if (isShown)
+            {
+                UpdateDimensionDisplay(_guides[i], _shownObjects[i]);
+            }
         }
     }
 
@@ -131,7 +128,7 @@ public class DimensionDisplayVisual : EditorVisualBase
 
         // The visibility will be controlled externally based on hover state,
         // so we don't set Visible = true here
-        UpdateDimensionDisplay(selectedObjects.First());
+        UpdateDimensionDisplay(_guides[0], selectedObjects.First());
     }
 
     /// <summary>
@@ -139,24 +136,34 @@ public class DimensionDisplayVisual : EditorVisualBase
     /// </summary>
     public void SetColor(Color lineColor, Color textColor)
     {
-        _endCap1.Color = lineColor;
-        _endCap2.Color = lineColor;
-        _middleLine.Color = lineColor;
-        _dimensionDisplayText.Color = textColor;
+        _lineColor = lineColor;
+        _textColor = textColor;
+        foreach (DimensionGuide guide in _guides)
+        {
+            guide.SetColor(lineColor, textColor);
+        }
     }
 
     public override void Destroy()
     {
-        var systemManagers = SystemManagers.Default;
-        systemManagers.ShapeManager.Remove(_endCap1);
-        systemManagers.ShapeManager.Remove(_endCap2);
-        systemManagers.ShapeManager.Remove(_middleLine);
-        systemManagers.TextManager.Remove(_dimensionDisplayText);
+        foreach (DimensionGuide guide in _guides)
+        {
+            guide.Destroy();
+        }
+        _guides.Clear();
+    }
+
+    private void AddGuide()
+    {
+        DimensionGuide guide = new DimensionGuide(SystemManagers.Default, OverlayLayer, _toolFontService);
+        guide.SetColor(_lineColor, _textColor);
+        guide.Visible = false;
+        _guides.Add(guide);
     }
 
     #region Update Logic
 
-    private void UpdateDimensionDisplay(GraphicalUiElement objectToUpdateTo)
+    private void UpdateDimensionDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo)
     {
         var asIpso = objectToUpdateTo as IRenderableIpso;
 
@@ -182,12 +189,12 @@ public class DimensionDisplayVisual : EditorVisualBase
         // Apply zoom factors combined to the offsets and font scale
         float fromBodyOffset = 26 * adjustedScaleFactorWithEditorZoom;
         float endCapLength = 12 * adjustedScaleFactorWithEditorZoom;
-        _dimensionDisplayText.FontScale = adjustedScaleFactorWithEditorZoom;
+        guide.Text.FontScale = adjustedScaleFactorWithEditorZoom;
 
         float lineWidth = Context.DisplayScale.DisplayScale;
-        _middleLine.LinePixelWidth = lineWidth;
-        _endCap1.LinePixelWidth = lineWidth;
-        _endCap2.LinePixelWidth = lineWidth;
+        guide.MiddleLine.LinePixelWidth = lineWidth;
+        guide.EndCap1.LinePixelWidth = lineWidth;
+        guide.EndCap2.LinePixelWidth = lineWidth;
 
         var rotationMatrix = asIpso.GetAbsoluteRotationMatrix();
         var rotatedLeftDirection = new Vector2(rotationMatrix.Left().X, rotationMatrix.Left().Y);
@@ -198,96 +205,98 @@ public class DimensionDisplayVisual : EditorVisualBase
 
         if (_dimensionType == WidthOrHeight.Width)
         {
-            UpdateWidthDisplay(objectToUpdateTo, topLeft, absoluteWidth, fromBodyOffset,
+            UpdateWidthDisplay(guide, objectToUpdateTo, topLeft, absoluteWidth, fromBodyOffset,
                 endCapLength, extraTextOffset, rotatedUpDirection, rotatedRightDirection,
                 rotatedDownDirection);
         }
         else // height
         {
-            UpdateHeightDisplay(objectToUpdateTo, topLeft, absoluteHeight, fromBodyOffset,
+            UpdateHeightDisplay(guide, objectToUpdateTo, topLeft, absoluteHeight, fromBodyOffset,
                 endCapLength, extraTextOffset, rotatedLeftDirection, rotatedRightDirection,
                 rotatedDownDirection);
         }
     }
 
-    private void UpdateWidthDisplay(GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
+    private void UpdateWidthDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
         float absoluteWidth, float fromBodyOffset, float endCapLength, float extraTextOffset,
         Vector2 rotatedUpDirection, Vector2 rotatedRightDirection, Vector2 rotatedDownDirection)
     {
         string? suffix = GetDimensionSuffix(objectToUpdateTo.WidthUnits, isWidth: true);
+        Text text = guide.Text;
 
 #pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        _middleLine.SetPosition(topLeft + rotatedUpDirection * fromBodyOffset);
+        guide.MiddleLine.SetPosition(topLeft + rotatedUpDirection * fromBodyOffset);
 #pragma warning restore CS0618
-        _middleLine.RelativePoint = rotatedRightDirection * absoluteWidth;
+        guide.MiddleLine.RelativePoint = rotatedRightDirection * absoluteWidth;
 
         if (suffix != null)
         {
-            _dimensionDisplayText.RawText = $"{objectToUpdateTo.Width:0.0}{suffix}\n({absoluteWidth:0.0} px)";
+            text.RawText = $"{objectToUpdateTo.Width:0.0}{suffix}\n({absoluteWidth:0.0} px)";
         }
         else
         {
-            _dimensionDisplayText.RawText = absoluteWidth.ToString("0.0");
+            text.RawText = absoluteWidth.ToString("0.0");
         }
 
         var desiredPosition =
             topLeft +
-            rotatedUpDirection * (fromBodyOffset + extraTextOffset + _dimensionDisplayText.WrappedTextHeight) +
-            rotatedRightDirection * (-_dimensionDisplayText.WrappedTextWidth / 2 + absoluteWidth / 2);
+            rotatedUpDirection * (fromBodyOffset + extraTextOffset + text.WrappedTextHeight) +
+            rotatedRightDirection * (-text.WrappedTextWidth / 2 + absoluteWidth / 2);
 
-        desiredPosition = ClampPositionToCamera(desiredPosition);
+        desiredPosition = ClampPositionToCamera(text, desiredPosition);
 
 #pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        _dimensionDisplayText.SetPosition(desiredPosition);
-        _dimensionDisplayText.HorizontalAlignment = HorizontalAlignment.Center;
-        _dimensionDisplayText.VerticalAlignment = VerticalAlignment.Center;
+        text.SetPosition(desiredPosition);
+        text.HorizontalAlignment = HorizontalAlignment.Center;
+        text.VerticalAlignment = VerticalAlignment.Center;
 
-        _endCap1.SetPosition(_middleLine.GetPosition() + rotatedUpDirection * endCapLength / 2.0f);
-        _endCap1.RelativePoint = rotatedDownDirection * endCapLength;
+        guide.EndCap1.SetPosition(guide.MiddleLine.GetPosition() + rotatedUpDirection * endCapLength / 2.0f);
+        guide.EndCap1.RelativePoint = rotatedDownDirection * endCapLength;
 
-        _endCap2.SetPosition(_middleLine.GetPosition() + rotatedRightDirection * absoluteWidth + rotatedUpDirection * endCapLength / 2.0f);
+        guide.EndCap2.SetPosition(guide.MiddleLine.GetPosition() + rotatedRightDirection * absoluteWidth + rotatedUpDirection * endCapLength / 2.0f);
 #pragma warning restore CS0618
-        _endCap2.RelativePoint = rotatedDownDirection * endCapLength;
+        guide.EndCap2.RelativePoint = rotatedDownDirection * endCapLength;
     }
 
-    private void UpdateHeightDisplay(GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
+    private void UpdateHeightDisplay(DimensionGuide guide, GraphicalUiElement objectToUpdateTo, Vector2 topLeft,
         float absoluteHeight, float fromBodyOffset, float endCapLength, float extraTextOffset,
         Vector2 rotatedLeftDirection, Vector2 rotatedRightDirection, Vector2 rotatedDownDirection)
     {
         string? suffix = GetDimensionSuffix(objectToUpdateTo.HeightUnits, isWidth: false);
+        Text text = guide.Text;
 
         // up is 0,1,0, which is actually down for Gum. Confusing, I know, but this results in the correct math
-        _middleLine.X = (topLeft + rotatedLeftDirection * fromBodyOffset).X;
-        _middleLine.Y = (topLeft + rotatedLeftDirection * fromBodyOffset).Y;
+        guide.MiddleLine.X = (topLeft + rotatedLeftDirection * fromBodyOffset).X;
+        guide.MiddleLine.Y = (topLeft + rotatedLeftDirection * fromBodyOffset).Y;
 
-        _middleLine.RelativePoint = rotatedDownDirection * absoluteHeight;
+        guide.MiddleLine.RelativePoint = rotatedDownDirection * absoluteHeight;
 
         if (suffix != null)
         {
-            _dimensionDisplayText.RawText = $"{objectToUpdateTo.Height:0.0}{suffix}\n({absoluteHeight:0.0} px)";
+            text.RawText = $"{objectToUpdateTo.Height:0.0}{suffix}\n({absoluteHeight:0.0} px)";
         }
         else
         {
-            _dimensionDisplayText.RawText = absoluteHeight.ToString("0.0");
+            text.RawText = absoluteHeight.ToString("0.0");
         }
 
         var desiredPosition = topLeft + rotatedDownDirection * .5f * absoluteHeight + rotatedLeftDirection * (fromBodyOffset + extraTextOffset);
 
-        desiredPosition.X = desiredPosition.X - _dimensionDisplayText.WrappedTextWidth;
-        desiredPosition.Y = desiredPosition.Y - _dimensionDisplayText.WrappedTextHeight / 2.0f;
+        desiredPosition.X = desiredPosition.X - text.WrappedTextWidth;
+        desiredPosition.Y = desiredPosition.Y - text.WrappedTextHeight / 2.0f;
 
-        desiredPosition = ClampPositionToCamera(desiredPosition);
+        desiredPosition = ClampPositionToCamera(text, desiredPosition);
 
-        _dimensionDisplayText.Position = desiredPosition;
-        _dimensionDisplayText.VerticalAlignment = VerticalAlignment.Center;
+        text.Position = desiredPosition;
+        text.VerticalAlignment = VerticalAlignment.Center;
 
 #pragma warning disable CS0618 // these are plain renderables, not GraphicalUiElements, so the X/Y ambiguity does not apply
-        _endCap1.SetPosition(_middleLine.GetPosition() + rotatedLeftDirection * endCapLength / 2.0f);
-        _endCap1.RelativePoint = rotatedRightDirection * endCapLength;
+        guide.EndCap1.SetPosition(guide.MiddleLine.GetPosition() + rotatedLeftDirection * endCapLength / 2.0f);
+        guide.EndCap1.RelativePoint = rotatedRightDirection * endCapLength;
 
-        _endCap2.SetPosition(_middleLine.GetPosition() + _middleLine.RelativePoint + rotatedLeftDirection * endCapLength / 2.0f);
+        guide.EndCap2.SetPosition(guide.MiddleLine.GetPosition() + guide.MiddleLine.RelativePoint + rotatedLeftDirection * endCapLength / 2.0f);
 #pragma warning restore CS0618
-        _endCap2.RelativePoint = rotatedRightDirection * endCapLength;
+        guide.EndCap2.RelativePoint = rotatedRightDirection * endCapLength;
     }
 
     internal static string? GetDimensionSuffix(DimensionUnitType unitType, bool isWidth)
@@ -307,13 +316,13 @@ public class DimensionDisplayVisual : EditorVisualBase
         };
     }
 
-    private Vector2 ClampPositionToCamera(Vector2 desiredPosition)
+    private Vector2 ClampPositionToCamera(Text text, Vector2 desiredPosition)
     {
         var camera = Renderer.Self.Camera;
 
-        if (desiredPosition.X + _dimensionDisplayText.WrappedTextWidth > camera.AbsoluteRight)
+        if (desiredPosition.X + text.WrappedTextWidth > camera.AbsoluteRight)
         {
-            desiredPosition.X = camera.AbsoluteRight - _dimensionDisplayText.WrappedTextWidth;
+            desiredPosition.X = camera.AbsoluteRight - text.WrappedTextWidth;
         }
 
         float rulerPadding = ToWorldOverlaySize(12);
@@ -327,13 +336,75 @@ public class DimensionDisplayVisual : EditorVisualBase
         {
             desiredPosition.Y = camera.AbsoluteTop + rulerPadding;
         }
-        if (desiredPosition.Y + _dimensionDisplayText.WrappedTextHeight > camera.AbsoluteBottom)
+        if (desiredPosition.Y + text.WrappedTextHeight > camera.AbsoluteBottom)
         {
-            desiredPosition.Y = camera.AbsoluteBottom - _dimensionDisplayText.WrappedTextHeight;
+            desiredPosition.Y = camera.AbsoluteBottom - text.WrappedTextHeight;
         }
 
         return desiredPosition;
     }
 
     #endregion
+
+    /// <summary>The line, end caps and text that measure one object.</summary>
+    private sealed class DimensionGuide
+    {
+        private readonly SystemManagers _systemManagers;
+
+        public DimensionGuide(SystemManagers systemManagers, Layer layer, IToolFontService toolFontService)
+        {
+            _systemManagers = systemManagers;
+
+            MiddleLine = new Line(systemManagers) { Name = "MiddleLine" };
+            systemManagers.ShapeManager.Add(MiddleLine, layer);
+
+            Text = new Text(systemManagers)
+            {
+                RenderBoundary = false,
+                Width = null,
+                Height = 0,
+                Name = "Dimension display text",
+                BitmapFont = toolFontService.ToolFont,
+            };
+            systemManagers.TextManager.Add(Text, layer);
+
+            EndCap1 = new Line(systemManagers) { Name = "EndCap 1" };
+            systemManagers.ShapeManager.Add(EndCap1, layer);
+
+            EndCap2 = new Line(systemManagers) { Name = "EndCap 2" };
+            systemManagers.ShapeManager.Add(EndCap2, layer);
+        }
+
+        public Line MiddleLine { get; }
+        public Line EndCap1 { get; }
+        public Line EndCap2 { get; }
+        public Text Text { get; }
+
+        public bool Visible
+        {
+            set
+            {
+                MiddleLine.Visible = value;
+                EndCap1.Visible = value;
+                EndCap2.Visible = value;
+                Text.Visible = value;
+            }
+        }
+
+        public void SetColor(Color lineColor, Color textColor)
+        {
+            EndCap1.Color = lineColor;
+            EndCap2.Color = lineColor;
+            MiddleLine.Color = lineColor;
+            Text.Color = textColor;
+        }
+
+        public void Destroy()
+        {
+            _systemManagers.ShapeManager.Remove(EndCap1);
+            _systemManagers.ShapeManager.Remove(EndCap2);
+            _systemManagers.ShapeManager.Remove(MiddleLine);
+            _systemManagers.TextManager.Remove(Text);
+        }
+    }
 }

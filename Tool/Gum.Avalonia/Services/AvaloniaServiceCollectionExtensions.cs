@@ -39,7 +39,13 @@ public static class AvaloniaServiceCollectionExtensions
         services.AddSingleton<IRecycleBinService, AvaloniaRecycleBinService>();
         services.AddSingleton<ISpinnerFactory, AvaloniaSpinnerFactory>();
         services.AddSingleton<IGuiCommands, AvaloniaGuiCommands>();
-        services.AddSingleton<ICanvasRedrawScheduler>(_ => new CanvasRedrawScheduler(TimeProvider.System));
+        services.AddSingleton<ICanvasRedrawScheduler>(provider =>
+        {
+            CanvasRedrawScheduler scheduler = new CanvasRedrawScheduler(TimeProvider.System);
+            // A highlight can change without input reaching a window (focus moved in code).
+            provider.GetRequiredService<Gum.ToolStates.IVariableHighlightState>().Changed += scheduler.RequestRedraw;
+            return scheduler;
+        });
 
         // Dialogs.
         services.AddSingleton<DialogViewRegistry>();

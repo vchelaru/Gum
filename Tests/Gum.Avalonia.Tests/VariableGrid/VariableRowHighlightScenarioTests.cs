@@ -1,0 +1,135 @@
+using Avalonia;
+using Avalonia.Headless.XUnit;
+using Gum.Avalonia.Canvas;
+using Gum.DataTypes;
+using Gum.DataTypes.Variables;
+using Gum.ToolStates;
+using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
+
+namespace Gum.Avalonia.Tests.VariableGrid;
+
+/// <summary>Hovering or focusing a Variables tab row reports its variable for the canvas to show (#9050).</summary>
+public class VariableRowHighlightScenarioTests
+{
+    private static IVariableHighlightState Highlight => TestAppBuilder.Services.GetRequiredService<IVariableHighlightState>();
+
+    private static void Hover(VariableGridHarness grid, string memberName) =>
+        grid.Input.Hover(grid.Input.CenterOf(grid.TextField(memberName)));
+
+    private static void HoverAway(VariableGridHarness grid) => grid.Input.Hover(new Point(1, 1599));
+
+    [AvaloniaFact]
+    public void HoveredAndFocusedRows_AreBothReported_ForTheInstanceOrTheElement()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave box = grid.Project.AddInstance(button, "Box", "Rectangle");
+        grid.Select(box);
+
+        Hover(grid, "Width");
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue();
+
+        grid.TextField("Width").Focus();
+        Hover(grid, "Height");
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("the focused row");
+        Highlight.IsHighlighted(box, "Height").ShouldBeTrue("the hovered row");
+
+        HoverAway(grid);
+        grid.TextField("X").Focus();
+        grid.Settle();
+        Highlight.IsHighlighted(box, "Width").ShouldBeFalse();
+        Highlight.IsHighlighted(box, "Height").ShouldBeFalse();
+
+        grid.Select(button);
+        Hover(grid, "Width");
+        Highlight.IsHighlighted(button, "Width").ShouldBeTrue("the element's own row");
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
+    public void FocusMovedInCode_RequestsACanvasRedraw()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        grid.Select(button);
+        ICanvasRedrawScheduler scheduler = TestAppBuilder.Services.GetRequiredService<ICanvasRedrawScheduler>();
+        long before = scheduler.RequestCount;
+
+        grid.TextField("Width").Focus();
+
+        Highlight.IsHighlighted(button, "Width").ShouldBeTrue();
+        scheduler.RequestCount.ShouldBeGreaterThan(before);
+        grid.TextField("X").Focus();
+    }
+
+    [AvaloniaFact]
+    public void MultiSelectRow_ReportsEverySelectedInstance()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave a = grid.Project.AddInstance(button, "A", "Rectangle");
+        InstanceSave b = grid.Project.AddInstance(button, "B", "Rectangle");
+        grid.Select(a, b);
+
+        Hover(grid, "Width");
+
+        Highlight.IsHighlighted(a, "Width").ShouldBeTrue();
+        Highlight.IsHighlighted(b, "Width").ShouldBeTrue();
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
+    public void ExposedVariableRow_ReportsTheInnerInstance()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave caption = grid.Project.AddInstance(button, "Caption", "Rectangle");
+        using (grid.UndoManager.RequestLock(button))
+        {
+            button.DefaultState.Variables.Add(new VariableSave
+            {
+                Name = "Caption.Width", Type = "float", Value = 30f, SetsValue = true, ExposedAsName = "CaptionWidth",
+            });
+        }
+        ComponentSave menu = grid.Project.AddComponent("Menu");
+        InstanceSave ok = grid.Project.AddInstance(menu, "Ok", "Button");
+
+        grid.Select(button);
+        Hover(grid, "CaptionWidth");
+        Highlight.IsHighlighted(caption, "Width").ShouldBeTrue("the element's exposed row");
+        Highlight.IsHighlighted(button, "CaptionWidth").ShouldBeFalse();
+
+        grid.Select(ok);
+        Hover(grid, "CaptionWidth");
+        Highlight.IsHighlighted(caption, "Width").ShouldBeTrue("an instance's row for what its component exposes");
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
+    public void RowRebuiltOrRetargeted_UnderThePointer_DropsItsHighlight()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave first = grid.Project.AddInstance(button, "First", "Rectangle");
+        InstanceSave second = grid.Project.AddInstance(button, "Second", "Rectangle");
+        grid.Select(first);
+
+        // Selecting another instance of the same type re-points the hovered row in place; the
+        // highlight follows it.
+        Hover(grid, "Width");
+        Highlight.IsHighlighted(first, "Width").ShouldBeTrue();
+        var widthRow = grid.Member("Width");
+        grid.Select(second);
+        grid.Member("Width").ShouldBeSameAs(widthRow, "the row should have been retargeted, not rebuilt");
+        Highlight.IsHighlighted(first, "Width").ShouldBeFalse();
+        Highlight.IsHighlighted(second, "Width").ShouldBeTrue();
+
+        // Filtering the row away takes it off the screen without a pointer exit.
+        grid.ViewModel.VariableFilterText = "Height";
+        grid.Settle();
+        Highlight.HasHighlight.ShouldBeFalse();
+        grid.ViewModel.VariableFilterText = "";
+        HoverAway(grid);
+    }
+}

@@ -103,7 +103,8 @@ public class StandardWireframeEditor : WireframeEditor
         IToolFontService toolFontService,
         IPluginManager pluginManager,
         ICanvasDisplayScale displayScale,
-        IProjectRestrictions projectRestrictions)
+        IProjectRestrictions projectRestrictions,
+        IVariableHighlightState variableHighlightState)
         : base(
               hotkeyManager,
               selectionManager,
@@ -140,8 +141,9 @@ public class StandardWireframeEditor : WireframeEditor
         _rotationHandleVisual = new RotationHandleVisual(_context, Color.Yellow);
         _rotationInputHandler = new RotationInputHandler(_context, _rotationHandleVisual);
 
-        widthDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Width, _resizeInputHandler, toolFontService);
-        heightDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, _resizeInputHandler, toolFontService);
+        VariableHighlightMatcher highlightMatcher = new VariableHighlightMatcher(variableHighlightState);
+        widthDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Width, _resizeInputHandler, toolFontService, highlightMatcher);
+        heightDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, _resizeInputHandler, toolFontService, highlightMatcher);
 
         // Register handlers and visuals with base class
         // Handlers will be checked in priority order (Rotation=100, Resize=90, Move=80)
