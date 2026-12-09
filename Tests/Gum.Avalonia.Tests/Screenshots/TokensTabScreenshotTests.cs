@@ -42,13 +42,15 @@ public class TokensTabScreenshotTests
         viewModel.Refresh();
         Save(window, "9018-tokens-tab");
 
-        // #9018 PR2: a color value being typed (not committed yet).
-        global::Avalonia.Controls.TextBox color = ValueBox(window, "#2255FF");
-        color.Focus();
-        color.Text = "#33CC99";
-        color.CaretIndex = color.Text.Length;
-        Save(window, "9018-pr2-edit-color");
-        color.Text = "#2255FF";
+        // #9018 PR2: a color row's swatch opens the Variables tab's compact picker; closing it unchanged writes nothing.
+        Save(window, "9018-pr2-color-picker-closed");
+        global::Avalonia.Controls.Button swatch = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single()
+            .GetVisualDescendants().OfType<global::Avalonia.Controls.Button>().First(button => button.Flyout != null);
+        swatch.Flyout!.ShowAt(swatch);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-color-picker-open");
+        swatch.Flyout.Hide();
+        Dispatcher.UIThread.RunJobs();
 
         // A refused number keeps the old value and says why under the row; a valid one is written and clears it.
         viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32px");

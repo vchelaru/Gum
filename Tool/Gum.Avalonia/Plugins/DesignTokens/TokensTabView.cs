@@ -122,7 +122,7 @@ public sealed class TokensTabView : Grid
         cells.Children.Add(new TextBlock { Text = row.Name, Margin = new Thickness(16, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
 
         DockPanel value = new DockPanel { Margin = new Thickness(4, 0) };
-        Border? swatch = DesignTokenChip.CreateSwatch(row.SwatchColor);
+        Control? swatch = row.IsEditable && row.Type == "color" ? CreateColorPickerButton(row) : DesignTokenChip.CreateSwatch(row.SwatchColor);
         if (swatch != null)
         {
             swatch.Margin = new Thickness(0, 0, 6, 0);
@@ -151,6 +151,50 @@ public sealed class TokensTabView : Grid
             cells.Children.Add(error);
         }
         return cells;
+    }
+
+    // The color row's swatch opens the Variables tab's compact picker. Dragging only previews on the swatch; the pick is
+    // written when the picker closes, so a whole pick is one step of the file's history. The token's alpha is kept, as the
+    // picker edits red, green and blue.
+    private Button CreateColorPickerButton(DesignTokenTableRow row)
+    {
+        Color original = ParseTokenColor(row.Value);
+        Border swatch = new Border
+        {
+            Width = 16,
+            Height = 14,
+            CornerRadius = new CornerRadius(2),
+            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(original),
+        }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
+        CompactColorPicker picker = new CompactColorPicker { Color = Color.FromRgb(original.R, original.G, original.B) };
+        picker.ColorChanged += (_, color) => swatch.Background = new SolidColorBrush(Color.FromArgb(original.A, color.R, color.G, color.B));
+        Flyout flyout = new Flyout { Content = picker };
+        flyout.Opening += (_, _) => picker.OriginalColor = picker.Color;
+        flyout.Closed += (_, _) =>
+        {
+            Color picked = picker.Color;
+            if (picked.R != original.R || picked.G != original.G || picked.B != original.B)
+            {
+                string alpha = original.A == 255 ? string.Empty : original.A.ToString("X2");
+                ViewModel?.TrySetValue(row, $"#{picked.R:X2}{picked.G:X2}{picked.B:X2}{alpha}");
+            }
+        };
+        Button button = new Button { Content = swatch, Padding = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Flyout = flyout };
+        ToolTip.SetTip(button, "Pick a color");
+        return button;
+    }
+
+    // A row's #RRGGBB or #RRGGBBAA value.
+    private static Color ParseTokenColor(string? value)
+    {
+        string hex = value?.TrimStart('#') ?? string.Empty;
+        if ((hex.Length != 6 && hex.Length != 8) || !uint.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out uint packed))
+        {
+            return Colors.Black;
+        }
+        uint rgba = hex.Length == 6 ? (packed << 8) | 0xFF : packed;
+        return Color.FromArgb((byte)(rgba & 0xFF), (byte)(rgba >> 24), (byte)((rgba >> 16) & 0xFF), (byte)((rgba >> 8) & 0xFF));
     }
 
     // A color (hex), number or string is a text box, a boolean a check box; an alias or another type shows its value.

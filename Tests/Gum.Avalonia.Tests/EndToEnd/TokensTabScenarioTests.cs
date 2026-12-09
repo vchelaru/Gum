@@ -1,9 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.DesignTokens;
+using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
@@ -113,6 +115,55 @@ public class TokensTabScenarioTests
         File.ReadAllText(tokenPath).ShouldBe(tokens);
         CardWidth().ShouldBe(8f);
         ValueBox(view, "8").ShouldNotBeNull();
+    }
+
+    [AvaloniaFact]
+    public void ColorRow_PickerDrag_WritesOnceWhenThePickerCloses_AndOneCtrlZRestoresIt()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabColor9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        const string tokens = """
+            {
+              "colors": { "$type": "color", "primary": { "$value": "#ffffff" } }
+            }
+            """;
+        File.WriteAllText(tokenPath, tokens);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        TokensTabViewModel viewModel = (TokensTabViewModel)view.DataContext!;
+        HeadlessWindowDriver.DetachFromHost(view);
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 700, height: 500, framesFolderName: "GumTokensTabColor9018");
+        AppWideWindowInput.RouteHotkeys(input.Window, TestAppBuilder.Services.GetRequiredService<IHotkeyManager>(),
+            TestAppBuilder.Services.GetRequiredService<AvaloniaModifierKeyState>());
+
+        Button swatch = view.GetVisualDescendants().OfType<Button>().Single(button => button.Flyout != null);
+        input.Click(swatch);
+        input.RenderFrame();
+        CompactColorPicker picker = ((Flyout)swatch.Flyout!).Content.ShouldBeOfType<CompactColorPicker>();
+        picker.IsEffectivelyVisible.ShouldBeTrue("clicking the swatch should open the picker");
+        Control square = picker.Spectrum.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "PART_InputTarget");
+        input.Drag(PointIn(input, square, 0.25, 0.25), PointIn(input, square, 0.99, 0.01), steps: 6);
+
+        File.ReadAllText(tokenPath).ShouldBe(tokens, "a drag previews; the file is written when the pick is done");
+
+        swatch.Flyout!.Hide();
+        input.Layout();
+
+        File.ReadAllText(tokenPath).ShouldNotBe(tokens);
+        DesignTokenTableRow row = viewModel.Rows.Single(item => item.Path == "colors.primary");
+        row.Value.ShouldBe($"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}");
+
+        viewModel.PerformUndo();
+        File.ReadAllText(tokenPath).ShouldBe(tokens, "one undo restores the whole pick");
+    }
+
+    private static Point PointIn(HeadlessWindowDriver input, Control control, double fractionX, double fractionY)
+    {
+        input.Layout();
+        return control.TranslatePoint(new Point(control.Bounds.Width * fractionX, control.Bounds.Height * fractionY), input.Window)
+            ?? throw new InvalidOperationException($"{control.GetType().Name} is not in the window.");
     }
 
     private static TextBox ValueBox(TokensTabView view, string text) =>
