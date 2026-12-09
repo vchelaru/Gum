@@ -95,9 +95,28 @@ half4 main(float2 coord) {
         Math.Abs(withShader.Red - withShader.Blue).ShouldBeLessThan(20);
     }
 
-    // Characterization of the pre-#5909 input name: a hand-written effect that still declares
-    // `uniform shader inputImage` compiles, but the renderer only binds a child named
-    // "SpriteTexture", so Draw throws instead of drawing the container unshaded.
+    // #9047: a procedural effect declares no child shader, so there is nothing to bind the image to.
+    [Fact]
+    public void Draw_EffectWithNoChildShader_DrawsItsOwnColor()
+    {
+        const string BlueSksl = "half4 main(float2 coord) { return half4(0, 0, 1, 1); }";
+        using SKSurface surface = SKSurface.Create(new SKImageInfo(64, 64));
+        GumService.Default.Initialize(surface.Canvas, 64, 64);
+        using SKRuntimeEffect effect = SKRuntimeEffect.CreateShader(BlueSksl, out string errors);
+        string.IsNullOrEmpty(errors).ShouldBeTrue(errors);
+
+        ContainerRuntime renderTarget = BuildRedRenderTarget();
+        renderTarget.RenderTargetEffect = effect;
+        GumService.Default.Root.Children.Add(renderTarget);
+        GumService.Default.Draw();
+
+        using SKImage image = surface.Snapshot();
+        using SKBitmap bitmap = SKBitmap.FromImage(image);
+        bitmap.GetPixel(19, 19).ShouldBe(new SKColor(0, 0, 255, 255));
+    }
+
+    // The pre-#5909 input name: a hand-written effect that still declares `uniform shader inputImage`
+    // compiles, but Gum only has the container's image to give, under the name "SpriteTexture".
     [Fact]
     public void Draw_EffectDeclaringInputImage_Throws()
     {
@@ -118,8 +137,9 @@ half4 main(float2 coord) {
         renderTarget.RenderTargetEffect = effect;
         GumService.Default.Root.Children.Add(renderTarget);
 
-        ArgumentOutOfRangeException thrown =
-            Should.Throw<ArgumentOutOfRangeException>(() => GumService.Default.Draw());
+        NotSupportedException thrown =
+            Should.Throw<NotSupportedException>(() => GumService.Default.Draw());
+        thrown.Message.ShouldContain("inputImage");
         thrown.Message.ShouldContain("SpriteTexture");
     }
 

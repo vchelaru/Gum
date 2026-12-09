@@ -209,6 +209,59 @@ half4 main(float2 coord) {
         }
     }
 
+    // #9047: a fully procedural shader samples no texture, as on MonoGame.
+    [Fact]
+    public void SourceShaderFile_SlangSamplingNoTexture_DrawsItsOwnColor()
+    {
+        const string BlueSlang = @"
+struct VertexShaderOutput
+{
+    float4 Position : SV_POSITION;
+    float4 Color : COLOR0;
+    float2 TextureCoordinates : TEXCOORD0;
+};
+
+[shader(""fragment"")]
+float4 MainPS(VertexShaderOutput input) : COLOR0
+{
+    return float4(0, 0, 1, 1);
+}
+";
+        string path = WriteTempFile(".slang", BlueSlang);
+        try
+        {
+            SKColor center = DrawRedContainerWithShader(path);
+
+            center.ShouldBe(new SKColor(0, 0, 255, 255));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Resolver_SlangWithTwoTextures_ThrowsNamingBoth()
+    {
+        string twoTextures = GrayscaleSlang
+            .Replace("SamplerState SpriteTextureSampler;", "SamplerState SpriteTextureSampler;\nTexture2D OtherTexture;")
+            .Replace("* input.Color;", "* input.Color * OtherTexture.Sample(SpriteTextureSampler, input.TextureCoordinates);");
+        string path = WriteTempFile(".slang", twoTextures);
+        try
+        {
+            NotSupportedException exception = Should.Throw<NotSupportedException>(
+                () => CustomSetPropertyOnRenderable.RenderTargetEffectResolver!(path));
+
+            exception.Message.ShouldContain("SpriteTexture");
+            exception.Message.ShouldContain("OtherTexture");
+            exception.Message.ShouldContain("one texture");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void Resolver_InvalidSlang_ThrowsWithTheConverterErrors()
     {

@@ -46,11 +46,13 @@ internal static class ShadowDuskEffectLoader
 
         SkslConversion conversion = result.Value;
 
-        if (conversion.ChildShaders.Count != 1 || conversion.ChildShaders[0] != TextureName)
+        // A procedural shader samples no texture; otherwise the container's image is the only one Gum has to give.
+        if (conversion.ChildShaders.Count > 1 ||
+            (conversion.ChildShaders.Count == 1 && conversion.ChildShaders[0] != TextureName))
         {
-            string found = conversion.ChildShaders.Count == 0 ? "none" : string.Join(", ", conversion.ChildShaders);
             throw new NotSupportedException(
-                $"'{source.Name}' must sample exactly one texture named {TextureName}, the container's image. Textures found: {found}.");
+                $"'{source.Name}' may sample at most one texture, named {TextureName} (the container's image). " +
+                $"Textures found: {string.Join(", ", conversion.ChildShaders)}.");
         }
 
         SKRuntimeEffect? effect = SKRuntimeEffect.CreateShader(conversion.SkslText, out string compileErrors);
