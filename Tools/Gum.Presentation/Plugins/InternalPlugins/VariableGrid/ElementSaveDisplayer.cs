@@ -890,7 +890,31 @@ public class ElementSaveDisplayer
 
         // moved to internal
         //srim.SetToDefault += (memberName) => ResetVariableToDefault(srim);
+        SetDetail(stateSave, propertyData, entry, variableName, instance, instanceOwner);
+
+        if(stateSave != null)
+        {
+            if (_subtextLogic.HasSubtextFunctionFor(stateSave, variableName))
+            {
+                // The grid rebuilds when the underlying Value changes, so a headless caller can't
+                // subscribe directly the way the old WPF-only InstanceMember.PropertyChanged did.
+                // The WPF adapter (StateReferencingInstanceMember) generically invokes this hook and
+                // re-reads the detail text and links whenever its own "Value" PropertyChanged fires.
+                entry.RecomputeDetailTextOnValueChanged = () => SetDetail(stateSave, propertyData, entry, variableName, instance, instanceOwner);
+            }
+        }
+
+        return entry;
+    }
+
+    // The detail text and its links, built in one place so a recompute after a value change gives the same lines and links.
+    private void SetDetail(StateSave? stateSave, PropertyData propertyData, VariableGridEntry entry, string variableName,
+        InstanceSave? instance, ElementSave? instanceOwner)
+    {
         SetSubtext(stateSave, propertyData.Subtext, entry, variableName);
+        entry.DetailLink = null;
+        entry.DetailAction = null;
+        entry.MoreDetailLinks = null;
 
         if (propertyData.ReferenceSource != null && instanceOwner != null)
         {
@@ -907,6 +931,16 @@ public class ElementSaveDisplayer
                     entry.DetailAction = _referenceLinkLogic.GetUnlinkAction(propertyData.OriginalName, instance, instanceOwner, stateSave);
                 }
 
+                // A reference declared in another state or a base element is unlinked there, so the row says where (#9070).
+                ReferenceDeclaration? declaration = !isToken && entry.DetailAction == null
+                    ? _referenceLinkLogic.GetDeclaration(propertyData.OriginalName, instance, instanceOwner, stateSave)
+                    : null;
+                if (declaration != null)
+                {
+                    (entry.DetailText, DetailTextLink link) = declaration.AppendTo(entry.DetailText);
+                    entry.MoreDetailLinks = new[] { link };
+                }
+
                 // The note is a second line under "Set by ...": the row keeps its last value (#7512).
                 string? note = _referenceStatusLogic.GetNote(propertyData.OriginalName, instance, instanceOwner, stateSave);
                 if (!string.IsNullOrEmpty(note))
@@ -916,25 +950,15 @@ public class ElementSaveDisplayer
             }
         }
 
-        if(stateSave != null)
-        {
-            if (_subtextLogic.HasSubtextFunctionFor(stateSave, variableName))
-            {
-                // The grid rebuilds when the underlying Value changes, so a headless caller can't
-                // subscribe directly the way the old WPF-only InstanceMember.PropertyChanged did.
-                // The WPF adapter (StateReferencingInstanceMember) generically invokes this hook and
-                // re-reads DetailText whenever its own "Value" PropertyChanged fires.
-                entry.RecomputeDetailTextOnValueChanged = () => SetSubtext(stateSave, propertyData.Subtext, entry, variableName);
-            }
-        }
-
         if (propertyData.SetBy != null)
         {
             // Placed on the finished text: lines added later only follow the "Set by" line, so its position holds.
-            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName, entry.DetailText);
+            IReadOnlyList<DetailTextLink>? categoryLinks = _referenceLinkLogic.GetCategoryLinks(propertyData.SetBy, variableName, entry.DetailText);
+            if (categoryLinks != null)
+            {
+                entry.MoreDetailLinks = entry.MoreDetailLinks == null ? categoryLinks : entry.MoreDetailLinks.Concat(categoryLinks).ToList();
+            }
         }
-
-        return entry;
     }
 
     private void SetSubtext(StateSave? stateSave, string? subtext, VariableGridEntry entry, string variableName)

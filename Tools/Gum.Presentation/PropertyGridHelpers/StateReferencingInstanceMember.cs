@@ -324,6 +324,9 @@ public class StateReferencingInstanceMember : InstanceMember
                 {
                     _entry.RecomputeDetailTextOnValueChanged();
                     this.DetailText = _entry.DetailText;
+                    this.DetailLink = _entry.DetailLink;
+                    this.DetailAction = _entry.DetailAction;
+                    this.MoreDetailLinks = _entry.MoreDetailLinks;
                 }
             };
         }

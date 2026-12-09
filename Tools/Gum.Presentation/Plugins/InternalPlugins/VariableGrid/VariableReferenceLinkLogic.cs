@@ -44,6 +44,31 @@ public interface IVariableReferenceLinkLogic
     /// <param name="memberName">The row's name in the grid, such as <c>X</c> or <c>Instance.X</c>.</param>
     /// <param name="detailText">The row's finished detail text.</param>
     IReadOnlyList<DetailTextLink>? GetCategoryLinks(IReadOnlyList<CategorySetting> settings, string memberName, string? detailText);
+
+    /// <summary>
+    /// Returns where the reference assigning <paramref name="variableName"/> is declared when <paramref name="state"/>
+    /// only inherits it: another state of <paramref name="owner"/> ("Set in Default state") or a base element
+    /// ("Set in base Button"). The link selects that element, instance and state and focuses the row there, where its
+    /// Unlink is. Null when the state's own list holds the reference, or no state of the element or its bases does.
+    /// </summary>
+    /// <param name="variableName">The unqualified variable the row shows, such as <c>X</c> or <c>Red</c>.</param>
+    /// <param name="instance">The instance the row belongs to; null on an element-level row.</param>
+    /// <param name="owner">The element the row is shown on.</param>
+    /// <param name="state">The selected state.</param>
+    ReferenceDeclaration? GetDeclaration(string variableName, InstanceSave? instance, ElementSave owner, StateSave state);
+}
+
+/// <summary>Where an inherited reference is declared.</summary>
+/// <param name="Line">The detail line, such as <c>Set in Default state</c>.</param>
+/// <param name="Link">The location inside <paramref name="Line"/>, its start counted from the start of the line; a click selects it.</param>
+public record ReferenceDeclaration(string Line, DetailTextLink Link)
+{
+    /// <summary>Appends <see cref="Line"/> to <paramref name="detailText"/> and returns the text with the link placed on that line.</summary>
+    public (string DetailText, DetailTextLink Link) AppendTo(string? detailText)
+    {
+        string prefix = string.IsNullOrEmpty(detailText) ? "" : detailText + "\n";
+        return (prefix + Line, Link with { Start = prefix.Length + Link.Start });
+    }
 }
 
 /// <inheritdoc/>
@@ -87,7 +112,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     /// <inheritdoc/>
     public DetailTextLink? GetUnlinkAction(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
     {
-        string listName = instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
+        string listName = GetListName(instance);
         VariableListSave<string>? list = state.VariableLists.FirstOrDefault(item => item.Name == listName) as VariableListSave<string>;
         if (list == null)
         {
@@ -117,6 +142,70 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
             _setVariableLogic.PropertyValueChanged("VariableReferences", before, instance, state);
         });
     }
+
+    /// <inheritdoc/>
+    public ReferenceDeclaration? GetDeclaration(string variableName, InstanceSave? instance, ElementSave owner, StateSave state)
+    {
+        string listName = GetListName(instance);
+        // A state's own list replaces inherited ones, so a row it holds is unlinked here, not elsewhere.
+        if (state.VariableLists.Any(item => item.Name == listName))
+        {
+            return null;
+        }
+
+        // The same walk that decides which list the row reads (ElementSaveDisplayer.GetVariablesSetThroughReferences).
+        VariableListSave? list = state.GetVariableListRecursive(listName);
+        ElementSave? lineOwner = instance == null ? owner : _objectFinder.GetElementSave(instance);
+        if (list?.ValueAsIList is not List<string> lines || !lines.Any(line => AssignsVariable(line, variableName, lineOwner, lines)))
+        {
+            return null;
+        }
+
+        foreach (ElementSave element in new[] { owner }.Concat(_objectFinder.GetBaseElements(owner)))
+        {
+            StateSave? declaring = element.AllStates.FirstOrDefault(candidate => candidate.VariableLists.Contains(list));
+            if (declaring == null)
+            {
+                continue;
+            }
+
+            string stateText = declaring.Name + " state";
+            if (element == owner)
+            {
+                return Declaration("Set in ", stateText, element, instance, declaring, variableName);
+            }
+
+            InstanceSave? baseInstance = instance == null ? null : element.GetInstance(instance.Name);
+            string location = declaring == element.DefaultState ? element.Name : element.Name + ", " + stateText;
+            return Declaration("Set in base ", location, element, baseInstance, declaring, variableName);
+        }
+
+        return null;
+    }
+
+    private ReferenceDeclaration Declaration(string prefix, string location, ElementSave element, InstanceSave? instance,
+        StateSave state, string variableName)
+    {
+        // Navigation, not an edit: selecting records no undo. The state goes last, since selecting an
+        // element or instance resets the selected state.
+        DetailTextLink link = new DetailTextLink(location, () =>
+        {
+            if (_selectedState.SelectedElement != element)
+            {
+                _selectedState.SelectedElement = element;
+            }
+            if (_selectedState.SelectedInstance != instance)
+            {
+                _selectedState.SelectedInstance = instance;
+            }
+            _selectedState.SelectedStateSave = state;
+            _focusRow?.Invoke(instance == null ? variableName : instance.Name + "." + variableName);
+        }, ToolTip: $"Select {element.Name}/{state.Name}", Start: prefix.Length);
+        return new ReferenceDeclaration(prefix + location, link);
+    }
+
+    private static string GetListName(InstanceSave? instance) =>
+        instance == null ? "VariableReferences" : instance.Name + ".VariableReferences";
 
     private static bool AssignsVariable(string line, string variableName, ElementSave? lineOwner, List<string> listRows)
     {

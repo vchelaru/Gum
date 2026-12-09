@@ -209,10 +209,15 @@ public class CompositeMemberLogic
         if (detailSegments.Count > 0)
         {
             composite.DetailText = string.Join("\n", detailSegments);
-            if (setByLine != null)
-            {
-                composite.MoreDetailLinks = _referenceLinkLogic?.GetCategoryLinks(compositeSettings, triple.ChannelMembers[0].Name, composite.DetailText);
-            }
+            IEnumerable<DetailTextLink> links = setByLine == null
+                ? Enumerable.Empty<DetailTextLink>()
+                : _referenceLinkLogic?.GetCategoryLinks(compositeSettings, triple.ChannelMembers[0].Name, composite.DetailText)
+                    ?? Enumerable.Empty<DetailTextLink>();
+            List<DetailTextLink> allLinks = links.Concat(GetSharedLineLinks(triple.ChannelMembers, composite.DetailText))
+                .GroupBy(link => link.Start)
+                .Select(group => group.First())
+                .ToList();
+            composite.MoreDetailLinks = allLinks.Count > 0 ? allLinks : null;
         }
 
         // Single undo for the whole composite write. The undo lock must live here because the grid's
@@ -552,6 +557,47 @@ public class CompositeMemberLogic
 
         segments.AddRange(sharedLines);
         return segments;
+    }
+
+    /// <summary>
+    /// The channels' placed links (such as "Set in Default state") that sit on a line the swatch's text repeats, moved to
+    /// that line of <paramref name="compositeText"/>. A channel's first line is never repeated as is, so its source link is not carried.
+    /// </summary>
+    private static IEnumerable<DetailTextLink> GetSharedLineLinks(List<InstanceMember> channelMembers, string compositeText)
+    {
+        List<string> compositeLines = compositeText.Split('\n').ToList();
+        foreach (InstanceMember channel in channelMembers)
+        {
+            string? text = channel.DetailText;
+            if (text == null || channel.MoreDetailLinks == null)
+            {
+                continue;
+            }
+
+            foreach (DetailTextLink link in channel.MoreDetailLinks)
+            {
+                if (link.Start is not int start || start > text.Length)
+                {
+                    continue;
+                }
+
+                int lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+                if (lineStart == 0)
+                {
+                    continue;
+                }
+                int lineEnd = text.IndexOf('\n', start);
+                string line = text.Substring(lineStart, (lineEnd < 0 ? text.Length : lineEnd) - lineStart);
+                int compositeLineIndex = compositeLines.IndexOf(line);
+                if (compositeLineIndex < 0)
+                {
+                    continue;
+                }
+
+                int compositeLineStart = compositeLines.Take(compositeLineIndex).Sum(item => item.Length + 1);
+                yield return link with { Start = compositeLineStart + start - lineStart };
+            }
+        }
     }
 
     /// <summary>
