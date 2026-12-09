@@ -200,6 +200,9 @@ internal sealed class VariableGridHarness : IDisposable
         Settle();
     }
 
+    /// <summary>Moves the pointer over the text <paramref name="linkText"/> in <paramref name="memberName"/>'s detail text.</summary>
+    public void HoverDetailLink(string memberName, string linkText) => _driver.Hover(HintTextPoint(memberName, linkText));
+
     /// <summary>
     /// The name of the member whose row holds keyboard focus, after posted work (a link click focuses
     /// its row once the rebuilt grid is laid out) has run; null when no row has focus.
