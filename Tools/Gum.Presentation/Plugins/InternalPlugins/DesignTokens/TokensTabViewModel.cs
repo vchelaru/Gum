@@ -410,24 +410,14 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return false;
         }
-        if (row.Type == "typography")
+        // Copies the target's value as JSON, so every type keeps its own shape (a dimension stays { value, unit }).
+        DesignTokenFileReference reference = new DesignTokenFileReference { Alias = SelectedFile.Alias, Path = SelectedFile.Path };
+        if (!DesignTokenResolution.TryGetResolvedValueJson(project, reference, row.Path, out string json))
         {
-            DesignTokenFileReference reference = new DesignTokenFileReference { Alias = SelectedFile.Alias, Path = SelectedFile.Path };
-            if (!DesignTokenResolution.TryGetTypographyValue(project, reference, row.Path, out TokenTypography resolved))
-            {
-                return Refuse(row.Path, $"{row.AliasTarget} gives no value to copy.");
-            }
-            return TryEdit(row.Path, $"Set {row.Path} to its value", document => document.SetValue(row.Path, resolved));
+            return Refuse(row.Path, $"{row.AliasTarget} gives no value to copy.");
         }
-        string? error = row.Value == null ? $"{row.AliasTarget} gives no value to copy."
-            : TryParseValue(row.Path, row.Type, row.Value, out Func<TokenDocument, TokenEditResult>? edit) is { } parseError ? parseError
-            : null;
-        if (error != null)
-        {
-            return Refuse(row.Path, error);
-        }
-        TryParseValue(row.Path, row.Type, row.Value!, out Func<TokenDocument, TokenEditResult>? write);
-        return TryEdit(row.Path, $"Set {row.Path} to {row.Value}", write!);
+        string description = row.Value == null ? $"Set {row.Path} to its value" : $"Set {row.Path} to {row.Value}";
+        return TryEdit(row.Path, description, document => document.SetRawValue(row.Path, json));
     }
 
     /// <summary>
@@ -466,6 +456,13 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                 {
                     error = "Enter true or false.";
                     break;
+                }
+                // Gum reads 600 and up as bold; a weight already on the asked side (800, 500) stays as written.
+                if (current.FontWeight.Value >= 600 == bold)
+                {
+                    _refusal = null;
+                    RefreshKeepingRow(row.Path);
+                    return true;
                 }
                 updated = new TokenTypography(current.FontFamily, current.FontSize, new TokenFontWeight(bold ? 700 : 400), current.LetterSpacing, current.LineHeight);
                 break;

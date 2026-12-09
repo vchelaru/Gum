@@ -2,12 +2,14 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Themes;
@@ -117,6 +119,16 @@ public sealed class TokensTabView : Grid
         table.Children.Add(header);
 
         ListBox rows = new ListBox { Background = Brushes.Transparent };
+        // The item container draws no fill: each row draws its selection on its own line (RowSelection in CreateRow).
+        foreach (string[] states in new[] { new string[0], [":pointerover"], [":pressed"], [":selected"],
+            [":selected", ":pointerover"], [":selected", ":pressed"], [":selected", ":focus"] })
+        {
+            rows.Styles.Add(new Style(selector => states.Aggregate(selector!.OfType<ListBoxItem>(), (item, state) => item.Class(state))
+                .Template().OfType<ContentPresenter>())
+            {
+                Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent) },
+            });
+        }
         rows.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(TokensTabViewModel.Rows)));
         rows.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(nameof(TokensTabViewModel.SelectedRow)) { Mode = BindingMode.TwoWay });
         rows.ItemTemplate = new FuncDataTemplate<DesignTokenTableRow>((row, _) => row == null ? new Panel() : WithSeparator(CreateRow(row)));
@@ -161,6 +173,15 @@ public sealed class TokensTabView : Grid
 
         // Transparent, so a right-click anywhere on the row opens its menu.
         Grid cells = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Background = Brushes.Transparent };
+        // The selection wash covers the token's own line only, so an open typography editor sits on the plain background.
+        Border selection = new Border { Name = "RowSelection", IsHitTestVisible = false }
+            .WithThemeResource(Border.BackgroundProperty, "Frb.Brushes.Primary.Transparent");
+        selection.Bind(IsVisibleProperty, new Binding(nameof(ListBoxItem.IsSelected))
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ListBoxItem) },
+        });
+        Grid.SetColumnSpan(selection, Columns.Split(',').Length);
+        cells.Children.Add(selection);
         cells.Children.Add(new TextBlock { Text = row.Name, Margin = new Thickness(16, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
 
         DockPanel value = new DockPanel { Margin = new Thickness(4, 0) };
@@ -361,11 +382,11 @@ public sealed class TokensTabView : Grid
         if (row.IsTypographyEditor)
         {
             DockPanel summary = new DockPanel();
-            ToggleButton expander = new ToggleButton
+            // A Button, not a ToggleButton: the flat style is for Button, and a checked toggle draws the Primary fill.
+            Button expander = new Button
             {
                 Name = "TypographyExpander",
                 Content = _expandedTypography.Contains(row.Path) ? "▾" : "▸",
-                IsChecked = _expandedTypography.Contains(row.Path),
                 Padding = new Thickness(4, 0),
                 Margin = new Thickness(0, 0, 4, 0),
                 VerticalAlignment = VerticalAlignment.Center,

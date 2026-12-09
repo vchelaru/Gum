@@ -338,6 +338,40 @@ public class TokensTabScenarioTests
     }
 
     [AvaloniaFact]
+    public void AliasingATokenAnElementUses_TheElementGetsTheNewTargetsValue_AndUsedByStaysOnTheTokenItReads()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabAliasUsed9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "numbers": { "$type": "number", "size": { "$value": 16 }, "wide": { "$value": 40 } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave card = fixture.AddComponent("Card");
+        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Brand:numbers.size}" },
+        });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 760, height: 420, framesFolderName: "GumTokensTabAliasUsed9018");
+        TokensTabViewModel viewModel = view.DataContext.ShouldBeOfType<TokensTabViewModel>();
+        float CardWidth() => (float)fixture.Project.Components.Single(item => item.Name == "Card").DefaultState!.GetValue("Width")!;
+        int UsedBy(string path) => viewModel.Rows.Single(row => row.Path == path).UsedBy;
+        CardWidth().ShouldBe(16f);
+
+        input.RightClick(view.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "size"));
+        PickAlias(input, "numbers.wide");
+
+        File.ReadAllText(tokenPath).ShouldContain("\"size\": { \"$value\": \"{numbers.wide}\" }");
+        CardWidth().ShouldBe(40f);
+        UsedBy("numbers.size").ShouldBe(1);
+        UsedBy("numbers.wide").ShouldBe(0);
+    }
+
+    [AvaloniaFact]
     public void TypographyRow_ExpandsIntoItsValues_AndARefusedValueStaysInItsBox()
     {
         using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabTypography9018");
@@ -355,7 +389,7 @@ public class TokensTabScenarioTests
         TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
         using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 760, height: 420, framesFolderName: "GumTokensTabTypography9018");
 
-        input.Click(view.GetVisualDescendants().OfType<ToggleButton>().Single(toggle => toggle.Name == "TypographyExpander"));
+        input.Click(view.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "TypographyExpander"));
         input.Layout();
         input.TypeAndEnter(ValueBox(view, "18"), "20");
         File.ReadAllText(tokenPath).ShouldContain("\"fontSize\": { \"value\": 20, \"unit\": \"px\" }");

@@ -142,8 +142,8 @@ public class TokensTabScreenshotTests
         Save(window, "9018-pr4-alias-refused");
 
         ScrollToTypography(view, viewModel);
-        global::Avalonia.Controls.Primitives.ToggleButton expander = view.GetVisualDescendants().OfType<global::Avalonia.Controls.Primitives.ToggleButton>()
-            .Single(toggle => toggle.Name == "TypographyExpander");
+        global::Avalonia.Controls.Button expander = view.GetVisualDescendants().OfType<global::Avalonia.Controls.Button>()
+            .Single(button => button.Name == "TypographyExpander");
         expander.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(global::Avalonia.Controls.Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         ScrollToTypography(view, viewModel);

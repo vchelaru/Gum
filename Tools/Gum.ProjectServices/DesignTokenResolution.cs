@@ -86,6 +86,23 @@ public static class DesignTokenResolution
             && files.Context.TryResolveTypography(reference, out value, out _);
     }
 
+    /// <summary>
+    /// The JSON of the value <paramref name="path"/> in <paramref name="file"/> resolves to, in the shape its target wrote
+    /// it, so an alias can be replaced by its value whatever the type. False when the token gives no value.
+    /// </summary>
+    public static bool TryGetResolvedValueJson(GumProjectSave project, DesignTokenFileReference file, string path, out string json)
+    {
+        json = string.Empty;
+        DesignTokenFileSet files = Create(project, new[] { file }, string.Empty);
+        if (!TokenReference.TryParse("{" + file.Alias + ":" + path + "}", out TokenReference? reference) || reference == null
+            || !files.Context.TryResolveRaw(reference, out RawTokenValue raw, out _))
+        {
+            return false;
+        }
+        json = raw.GetRawText();
+        return true;
+    }
+
     private static bool Resolve(string rightSide, out string resolved, out DesignTokenFailure? failure)
     {
         GumProjectSave? project = ObjectFinder.Self.GumProjectSave;
