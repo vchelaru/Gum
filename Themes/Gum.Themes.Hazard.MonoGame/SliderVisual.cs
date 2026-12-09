@@ -47,7 +47,7 @@ public class SliderVisual : BaseSliderVisual
         // overridden; the fill bar is left-anchored percentage geometry, built inline.
         TrackBackground.Parent = null;
 
-        _track = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Border, TrackCornerRadius, "SliderTrack");
+        _track = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, TrackCornerRadius, "SliderTrack");
         _track.Height = TrackHeight;
         _track.HeightUnits = DimensionUnitType.Absolute;
         TrackInstance.AddChild(_track);
@@ -150,11 +150,11 @@ public class SliderVisual : BaseSliderVisual
 
     private void WireStates()
     {
-        States.Enabled.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
-        States.Highlighted.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
-        States.HighlightedFocused.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
-        States.Focused.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
-        States.Pushed.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
+        States.Enabled.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
+        States.Highlighted.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
+        States.HighlightedFocused.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
+        States.Focused.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
+        States.Pushed.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border, HazardStyling.ActiveStyle.Colors.Accent);
         States.Disabled.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Background, HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border);
         States.DisabledFocused.Apply = () => ApplyTrack(HazardStyling.ActiveStyle.Colors.Background, HazardStyling.ActiveStyle.Colors.Raised, HazardStyling.ActiveStyle.Colors.Border);
     }
