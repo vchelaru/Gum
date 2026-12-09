@@ -144,13 +144,19 @@ public class FormsThemeImporter : IFormsThemeImporter
 
         // The prerequisites apply before the elements are imported, since they can need what the
         // prerequisites add (a Skia shape Standard, for example). A theme's Standards are replaced
-        // whole but never their animations: Add Forms has never touched those.
+        // whole but never their animations: Add Forms has never touched those. The theme's font files
+        // are copied here too, before the import's reload, because the reload starts generating
+        // missing fonts in the background and would race the copy for the same FontCache files.
         ImportResult result = await _importService.ImportAsync(
             selections,
             theme,
             _sourceService.GetSourceBase(themeProjectPath),
             destinationSubfolder: string.Empty,
-            beforeImport: () => ApplyRequirements(diff, project),
+            beforeImport: () =>
+            {
+                ApplyRequirements(diff, project);
+                CopyUnreferencedFontFiles(themeDirectory);
+            },
             replaceStandardAnimations: false);
 
         if (result.ConflictingElements.Count > 0)
@@ -160,8 +166,6 @@ public class FormsThemeImporter : IFormsThemeImporter
                 string.Join("\n", result.ConflictingElements));
             return false;
         }
-
-        CopyUnreferencedFontFiles(themeDirectory);
 
         if (result.SkippedElements.Count > 0)
         {
