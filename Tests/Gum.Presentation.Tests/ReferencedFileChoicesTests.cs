@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using Gum.ToolStates;
@@ -27,10 +28,11 @@ public class ReferencedFileChoicesTests : BaseTestClass
         Mock<IProjectState> projectState = new Mock<IProjectState>();
         projectState.SetupGet(state => state.GumProjectSave).Returns(_project);
         projectState.SetupGet(state => state.ProjectDirectory).Returns(_projectDirectory);
-        _choices = new ReferencedFileChoices(projectState.Object, _changeVersion);
+        _choices = new ReferencedFileChoices(projectState.Object, _changeVersion, new Lazy<IFileWatchManager>(() => _fileWatch.Object));
     }
 
     private readonly ProjectChangeVersion _changeVersion = new ProjectChangeVersion();
+    private readonly Mock<IFileWatchManager> _fileWatch = new Mock<IFileWatchManager>();
 
     public override void Dispose()
     {
@@ -113,7 +115,7 @@ public class ReferencedFileChoicesTests : BaseTestClass
     }
 
     [Fact]
-    public void GetChoices_ListsOnlyFilesAVariableNamesNotTheFilesThoseFilesLoad()
+    public void GetChoices_ListsTheFilesThoseFilesLoad_OnlyAmongTheUnreferencedFiles()
     {
         AddSprite("Sheet", "Anims/hero.achx", createFile: false);
         Directory.CreateDirectory(_projectDirectory + "Anims");
@@ -122,7 +124,7 @@ public class ReferencedFileChoicesTests : BaseTestClass
             "<AnimationChain><Name>Run</Name><Frame><TextureName>run.png</TextureName></Frame></AnimationChain></AnimationChainArraySave>");
         File.WriteAllText(_projectDirectory + "Anims/run.png", "");
         AddInstance("Label", "Text", "CustomFontFile", "Fonts/pixel.fnt", createFile: false);
-        _component.DefaultState.Variables.Add(new VariableSave { Name = "Label.UseCustomFont", Type = "bool", Value = true, SetsValue = true });
+        _component.DefaultState!.Variables.Add(new VariableSave { Name = "Label.UseCustomFont", Type = "bool", Value = true, SetsValue = true });
         Directory.CreateDirectory(_projectDirectory + "Fonts");
         File.WriteAllText(_projectDirectory + "Fonts/pixel.fnt", "info face=\"Pixel\" size=12\npage id=0 file=\"pixel_0.png\"\n");
         File.WriteAllText(_projectDirectory + "Fonts/pixel_0.png", "");
@@ -130,7 +132,9 @@ public class ReferencedFileChoicesTests : BaseTestClass
 
         IReadOnlyList<string> choices = _choices.GetChoices(_ => true, currentValue: null);
 
-        choices.ShouldBe(new[] { "Anims/direct.png", "Anims/hero.achx", "Fonts/pixel.fnt" });
+        // The .achx frame and the .fnt page are on disk, so the folder scan lists them after the files
+        // a variable names.
+        choices.ShouldBe(new[] { "Anims/direct.png", "Anims/hero.achx", "Fonts/pixel.fnt", "Anims/run.png", "Fonts/pixel_0.png" });
     }
 
     [Fact]
@@ -159,7 +163,7 @@ public class ReferencedFileChoicesTests : BaseTestClass
     public void GetChoices_WithNoProject_ListsOnlyTheCurrentValue()
     {
         Mock<IProjectState> noProject = new Mock<IProjectState>();
-        ReferencedFileChoices choices = new ReferencedFileChoices(noProject.Object, new ProjectChangeVersion());
+        ReferencedFileChoices choices = new ReferencedFileChoices(noProject.Object, new ProjectChangeVersion(), new Lazy<IFileWatchManager>(Mock.Of<IFileWatchManager>));
 
         choices.GetChoices(_ => true, currentValue: null).ShouldBeEmpty();
         choices.GetChoices(_ => true, currentValue: "a.png").ShouldBe(new[] { "a.png" });
@@ -187,6 +191,8 @@ public class ReferencedFileChoicesTests : BaseTestClass
         _choices.GetChoices(_ => true, currentValue: null).Count.ShouldBe(2);
 
         File.Delete(_projectDirectory + "second.png");
+        // The delete reaches the folder scan through the file watch, but not the project walk.
+        _fileWatch.Raise(watch => watch.FilesAddedOrRemoved += null);
 
         _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
     }
@@ -199,19 +205,87 @@ public class ReferencedFileChoicesTests : BaseTestClass
         ComponentSave otherComponent = new ComponentSave { Name = "Other" };
         otherComponent.States.Add(new StateSave { Name = "Default", ParentContainer = otherComponent });
         otherComponent.Instances.Add(new InstanceSave { Name = "S", BaseType = "Sprite", ParentContainer = otherComponent });
-        otherComponent.DefaultState.Variables.Add(new VariableSave { Name = "S.SourceFile", Type = "string", Value = "other.png", IsFile = true, SetsValue = true });
+        otherComponent.DefaultState!.Variables.Add(new VariableSave { Name = "S.SourceFile", Type = "string", Value = "other.png", IsFile = true, SetsValue = true });
         other.Components.Add(otherComponent);
-        File.WriteAllText(_projectDirectory + "other.png", "");
         GumProjectSave? current = _project;
         Mock<IProjectState> projectState = new Mock<IProjectState>();
         projectState.SetupGet(state => state.GumProjectSave).Returns(() => current);
-        ReferencedFileChoices choices = new ReferencedFileChoices(projectState.Object, new ProjectChangeVersion());
+        ReferencedFileChoices choices = new ReferencedFileChoices(projectState.Object, new ProjectChangeVersion(), new Lazy<IFileWatchManager>(Mock.Of<IFileWatchManager>));
         choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
 
         current = other;
         ObjectFinder.Self.GumProjectSave = other;
+        File.WriteAllText(_projectDirectory + "other.png", "");
 
-        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "other.png" });
+        // first.png is still on disk, so it stays as an unreferenced file.
+        choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "other.png", "first.png" });
+    }
+
+    [Fact]
+    public void GetChoices_ListsUnreferencedFilesUnderTheProjectFolder_AfterTheReferencedOnes()
+    {
+        AddSprite("Zebra", "zebra.png");
+        WriteFile("Art/apple.png");
+        WriteFile("Art/Deep/banana.png");
+        WriteFile("notes.txt");
+
+        IReadOnlyList<string> choices = _choices.GetChoices(ReferencedFileChoices.AcceptingExtensions("Images|*.png"), currentValue: null);
+
+        choices.ShouldBe(new[] { "zebra.png", "Art/apple.png", "Art/Deep/banana.png" });
+    }
+
+    [Fact]
+    public void GetChoices_FolderScan_SkipsHiddenBuildAndPackageFoldersAndTheFontCache()
+    {
+        WriteFile("kept.png");
+        WriteFile(".git/objects/a.png");
+        WriteFile("Art/.cache/b.png");
+        WriteFile("bin/Debug/c.png");
+        WriteFile("Game/obj/d.png");
+        WriteFile("node_modules/pkg/e.png");
+        WriteFile("FontCache/Font18Arial_0.png");
+
+        IReadOnlyList<string> choices = _choices.GetChoices(_ => true, currentValue: null);
+
+        choices.ShouldBe(new[] { "kept.png" });
+    }
+
+    [Fact]
+    public void GetChoices_FolderScan_StopsAtTheFileLimit()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            WriteFile($"file{i}.png");
+        }
+        _choices.FolderScanFileLimit = 3;
+
+        IReadOnlyList<string> choices = _choices.GetChoices(_ => true, currentValue: null);
+
+        choices.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void GetChoices_FolderScan_IsReusedUntilTheFileWatchReportsAnAddOrRemove()
+    {
+        WriteFile("first.png");
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        WriteFile("second.png");
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png" });
+
+        _fileWatch.Raise(watch => watch.FilesAddedOrRemoved += null);
+        _choices.GetChoices(_ => true, currentValue: null).ShouldBe(new[] { "first.png", "second.png" });
+    }
+
+    [Fact]
+    public void GetChoices_CurrentValueFoundByTheFolderScan_IsListedOnceInItsOwnSpelling()
+    {
+        AddSprite("Zebra", "zebra.png");
+        WriteFile("Art/apple.png");
+
+        IReadOnlyList<string> choices = _choices.GetChoices(_ => true, currentValue: "./Art/apple.png");
+
+        choices.ShouldBe(new[] { "zebra.png", "./Art/apple.png" });
     }
 
     [Theory]
@@ -237,6 +311,13 @@ public class ReferencedFileChoicesTests : BaseTestClass
         ReferencedFileChoices.AcceptingExtensions(filter)(path).ShouldBe(expected);
     }
 
+    private void WriteFile(string relativePath)
+    {
+        string path = _projectDirectory + relativePath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "");
+    }
+
     private void AddSprite(string name, string sourceFile, bool createFile = true)
     {
         AddInstance(name, "Sprite", "SourceFile", sourceFile, createFile);
@@ -245,13 +326,13 @@ public class ReferencedFileChoicesTests : BaseTestClass
     private void AddText(string name, string customFontFile)
     {
         AddInstance(name, "Text", "CustomFontFile", customFontFile, createFile: true);
-        _component.DefaultState.Variables.Add(new VariableSave { Name = name + ".UseCustomFont", Type = "bool", Value = true, SetsValue = true });
+        _component.DefaultState!.Variables.Add(new VariableSave { Name = name + ".UseCustomFont", Type = "bool", Value = true, SetsValue = true });
     }
 
     private void AddInstance(string name, string baseType, string variable, string file, bool createFile)
     {
         _component.Instances.Add(new InstanceSave { Name = name, BaseType = baseType, ParentContainer = _component });
-        _component.DefaultState.Variables.Add(new VariableSave
+        _component.DefaultState!.Variables.Add(new VariableSave
         {
             Name = name + "." + variable,
             Type = "string",

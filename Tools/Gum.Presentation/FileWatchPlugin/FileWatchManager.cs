@@ -161,15 +161,33 @@ public class FileWatchManager : IFileWatchManager
         fileSystemWatchers.Clear();
     }
 
+    /// <inheritdoc/>
+    public event Action? FilesAddedOrRemoved;
+
     // Watcher-thread entry points: each only hands its event to the UI thread.
     internal void HandleRename(object? sender, RenamedEventArgs e)
-        => RunOnUiThread(isOnIgnoreList => ReactToRename(e, isOnIgnoreList), e.FullPath);
+        => RunOnUiThread(isOnIgnoreList =>
+        {
+            FilesAddedOrRemoved?.Invoke();
+            ReactToRename(e, isOnIgnoreList);
+        }, e.FullPath);
 
     internal void HandleFileSystemDelete(object? sender, FileSystemEventArgs e)
-        => RunOnUiThread(isOnIgnoreList => ReactToDelete(e, isOnIgnoreList), e.FullPath);
+        => RunOnUiThread(isOnIgnoreList =>
+        {
+            FilesAddedOrRemoved?.Invoke();
+            ReactToDelete(e, isOnIgnoreList);
+        }, e.FullPath);
 
     internal void HandleFileSystemChange(object? sender, FileSystemEventArgs e)
-        => RunOnUiThread(isOnIgnoreList => ReactToChangeOrCreate(e, isOnIgnoreList), e.FullPath);
+        => RunOnUiThread(isOnIgnoreList =>
+        {
+            if (e.ChangeType == WatcherChangeTypes.Created)
+            {
+                FilesAddedOrRemoved?.Invoke();
+            }
+            ReactToChangeOrCreate(e, isOnIgnoreList);
+        }, e.FullPath);
 
     // Raised on a watcher thread when the watcher overflows its buffer or loses a watch (e.g. the
     // Linux inotify limit), after which external changes can go unnoticed.

@@ -145,6 +145,33 @@ public class FileWatchManagerTests : BaseTestClass
         return condition();
     }
 
+    [Theory]
+    [InlineData(WatcherChangeTypes.Created, true)]
+    [InlineData(WatcherChangeTypes.Deleted, true)]
+    [InlineData(WatcherChangeTypes.Renamed, true)]
+    [InlineData(WatcherChangeTypes.Changed, false)]
+    public void FilesAddedOrRemoved_IsRaisedForCreateDeleteAndRename_NotForAContentChange(WatcherChangeTypes change, bool expected)
+    {
+        FileWatchManager sut = BuildSut(out _, out _, out _, new FilePath(_tempDirectory + "/"));
+        int raised = 0;
+        sut.FilesAddedOrRemoved += () => raised++;
+
+        switch (change)
+        {
+            case WatcherChangeTypes.Renamed:
+                sut.HandleRename(null, new RenamedEventArgs(change, _tempDirectory, "new.png", "old.png"));
+                break;
+            case WatcherChangeTypes.Deleted:
+                sut.HandleFileSystemDelete(null, new FileSystemEventArgs(change, _tempDirectory, "gone.png"));
+                break;
+            default:
+                sut.HandleFileSystemChange(null, new FileSystemEventArgs(change, _tempDirectory, "a.png"));
+                break;
+        }
+
+        (raised > 0).ShouldBe(expected);
+    }
+
     [Fact]
     public void EnableWithDirectories_ShouldReportEachWatchersErrorToOutput()
     {
