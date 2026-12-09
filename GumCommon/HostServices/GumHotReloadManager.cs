@@ -2542,8 +2542,6 @@ public class GumHotReloadManager : IGumHotReloadManager
             }
         }
 
-        context.Applied.TryGetValue(element, out HashSet<string>? appliedToElement);
-
         // The live value of a variable an old row wrote came from that row, not from the file, so the
         // file's value (what a restart shows) is applied again whatever the old file held.
         HashSet<string> oldRowTargets = GetRowTargets(oldState);
@@ -2564,20 +2562,7 @@ public class GumHotReloadManager : IGumHotReloadManager
 
             if (!applies)
             {
-                string rootName = variable.GetRootName();
-                if (string.IsNullOrEmpty(variable.SourceObject))
-                {
-                    // A lower layer (the base type) set this on the element earlier in this reload.
-                    applies = appliedToElement != null && appliedToElement.Contains(rootName);
-                }
-                else
-                {
-                    GraphicalUiElement? target = element.GetGraphicalUiElementByName(variable.SourceObject);
-                    applies = target != null
-                        && (context.Recreated.Contains(target)
-                            || (context.Applied.TryGetValue(target, out HashSet<string>? appliedToTarget)
-                                && appliedToTarget.Contains(rootName)));
-                }
+                applies = WasResetThisReload(element, variable.Name, context);
             }
 
             if (applies)
@@ -2589,6 +2574,43 @@ public class GumHotReloadManager : IGumHotReloadManager
         // Lists (variable references) are applied as ever.
         changed.VariableLists.AddRange(state.VariableLists);
         return changed;
+    }
+
+    /// <summary>
+    /// Whether something earlier in this reload set <paramref name="name"/> (a path such as
+    /// <c>Button1.Background.Width</c>) under <paramref name="element"/>: a lower layer, a reset in an
+    /// instance's own element at any depth, or a rebuilt instance on the path. A fresh build applies
+    /// this element's value after all of those, so the reload has to apply it again.
+    /// </summary>
+    private static bool WasResetThisReload(GraphicalUiElement element, string name, ReloadContext context)
+    {
+        GraphicalUiElement current = element;
+        string remaining = name;
+        while (true)
+        {
+            if (context.Applied.TryGetValue(current, out HashSet<string>? applied) && applied.Contains(remaining))
+            {
+                return true;
+            }
+
+            int dot = remaining.IndexOf('.');
+            if (dot < 0)
+            {
+                return false;
+            }
+
+            GraphicalUiElement? next = current.GetGraphicalUiElementByName(remaining.Substring(0, dot));
+            if (next == null)
+            {
+                return false;
+            }
+            if (context.Recreated.Contains(next))
+            {
+                return true;
+            }
+            current = next;
+            remaining = remaining.Substring(dot + 1);
+        }
     }
 
     private static bool ValuesMatch(object? oldValue, object? newValue)
