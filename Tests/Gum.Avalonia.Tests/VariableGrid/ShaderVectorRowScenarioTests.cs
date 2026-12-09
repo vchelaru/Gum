@@ -25,7 +25,11 @@ public class ShaderVectorRowScenarioTests : IDisposable
 
     public void Dispose() => ShaderParameterReader.Reader = null;
 
-    private static InstanceSave ShowAVectorParameter(VariableGridHarness grid, int componentCount = 4)
+    /// <summary>
+    /// Shows Card.Box with a compiled stand-in for Shaders/Outline.slang declaring a float Thickness and a float vector Tint.
+    /// <paramref name="arrange"/> runs on Card before Box is selected.
+    /// </summary>
+    internal static InstanceSave ShowAVectorParameter(VariableGridHarness grid, int componentCount = 4, Action<ComponentSave>? arrange = null)
     {
         ShaderParameterReader.Reader = _ => new List<ShaderParameterInfo>
         {
@@ -37,6 +41,7 @@ public class ShaderVectorRowScenarioTests : IDisposable
         ComponentSave card = grid.Project.AddComponent("Card");
         InstanceSave box = grid.Project.AddInstance(card, "Box", "Container");
         card.GetDefaultStateOrThrow().SetValue("Box.SourceShaderFile", "Shaders/Outline.slang", "string");
+        arrange?.Invoke(card);
 
         AttachEffect(box);
 

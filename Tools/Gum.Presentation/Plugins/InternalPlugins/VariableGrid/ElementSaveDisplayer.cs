@@ -361,7 +361,7 @@ public class ElementSaveDisplayer
     /// swatch stays editable and silently loses its value on the next apply (issue #4942).
     /// </summary>
     // A row bound to a design token shows the token as a pill in its field (#8996), so it gets no "Set by" line.
-    private static string? SetByCaption(string rightSide) =>
+    internal static string? SetByCaption(string rightSide) =>
         DesignTokenReferences.IsSingleToken(rightSide) ? null : "Set by " + rightSide;
 
     // The right side a row's caption shows. A composite token line (Color = {Brand:c}) expands to channel reads of the
