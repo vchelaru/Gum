@@ -66,8 +66,11 @@
 
       Bumped from 0.9.4 to 0.10.1 for issue #7808 (0.10.1 signs its DX12 shaders, which DirectX 12
       refuses unsigned). Apos.Shapes.KNI 0.10.x requires KNI 4.3.9001 (#7842).
+
+      Bumped from 0.10.1 to 0.11.1 for issue #9010 (0.11.0 packs the GL shaders with gzip instead
+      of Brotli, which the browser lacks, so shapes draw on MonoGame web).
     -->
-    <AposShapesVersion>0.10.1</AposShapesVersion>
+    <AposShapesVersion>0.11.1</AposShapesVersion>
   </PropertyGroup>
 
   <!--

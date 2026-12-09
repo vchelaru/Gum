@@ -6,7 +6,7 @@ using RenderingLibrary.Graphics;
 namespace Gum.Renderables;
 
 /// <summary>
-/// Draws an SVG document through Apos.Shapes' <see cref="ShapeBatch.DrawSvg(ShapeSvg, Vector2, float, float, Vector2, float)"/>.
+/// Draws an SVG document through Apos.Shapes' <see cref="ShapeBatch.DrawSvg(ShapeSvg, Vector2, float, float, Vector2, float, Gradient?)"/>.
 /// Every filled element is solved from its own curves in the pixel shader and strokes go through
 /// the path renderer, so the drawing stays exact at any size, rotation, and zoom, and it stays
 /// inside the batch's single draw call.
