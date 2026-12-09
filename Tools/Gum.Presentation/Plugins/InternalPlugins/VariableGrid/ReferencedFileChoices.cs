@@ -6,6 +6,7 @@ using Gum.Bundle;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
+using Gum.ProjectServices;
 using Gum.ToolStates;
 using ToolsUtilities;
 
@@ -95,6 +96,23 @@ public class ReferencedFileChoices
         return Sorted(referenced.Values).Concat(Sorted(unreferenced.Values)).ToList();
     }
 
+    /// <summary>
+    /// True when a variable in the project names <paramref name="path"/> (project-relative or absolute,
+    /// in any spelling), as opposed to a file the drop-down lists only because it is in the project folder.
+    /// </summary>
+    public bool IsReferenced(string path)
+    {
+        if (_projectState.GumProjectSave is not { FullFileName: { Length: > 0 } projectFile } project)
+        {
+            return false;
+        }
+
+        string projectDirectory = Path.GetDirectoryName(projectFile)!;
+        FilePath target = new FilePath(Path.GetFullPath(Path.Combine(projectDirectory, path)));
+        return GetReferencedFiles(project, projectFile, projectDirectory)
+            .Any(file => new FilePath(Path.GetFullPath(Path.Combine(projectDirectory, file))) == target);
+    }
+
     private static IEnumerable<string> Sorted(IEnumerable<string> files) =>
         files.OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ThenBy(file => file, StringComparer.Ordinal);
 
@@ -164,8 +182,8 @@ public class ReferencedFileChoices
         string name = Path.GetFileName(folder);
         return name.StartsWith('.')
             || SkippedFolderNames.Contains(name)
-            // Generated bitmap fonts; the font rows point at the font, not its cache.
-            || (isTopLevel && string.Equals(name, "FontCache", StringComparison.OrdinalIgnoreCase))
+            // Folders the tool writes itself (generated bitmap fonts, exported events), not files anyone picks.
+            || (isTopLevel && NewProjectLayout.OptionalGumFolders.Contains(name, StringComparer.OrdinalIgnoreCase))
             || IsHidden(folder);
     }
 

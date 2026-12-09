@@ -81,6 +81,8 @@ public class PropertyGridManagerFileChoicesTests : BaseTestClass
             .Returns((IReadOnlyList<string> held) => held.Contains("Shaders/Blur.slang") ? new[] { "Sepia.slang" } : new[] { "Blur.slang", "Sepia.slang" });
         _mocker.GetMock<IBuiltInShaderFiles>()
             .Setup(shaders => shaders.CopyIntoProject("Blur.slang")).Returns("Shaders/Blur.slang");
+        // The project uses its copy, which hides the shipped one.
+        AddInstance("Shaded", "Sprite", "SourceShaderFile", "Shaders/Blur.slang");
         StateReferencingInstanceMember shader = CreateMember("SourceShaderFile");
         StateReferencingInstanceMember sprite = CreateMember("SourceFile");
         PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
@@ -93,6 +95,25 @@ public class PropertyGridManagerFileChoicesTests : BaseTestClass
         ((Func<string, string?>)shader.PropertiesToSetOnDisplayer["ImportBuiltIn"])("Blur.slang").ShouldBe("Shaders/Blur.slang");
         sprite.PropertiesToSetOnDisplayer.ContainsKey("BuiltInChoices").ShouldBeFalse();
         sprite.PropertiesToSetOnDisplayer.ContainsKey("ImportBuiltIn").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void UpdateFileFilters_ShaderRow_AnUnusedProjectCopyFoundInTheFolder_DoesNotHideTheShippedShader()
+    {
+        // Picking the shipped shader over a differing copy asks before replacing it, so both stay listed.
+        _mocker.GetMock<IBuiltInShaderFiles>()
+            .Setup(shaders => shaders.GetOffered(It.IsAny<IReadOnlyList<string>>()))
+            .Returns((IReadOnlyList<string> held) => held.Contains("Shaders/Blur.slang") ? new[] { "Sepia.slang" } : new[] { "Blur.slang", "Sepia.slang" });
+        Directory.CreateDirectory(_projectDirectory + "Shaders");
+        File.WriteAllText(_projectDirectory + "Shaders/Blur.slang", "// edited copy");
+        StateReferencingInstanceMember shader = CreateMember("SourceShaderFile");
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+
+        sut.UpdateFileFilters(Categorize(shader), _component, null);
+
+        Func<IReadOnlyList<string>, IReadOnlyList<string>> offered =
+            (Func<IReadOnlyList<string>, IReadOnlyList<string>>)shader.PropertiesToSetOnDisplayer["BuiltInChoices"];
+        offered(ChoicesOf(shader)(null)).ShouldBe(new[] { "Blur.slang", "Sepia.slang" });
     }
 
     [Fact]

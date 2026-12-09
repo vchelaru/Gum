@@ -235,9 +235,11 @@ public class ReferencedFileChoicesTests : BaseTestClass
     }
 
     [Fact]
-    public void GetChoices_FolderScan_SkipsHiddenBuildAndPackageFoldersAndTheFontCache()
+    public void GetChoices_FolderScan_SkipsHiddenBuildAndPackageFoldersAndTheToolsOwnFolders()
     {
         WriteFile("kept.png");
+        WriteFile("EventExport/gum_events.json");
+        WriteFile("Art/EventExport/kept.json");
         WriteFile(".git/objects/a.png");
         WriteFile("Art/.cache/b.png");
         WriteFile("bin/Debug/c.png");
@@ -247,7 +249,18 @@ public class ReferencedFileChoicesTests : BaseTestClass
 
         IReadOnlyList<string> choices = _choices.GetChoices(_ => true, currentValue: null);
 
-        choices.ShouldBe(new[] { "kept.png" });
+        choices.ShouldBe(new[] { "Art/EventExport/kept.json", "kept.png" });
+    }
+
+    [Fact]
+    public void IsReferenced_IsTrueOnlyForAFileAVariableNames_InAnySpelling()
+    {
+        AddSprite("Hero", "Art/hero.png");
+        WriteFile("Art/loose.png");
+
+        _choices.IsReferenced("Art/hero.png").ShouldBeTrue();
+        _choices.IsReferenced("./Art/../Art/hero.png").ShouldBeTrue();
+        _choices.IsReferenced("Art/loose.png").ShouldBeFalse();
     }
 
     [Fact]
