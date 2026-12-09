@@ -4,6 +4,7 @@ using Gum.DataTypes.Variables;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.DesignTokens;
+using Gum.ProjectServices;
 using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
@@ -188,5 +189,31 @@ public class TokensTabAddDeleteTests : BaseTestClass
     public void HistoryName_ShouldNameTheShownFile()
     {
         _sut.HistoryName.ShouldBe("Design · Design.tokens.json");
+    }
+
+    [Fact]
+    public void RefreshIfStale_WithRecount_ShouldPickUpANewUsage_AndWithoutItSkipTheScan()
+    {
+        StateSave state = _project.Components[0].States[0];
+        ((VariableListSave<string>)state.VariableLists.Single(list => list.Name == "VariableReferences")).Value.Add("X = {Design:colors.link}");
+
+        _sut.RefreshIfStale();
+        Row("colors.link").UsedBy.ShouldBe(0);
+
+        _sut.RefreshIfStale(recountUsages: true);
+        Row("colors.link").UsedBy.ShouldBe(1);
+    }
+
+    [Fact]
+    public void DeleteToken_ThenUndo_ShouldRestoreTheToken_AndItsUsages()
+    {
+        _sut.DeleteToken(Row("numbers.padding"));
+
+        _sut.PerformUndo();
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        Row("numbers.padding").UsedBy.ShouldBe(2);
+        DesignTokenResolution.GetTokenTable(_project, _project.DesignTokenFiles)
+            .Single(token => token.Path == "numbers.padding").Value.ShouldBe("24");
     }
 }

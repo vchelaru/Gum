@@ -228,14 +228,28 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     /// <summary>
     /// <see cref="Refresh"/> when the project, its token file list, or a token file (<see cref="DesignTokenResolution.Generation"/>)
-    /// changed since the table was filled.
+    /// changed since the table was filled; with <paramref name="recountUsages"/>, also when a Used by count did. Any element
+    /// edit can change a count, so the tab recounts when it is shown and after edits while it is shown, never while hidden.
     /// </summary>
-    public void RefreshIfStale()
+    public void RefreshIfStale(bool recountUsages = false)
     {
-        if (KeyOf(_projectState.GumProjectSave) != _shownKey)
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (KeyOf(project) != _shownKey)
         {
             Refresh();
         }
+        else if (recountUsages && project != null && IsTableVisible && UsagesChanged(project))
+        {
+            RefreshKeepingRow(SelectedRow?.Path);
+        }
+    }
+
+    private bool UsagesChanged(GumProjectSave project)
+    {
+        IReadOnlyDictionary<string, int> counts = DesignTokenUsages.CountByReference(project);
+        string prefix = "{" + SelectedFile?.Alias + ":";
+        return Rows.Where(row => row.IsToken)
+            .Any(row => (counts.TryGetValue(prefix + row.Path + "}", out int count) ? count : 0) != row.UsedBy);
     }
 
     /// <inheritdoc/>

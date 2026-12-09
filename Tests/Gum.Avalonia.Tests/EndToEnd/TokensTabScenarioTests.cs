@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Gum.Avalonia.Panels;
 using Gum.Avalonia.Plugins.DesignTokens;
@@ -206,7 +207,7 @@ public class TokensTabScenarioTests
         undoContext.CanUndo().ShouldBeTrue();
 
         // Clicking into the History tab keeps the token file's history in use, as a menu does.
-        ((HistoryTabView)history).History.Focus();
+        input.Click(((HistoryTabView)history).History);
         undoContext.ActiveTarget.ShouldBeSameAs(viewModel);
         Gum.Plugins.Undos.UndosViewModel historyViewModel = (Gum.Plugins.Undos.UndosViewModel)history.DataContext!;
         historyViewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[] { "Set numbers.gap to 32" });
@@ -218,6 +219,42 @@ public class TokensTabScenarioTests
 
         input.Click(outside);
         undoContext.ActiveTarget.ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheCanvasAfterTheTab_ReturnsEditUndoToTheElementHistory()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabCanvasClick9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "numbers": { "$type": "number", "gap": { "$value": 8 } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        HeadlessWindowDriver.DetachFromHost(view);
+        // The canvas takes no focus on a click; a plain filled border stands in for it.
+        Border canvas = new Border { Height = 100, Background = Brushes.Gray, Focusable = false };
+        StackPanel content = new StackPanel();
+        content.Children.Add(canvas);
+        content.Children.Add(view);
+        using IDisposable release = new ReleaseChildren(content);
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(content, width: 700, height: 500, framesFolderName: "GumTokensTabCanvasClick9018");
+        IUndoContext undoContext = TestAppBuilder.Services.GetRequiredService<IUndoContext>();
+        UndoScope.Track(input.Window, undoContext);
+        input.TypeAndEnter(ValueBox(view, "8"), "32");
+        input.Click(ValueBox(view, "32"));
+        undoContext.ActiveTarget.ShouldBeSameAs(view.DataContext);
+        string written = File.ReadAllText(tokenPath);
+
+        input.Click(canvas);
+        undoContext.ActiveTarget.ShouldBeNull();
+        undoContext.PerformUndo();
+
+        File.ReadAllText(tokenPath).ShouldBe(written);
     }
 
     [AvaloniaFact]
