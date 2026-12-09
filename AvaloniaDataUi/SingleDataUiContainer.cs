@@ -34,9 +34,22 @@ public class SingleDataUiContainer : ContentControl
 
     /// <summary>
     /// Whether this row is one cell of a row shared with another member, so its label takes only the
-    /// width its text needs. Set before the row's member is assigned.
+    /// width its text needs. Set before the row's member is assigned; a later change reaches the
+    /// current displayer.
     /// </summary>
-    public bool IsCompact { get; set; }
+    public bool IsCompact
+    {
+        get => _isCompact;
+        set
+        {
+            _isCompact = value;
+            if (Displayer is AvaloniaDataUi.Controls.DataUiDisplayBase displayBase)
+            {
+                displayBase.IsCompact = value;
+            }
+        }
+    }
+    private bool _isCompact;
 
     /// <summary>The displayer currently hosted, if any.</summary>
     public Control? Displayer { get; private set; }

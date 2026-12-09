@@ -55,6 +55,11 @@ internal sealed class PairedRowView : Panel
         }
 
         _isStacked = !double.IsInfinity(availableSize.Width) && needed > availableSize.Width;
+        // Stacked cells are full rows, so they take the grid's label column like every single row.
+        foreach (SingleDataUiContainer container in _containers)
+        {
+            container.IsCompact = !_isStacked;
+        }
 
         if (_isStacked)
         {

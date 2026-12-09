@@ -161,6 +161,15 @@ public class TextBoxDisplay : DataUiDisplayBase, ISetDefaultable
     {
         _logic.InstanceMember = InstanceMember;
         _lastApplyValueResult = null;
+        ConfigureLabelColumn();
+        _textBox.ClearValue(TemplatedControl.BackgroundProperty);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnIsCompactChanged() => ConfigureLabelColumn();
+
+    private void ConfigureLabelColumn()
+    {
         if (IsCompact)
         {
             DataUiRowLayout.ConfigureCompactLabelColumn(_grid.ColumnDefinitions[0]);
@@ -169,7 +178,6 @@ public class TextBoxDisplay : DataUiDisplayBase, ISetDefaultable
         {
             DataUiRowLayout.ConfigureLabelColumn(_grid.ColumnDefinitions[0], InstanceMember?.FirstGridLength ?? 100);
         }
-        _textBox.ClearValue(TemplatedControl.BackgroundProperty);
     }
 
     /// <inheritdoc/>
