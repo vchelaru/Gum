@@ -38,23 +38,23 @@ public class TokenReferenceSnapshotRewriteTests : BaseTestClass
             new Lazy<IVariableReferenceLogic>(() => new Mock<IVariableReferenceLogic>().Object));
     }
 
-    private List<string> Lines => (List<string>)_card.DefaultState.VariableLists.Single().ValueAsIList!;
+    private List<string> Lines => (List<string>)_card.DefaultState!.VariableLists.Single().ValueAsIList!;
 
-    private VariableSave Title => _card.DefaultState.Variables.Single(variable => variable.Name == "Title.Text");
+    private VariableSave Title => _card.DefaultState!.Variables.Single(variable => variable.Name == "Title.Text");
 
-    private object? Width => _card.DefaultState.Variables.FirstOrDefault(variable => variable.Name == "Width")?.Value;
+    private object? Width => _card.DefaultState!.Variables.FirstOrDefault(variable => variable.Name == "Width")?.Value;
 
     [Fact]
     public void Rewrite_ShouldKeepTheNewName_WhenAnOlderEditIsUndoneOrRedone_AndTheBackwardRewriteRestoresTheOldName()
     {
-        _card.DefaultState.VariableLists.Add(new VariableListSave<string>
+        _card.DefaultState!.VariableLists.Add(new VariableListSave<string>
         {
             Name = "VariableReferences", Type = "string",
             Value = new List<string> { "Red = {Design:colors.primary}.Red", "Height = {Design:colors.primaryDark}.Red" },
         });
-        _card.DefaultState.Variables.Add(new VariableSave { Name = "Title.Text", Type = "string", SetsValue = true, Value = "[Color={Design:colors.primary}]Hi[/Color]" });
+        _card.DefaultState!.Variables.Add(new VariableSave { Name = "Title.Text", Type = "string", SetsValue = true, Value = "[Color={Design:colors.primary}]Hi[/Color]" });
         _undoManager.RecordState();
-        _card.DefaultState.Variables.Add(new VariableSave { Name = "Width", Type = "float", SetsValue = true, Value = 80f });
+        _card.DefaultState!.Variables.Add(new VariableSave { Name = "Width", Type = "float", SetsValue = true, Value = 80f });
         _undoManager.RecordUndo();
 
         // The rename writes the live rows, then the snapshots.
