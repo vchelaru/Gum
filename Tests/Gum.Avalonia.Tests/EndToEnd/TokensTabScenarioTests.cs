@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Gum.Avalonia.Panels;
 using Gum.Avalonia.Plugins.DesignTokens;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Services;
@@ -14,6 +15,8 @@ using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.Plugins.InternalPlugins.VariableGrid;
+using Gum.Services.Dialogs;
+using Gum.Undo;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
@@ -164,6 +167,100 @@ public class TokensTabScenarioTests
         input.Layout();
         return control.TranslatePoint(new Point(control.Bounds.Width * fractionX, control.Bounds.Height * fractionY), input.Window)
             ?? throw new InvalidOperationException($"{control.GetType().Name} is not in the window.");
+    }
+
+    [AvaloniaFact]
+    public void FocusInTheTab_PointsEditUndoAndTheHistoryTabAtTheTokenFile_UntilFocusMovesElsewhere()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabUndoContext9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        const string tokens = """
+            {
+              "numbers": { "$type": "number", "gap": { "$value": 8 } }
+            }
+            """;
+        File.WriteAllText(tokenPath, tokens);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        Control history = (Control)tabs.RightBottom.Single(tab => tab.Title == "History").Content;
+        HeadlessWindowDriver.DetachFromHost(view);
+        HeadlessWindowDriver.DetachFromHost(history);
+        TextBox outside = new TextBox();
+        StackPanel content = new StackPanel();
+        content.Children.Add(outside);
+        content.Children.Add(view);
+        content.Children.Add(history);
+        // The tab views are the run's singletons; the panel lets go of them at the end so later tests can host them.
+        using IDisposable release = new ReleaseChildren(content);
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(content, width: 700, height: 500, framesFolderName: "GumTokensTabUndoContext9018");
+        IUndoContext undoContext = TestAppBuilder.Services.GetRequiredService<IUndoContext>();
+        UndoScope.Track(input.Window, undoContext);
+        TokensTabViewModel viewModel = (TokensTabViewModel)view.DataContext!;
+
+        input.TypeAndEnter(ValueBox(view, "8"), "32");
+        input.Click(ValueBox(view, "32"));
+
+        undoContext.ActiveTarget.ShouldBeSameAs(viewModel);
+        undoContext.CanUndo().ShouldBeTrue();
+
+        // Clicking into the History tab keeps the token file's history in use, as a menu does.
+        ((HistoryTabView)history).History.Focus();
+        undoContext.ActiveTarget.ShouldBeSameAs(viewModel);
+        Gum.Plugins.Undos.UndosViewModel historyViewModel = (Gum.Plugins.Undos.UndosViewModel)history.DataContext!;
+        historyViewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[] { "Set numbers.gap to 32" });
+        input.Layout();
+        history.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HistorySource").Text.ShouldBe("History of Brand · Brand.tokens.json");
+
+        undoContext.PerformUndo();
+        File.ReadAllText(tokenPath).ShouldBe(tokens);
+
+        input.Click(outside);
+        undoContext.ActiveTarget.ShouldBeNull();
+    }
+
+    [AvaloniaFact]
+    public void PlusToken_AddsANamedColor_UsedByShowsTheCount_AndRowDelete_AsksFirstForAUsedToken()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabAddDelete9018");
+        string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
+        File.WriteAllText(tokenPath, """
+            {
+              "numbers": { "$type": "number", "gap": { "$value": 8 } }
+            }
+            """);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave card = fixture.AddComponent("Card");
+        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Width = {Brand:numbers.gap}" },
+        });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
+        using HeadlessWindowDriver input = new HeadlessWindowDriver(view, width: 760, height: 420, framesFolderName: "GumTokensTabAddDelete9018");
+
+        view.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Name == "UsedBy").Select(text => text.Text).ShouldBe(new[] { "1" });
+
+        fixture.Dialogs.AnswerNextUserString("accent");
+        input.Click(view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "+ Token"));
+        input.ContextMenuHeaders().ShouldBe(new[] { "Color", "Number", "String", "Boolean" });
+        input.PickContextMenuItem("Color");
+        File.ReadAllText(tokenPath).ShouldContain("\"accent\"");
+        input.Layout();
+        ValueBox(view, "#FFFFFF").ShouldNotBeNull();
+
+        fixture.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
+        input.RightClick(view.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == "gap"));
+        input.PickContextMenuItem("Delete");
+        fixture.Dialogs.Messages.Last().ShouldContain("Components/Card · Width");
+        File.ReadAllText(tokenPath).ShouldContain("gap");
+    }
+
+    private sealed class ReleaseChildren(Panel panel) : IDisposable
+    {
+        public void Dispose() => panel.Children.Clear();
     }
 
     private static TextBox ValueBox(TokensTabView view, string text) =>

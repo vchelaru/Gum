@@ -14,17 +14,19 @@ namespace Gum.Plugins.Undos
     {
         private readonly ISelectedState _selectedState;
         private readonly IUndoManager _undoManager;
+        private readonly IUndoContext _undoContext;
 
         [ImportingConstructor]
-        public MainPlugin(ISelectedState selectedState, IUndoManager undoManager)
+        public MainPlugin(ISelectedState selectedState, IUndoManager undoManager, IUndoContext undoContext)
         {
             _selectedState = selectedState;
             _undoManager = undoManager;
+            _undoContext = undoContext;
         }
 
         public override void StartUp()
         {
-            UndosViewModel viewModel = new(_selectedState, _undoManager);
+            UndosViewModel viewModel = new(_selectedState, _undoManager, _undoContext);
 
             // Each head resolves the view model to its own view (TabViewRegistry).
             IPluginTab tab = AddControl(viewModel, "History", TabLocation.RightBottom);

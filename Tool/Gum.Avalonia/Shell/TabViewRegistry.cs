@@ -34,7 +34,7 @@ public class TabViewRegistry
         Register<MainOutputViewModel>(() => new OutputView());
         Register<FileWatchViewModel>(() => new FileWatchView());
         Register<AllErrorsViewModel>(() => new ErrorsView(), header: () => new ErrorTabHeaderView());
-        Register<UndosViewModel>(() => new UndosView());
+        Register<UndosViewModel>(() => new HistoryTabView());
         Register<AlignmentViewModel>(() => new AlignmentView());
         Register<BehaviorsViewModel>(() => new BehaviorsView());
 

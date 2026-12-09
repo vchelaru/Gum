@@ -133,6 +133,30 @@ public sealed class ErrorTabHeaderView : StackPanel
 }
 
 /// <summary>
+/// The History tab: a line naming whose history is listed (the token file while the Tokens tab is in use, #9018, else
+/// the selected element), over <see cref="UndosView"/>.
+/// </summary>
+public sealed class HistoryTabView : DockPanel
+{
+    /// <summary>Builds the view.</summary>
+    public HistoryTabView()
+    {
+        // Clicking the History tab shows the history in use; it must not switch which one that is (#9018).
+        Gum.Avalonia.Services.UndoScope.SetKeepsTarget(this, true);
+        TextBlock source = new TextBlock { Name = "HistorySource", Margin = new Thickness(4, 2), Opacity = 0.7 };
+        source.Bind(TextBlock.TextProperty, new Binding(nameof(UndosViewModel.HistorySource)) { StringFormat = "History of {0}" });
+        source.Bind(IsVisibleProperty, new Binding(nameof(UndosViewModel.HistorySource)) { Converter = ObjectConverters.IsNotNull });
+        SetDock(source, Dock.Top);
+        Children.Add(source);
+        History = new UndosView();
+        Children.Add(History);
+    }
+
+    /// <summary>The list of steps.</summary>
+    public UndosView History { get; }
+}
+
+/// <summary>
 /// The History tab: the undo history with entries that would be redone dimmed. The selection follows
 /// the undo position, so clicks only scroll. Twin of the WPF <c>UndoDisplay</c>.
 /// </summary>

@@ -82,7 +82,7 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void TryEdit_ShouldWriteTheFile_RebakeTheRowsThatReadIt_AndRecordNoElementStep()
     {
-        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out string? refusal);
+        bool applied = _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out string? refusal);
 
         applied.ShouldBeTrue();
         refusal.ShouldBeNull();
@@ -99,7 +99,7 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void TryEdit_Refused_ShouldLeaveTheFile_AndGiveTheMessage()
     {
-        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.missing", 1.0), out string? refusal);
+        bool applied = _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.missing", 1.0), out string? refusal);
 
         applied.ShouldBeFalse();
         refusal.ShouldNotBeNullOrEmpty();
@@ -113,9 +113,9 @@ public class DesignTokenWriterTests : BaseTestClass
     {
         string otherPath = Path.Combine(_directory, "Other.tokens.json");
         File.WriteAllText(otherPath, Tokens);
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 40.0), out _);
-        _sut.TryEdit(otherPath, document => document.SetValue("numbers.padding", 99.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 40.0), out _);
+        _sut.TryEdit(otherPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 99.0), out _);
 
         _sut.Undo(_tokenPath);
 
@@ -134,14 +134,14 @@ public class DesignTokenWriterTests : BaseTestClass
         _sut.CanRedo(_tokenPath).ShouldBeTrue();
 
         // A new edit drops what could be redone.
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 50.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 50.0), out _);
         _sut.CanRedo(_tokenPath).ShouldBeFalse();
     }
 
     [Fact]
     public void Undo_AfterTheFileChangedOutsideGum_ShouldKeepTheFile_AndSaySo()
     {
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out _);
         string outside = Tokens.Replace("24", "60");
         File.WriteAllText(_tokenPath, outside);
 
@@ -154,7 +154,7 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void ClearHistory_ShouldForgetEveryFile()
     {
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out _);
 
         _sut.ClearHistory();
 
@@ -166,7 +166,7 @@ public class DesignTokenWriterTests : BaseTestClass
     {
         File.Delete(_tokenPath);
 
-        bool applied = _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out string? refusal);
+        bool applied = _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out string? refusal);
 
         applied.ShouldBeFalse();
         refusal.ShouldBe("Design.tokens.json was not found.");
@@ -182,7 +182,7 @@ public class DesignTokenWriterTests : BaseTestClass
         bool applied = true;
         string? refusal = null;
 
-        Should.NotThrow(() => applied = sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out refusal));
+        Should.NotThrow(() => applied = sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out refusal));
 
         applied.ShouldBeFalse();
         refusal.ShouldBe("Could not write Design.tokens.json: it is read-only or Gum may not write it.");
@@ -195,13 +195,28 @@ public class DesignTokenWriterTests : BaseTestClass
     [Fact]
     public void Undo_AfterAnOutsideEditThenANewEdit_ShouldNotRestoreBytesOlderThanTheOutsideEdit()
     {
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out _);
         File.WriteAllText(_tokenPath, Tokens.Replace("24", "99"));
-        _sut.TryEdit(_tokenPath, document => document.SetValue("numbers.padding", 40.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 40.0), out _);
 
         _sut.Undo(_tokenPath);
         File.ReadAllText(_tokenPath).ShouldContain("99");
         _sut.Undo(_tokenPath);
         File.ReadAllText(_tokenPath).ShouldContain("99");
+    }
+
+    [Fact]
+    public void GetHistory_ShouldListEachStepsDescription_WithTheUndoIndex()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 32", document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 40", document => document.SetValue("numbers.padding", 40.0), out _);
+        _sut.Undo(_tokenPath);
+
+        IReadOnlyList<string> history = _sut.GetHistory(_tokenPath, out int undoIndex);
+
+        history.ShouldBe(new[] { "Set numbers.padding to 32", "Set numbers.padding to 40" });
+        undoIndex.ShouldBe(0);
+        _sut.GetHistory(Path.Combine(_directory, "Other.tokens.json"), out int none).ShouldBeEmpty();
+        none.ShouldBe(-1);
     }
 }

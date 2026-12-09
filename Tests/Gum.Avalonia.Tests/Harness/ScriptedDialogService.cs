@@ -124,6 +124,9 @@ internal sealed class ScriptedDialogService : IDialogService
     /// <summary>Queues the text the user types into the next text prompt, or null for Cancel.</summary>
     public void AnswerNextUserString(string? value) => _userStrings.Enqueue(value);
 
+    /// <summary>The last text prompt asked, so a screenshot can show it in the head's prompt window with its own validator.</summary>
+    public (string Message, string? Title, GetUserStringOptions? Options)? LastUserStringPrompt { get; private set; }
+
     /// <inheritdoc/>
     public MessageDialogResult ShowMessage(string message, string? title = null, MessageDialogStyle? style = null)
     {
@@ -192,6 +195,7 @@ internal sealed class ScriptedDialogService : IDialogService
         {
             throw new InvalidOperationException($"No answer was queued for the text prompt \"{message}\".");
         }
+        LastUserStringPrompt = (message, title, options);
         string? answer = _userStrings.Dequeue();
         // The real prompt keeps OK disabled while the validator objects, so a script cannot get past it.
         if (answer != null && options?.Validator?.Invoke(answer) is { } objection)

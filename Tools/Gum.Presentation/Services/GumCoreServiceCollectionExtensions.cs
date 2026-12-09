@@ -185,6 +185,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IVariableHighlightState, VariableHighlightState>();
         services.AddSingleton<INameVerifier, NameVerifier>();
         services.AddSingleton<IUndoManager, UndoManager>();
+        services.AddSingleton<IUndoContext, UndoContext>();
         services.AddSingleton<ISelectionHistory, SelectionHistoryService>();
         // Late-bound seam for folding animation edits into the element undo snapshot (#3406). The relay
         // is what UndoManager/ElementUndoStrategy receive at construction; the animation plugin registers

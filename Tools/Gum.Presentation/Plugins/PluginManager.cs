@@ -989,6 +989,7 @@ public class PluginManager : IPluginManager, IUndoPluginNotifier, IDeletePluginN
         batch.AddExportedValue<IProjectRestrictions>(Locator.GetRequiredService<IProjectRestrictions>());
         batch.AddExportedValue<IElementCommands>(Locator.GetRequiredService<IElementCommands>());
         batch.AddExportedValue<IUndoManager>(Locator.GetRequiredService<IUndoManager>());
+        batch.AddExportedValue<IUndoContext>(Locator.GetRequiredService<IUndoContext>());
         batch.AddExportedValue<ISelectionHistory>(Locator.GetRequiredService<ISelectionHistory>());
         batch.AddExportedValue<IProjectManager>(Locator.GetRequiredService<IProjectManager>());
 

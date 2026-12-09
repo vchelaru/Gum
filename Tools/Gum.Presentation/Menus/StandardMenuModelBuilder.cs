@@ -26,6 +26,7 @@ public class StandardMenuModelBuilder
 {
     private readonly ISelectedState _selectedState;
     private readonly IUndoManager _undoManager;
+    private readonly IUndoContext _undoContext;
     private readonly IEditCommands _editCommands;
     private readonly IDialogService _dialogService;
     private readonly IFileCommands _fileCommands;
@@ -56,7 +57,8 @@ public class StandardMenuModelBuilder
         IFileSystemRevealService fileSystemRevealService,
         IDispatcher dispatcher,
         IHotkeyManager hotkeyManager,
-        IUiSettingsService uiSettingsService)
+        IUiSettingsService uiSettingsService,
+        IUndoContext undoContext)
     {
         _selectedState = selectedState;
         _undoManager = undoManager;
@@ -69,6 +71,7 @@ public class StandardMenuModelBuilder
         _dispatcher = dispatcher;
         _hotkeyManager = hotkeyManager;
         _uiSettingsService = uiSettingsService;
+        _undoContext = undoContext;
         // The hotkeys and the Theming dialog change the same size, so the row follows the setting.
         _messenger.Register<UiBaseFontSizeChangedMessage>(this, (_, _) => RefreshZoomText());
         _menuStripStateLogic = new MenuStripStateLogic(selectedState);
@@ -132,11 +135,13 @@ public class StandardMenuModelBuilder
         file.Items.Add(new MenuItemModel("Export"));
 
         MenuItemModel edit = new MenuItemModel("Edit");
-        _undoMenuItem = new MenuItemModel("Undo", _undoManager.PerformUndo) { Gesture = _hotkeyManager.Undo, IsEnabled = false };
-        _redoMenuItem = new MenuItemModel("Redo", _undoManager.PerformRedo) { Gesture = _hotkeyManager.Redo, IsEnabled = false };
+        _undoMenuItem = new MenuItemModel("Undo", _undoContext.PerformUndo) { Gesture = _hotkeyManager.Undo, IsEnabled = false };
+        _redoMenuItem = new MenuItemModel("Redo", _undoContext.PerformRedo) { Gesture = _hotkeyManager.Redo, IsEnabled = false };
         edit.Items.Add(_undoMenuItem);
         edit.Items.Add(_redoMenuItem);
         _undoManager.UndosChanged += (_, _) => _dispatcher.Post(UpdateUndoRedoEnabled);
+        // Edit > Undo acts on the history in use: a view's own, such as the Tokens tab's (#9018), or the element's.
+        _undoContext.Changed += () => _dispatcher.Post(UpdateUndoRedoEnabled);
         edit.Items.Add(MenuItemModel.Separator());
 
         MenuItemModel add = new MenuItemModel("Add");
@@ -250,11 +255,11 @@ public class StandardMenuModelBuilder
     {
         if (_undoMenuItem != null)
         {
-            _undoMenuItem.IsEnabled = _undoManager.CanUndo();
+            _undoMenuItem.IsEnabled = _undoContext.CanUndo();
         }
         if (_redoMenuItem != null)
         {
-            _redoMenuItem.IsEnabled = _undoManager.CanRedo();
+            _redoMenuItem.IsEnabled = _undoContext.CanRedo();
         }
     }
 

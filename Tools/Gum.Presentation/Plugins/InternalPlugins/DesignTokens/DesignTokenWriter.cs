@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using AmberIndex;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -38,8 +39,18 @@ public interface IDesignTokenWriter
     /// Applies <paramref name="edit"/> to the file at <paramref name="fullPath"/>; when AmberIndex applies it, writes the
     /// file, re-bakes the rows that read tokens, and records the step in that file's history. False with AmberIndex's
     /// <paramref name="refusal"/> when it refuses, or with why the file could not be written, leaving it as it was.
+    /// <paramref name="description"/> names the step in the History tab, such as <c>Set colors.primary to #33CC99</c>.
     /// </summary>
-    bool TryEdit(string fullPath, Func<TokenDocument, TokenEditResult> edit, out string? refusal);
+    bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal);
+
+    /// <summary>
+    /// The descriptions of the file's steps, oldest first, and the index of the last applied one (-1 when none is), for
+    /// the History tab.
+    /// </summary>
+    IReadOnlyList<string> GetHistory(string fullPath, out int undoIndex);
+
+    /// <summary>Raised with the file's path when its history gains a step, is undone or redone, or is cleared (null).</summary>
+    event Action<string?>? HistoryChanged;
 
     /// <summary>Whether the file at <paramref name="fullPath"/> has a step to undo.</summary>
     bool CanUndo(string fullPath);
@@ -135,7 +146,7 @@ public class DesignTokenWriter : IDesignTokenWriter
     }
 
     /// <inheritdoc/>
-    public bool TryEdit(string fullPath, Func<TokenDocument, TokenEditResult> edit, out string? refusal)
+    public bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal)
     {
         if (!File.Exists(fullPath))
         {
@@ -159,7 +170,8 @@ public class DesignTokenWriter : IDesignTokenWriter
         {
             return false;
         }
-        HistoryOf(fullPath).Record(before, after);
+        HistoryOf(fullPath).Record(description, before, after);
+        HistoryChanged?.Invoke(fullPath);
         Rebake();
         return true;
     }
@@ -178,10 +190,11 @@ public class DesignTokenWriter : IDesignTokenWriter
             return;
         }
         TokenFileHistory history = HistoryOf(fullPath);
-        (byte[] before, byte[] after) = history.Steps[history.Index - 1];
+        (_, byte[] before, byte[] after) = history.Steps[history.Index - 1];
         if (ReplaceFile(fullPath, after, before))
         {
             history.Index--;
+            HistoryChanged?.Invoke(fullPath);
             Rebake();
         }
     }
@@ -194,16 +207,36 @@ public class DesignTokenWriter : IDesignTokenWriter
             return;
         }
         TokenFileHistory history = HistoryOf(fullPath);
-        (byte[] before, byte[] after) = history.Steps[history.Index];
+        (_, byte[] before, byte[] after) = history.Steps[history.Index];
         if (ReplaceFile(fullPath, before, after))
         {
             history.Index++;
+            HistoryChanged?.Invoke(fullPath);
             Rebake();
         }
     }
 
     /// <inheritdoc/>
-    public void ClearHistory() => _histories.Clear();
+    public void ClearHistory()
+    {
+        _histories.Clear();
+        HistoryChanged?.Invoke(null);
+    }
+
+    /// <inheritdoc/>
+    public event Action<string?>? HistoryChanged;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> GetHistory(string fullPath, out int undoIndex)
+    {
+        if (!_histories.TryGetValue(Key(fullPath), out TokenFileHistory? history))
+        {
+            undoIndex = -1;
+            return Array.Empty<string>();
+        }
+        undoIndex = history.Index - 1;
+        return history.Steps.Select(step => step.Description).ToList();
+    }
 
     // Every row that reads a token takes the file's new value, as an outside edit does, but as the token file's step: no
     // element step is recorded, and the selected element's baseline is taken again so the re-bake does not join its next one.
@@ -238,15 +271,15 @@ public class DesignTokenWriter : IDesignTokenWriter
 
     private static string Key(string fullPath) => new FilePath(fullPath).StandardizedCaseSensitive;
 
-    // One file's steps, each the bytes before and after; Index is how many are applied.
+    // One file's steps, each its description and the bytes before and after; Index is how many are applied.
     private sealed class TokenFileHistory
     {
         public TokenFileHistory()
         {
-            Steps = new List<(byte[] Before, byte[] After)>();
+            Steps = new List<(string Description, byte[] Before, byte[] After)>();
         }
 
-        public List<(byte[] Before, byte[] After)> Steps { get; }
+        public List<(string Description, byte[] Before, byte[] After)> Steps { get; }
 
         public int Index { get; set; }
 
@@ -254,10 +287,10 @@ public class DesignTokenWriter : IDesignTokenWriter
 
         public bool CanRedo => Index < Steps.Count;
 
-        public void Record(byte[] before, byte[] after)
+        public void Record(string description, byte[] before, byte[] after)
         {
             Steps.RemoveRange(Index, Steps.Count - Index);
-            Steps.Add((before, after));
+            Steps.Add((description, before, after));
             Index = Steps.Count;
         }
     }

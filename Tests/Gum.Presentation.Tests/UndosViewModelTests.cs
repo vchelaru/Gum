@@ -18,12 +18,14 @@ public class UndosViewModelTests : BaseTestClass
     private readonly Mock<ISelectedState> _selectedState;
     private readonly Mock<IUndoManager> _undoManager;
     private readonly UndosViewModel _viewModel;
+    private readonly UndoContext _undoContext;
 
     public UndosViewModelTests()
     {
         _selectedState = new Mock<ISelectedState>();
         _undoManager = new Mock<IUndoManager>();
-        _viewModel = new UndosViewModel(_selectedState.Object, _undoManager.Object);
+        _undoContext = new UndoContext(_undoManager.Object);
+        _viewModel = new UndosViewModel(_selectedState.Object, _undoManager.Object, _undoContext);
     }
 
     [Fact]
@@ -76,5 +78,44 @@ public class UndosViewModelTests : BaseTestClass
         _undoManager.Setup(u => u.CurrentElementHistory).Returns(new ElementHistory { UndoIndex = 3 });
 
         _viewModel.UndoIndex.ShouldBe(3);
+    }
+
+    [Fact]
+    public void ActiveViewHistory_ShouldBeListed_WithItsUndoIndex_AndTheElementHistoryWhenItLeaves()
+    {
+        Mock<IUndoTarget> target = new Mock<IUndoTarget>();
+        target.Setup(t => t.HistoryItems).Returns(new[] { "Add colors.accent", "Set colors.accent to #33CC99" });
+        target.Setup(t => t.UndoIndex).Returns(0);
+
+        _undoContext.ActiveTarget = target.Object;
+
+        _viewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[] { "Add colors.accent", "Set colors.accent to #33CC99" });
+        _viewModel.HistoryItems.Select(item => item.UndoOrRedo).ShouldBe(new[] { UndoOrRedo.Undo, UndoOrRedo.Redo });
+        _viewModel.UndoIndex.ShouldBe(0);
+
+        target.Setup(t => t.UndoIndex).Returns(1);
+        target.Raise(t => t.HistoryChanged += null);
+        _viewModel.HistoryItems.Select(item => item.UndoOrRedo).ShouldBe(new[] { UndoOrRedo.Undo, UndoOrRedo.Undo });
+
+        _undoContext.ActiveTarget = null;
+        _viewModel.HistoryItems.Select(item => item.Display).ShouldBe(new[] { "No history" });
+    }
+
+    [Fact]
+    public void HistorySource_ShouldNameTheViewHistoryInUse_ElseTheSelectedElement()
+    {
+        _selectedState.Setup(state => state.SelectedElement).Returns(new Gum.DataTypes.ComponentSave { Name = "Card" });
+        Mock<IUndoTarget> target = new Mock<IUndoTarget>();
+        target.Setup(t => t.HistoryItems).Returns(Array.Empty<string>());
+        target.Setup(t => t.HistoryName).Returns("Brand · Design.tokens.json");
+        List<string?> changed = new List<string?>();
+        _viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        _viewModel.HistorySource.ShouldBe("Card");
+        _undoContext.ActiveTarget = target.Object;
+        _viewModel.HistorySource.ShouldBe("Brand · Design.tokens.json");
+        changed.ShouldContain(nameof(UndosViewModel.HistorySource));
+        _undoContext.ActiveTarget = null;
+        _viewModel.HistorySource.ShouldBe("Card");
     }
 }

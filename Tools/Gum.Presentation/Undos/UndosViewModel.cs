@@ -19,6 +19,7 @@ namespace Gum.Plugins.Undos
     {
         private readonly ISelectedState _selectedState;
         private readonly IUndoManager _undoManager;
+        private readonly IUndoContext _undoContext;
         //ObservableCollection<string> mUndos = new ObservableCollection<string>();
         //public ObservableCollection<string> Undos
         //{
@@ -37,6 +38,9 @@ namespace Gum.Plugins.Undos
             }
         }
 
+        /// <summary>Whose history the tab lists: the view in use (a token file, #9018), else the selected behavior or element.</summary>
+        public string? HistorySource => _undoContext.ActiveTarget?.HistoryName ?? _selectedState.SelectedBehavior?.Name ?? _selectedState.SelectedElement?.Name;
+
         public int GetIndexOfCurrent() => CurrentItem is { } current
             ? _historyItems.IndexOf(current)
             : -1;
@@ -52,6 +56,22 @@ namespace Gum.Plugins.Undos
 
         void RefreshHistoryItems()
         {
+            if (_undoContext.ActiveTarget is { } target)
+            {
+                // A view with its own history (the Tokens tab, #9018) lists its steps while it is the one in use.
+                _historyItems.Clear();
+                IReadOnlyList<string> items = target.HistoryItems;
+                if (items.Count == 0)
+                {
+                    _historyItems.Add(new UndoItemViewModel { Display = "No history" });
+                }
+                foreach (string item in items)
+                {
+                    _historyItems.Add(new UndoItemViewModel { Display = item });
+                }
+                return;
+            }
+
             if (_selectedState.SelectedBehavior != null)
             {
                 RefreshBehaviorHistoryItems();
@@ -150,6 +170,11 @@ namespace Gum.Plugins.Undos
         {
             get
             {
+                if (_undoContext.ActiveTarget is { } target)
+                {
+                    return target.UndoIndex;
+                }
+
                 if (_selectedState.SelectedBehavior != null)
                 {
                     return _undoManager.CurrentBehaviorHistory?.UndoIndex ?? -1;
@@ -269,17 +294,33 @@ namespace Gum.Plugins.Undos
             return null;
         }
 
-        public UndosViewModel(ISelectedState selectedState, IUndoManager undoManager)
+        public UndosViewModel(ISelectedState selectedState, IUndoManager undoManager, IUndoContext undoContext)
         {
             _selectedState = selectedState;
             _undoManager = undoManager;
             _undoManager.UndosChanged += HandleUndosChanged;
+            _undoContext = undoContext;
+            _undoContext.Changed += HandleUndoContextChanged;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        private void HandleUndoContextChanged()
+        {
+            RefreshHistoryItems();
+            RefreshIndexes();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HistoryItems)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HistorySource)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UndoIndex)));
+        }
+
         private void HandleUndosChanged(object? sender, UndoOperationEventArgs e)
         {
+            if (_undoContext.ActiveTarget != null)
+            {
+                // The History tab lists the view's history; the element's comes back when that view loses it.
+                return;
+            }
             if (_selectedState.SelectedBehavior != null)
             {
                 RefreshHistoryItems();
@@ -295,6 +336,7 @@ namespace Gum.Plugins.Undos
             }
             RefreshIndexes();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HistoryItems)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HistorySource)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UndoIndex)));
         }
 

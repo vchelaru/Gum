@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Services;
+using Gum.Undo;
 using Gum.Avalonia.Shell.MacOS;
 using Gum.Avalonia.Themes;
 using Gum.Input;
@@ -71,7 +72,8 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         ICanvasRedrawScheduler canvasRedrawScheduler,
         ISelectionHistory selectionHistory,
         IProjectFileDropLogic projectFileDropLogic,
-        IDialogService dialogService)
+        IDialogService dialogService,
+        IUndoContext undoContext)
     {
         _shell = shell;
         _ = new WindowPlacementTracker(this, shell, layoutSettings, () => IsInBackground);
@@ -161,6 +163,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         };
 
         AppWideWindowInput.RouteHotkeys(this, hotkeyManager, modifierKeyState);
+        UndoScope.Track(this, undoContext);
     }
 
     private void ApplyResizeBorderMargin(Control panel)

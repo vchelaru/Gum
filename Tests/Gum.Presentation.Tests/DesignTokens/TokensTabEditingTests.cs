@@ -44,7 +44,7 @@ public class TokensTabEditingTests : BaseTestClass
         DesignTokenWriter writer = new DesignTokenWriter(projectState.Object, Mock.Of<IFileCommands>(), Mock.Of<IGuiCommands>(),
             Mock.Of<IWireframeObjectManager>(), Mock.Of<IUndoManager>(), Mock.Of<IFileWatchIgnoreList>(), Mock.Of<IOutputManager>());
         _sut = new TokensTabViewModel(projectState.Object, Mock.Of<IFileCommands>(), writer, Mock.Of<IFileSystemRevealService>(),
-            Mock.Of<IUndoManager>());
+            Mock.Of<IUndoManager>(), Mock.Of<Gum.Services.Dialogs.IDialogService>());
         _sut.Refresh();
     }
 
