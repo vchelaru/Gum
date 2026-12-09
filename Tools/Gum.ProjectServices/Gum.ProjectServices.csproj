@@ -22,6 +22,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- The .fnt text writer the runtime KernSmith packages use, for the shared font atlas (#9066). -->
+		<Compile Include="..\..\Integrations\KernSmith\KernSmith.GumCommon\BmFontModelText.cs" Link="FontGeneration\BmFontModelText.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- Templates\Default\Standards\*.gutx is no longer embedded (#4676) — ProjectCreator now
 		     builds the "Standards" folder straight from StandardElementsManager (the same source
 		     the editor's File > New Project uses) instead of extracting a hand-maintained

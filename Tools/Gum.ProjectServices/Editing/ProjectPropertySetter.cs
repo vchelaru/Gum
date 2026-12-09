@@ -61,6 +61,8 @@ internal static class ProjectPropertySetter
             (project, value) => project.FontSpacingVertical = GetNonNegativeInt(value)),
         [nameof(GumProjectSave.AutoSizeFontOutputs)] = new("bool", None, "fewer PNGs, slower font generation",
             (project, value) => project.AutoSizeFontOutputs = GetBool(value)),
+        [nameof(GumProjectSave.PackFontsIntoSharedAtlas)] = new("bool", None, "pack every font into one PNG (KernSmith only)",
+            (project, value) => project.PackFontsIntoSharedAtlas = GetBool(value)),
         [nameof(GumProjectSave.SinglePixelTextureFile)] = new("string", None, "image for the tool's canvas solid shapes, empty for none; stored relative to the project",
             (project, value) => project.SinglePixelTextureFile = ToStoredPath(GetString(value), project)),
         [nameof(GumProjectSave.SinglePixelTextureLeft)] = new("int", None, "whole number from 0, or null for the whole image",

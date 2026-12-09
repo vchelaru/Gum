@@ -82,7 +82,11 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
         _fontFileGenerator = fontFileGenerator;
         _callbacks = callbacks ?? new NoOpFontGenerationCallbacks();
         _fontReferences = fontReferences ?? new NewFontReferenceCacheEachCall();
+        _sharedAtlasGenerator = new Lazy<SharedFontAtlasGenerator>(() => new SharedFontAtlasGenerator(_callbacks));
     }
+
+    private readonly Lazy<SharedFontAtlasGenerator> _sharedAtlasGenerator;
+    private readonly SemaphoreSlim _sharedAtlasLock = new(1, 1);
 
     /// <inheritdoc/>
     public async Task<int> CreateAllMissingFontFiles(GumProjectSave project, string projectDirectory, bool forceRecreate = false)
@@ -110,7 +114,12 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
     {
         var container = stateSave.ParentContainer;
 
-        if (container != null)
+        if (UsesSharedAtlas(gumProject))
+        {
+            // The shared atlas is built from the whole project's font set, never a part of it.
+            _ = GenerateMissingFontsFor(gumProject, gumProject.AllElements, projectDirectory, forceRecreate: false);
+        }
+        else if (container != null)
         {
             var references = ObjectFinder.Self.GetElementsReferencingRecursively(container);
             _ = GenerateMissingFontsFor(gumProject, references, projectDirectory, forceRecreate: false);
@@ -327,6 +336,11 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
             }
         }
 
+        if (UsesSharedAtlas(project) && bitmapFonts.Count > 0)
+        {
+            return await GenerateSharedAtlas(bitmapFonts.Values, projectDirectory, forceRecreate);
+        }
+
         if (bitmapFonts.Count == 0)
         {
             _callbacks.OnOutput("No fonts to create");
@@ -388,6 +402,54 @@ public class HeadlessFontGenerationService : IHeadlessFontGenerationService
         }
 
         return attemptedCount;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="project"/> packs its fonts into one shared atlas (#9066): the setting is on
+    /// and fonts are generated with KernSmith on this machine (bmfont.exe writes one PNG per font).
+    /// </summary>
+    public static bool UsesSharedAtlas(GumProjectSave project) =>
+        project.PackFontsIntoSharedAtlas && FontGeneratorResolver.Resolve(project.FontGenerator) == FontGeneratorType.KernSmith;
+
+    /// <returns>How many fonts were written: all of them when the set changed, otherwise none.</returns>
+    private async Task<int> GenerateSharedAtlas(IEnumerable<BmfcSave> fonts, string projectDirectory, bool forceRecreate)
+    {
+        List<(BmfcSave Font, string FntPath)> entries = fonts
+            .Select(font => (font, GetFilePath(font, destinationDirectory: null, projectDirectory).FullPath))
+            .ToList();
+        string atlasDirectory = Path.GetDirectoryName(entries[0].FntPath)!;
+
+        // One rebuild at a time: a later pass sees the files the earlier one wrote.
+        await _sharedAtlasLock.WaitAsync();
+        try
+        {
+            if (!forceRecreate && _sharedAtlasGenerator.Value.IsCurrent(entries, atlasDirectory))
+            {
+                _callbacks.OnOutput(BuildFontGenerationSummaryMessage(entries.Count, attemptedCount: 0, TimeSpan.Zero));
+                return 0;
+            }
+
+            _callbacks.OnOutput($"Packing {entries.Count} fonts into a shared atlas...");
+            DateTime start = DateTime.Now;
+            GeneralResponse response;
+            using (_callbacks.ShowSpinner())
+            {
+                response = await Task.Run(() => _sharedAtlasGenerator.Value.Generate(entries, atlasDirectory));
+            }
+
+            if (!response.Succeeded)
+            {
+                _callbacks.OnOutput("Error creating the shared font atlas. " + response.Message);
+                return 0;
+            }
+
+            _callbacks.OnOutput(BuildFontGenerationSummaryMessage(entries.Count, entries.Count, DateTime.Now - start));
+            return entries.Count;
+        }
+        finally
+        {
+            _sharedAtlasLock.Release();
+        }
     }
 
     /// <summary>

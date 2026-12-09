@@ -50,6 +50,20 @@ public class FontsSettingsScreenshotTests
         Save(fonts, dark, $"settings-fonts-problems-{(dark ? "dark" : "light")}");
     });
 
+    // #9066: the shared atlas row, on with KernSmith and read-only with a note under BMFont.
+    [Theory]
+    [InlineData(FontGeneratorType.KernSmith)]
+    [InlineData(FontGeneratorType.BmFont)]
+    public void SharedAtlas(FontGeneratorType generator) => PrScreenshot.Run(() =>
+    {
+        FontsViewModel fonts = FontsViewModelFor(new GumProjectSave
+        {
+            FontGenerator = generator,
+            PackFontsIntoSharedAtlas = generator == FontGeneratorType.KernSmith,
+        });
+        Save(fonts, dark: true, $"settings-fonts-shared-atlas-{generator}");
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -40,7 +40,7 @@ public class KernSmithFileGenerator : IFontFileGenerator
     /// </summary>
     public bool RequiresSizeEstimation => false;
 
-    private static void EnsureRasterizerRegistered()
+    internal static void EnsureRasterizerRegistered()
     {
         if (_rasterizerRegistered)
         {
@@ -182,7 +182,7 @@ public class KernSmithFileGenerator : IFontFileGenerator
         }
     }
 
-    private static string? FindSubstituteFamily(string fontName)
+    internal static string? FindSubstituteFamily(string fontName)
     {
         // fontconfig (Linux) answers with its substitute for the family; other platforms answer
         // null for an unknown family, so the platform's default face stands in there.

@@ -301,6 +301,7 @@ Sets a project property, like the **Canvas**, **General**, **Localization** and 
 | `FontGenerator` | `"BmFont"` or `"KernSmith"`. |
 | `FontSpacingHorizontal`, `FontSpacingVertical` | Whole number from 0. |
 | `AutoSizeFontOutputs` | `true` or `false`. |
+| `PackFontsIntoSharedAtlas` | `true` or `false`. Packs every font into one shared PNG; KernSmith only. |
 | `SinglePixelTextureFile` | Path of an image, or `""` for none. |
 | `SinglePixelTextureLeft`, `SinglePixelTextureTop`, `SinglePixelTextureRight`, `SinglePixelTextureBottom` | Whole number from 0, or `null` for the whole image. |
 

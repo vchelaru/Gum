@@ -151,6 +151,40 @@ public class FontsChangeLogicTests
         _pluginManager.Verify(plugins => plugins.ProjectPropertySet(It.IsAny<string>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Affirmative, 1, false)]
+    [InlineData(Gum.Services.Dialogs.MessageDialogResult.Negative, 0, true)]
+    public async Task PackFontsIntoSharedAtlasChanged_AsksWhetherToClearTheCache_ThenRegeneratesEveryFont(
+        Gum.Services.Dialogs.MessageDialogResult answer, int expectedDeletes, bool expectedForceRecreate)
+    {
+        _dialogService.Setup(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()))
+            .Returns(answer);
+        FontsViewModel viewModel = MakeViewModel();
+        viewModel.PackFontsIntoSharedAtlas = true;
+
+        await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.PackFontsIntoSharedAtlas));
+
+        _project.PackFontsIntoSharedAtlas.ShouldBeTrue();
+        _dialogService.Verify(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<Gum.Services.Dialogs.MessageDialogStyle?>()), Times.Once);
+        _fontManager.Verify(fonts => fonts.DeleteFontCacheFolder(), Times.Exactly(expectedDeletes));
+        _fontManager.Verify(fonts => fonts.CreateAllMissingFontFiles(_project, expectedForceRecreate), Times.Once);
+        _wireframeCommands.Verify(wireframe => wireframe.Refresh(true, true), Times.Once);
+        _fileCommands.Verify(files => files.TryAutoSaveProject(It.IsAny<bool>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task FontGeneratorChanged_ReloadsTheRows_SoTheSharedAtlasRowFollowsTheGenerator()
+    {
+        FontsViewModel viewModel = MakeViewModel();
+        int reloads = 0;
+        viewModel.Reloaded += () => reloads++;
+        viewModel.FontGenerator = FontGeneratorType.KernSmith;
+
+        await _logic.HandlePropertyChanged(viewModel, nameof(FontsViewModel.FontGenerator));
+
+        reloads.ShouldBe(1);
+    }
+
     private FontsViewModel MakeViewModel()
     {
         FontsViewModel viewModel = new FontsViewModel();
