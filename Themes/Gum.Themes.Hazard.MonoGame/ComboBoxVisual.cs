@@ -31,13 +31,13 @@ public class ComboBoxVisual : BaseComboBoxVisual
     private const float CornerRadius = 0f;
     private const float GlyphRightMargin = 10f;
     private const float GlyphContainerSize = 16f;
-    private const int GlyphFontSize = 10;
+    private const int GlyphFontSize = 12;
     // Match the ListBoxItem TextInstance.X so the closed control's selected-item
     // text lines up vertically with the dropdown items below it.
-    private const float TextLeftPadding = 6f;
+    private const float TextLeftPadding = 12f;
     // Clearance between the right edge of the text frame and the left edge of
     // the dropdown glyph so long item names don't visually crash into the chevron.
-    private const float TextRightClearance = 4f;
+    private const float TextRightClearance = 6f;
 
     private readonly RectangleRuntime _focusRing;
     private readonly RectangleRuntime _fill;
@@ -68,7 +68,9 @@ public class ComboBoxVisual : BaseComboBoxVisual
         AddChild(_dropdownGlyph);
 
         AddChild(TextInstance);
-        // Match the dropdown ListBoxItem layout: 6 px from the left border,
+        // The tool content shows the selected item in the regular body weight, not V3's Strong.
+        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
+        // Match the dropdown ListBoxItem layout: 12 px from the left border,
         // left-aligned, with the frame's right edge clearing the dropdown glyph.
         // V3's default centered layout left ~17 px on the left, which made the
         // closed-control text visibly out-of-line with the dropdown items.

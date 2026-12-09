@@ -34,7 +34,7 @@ public class ButtonVisual : BaseButtonVisual
         FocusedIndicator.Parent = null;
         TextInstance.Parent = null;
 
-        Width = 96;
+        Width = 128;
         Height = 8;
         WidthUnits = DimensionUnitType.Absolute;
         // The button is as tall as its label: 8 of chrome padding plus the 24 px line of the
@@ -50,7 +50,7 @@ public class ButtonVisual : BaseButtonVisual
 
         // Re-attach the base TextInstance on top of the new shape stack.
         AddChild(TextInstance);
-        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
+        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Strong);
 
         WireStates();
     }

@@ -32,7 +32,7 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         FocusedIndicator.Parent = null;
         TextInstance.Parent = null;
 
-        Width = 96;
+        Width = 128;
         Height = 8;
         WidthUnits = DimensionUnitType.Absolute;
         // Sized by its label, like ButtonVisual: 8 of chrome padding plus the label's lines.
@@ -46,7 +46,7 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         AddChild(_fill);
 
         AddChild(TextInstance);
-        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
+        TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Strong);
 
         WireStates();
     }

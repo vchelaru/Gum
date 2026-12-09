@@ -13,7 +13,7 @@ namespace Gum.Themes.Tests;
 /// <summary>
 /// The code-only Hazard theme must draw every control state the way the Hazard tool content
 /// (Tools/Gum.ProjectServices/Templates/FormsThemes/Hazard) does. For each state in a control's
-/// .gucx this reads the swatch each part references (and its Visible and fill alpha
+/// .gucx this reads the swatch each part references (and its Visible, StrokeWidth and alpha
 /// values), applies the same state on the code visual, and compares the matching code part.
 /// </summary>
 public class HazardToolContentParityTests
@@ -205,7 +205,7 @@ public class HazardToolContentParityTests
             new(newer.Swatch ?? Swatch, newer.Alpha ?? Alpha, newer.Value ?? Value);
     }
 
-    private static readonly string[] PlainProperties = { "Visible" };
+    private static readonly string[] PlainProperties = { "Visible", "StrokeWidth" };
 
     /// <summary>Reads one content state into "Instance.Property" → expected value.</summary>
     private static Dictionary<string, Expected> ReadState(XElement state)
@@ -233,9 +233,10 @@ public class HazardToolContentParityTests
             {
                 Set(name, new Expected(null, null, value));
             }
-            else if (property == "FillAlpha")
+            else if (property is "StrokeAlpha" or "FillAlpha")
             {
-                Set($"{instance}.FillColor", new Expected(null, int.Parse(value, CultureInfo.InvariantCulture), null));
+                string colorProperty = property == "StrokeAlpha" ? "StrokeColor" : "FillColor";
+                Set($"{instance}.{colorProperty}", new Expected(null, int.Parse(value, CultureInfo.InvariantCulture), null));
             }
         }
 
@@ -279,12 +280,23 @@ public class HazardToolContentParityTests
             // A Sprite or Text part carries the color the content puts in a Rectangle's FillColor.
             info = part.GetType().GetProperty("Color");
         }
+        if (info == null && property == "StrokeWidth")
+        {
+            // The content draws the caret as a Rectangle; the code caret is a Sprite with no stroke.
+            return null;
+        }
         if (info == null)
         {
             return $"has no code property on {part.GetType().Name}";
         }
 
         object? actual = info.GetValue(part);
+        if (property == "StrokeWidth")
+        {
+            float want = float.Parse(expected.Value!, CultureInfo.InvariantCulture);
+            return Math.Abs(Convert.ToSingle(actual) - want) < 0.001f ? null : $"is {actual}, content {want}";
+        }
+
         Color color = (Color)actual!;
         if (expected.Swatch != null)
         {

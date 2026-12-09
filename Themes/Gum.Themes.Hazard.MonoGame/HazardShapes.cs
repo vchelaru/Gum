@@ -33,16 +33,16 @@ namespace Gum.Themes.Hazard;
 internal static class HazardShapes
 {
     /// <summary>Stroke width of every outlined control's border, matching the tool content.</summary>
-    public const float BorderThickness = 1f;
+    public const float BorderThickness = 2f;
 
     /// <summary>How far a focus ring sits outside its control on each side.</summary>
-    public const float FocusRingInset = 1f;
+    public const float FocusRingInset = 2f;
 
     /// <summary>Stroke width of a focus ring.</summary>
-    public const float FocusRingThickness = 1f;
+    public const float FocusRingThickness = 3f;
 
     /// <summary>Alpha of a focus ring: a soft accent halo rather than a hard outline.</summary>
-    public const int FocusRingAlpha = 255;
+    public const int FocusRingAlpha = 90;
 
     /// <summary>Returns <paramref name="color"/> with its alpha replaced, on every backend.</summary>
     public static Color WithAlpha(Color color, int alpha)

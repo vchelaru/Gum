@@ -22,8 +22,8 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 public class SliderVisual : BaseSliderVisual
 {
-    private const float ThumbSize = 16f;
-    private const float TrackHeight = 5f;
+    private const float ThumbSize = 20f;
+    private const float TrackHeight = 8f;
     private const float TrackCornerRadius = 0f;
 
     private readonly RectangleRuntime _track;

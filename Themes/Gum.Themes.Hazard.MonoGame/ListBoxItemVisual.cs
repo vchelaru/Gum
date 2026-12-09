@@ -39,13 +39,13 @@ public class ListBoxItemVisual : BaseListBoxItemVisual
         AddChild(_fill);
 
         AddChild(TextInstance);
-        // Pad the text 6 px on each side
+        // Pad the text 12 px on each side, as in the tool content,
         // so the selected-row fill reads as a
         // band rather than text mashed against the list border.
-        TextInstance.X = 6f;
+        TextInstance.X = 12f;
         TextInstance.XUnits = GeneralUnitType.PixelsFromSmall;
         TextInstance.XOrigin = HorizontalAlignment.Left;
-        TextInstance.Width = -12f;
+        TextInstance.Width = -24f;
 
         WireStates();
     }

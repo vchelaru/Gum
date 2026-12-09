@@ -31,10 +31,10 @@ public class ScrollBarVisual : BaseScrollBarVisual
     /// the ThumbContainer so ThumbRangeBase still sizes and positions the thumb freely
     /// within the shrunken container.
     /// </summary>
-    private const float ThumbInset = 2f;
+    private const float ThumbInset = 3f;
 
     /// <summary>Short-axis thickness of the bar, matching the tool content's Hazard/ScrollBar.</summary>
-    private const float BarThickness = 14f;
+    private const float BarThickness = 18f;
 
     /// <summary>Corner radius and stroke for the optional surrounding frame (see <see cref="ShowFrame"/>).</summary>
     private const float FrameCornerRadius = 0f;

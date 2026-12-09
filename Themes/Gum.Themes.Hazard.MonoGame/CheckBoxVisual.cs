@@ -27,12 +27,12 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 public class CheckBoxVisual : BaseCheckBoxVisual
 {
-    private const float BoxSize = 16f;
+    private const float BoxSize = 20f;
     private const float CornerRadius = 0f;
     private const float BorderThickness = HazardShapes.BorderThickness;
     private const float FocusRingInset = HazardShapes.FocusRingInset;
     private const float BoxToLabelGap = 8f;
-    private const float DashWidth = 8f;
+    private const float DashWidth = 10f;
     private const float DashHeight = 2f;
     // Glyph runtime is sized larger than the box so icon-font glyphs whose advance
     // widths exceed the box don't get dropped (DejaVu Sans Mono is monospaced for
@@ -53,7 +53,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         CheckBoxBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // The box plus an 8px gap sits left of the text origin (the base
+        // 20px box + 8px gap = 28px from left to text origin, as in the tool content (the base
         // right-anchors the label, so only its width changes).
         TextInstance.Width = -(BoxSize + BoxToLabelGap);
 
@@ -73,7 +73,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         // into the icon font's atlas via BmfcSave.AddCharacters in
         // HazardTheme.Apply.
         _checkGlyph.Font = HazardStyling.ActiveStyle.Text.IconFontFamily;
-        _checkGlyph.FontSize = 22;
+        _checkGlyph.FontSize = 18;
         _checkGlyph.Text = "✓";
         _checkGlyph.Color = HazardStyling.ActiveStyle.Colors.Background;
         _checkGlyph.Visible = false;
@@ -143,7 +143,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         ring.Height = BoxSize + (FocusRingInset * 2f);
         ring.WidthUnits = DimensionUnitType.Absolute;
         ring.HeightUnits = DimensionUnitType.Absolute;
-        ring.CornerRadius = CornerRadius + FocusRingInset;
+        ring.CornerRadius = CornerRadius;
         ring.IsFilled = false;
         ring.StrokeWidth = HazardShapes.FocusRingThickness;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;

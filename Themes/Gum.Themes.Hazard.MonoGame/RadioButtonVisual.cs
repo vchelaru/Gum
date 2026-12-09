@@ -28,7 +28,7 @@ namespace Gum.Themes.Hazard;
 /// </summary>
 public class RadioButtonVisual : BaseRadioButtonVisual
 {
-    private const float OuterSize = 16f;
+    private const float OuterSize = 20f;
     private const float InnerSize = 8f;
     private const float BorderThickness = HazardShapes.BorderThickness;
     private const float FocusRingInset = HazardShapes.FocusRingInset;
@@ -46,7 +46,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         RadioBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // The circle plus an 8-px gap before the label.
+        // 20-px circle + 8-px gap before the label, as in the tool content.
         TextInstance.X = OuterSize + BoxToLabelGap;
         TextInstance.Width = -(OuterSize + BoxToLabelGap);
 
