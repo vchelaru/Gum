@@ -35,12 +35,11 @@ public class ButtonVisual : BaseButtonVisual
         TextInstance.Parent = null;
 
         Width = 128;
-        Height = 8;
+        Height = 5;
         WidthUnits = DimensionUnitType.Absolute;
-        // The button is as tall as its label: 8 of chrome padding plus the 24 px line of the
-        // theme font is the old fixed height for one line, and wrapped lines grow it.
+        // The button is as tall as its label, as in the tool content: 5 of chrome padding plus the
+        // label's own 5 (V3's default) and its 24 px line make 34 for one line; wrapped lines grow it.
         HeightUnits = DimensionUnitType.RelativeToChildren;
-        TextInstance.Height = 0;
 
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);

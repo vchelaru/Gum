@@ -33,11 +33,10 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         TextInstance.Parent = null;
 
         Width = 128;
-        Height = 8;
+        Height = 5;
         WidthUnits = DimensionUnitType.Absolute;
-        // Sized by its label, like ButtonVisual: 8 of chrome padding plus the label's lines.
+        // Sized by its label, like ButtonVisual: 5 of chrome padding plus the label's padded lines.
         HeightUnits = DimensionUnitType.RelativeToChildren;
-        TextInstance.Height = 0;
 
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius);
         AddChild(_focusRing);
