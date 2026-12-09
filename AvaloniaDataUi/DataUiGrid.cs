@@ -9,6 +9,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -332,6 +333,43 @@ public class DataUiGrid : UserControl, IDataUiGrid
         }
         _anchorRow = best;
         _anchorViewportTop = bestTop - offsetY;
+    }
+
+    /// <summary>
+    /// Scrolls <paramref name="member"/>'s row into view and focuses its first enabled field, or the row's
+    /// editor itself when every field is disabled (a read-only row). Returns false when the row has no live
+    /// editor, such as a row in a collapsed category.
+    /// </summary>
+    public bool FocusMember(InstanceMember member)
+    {
+        SingleDataUiContainer? row = _liveContainers.FirstOrDefault(container => container.Member == member);
+        if (row == null)
+        {
+            return false;
+        }
+
+        row.BringIntoView();
+        InputElement? field = row.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(element => element.Focusable && element.IsEffectivelyEnabled && element.IsEffectivelyVisible);
+        if (field == null && row.Displayer is InputElement displayer && !displayer.Focusable)
+        {
+            // A read-only row disables its fields but not the editor that hosts them. The editor takes
+            // focus only for this navigation, so tabbing never stops on it later.
+            displayer.Focusable = true;
+            void Restore(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+            {
+                displayer.LostFocus -= Restore;
+                displayer.Focusable = false;
+            }
+            if (displayer.Focus())
+            {
+                displayer.LostFocus += Restore;
+                return true;
+            }
+            displayer.Focusable = false;
+            return false;
+        }
+        return field?.Focus() == true;
     }
 
     internal void RegisterContainer(SingleDataUiContainer container) => _liveContainers.Add(container);

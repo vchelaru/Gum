@@ -34,6 +34,7 @@ public class CompositeMemberLogic
     private readonly INameVerifier _nameVerifier;
     private readonly IClipboardService _clipboardService;
     private readonly Lazy<IDesignTokenPicker>? _designTokenPicker;
+    private readonly IVariableReferenceLinkLogic? _referenceLinkLogic;
 
     public CompositeMemberLogic(
         ISelectedState selectedState,
@@ -45,8 +46,10 @@ public class CompositeMemberLogic
         IDialogService dialogService,
         INameVerifier nameVerifier,
         IClipboardService clipboardService,
-        Lazy<IDesignTokenPicker>? designTokenPicker = null)
+        Lazy<IDesignTokenPicker>? designTokenPicker = null,
+        IVariableReferenceLinkLogic? referenceLinkLogic = null)
     {
+        _referenceLinkLogic = referenceLinkLogic;
         _selectedState = selectedState;
         _exposeVariableService = exposeVariableService;
         _undoManager = undoManager;
@@ -171,14 +174,23 @@ public class CompositeMemberLogic
         // message on the swatch - otherwise the swatch is correctly disabled but with no explanation of why
         // (issue #3058). Prefixing with the channel root name reconstructs the per-channel assignment line
         // (e.g. "Red=A.Red") so the user sees every value being assigned individually.
-        List<List<StateSaveCategory>> channelCategories = triple.ChannelMembers
-            .Select(channel => SubtextLogic.GetCategoriesSettingVariable(GetUnqualifiedName(channel, instance), element, instance))
+        List<List<CategorySetting>> channelSettings = triple.ChannelMembers
+            .Select(channel => SubtextLogic.GetCategorySettings(GetUnqualifiedName(channel, instance), element, instance))
+            .ToList();
+        List<List<StateSaveCategory>> channelCategories = channelSettings
+            .Select(settings => settings.Select(setting => setting.Category).ToList())
             .ToList();
         List<string> detailSegments = BuildChannelDetailSegments(descriptor, triple, composite, channelCategories);
         // Like a plain row, the swatch says which categories set it: any category setting any channel, listed once.
-        string? setByLine = SubtextLogic.AppendSetBy(null, InheritedCategories.GetCategories(element)
-            .Where(category => channelCategories.Any(categories => categories.Contains(category)))
-            .ToList());
+        // Each links to the category's first state, in category order, that sets any channel.
+        List<CategorySetting> compositeSettings = InheritedCategories.GetCategories(element)
+            .Select(category => channelSettings.SelectMany(settings => settings)
+                .Where(setting => setting.Category == category)
+                .OrderBy(setting => category.States.IndexOf(setting.FirstState))
+                .FirstOrDefault())
+            .OfType<CategorySetting>()
+            .ToList();
+        string? setByLine = SubtextLogic.AppendSetBy(null, compositeSettings.Select(setting => setting.Category).ToList());
         if (setByLine != null)
         {
             detailSegments.Add(setByLine);
@@ -197,6 +209,10 @@ public class CompositeMemberLogic
         if (detailSegments.Count > 0)
         {
             composite.DetailText = string.Join("\n", detailSegments);
+            if (setByLine != null)
+            {
+                composite.MoreDetailLinks = _referenceLinkLogic?.GetCategoryLinks(compositeSettings, triple.ChannelMembers[0].Name, composite.DetailText);
+            }
         }
 
         // Single undo for the whole composite write. The undo lock must live here because the grid's

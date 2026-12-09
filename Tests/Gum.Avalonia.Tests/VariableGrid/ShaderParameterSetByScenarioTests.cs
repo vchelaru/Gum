@@ -19,6 +19,11 @@ public class ShaderParameterSetByScenarioTests : IDisposable
 {
     public void Dispose() => ShaderParameterReader.Reader = null;
 
+    // A hint with links is built from runs, so its Text is empty.
+    private static string? ShownText(global::Avalonia.Controls.TextBlock hint) => hint.Inlines is { Count: > 0 }
+        ? string.Concat(hint.Inlines.OfType<global::Avalonia.Controls.Documents.Run>().Select(run => run.Text))
+        : hint.Text;
+
     private static Action<ComponentSave> CategorySets(VariableGridHarness grid, string variableName, float value) => card =>
     {
         StateSaveCategory category = grid.Project.AddCategory(card, "Look");
@@ -67,6 +72,20 @@ public class ShaderParameterSetByScenarioTests : IDisposable
         grid.Member("Thickness").DetailText.ShouldNotBeNull().ShouldContain("Set by Look");
     }
 
+    [AvaloniaTheory]
+    [InlineData("Thickness", "Box.Outline_Thickness")]
+    [InlineData("Tint", "Box.Outline_Tint__Y")]
+    public void ClickingTheCategoryUnderAParameterRow_SelectsTheStateSettingIt(string rowName, string variableName)
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ShaderVectorRowScenarioTests.ShowAVectorParameter(grid, arrange: CategorySets(grid, variableName, 0.5f));
+        ElementSave card = grid.SelectedState.SelectedElement!;
+
+        grid.ClickDetailLink(rowName, "Look");
+
+        grid.SelectedState.SelectedStateSave.ShouldBe(card.Categories.Single(category => category.Name == "Look").States.Single());
+    }
+
     [AvaloniaFact]
     public void VectorParameter_OneComponentSetByACategory_SaysSetByTheCategoryOnDefault()
     {
@@ -76,7 +95,7 @@ public class ShaderParameterSetByScenarioTests : IDisposable
         grid.Member("Tint").DetailText.ShouldNotBeNull().ShouldContain("Set by Look");
         ShaderVectorDisplay row = grid.Editor<ShaderVectorDisplay>("Tint");
         row.Hint.IsVisible.ShouldBeTrue();
-        row.Hint.Text.ShouldNotBeNull().ShouldContain("Set by Look");
+        ShownText(row.Hint).ShouldNotBeNull().ShouldContain("Set by Look");
         // Shown once under the row, not under the one field the category sets.
         row.Cells.ShouldAllBe(cell => string.IsNullOrEmpty(cell.InstanceMember!.DetailText));
     }
@@ -93,7 +112,7 @@ public class ShaderParameterSetByScenarioTests : IDisposable
             card.GetDefaultStateOrThrow().SetValue("Box2.SourceShaderFile", "Shaders/Outline.slang", "string");
             card.GetDefaultStateOrThrow().SetValue("Box2.IsRenderTarget", true, "bool");
         });
-        grid.Editor<ShaderVectorDisplay>("Tint").Hint.Text.ShouldNotBeNull().ShouldContain("Set by Look");
+        ShownText(grid.Editor<ShaderVectorDisplay>("Tint").Hint).ShouldNotBeNull().ShouldContain("Set by Look");
 
         AttachEffect(box2);
         grid.Select(box2);
@@ -106,7 +125,7 @@ public class ShaderParameterSetByScenarioTests : IDisposable
         grid.Select(box);
         grid.Settle();
 
-        grid.Editor<ShaderVectorDisplay>("Tint").Hint.Text.ShouldNotBeNull().ShouldContain("Set by Look");
+        ShownText(grid.Editor<ShaderVectorDisplay>("Tint").Hint).ShouldNotBeNull().ShouldContain("Set by Look");
     }
 
     [AvaloniaFact]

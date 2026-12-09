@@ -29,6 +29,12 @@ public interface IVariablesTabView
 
     /// <summary>Puts the caret in the filter box with its text selected (the Ctrl+E hotkey).</summary>
     void FocusVariableFilter();
+
+    /// <summary>
+    /// Once the grid has been laid out, scrolls to the row <paramref name="findMember"/> returns and focuses it,
+    /// so the row and its variable on the canvas are highlighted. Does nothing when it returns null.
+    /// </summary>
+    void FocusVariableRow(Func<WpfDataUi.DataTypes.InstanceMember?> findMember);
 }
 
 /// <summary>

@@ -112,6 +112,9 @@ public class VariableGridEntry
     /// <summary>A link-styled action (such as "Unlink") shown after the first line of <see cref="DetailText"/>, or null.</summary>
     public DetailTextLink? DetailAction { get; set; }
 
+    /// <inheritdoc cref="InstanceMember.MoreDetailLinks"/>
+    public IReadOnlyList<DetailTextLink>? MoreDetailLinks { get; set; }
+
     /// <summary>Tooltip text shown for the row.</summary>
     public string? ToolTipText { get; set; }
 

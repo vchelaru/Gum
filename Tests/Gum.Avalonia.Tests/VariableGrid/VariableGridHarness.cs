@@ -193,6 +193,46 @@ internal sealed class VariableGridHarness : IDisposable
         _driver.ClickAt(HintTextPoint(memberName, link.Text));
     }
 
+    /// <summary>The detail text shown before the link drawn as <paramref name="linkText"/> in <paramref name="memberName"/>'s row.</summary>
+    public string TextBeforeLink(string memberName, string linkText)
+    {
+        TextBlock hint = Row(memberName).GetVisualDescendants().OfType<TextBlock>()
+            .First(text => text.IsVisible && text.Inlines is { Count: > 0 });
+        string before = "";
+        foreach (Run run in hint.Inlines!.OfType<Run>())
+        {
+            if (run.TextDecorations != null && run.Text == linkText)
+            {
+                return before;
+            }
+            before += run.Text;
+        }
+        throw new InvalidOperationException($"The {memberName} row draws no {linkText} link.");
+    }
+
+    /// <summary>Clicks the text <paramref name="linkText"/> (such as a category name in "Set by X") in <paramref name="memberName"/>'s detail text.</summary>
+    public void ClickDetailLink(string memberName, string linkText)
+    {
+        _driver.ClickAt(HintTextPoint(memberName, linkText));
+        Settle();
+    }
+
+    /// <summary>Moves the pointer over the text <paramref name="linkText"/> in <paramref name="memberName"/>'s detail text.</summary>
+    public void HoverDetailLink(string memberName, string linkText) => _driver.Hover(HintTextPoint(memberName, linkText));
+
+    /// <summary>
+    /// The name of the member whose row holds keyboard focus, after posted work (a link click focuses
+    /// its row once the rebuilt grid is laid out) has run; null when no row has focus.
+    /// </summary>
+    public string? FocusedMemberName()
+    {
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _driver.Layout();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Visual? focused = _driver.Window.FocusManager?.GetFocusedElement() as Visual;
+        return focused?.GetSelfAndVisualAncestors().OfType<SingleDataUiContainer>().FirstOrDefault()?.Member?.Name;
+    }
+
     /// <summary>Clicks the action (such as Unlink) shown after <paramref name="memberName"/>'s detail text.</summary>
     public void ClickDetailAction(string memberName) => _driver.ClickAt(DetailActionPoint(memberName));
 

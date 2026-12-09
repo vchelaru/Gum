@@ -199,6 +199,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _variableCategoryRowAdapter = new VariableCategoryRowAdapter();
         _multiSelectCommitLogic = new MultiSelectCommitLogic(_undoManager, _setVariableLogic, _pluginManager, _fileCommands, variableReferenceLogic);
         _shaderVectorRow = new ShaderVectorRow(_undoManager, _selectedState, _exposeVariableService, _dialogService, _nameVerifier);
+        _referenceLinkLogic = new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic, FocusVariableRow);
+        _referenceStatusLogic = new VariableReferenceStatusLogic();
         _compositeMemberLogic = new CompositeMemberLogic(_selectedState,
             _exposeVariableService,
             _undoManager,
@@ -208,10 +210,9 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _dialogService,
             _nameVerifier,
             _clipboardService,
-            designTokenPicker);
+            designTokenPicker,
+            _referenceLinkLogic);
 
-        _referenceLinkLogic = new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic);
-        _referenceStatusLogic = new VariableReferenceStatusLogic();
         mPropertyGridDisplayer = new ElementSaveDisplayer(
             new SubtextLogic(),
             _typeManager,
@@ -290,6 +291,21 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
 
         mainControl?.FocusVariableFilter();
+    }
+
+    /// <summary>
+    /// Scrolls to and focuses the row named <paramref name="memberName"/> (<c>Instance.X</c> on an instance)
+    /// once the grid shows the current selection; a channel such as <c>Instance.Red</c> focuses the row it is part of.
+    /// </summary>
+    public void FocusVariableRow(string memberName)
+    {
+        mainControl?.FocusVariableRow(() =>
+        {
+            List<InstanceMember> members = mVariablesDataGrid.Categories.SelectMany(category => category.Members).ToList();
+            return members.FirstOrDefault(member => member.Name == memberName)
+                ?? members.OfType<CompositeInstanceMember>()
+                    .FirstOrDefault(composite => composite.ChannelMembers.Any(channel => channel.Name == memberName));
+        });
     }
 
     private void HandleBehaviorVariableSelected(object? sender, EventArgs e)
@@ -1295,11 +1311,18 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             .Distinct()
             .ToList();
         List<ShaderRowDetail> referenced = details.Where(detail => detail.ReferenceLines.Count > 0).ToList();
-        List<StateSaveCategory> settingCategories = InheritedCategories.GetCategories(element)
-            .Where(category => details.Any(detail => detail.SettingCategories.Contains(category)))
+        // Each category links to its first state, in category order, that sets any component.
+        List<CategorySetting> settings = InheritedCategories.GetCategories(element)
+            .Select(category => details.SelectMany(detail => detail.Settings)
+                .Where(setting => setting.Category == category)
+                .OrderBy(setting => category.States.IndexOf(setting.FirstState))
+                .FirstOrDefault())
+            .OfType<CategorySetting>()
             .ToList();
+        List<StateSaveCategory> settingCategories = settings.Select(setting => setting.Category).ToList();
         string? text = SubtextLogic.AppendSetBy(referenceLines.Count > 0 ? string.Join("\n", referenceLines) : null, settingCategories);
         row.DetailText = text;
+        row.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(settings, row.Name, text);
         row.MarkerColorName = CategoryColors.GetFirstName(settingCategories);
         if (referenced.Count == 1)
         {
@@ -1312,9 +1335,12 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
     /// <summary>What a shader parameter row's detail says about the variable that backs it.</summary>
     /// <param name="ReferenceLines">"Set by &lt;source&gt;" and the reference status note, when a reference sets the variable.</param>
-    /// <param name="SettingCategories">The categories with a state that sets the variable.</param>
+    /// <param name="Settings">The categories with a state that sets the variable, each with the first such state.</param>
     private sealed record ShaderRowDetail(List<string> ReferenceLines, DetailTextLink? Link, DetailTextLink? Action,
-        List<StateSaveCategory> SettingCategories);
+        List<CategorySetting> Settings)
+    {
+        public List<StateSaveCategory> SettingCategories => Settings.Select(setting => setting.Category).ToList();
+    }
 
     // The same lines, link and unlink action an ordinary row gets (ElementSaveDisplayer): the reference first, then the
     // categories setting the variable.
@@ -1340,7 +1366,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             }
         }
         return new ShaderRowDetail(referenceLines, link, action,
-            SubtextLogic.GetCategoriesSettingVariable(rootName, element, instance));
+            SubtextLogic.GetCategorySettings(rootName, element, instance));
     }
 
     /// <param name="rootName">The instance relative variable name (<c>Outline_Thickness</c>).</param>
@@ -1391,6 +1417,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 detail.ReferenceLines.Count > 0 ? string.Join("\n", detail.ReferenceLines) : null, detail.SettingCategories);
             entry.DetailLink = detail.Link;
             entry.DetailAction = detail.Action;
+            entry.MoreDetailLinks = _referenceLinkLogic.GetCategoryLinks(detail.Settings, rowName, entry.DetailText);
             entry.CategoryColorName = CategoryColors.GetFirstName(detail.SettingCategories);
         }
 
