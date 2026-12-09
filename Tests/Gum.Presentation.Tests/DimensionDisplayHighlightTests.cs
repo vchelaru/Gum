@@ -24,6 +24,8 @@ public class DimensionDisplayHighlightTests : BaseTestClass
     private readonly EditorContext _context;
     private readonly DimensionDisplayVisual _widthDisplay;
     private readonly DimensionDisplayVisual _heightDisplay;
+    private readonly Mock<IResizeHandlesVisual> _resizeHandles = new Mock<IResizeHandlesVisual>();
+    private readonly ResizeInputHandler _resizeInputHandler;
 
     public DimensionDisplayHighlightTests()
     {
@@ -35,10 +37,10 @@ public class DimensionDisplayHighlightTests : BaseTestClass
             TextManager = new TextManager()
         };
         _context = EditorContextTestHelper.Create();
-        ResizeInputHandler resizeInputHandler = new ResizeInputHandler(_context, Mock.Of<IResizeHandlesVisual>());
+        _resizeInputHandler = new ResizeInputHandler(_context, _resizeHandles.Object);
         VariableHighlightMatcher matcher = new VariableHighlightMatcher(_highlightState);
-        _widthDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Width, resizeInputHandler, Mock.Of<IToolFontService>(), matcher);
-        _heightDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, resizeInputHandler, Mock.Of<IToolFontService>(), matcher);
+        _widthDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Width, _resizeInputHandler, Mock.Of<IToolFontService>(), matcher);
+        _heightDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, _resizeInputHandler, Mock.Of<IToolFontService>(), matcher);
     }
 
     public override void Dispose()
@@ -63,6 +65,27 @@ public class DimensionDisplayHighlightTests : BaseTestClass
             .Select(text => text.RawText ?? "")
             .OrderBy(text => text)
             .ToList();
+    }
+
+    [Theory]
+    [InlineData(ResizeSide.Right, "80.0")]
+    [InlineData(ResizeSide.Bottom, "40.0")]
+    [InlineData(ResizeSide.BottomRight, "40.0,80.0")]
+    public void HoveredResizeSide_WithNoHighlight_ShowsThatSidesGuide(ResizeSide side, string expected)
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        Select(box, width: 80, height: 40);
+        _resizeHandles.SetupGet(handles => handles.Visible).Returns(true);
+        _resizeHandles.Setup(handles => handles.GetSideOver(It.IsAny<float>(), It.IsAny<float>())).Returns(side);
+
+        _resizeInputHandler.UpdateHover(0, 0);
+
+        _highlightState.HasHighlight.ShouldBeFalse();
+        string.Join(",", ShownTexts()).ShouldBe(expected);
+
+        _resizeHandles.Setup(handles => handles.GetSideOver(It.IsAny<float>(), It.IsAny<float>())).Returns(ResizeSide.None);
+        _resizeInputHandler.UpdateHover(0, 0);
+        ShownTexts().ShouldBeEmpty();
     }
 
     [Fact]

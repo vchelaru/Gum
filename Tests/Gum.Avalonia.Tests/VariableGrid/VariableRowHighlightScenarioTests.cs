@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Gum.Avalonia.Canvas;
+using Gum.Commands;
+using Gum.Dialogs;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.ToolStates;
@@ -130,6 +133,56 @@ public class VariableRowHighlightScenarioTests
         grid.Settle();
         Highlight.HasHighlight.ShouldBeFalse();
         grid.ViewModel.VariableFilterText = "";
+        HoverAway(grid);
+    }
+
+    private static void HoverAndFocusWidthAndHeight(VariableGridHarness grid)
+    {
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave box = grid.Project.AddInstance(button, "Box", "Rectangle");
+        grid.Select(box);
+        grid.TextField("Width").Focus();
+        Hover(grid, "Height");
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue();
+        Highlight.IsHighlighted(box, "Height").ShouldBeTrue();
+    }
+
+    [AvaloniaFact]
+    public void ProjectReloaded_WhileRowsHoveredAndFocused_LeavesNoHighlight()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        HoverAndFocusWidthAndHeight(grid);
+
+        grid.Project.SaveAndReload();
+        grid.Settle();
+
+        Highlight.HasHighlight.ShouldBeFalse();
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
+    public void ProjectClosed_WhileRowsHoveredAndFocused_LeavesNoHighlight()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        HoverAndFocusWidthAndHeight(grid);
+        bool answered = false;
+        grid.Dialogs.AnswerNext<NewProjectDialogViewModel>(_ =>
+        {
+            answered = true;
+            return false;
+        });
+
+        Task close = TestAppBuilder.Services.GetRequiredService<IFileCommands>().CloseProjectAsync();
+        for (int i = 0; i < 3000 && !close.IsCompleted; i++)
+        {
+            Thread.Sleep(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+        close.GetAwaiter().GetResult();
+        grid.Settle();
+
+        answered.ShouldBeTrue();
+        Highlight.HasHighlight.ShouldBeFalse();
         HoverAway(grid);
     }
 }
