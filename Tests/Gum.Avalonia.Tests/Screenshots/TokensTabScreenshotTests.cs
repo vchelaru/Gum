@@ -41,7 +41,26 @@ public class TokensTabScreenshotTests
         tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
         viewModel.Refresh();
         Save(window, "9018-tokens-tab");
+
+        // #9018 PR2: a color value being typed (not committed yet).
+        global::Avalonia.Controls.TextBox color = ValueBox(window, "#2255FF");
+        color.Focus();
+        color.Text = "#33CC99";
+        color.CaretIndex = color.Text.Length;
+        Save(window, "9018-pr2-edit-color");
+        color.Text = "#2255FF";
+
+        // A refused number keeps the old value and says why under the row; a valid one is written and clears it.
+        viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32px");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-number-refused");
+        viewModel.TrySetValue(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "32");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr2-number-applied");
     });
+
+    private static global::Avalonia.Controls.TextBox ValueBox(MainWindow window, string text) =>
+        window.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBox>().First(box => box.Text == text);
 
     private static MainWindow ShowTokensTab(ProjectTreeHarness tree)
     {

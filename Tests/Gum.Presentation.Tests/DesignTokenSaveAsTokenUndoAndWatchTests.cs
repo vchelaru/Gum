@@ -77,8 +77,9 @@ public class DesignTokenSaveAsTokenUndoAndWatchTests : BaseTestClass
         Mock<IDialogService> dialog = new();
         dialog.Setup(d => d.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("accent");
         _picker = new DesignTokenPicker(_projectState.Object, Mock.Of<ISetVariableLogic>(), _fileCommands.Object, Mock.Of<IFileSystemRevealService>(),
-            _undo, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>), dialog.Object, _ignoreList,
-            Mock.Of<IOutputManager>(), Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
+            _undo, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>), dialog.Object,
+            new Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenWriter(_projectState.Object, _fileCommands.Object, Mock.Of<IGuiCommands>(), Mock.Of<Gum.Wireframe.IWireframeObjectManager>(), _undo, _ignoreList, Mock.Of<IOutputManager>()),
+            Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
         _selectedState = selectedState;
     }
 

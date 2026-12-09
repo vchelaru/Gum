@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using AmberIndex;
+using Gum.Commands;
+using Gum.DataTypes;
+using Gum.Logic.FileWatch;
+using Gum.Managers;
+using Gum.ProjectServices;
+using Gum.ToolStates;
+using Gum.Undo;
+using Gum.Wireframe;
+using ToolsUtilities;
+
+namespace Gum.Plugins.InternalPlugins.DesignTokens;
+
+/// <summary>
+/// Writes design token files for Save as Token and the Tokens tab (#9018). AmberIndex is the only writer: an edit runs on
+/// a copy, and only an applied one is written. Tokens tab edits keep one undo history per token file (byte snapshots,
+/// like <see cref="BehaviorUndoStrategy"/>'s per-behavior history).
+/// </summary>
+public interface IDesignTokenWriter
+{
+    /// <summary>
+    /// Writes <paramref name="bytes"/> to the token file at <paramref name="fullPath"/> (null deletes it), telling the file
+    /// watcher to ignore the change, so it is not re-read as an outside edit.
+    /// </summary>
+    void WriteFile(string fullPath, byte[]? bytes);
+
+    /// <summary>
+    /// Writes <paramref name="replacement"/> only while the file still holds <paramref name="expected"/> (null: no file),
+    /// so an edit made outside Gum since is kept and reported in Output. Save as Token's undo and redo use it.
+    /// </summary>
+    bool ReplaceFile(string fullPath, byte[]? expected, byte[]? replacement);
+
+    /// <summary>
+    /// Applies <paramref name="edit"/> to the file at <paramref name="fullPath"/>; when AmberIndex applies it, writes the
+    /// file, re-bakes the rows that read tokens, and records the step in that file's history. False with AmberIndex's
+    /// <paramref name="refusal"/> when it refuses, leaving the file as it was.
+    /// </summary>
+    bool TryEdit(string fullPath, Func<TokenDocument, TokenEditResult> edit, out string? refusal);
+
+    /// <summary>Whether the file at <paramref name="fullPath"/> has a step to undo.</summary>
+    bool CanUndo(string fullPath);
+
+    /// <summary>Whether the file at <paramref name="fullPath"/> has a step to redo.</summary>
+    bool CanRedo(string fullPath);
+
+    /// <summary>Puts back the bytes before the file's last step and re-bakes.</summary>
+    void Undo(string fullPath);
+
+    /// <summary>Writes the bytes of the file's next undone step again and re-bakes.</summary>
+    void Redo(string fullPath);
+
+    /// <summary>Forgets every file's history, as a project load does for elements.</summary>
+    void ClearHistory();
+}
+
+/// <inheritdoc/>
+public class DesignTokenWriter : IDesignTokenWriter
+{
+    private readonly IProjectState _projectState;
+    private readonly IFileCommands _fileCommands;
+    private readonly IGuiCommands _guiCommands;
+    private readonly IWireframeObjectManager _wireframeObjectManager;
+    private readonly IUndoManager _undoManager;
+    private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
+    private readonly IOutputManager _outputManager;
+    private readonly Dictionary<string, TokenFileHistory> _histories;
+
+    /// <summary>Creates the writer.</summary>
+    public DesignTokenWriter(IProjectState projectState, IFileCommands fileCommands, IGuiCommands guiCommands,
+        IWireframeObjectManager wireframeObjectManager, IUndoManager undoManager, IFileWatchIgnoreList fileWatchIgnoreList,
+        IOutputManager outputManager)
+    {
+        _projectState = projectState;
+        _fileCommands = fileCommands;
+        _guiCommands = guiCommands;
+        _wireframeObjectManager = wireframeObjectManager;
+        _undoManager = undoManager;
+        _fileWatchIgnoreList = fileWatchIgnoreList;
+        _outputManager = outputManager;
+        _histories = new Dictionary<string, TokenFileHistory>(StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc/>
+    public void WriteFile(string fullPath, byte[]? bytes)
+    {
+        FilePath filePath = new FilePath(fullPath);
+        _fileWatchIgnoreList.IgnoreNextChangeUntil(filePath);
+        if (bytes == null)
+        {
+            File.Delete(fullPath);
+            return;
+        }
+        File.WriteAllBytes(fullPath, bytes);
+        _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
+    }
+
+    /// <inheritdoc/>
+    public bool ReplaceFile(string fullPath, byte[]? expected, byte[]? replacement)
+    {
+        byte[]? current = File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+        bool unchanged = current == null ? expected == null : expected != null && current.AsSpan().SequenceEqual(expected);
+        if (!unchanged)
+        {
+            _outputManager.AddOutput($"Kept {Path.GetFileName(fullPath)}: it changed outside Gum since the token was saved.");
+            return false;
+        }
+        WriteFile(fullPath, replacement);
+        DesignTokenResolution.Invalidate();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool TryEdit(string fullPath, Func<TokenDocument, TokenEditResult> edit, out string? refusal)
+    {
+        if (!File.Exists(fullPath))
+        {
+            refusal = Path.GetFileName(fullPath) + " was not found.";
+            return false;
+        }
+        byte[] before = File.ReadAllBytes(fullPath);
+        TokenDocument document = TokenDocument.Load(before);
+        TokenEditResult result = edit(document);
+        refusal = result.Error?.Message;
+        if (!result.Applied)
+        {
+            return false;
+        }
+        byte[] after = document.ToUtf8Bytes();
+        if (after.AsSpan().SequenceEqual(before))
+        {
+            return true;
+        }
+        WriteFile(fullPath, after);
+        HistoryOf(fullPath).Record(before, after);
+        Rebake();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool CanUndo(string fullPath) => _histories.TryGetValue(Key(fullPath), out TokenFileHistory? history) && history.CanUndo;
+
+    /// <inheritdoc/>
+    public bool CanRedo(string fullPath) => _histories.TryGetValue(Key(fullPath), out TokenFileHistory? history) && history.CanRedo;
+
+    /// <inheritdoc/>
+    public void Undo(string fullPath)
+    {
+        if (!CanUndo(fullPath))
+        {
+            return;
+        }
+        TokenFileHistory history = HistoryOf(fullPath);
+        (byte[] before, byte[] after) = history.Steps[history.Index - 1];
+        if (ReplaceFile(fullPath, after, before))
+        {
+            history.Index--;
+            Rebake();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Redo(string fullPath)
+    {
+        if (!CanRedo(fullPath))
+        {
+            return;
+        }
+        TokenFileHistory history = HistoryOf(fullPath);
+        (byte[] before, byte[] after) = history.Steps[history.Index];
+        if (ReplaceFile(fullPath, before, after))
+        {
+            history.Index++;
+            Rebake();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ClearHistory() => _histories.Clear();
+
+    // Every row that reads a token takes the file's new value, as an outside edit does, but as the token file's step: no
+    // element step is recorded, and the selected element's baseline is taken again so the re-bake does not join its next one.
+    private void Rebake()
+    {
+        DesignTokenResolution.Invalidate();
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null)
+        {
+            return;
+        }
+        foreach (ElementSave element in DesignTokenReapplier.Reapply(project, _wireframeObjectManager.GetRepresentation))
+        {
+            _fileCommands.TryAutoSaveElement(element);
+        }
+        // A BBCode tag can read a token no row holds, so the canvas is rebuilt either way.
+        _wireframeObjectManager.RefreshAll(forceLayout: true);
+        _guiCommands.RefreshVariables(force: true);
+        _undoManager.RecordState();
+    }
+
+    private TokenFileHistory HistoryOf(string fullPath)
+    {
+        string key = Key(fullPath);
+        if (!_histories.TryGetValue(key, out TokenFileHistory? history))
+        {
+            history = new TokenFileHistory();
+            _histories[key] = history;
+        }
+        return history;
+    }
+
+    private static string Key(string fullPath) => new FilePath(fullPath).StandardizedCaseSensitive;
+
+    // One file's steps, each the bytes before and after; Index is how many are applied.
+    private sealed class TokenFileHistory
+    {
+        public TokenFileHistory()
+        {
+            Steps = new List<(byte[] Before, byte[] After)>();
+        }
+
+        public List<(byte[] Before, byte[] After)> Steps { get; }
+
+        public int Index { get; set; }
+
+        public bool CanUndo => Index > 0;
+
+        public bool CanRedo => Index < Steps.Count;
+
+        public void Record(byte[] before, byte[] after)
+        {
+            Steps.RemoveRange(Index, Steps.Count - Index);
+            Steps.Add((before, after));
+            Index = Steps.Count;
+        }
+    }
+}

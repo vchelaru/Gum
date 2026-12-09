@@ -24,7 +24,9 @@ internal static class AppWideWindowInput
             modifierKeyState.HandleKey(e.Key, e.KeyModifiers, isDown: true);
             GumKeyEventArgs keyArgs = e.ToGumKeyEventArgs();
             // Ctrl+= / Ctrl+- zoom the whole app unless a canvas that owns them has focus (phase 50).
-            hotkeyManager.PreviewKeyDownAppWide(keyArgs, enableEntireAppZoom: CameraZoomScope.IsEntireAppZoomEnabledFor(e.Source));
+            // Undo and redo step the history of the view holding focus when it has one, such as the Tokens tab (#9018).
+            hotkeyManager.PreviewKeyDownAppWide(keyArgs, enableEntireAppZoom: CameraZoomScope.IsEntireAppZoomEnabledFor(e.Source),
+                undoTarget: UndoScope.TargetFor(e.Source));
             e.Handled = keyArgs.Handled;
         }, RoutingStrategies.Tunnel);
         window.AddHandler(InputElement.KeyUpEvent, (_, e) => modifierKeyState.HandleKey(e.Key, e.KeyModifiers, isDown: false), RoutingStrategies.Tunnel);

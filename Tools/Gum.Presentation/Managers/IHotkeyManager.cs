@@ -63,6 +63,12 @@ public interface IHotkeyManager
     bool PreviewKeyDownAppWide(Gum.Input.GumKeyEventArgs e, bool enableEntireAppZoom = true);
 
     /// <summary>
+    /// <see cref="PreviewKeyDownAppWide(Gum.Input.GumKeyEventArgs, bool)"/>, with undo and redo going to <paramref name="undoTarget"/>
+    /// when it is not null: the view holding focus keeps its own history.
+    /// </summary>
+    bool PreviewKeyDownAppWide(Gum.Input.GumKeyEventArgs e, bool enableEntireAppZoom, Gum.Undo.IUndoTarget? undoTarget);
+
+    /// <summary>
     /// Handles element-tree-view key presses (copy/cut/paste, delete, reorder, rename, etc.). The caller
     /// reads <see cref="Gum.Input.GumKeyEventArgs.Handled"/> / <see cref="Gum.Input.GumKeyEventArgs.SuppressKeyPress"/>
     /// back to decide whether to swallow the key.

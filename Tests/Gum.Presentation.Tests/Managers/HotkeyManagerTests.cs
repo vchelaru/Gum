@@ -60,6 +60,24 @@ public class HotkeyManagerTests
     }
 
     [Theory]
+    [InlineData(GumKey.Z, false, true)]
+    [InlineData(GumKey.Y, false, false)]
+    public void PreviewKeyDownAppWide_UndoAndRedo_GoToTheFocusedUndoTarget_InsteadOfTheElementHistory(GumKey key, bool shift, bool isUndo)
+    {
+        AutoMocker mocker = new AutoMocker();
+        HotkeyManager hotkeyManager = mocker.CreateInstance<HotkeyManager>();
+        Mock<Gum.Undo.IUndoTarget> target = new();
+        GumKeyEventArgs e = new() { Key = key, IsCtrlDown = true, IsShiftDown = shift };
+
+        hotkeyManager.PreviewKeyDownAppWide(e, enableEntireAppZoom: true, undoTarget: target.Object).ShouldBeTrue();
+
+        target.Verify(t => t.PerformUndo(), isUndo ? Times.Once() : Times.Never());
+        target.Verify(t => t.PerformRedo(), isUndo ? Times.Never() : Times.Once());
+        mocker.GetMock<Gum.Undo.IUndoManager>().Verify(u => u.PerformUndo(), Times.Never);
+        mocker.GetMock<Gum.Undo.IUndoManager>().Verify(u => u.PerformRedo(), Times.Never);
+    }
+
+    [Theory]
     [InlineData(false, GumKey.Delete, null)]
     [InlineData(true, GumKey.Back, GumKey.Delete)]
     public void Delete_IsBackspaceWithForwardDeleteAsAlternate_OnMacOS(bool isMacOS,

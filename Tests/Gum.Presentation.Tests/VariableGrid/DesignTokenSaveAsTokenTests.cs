@@ -64,7 +64,9 @@ public class DesignTokenSaveAsTokenTests : BaseTestClass
         projectState.Setup(state => state.GumProjectSave).Returns(_project);
         _sut = new DesignTokenPicker(projectState.Object, _setVariableLogic.Object, _fileCommands.Object, Mock.Of<IFileSystemRevealService>(),
             _undoManager.Object, Mock.Of<IPluginManager>(), new Lazy<IVariableReferenceLogic>(Mock.Of<IVariableReferenceLogic>),
-            _dialogService.Object, _ignoreList.Object, _outputManager.Object, Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
+            _dialogService.Object,
+            new Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenWriter(projectState.Object, _fileCommands.Object, Mock.Of<IGuiCommands>(), Mock.Of<Gum.Wireframe.IWireframeObjectManager>(), _undoManager.Object, _ignoreList.Object, _outputManager.Object),
+            Mock.Of<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>());
     }
 
     public override void Dispose()

@@ -4,9 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Gum.Avalonia.Plugins.VariableGrid;
+using Gum.Avalonia.Services;
 using Gum.Avalonia.Themes;
 using Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -14,7 +16,8 @@ namespace Gum.Avalonia.Plugins.DesignTokens;
 
 /// <summary>
 /// The Tokens tab (#9018): a toolbar (file picker with two or more files, Open in Editor), a Name / Value / Description
-/// table grouped by top-level group, and the empty state with New token file. Binds <see cref="TokensTabViewModel"/>.
+/// table grouped by top-level group whose values and descriptions are edited in place, and the empty state with New
+/// token file. Ctrl+Z and Ctrl+Y step the shown file's history while focus is inside. Binds <see cref="TokensTabViewModel"/>.
 /// </summary>
 public sealed class TokensTabView : Grid
 {
@@ -27,7 +30,17 @@ public sealed class TokensTabView : Grid
         Children.Add(CreateEmptyState());
     }
 
-    private static Control CreateTable()
+    private TokensTabViewModel? ViewModel => DataContext as TokensTabViewModel;
+
+    /// <inheritdoc/>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        // Ctrl+Z and Ctrl+Y step the shown file's history while focus is in the tab (#9018).
+        UndoScope.SetTarget(this, ViewModel);
+    }
+
+    private Control CreateTable()
     {
         DockPanel table = new DockPanel();
         table.Bind(IsVisibleProperty, new Binding(nameof(TokensTabViewModel.IsTableVisible)));
@@ -86,7 +99,7 @@ public sealed class TokensTabView : Grid
     }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
 
     // Rows are records rebuilt on each refresh, so a row's controls are made from its values once.
-    private static Control CreateRow(DesignTokenTableRow row)
+    private Control CreateRow(DesignTokenTableRow row)
     {
         if (row.IsGroup)
         {
@@ -108,27 +121,91 @@ public sealed class TokensTabView : Grid
         Grid cells = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns) };
         cells.Children.Add(new TextBlock { Text = row.Name, Margin = new Thickness(16, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
 
-        StackPanel value = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 0) };
+        DockPanel value = new DockPanel { Margin = new Thickness(4, 0) };
         Border? swatch = DesignTokenChip.CreateSwatch(row.SwatchColor);
         if (swatch != null)
         {
+            swatch.Margin = new Thickness(0, 0, 6, 0);
+            DockPanel.SetDock(swatch, Dock.Left);
             value.Children.Add(swatch);
         }
-        value.Children.Add(new TextBlock { Text = row.Value ?? string.Empty, VerticalAlignment = VerticalAlignment.Center });
+        value.Children.Add(CreateValueEditor(row));
         Grid.SetColumn(value, 1);
         cells.Children.Add(value);
 
-        TextBlock description = new TextBlock
-        {
-            Text = row.Description ?? string.Empty,
-            Margin = new Thickness(4, 0),
-            Opacity = 0.8,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        TextBox description = CreateTextEditor(row.Description ?? string.Empty, text => ViewModel?.TrySetDescription(row, text));
+        description.PlaceholderText = "Add a description";
+        description.Opacity = 0.85;
+        description.Margin = new Thickness(4, 0);
         Grid.SetColumn(description, 2);
         cells.Children.Add(description);
+
+        if (row.HasError)
+        {
+            cells.RowDefinitions = new RowDefinitions("Auto,Auto");
+            TextBlock error = new TextBlock { Text = row.Error, Margin = new Thickness(4, 2, 4, 0), FontSize = 11, TextWrapping = TextWrapping.Wrap }
+                .WithThemeResource(TextBlock.ForegroundProperty, "Frb.Brushes.Error");
+            Grid.SetRow(error, 1);
+            Grid.SetColumn(error, 1);
+            Grid.SetColumnSpan(error, 2);
+            cells.Children.Add(error);
+        }
         return cells;
+    }
+
+    // A color (hex), number or string is a text box, a boolean a check box; an alias or another type shows its value.
+    private Control CreateValueEditor(DesignTokenTableRow row)
+    {
+        if (row.IsBooleanEditor)
+        {
+            CheckBox check = new CheckBox { IsChecked = row.Value == "true", VerticalAlignment = VerticalAlignment.Center, MinHeight = 0 };
+            check.IsCheckedChanged += (_, _) => ViewModel?.TrySetValue(row, check.IsChecked == true ? "true" : "false");
+            return check;
+        }
+        if (row.IsTextEditor)
+        {
+            return CreateTextEditor(row.Value ?? string.Empty, text => ViewModel?.TrySetValue(row, text));
+        }
+        return new TextBlock { Text = row.Value ?? string.Empty, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    // Commits on Enter or when focus leaves, only when the text changed; Escape puts the shown text back.
+    private static TextBox CreateTextEditor(string text, Action<string> commit)
+    {
+        TextBox box = new TextBox
+        {
+            Text = text,
+            MinHeight = 0,
+            Padding = new Thickness(4, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        bool isCommitted = false;
+        void Commit()
+        {
+            if (isCommitted || (box.Text ?? string.Empty) == text)
+            {
+                return;
+            }
+            // The commit refills the table, which drops this box; it must not commit again when it loses focus.
+            isCommitted = true;
+            commit(box.Text ?? string.Empty);
+        }
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                Commit();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                box.Text = text;
+                e.Handled = true;
+            }
+        };
+        box.LostFocus += (_, _) => Commit();
+        return box;
     }
 
     private static Control CreateEmptyState()
