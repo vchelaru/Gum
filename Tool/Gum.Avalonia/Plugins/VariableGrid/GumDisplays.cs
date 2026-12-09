@@ -112,6 +112,9 @@ public class XUnitsDisplay : GumToggleOptionDisplay { protected override ToggleB
 /// <summary>Gradient inner/outer radius units toggles.</summary>
 public class GradientRadiusUnitsDisplay : GumToggleOptionDisplay { protected override ToggleButtonOption[] GetToggleOptions() => ToggleOptions.GradientRadiusUnits; }
 
+/// <summary>Gradient X units toggles.</summary>
+public class GradientXUnitsDisplay : GumToggleOptionDisplay { protected override ToggleButtonOption[] GetToggleOptions() => ToggleOptions.GradientXUnits; }
+
 /// <summary>Gradient Y units toggles, without baseline.</summary>
 public class GradientYUnitsDisplay : GumToggleOptionDisplay { protected override ToggleButtonOption[] GetToggleOptions() => ToggleOptions.GradientYUnits; }
 

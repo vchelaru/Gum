@@ -53,6 +53,22 @@ public class VariableGridToggleOptionsTests : BaseTestClass
         sut.GradientYUnits.Length.ShouldBe(sut.YUnits.Length - 1);
     }
 
+    // A gradient point's percentage is of the shape's own size; position units' percentage is of the parent.
+    [Fact]
+    public void GradientPointUnits_NameTheShape_PositionUnitsNameTheParent()
+    {
+        VariableGridToggleOptions sut = new VariableGridToggleOptions(Mock.Of<ISelectedState>());
+
+        sut.GradientXUnits.Select(option => option.Value).ShouldBe(sut.XUnits.Select(option => option.Value));
+        sut.GradientXUnits.ShouldNotContain(option => option.Name.Contains("Parent"));
+        sut.GradientXUnits.Single(option => Equals(option.Value, PositionUnitType.PercentageWidth)).Name.ShouldBe("Percentage of Width");
+        sut.GradientYUnits.ShouldNotContain(option => option.Name.Contains("Parent"));
+        sut.GradientYUnits.Single(option => Equals(option.Value, PositionUnitType.PercentageHeight)).Name.ShouldBe("Percentage of Height");
+
+        sut.XUnits.Single(option => Equals(option.Value, PositionUnitType.PercentageWidth)).Name.ShouldBe("Percentage Parent Width");
+        sut.YUnits.Single(option => Equals(option.Value, PositionUnitType.PercentageHeight)).Name.ShouldBe("Percentage Parent Height");
+    }
+
     [Theory]
     [InlineData("GradientInnerRadiusUnits")]
     [InlineData("GradientOuterRadiusUnits")]

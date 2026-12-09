@@ -50,16 +50,19 @@ public static class GumDisplayers
     /// <summary>Toggle buttons for <c>HeightUnits</c>.</summary>
     public sealed class HeightUnits { private HeightUnits() { } }
 
+    /// <summary>Toggle buttons for the horizontal gradient units.</summary>
+    public sealed class GradientXUnits { private GradientXUnits() { } }
+
     /// <summary>Toggle buttons for the vertical gradient units, which have no baseline.</summary>
     public sealed class GradientYUnits { private GradientYUnits() { } }
 
     /// <summary>Toggle buttons for the gradient inner and outer radius units.</summary>
     public sealed class GradientRadiusUnits { private GradientRadiusUnits() { } }
 
-    /// <summary>Toggle buttons for <c>XUnits</c> and the horizontal gradient units.</summary>
+    /// <summary>Toggle buttons for <c>XUnits</c>.</summary>
     public sealed class XUnits { private XUnits() { } }
 
-    /// <summary>Toggle buttons for <c>YUnits</c> and the vertical gradient units.</summary>
+    /// <summary>Toggle buttons for <c>YUnits</c>.</summary>
     public sealed class YUnits { private YUnits() { } }
 
     /// <summary>Toggle buttons for a text <c>VerticalAlignment</c>.</summary>

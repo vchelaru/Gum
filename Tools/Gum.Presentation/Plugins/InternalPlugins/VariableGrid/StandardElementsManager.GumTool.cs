@@ -96,9 +96,13 @@ public class StandardElementsManagerGumTool : IStandardElementsManagerGumTool
             }
             else if (variable.Type == nameof(PositionUnitType))
             {
-                if (variable.Name == "XUnits" || variable.Name == "GradientX1Units" || variable.Name == "GradientX2Units")
+                if (variable.Name == "XUnits")
                 {
                     variable.PreferredDisplayer = typeof(GumDisplayers.XUnits);
+                }
+                else if (variable.Name == "GradientX1Units" || variable.Name == "GradientX2Units")
+                {
+                    variable.PreferredDisplayer = typeof(GumDisplayers.GradientXUnits);
                 }
                 else if (variable.Name == "YUnits")
                 {
