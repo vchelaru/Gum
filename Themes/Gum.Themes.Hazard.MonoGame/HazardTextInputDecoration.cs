@@ -51,6 +51,10 @@ internal sealed class HazardTextInputDecoration
         // render on top of the shape stack.
         host.AddChild(host.ClipContainer);
 
+        // The tool content's caret is a 2x14 bar.
+        host.CaretInstance.Width = 2;
+        host.CaretInstance.Height = 14;
+
         WireStates(host);
     }
 

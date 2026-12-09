@@ -23,7 +23,8 @@ public class HazardToolContentParityTests
         string Category,
         Func<GraphicalUiElement> CreateVisual,
         Dictionary<string, string> CodeNameOf,
-        Dictionary<string, string>? StateAlias = null);
+        Dictionary<string, string>? StateAlias = null,
+        string[]? SizeSkips = null);
 
     private static readonly Dictionary<string, Control> Controls = new()
     {
@@ -56,7 +57,9 @@ public class HazardToolContentParityTests
         }),
         ["TextBox"] = new("TextBox", "TextBoxCategory", () => new TextBox().Visual, TextInputNames()),
         ["PasswordBox"] = new("PasswordBox", "PasswordBoxCategory", () => new PasswordBox().Visual, TextInputNames(),
-            StateAlias: new() { ["Selected"] = "Focused" }),
+            StateAlias: new() { ["Selected"] = "Focused" },
+            // A one-line placeholder looks the same sized to its text (code) or to the box (content).
+            SizeSkips: new[] { "PlaceholderTextInstance.Width", "PlaceholderTextInstance.WidthUnits" }),
         ["ComboBox"] = new("ComboBox", "ComboBoxCategory", () => new ComboBox().Visual, new()
         {
             ["Background"] = "Fill",
@@ -81,17 +84,23 @@ public class HazardToolContentParityTests
             ["Background"] = "HazardMenuItemFill",
             ["TextInstance"] = "TextInstance",
             ["SubmenuIndicatorInstance"] = "SubmenuIndicatorIcon",
-        }),
+        },
+            // The content's submenu arrow is a text glyph sized to its text; the code's is a sprite.
+            SizeSkips: new[] { "SubmenuIndicatorInstance.Width", "SubmenuIndicatorInstance.Height",
+                "SubmenuIndicatorInstance.WidthUnits", "SubmenuIndicatorInstance.HeightUnits" }),
         ["TabItem"] = new("TabItem", "TabItemCategory", () => new TabItem().Visual, new()
         {
             ["Background"] = "HazardTabFill",
             ["BorderInstance"] = "HazardTabBorder",
             ["TextInstance"] = "TextInstance",
             ["FocusedIndicator"] = "HazardTabFocusRing",
-        }),
+        },
+            // The content tab is a fixed 32x32; the code tab grows with its label and fills the strip's height.
+            SizeSkips: new[] { "Width", "Height", "WidthUnits", "HeightUnits" }),
         ["Slider"] = new("Slider", "SliderCategory", () => new Slider().Visual, new()
         {
             ["TrackBackground"] = "SliderTrack",
+            ["ThumbInstance"] = "ThumbInstance",
         }),
         ["SliderThumb"] = new("SliderThumb", "ButtonCategory", () => new Hazard.SliderThumbVisual(), new()
         {
@@ -101,7 +110,12 @@ public class HazardToolContentParityTests
         ["ScrollBarThumb"] = new("ScrollBarThumb", "ButtonCategory", () => new Hazard.ScrollBarThumbVisual(), new()
         {
             ["Background"] = "HazardScrollThumbBody",
-        }),
+        },
+            // The scroll bar sizes its thumb; the content's standalone thumb is a Button-sized copy.
+            SizeSkips: new[] { "Width", "Height", "WidthUnits", "HeightUnits" }),
+        ["ScrollBar"] = new("ScrollBar", "OrientationCategory", () => new ScrollBar().Visual, new(),
+            // The content bar fills its parent's height; a standalone code bar is 128 tall until a parent sizes it.
+            SizeSkips: new[] { "Height", "HeightUnits" }),
         ["ScrollViewer"] = new("ScrollViewer", "ScrollViewerCategory", () => new ScrollViewer().Visual, new()
         {
             ["Background"] = "Fill",
@@ -179,6 +193,80 @@ public class HazardToolContentParityTests
                     {
                         mismatches.Add($"{stateName}: {instance}.{property} {problem}");
                     }
+                }
+            }
+
+            mismatches.ShouldBeEmpty(controlName + ":\n" + string.Join("\n", mismatches));
+        }
+        finally
+        {
+            FrameworkElement.DefaultFormsTemplates.Clear();
+            foreach (KeyValuePair<Type, VisualTemplate> pair in previousTemplates)
+            {
+                FrameworkElement.DefaultFormsTemplates[pair.Key] = pair.Value;
+            }
+        }
+    }
+
+    private static readonly string[] SizeProperties = { "Width", "Height", "WidthUnits", "HeightUnits" };
+
+    /// <summary>
+    /// Sizes are part of the look too: control and box sizes, the focus ring's outset, the slider
+    /// track and thumb, and the scroll bar's width. This compares the Width/Height (and their units,
+    /// where the content sets them) of the control and each mapped part in the default state.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ControlNames))]
+    public void DefaultSizes_MatchCodeVisual(string controlName)
+    {
+        Control control = Controls[controlName];
+        Dictionary<Type, VisualTemplate> previousTemplates = new(FrameworkElement.DefaultFormsTemplates);
+        try
+        {
+            Hazard.HazardTheme.ConfigureStyling();
+            Hazard.HazardTheme.RegisterVisuals();
+
+            XElement root = XDocument.Load(Path.Combine(HazardContentFolder(), control.ContentFile + ".gucx")).Root!;
+            GraphicalUiElement visual = control.CreateVisual();
+            List<string> mismatches = new();
+            foreach (XElement variable in root.Element("State")!.Elements("Variable"))
+            {
+                string name = variable.Attribute("Name")!.Value;
+                string? value = variable.Element("Value")?.Value;
+                int dot = name.IndexOf('.');
+                string instance = dot < 0 ? "" : name.Substring(0, dot);
+                string property = name.Substring(dot + 1);
+                if (value == null || !SizeProperties.Contains(property) || control.SizeSkips?.Contains(name) == true)
+                {
+                    continue;
+                }
+                GraphicalUiElement? part = visual;
+                if (instance != "")
+                {
+                    if (!control.CodeNameOf.TryGetValue(instance, out string? codeName))
+                    {
+                        continue;
+                    }
+                    part = visual.GetGraphicalUiElementByName(codeName);
+                    if (part == null)
+                    {
+                        mismatches.Add($"code part {codeName} not found");
+                        continue;
+                    }
+                }
+                string actual = property switch
+                {
+                    "Width" => part.Width.ToString(CultureInfo.InvariantCulture),
+                    "Height" => part.Height.ToString(CultureInfo.InvariantCulture),
+                    "WidthUnits" => ((int)part.WidthUnits).ToString(CultureInfo.InvariantCulture),
+                    _ => ((int)part.HeightUnits).ToString(CultureInfo.InvariantCulture),
+                };
+                string want = property.EndsWith("Units")
+                    ? value
+                    : float.Parse(value, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+                if (actual != want)
+                {
+                    mismatches.Add($"{(instance == "" ? "" : instance + ".")}{property} is {actual}, content {want}");
                 }
             }
 
