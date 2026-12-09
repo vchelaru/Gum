@@ -65,6 +65,16 @@ public sealed class FontsRows : IRowsSettingsPage
             generator.DetailText = $"KernSmith is used on {_operatingSystem.DisplayName}";
         }
 
+        InstanceMember sharedAtlas = SettingsRows.Toggle(nameof(vm.PackFontsIntoSharedAtlas), "Shared font atlas",
+            "Packs every font into one PNG (more 4096 pixel pages when one fills), so text using several fonts draws from one texture.",
+            () => vm.PackFontsIntoSharedAtlas, value => vm.PackFontsIntoSharedAtlas = value,
+            toggleText: "Pack all fonts into one PNG");
+        if (FontGeneratorResolver.Resolve(vm.FontGenerator, _operatingSystem.IsWindows) != FontGeneratorType.KernSmith)
+        {
+            sharedAtlas.IsReadOnly = true;
+            sharedAtlas.DetailText = "Only KernSmith packs fonts into a shared atlas. Set Font Generator to KernSmith to use it.";
+        }
+
         List<MemberCategory> sections = new List<MemberCategory>
         {
             SettingsRows.Section("Character ranges", new[] { characterFile, ranges }),
@@ -80,6 +90,7 @@ public sealed class FontsRows : IRowsSettingsPage
                 SettingsRows.Toggle(nameof(vm.AutoSizeFontOutputs), "Auto-Size Font Outputs",
                     "Fewer PNGs, but font generation can be much slower",
                     () => vm.AutoSizeFontOutputs, value => vm.AutoSizeFontOutputs = value),
+                sharedAtlas,
             }),
         };
         SettingsRows.Finish(sections);

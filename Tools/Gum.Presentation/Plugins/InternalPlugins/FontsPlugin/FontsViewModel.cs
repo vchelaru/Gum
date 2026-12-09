@@ -71,6 +71,13 @@ public partial class FontsViewModel : ViewModel
         set => Set(value);
     }
 
+    /// <summary>Whether every font is packed into one shared atlas PNG (KernSmith only).</summary>
+    public bool PackFontsIntoSharedAtlas
+    {
+        get => Get<bool>();
+        set => Set(value);
+    }
+
     /// <summary>The fonts the project's Texts use, offered when choosing a row's font. View state, not a project setting.</summary>
     public IReadOnlyList<string> AvailableFonts
     {
@@ -111,6 +118,7 @@ public partial class FontsViewModel : ViewModel
         FontSpacingVertical = project.FontSpacingVertical;
         AutoSizeFontOutputs = project.AutoSizeFontOutputs;
         FontGenerator = project.FontGenerator;
+        PackFontsIntoSharedAtlas = project.PackFontsIntoSharedAtlas;
 
         RefreshReadOnly();
         ValidateFamilies();
@@ -140,6 +148,7 @@ public partial class FontsViewModel : ViewModel
         _project.FontSpacingVertical = FontSpacingVertical;
         _project.AutoSizeFontOutputs = AutoSizeFontOutputs;
         _project.FontGenerator = FontGenerator;
+        _project.PackFontsIntoSharedAtlas = PackFontsIntoSharedAtlas;
     }
 
     /// <summary>The row for fonts with no row of their own.</summary>

@@ -392,35 +392,7 @@ public static class GumFontGenerator
     /// session's main model (KernSmith formats only a session's variant models as text).
     /// </summary>
     /// <param name="model">The model to write, such as <see cref="BmFontIncrementalSession.CurrentModel"/>.</param>
-    // KernSmith has no public text formatter for a session's main model (kaltinril/Kernsmith#375).
-    public static string FormatFntText(BmFontModel model)
-    {
-        System.Globalization.CultureInfo invariant = System.Globalization.CultureInfo.InvariantCulture;
-        System.Text.StringBuilder text = new System.Text.StringBuilder();
-        text.Append(invariant, $"info face=\"{model.Info.Face}\" size={(int)Math.Round(model.Info.Size)} outline={model.Info.Outline}").Append('\n');
-        CommonBlock common = model.Common;
-        text.Append(invariant, $"common lineHeight={common.LineHeight} base={common.Base} scaleW={common.ScaleW} scaleH={common.ScaleH} pages={common.Pages}").Append('\n');
-        foreach (PageEntry page in model.Pages)
-        {
-            text.Append(invariant, $"page id={page.Id} file=\"{page.File}\"").Append('\n');
-        }
-        text.Append(invariant, $"chars count={model.Characters.Count}").Append('\n');
-        foreach (CharEntry character in model.Characters)
-        {
-            text.Append(invariant,
-                $"char id={character.Id} x={character.X} y={character.Y} width={character.Width} height={character.Height} xoffset={character.XOffset} yoffset={character.YOffset} xadvance={character.XAdvance} page={character.Page} chnl={character.Channel}")
-                .Append('\n');
-        }
-        if (model.KerningPairs.Count > 0)
-        {
-            text.Append(invariant, $"kernings count={model.KerningPairs.Count}").Append('\n');
-            foreach (KerningEntry kerning in model.KerningPairs)
-            {
-                text.Append(invariant, $"kerning first={kerning.First} second={kerning.Second} amount={kerning.Amount}").Append('\n');
-            }
-        }
-        return text.ToString();
-    }
+    public static string FormatFntText(BmFontModel model) => BmFontModelText.Format(model);
 
     /// <summary>
     /// Maps a Gum <see cref="BmfcSave"/> to KernSmith <see cref="FontGeneratorOptions"/>.

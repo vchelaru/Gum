@@ -131,3 +131,15 @@ Typically the two values should be set equally, and the amount of spacing needed
 ## Auto-Size Font Outputs
 
 When Auto-Size Font Outputs is checked, Gum searches for the smallest texture that keeps each font on a single page. The result is fewer PNGs, but font generation can take much longer. The setting applies to the BMFont generator. KernSmith sizes its own atlases.
+
+## Shared Font Atlas
+
+When Shared font atlas is checked, Gum packs every font the project uses into one PNG instead of one PNG per font. Text that switches between fonts then draws from a single texture, so a screen with several fonts needs fewer texture switches and draw calls.
+
+The atlas pages are written to the FontCache folder as `FontAtlas_0.png`. When a page fills, Gum starts another 4096x4096 page (`FontAtlas_1.png`, and so on), and a font's glyphs may be split across pages. Each font still has its own `.fnt` file with its usual name, so the runtime loads fonts the same way and shares the PNG between them.
+
+The atlas is rebuilt from scratch whenever the set of fonts changes, for example when a Text uses a new font size or the character ranges change. The same project always produces the same files.
+
+The setting is available only when fonts are generated with KernSmith. On Windows with the Font Generator set to BMFont it is read-only.
+
+Changing the setting regenerates every font. Gum asks whether to clear the FontCache folder first. Clearing removes the PNGs the previous layout used; keeping the folder regenerates the fonts over the existing files and leaves any PNG no font uses anymore.

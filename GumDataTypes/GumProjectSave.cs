@@ -469,6 +469,15 @@ public class GumProjectSave
     /// <summary>Suppresses serialization when the value is the default (BmFont).</summary>
     public bool ShouldSerializeFontGenerator() => FontGenerator != FontGeneratorType.BmFont;
 
+    /// <summary>
+    /// Whether every generated font is packed into one shared atlas (FontCache/FontAtlas_0.png, more
+    /// pages when one fills) instead of a PNG per font. Applies only when fonts are generated with
+    /// KernSmith. Off by default.
+    /// </summary>
+    public bool PackFontsIntoSharedAtlas { get; set; }
+    /// <summary>Suppresses serialization when the value is the default (false).</summary>
+    public bool ShouldSerializePackFontsIntoSharedAtlas() => PackFontsIntoSharedAtlas;
+
     public int Version { get; set; }
 
     public int DefaultCanvasWidth

@@ -118,12 +118,31 @@ public class FontsChangeLogic
                     viewModel.DefaultEntry.Ranges = BmfcSave.DefaultRanges;
                 }
                 break;
+            case nameof(FontsViewModel.PackFontsIntoSharedAtlas):
+                // Every font moves into (or out of) the shared atlas. Clearing the cache also removes the
+                // PNGs the old layout used; keeping it regenerates every font over the files in place.
+                bool clearCache = _dialogService.ShowYesNoMessage(
+                    "Every font will be generated again. Clear the FontCache folder first?\n\n" +
+                    "Yes deletes the folder, so PNGs the old layout used are removed. No keeps the existing files and regenerates over them.",
+                    "Regenerate fonts");
+                if (clearCache)
+                {
+                    shouldReloadContent = await RemakeFonts(project, "regenerate every font for the shared atlas setting");
+                }
+                else if (project != null)
+                {
+                    await _fontManager.CreateAllMissingFontFiles(project, forceRecreate: true);
+                    shouldReloadContent = true;
+                }
+                break;
             case nameof(FontsViewModel.FontGenerator):
                 if (await RemakeFonts(project, "re-create it with the new font generator"))
                 {
                     shouldReloadContent = true;
                     _guiCommands.RefreshVariables(force: true);
                 }
+                // The shared atlas row is available only with KernSmith, so the rows are read again.
+                viewModel.NotifyReloaded();
                 break;
         }
 

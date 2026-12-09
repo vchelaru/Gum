@@ -42,10 +42,11 @@ public class FontsRowsTests
             nameof(FontsViewModel.FontSpacingHorizontal),
             nameof(FontsViewModel.FontSpacingVertical),
             nameof(FontsViewModel.AutoSizeFontOutputs),
+            nameof(FontsViewModel.PackFontsIntoSharedAtlas),
         });
         sections[1].Members.Select(member => member.DisplayName).ShouldBe(new[]
         {
-            "Font Generator", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs",
+            "Font Generator", "Font Spacing Horizontal", "Font Spacing Vertical", "Auto-Size Font Outputs", "Shared font atlas",
         });
         Row(rows, nameof(FontsViewModel.FontGenerator)).CustomOptions
             .ShouldBe(new object[] { FontGeneratorType.BmFont, FontGeneratorType.KernSmith });
@@ -95,6 +96,28 @@ public class FontsRowsTests
 
         member.IsReadOnly.ShouldBe(expectedReadOnly);
         member.DetailText.ShouldBe(expectedDetail);
+    }
+
+    [Theory]
+    [InlineData(FontGeneratorType.KernSmith, true, false)]
+    [InlineData(FontGeneratorType.BmFont, true, true)]
+    // Off Windows BmFont runs as KernSmith, so the shared atlas applies.
+    [InlineData(FontGeneratorType.BmFont, false, false)]
+    public void PackFontsIntoSharedAtlas_IsReadOnlyWithANote_WhenFontsAreBakedWithBmFont(
+        FontGeneratorType generator, bool isWindows, bool expectedReadOnly)
+    {
+        FontsViewModel viewModel = CreateViewModel();
+        viewModel.FontGenerator = generator;
+        FontsRows rows = new FontsRows(viewModel, Os(isWindows, isWindows ? "Windows" : "macOS"));
+
+        InstanceMember member = Row(rows, nameof(FontsViewModel.PackFontsIntoSharedAtlas));
+        member.Value = true;
+
+        member.IsReadOnly.ShouldBe(expectedReadOnly);
+        member.DetailText.ShouldBe(expectedReadOnly
+            ? "Only KernSmith packs fonts into a shared atlas. Set Font Generator to KernSmith to use it."
+            : "Packs every font into one PNG (more 4096 pixel pages when one fills), so text using several fonts draws from one texture.");
+        viewModel.PackFontsIntoSharedAtlas.ShouldBeTrue();
     }
 
     [Fact]
