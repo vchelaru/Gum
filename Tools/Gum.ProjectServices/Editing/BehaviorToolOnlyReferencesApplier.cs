@@ -171,12 +171,7 @@ public static class BehaviorToolOnlyReferencesApplier
             return toReassert;
         }
 
-        StateSave effective = defaultState.Clone();
-        effective.ParentContainer = element;
-        if (selectedState != null && selectedState != defaultState)
-        {
-            effective.MergeIntoThis(selectedState);
-        }
+        StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
 
         foreach (InstanceSave instance in element.Instances)
         {
@@ -225,12 +220,7 @@ public static class BehaviorToolOnlyReferencesApplier
             return result;
         }
 
-        StateSave effective = defaultState.Clone();
-        effective.ParentContainer = element;
-        if (selectedState != null && selectedState != defaultState)
-        {
-            effective.MergeIntoThis(selectedState);
-        }
+        StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
 
         foreach (InstanceSave instance in element.Instances)
         {
@@ -318,6 +308,114 @@ public static class BehaviorToolOnlyReferencesApplier
     }
 
     /// <summary>
+    /// The category state each Forms control instance in <paramref name="element"/> shows in a running game, where the
+    /// control always applies one on creation (<c>ButtonCategoryState = IsEnabled ? ...</c> evaluated with the Forms
+    /// defaults gives Enabled). Covers the element's own instances and the instances nested inside its component
+    /// instances, at any depth. A category state set explicitly for the instance (by the element's state with
+    /// <paramref name="selectedState"/> on top, or by the component that owns a nested instance) wins and is left out.
+    /// For the in-memory canvas only; the project data is not touched.
+    /// </summary>
+    public static StateSave GetFormsDefaultCategoryStates(ElementSave element, StateSave? selectedState)
+    {
+        StateSave result = new StateSave { Name = "FormsDefaultCategories", ParentContainer = element };
+        StateSave? defaultState = element.DefaultState;
+        if (defaultState == null)
+        {
+            return result;
+        }
+
+        StateSave effective = MergeSelectedOverDefault(element, defaultState, selectedState);
+        HashSet<string> explicitlySet = ExplicitlySetNames(element, effective, prefix: "");
+        CollectFormsDefaultCategoryStates(element, effective, outputPrefix: "", explicitlySet, result, depth: 0);
+        return result;
+    }
+
+    /// <summary>A copy of <paramref name="defaultState"/> with <paramref name="selectedState"/> (when it is another state) merged on top.</summary>
+    private static StateSave MergeSelectedOverDefault(ElementSave element, StateSave defaultState, StateSave? selectedState)
+    {
+        StateSave effective = defaultState.Clone();
+        effective.ParentContainer = element;
+        if (selectedState != null && selectedState != defaultState)
+        {
+            effective.MergeIntoThis(selectedState);
+        }
+        return effective;
+    }
+
+    /// <param name="owner">The element whose instances are visited.</param>
+    /// <param name="ownerState">The owner's state the instances' Forms values are read from.</param>
+    /// <param name="explicitlySet">Every variable name, as seen from the top element, that a state explicitly sets.</param>
+    private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, string outputPrefix,
+        HashSet<string> explicitlySet, StateSave result, int depth)
+    {
+        if (depth > 16)
+        {
+            return;
+        }
+
+        foreach (InstanceSave instance in owner.Instances)
+        {
+            if (ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave component)
+            {
+                continue;
+            }
+
+            string instancePath = outputPrefix + instance.Name;
+            StateSave? componentDefault = component.DefaultState;
+            if (componentDefault != null)
+            {
+                Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance);
+                foreach ((string left, string right) in GetReferenceLines(component))
+                {
+                    string outputName = $"{instancePath}.{left}";
+                    if (explicitlySet.Contains(outputName) || !GetCategoryStatesWrittenBy(component, left, componentDefault).Any())
+                    {
+                        continue;
+                    }
+
+                    if (EvaluateLine(left, right, instance, ownerState, fallback)?.Value is string stateName)
+                    {
+                        result.Variables.Add(new VariableSave
+                        {
+                            Name = outputName,
+                            Type = ResolveLeftSideType(left, instance: null, componentDefault) ?? "string",
+                            Value = stateName,
+                            SetsValue = true
+                        });
+                    }
+                }
+
+                StateSave nestedState = componentDefault.Clone();
+                nestedState.ParentContainer = component;
+                explicitlySet.UnionWith(ExplicitlySetNames(component, nestedState, prefix: instancePath + "."));
+                CollectFormsDefaultCategoryStates(component, nestedState, instancePath + ".", explicitlySet, result, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>The states of the category whose state variable <paramref name="left"/> names; empty when it names no category.</summary>
+    private static IEnumerable<StateSave> GetCategoryStatesWrittenBy(ComponentSave component, string left, StateSave componentDefault)
+    {
+        string? categoryName = ResolveLeftSideType(left, instance: null, componentDefault);
+        return categoryName == null ? Enumerable.Empty<StateSave>() : GetCategoryStates(component, categoryName);
+    }
+
+    /// <summary>The names <paramref name="state"/> and the default states of <paramref name="element"/>'s bases set, behind <paramref name="prefix"/>.</summary>
+    private static HashSet<string> ExplicitlySetNames(ElementSave element, StateSave state, string prefix)
+    {
+        HashSet<string> names = new HashSet<string>();
+        IEnumerable<StateSave?> states = new[] { state }.Concat(ObjectFinder.Self.GetBaseElements(element).Select(item => item.DefaultState));
+        foreach (StateSave? candidate in states)
+        {
+            foreach (VariableSave variable in candidate?.Variables.Where(item => item.SetsValue && item.Value != null) ?? Enumerable.Empty<VariableSave>())
+            {
+                names.Add(prefix + variable.Name);
+            }
+        }
+        return names;
+    }
+
+    /// <summary>
     /// The category states a running game has applied on top of <paramref name="element"/>'s Default values:
     /// each category-state reference line of its behaviors (<c>ButtonCategoryState = IsEnabled ? ...</c>)
     /// evaluated against the Default state, with unset Forms values at their declared defaults. The
@@ -338,8 +436,7 @@ public static class BehaviorToolOnlyReferencesApplier
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
         foreach ((string left, string right) in GetReferenceLines(component))
         {
-            string? categoryName = ResolveLeftSideType(left, instance: null, defaultState);
-            IEnumerable<StateSave> categoryStates = categoryName == null ? Enumerable.Empty<StateSave>() : GetCategoryStates(element, categoryName);
+            IEnumerable<StateSave> categoryStates = GetCategoryStatesWrittenBy(component, left, defaultState);
             if (!categoryStates.Any())
             {
                 formsAssigned.Add(left);
