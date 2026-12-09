@@ -22,6 +22,7 @@ public class ShaderVectorDisplay : DataUiDisplayBase
     private readonly Grid _grid;
     private readonly TextBlock _label;
     private readonly FieldFlowPanel _fields;
+    private readonly TextBlock _hint = CreateHintTextBlock();
     private readonly List<TextBoxDisplay> _cells = new List<TextBoxDisplay>();
 
     /// <summary>Builds the editor.</summary>
@@ -34,17 +35,24 @@ public class ShaderVectorDisplay : DataUiDisplayBase
             Padding = new Thickness(4, 4),
         };
         _fields = new FieldFlowPanel();
-        _grid = new Grid { ColumnDefinitions = new ColumnDefinitions("100,*") };
+        _grid = new Grid { ColumnDefinitions = new ColumnDefinitions("100,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
         DataUiRowLayout.ConfigureLabelColumn(_grid.ColumnDefinitions[0], 100);
         DataUiRowLayout.ConfigureValueColumn(_grid.ColumnDefinitions[1], 0);
         Grid.SetColumn(_fields, 1);
+        // The whole parameter's detail ("Set by X"), once under the row like every other row's.
+        Grid.SetRow(_hint, 1);
+        Grid.SetColumnSpan(_hint, 2);
         _grid.Children.Add(_label);
         _grid.Children.Add(_fields);
+        _grid.Children.Add(_hint);
         Content = _grid;
     }
 
     /// <summary>The field of each component, in X, Y, Z, W order, for tests.</summary>
     internal IReadOnlyList<TextBoxDisplay> Cells => _cells;
+
+    /// <summary>The row's detail text under the fields, for tests.</summary>
+    internal TextBlock Hint => _hint;
 
     /// <inheritdoc/>
     protected override void OnInstanceMemberChanged()
@@ -93,6 +101,7 @@ public class ShaderVectorDisplay : DataUiDisplayBase
         }
 
         _label.Text = InstanceMember.DisplayName;
+        RefreshHint(_hint);
         foreach (TextBoxDisplay cell in _cells)
         {
             cell.Refresh(forceRefreshEvenIfFocused);

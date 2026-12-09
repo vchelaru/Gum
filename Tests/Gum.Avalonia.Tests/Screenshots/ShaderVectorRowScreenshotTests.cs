@@ -44,7 +44,16 @@ public class ShaderVectorRowScreenshotTests : IDisposable
     [Fact]
     public void VectorRows_SomeEdited() => PrScreenshot.Run(() => Capture("shader-vectors-edited", edit: true));
 
-    private static void Capture(string name, bool edit, bool expose = false, bool menu = false)
+    [Fact]
+    public void VectorRows_SetByACategory() => PrScreenshot.Run(() => Capture("shader-vectors-set-by-category", edit: false, arrange: (grid, card) =>
+    {
+        Gum.DataTypes.Variables.StateSave hot = grid.Project.AddState(card, grid.Project.AddCategory(card, "Look"), "Hot");
+        hot.SetValue("Icon.Outline_Thickness", 5f, "float");
+        hot.SetValue("Icon.Outline_Tint__Y", 0.5f, "float");
+    }));
+
+    private static void Capture(string name, bool edit, bool expose = false, bool menu = false,
+        Action<VariableGridHarness, ComponentSave>? arrange = null)
     {
         ShaderParameterReader.Reader = _ => new List<ShaderParameterInfo>
         {
@@ -58,6 +67,7 @@ public class ShaderVectorRowScreenshotTests : IDisposable
         ComponentSave card = grid.Project.AddComponent("Card");
         InstanceSave box = grid.Project.AddInstance(card, "Icon", "Container");
         card.GetDefaultStateOrThrow().SetValue("Icon.SourceShaderFile", "Shaders/Outline.slang", "string");
+        arrange?.Invoke(grid, card);
         GraphicalUiElement representation = new GraphicalUiElement(new InvisibleRenderable { RenderTargetEffect = new object() }) { Tag = box };
         ((WireframeObjectManager)TestAppBuilder.Services.GetRequiredService<IWireframeObjectManager>()).AllIpsos.Add(representation);
         grid.Select(box);

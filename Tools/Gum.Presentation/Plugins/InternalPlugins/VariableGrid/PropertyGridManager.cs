@@ -27,6 +27,7 @@ using Gum.Reflection;
 using Gum.Plugins;
 using Gum.Diagnostics;
 using WpfDataUi;
+using Gum.Plugins.InternalPlugins.StatePlugin;
 
 namespace Gum.Managers;
 
@@ -103,6 +104,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private readonly CompositeMemberLogic _compositeMemberLogic;
     private readonly Lazy<IDesignTokenPicker> _designTokenPicker;
     private readonly ShaderVectorRow _shaderVectorRow;
+    private readonly IVariableReferenceLinkLogic _referenceLinkLogic;
+    private readonly IVariableReferenceStatusLogic _referenceStatusLogic;
     private StateSaveCategoryDisplayer _stateSaveCategoryDisplayer;
     private BehaviorShowingLogic _behaviorShowingLogic;
     private readonly IVariableCategoryCopyPasteService _variableCategoryCopyPasteService;
@@ -206,6 +209,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _clipboardService,
             designTokenPicker);
 
+        _referenceLinkLogic = new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic);
+        _referenceStatusLogic = new VariableReferenceStatusLogic();
         mPropertyGridDisplayer = new ElementSaveDisplayer(
             new SubtextLogic(),
             _typeManager,
@@ -223,8 +228,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             _wireframeObjectManager,
             _clipboardService,
             _projectState,
-            new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic),
-            new VariableReferenceStatusLogic(),
+            _referenceLinkLogic,
+            _referenceStatusLogic,
             _projectRestrictions);
     }
 
@@ -1249,12 +1254,17 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
 
         string legacyTextName = instance.Name + ".ShaderParameters";
+        // Which of the instance's variables a reference sets, keyed by the instance relative name, as for ordinary rows.
+        ElementSave? instanceElement = _objectFinder.GetElementSave(instance);
+        Dictionary<string, string> setByReference = instanceElement == null
+            ? new Dictionary<string, string>()
+            : ElementSaveDisplayer.GetVariablesSetThroughReferences(instanceElement, stateSave, instance.Name + ".VariableReferences");
         if (!isVector)
         {
             members.Add(CreateShaderParameterVariableMember(
                 new ShaderParameterVariableBinding(parameter, legacyTextName),
-                instance.Name + "." + ShaderVariableNaming.GetVariableName(shaderFile, parameter.Name),
-                parameter.Name, instance, element, stateSave, isReadOnly));
+                ShaderVariableNaming.GetVariableName(shaderFile, parameter.Name),
+                parameter.Name, instance, element, stateSave, isReadOnly, setByReference));
             return members;
         }
 
@@ -1269,28 +1279,88 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             bindings.Add(binding);
             rootNames.Add(ShaderVariableNaming.GetVariableName(shaderFile, parameter.Name, i, parameter.Count));
             components.Add(CreateShaderParameterVariableMember(
-                binding, getComponentName(i), ShaderParameterRows.GetComponentRowName(parameter, i), instance, element, stateSave, isReadOnly,
-                displayName: ShaderParameterRows.GetComponentLabel(i)));
+                binding, rootNames[i], ShaderParameterRows.GetComponentRowName(parameter, i), instance, element, stateSave, isReadOnly,
+                setByReference, displayName: ShaderParameterRows.GetComponentLabel(i), showDetail: false));
         }
 
         // One row for the whole parameter; the components keep their own members for the fields inside it.
-        members.Add(_shaderVectorRow.Create(parameter.Name, components, bindings, rootNames, instance));
+        CompositeInstanceMember row = _shaderVectorRow.Create(parameter.Name, components, bindings, rootNames, instance);
+        // The row says once what sets any component, like the color and corner radius rows do.
+        List<ShaderRowDetail> details = rootNames
+            .Select(rootName => GetShaderRowDetail(rootName, setByReference.GetValueOrDefault(rootName), instance, element, stateSave))
+            .ToList();
+        List<string> referenceLines = details
+            .SelectMany(detail => detail.ReferenceLines)
+            .Distinct()
+            .ToList();
+        List<ShaderRowDetail> referenced = details.Where(detail => detail.ReferenceLines.Count > 0).ToList();
+        List<StateSaveCategory> settingCategories = InheritedCategories.GetCategories(element)
+            .Where(category => details.Any(detail => detail.SettingCategories.Contains(category)))
+            .ToList();
+        string? text = SubtextLogic.AppendSetBy(referenceLines.Count > 0 ? string.Join("\n", referenceLines) : null, settingCategories);
+        row.DetailText = text;
+        row.MarkerColorName = CategoryColors.GetFirstName(settingCategories);
+        if (referenced.Count == 1)
+        {
+            row.DetailLink = referenced[0].Link;
+            row.DetailAction = referenced[0].Action;
+        }
+        members.Add(row);
         return members;
     }
 
-    private InstanceMember CreateShaderParameterVariableMember(ShaderParameterVariableBinding binding, string variableName,
-        string rowName, InstanceSave instance, ElementSave element, StateSave stateSave, bool isReadOnly, string? displayName = null)
+    /// <summary>What a shader parameter row's detail says about the variable that backs it.</summary>
+    /// <param name="ReferenceLines">"Set by &lt;source&gt;" and the reference status note, when a reference sets the variable.</param>
+    /// <param name="SettingCategories">The categories with a state that sets the variable.</param>
+    private sealed record ShaderRowDetail(List<string> ReferenceLines, DetailTextLink? Link, DetailTextLink? Action,
+        List<StateSaveCategory> SettingCategories);
+
+    // The same lines, link and unlink action an ordinary row gets (ElementSaveDisplayer): the reference first, then the
+    // categories setting the variable.
+    private ShaderRowDetail GetShaderRowDetail(string rootName, string? referenceSource, InstanceSave instance,
+        ElementSave element, StateSave stateSave)
     {
+        List<string> referenceLines = new List<string>();
+        DetailTextLink? link = null;
+        DetailTextLink? action = null;
+        if (referenceSource != null)
+        {
+            string? caption = ElementSaveDisplayer.SetByCaption(referenceSource);
+            if (caption != null)
+            {
+                referenceLines.Add(caption);
+                link = _referenceLinkLogic.GetLink(referenceSource, element);
+                action = _referenceLinkLogic.GetUnlinkAction(rootName, instance, element, stateSave);
+            }
+            string? note = _referenceStatusLogic.GetNote(rootName, instance, element, stateSave);
+            if (!string.IsNullOrEmpty(note))
+            {
+                referenceLines.Add(note);
+            }
+        }
+        return new ShaderRowDetail(referenceLines, link, action,
+            SubtextLogic.GetCategoriesSettingVariable(rootName, element, instance));
+    }
+
+    /// <param name="rootName">The instance relative variable name (<c>Outline_Thickness</c>).</param>
+    /// <param name="setByReference">The right side of the reference setting each instance relative variable.</param>
+    /// <param name="showDetail">False for a vector component, whose row shows the detail once for every component.</param>
+    private InstanceMember CreateShaderParameterVariableMember(ShaderParameterVariableBinding binding, string rootName,
+        string rowName, InstanceSave instance, ElementSave element, StateSave stateSave, bool isReadOnly,
+        Dictionary<string, string> setByReference, string? displayName = null, bool showDetail = true)
+    {
+        // Like an ordinary row, a reference makes the row read only.
+        bool isSetByReference = setByReference.TryGetValue(rootName, out string? referenceSource);
         VariableGridEntry entry = new VariableGridEntry(
             attributes: null,
             converter: null,
             componentType: binding.ValueType,
-            isReadOnly: isReadOnly,
-            isAssignedByReference: false,
+            isReadOnly: isReadOnly || isSetByReference,
+            isAssignedByReference: isSetByReference,
             isVariable: true,
             stateSave,
             stateSaveCategory: null,
-            variableName,
+            instance.Name + "." + rootName,
             instance,
             element,
             _selectedState,
@@ -1312,6 +1382,16 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             DisplayName = displayName ?? rowName,
         };
         entry.DefaultValueFallback = () => binding.GetFallbackValue(stateSave);
+
+        if (showDetail)
+        {
+            ShaderRowDetail detail = GetShaderRowDetail(rootName, referenceSource, instance, element, stateSave);
+            entry.DetailText = SubtextLogic.AppendSetBy(
+                detail.ReferenceLines.Count > 0 ? string.Join("\n", detail.ReferenceLines) : null, detail.SettingCategories);
+            entry.DetailLink = detail.Link;
+            entry.DetailAction = detail.Action;
+            entry.CategoryColorName = CategoryColors.GetFirstName(detail.SettingCategories);
+        }
 
         return new StateReferencingInstanceMember(entry);
     }
