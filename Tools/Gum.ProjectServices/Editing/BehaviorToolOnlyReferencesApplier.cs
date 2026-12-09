@@ -390,6 +390,9 @@ public static class BehaviorToolOnlyReferencesApplier
 
     /// <param name="owner">The element whose instances are visited.</param>
     /// <param name="ownerState">Every value in effect inside the owner (<see cref="BuildStateInEffect"/>).</param>
+    /// <param name="outputPrefix">The owner's instance path from the top element, ending in a dot; empty for the top element.</param>
+    /// <param name="result">Gets one value per instance category-state line.</param>
+    /// <param name="depth">How deep the owner is nested; the walk stops past 16 so a component containing itself ends.</param>
     private static void CollectFormsDefaultCategoryStates(ElementSave owner, StateSave ownerState, string outputPrefix,
         StateSave result, int depth)
     {
