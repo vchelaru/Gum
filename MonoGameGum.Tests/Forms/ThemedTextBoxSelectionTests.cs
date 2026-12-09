@@ -123,7 +123,7 @@ public class ThemedTextBoxSelectionTests : BaseTestClass
             .FirstOrDefault(line => line.StartsWith("FillColor =") || line.StartsWith("Color ="));
         if (reference != null)
         {
-            // "FillColor = Components/Hazard/Styles.Selection.FillColor"
+            // "FillColor = Components/Hazard/Styles.Accent.FillColor"
             string target = reference.Substring(reference.IndexOf('=') + 1).Trim();
             string[] pieces = target.Split('.');
             string componentName = pieces[0].Substring("Components/".Length);

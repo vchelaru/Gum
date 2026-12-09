@@ -41,7 +41,7 @@ public class ListBoxVisual : BaseListBoxVisual
         _focusRing = HazardShapes.FocusRing(HazardStyling.ActiveStyle.Colors.Accent, CornerRadius, FocusRingInset, BorderThickness);
         AddChild(_focusRing);
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius);
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius);
         AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness);
@@ -67,14 +67,14 @@ public class ListBoxVisual : BaseListBoxVisual
     {
         // ListBox has no Pushed-while-empty interaction — pushed/highlighted only
         // become meaningful via the items themselves — so the shell stays calm
-        // and only reacts to focus. Hover uses BorderHover (gray) the same way
+        // and only reacts to focus. Hover uses Muted (gray) the same way
         // TextBox does, since the natural progression is hover → focus and the
         // gray→blue transition reads as a state shift.
         States.Enabled.Apply = () => ApplyPalette(
             border: HazardStyling.ActiveStyle.Colors.Border, showFocusRing: false);
 
         States.Highlighted.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.BorderHover, showFocusRing: false);
+            border: HazardStyling.ActiveStyle.Colors.Muted, showFocusRing: false);
 
         States.Focused.Apply = () => ApplyPalette(
             border: HazardStyling.ActiveStyle.Colors.Accent, showFocusRing: true);
@@ -86,15 +86,15 @@ public class ListBoxVisual : BaseListBoxVisual
             border: HazardStyling.ActiveStyle.Colors.Accent, showFocusRing: false);
 
         States.Disabled.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.DisabledBorder, showFocusRing: false, fillDisabled: true);
+            border: HazardStyling.ActiveStyle.Colors.Raised, showFocusRing: false, fillDisabled: true);
 
         States.DisabledFocused.Apply = () => ApplyPalette(
-            border: HazardStyling.ActiveStyle.Colors.DisabledBorder, showFocusRing: true, fillDisabled: true);
+            border: HazardStyling.ActiveStyle.Colors.Raised, showFocusRing: true, fillDisabled: true);
     }
 
     private void ApplyPalette(Color border, bool showFocusRing, bool fillDisabled = false)
     {
-        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.DisabledFill : HazardStyling.ActiveStyle.Colors.Surface1;
+        _fill.FillColor = fillDisabled ? HazardStyling.ActiveStyle.Colors.Background : HazardStyling.ActiveStyle.Colors.Raised;
         _border.StrokeColor = border;
         _focusRing.Visible = showFocusRing;
     }

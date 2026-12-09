@@ -8,8 +8,8 @@ using BaseWindowVisual = Gum.Forms.DefaultVisuals.V3.WindowVisual;
 namespace Gum.Themes.Hazard;
 
 /// <summary>
-/// Hazard-styled Window visual. Same Surface1 + 1 px border shell as the
-/// other Hazard controls, plus a Surface2 title bar fill so users can see
+/// Hazard-styled Window visual. Same Raised + 1 px border shell as the
+/// other Hazard controls, plus a Border title bar fill so users can see
 /// where to drag, and a 1 px Border-colored separator between the title bar
 /// and the content area.
 /// <para>
@@ -53,7 +53,7 @@ public class WindowVisual : BaseWindowVisual
         BorderLeftInstance.Visual.Parent = null;
         BorderRightInstance.Visual.Parent = null;
 
-        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Surface1, CornerRadius, "HazardWindowFill");
+        _fill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Raised, CornerRadius, "HazardWindowFill");
         AddChild(_fill);
 
         _border = HazardShapes.Border(HazardStyling.ActiveStyle.Colors.Border, CornerRadius, BorderThickness, "HazardWindowBorder");
@@ -71,10 +71,10 @@ public class WindowVisual : BaseWindowVisual
         AddChild(BorderLeftInstance.Visual);
         AddChild(BorderRightInstance.Visual);
 
-        // Olive Band fill child of the title bar so the drag area is visibly
+        // Border fill child of the title bar so the drag area is visibly
         // chrome (.sv-win-bar). GraphicalUiElement subclasses (RectangleRuntime)
         // don't intercept events, so this won't block the title bar's drag handling.
-        _titleBarFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Band, cornerRadius: 0f, "HazardWindowTitleBarFill");
+        _titleBarFill = HazardShapes.Fill(HazardStyling.ActiveStyle.Colors.Border, cornerRadius: 0f, "HazardWindowTitleBarFill");
         _titleBarFill.Parent = TitleBarInstance.Visual;
 
         // 1 px Border-colored separator pinned to the bottom edge of the

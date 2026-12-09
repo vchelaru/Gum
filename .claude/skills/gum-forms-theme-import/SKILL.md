@@ -143,7 +143,7 @@ class doesn't define. A swatch can hold the correct value under the wrong name �
 the tool content's swatch/text-instance names against the code-only class's property names
 directly, not by eyeballing rendered colors. "Exactly" is scoped to swatches something actually
 references, not the full C# property list: a get-only *alias* (returns another property's value
-unchanged, e.g. `HoverFill => Surface2`) needs no swatch of its own — point references at the
+unchanged, e.g. `TextPrimary => Text`) needs no swatch of its own — point references at the
 underlying token; a get-only property with a genuinely *computed* value (e.g.
 `AccentHover => Accent.Adjust(+15f)`) has no equivalent in static XML and must be precomputed
 (same lighten/darken math as `ColorExtensions.Adjust` — see `gum-theming`) and baked in as an

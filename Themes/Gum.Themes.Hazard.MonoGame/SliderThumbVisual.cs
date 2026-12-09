@@ -66,7 +66,7 @@ public class SliderThumbVisual : InteractiveGue
             () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentHover, ring: false));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
-            () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentPressed, ring: false));
+            () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentDark, ring: false));
 
         Add(_buttonCategory, FrameworkElement.FocusedStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.Accent, ring: true));
@@ -75,10 +75,10 @@ public class SliderThumbVisual : InteractiveGue
             () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentHover, ring: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: HazardStyling.ActiveStyle.Colors.DisabledAccent, ring: false));
+            () => Apply(body: HazardStyling.ActiveStyle.Colors.Border, ring: false));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
-            () => Apply(body: HazardStyling.ActiveStyle.Colors.DisabledAccent, ring: true));
+            () => Apply(body: HazardStyling.ActiveStyle.Colors.Border, ring: true));
     }
 
     private static void Add(StateSaveCategory category, string name, System.Action apply)

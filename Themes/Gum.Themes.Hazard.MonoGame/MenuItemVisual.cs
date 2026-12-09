@@ -15,8 +15,8 @@ namespace Gum.Themes.Hazard;
 
 /// <summary>
 /// Hazard-styled MenuItem visual. State coloring mirrors the ListBoxItem
-/// pattern: transparent at rest, Surface2 on hover, Selection when the item's
-/// submenu is open (Selected). Text uses Text / DisabledText.
+/// pattern: transparent at rest, Border on hover, Accent when the item's
+/// submenu is open (Selected). Text uses Text / Border.
 /// <para>
 /// Adds symmetric horizontal + vertical padding around the content so menu
 /// items don't look cramped — V3 sizes them snug to text + submenu arrow,
@@ -79,16 +79,16 @@ public class MenuItemVisual : BaseMenuItemVisual
             fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Text);
 
         States.Highlighted.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, text: HazardStyling.ActiveStyle.Colors.TextBright, outlined: true);
+            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.AccentHover, outlined: true);
 
         States.Selected.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Selection, text: HazardStyling.ActiveStyle.Colors.PressedText, outlined: true);
+            fill: HazardStyling.ActiveStyle.Colors.Accent, text: HazardStyling.ActiveStyle.Colors.Background, outlined: true);
 
         States.Focused.Apply = () => ApplyPalette(
-            fill: HazardStyling.ActiveStyle.Colors.Surface2, text: HazardStyling.ActiveStyle.Colors.TextBright, outlined: true);
+            fill: HazardStyling.ActiveStyle.Colors.Border, text: HazardStyling.ActiveStyle.Colors.AccentHover, outlined: true);
 
         States.Disabled.Apply = () => ApplyPalette(
-            fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.DisabledText);
+            fill: new Color(0, 0, 0, 0), text: HazardStyling.ActiveStyle.Colors.Border);
     }
 
     private void ApplyPalette(Color fill, Color text, bool outlined = false)

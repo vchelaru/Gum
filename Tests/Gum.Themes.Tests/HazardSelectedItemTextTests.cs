@@ -10,14 +10,14 @@ using V3 = Gum.Forms.DefaultVisuals.V3;
 namespace Gum.Themes.Tests;
 
 /// <summary>
-/// A selected Hazard ListBoxItem fills with the yellow Selection or Accent swatch, so its text must be
-/// the dark PressedText ink, or the row reads as yellow on yellow (#8986). ComboBox dropdown rows use
+/// A selected Hazard ListBoxItem fills with the yellow Accent swatch, so its text must be
+/// the dark Background ink, or the row reads as yellow on yellow (#8986). ComboBox dropdown rows use
 /// the same ListBoxItem template.
 /// </summary>
 public class HazardSelectedItemTextTests
 {
     [Fact]
-    public void ListBoxItem_StatesWithOpaqueFill_UseDarkPressedText()
+    public void ListBoxItem_StatesWithOpaqueFill_UseDarkBackgroundText()
     {
         Dictionary<Type, VisualTemplate> previousTemplates = new(FrameworkElement.DefaultFormsTemplates);
         try
@@ -34,7 +34,7 @@ public class HazardSelectedItemTextTests
             foreach (StateSave state in visual.ListBoxItemCategory.States)
             {
                 state.Apply!();
-                bool isYellowFill = fill.FillColor == colors.Selection || fill.FillColor == colors.Accent;
+                bool isYellowFill = fill.FillColor == colors.Accent;
                 if (isYellowFill)
                 {
                     yellowFilled.Add(state.Name);

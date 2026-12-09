@@ -57,13 +57,13 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-      <Value xsi:type="xsd:int">7</Value>
+      <Value xsi:type="xsd:int">10</Value>
     </Variable>
     <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-      <Value xsi:type="xsd:int">16</Value>
+      <Value xsi:type="xsd:int">26</Value>
     </Variable>
     <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-      <Value xsi:type="xsd:int">18</Value>
+      <Value xsi:type="xsd:int">30</Value>
     </Variable>
     <Variable Type="float" Name="CheckBoxBackground.Height" SetsValue="true">
       <Value xsi:type="xsd:float">20</Value>
@@ -351,7 +351,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+        <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
       </Value>
     </VariableList>
     <VariableList xsi:type="VariableListSaveOfString">
@@ -391,7 +391,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+        <string>Color = Components/Hazard/Styles.Background.FillColor</string>
       </Value>
     </VariableList>
   </State>
@@ -409,13 +409,13 @@
         <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -471,7 +471,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -481,7 +481,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -497,13 +497,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -559,7 +559,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -569,7 +569,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -585,13 +585,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -647,7 +647,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -657,7 +657,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -673,13 +673,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -735,7 +735,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -745,7 +745,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -761,13 +761,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -823,7 +823,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -833,29 +833,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledOff</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -891,7 +891,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -901,7 +901,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -911,7 +911,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -921,29 +921,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledFocusedOff</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -979,7 +979,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -989,7 +989,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -999,7 +999,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1009,7 +1009,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1077,7 +1077,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1165,7 +1165,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1253,7 +1253,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1341,7 +1341,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1419,7 +1419,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.AccentPressed.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.AccentDark.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1429,7 +1429,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1449,29 +1449,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.AccentPressed.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.AccentDark.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledOn</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -1480,13 +1480,13 @@
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1507,7 +1507,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1517,7 +1517,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1527,7 +1527,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1537,29 +1537,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledFocusedOn</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -1568,13 +1568,13 @@
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
+        <Value xsi:type="xsd:int">22</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">57</Value>
+        <Value xsi:type="xsd:int">63</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1595,7 +1595,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1605,7 +1605,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.DisabledText.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Border.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1615,7 +1615,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1625,7 +1625,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1641,13 +1641,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1703,7 +1703,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1713,7 +1713,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1729,13 +1729,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1791,7 +1791,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1801,7 +1801,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1817,13 +1817,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1879,7 +1879,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1889,7 +1889,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1905,13 +1905,13 @@
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1967,7 +1967,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1977,7 +1977,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1993,13 +1993,13 @@
         <Value xsi:type="xsd:int">201</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -2035,7 +2035,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.AccentPressed.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.AccentDark.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2055,7 +2055,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2065,29 +2065,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledIndeterminate</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -2123,7 +2123,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2133,7 +2133,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2143,7 +2143,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2153,29 +2153,29 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
       <Name>DisabledFocusedIndeterminate</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">42</Value>
+        <Value xsi:type="xsd:int">30</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">7</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">14</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -2211,7 +2211,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Hazard/Styles.DisabledBorder.FillColor</string>
+          <string>StrokeColor = Components/Hazard/Styles.Raised.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2221,7 +2221,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Placeholder.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2231,7 +2231,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.DisabledFill.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -2241,7 +2241,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Hazard/Styles.Ink.FillColor</string>
+          <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         </Value>
       </VariableList>
     </State>
