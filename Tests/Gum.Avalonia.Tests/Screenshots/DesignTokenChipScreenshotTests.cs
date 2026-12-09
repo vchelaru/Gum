@@ -84,6 +84,112 @@ public class DesignTokenChipScreenshotTests
         }
     });
 
+    // The bound Color row and its open menu, for a before/after review of #8996. Compiles against main, which opens the
+    // "color" submenu (no-op once the menu is flat). The second run adds a second token file with a color group.
+    [Fact]
+    public void BoundRowAndMenu() => PrScreenshot.Run(() =>
+    {
+        foreach (bool twoFiles in new[] { false, true })
+        {
+            using ProjectTreeHarness tree = new ProjectTreeHarness();
+            if (twoFiles)
+            {
+                File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Theme.tokens.json"),
+                    """{ "color": { "accent": { "$type": "color", "$value": "#22aa66" }, "muted": { "$type": "color", "$value": "#888888" } } }""");
+                tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Theme", Path = "Theme.tokens.json" });
+            }
+            MainWindow window = ShowLabel(tree);
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            ScreenshotWindow.Pump(window);
+            string suffix = twoFiles ? "-twofiles" : "";
+            if (!twoFiles)
+            {
+                using SKBitmap row = Shoot(window, "Color", openMenu: false);
+                using SKData rowData = SKImage.FromBitmap(row).Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, "8996-bound-row.png"), rowData.ToArray());
+            }
+            using SKBitmap menu = Shoot(window, "Color", openMenu: true, openGroup: "color");
+            using SKData menuData = SKImage.FromBitmap(menu).Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"8996-menu{suffix}.png"), menuData.ToArray());
+        }
+    });
+
+    // LOCAL ONLY (review of #8999): bound Label.Color beside an unbound Caption.Color, no hover, at each zoom level.
+    [Fact]
+    public void ReviewBoundVsUnbound() => PrScreenshot.Run(() =>
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        MainWindow window = ShowLabel(tree);
+        ComponentSave button = tree.Project.Project.Components.First(c => c.Name == "Button");
+        InstanceSave label = button.Instances.First(i => i.Name == "Label");
+        InstanceSave caption = tree.Project.AddInstance(button, "Caption", "Text");
+        button.DefaultState!.Variables.Add(new VariableSave { Name = "Caption.Red", Type = "int", Value = 60, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Green", Type = "int", Value = 120, SetsValue = true });
+        button.DefaultState.Variables.Add(new VariableSave { Name = "Caption.Blue", Type = "int", Value = 200, SetsValue = true });
+        Gum.ToolStates.ISelectedState selected = TestAppBuilder.Services.GetRequiredService<Gum.ToolStates.ISelectedState>();
+        Gum.Services.IAppScaleProvider scale = TestAppBuilder.Services.GetRequiredService<Gum.Services.IAppScaleProvider>();
+        double originalSize = scale.BaseFontSize;
+        using IDisposable follower = AppWideWindowInput.FollowBaseFontSize(window, scale);
+        try
+        {
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                window.RequestedThemeVariant = theme;
+                foreach (double size in PrScreenshot.ZoomLevels)
+                {
+                    scale.BaseFontSize = size;
+                    ScreenshotWindow.Pump(window);
+                    using SKBitmap bound = ShootTab(window, selected, label);
+                    using SKBitmap unbound = ShootTab(window, selected, caption);
+                    using SKSurface surface = SKSurface.Create(new SKImageInfo(bound.Width + unbound.Width + 30, Math.Max(bound.Height, unbound.Height) + 30));
+                    surface.Canvas.Clear(new SKColor(128, 128, 128));
+                    using SKFont font = new SKFont(SKTypeface.Default, 14);
+                    using SKPaint text = new SKPaint { Color = SKColors.White, IsAntialias = true };
+                    surface.Canvas.DrawText("Label (Color bound to {Brand:color.danger})", 5, 18, font, text);
+                    surface.Canvas.DrawText("Caption (Color not bound)", bound.Width + 25, 18, font, text);
+                    surface.Canvas.DrawBitmap(bound, 5, 25);
+                    surface.Canvas.DrawBitmap(unbound, bound.Width + 25, 25);
+                    using SKImage image = surface.Snapshot();
+                    using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+                    File.WriteAllBytes(Path.Combine(PrScreenshot.OutputDirectory!, $"review-{theme.Key.ToString()!.ToLowerInvariant()}-zoom-{size}.png"), data.ToArray());
+                }
+            }
+        }
+        finally
+        {
+            scale.BaseFontSize = originalSize;
+        }
+    });
+
+    // Selects the instance, scrolls its Color row to a third of the tab, moves the mouse away, returns the whole tab.
+    private static SKBitmap ShootTab(Window window, Gum.ToolStates.ISelectedState selected, InstanceSave instance)
+    {
+        selected.SelectedInstance = null;
+        Dispatcher.UIThread.RunJobs();
+        selected.SelectedInstance = instance;
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(new Point(2, 2), RawInputModifiers.None);
+        ScreenshotWindow.Pump(window);
+        VariablesTabView tab = Tab(window);
+        DataUiDisplayBase display = tab.GetVisualDescendants().OfType<DataUiDisplayBase>()
+            .First(d => d.InstanceMember?.Name is string n && (n == "Color" || n.EndsWith(".Color")));
+        ScrollViewer scroller = display.GetVisualAncestors().OfType<ScrollViewer>().First();
+        Point inContent = display.TranslatePoint(new Point(0, 0), (Visual)scroller.Content!)!.Value;
+        scroller.Offset = new Vector(0, Math.Max(0, inContent.Y - tab.Bounds.Height / 3));
+        ScreenshotWindow.Pump(window);
+        Point tabTopLeft = tab.TranslatePoint(new Point(0, 0), window)!.Value;
+        string path = PrScreenshot.SaveWindow(window, "8999-review-frame");
+        using SKBitmap full = SKBitmap.Decode(path);
+        File.Delete(path);
+        int left = (int)Math.Max(0, tabTopLeft.X - 4);
+        int top = (int)Math.Max(0, tabTopLeft.Y - 4);
+        int width = (int)Math.Min(full.Width - left, tab.Bounds.Width + 8);
+        int height = (int)Math.Min(full.Height - top, tab.Bounds.Height + 8);
+        SKBitmap crop = new SKBitmap(width, height);
+        full.ExtractSubset(crop, new SKRectI(left, top, left + width, top + height));
+        return crop.Copy();
+    }
+
     // The chip on a hovered row, for the docs page.
     [Fact]
     public void HoverChip() => PrScreenshot.Run(() =>
