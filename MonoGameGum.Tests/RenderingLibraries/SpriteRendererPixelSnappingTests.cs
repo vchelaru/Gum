@@ -123,6 +123,38 @@ public class SpriteRendererPixelSnappingTests
         }
     }
 
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, false, false, false)]
+    public void ShouldApplyTieBreakBias_OnlyForUnrotatedDrawsAtFractionalScale(bool isRotationNearZero, bool offsetPixel,
+        bool isIntegerScale, bool expected)
+    {
+        bool result = SpriteRenderer.ShouldApplyTieBreakBias(isRotationNearZero, offsetPixel, isIntegerScale);
+
+        result.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(DimensionSnapping.SideSnapping)]
+    [InlineData(DimensionSnapping.DimensionSnapping)]
+    public void Draw_AtIntegerZoom_SubmitsTheSnappedPositionWithNoBias(DimensionSnapping snapping)
+    {
+        Microsoft.Xna.Framework.Graphics.Texture2D texture = (Microsoft.Xna.Framework.Graphics.Texture2D)
+            System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Microsoft.Xna.Framework.Graphics.Texture2D));
+        SpriteRenderer spriteRenderer = new() { CurrentZoom = 2 };
+        System.Numerics.Vector2 drawnPosition = default;
+        spriteRenderer.DrawCommandObserver = command => drawnPosition = command.Position;
+
+        spriteRenderer.Draw(texture, new System.Numerics.Vector2(21, 60), new System.Drawing.Rectangle(0, 0, 21, 21),
+            System.Drawing.Color.White, 0, System.Numerics.Vector2.Zero, new System.Numerics.Vector2(3, 1),
+            Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0, objectRequestingChange: null!, dimensionSnapping: snapping);
+
+        drawnPosition.X.ShouldBe(21 + (RenderingLibrary.Camera.PixelPerfectOffsetX / 2));
+        drawnPosition.Y.ShouldBe(60 + (RenderingLibrary.Camera.PixelPerfectOffsetY / 2));
+    }
+
     [Fact]
     public void ShouldSnapPosition_ForFontGlyphAtNonIntegerScale_WhenToggleDisabled_ReturnsFalse()
     {
