@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Gum.Converters;
 using Gum.DataTypes;
@@ -69,9 +68,7 @@ public class GradientGuideLayoutTests
     {
         GradientGuide guide = GradientGuideLayout.Create(Linear(), new[] { field });
 
-        guide.IsPoint1Shown.ShouldBeTrue();
-        guide.IsPoint2Shown.ShouldBeTrue();
-        guide.Connector.ShouldBe(new GuideSegment(new Vector2(90, 60), new Vector2(450, 270)));
+        guide.Point2.ShouldBe(new Vector2(450, 270));
         guide.IsArrowShown.ShouldBeTrue();
         guide.IsPoint1Highlighted.ShouldBeFalse();
         guide.IsPoint2Highlighted.ShouldBeFalse();
@@ -80,21 +77,23 @@ public class GradientGuideLayoutTests
     }
 
     [Fact]
-    public void PointOutsideBounds_IsHiddenAndConnectorAndOffsetLineAreClipped()
+    public void PointOutsideBounds_KeepsPointButCutsTheDottedOffsetLineAtTheEdge()
     {
-        // X2 is 100 px past the right edge, Y2 60 px below the top: point 2 sits outside.
+        // X2 is 100 px past the right edge: the point is still drawn, its offset line lies wholly outside.
         GradientGuide guide = GradientGuideLayout.Create(
             Linear(x2: 100, x2Units: GeneralUnitType.PixelsFromLarge, y2: 60, y2Units: GeneralUnitType.PixelsFromSmall),
             new[] { "GradientX2" });
 
         guide.Point2.ShouldBe(new Vector2(640, 60));
-        guide.IsPoint2Shown.ShouldBeFalse();
-        guide.IsArrowShown.ShouldBeFalse();
-        guide.Connector.ShouldBe(new GuideSegment(new Vector2(90, 60), new Vector2(540, 60)));
-        // The offset line runs from the right edge outward, so nothing of it is inside.
+        guide.IsArrowShown.ShouldBeTrue();
         guide.DetailLine.ShouldBeNull();
         guide.DetailText.ShouldBe("100 px from right");
-        guide.DetailTextAnchor.ShouldBe(new Vector2(540, 60));
+        // The label follows the full offset line, from the right edge to the point.
+        guide.DetailTextAnchor.ShouldBe(new Vector2(590, 60));
+
+        // A point inside: the offset line runs from the reference edge to the point.
+        GradientGuide inside = GradientGuideLayout.Create(Linear(), new[] { "GradientX2" });
+        inside.DetailLine.ShouldBe(new GuideSegment(new Vector2(540, 270), new Vector2(450, 270)));
     }
 
     [Theory]
@@ -141,19 +140,10 @@ public class GradientGuideLayoutTests
     }
 
     [Fact]
-    public void CircleInside_IsOneFullArc_CircleCrossingEdges_IsCut()
+    public void OuterRadiusPastTheBounds_RadiusLineIsNotCut()
     {
-        GradientGuideLayout.ClipCircle(new Vector2(270, 165), 100, 540, 330)
-            .ShouldBe(new[] { new GuideArc(0, MathF.PI * 2) });
+        GradientGuide guide = GradientGuideLayout.Create(Radial(0, DimensionUnitType.Absolute, 400, DimensionUnitType.Absolute), new[] { "GradientOuterRadius" });
 
-        // Radius 216 around the center crosses the top and bottom edges (165 from center) only.
-        IReadOnlyList<GuideArc> arcs = GradientGuideLayout.ClipCircle(new Vector2(270, 165), 216, 540, 330);
-        arcs.Count.ShouldBe(2);
-        float crossing = MathF.Asin(165f / 216f);
-        // The right arc runs through angle 0, from -crossing to +crossing.
-        arcs.Single(arc => arc.StartRadians > MathF.PI).SweepRadians.ShouldBe(2 * crossing, 0.001f);
-        arcs.Single(arc => arc.StartRadians < MathF.PI).StartRadians.ShouldBe(MathF.PI - crossing, 0.001f);
-
-        GradientGuideLayout.ClipCircle(new Vector2(-500, -500), 10, 540, 330).ShouldBeEmpty();
+        guide.DetailLine.ShouldBe(new GuideSegment(new Vector2(270, 165), new Vector2(670, 165)));
     }
 }

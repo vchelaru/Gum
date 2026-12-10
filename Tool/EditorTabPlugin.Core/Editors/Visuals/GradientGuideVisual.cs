@@ -172,26 +172,21 @@ public class GradientGuideVisual : EditorVisualBase
 
             if (guide.IsLinear)
             {
-                if (guide.Connector is { } connector)
-                {
-                    AddLine(connector, lineColor, isDotted: false);
-                }
+                AddLine(new GuideSegment(guide.Point1, guide.Point2), lineColor, isDotted: false);
                 if (guide.IsArrowShown)
                 {
-                    AddArrow(guide.Point1, guide.Point2, dotRadius, shape.Width, shape.Height, lineColor);
+                    AddArrow(guide.Point1, guide.Point2, dotRadius, lineColor);
                 }
             }
             else
             {
                 float dash = World(DashLength);
-                foreach (GuideArc dashArc in GradientGuideLayout.SplitIntoDashes(guide.InnerArcs, guide.InnerRadius, dash, dash))
+                GuideArc[] fullCircle = { new GuideArc(0, MathF.PI * 2) };
+                foreach (GuideArc dashArc in GradientGuideLayout.SplitIntoDashes(fullCircle, guide.InnerRadius, dash, dash))
                 {
                     AddArc(guide.Point1, guide.InnerRadius, dashArc, guide.IsInnerHighlighted ? Color.Yellow : lineColor);
                 }
-                foreach (GuideArc arc in guide.OuterArcs)
-                {
-                    AddArc(guide.Point1, guide.OuterRadius, arc, guide.IsOuterHighlighted ? Color.Yellow : lineColor);
-                }
+                AddArc(guide.Point1, guide.OuterRadius, fullCircle[0], guide.IsOuterHighlighted ? Color.Yellow : lineColor);
             }
 
             if (guide.DetailLine is { } detailLine)
@@ -199,15 +194,12 @@ public class GradientGuideVisual : EditorVisualBase
                 AddLine(detailLine, guide.IsDetailLineOffset ? Color.Yellow : lineColor, isDotted: guide.IsDetailLineOffset);
             }
 
-            if (guide.IsPoint1Shown)
+            AddDot(guide.Point1, dotRadius, guide.IsPoint1Highlighted);
+            if (guide.IsLinear)
             {
-                AddDot(guide.Point1, dotRadius, guide.IsPoint1Highlighted);
-                if (guide.IsLinear)
-                {
-                    AddPointLabel("1", guide.Point1, dotRadius);
-                }
+                AddPointLabel("1", guide.Point1, dotRadius);
             }
-            if (guide.IsLinear && guide.IsPoint2Shown)
+            if (guide.IsLinear)
             {
                 AddDot(guide.Point2, dotRadius, guide.IsPoint2Highlighted);
                 AddPointLabel("2", guide.Point2, dotRadius);
@@ -255,7 +247,7 @@ public class GradientGuideVisual : EditorVisualBase
 
         #region Parts
 
-        private void AddArrow(Vector2 point1, Vector2 point2, float dotRadius, float width, float height, Color color)
+        private void AddArrow(Vector2 point1, Vector2 point2, float dotRadius, Color color)
         {
             Vector2 direction = Vector2.Normalize(point2 - point1);
             Vector2 tip = point2 - direction * dotRadius;
@@ -264,10 +256,7 @@ public class GradientGuideVisual : EditorVisualBase
             foreach (float angle in new[] { HalfAngle, -HalfAngle })
             {
                 Vector2 wing = Vector2.Transform(-direction, Matrix3x2.CreateRotation(angle));
-                if (GradientGuideLayout.ClipSegment(new GuideSegment(tip, tip + wing * length), width, height) is { } clipped)
-                {
-                    AddLine(clipped, color, isDotted: false);
-                }
+                AddLine(new GuideSegment(tip, tip + wing * length), color, isDotted: false);
             }
         }
 
