@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Gum.PropertyGridHelpers;
 using Gum.ToolStates;
@@ -56,8 +58,30 @@ public class VariableRowHighlight
             isHovered = true;
             Report();
         };
-        row.PointerExited += (_, _) =>
+        row.PointerExited += (_, e) =>
         {
+            // A drag inside the row (a label scrub, a slider) captures the pointer, and Avalonia then
+            // reports the row as exited. The row stays hovered until that capture ends.
+            if (e.Pointer.Captured is InputElement captured
+                && (captured == row || row.IsVisualAncestorOf(captured)))
+            {
+                void HandleCaptureLost(object? sender, PointerCaptureLostEventArgs args)
+                {
+                    captured.PointerCaptureLost -= HandleCaptureLost;
+                    // Pointer-over is recomputed after the capture ends; a row still under the pointer
+                    // keeps its hover.
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (isHovered && !row.IsPointerOver)
+                        {
+                            isHovered = false;
+                            _highlightState.ClearHovered(row);
+                        }
+                    });
+                }
+                captured.PointerCaptureLost += HandleCaptureLost;
+                return;
+            }
             isHovered = false;
             _highlightState.ClearHovered(row);
         };

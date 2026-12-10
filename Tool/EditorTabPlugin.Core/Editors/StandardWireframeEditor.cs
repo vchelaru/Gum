@@ -47,6 +47,7 @@ public class StandardWireframeEditor : WireframeEditor
 
     DimensionDisplayVisual widthDimensionDisplay;
     DimensionDisplayVisual heightDimensionDisplay;
+    GradientGuideVisual _gradientGuideVisual;
 
 
     private readonly EditHandleRestrictions _editHandleRestrictions;
@@ -144,6 +145,7 @@ public class StandardWireframeEditor : WireframeEditor
         VariableHighlightMatcher highlightMatcher = new VariableHighlightMatcher(variableHighlightState);
         widthDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Width, _resizeInputHandler, toolFontService, highlightMatcher);
         heightDimensionDisplay = new DimensionDisplayVisual(_context, WidthOrHeight.Height, _resizeInputHandler, toolFontService, highlightMatcher);
+        _gradientGuideVisual = new GradientGuideVisual(_context, toolFontService, highlightMatcher);
 
         // Register handlers and visuals with base class
         // Handlers will be checked in priority order (Rotation=100, Resize=90, Move=80)
@@ -157,6 +159,7 @@ public class StandardWireframeEditor : WireframeEditor
         _visuals.Add(_hiddenSizeSelectionVisual);
         _visuals.Add(widthDimensionDisplay);
         _visuals.Add(heightDimensionDisplay);
+        _visuals.Add(_gradientGuideVisual);
     }
 
     #region Activity

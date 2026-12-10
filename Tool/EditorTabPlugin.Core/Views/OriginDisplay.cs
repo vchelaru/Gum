@@ -19,6 +19,12 @@ namespace Gum.Wireframe
         Line mXLine1;
         Line mXLine2;
 
+        /// <summary>The horizontal (X) offset line's color; the gradient guide's X offset line uses it too.</summary>
+        public static readonly Color XOffsetLineColor = Color.Red;
+
+        /// <summary>The vertical (Y) offset line's color; the gradient guide's Y offset line uses it too.</summary>
+        public static readonly Color YOffsetLineColor = Color.Green;
+
         Line mXOriginLine; // red, horizontal
         Line mYOriginLine; // green, vertical
 
@@ -109,12 +115,12 @@ namespace Gum.Wireframe
 
             mXOriginLine = new Line();
             mXOriginLine.Name = "Origin X Line";
-            mXOriginLine.Color = Color.Red;
+            mXOriginLine.Color = XOffsetLineColor;
             ShapeManager.Self.Add(mXOriginLine, layer);
 
             mYOriginLine = new Line();
             mYOriginLine.Name = "Origin Y Line";
-            mYOriginLine.Color = Color.Green;
+            mYOriginLine.Color = YOffsetLineColor;
             ShapeManager.Self.Add(mYOriginLine, layer);
 
             mTopConnectorLine = new Line();
