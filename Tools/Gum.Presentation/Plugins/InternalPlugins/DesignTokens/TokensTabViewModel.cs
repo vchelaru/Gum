@@ -588,6 +588,156 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     }
 
     /// <summary>
+    /// What renaming or moving <paramref name="row"/>'s token rewrites besides the token itself, one line per row and per
+    /// alias, as an element rename's confirmation lists its changes; empty when nothing reads the token.
+    /// </summary>
+    public string ChangesDetails(DesignTokenTableRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || SelectedFile == null)
+        {
+            return string.Empty;
+        }
+        List<string> sections = new List<string>();
+        IReadOnlyList<DesignTokenUsage> usages = DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+        if (usages.Count > 0)
+        {
+            sections.Add("The following rows will be updated:" + string.Concat(usages.Select(usage => "\n• " + usage.Describe())));
+        }
+        List<string> aliases = Rows.Where(item => item.IsToken && item.AliasTarget == row.Path).Select(item => item.Path).ToList();
+        if (aliases.Count > 0)
+        {
+            sections.Add($"The following aliases in {Path.GetFileName(SelectedFile.Path)} will be updated:" +
+                string.Concat(aliases.Select(alias => "\n• " + alias)));
+        }
+        return string.Join("\n\n", sections);
+    }
+
+    /// <summary>Why <paramref name="name"/> cannot be <paramref name="row"/>'s new name, in Gum's words; null when it can.</summary>
+    public string? RenameRefusal(DesignTokenTableRow row, string? name)
+    {
+        string trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
+        {
+            return "Enter a name.";
+        }
+        if (trimmed.IndexOfAny(new[] { '{', '}', '.' }) >= 0 || trimmed.StartsWith("$"))
+        {
+            return "A name can't hold {, } or . or start with $.";
+        }
+        if (trimmed == row.Path.Substring(row.Path.LastIndexOf('.') + 1))
+        {
+            return null;
+        }
+        return TakenRefusal(DesignTokenStructure.Renamed(row.Path, trimmed)) ?? DryRun(document => DesignTokenStructure.Rename(document, row.Path, trimmed));
+    }
+
+    /// <summary>
+    /// Renames <paramref name="row"/>'s token to <paramref name="name"/> and rewrites every reference to it, in its file
+    /// and in every element, as one step of the file's history. A refused name shows on the row and changes nothing.
+    /// </summary>
+    public bool TryRename(DesignTokenTableRow row, string name)
+    {
+        string? refusal = RenameRefusal(row, name);
+        if (refusal != null)
+        {
+            return Refuse(row.Path, refusal);
+        }
+        string trimmed = name.Trim();
+        return Restructure(row.Path, DesignTokenStructure.Renamed(row.Path, trimmed), $"Rename {row.Path} to {trimmed}",
+            document => DesignTokenStructure.Rename(document, row.Path, trimmed));
+    }
+
+    /// <summary>Asks for <paramref name="row"/>'s new name, saying what the rename rewrites, then renames it.</summary>
+    public void RenameToken(DesignTokenTableRow row)
+    {
+        if (!row.IsToken || SelectedFile == null)
+        {
+            return;
+        }
+        string? name = _dialogService.GetUserString("Enter new name:", "Rename Token", new GetUserStringOptions
+        {
+            InitialValue = row.Path.Substring(row.Path.LastIndexOf('.') + 1),
+            PreSelect = true,
+            Validator = candidate => RenameRefusal(row, candidate),
+        });
+        if (name != null && (RenameRefusal(row, name) != null ||
+            Confirm("rename", row, DesignTokenStructure.Renamed(row.Path, name.Trim()))))
+        {
+            TryRename(row, name);
+        }
+    }
+
+    // The element rename's confirmation (RenameLogic): asked only when something reads the token, listing what changes.
+    private bool Confirm(string verb, DesignTokenTableRow row, string newPath)
+    {
+        string details = ChangesDetails(row);
+        return details.Length == 0 ||
+            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} {row.Path} to {newPath}?\n\n{details}",
+                verb == "move" ? "Move Token?" : "Rename Token?");
+    }
+
+    /// <summary>The groups <paramref name="row"/>'s token can move to: the other top-level groups of its type.</summary>
+    public IReadOnlyList<string> MoveTargets(DesignTokenTableRow row)
+    {
+        string parent = ParentOf(row.Path);
+        return Rows.Where(item => item.IsGroup && item.Type == row.Type && item.Path != parent).Select(item => item.Path).ToList();
+    }
+
+    /// <summary>
+    /// Moves <paramref name="row"/>'s token into <paramref name="groupPath"/>, rewriting every reference, as one step. Asks
+    /// first when anything else reads the token; a name the group already has is refused on the row.
+    /// </summary>
+    public bool TryMove(DesignTokenTableRow row, string groupPath)
+    {
+        if (!row.IsToken || SelectedFile == null)
+        {
+            return false;
+        }
+        string newPath = DesignTokenStructure.Moved(row.Path, groupPath);
+        string? refusal = TakenRefusal(newPath) ?? DryRun(document => DesignTokenStructure.Move(document, row.Path, groupPath));
+        if (refusal != null)
+        {
+            return Refuse(row.Path, refusal);
+        }
+        if (!Confirm("move", row, newPath))
+        {
+            return false;
+        }
+        return Restructure(row.Path, newPath, $"Move {row.Path} to {groupPath}", document => DesignTokenStructure.Move(document, row.Path, groupPath));
+    }
+
+    private static string ParentOf(string path) => path.LastIndexOf('.') is int dot and >= 0 ? path.Substring(0, dot) : string.Empty;
+
+    // A plain message when newPath is a token or group already; AmberIndex's own text names spec sections.
+    private string? TakenRefusal(string newPath) =>
+        Rows.Any(item => item.IsToken && (item.Path == newPath || item.Path.StartsWith(newPath + ".")))
+            ? $"{ParentOf(newPath)} already has a token named {newPath.Substring(newPath.LastIndexOf('.') + 1)}."
+            : null;
+
+    // AmberIndex's refusal of the edit, tried on a copy of the file; null when it would apply.
+    private string? DryRun(Func<TokenDocument, TokenEditResult> edit) =>
+        SelectedFile == null || !File.Exists(SelectedFile.FullPath) ? null : edit(TokenDocument.LoadFile(SelectedFile.FullPath)).Error?.Message;
+
+    // A rename or move: the file edit and the rewrite of every element row, as one step of the file's history.
+    private bool Restructure(string oldPath, string newPath, string description, Func<TokenDocument, TokenEditResult> edit)
+    {
+        if (SelectedFile == null)
+        {
+            return false;
+        }
+        DesignTokenReferenceRename rename = new DesignTokenReferenceRename(
+            "{" + SelectedFile.Alias + ":" + oldPath + "}", "{" + SelectedFile.Alias + ":" + newPath + "}");
+        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal, rename))
+        {
+            return Refuse(oldPath, refusal ?? "The token file refused the change.");
+        }
+        _refusal = null;
+        RefreshKeepingRow(newPath);
+        return true;
+    }
+
+    /// <summary>
     /// Deletes <paramref name="row"/>'s token as one step. When rows of the project read it, asks first, naming them; a
     /// token another token aliases is refused by AmberIndex and the row shows why.
     /// </summary>

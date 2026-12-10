@@ -63,6 +63,13 @@ public interface IUndoManager
     /// </summary>
     void RebaseStoredValues(IReadOnlyList<StoredValueChange> changes);
 
+    /// <summary>
+    /// Writes <paramref name="newReference"/> over <paramref name="oldReference"/> (<c>{Design:colors.primary}</c>) in the
+    /// token rows and BBCode tags of every snapshot of every element, so undoing or redoing an older edit after a token was
+    /// renamed or moved keeps the new name (#9018). No history entry is added.
+    /// </summary>
+    void RewriteTokenReferenceInSnapshots(string oldReference, string newReference);
+
     void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes);
 
     /// <summary>

@@ -120,6 +120,10 @@ public class UndoManager : IUndoManager
         => _elementStrategy.RebaseStoredValues(changes);
 
     /// <inheritdoc/>
+    public void RewriteTokenReferenceInSnapshots(string oldReference, string newReference)
+        => _elementStrategy.RewriteTokenReferenceInSnapshots(oldReference, newReference);
+
+    /// <inheritdoc/>
     public void RecordCrossElementVariableChanges(IEnumerable<CrossElementVariableChange> changes)
         => _elementStrategy.RecordCrossElementVariableChanges(changes);
 

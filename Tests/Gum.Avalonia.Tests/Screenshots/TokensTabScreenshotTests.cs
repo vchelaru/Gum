@@ -154,6 +154,107 @@ public class TokensTabScreenshotTests
         Save(window, "9018-pr4-typography-refused");
     });
 
+    [Fact]
+    public void TokensTabRenameAndMove() => PrScreenshot.Run(() =>
+    {
+        // #9018 PR5: the rename prompt saying what it rewrites, a taken name refused in it, the Move to group menu and its
+        // confirmation, and Used by on the renamed token.
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        TokensTabViewModel viewModel = TestAppBuilder.Services.GetRequiredService<TokensTabViewModel>();
+        MainWindow window = ShowTokensTab(tree);
+        File.WriteAllText(Path.Combine(tree.Project.ProjectFolder, "Design.tokens.json"), """
+            {
+              "colors": { "$type": "color",
+                "primary": { "$value": "#2255ff", "$description": "Main brand color" },
+                "accent": { "$value": "{colors.primary}" },
+                "text": { "$value": "#f2f4f8" } },
+              "brand": { "$type": "color", "main": { "$value": "#e03030" } },
+              "numbers": { "$type": "number", "padding": { "$value": 24 } }
+            }
+            """);
+        tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+        ComponentSave card = new ComponentSave { Name = "Card", BaseType = "Container" };
+        card.States.Add(new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = card });
+        card.DefaultState!.VariableLists.Add(new Gum.DataTypes.Variables.VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string",
+            Value = new List<string> { "Red = {Design:colors.primary}.Red", "Width = {Design:numbers.padding}" },
+        });
+        tree.Project.Project.Components.Add(card);
+        ScreenSave screen = new ScreenSave { Name = "Main" };
+        Gum.DataTypes.Variables.StateSave screenState = new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = screen };
+        screenState.Variables.Add(new Gum.DataTypes.Variables.VariableSave
+        {
+            Name = "Title.Text", Type = "string", SetsValue = true, Value = "[Color={Design:colors.primary}]Hi[/Color]",
+        });
+        screen.States.Add(screenState);
+        tree.Project.Project.Screens.Add(screen);
+        viewModel.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        Gum.Avalonia.Plugins.DesignTokens.TokensTabView view = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single();
+
+        // The prompt is captured without answering, so its validator still sees the file before the rename.
+        tree.Dialogs.AnswerNextUserString(null);
+        viewModel.RenameToken(viewModel.Rows.Single(row => row.Path == "colors.primary"));
+        (string message, string? title, GetUserStringOptions? options) = tree.Dialogs.LastUserStringPrompt!.Value;
+        GetUserStringDialogViewModel prompt = new GetUserStringDialogViewModel(options) { Title = title, Message = message, Value = "base" };
+        prompt.Validate();
+        SaveDialog(prompt, "9018-pr5-rename-dialog");
+        prompt.Value = "text";
+        prompt.Validate();
+        SaveDialog(prompt, "9018-pr5-rename-collision");
+
+        // Something reads the token, so the rename asks first, listing what changes, as an element rename does.
+        tree.Dialogs.AnswerNextUserString("base");
+        tree.Dialogs.AnswerNextMessageInWindow(dialog =>
+        {
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                dialog.Window.RequestedThemeVariant = theme;
+                ScreenshotWindow.Pump(dialog.Window);
+                PrScreenshot.SaveWindow(dialog.Window, $"9018-pr5-rename-confirm-{theme.Key.ToString()!.ToLowerInvariant()}");
+            }
+            dialog.ClickButton("No");
+        });
+        viewModel.RenameToken(viewModel.Rows.Single(row => row.Path == "colors.primary"));
+        Dispatcher.UIThread.RunJobs();
+
+        global::Avalonia.Controls.Grid primaryRow = view.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBlock>()
+            .First(text => text.Text == "primary").GetVisualAncestors().OfType<global::Avalonia.Controls.Grid>().First();
+        global::Avalonia.Controls.ContextMenu rowMenu = primaryRow.ContextMenu!;
+        rowMenu.Placement = global::Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft;
+        rowMenu.PlacementTarget = primaryRow;
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            rowMenu.Open(primaryRow);
+            ScreenshotWindow.Pump(window);
+            rowMenu.Items.OfType<global::Avalonia.Controls.MenuItem>().Single(item => item.Header as string == "Move to group").IsSubMenuOpen = true;
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9018-pr5-move-menu-{theme.Key.ToString()!.ToLowerInvariant()}");
+            rowMenu.Close();
+            ScreenshotWindow.Pump(window);
+        }
+
+        tree.Dialogs.AnswerNextMessageInWindow(dialog =>
+        {
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                dialog.Window.RequestedThemeVariant = theme;
+                ScreenshotWindow.Pump(dialog.Window);
+                PrScreenshot.SaveWindow(dialog.Window, $"9018-pr5-move-confirm-{theme.Key.ToString()!.ToLowerInvariant()}");
+            }
+            dialog.ClickButton("No");
+        });
+        viewModel.TryMove(viewModel.Rows.Single(row => row.Path == "colors.primary"), "brand");
+        Dispatcher.UIThread.RunJobs();
+
+        viewModel.TryRename(viewModel.Rows.Single(row => row.Path == "colors.primary"), "base");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr5-after-rename");
+    });
+
     private static void ScrollToTypography(Gum.Avalonia.Plugins.DesignTokens.TokensTabView view, TokensTabViewModel viewModel)
     {
         global::Avalonia.Controls.ListBox rows = view.GetVisualDescendants().OfType<global::Avalonia.Controls.ListBox>().First();
