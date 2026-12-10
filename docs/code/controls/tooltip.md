@@ -124,7 +124,7 @@ ToolTipService.HorizontalOffset = 32;
 ToolTipService.VerticalOffset = 48;
 ```
 
-The change applies the next time a tooltip opens.
+The change applies the next time a tooltip opens. An open tooltip whose content refreshes on an interval picks up the new offsets at its next refresh.
 
 ## Programmatic Show and Hide
 
