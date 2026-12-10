@@ -160,4 +160,49 @@ public class TokensTabUsagesFilterTests : BaseTestClass
             "Shared.tokens.json is outside the project folder, so other projects that use it are not rewritten.");
         File.ReadAllText(outside).ShouldContain("\"spacing\"");
     }
+
+    [Fact]
+    public void Filter_MatchingNothing_ShowsNoRows_AndDropsAFilteredOutSelection()
+    {
+        _sut.SelectedRow = Row("numbers.gap");
+        _sut.FilterText = "zzz";
+        _sut.Rows.ShouldBeEmpty();
+        _sut.SelectedRow.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Rename_IsNotBlocked_ByAnUnresolvedRowReadingAnotherToken()
+    {
+        _card.DefaultState!.VariableLists.Single().ValueAsIList!.Add("Height = {Design:colors.primary}.Missing");
+        _sut.TryRename(Row("numbers.gap"), "spacing").ShouldBeTrue();
+        CardLines.ShouldContain("Width = {Design:numbers.spacing}");
+    }
+
+    [Fact]
+    public void Rename_InsideTheProjectFolder_WithNoUsages_AsksNothing()
+    {
+        _dialogs.Setup(dialogs => dialogs.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("inset");
+        _sut.RenameToken(Row("numbers.padding"));
+        _dialogs.Verify(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Never);
+        File.ReadAllText(_tokenPath).ShouldContain("\"inset\"");
+    }
+
+    [Fact]
+    public void Move_OfATokenFileOutsideTheProjectFolder_Warns()
+    {
+        string outside = Path.Combine(_directory, "Shared.tokens.json");
+        File.WriteAllText(outside, """{ "a": { "$type": "number", "gap": { "$value": 8 } }, "b": { "$type": "number", "x": { "$value": 1 } } }""");
+        _project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Shared", Path = "../Shared.tokens.json" });
+        _sut.Refresh();
+        _sut.SelectedFile = _sut.Files.Single(file => file.Alias == "Shared");
+        string? confirmation = null;
+        _dialogs.Setup(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback((string text, string? _, MessageDialogStyle? _) => confirmation = text)
+            .Returns(MessageDialogResult.Affirmative);
+
+        _sut.TryMove(Row("a.gap"), "b").ShouldBeTrue();
+
+        confirmation.ShouldNotBeNull();
+        confirmation.ShouldContain("is outside the project folder");
+    }
 }

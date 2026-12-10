@@ -51,4 +51,38 @@ public class DesignTokenUsageNavigationScenarioTests
         grid.SelectedState.SelectedInstance.ShouldBeNull();
         grid.FocusedMemberName().ShouldBe("Height");
     }
+
+    [AvaloniaFact]
+    public void ShowingABBCodeTextUsage_SelectsTheTextInstance_AndFocusesItsTextRow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        InstanceSave label = grid.Project.AddInstance(card, "Label", "Text");
+        grid.Select(grid.Project.AddComponent("Other"));
+
+        TestAppBuilder.Services.GetRequiredService<IDesignTokenUsageNavigator>()
+            .Show(new DesignTokenUsage(card, card.DefaultState!, "Label.Text", true));
+        grid.Settle();
+
+        grid.SelectedState.SelectedElement.ShouldBe(card);
+        grid.SelectedState.SelectedInstance.ShouldBe(label);
+        grid.FocusedMemberName().ShouldBe("Label.Text");
+    }
+
+    [AvaloniaFact]
+    public void ShowingAUsage_BringsTheVariablesTabForward()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave card = grid.Project.AddComponent("Card");
+        grid.Select(grid.Project.AddComponent("Other"));
+        ToolStartup.VariablesTab.IsSelected = false;
+        ToolStartup.VariablesTab.IsSelected.ShouldBeFalse();
+
+        TestAppBuilder.Services.GetRequiredService<IDesignTokenUsageNavigator>()
+            .Show(new DesignTokenUsage(card, card.DefaultState!, "Height", false));
+        grid.Settle();
+
+        ToolStartup.VariablesTab.IsSelected.ShouldBeTrue();
+        grid.FocusedMemberName().ShouldBe("Height");
+    }
 }
