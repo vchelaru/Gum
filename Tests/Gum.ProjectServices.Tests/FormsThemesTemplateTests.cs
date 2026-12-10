@@ -544,6 +544,27 @@ public class FormsThemesTemplateTests
         unexpected.ShouldBeEmpty($"{templateFolder}: files that are not project content");
     }
 
+    // A template folder is opened and copied as a project, so a CodeProjectRoot that points out of it
+    // makes the GUM0005 orphan-code-file scan walk unrelated folders (the repo, or the tool's install).
+    [Theory]
+    [MemberData(nameof(TemplateFolders))]
+    public void CodeSettings_ShouldNotPointOutsideTheTemplate(string templateFolder)
+    {
+        string settingsPath = Path.Combine(GetTemplateDir(templateFolder), "ProjectCodeSettings.codsj");
+        if (!File.Exists(settingsPath))
+        {
+            return;
+        }
+
+        using System.Text.Json.JsonDocument settings = System.Text.Json.JsonDocument.Parse(File.ReadAllText(settingsPath));
+        string? codeProjectRoot = settings.RootElement.TryGetProperty("CodeProjectRoot", out System.Text.Json.JsonElement root)
+            && root.ValueKind == System.Text.Json.JsonValueKind.String
+            ? root.GetString()
+            : null;
+
+        codeProjectRoot.ShouldBeNullOrEmpty($"{templateFolder}: ProjectCodeSettings.codsj CodeProjectRoot");
+    }
+
     private static string GetTemplateDir(string templateFolder) =>
         Path.Combine(FindRepoRoot(), "Tools", "Gum.ProjectServices", "Templates",
             templateFolder.Replace('/', Path.DirectorySeparatorChar));
