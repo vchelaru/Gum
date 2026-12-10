@@ -87,7 +87,9 @@ public class SkippedComponentMissingInstancesTests : BaseTestClass
         styles.DefaultState!.SetValue("InputBackgroundDark.FillRed", 202, "int");
         project.ApplyAllVariableReferences();
 
-        listBox.DefaultState!.GetValue("Background.Red").ShouldBe(201);
+        // The Enabled state holds the background reference; Default does not repeat it.
+        listBox.Categories.Single(c => c.Name == "ListBoxCategory").States.Single(s => s.Name == "Enabled")
+            .GetValue("Background.Red").ShouldBe(201);
         listBox.Categories.SelectMany(c => c.States).Single(s => s.Name == "Disabled")
             .GetValue("Background.Red").ShouldBe(202);
     }
