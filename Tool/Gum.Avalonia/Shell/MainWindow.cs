@@ -57,6 +57,9 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     /// <summary>True after <see cref="ShowInBackground"/>; the window then never takes focus.</summary>
     public bool IsInBackground { get; private set; }
 
+    /// <summary>Starts the system's window move from a press; tests replace it to record the call.</summary>
+    internal Action<PointerPressedEventArgs> BeginWindowMove { get; set; }
+
     /// <summary>Builds the window; nothing here touches the project until the startup sequence runs.</summary>
     public MainWindow(
         ShellViewModel shell,
@@ -76,6 +79,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         IUndoContext undoContext)
     {
         _shell = shell;
+        BeginWindowMove = BeginMoveDrag;
         _ = new WindowPlacementTracker(this, shell, layoutSettings, () => IsInBackground);
         _fileSystemRevealService = fileSystemRevealService;
         _clipboardService = clipboardService;
@@ -239,6 +243,9 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         fileName.Bind(ToolTip.TipProperty, new AvaloniaBinding(nameof(ShellViewModel.ProjectFilePath)));
         fileName.ContextMenu = AvaloniaContextMenus.CreateRebuildingMenu(
             () => ProjectTitleContextMenuBuilder.Build(_shell.ProjectFilePath, _fileSystemRevealService, _clipboardService));
+        // The name hit-tests as client area (a caption role would swallow its right-click menu), so
+        // a left drag and double-click on it are routed to the window as the empty title space does.
+        fileName.PointerPressed += (_, e) => OnProjectNamePressed(e);
         Grid.SetColumn(fileName, 2);
 
         Grid row = new Grid
@@ -260,6 +267,21 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         }
         row.Children.Add(fileName);
         return row;
+    }
+
+    private void OnProjectNamePressed(PointerPressedEventArgs e)
+    {
+        if (!e.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            return;
+        }
+        BeginWindowMove(e);
     }
 
     // A size in pixels at the default base font size, grown or shrunk with the base font size (the zoom).
