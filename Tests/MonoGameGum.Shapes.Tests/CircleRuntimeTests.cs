@@ -154,6 +154,27 @@ public class CircleRuntimeTests : RegistrationIsolatedTest
         fill.FillRadiusInset.ShouldBe(1f);
     }
 
+    // Issue #9109 — only StrokeWidth hides the stroke (#2938). A stroke faded to alpha 0 keeps
+    // the same fill inset as at full alpha, so the fill does not jump outward at alpha 0.
+    [Fact]
+    public void FillRadiusInset_WhenStrokeAlphaZero_MatchesFullAlphaInset()
+    {
+        CircleRuntime sut = new();
+        sut.Width = 56;
+        sut.Height = 56;
+        sut.FillColor = Color.Red;
+        sut.StrokeColor = new Color(255, 255, 255, 0);
+        sut.StrokeWidth = 4f;
+        sut.StrokeWidthUnits = DimensionUnitType.Absolute;
+        sut.IsAntialiased = true;
+
+        Circle fill = (Circle)sut.RenderableComponent;
+        IRenderable asFillRenderable = fill;
+        asFillRenderable.PreRender();
+
+        fill.FillRadiusInset.ShouldBe(3f);
+    }
+
     // When the stroke is invisible (StrokeWidth == 0) the fill should render at full radius —
     // no inset, no background ring where the stroke would have been. This guards against
     // fill-only mode rendering with an unwanted gap.

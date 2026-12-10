@@ -302,12 +302,28 @@ public class RectangleRuntimeTests
         fillSlot.FillInset.ShouldBe(8f);
     }
 
+    // Issue #9109 — only StrokeWidth hides the stroke (#2938). A stroke faded to alpha 0 keeps
+    // the same fill inset as at full alpha, so the fill does not jump outward at alpha 0.
     [Fact]
-    public void PreRender_StrokeInvisible_FillInsetStaysZero()
+    public void PreRender_StrokeAlphaZero_PushesFullStrokeWidthAsFillInset()
     {
         RectangleRuntime sut = new();
         sut.StrokeColor = new SKColor(255, 255, 255, 0);
         sut.StrokeWidth = 8f;
+        sut.StrokeWidthUnits = DimensionUnitType.Absolute;
+
+        sut.PreRender();
+
+        RoundedRectangle fillSlot = (RoundedRectangle)sut.RenderableComponent;
+        fillSlot.FillInset.ShouldBe(8f);
+    }
+
+    [Fact]
+    public void PreRender_StrokeWidthZero_FillInsetStaysZero()
+    {
+        RectangleRuntime sut = new();
+        sut.StrokeColor = SKColors.White;
+        sut.StrokeWidth = 0f;
         sut.StrokeWidthUnits = DimensionUnitType.Absolute;
 
         sut.PreRender();

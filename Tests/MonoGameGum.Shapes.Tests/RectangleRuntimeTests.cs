@@ -147,6 +147,28 @@ public class RectangleRuntimeTests : RegistrationIsolatedTest
         fill.FillInset.ShouldBe(1f);
     }
 
+    // Issue #9109 — only StrokeWidth hides the stroke (#2938). A stroke faded to alpha 0 keeps
+    // the same fill inset as at full alpha, so the fill does not jump outward at alpha 0.
+    [Fact]
+    public void FillInset_WhenStrokeAlphaZero_MatchesFullAlphaInset()
+    {
+        RectangleRuntime sut = new();
+        sut.Width = 100;
+        sut.Height = 60;
+        sut.IsFilled = true;
+        sut.FillColor = Color.Red;
+        sut.StrokeColor = new Color(255, 255, 255, 0);
+        sut.StrokeWidth = 4f;
+        sut.StrokeWidthUnits = DimensionUnitType.Absolute;
+        sut.IsAntialiased = true;
+
+        RoundedRectangle fill = (RoundedRectangle)sut.RenderableComponent;
+        IRenderable asFillRenderable = fill;
+        asFillRenderable.PreRender();
+
+        fill.FillInset.ShouldBe(3f);
+    }
+
     // When the stroke is invisible (StrokeWidth == 0) the fill renders at full size — no inset,
     // no background ring where the stroke would have been.
     [Fact]

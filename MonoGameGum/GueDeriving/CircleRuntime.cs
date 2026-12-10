@@ -1306,7 +1306,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
 
         var strokeMath = ShapeStrokePreRenderMath.Compute(
             _strokeWidth, _strokeDashLength, _strokeGapLength, _strokeWidthUnits,
-            _isAntialiased, _stroke is IAntialiasedRenderable, cameraZoom, _stroke.Color.A);
+            _isAntialiased, _stroke is IAntialiasedRenderable, cameraZoom);
 
         _stroke.StrokeWidth = strokeMath.StrokeWidth;
 
@@ -1813,7 +1813,8 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
     /// Pushes the issue #2834 fill radius inset after the base runs its stroke-width and
     /// W/H mirror. Inset equals the post-ScreenPixel-scaled stroke width (matching what the
     /// base just pushed onto the stroke slot), minus a small AA-seam overlap (issue #4028);
-    /// zero when the stroke is hidden so fill-only mode renders at full radius.
+    /// zero when the stroke is hidden (StrokeWidth = 0) so fill-only mode renders at full radius.
+    /// Stroke alpha does not gate it (#9109): a faded stroke keeps the fill the same size.
     /// </summary>
     public override void PreRender()
     {
@@ -1822,7 +1823,7 @@ public class CircleRuntime : GraphicalUiElement, IShapeGradientProperties
         if (StrokeRenderable != null && ContainedLineCircle != null)
         {
             float fillRadiusInset = 0f;
-            if (StrokeRenderable.Color.Alpha > 0)
+            if (StrokeRenderable.StrokeWidth > 0)
             {
                 fillRadiusInset = StrokeRenderable.StrokeWidth;
 
