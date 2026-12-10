@@ -21,10 +21,11 @@ public class MainWindowAutomationTreeTests
     [AvaloniaFact]
     public void MainWindow_ConstructsAndShows_AndExposesNamedTabsButtonsAndTreeRows_ThroughItsPeerTree()
     {
-        // This is the only test that shows the container's one MainWindow: a closed window cannot be
-        // shown again, and one that stays open keeps the tab content parented to it, which breaks
-        // the harnesses that host that content themselves.
-        MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
+        // Its own MainWindow, closed at the end, so the container's one is never shown or closed: a
+        // closed window ignores a WindowState change, which broke the tests that maximize that one
+        // when they ran later in the same process. One that stayed open would keep the tab content
+        // parented to it, which breaks the harnesses that host that content themselves.
+        MainWindow window = ActivatorUtilities.CreateInstance<MainWindow>(TestAppBuilder.Services);
         window.Show();
         window.IsVisible.ShouldBeTrue();
         window.Title.ShouldNotBeNullOrEmpty();
