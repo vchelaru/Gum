@@ -125,4 +125,18 @@ public class TokensTabDuplicateTests : BaseTestClass
         Row("colors.accent").Error.ShouldNotBeNull();
         Row("colors.accent").Error!.ShouldNotContain("spec");
     }
+
+    [Fact]
+    public void DuplicateToken_ShouldSkipANumberedNameThatIsTaken()
+    {
+        _sut.TryDuplicate(Row("colors.primary"), "primary2").ShouldBeTrue();
+        GetUserStringOptions? offered = null;
+        _dialogs.Setup(dialogs => dialogs.GetUserString(It.IsAny<string>(), "Duplicate Token", It.IsAny<GetUserStringOptions>()))
+            .Callback<string, string?, GetUserStringOptions?>((_, _, options) => offered = options)
+            .Returns((string?)null);
+
+        _sut.DuplicateToken(Row("colors.primary"));
+
+        offered!.InitialValue.ShouldBe("primary3");
+    }
 }

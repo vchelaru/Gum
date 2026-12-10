@@ -41,4 +41,25 @@ public class TokenFileErrorsScenarioTests
             "the GUM0053 row to clear", () => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(), fixture.Dialogs.Messages);
         errors.CountDescription.ShouldBe("0 Errors");
     }
+
+    [AvaloniaFact]
+    public void AnOutsideEditThatFixesTheFile_ClearsTheRow()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokenFileErrorsExternal9018");
+        string tokenFile = Path.Combine(fixture.ProjectFolder, "Design.tokens.json");
+        File.WriteAllText(tokenFile, "{\n  \"colors\": { \"$type\": \"color\",\n");
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+        fixture.SaveAndReload();
+        AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
+        object content = tabs.AllTabs.Single(tab => tab.Title == "Errors").Content;
+        AllErrorsViewModel errors = content as AllErrorsViewModel ?? (AllErrorsViewModel)((Control)content).DataContext!;
+        AsyncWorkWait.Until(() => errors.Errors.Any(error => error.Code == "GUM0053"), TimeSpan.FromSeconds(10),
+            "the GUM0053 row", () => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(), fixture.Dialogs.Messages);
+
+        File.WriteAllText(tokenFile, """{ "colors": { "$type": "color", "primary": { "$value": "#2255ff" } } }""");
+        TestAppBuilder.Services.GetRequiredService<Gum.Managers.FileChangeReactionLogic>().ReactToFileChanged(new ToolsUtilities.FilePath(tokenFile));
+
+        AsyncWorkWait.Until(() => !errors.Errors.Any(error => error.Code == "GUM0053"), TimeSpan.FromSeconds(10),
+            "the GUM0053 row to clear", () => global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(), fixture.Dialogs.Messages);
+    }
 }

@@ -123,4 +123,23 @@ public class TokensTabAddExistingTests
         validator("Other").ShouldBeNull();
         fixture.Project.DesignTokenFiles.Count.ShouldBe(1);
     }
+
+    [AvaloniaFact]
+    public void AFileTheProjectAlreadyLists_IsRefused_HoweverItsPathIsSpelled()
+    {
+        using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensAddExisting9018");
+        Directory.CreateDirectory(Path.Combine(fixture.ProjectFolder, "Tokens"));
+        File.WriteAllText(Path.Combine(fixture.ProjectFolder, "Design.tokens.json"), Tokens);
+        fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+        TokensTabViewModel viewModel = TestAppBuilder.Services.GetRequiredService<TokensTabViewModel>();
+        viewModel.Refresh();
+        // The same file through a ../ spelling, and in another case where the file system ignores case.
+        fixture.Dialogs.AnswerNextOpenFile(Path.Combine(fixture.ProjectFolder, "Tokens", "..", OperatingSystem.IsLinux() ? "Design.tokens.json" : "DESIGN.tokens.json"));
+        fixture.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+
+        viewModel.AddExistingTokenFileCommand.Execute(null);
+
+        fixture.Project.DesignTokenFiles.ShouldHaveSingleItem().Alias.ShouldBe("Design");
+        fixture.Dialogs.Messages.ShouldContain("Design.tokens.json is already in the project as Design.");
+    }
 }

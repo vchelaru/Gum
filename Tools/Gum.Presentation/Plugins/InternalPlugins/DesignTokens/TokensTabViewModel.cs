@@ -363,6 +363,15 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
         string directory = Path.GetDirectoryName(project.FullFileName)!;
         string fullPath = Path.GetFullPath(picked);
+        // Case is folded only where the file system ignores it, so two files differing by case on Linux stay two files.
+        StringComparison comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault(file =>
+            !string.IsNullOrEmpty(file.Path) && string.Equals(FullPathOf(project, file.Path), fullPath, comparison));
+        if (listed != null)
+        {
+            _dialogService.ShowMessage($"{Path.GetFileName(listed.Path)} is already in the project as {listed.Alias}.");
+            return;
+        }
         if (!FileManager.IsRelativeTo(fullPath, directory + Path.DirectorySeparatorChar))
         {
             DialogChoices<string> choices = new()
