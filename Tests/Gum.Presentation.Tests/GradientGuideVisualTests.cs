@@ -41,6 +41,8 @@ public class GradientGuideVisualTests : BaseTestClass
     public override void Dispose()
     {
         _visual.Destroy();
+        RenderableRegistry.ClearFactory<IFilledRectangleRenderable>();
+        RenderableRegistry.ClearFactory<IStrokedRectangleRenderable>();
         SystemManagers.Default = _previousDefault!;
         base.Dispose();
     }
