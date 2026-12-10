@@ -87,11 +87,7 @@ public class TextRotatedLinesInkTests
         double cos = Math.Cos(radians);
         double sin = Math.Sin(radians);
 
-        long inkTotal = 0;
-        foreach (byte value in unrotated)
-        {
-            inkTotal += value;
-        }
+        long inkTotal = InkTotal(unrotated);
         inkTotal.ShouldBeGreaterThan(0);
 
         long difference = 0;
@@ -106,6 +102,16 @@ public class TextRotatedLinesInkTests
             difference += Math.Abs(rotated[i] - reference);
         }
         return difference / (double)inkTotal;
+    }
+
+    static long InkTotal(byte[] alpha)
+    {
+        long total = 0;
+        foreach (byte value in alpha)
+        {
+            total += value;
+        }
+        return total;
     }
 
     // A square box blur turns with the image, so it does not bias any rotation.
@@ -189,17 +195,27 @@ public class TextRotatedLinesInkTests
 
     [Theory]
     [InlineData(90f)]
+    [InlineData(180f)]
+    [InlineData(270f)]
     [InlineData(45f)]
     public void Render_RotatedDropshadow_TurnsWithTheText(float rotation)
     {
         Action<Text> shadow = text =>
         {
             text.HasDropshadow = true;
-            text.DropshadowOffsetX = 3;
-            text.DropshadowOffsetY = 5;
+            text.DropshadowOffsetX = 6;
+            text.DropshadowOffsetY = 10;
+            // Text's shadow color defaults to transparent, which would draw no shadow ink at all.
+            text.DropshadowColor = SKColors.Black;
         };
         byte[] unrotated = RenderAlpha(0, HorizontalAlignment.Center, 1, shadow);
         byte[] rotated = RenderAlpha(rotation, HorizontalAlignment.Center, 1, shadow);
+
+        // The offset shadow must add ink of its own, or the comparison only checks the plain text.
+        double shadowInk = InkTotal(unrotated) / (double)InkTotal(RenderAlpha(0, HorizontalAlignment.Center, 1));
+        shadowInk.ShouldBeGreaterThan(1.3);
+        // Measured on Windows: an offset left in screen space scores 0.59 to 0.68 at the quarter turns (turned: up to
+        // 0.17) and 0.43 at 45 degrees, under Bound45, so only the quarter turns catch that defect.
 
         TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(rotation == 45 ? Bound45 : QuarterTurnBound);
     }
