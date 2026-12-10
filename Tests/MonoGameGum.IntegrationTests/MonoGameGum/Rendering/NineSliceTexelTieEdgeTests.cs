@@ -38,9 +38,24 @@ public class NineSliceTexelTieEdgeTests : BaseTestClass
     }
 
     [Theory]
-    [InlineData(1.5f)]
-    [InlineData(1.25f)]
-    public void Render_NineSliceAtOddPosition_FractionalZoom_KeepsBorderEdgesStraight(float zoom)
+    // zoom, X, Y, width, height, camera X and Y
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0f)]
+    [InlineData(1.5f, 23f, 23f, 116f, 60f, 0f)]
+    [InlineData(1.25f, 21f, 21f, 116f, 60f, 0f)]
+    [InlineData(1.25f, 20f, 60f, 106f, 60f, 0f)]
+    [InlineData(1.25f, 21f, 60f, 105f, 60f, 0f)]
+    [InlineData(1.25f, 22f, 60f, 104f, 60f, 0f)]
+    [InlineData(1.25f, 23f, 60f, 103f, 60f, 0f)]
+    [InlineData(1.25f, 23f, 60f, 107f, 60f, 0f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.1f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.2f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.3f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.4f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.5f)]
+    [InlineData(1.5f, 21f, 21f, 116f, 60f, 0.6f)]
+    [InlineData(1.75f, 21f, 21f, 116f, 60f, 0f)]
+    public void Render_NineSlice_FractionalZoom_KeepsBorderEdgesStraight(float zoom, float positionX, float positionY,
+        float width, float height, float cameraOffset)
     {
         using MinimalGame game = new();
         game.RunOneFrame();
@@ -56,45 +71,45 @@ public class NineSliceTexelTieEdgeTests : BaseTestClass
         }
         texture.SetData(texels);
 
+        Color[] pixels = Render(graphicsDevice, texture, positionX, positionY, width, height, zoom, cameraOffset);
+
+        // The camera is drawn at a whole screen pixel (Camera.GetTransformationMatrix truncates it).
+        float cameraPixels = (int)(cameraOffset * zoom);
+        int ScreenX(float worldX) => (int)((worldX * zoom) - cameraPixels);
+        int ScreenY(float worldY) => (int)((worldY * zoom) - cameraPixels);
+
+        // Pieces in screen pixels, kept clear of each piece's ends.
+        int middleLeft = ScreenX(positionX + Border) + 2;
+        int middleRight = ScreenX(positionX + width - Border) - 2;
+        int middleTop = ScreenY(positionY + Border) + 2;
+        int middleBottom = ScreenY(positionY + height - Border) - 2;
+        int bottomTop = ScreenY(positionY + height - Border) + 1;
+        int bottomBottom = ScreenY(positionY + height) - 1;
+        int rightLeft = ScreenX(positionX + width - Border) + 1;
+        int rightRight = ScreenX(positionX + width) - 1;
+
         List<string> stepped = new();
-        foreach (float position in new[] { 21f, 23f, 25f, 27f })
+        for (int y = bottomTop; y < bottomBottom; y++)
         {
-            const float width = 116;
-            const float height = 60;
-            Color[] pixels = Render(graphicsDevice, texture, position, width, height, zoom);
-
-            // Pieces in screen pixels, kept 2 pixels clear of each piece's ends.
-            int middleLeft = (int)((position + Border) * zoom) + 2;
-            int middleRight = (int)((position + width - Border) * zoom) - 2;
-            int middleTop = middleLeft;
-            int middleBottom = (int)((position + height - Border) * zoom) - 2;
-            int bottomTop = (int)((position + height - Border) * zoom) + 1;
-            int bottomBottom = (int)((position + height) * zoom) - 1;
-            int rightLeft = (int)((position + width - Border) * zoom) + 1;
-            int rightRight = (int)((position + width) * zoom) - 1;
-
-            for (int y = bottomTop; y < bottomBottom; y++)
+            Color first = pixels[(y * Capture) + middleLeft];
+            for (int x = middleLeft; x <= middleRight; x++)
             {
-                Color first = pixels[(y * Capture) + middleLeft];
-                for (int x = middleLeft; x <= middleRight; x++)
+                if (pixels[(y * Capture) + x] != first)
                 {
-                    if (pixels[(y * Capture) + x] != first)
-                    {
-                        stepped.Add($"position {position}: bottom border row {y} changes at x {x}");
-                        break;
-                    }
+                    stepped.Add($"bottom border row {y} changes at x {x}");
+                    break;
                 }
             }
-            for (int x = rightLeft; x < rightRight; x++)
+        }
+        for (int x = rightLeft; x < rightRight; x++)
+        {
+            Color first = pixels[(middleTop * Capture) + x];
+            for (int y = middleTop; y <= middleBottom; y++)
             {
-                Color first = pixels[(middleTop * Capture) + x];
-                for (int y = middleTop; y <= middleBottom; y++)
+                if (pixels[(y * Capture) + x] != first)
                 {
-                    if (pixels[(y * Capture) + x] != first)
-                    {
-                        stepped.Add($"position {position}: right border column {x} changes at y {y}");
-                        break;
-                    }
+                    stepped.Add($"right border column {x} changes at y {y}");
+                    break;
                 }
             }
         }
@@ -102,8 +117,8 @@ public class NineSliceTexelTieEdgeTests : BaseTestClass
         stepped.ShouldBeEmpty();
     }
 
-    private static Color[] Render(GraphicsDevice graphicsDevice, Texture2D texture, float position, float width,
-        float height, float zoom)
+    private static Color[] Render(GraphicsDevice graphicsDevice, Texture2D texture, float positionX, float positionY,
+        float width, float height, float zoom, float cameraOffset)
     {
         SystemManagers managers = SystemManagers.Default;
         NineSliceRuntime nineSlice = new()
@@ -112,8 +127,8 @@ public class NineSliceTexelTieEdgeTests : BaseTestClass
             TextureAddress = Gum.Managers.TextureAddress.EntireTexture,
             WidthUnits = DimensionUnitType.Absolute,
             HeightUnits = DimensionUnitType.Absolute,
-            X = position,
-            Y = position,
+            X = positionX,
+            Y = positionY,
             Width = width,
             Height = height,
         };
@@ -128,8 +143,8 @@ public class NineSliceTexelTieEdgeTests : BaseTestClass
         float previousX = camera.X;
         float previousY = camera.Y;
         camera.CameraCenterOnScreen = CameraCenterOnScreen.TopLeft;
-        camera.X = 0;
-        camera.Y = 0;
+        camera.X = cameraOffset;
+        camera.Y = cameraOffset;
         camera.Zoom = zoom;
         try
         {
