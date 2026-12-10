@@ -196,14 +196,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
         // element or instance resets the selected state.
         DetailTextLink link = new DetailTextLink(location, () =>
         {
-            if (_selectedState.SelectedElement != element)
-            {
-                _selectedState.SelectedElement = element;
-            }
-            if (_selectedState.SelectedInstance != instance)
-            {
-                _selectedState.SelectedInstance = instance;
-            }
+            _selectedState.SelectElementAndInstance(element, instance);
             _selectedState.SelectedStateSave = state;
             _focusRow?.Invoke(instance == null ? variableName : instance.Name + "." + variableName);
         }, ToolTip: $"Select {element.Name}/{state.Name}", Start: prefix.Length);
@@ -273,8 +266,7 @@ public class VariableReferenceLinkLogic : IVariableReferenceLinkLogic
     {
         return new DetailTextLink(text, () =>
         {
-            _selectedState.SelectedElement = element;
-            _selectedState.SelectedInstance = instance;
+            _selectedState.SelectElementAndInstance(element, instance);
             _focusRow?.Invoke(instance == null ? variable : instance.Name + "." + variable);
         });
     }

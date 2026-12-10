@@ -318,18 +318,12 @@ public sealed class App : Application
             return false;
         }
 
-        selectedState.SelectedElement = element;
-        if (parts.Length > 1)
-        {
-            if (element.Instances.Find(instance => instance.Name == parts[1]) is not { } selectedInstance)
-            {
-                return false;
-            }
+        InstanceSave? selectedInstance = parts.Length > 1
+            ? element.Instances.Find(instance => instance.Name == parts[1])
+            : null;
+        selectedState.SelectElementAndInstance(element, selectedInstance);
 
-            selectedState.SelectedInstance = selectedInstance;
-        }
-
-        return true;
+        return parts.Length == 1 || selectedInstance != null;
     }
 
     // An unattended run can show the other theme variant without changing the saved setting.

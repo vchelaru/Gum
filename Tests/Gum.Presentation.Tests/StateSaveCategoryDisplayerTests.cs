@@ -41,6 +41,50 @@ public class StateSaveCategoryDisplayerTests : BaseTestClass
     }
 
     [Fact]
+    public void BuildCommonMembersCategory_ShouldInterleaveVariableListsAlphabetically_WithVariables()
+    {
+        StateSaveCategoryDisplayer sut = CreateSut();
+        var category = new StateSaveCategory { Name = "ButtonCategory" };
+        var state = new StateSave();
+        state.SetValue("Background.FillBlue", 10);
+        state.SetValue("TextInstance.Blue", 20);
+        state.VariableLists.Add(new VariableListSave<string> { Name = "Background.VariableReferences" });
+        category.States.Add(state);
+
+        var result = sut.BuildCommonMembersCategory(instance: null, category);
+
+        result!.Members.Select(m => m.Name).ShouldBe(new[]
+        {
+            "Background.FillBlue",
+            "Background.VariableReferences",
+            "TextInstance.Blue"
+        });
+    }
+
+    [Fact]
+    public void BuildCommonMembersCategory_ShouldSortAcrossStates_WhenLaterStateSetsEarlierName()
+    {
+        StateSaveCategoryDisplayer sut = CreateSut();
+        var category = new StateSaveCategory { Name = "ButtonCategory" };
+        var first = new StateSave();
+        first.SetValue("TextInstance.Blue", 1);
+        var second = new StateSave();
+        second.SetValue("Background.FillBlue", 2);
+        second.VariableLists.Add(new VariableListSave<string> { Name = "Background.VariableReferences" });
+        category.States.Add(first);
+        category.States.Add(second);
+
+        var result = sut.BuildCommonMembersCategory(instance: null, category);
+
+        result!.Members.Select(m => m.Name).ShouldBe(new[]
+        {
+            "Background.FillBlue",
+            "Background.VariableReferences",
+            "TextInstance.Blue"
+        });
+    }
+
+    [Fact]
     public void BuildCommonMembersCategory_ShouldIncludeVariablesSetByAnyState_EachOnce()
     {
         StateSaveCategoryDisplayer sut = CreateSut();
@@ -60,7 +104,7 @@ public class StateSaveCategoryDisplayerTests : BaseTestClass
 
         var result = sut.BuildCommonMembersCategory(instance: null, category);
 
-        result!.Members.Select(m => m.Name).ShouldBe(new[] { "Red", "Green", "Tags", "Blue" });
+        result!.Members.Select(m => m.Name).ShouldBe(new[] { "Blue", "Green", "Red", "Tags" });
     }
 
     [Fact]

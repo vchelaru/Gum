@@ -51,6 +51,8 @@ public class SetVariableLogic : ISetVariableLogic
         {"TextureAddress",                                         VariableRefreshType.FullGridRefresh   },
         {"BaseType",                                               VariableRefreshType.FullGridRefresh   },
         {"IsRenderTarget",                                         VariableRefreshType.FullGridRefresh   },
+        // Clips Children shows or hides the Clip Mode row (ExclusionsLogic).
+        {"ClipsChildren",                                          VariableRefreshType.FullGridRefresh   },
         // The shader's parameters are listed as rows, so choosing a different shader changes the rows.
         {"SourceShaderFile",                                       VariableRefreshType.FullGridRefresh   },
         {"TextOverflowVerticalMode",                               VariableRefreshType.FullGridRefresh   },

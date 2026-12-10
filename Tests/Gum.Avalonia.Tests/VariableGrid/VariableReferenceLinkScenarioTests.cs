@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
+using Gum.SelectionHistory;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.VariableGrid;
@@ -23,6 +25,55 @@ public class VariableReferenceLinkScenarioTests
         grid.ClickDetailLink("X");
 
         grid.SelectedState.SelectedInstance.ShouldBe(leader);
+    }
+
+    [AvaloniaFact]
+    public void ClickingALinkIntoAnotherElement_RecordsOneHistoryStep_SoBackReturnsToTheClickedRow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ISelectionHistory history = TestAppBuilder.Services.GetRequiredService<ISelectionHistory>();
+        ComponentSave styles = grid.Project.AddComponent("Styles");
+        InstanceSave primary = grid.Project.AddInstance(styles, "Primary", "Container");
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave background = grid.Project.AddInstance(button, "Background", "Container");
+        grid.Select(background);
+        grid.TypeLinesAndApply("VariableReferences", "X = Components/Styles.Primary.X");
+
+        grid.ClickDetailLink("X");
+        grid.SelectedState.SelectedInstance.ShouldBe(primary);
+
+        history.NavigateBack();
+        grid.Settle();
+        grid.SelectedState.SelectedElement.ShouldBe(button);
+        grid.SelectedState.SelectedInstance.ShouldBe(background);
+
+        history.NavigateForward();
+        grid.Settle();
+        grid.SelectedState.SelectedElement.ShouldBe(styles);
+        grid.SelectedState.SelectedInstance.ShouldBe(primary);
+    }
+
+    [AvaloniaFact]
+    public void SelectingAnElementThenAnInstance_RecordsOneHistoryStepEach()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ISelectionHistory history = TestAppBuilder.Services.GetRequiredService<ISelectionHistory>();
+        ComponentSave styles = grid.Project.AddComponent("Styles");
+        InstanceSave primary = grid.Project.AddInstance(styles, "Primary", "Container");
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave background = grid.Project.AddInstance(button, "Background", "Container");
+        grid.Select(background);
+        grid.Select(styles);
+        grid.Select(primary);
+
+        history.NavigateBack();
+        grid.Settle();
+        grid.SelectedState.SelectedElement.ShouldBe(styles);
+        grid.SelectedState.SelectedInstance.ShouldBeNull();
+
+        history.NavigateBack();
+        grid.Settle();
+        grid.SelectedState.SelectedInstance.ShouldBe(background);
     }
 
     [AvaloniaFact]

@@ -29,14 +29,7 @@ public class DesignTokenUsageNavigator : IDesignTokenUsageNavigator
         int dot = usage.Variable.IndexOf('.');
         InstanceSave? instance = dot < 0 ? null : usage.Element.GetInstance(usage.Variable.Substring(0, dot));
         // The state goes last, since selecting an element or instance resets the selected state.
-        if (_selectedState.SelectedElement != usage.Element)
-        {
-            _selectedState.SelectedElement = usage.Element;
-        }
-        if (_selectedState.SelectedInstance != instance)
-        {
-            _selectedState.SelectedInstance = instance;
-        }
+        _selectedState.SelectElementAndInstance(usage.Element, instance);
         _selectedState.SelectedStateSave = usage.State;
         _propertyGridManager.Value.FocusVariableRow(usage.Variable);
     }
