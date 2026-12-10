@@ -21,6 +21,13 @@ using ToolsUtilities;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
+/// <summary>Takes the user to a row that reads a token: its element, instance and state, then its Variables row (#9018).</summary>
+public interface IDesignTokenUsageNavigator
+{
+    /// <summary>Selects <paramref name="usage"/>'s element, instance and state, and focuses its row in the Variables tab.</summary>
+    void Show(DesignTokenUsage usage);
+}
+
 /// <summary>Opens the Tokens tab on a token; the chip menu's Show in Tokens tab calls it (#9018).</summary>
 public interface IDesignTokensTab
 {
@@ -122,13 +129,15 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private readonly IFileSystemRevealService _revealService;
     private readonly IUndoManager _undoManager;
     private readonly IDialogService _dialogService;
+    private readonly IDesignTokenUsageNavigator? _usageNavigator;
     private string? _shownKey;
     private bool _isRefreshing;
     private (string Path, string Message, DesignTokenTypographyField? Field, string? Text)? _refusal;
 
     /// <summary>Creates the view model.</summary>
     public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IDesignTokenWriter writer,
-        IFileSystemRevealService revealService, IUndoManager undoManager, IDialogService dialogService)
+        IFileSystemRevealService revealService, IUndoManager undoManager, IDialogService dialogService,
+        IDesignTokenUsageNavigator? usageNavigator = null)
     {
         _projectState = projectState;
         _fileCommands = fileCommands;
@@ -136,6 +145,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         _revealService = revealService;
         _undoManager = undoManager;
         _dialogService = dialogService;
+        _usageNavigator = usageNavigator;
         _writer.HistoryChanged += _ => HistoryChanged?.Invoke();
         // An element undo or redo can add or drop a token usage; recount while the tab is shown.
         _undoManager.UndosChanged += (_, e) =>
@@ -161,6 +171,9 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     /// <summary>The selected file's groups and tokens.</summary>
     public ObservableCollection<DesignTokenTableRow> Rows { get; }
 
+    // Every row of the selected file; Rows shows those the filter keeps. Logic about the file reads this list.
+    private readonly List<DesignTokenTableRow> _allRows = new List<DesignTokenTableRow>();
+
     /// <summary>Why the selected file shows no tokens or only some: its first parse error, or that it is missing. Empty when none.</summary>
     public string FileError
     {
@@ -184,6 +197,33 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             }
         }
     }
+
+    /// <summary>Shows only tokens whose path (group and name) contains this text, ignoring case; empty shows all.</summary>
+    public string FilterText
+    {
+        get => Get<string>() ?? string.Empty;
+        set
+        {
+            if (Set(value))
+            {
+                DesignTokenTableRow? selected = SelectedRow;
+                ApplyFilter();
+                SelectedRow = selected != null && Rows.Contains(selected) ? selected : null;
+            }
+        }
+    }
+
+    /// <summary>The rows of the project that read <paramref name="row"/>'s token.</summary>
+    public IReadOnlyList<DesignTokenUsage> Usages(DesignTokenTableRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        return project == null || SelectedFile == null || !row.IsToken
+            ? Array.Empty<DesignTokenUsage>()
+            : DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+    }
+
+    /// <summary>Selects <paramref name="usage"/>'s element and state and focuses its row in the Variables tab.</summary>
+    public void ShowUsage(DesignTokenUsage usage) => _usageNavigator?.Show(usage);
 
     /// <summary>The selected row.</summary>
     public DesignTokenTableRow? SelectedRow
@@ -300,7 +340,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     {
         IReadOnlyDictionary<string, int> counts = DesignTokenUsages.CountByReference(project);
         string prefix = "{" + SelectedFile?.Alias + ":";
-        return Rows.Where(row => row.IsToken)
+        return _allRows.Where(row => row.IsToken)
             .Any(row => (counts.TryGetValue(prefix + row.Path + "}", out int count) ? count : 0) != row.UsedBy);
     }
 
@@ -487,10 +527,13 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     }
 
     /// <summary>The tokens <paramref name="row"/> can alias: the shown file's other tokens of its type, in file order.</summary>
-    public IReadOnlyList<string> AliasCandidates(DesignTokenTableRow row) => Rows
+    public IReadOnlyList<string> AliasCandidates(DesignTokenTableRow row) => _allRows
         .Where(item => item.IsToken && item.Type == row.Type && item.Path != row.Path)
         .Select(item => item.Path)
         .ToList();
+
+    /// <summary>The swatch of the shown file's token at <paramref name="path"/>, filtered out or not; null when it has none.</summary>
+    public string? SwatchColorOf(string path) => _allRows.FirstOrDefault(item => item.IsToken && item.Path == path)?.SwatchColor;
 
     /// <summary>
     /// Makes <paramref name="row"/> an alias of <paramref name="targetPath"/>, as one step. A token of another type is refused
@@ -503,7 +546,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return false;
         }
-        DesignTokenTableRow? target = Rows.FirstOrDefault(item => item.IsToken && item.Path == targetPath);
+        DesignTokenTableRow? target = _allRows.FirstOrDefault(item => item.IsToken && item.Path == targetPath);
         // A broken alias has no type (#9018 PR6), so it may point at any token; that is how it gets fixed.
         if (target != null && row.Type != null && target.Type != row.Type)
         {
@@ -511,7 +554,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
         // A loop is caught here so the row says it plainly; AmberIndex would refuse it too, in spec terms.
         List<string> chain = new List<string> { row.Path, targetPath };
-        for (DesignTokenTableRow? step = target; step?.AliasTarget != null && chain.Count <= Rows.Count; step = Rows.FirstOrDefault(item => item.IsToken && item.Path == step.AliasTarget))
+        for (DesignTokenTableRow? step = target; step?.AliasTarget != null && chain.Count <= _allRows.Count; step = _allRows.FirstOrDefault(item => item.IsToken && item.Path == step.AliasTarget))
         {
             chain.Add(step.AliasTarget);
             if (step.AliasTarget == row.Path)
@@ -719,12 +762,12 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             return string.Empty;
         }
         List<string> sections = new List<string>();
-        IReadOnlyList<DesignTokenUsage> usages = DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+        IReadOnlyList<DesignTokenUsage> usages = Usages(row);
         if (usages.Count > 0)
         {
             sections.Add("The following rows will be updated:" + string.Concat(usages.Select(usage => "\n• " + usage.Describe())));
         }
-        List<string> aliases = Rows.Where(item => item.IsToken && item.AliasTarget == row.Path).Select(item => item.Path).ToList();
+        List<string> aliases = _allRows.Where(item => item.IsToken && item.AliasTarget == row.Path).Select(item => item.Path).ToList();
         if (aliases.Count > 0)
         {
             sections.Add($"The following aliases in {Path.GetFileName(SelectedFile.Path)} will be updated:" +
@@ -745,7 +788,8 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return null;
         }
-        return TakenRefusal(DesignTokenStructure.Renamed(row.Path, trimmed)) ?? DryRun(document => DesignTokenStructure.Rename(document, row.Path, trimmed));
+        return UnresolvedRefusal(row) ?? TakenRefusal(DesignTokenStructure.Renamed(row.Path, trimmed)) ??
+            DryRun(document => DesignTokenStructure.Rename(document, row.Path, trimmed));
     }
 
     /// <summary>
@@ -784,13 +828,41 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
     }
 
-    // The element rename's confirmation (RenameLogic): asked only when something reads the token, listing what changes.
+    // The element rename's confirmation (RenameLogic): asked when something reads the token, listing what changes, or
+    // when the file is outside the project folder, where other projects may read it and are not rewritten (decision 3).
     private bool Confirm(string verb, DesignTokenTableRow row, string newPath)
     {
+        List<string> sections = new List<string>();
         string details = ChangesDetails(row);
-        return details.Length == 0 ||
-            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} {row.Path} to {newPath}?\n\n{details}",
+        if (details.Length > 0)
+        {
+            sections.Add(details);
+        }
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project != null && SelectedFile != null &&
+            !FileManager.IsRelativeTo(SelectedFile.FullPath, Path.GetDirectoryName(project.FullFileName)! + Path.DirectorySeparatorChar))
+        {
+            sections.Add($"{Path.GetFileName(SelectedFile.FullPath)} is outside the project folder, so other projects that use it are not rewritten.");
+        }
+        return sections.Count == 0 ||
+            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} {row.Path} to {newPath}?\n\n{string.Join("\n\n", sections)}",
                 verb == "move" ? "Move Token?" : "Rename Token?");
+    }
+
+    // Decision 3: a rename or move is refused up front while a row reading the token gives no value, since the rewrite
+    // could not keep that row working.
+    private string? UnresolvedRefusal(DesignTokenTableRow row)
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || SelectedFile == null)
+        {
+            return null;
+        }
+        IReadOnlyList<DesignTokenUsage> unresolved = DesignTokenUsages.FindUnresolved(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+        return unresolved.Count == 0 ? null :
+            string.Join(", ", unresolved.Select(usage => usage.Describe())) +
+            (unresolved.Count == 1 ? " doesn't" : " don't") + " give a value now, so renaming or moving the token could not keep " +
+            (unresolved.Count == 1 ? "it working. Fix that row first." : "them working. Fix those rows first.");
     }
 
     /// <summary>Why <paramref name="name"/> cannot name a copy of <paramref name="row"/>'s token, in Gum's words; null when it can.</summary>
@@ -843,7 +915,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     public IReadOnlyList<string> MoveTargets(DesignTokenTableRow row)
     {
         string parent = ParentOf(row.Path);
-        return Rows.Where(item => item.IsGroup && item.Type == row.Type && item.Path != parent).Select(item => item.Path).ToList();
+        return _allRows.Where(item => item.IsGroup && item.Type == row.Type && item.Path != parent).Select(item => item.Path).ToList();
     }
 
     /// <summary>
@@ -857,7 +929,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             return false;
         }
         string newPath = DesignTokenStructure.Moved(row.Path, groupPath);
-        string? refusal = TakenRefusal(newPath) ?? DryRun(document => DesignTokenStructure.Move(document, row.Path, groupPath));
+        string? refusal = UnresolvedRefusal(row) ?? TakenRefusal(newPath) ?? DryRun(document => DesignTokenStructure.Move(document, row.Path, groupPath));
         if (refusal != null)
         {
             return Refuse(row.Path, refusal);
@@ -879,7 +951,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     // A plain message when newPath is a token or group already; AmberIndex's own text names spec sections.
     private string? TakenRefusal(string newPath) =>
-        Rows.Any(item => item.IsToken && (item.Path == newPath || item.Path.StartsWith(newPath + ".")))
+        _allRows.Any(item => item.IsToken && (item.Path == newPath || item.Path.StartsWith(newPath + ".")))
             ? $"{ParentOf(newPath)} already has a token named {newPath.Substring(newPath.LastIndexOf('.') + 1)}."
             : null;
 
@@ -919,7 +991,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return;
         }
-        IReadOnlyList<DesignTokenUsage> usages = DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
+        IReadOnlyList<DesignTokenUsage> usages = Usages(row);
         if (usages.Count > 0)
         {
             string message = $"Delete {row.Path}? These rows will lose their value and show GUM0051:\n" +
@@ -1030,7 +1102,31 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     private void FillRows()
     {
+        FillAllRows();
+        ApplyFilter();
+    }
+
+    // A token shows when its path contains the filter text, so a group's name shows its whole group; a heading shows
+    // when any of its tokens does.
+    private void ApplyFilter()
+    {
         Rows.Clear();
+        string filter = FilterText.Trim();
+        List<DesignTokenTableRow> tokens = _allRows.Where(row => row.IsToken &&
+            (filter.Length == 0 || row.Path.Contains(filter, StringComparison.OrdinalIgnoreCase))).ToList();
+        foreach (DesignTokenTableRow row in _allRows)
+        {
+            if (row.IsToken ? tokens.Contains(row) : tokens.Any(token => GroupOf(token.Path) == row.Path))
+            {
+                Rows.Add(row);
+            }
+        }
+    }
+
+    private void FillAllRows()
+    {
+        Rows.Clear();
+        _allRows.Clear();
         FileError = string.Empty;
         GumProjectSave? project = _projectState.GumProjectSave;
         DesignTokenFileItem? file = SelectedFile;
@@ -1055,7 +1151,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             if (group.Key.Length > 0)
             {
                 List<string?> types = group.Select(token => token.Type).Distinct().ToList();
-                Rows.Add(new DesignTokenTableRow(true, group.Key, group.Key, types.Count == 1 ? types[0] : null));
+                _allRows.Add(new DesignTokenTableRow(true, group.Key, group.Key, types.Count == 1 ? types[0] : null));
             }
             foreach (DesignTokenInfo token in group)
             {
@@ -1065,7 +1161,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                     _refusal is { } refusal && refusal.Path == token.Path ? refusal : null;
                 DesignTokenTypographyFields? typography = token.Type == "typography" && !token.IsAlias
                     ? ReadTypography(project, reference, token.Path, out _) : null;
-                Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
+                _allRows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
                     token.Type == "color" ? token.Value : null, token.Description, isEditable && (token.Type != "typography" || typography != null),
                     refused?.Message ?? tokenProblems.GetValueOrDefault(token.Path), usedBy.TryGetValue(token.Reference, out int count) ? count : 0, token.AliasTarget, typography,
                     refused?.Field, refused?.Text));

@@ -6,6 +6,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -95,6 +96,7 @@ public sealed class TokensTabView : Grid
         addToken.Click += (_, _) => addMenu.Open(addToken);
         DockPanel.SetDock(addToken, Dock.Left);
         toolbar.Children.Add(addToken);
+        toolbar.Children.Add(CreateFilterBox());
 
         Button openInEditor = new Button { Content = "Open in Editor", Padding = new Thickness(8, 1), VerticalAlignment = VerticalAlignment.Center };
         openInEditor.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.OpenInEditorCommand)));
@@ -296,6 +298,51 @@ public sealed class TokensTabView : Grid
 
     // Set alias lists the file's other tokens of the row's type, read when the menu opens; an alias row adds Use a value
     // instead, which writes the value the alias gives now.
+    // As the Variables tab's filter box (VariablesTabView): a search icon, then the box with a clear button in one cell;
+    // Escape clears it.
+    private Control CreateFilterBox()
+    {
+        TextBox box = new TextBox { PlaceholderText = "Filter tokens", Width = 200, Padding = new Thickness(4, 2, 24, 2), VerticalAlignment = VerticalAlignment.Center };
+        box.Bind(TextBox.TextProperty, new Binding(nameof(TokensTabViewModel.FilterText)) { Mode = BindingMode.TwoWay });
+        ToolTip.SetTip(box, "Show only tokens whose group or name contains this text. Escape clears it.");
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape && !string.IsNullOrEmpty(box.Text))
+            {
+                box.Text = string.Empty;
+                e.Handled = true;
+            }
+        }, global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Button clear = new Button
+        {
+            Content = GumFluentIcons.Create(FluentIcons.Common.Icon.Dismiss, 12),
+            Padding = new Thickness(4, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Classes = { GumChromeStyles.IconButtonClass },
+        };
+        ToolTip.SetTip(clear, "Clear filter");
+        clear.Bind(IsVisibleProperty, new Binding(nameof(TokensTabViewModel.FilterText)) { Converter = StringConverters.IsNotNullOrEmpty });
+        clear.Click += (_, _) =>
+        {
+            box.Text = string.Empty;
+            box.Focus();
+        };
+        Grid cell = new Grid();
+        cell.Children.Add(box);
+        cell.Children.Add(clear);
+        StackPanel filter = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        FluentIcons.Avalonia.FluentIcon icon = GumFluentIcons.Create(FluentIcons.Common.Icon.Search, 16);
+        icon.Margin = new Thickness(0, 0, 4, 0);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        filter.Children.Add(icon);
+        filter.Children.Add(cell);
+        DockPanel.SetDock(filter, Dock.Left);
+        return filter;
+    }
+
     private ContextMenu CreateRowMenu(DesignTokenTableRow row)
     {
         MenuItem setAlias = new MenuItem { Header = "Set alias" };
@@ -306,11 +353,12 @@ public sealed class TokensTabView : Grid
         MenuItem duplicate = new MenuItem { Header = "Duplicate" };
         duplicate.Click += (_, _) => ViewModel?.DuplicateToken(row);
         MenuItem move = new MenuItem { Header = "Move to group" };
+        MenuItem usages = new MenuItem { Header = "Show usages" };
         MenuItem delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => ViewModel?.DeleteToken(row);
         ContextMenu menu = new ContextMenu
         {
-            ItemsSource = row.IsAlias ? new[] { setAlias, useValue, rename, duplicate, move, delete } : new[] { setAlias, rename, duplicate, move, delete },
+            ItemsSource = row.IsAlias ? new[] { setAlias, useValue, rename, duplicate, move, usages, delete } : new[] { setAlias, rename, duplicate, move, usages, delete },
         };
         // Opened, not Opening: a menu opened from code raises no Opening.
         menu.Opened += (_, _) =>
@@ -328,13 +376,24 @@ public sealed class TokensTabView : Grid
             System.Collections.Generic.List<MenuItem> targets = (ViewModel?.AliasCandidates(row) ?? Array.Empty<string>())
                 .Select(path =>
                 {
-                    MenuItem target = new MenuItem { Header = path, Icon = DesignTokenChip.CreateSwatch(ViewModel!.Rows.First(item => item.Path == path).SwatchColor) };
+                    MenuItem target = new MenuItem { Header = path, Icon = DesignTokenChip.CreateSwatch(ViewModel!.SwatchColorOf(path)) };
                     target.Click += (_, _) => ViewModel?.SetAlias(row, path);
                     return target;
                 })
                 .ToList();
             setAlias.ItemsSource = targets;
             setAlias.IsEnabled = targets.Count > 0;
+            // Each row that reads the token; clicking one selects it and focuses its Variables row, as a Set by link does.
+            System.Collections.Generic.List<MenuItem> rowsUsing = (ViewModel?.Usages(row) ?? Array.Empty<Gum.ProjectServices.DesignTokenUsage>())
+                .Select(usage =>
+                {
+                    MenuItem item = new MenuItem { Header = usage.Describe() };
+                    item.Click += (_, _) => ViewModel?.ShowUsage(usage);
+                    return item;
+                })
+                .ToList();
+            usages.ItemsSource = rowsUsing;
+            usages.IsEnabled = rowsUsing.Count > 0;
         };
         return menu;
     }
