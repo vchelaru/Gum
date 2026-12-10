@@ -316,9 +316,10 @@ public class ColorDisplay : DataUiDisplayBase
         {
             _propertyType = this.GetPropertyType();
         }
-        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance != null)
+        if (this.TryGetValueOnInstance(out object? valueOnInstance) && valueOnInstance is DrawingColor color)
         {
-            TrySetValueOnUi(valueOnInstance);
+            _current = color;
+            SyncUiFromCurrent(updateHex: forceRefreshEvenIfFocused || !_hexTextBox.IsFocused);
         }
         RefreshIsEnabled();
         _label.Text = InstanceMember.DisplayName;

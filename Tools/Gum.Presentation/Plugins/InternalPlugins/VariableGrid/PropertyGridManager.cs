@@ -991,6 +991,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         if (oldMember is CompositeInstanceMember oldComposite && newMember is CompositeInstanceMember newComposite
             && CanRetargetComposite(oldComposite, newComposite))
         {
+            // The row's editor refreshes from the new data as a new editor would, focused fields included.
+            oldComposite.RaiseRetargeting();
             for (int i = 0; i < oldComposite.ChannelMembers.Count; i++)
             {
                 ((StateReferencingInstanceMember)oldComposite.ChannelMembers[i])

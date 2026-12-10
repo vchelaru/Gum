@@ -110,6 +110,12 @@ public class CompositeInstanceMember : InstanceMember
         DetailAction = other.DetailAction;
         MarkerColorName = other.MarkerColorName;
         ToolTipText = other.ToolTipText;
+        // The menu reflects saved state (an exposed variable offers Un-expose).
+        ContextMenuEvents.Clear();
+        foreach (KeyValuePair<string, EventHandler> item in other.ContextMenuEvents)
+        {
+            ContextMenuEvents[item.Key] = item.Value;
+        }
         SimulateValueChanged();
         OnPropertyChanged(nameof(DisplayName));
     }
