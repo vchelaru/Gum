@@ -204,6 +204,21 @@ public class TokensTabScreenshotTests
         prompt.Validate();
         SaveDialog(prompt, "9018-pr5-rename-collision");
 
+        // Something reads the token, so the rename asks first, listing what changes, as an element rename does.
+        tree.Dialogs.AnswerNextUserString("base");
+        tree.Dialogs.AnswerNextMessageInWindow(dialog =>
+        {
+            foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                dialog.Window.RequestedThemeVariant = theme;
+                ScreenshotWindow.Pump(dialog.Window);
+                PrScreenshot.SaveWindow(dialog.Window, $"9018-pr5-rename-confirm-{theme.Key.ToString()!.ToLowerInvariant()}");
+            }
+            dialog.ClickButton("No");
+        });
+        viewModel.RenameToken(viewModel.Rows.Single(row => row.Path == "colors.primary"));
+        Dispatcher.UIThread.RunJobs();
+
         global::Avalonia.Controls.Grid primaryRow = view.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBlock>()
             .First(text => text.Text == "primary").GetVisualAncestors().OfType<global::Avalonia.Controls.Grid>().First();
         global::Avalonia.Controls.ContextMenu rowMenu = primaryRow.ContextMenu!;
@@ -230,7 +245,7 @@ public class TokensTabScreenshotTests
                 ScreenshotWindow.Pump(dialog.Window);
                 PrScreenshot.SaveWindow(dialog.Window, $"9018-pr5-move-confirm-{theme.Key.ToString()!.ToLowerInvariant()}");
             }
-            dialog.ClickButton("Cancel");
+            dialog.ClickButton("No");
         });
         viewModel.TryMove(viewModel.Rows.Single(row => row.Path == "colors.primary"), "brand");
         Dispatcher.UIThread.RunJobs();

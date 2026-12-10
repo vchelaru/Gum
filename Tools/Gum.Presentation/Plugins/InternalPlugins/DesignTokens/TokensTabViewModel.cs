@@ -587,17 +587,30 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         }
     }
 
-    /// <summary>What renaming or moving <paramref name="row"/>'s token rewrites besides the token itself.</summary>
-    public DesignTokenRenameImpact Impact(DesignTokenTableRow row)
+    /// <summary>
+    /// What renaming or moving <paramref name="row"/>'s token rewrites besides the token itself, one line per row and per
+    /// alias, as an element rename's confirmation lists its changes; empty when nothing reads the token.
+    /// </summary>
+    public string ChangesDetails(DesignTokenTableRow row)
     {
         GumProjectSave? project = _projectState.GumProjectSave;
         if (project == null || SelectedFile == null)
         {
-            return new DesignTokenRenameImpact(0, 0, 0);
+            return string.Empty;
         }
+        List<string> sections = new List<string>();
         IReadOnlyList<DesignTokenUsage> usages = DesignTokenUsages.Find(project, "{" + SelectedFile.Alias + ":" + row.Path + "}");
-        int aliases = Rows.Count(item => item.IsToken && item.AliasTarget == row.Path);
-        return new DesignTokenRenameImpact(usages.Count, usages.Select(usage => usage.Element).Distinct().Count(), aliases);
+        if (usages.Count > 0)
+        {
+            sections.Add("The following rows will be updated:" + string.Concat(usages.Select(usage => "\n• " + usage.Describe())));
+        }
+        List<string> aliases = Rows.Where(item => item.IsToken && item.AliasTarget == row.Path).Select(item => item.Path).ToList();
+        if (aliases.Count > 0)
+        {
+            sections.Add($"The following aliases in {Path.GetFileName(SelectedFile.Path)} will be updated:" +
+                string.Concat(aliases.Select(alias => "\n• " + alias)));
+        }
+        return string.Join("\n\n", sections);
     }
 
     /// <summary>Why <paramref name="name"/> cannot be <paramref name="row"/>'s new name, in Gum's words; null when it can.</summary>
@@ -642,17 +655,26 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return;
         }
-        string message = $"Rename {row.Path}. {Impact(row).Describe(Path.GetFileName(SelectedFile.Path))}";
-        string? name = _dialogService.GetUserString(message, "Rename Token", new GetUserStringOptions
+        string? name = _dialogService.GetUserString("Enter new name:", "Rename Token", new GetUserStringOptions
         {
             InitialValue = row.Path.Substring(row.Path.LastIndexOf('.') + 1),
             PreSelect = true,
             Validator = candidate => RenameRefusal(row, candidate),
         });
-        if (name != null)
+        if (name != null && (RenameRefusal(row, name) != null ||
+            Confirm("rename", row, DesignTokenStructure.Renamed(row.Path, name.Trim()))))
         {
             TryRename(row, name);
         }
+    }
+
+    // The element rename's confirmation (RenameLogic): asked only when something reads the token, listing what changes.
+    private bool Confirm(string verb, DesignTokenTableRow row, string newPath)
+    {
+        string details = ChangesDetails(row);
+        return details.Length == 0 ||
+            _dialogService.ShowYesNoMessage($"Are you sure you want to {verb} {row.Path} to {newPath}?\n\n{details}",
+                verb == "move" ? "Move Token?" : "Rename Token?");
     }
 
     /// <summary>The groups <paramref name="row"/>'s token can move to: the other top-level groups of its type.</summary>
@@ -678,15 +700,9 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return Refuse(row.Path, refusal);
         }
-        DesignTokenRenameImpact impact = Impact(row);
-        if (impact.Rows + impact.Aliases > 0)
+        if (!Confirm("move", row, newPath))
         {
-            string message = $"Move {row.Path} to {groupPath}? {impact.Describe(Path.GetFileName(SelectedFile.Path))}";
-            MessageDialogStyle style = new MessageDialogStyle { AffirmativeText = "Move", NegativeText = "Cancel" };
-            if (_dialogService.ShowMessage(message, "Move Token", style) != MessageDialogResult.Affirmative)
-            {
-                return false;
-            }
+            return false;
         }
         return Restructure(row.Path, newPath, $"Move {row.Path} to {groupPath}", document => DesignTokenStructure.Move(document, row.Path, groupPath));
     }
@@ -918,25 +934,4 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         ? null
         : project.FullFileName + "|" + project.Version + "|" + string.Join("|", project.DesignTokenFiles.Select(file => file.Alias + "=" + file.Path)) + "|" +
           DesignTokenResolution.Generation;
-}
-
-/// <summary>What a rename or move of a token rewrites besides the token: element rows, the elements holding them, and aliases in its file.</summary>
-public record DesignTokenRenameImpact(int Rows, int Elements, int Aliases)
-{
-    /// <summary>The impact as the rename dialog and the move confirmation say it.</summary>
-    public string Describe(string fileName)
-    {
-        List<string> parts = new List<string>();
-        if (Rows > 0)
-        {
-            parts.Add($"{Plural(Rows, "row")} in {Plural(Elements, "element")}");
-        }
-        if (Aliases > 0)
-        {
-            parts.Add($"{Plural(Aliases, "alias", "aliases")} in {fileName}");
-        }
-        return parts.Count == 0 ? "Nothing else reads it." : "Rewrites " + string.Join(" and ", parts) + ".";
-    }
-
-    private static string Plural(int count, string one, string? many = null) => $"{count} {(count == 1 ? one : many ?? one + "s")}";
 }

@@ -90,16 +90,14 @@ public class TokensTabRenameMoveTests : BaseTestClass
 
     private string TitleText => (string)_screen.DefaultState!.Variables.Single().Value!;
 
-    [Fact]
-    public void Impact_ShouldCountTheRowsTheirElementsAndTheAliasesInTheFile()
-    {
-        DesignTokenRenameImpact impact = _sut.Impact(Row("colors.primary"));
+    private const string PrimaryChanges = "The following rows will be updated:\n• Screens/Main · Title.Text (BBCode tag)\n• Components/Card · Red" +
+        "\n\nThe following aliases in Design.tokens.json will be updated:\n• colors.accent";
 
-        impact.Rows.ShouldBe(2);
-        impact.Elements.ShouldBe(2);
-        impact.Aliases.ShouldBe(1);
-        impact.Describe("Design.tokens.json").ShouldBe("Rewrites 2 rows in 2 elements and 1 alias in Design.tokens.json.");
-        _sut.Impact(Row("numbers.gap")).Describe("Design.tokens.json").ShouldBe("Nothing else reads it.");
+    [Fact]
+    public void ChangesDetails_ShouldListEachRowAndEachAlias_AndBeEmptyWhenNothingReadsTheToken()
+    {
+        _sut.ChangesDetails(Row("colors.primary")).ShouldBe(PrimaryChanges);
+        _sut.ChangesDetails(Row("numbers.gap")).ShouldBeEmpty();
     }
 
     [Fact]
@@ -141,27 +139,59 @@ public class TokensTabRenameMoveTests : BaseTestClass
     }
 
     [Fact]
-    public void RenameToken_ShouldAskForTheNameShowingTheImpact_AndValidateAsTheUserTypes()
+    public void RenameToken_ShouldAskForTheName_ThenConfirmListingWhatChanges_AsAnElementRenameDoes()
     {
         string? message = null;
+        string? title = null;
         string? initial = null;
         string?[] validated = Array.Empty<string?>();
+        string? confirmation = null;
         // The dialog is open while the user types, so the validator is called before the rename.
         _dialogs.Setup(dialogs => dialogs.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>()))
-            .Callback((string text, string? _, GetUserStringOptions? options) =>
+            .Callback((string text, string? caption, GetUserStringOptions? options) =>
             {
                 message = text;
+                title = caption;
                 initial = options!.InitialValue;
                 validated = new[] { options.Validator!("primaryDark"), options.Validator("fresh") };
             })
             .Returns("base");
+        _dialogs.Setup(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback((string text, string? _, MessageDialogStyle? _) => confirmation = text)
+            .Returns(MessageDialogResult.Affirmative);
 
         _sut.RenameToken(Row("colors.primary"));
 
-        message.ShouldBe("Rename colors.primary. Rewrites 2 rows in 2 elements and 1 alias in Design.tokens.json.");
+        message.ShouldBe("Enter new name:");
+        title.ShouldBe("Rename Token");
         initial.ShouldBe("primary");
         validated.ShouldBe(new[] { "colors already has a token named primaryDark.", null });
+        confirmation.ShouldBe("Are you sure you want to rename colors.primary to colors.base?\n\n" + PrimaryChanges);
         CardLine.ShouldBe("Red = {Design:colors.base}.Red");
+    }
+
+    [Fact]
+    public void RenameToken_WhenTheConfirmationIsDeclined_ShouldChangeNothing()
+    {
+        _dialogs.Setup(dialogs => dialogs.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("base");
+        _dialogs.Setup(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()))
+            .Returns(MessageDialogResult.Negative);
+
+        _sut.RenameToken(Row("colors.primary"));
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardLine.ShouldBe("Red = {Design:colors.primary}.Red");
+    }
+
+    [Fact]
+    public void RenameToken_OfATokenNothingReads_ShouldNotConfirm()
+    {
+        _dialogs.Setup(dialogs => dialogs.GetUserString(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<GetUserStringOptions?>())).Returns("spacing");
+
+        _sut.RenameToken(Row("numbers.gap"));
+
+        Row("numbers.spacing").ShouldNotBeNull();
+        _dialogs.Verify(dialogs => dialogs.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Never);
     }
 
     [Fact]
@@ -181,7 +211,7 @@ public class TokensTabRenameMoveTests : BaseTestClass
 
         _sut.TryMove(Row("colors.primary"), "brand").ShouldBeTrue();
 
-        message.ShouldBe("Move colors.primary to brand? Rewrites 2 rows in 2 elements and 1 alias in Design.tokens.json.");
+        message.ShouldBe("Are you sure you want to move colors.primary to brand.primary?\n\n" + PrimaryChanges);
         File.ReadAllText(_tokenPath).ShouldContain("\"accent\": { \"$value\": \"{brand.primary}\" }");
         CardLine.ShouldBe("Red = {Design:brand.primary}.Red");
         TitleText.ShouldBe("[Color={Design:brand.primary}]Hi[/Color]");
