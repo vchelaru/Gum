@@ -54,7 +54,7 @@ public class CategoryVariablesScenarioTests
     }
 
     [AvaloniaFact]
-    public void SelectingACategory_WhenFirstStateSetsEverything_ListsThemInFirstStateOrder()
+    public void SelectingACategory_ListsVariablesAlphabetically()
     {
         using VariableGridHarness grid = new VariableGridHarness();
         ComponentSave slider = grid.Project.AddComponent("Slider");
@@ -69,7 +69,7 @@ public class CategoryVariablesScenarioTests
 
         SelectCategory(grid, slider, category);
 
-        grid.ShownMemberNames().ShouldBe(new[] { "Thumb.Red", "Thumb.Green" });
+        grid.ShownMemberNames().ShouldBe(new[] { "Thumb.Green", "Thumb.Red" });
     }
 
     [AvaloniaFact]
