@@ -101,10 +101,9 @@ public class ToolTipServiceCharacterizationTests : BaseTestClass
     }
 
     [Fact]
-    public void ShowDuration_WhileStillHoveringAfterTimeout_ReopensOnTheNextTick()
+    public void ShowDuration_WhileStillHoveringAfterTimeout_StaysClosed()
     {
-        // Pinned as observed: the timeout records a close time, so the BetweenShowDelay window
-        // lets the very next tick reopen the tooltip for a cursor that never left.
+        // #9092: reopening on the next tick made the tooltip blink off for one frame.
         ToolTipService.ShowDuration = TimeSpan.FromMilliseconds(1000);
         Button button = CreateHost("hi");
         Mock<ICursor> cursor = ToolTipTestHarness.SetupCursor();
@@ -114,6 +113,25 @@ public class ToolTipServiceCharacterizationTests : BaseTestClass
         OpenCount.ShouldBe(0);
 
         ToolTipTestHarness.TickTo(1.62);
+        OpenCount.ShouldBe(0);
+        ToolTipTestHarness.TickTo(2.0);
+        OpenCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShowDuration_AfterTimeout_ReopensWhenTheCursorLeavesAndReturns()
+    {
+        ToolTipService.ShowDuration = TimeSpan.FromMilliseconds(1000);
+        Button button = CreateHost("hi");
+        Mock<ICursor> cursor = ToolTipTestHarness.SetupCursor();
+
+        ToolTipTestHarness.HoverUntilOpen(cursor, button.Visual);
+        ToolTipTestHarness.TickTo(1.6);
+        ToolTipTestHarness.Over(cursor, null);
+        ToolTipTestHarness.TickTo(1.7);
+
+        ToolTipTestHarness.HoverUntilOpen(cursor, button.Visual, startSeconds: 2.0);
+
         OpenCount.ShouldBe(1);
     }
 
