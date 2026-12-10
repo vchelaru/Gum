@@ -170,6 +170,33 @@ public class MainTitleRowTests
         }
     }
 
+    [AvaloniaFact]
+    public void DrawsInTitleBar_Changing_ReappliesThePanelsResizeBorderMargin()
+    {
+        // The flag decides the inner resize border (#4694), so flipping it while the window state
+        // stays the same must not leave the panel's margin from the old value.
+        MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
+        bool originalDraws = window.DrawsInTitleBar;
+        WindowState originalState = window.WindowState;
+        DockPanel content = ((Panel)window.Content!).Children.OfType<DockPanel>().Single();
+        MainPanelView panel = content.Children.OfType<MainPanelView>().Single();
+        try
+        {
+            window.WindowState = WindowState.Normal;
+
+            window.DrawsInTitleBar = !originalDraws;
+            panel.Margin.Right.ShouldBe(originalDraws ? 0 : 8);
+
+            window.DrawsInTitleBar = originalDraws;
+            panel.Margin.Right.ShouldBe(originalDraws ? 8 : 0);
+        }
+        finally
+        {
+            window.DrawsInTitleBar = originalDraws;
+            window.WindowState = originalState;
+        }
+    }
+
     private static PointerPressedEventArgs Press(Control source, MainWindow window, PointerUpdateKind kind, int clickCount) =>
         new PointerPressedEventArgs(
             source,
