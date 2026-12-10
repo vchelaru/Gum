@@ -131,7 +131,14 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
     /// <summary>Called before a different member replaces the current one; <see cref="InstanceMember"/> is still the current one.</summary>
     protected virtual void OnInstanceMemberChanging() => InstanceMemberChanging?.Invoke(this, EventArgs.Empty);
 
-    private void HandleMemberRetargeting(object? sender, EventArgs e) => OnInstanceMemberChanging();
+    private void HandleMemberRetargeting(object? sender, EventArgs e)
+    {
+        OnInstanceMemberChanging();
+        _isRefreshAfterRetargetPending = true;
+    }
+
+    // A re-pointed row shows new data, as a newly built row would, even in a focused field.
+    private bool _isRefreshAfterRetargetPending;
 
     /// <summary>Called when a different member is assigned, before the refresh; clear per-member state here.</summary>
     protected virtual void OnInstanceMemberChanged()
@@ -167,7 +174,9 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.MoreDetailLinks) ||
             e.PropertyName == nameof(WpfDataUi.DataTypes.InstanceMember.DetailAction))
         {
-            Refresh();
+            bool force = _isRefreshAfterRetargetPending;
+            _isRefreshAfterRetargetPending = false;
+            Refresh(forceRefreshEvenIfFocused: force);
         }
     }
 

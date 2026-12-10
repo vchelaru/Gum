@@ -95,7 +95,7 @@ Avalonia only. `DataUiGrid.RowPairs` (the Variables tab sets `VariableGridRows.P
 
 ### Structural Rebuild vs. Partial Refresh
 
-`PropertyGridManager.RefreshDataGrid` tracks the previous display target (element, state, instances, behavior). If unchanged and `force=false`, it calls `Refresh()` to update values without recreating categories. If the target changed, it calls `SetCategories` with a fresh list from `ElementSaveDisplayer`. Pass `force: true` to always rebuild.
+`PropertyGridManager.RefreshDataGrid` tracks the previous display target (element, state, instances, behavior). If unchanged and `force=false`, it calls `Refresh()` to update values without recreating categories. If the target changed, it calls `SetCategories` with a fresh list from `ElementSaveDisplayer`. `force: true` builds fresh categories, but for a single selection showing the same target (matched by name too, since undo swaps in a copy of the element) `KeepExistingRows` re-points each surviving row's member (`StateReferencingInstanceMember.Retarget`, `CompositeInstanceMember.CopyDisplayFrom`) and only adds or removes the rows that changed, so an open editor (the color picker flyout, a focused field) survives. A recreated row closes any flyout open on it.
 
 Landmine: `SetCategories` is not the only way the grid's categories change. `PropertyGridManager.ReconcileCategories` retargets, swaps (`RemoveAt` plus `Insert`), appends, and drops categories **one at a time** on the live `Categories` collection, so it fires `Add`/`Remove` and never the `Reset` that `SetCategories` produces. Anything deriving state from the category list has to handle both shapes — hooking `SetCategories` alone leaves the state stale after an ordinary selection change, with no error anywhere.
 
