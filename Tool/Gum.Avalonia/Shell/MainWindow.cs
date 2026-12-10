@@ -52,7 +52,8 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     // has no resize border.
     private const double ResizeBorderThickness = 8;
 
-    private bool _drawsInTitleBar;
+    /// <summary>True where the window draws into its title bar (Windows, macOS); tests set it to cover Linux.</summary>
+    internal bool DrawsInTitleBar { get; set; }
 
     /// <summary>True after <see cref="ShowInBackground"/>; the window then never takes focus.</summary>
     public bool IsInBackground { get; private set; }
@@ -172,7 +173,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
 
     private void ApplyResizeBorderMargin(Control panel)
     {
-        bool hasInnerResizeBorder = _drawsInTitleBar && WindowState == WindowState.Normal;
+        bool hasInnerResizeBorder = DrawsInTitleBar && WindowState == WindowState.Normal;
         panel.Margin = hasInnerResizeBorder ? new Thickness(0, 0, ResizeBorderThickness, 0) : new Thickness(0);
     }
 
@@ -206,7 +207,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     private Control CreateTitleRow(Menu? menu)
     {
         bool drawsInTitleBar = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
-        _drawsInTitleBar = drawsInTitleBar;
+        DrawsInTitleBar = drawsInTitleBar;
         if (drawsInTitleBar)
         {
             ExtendClientAreaToDecorationsHint = true;
@@ -271,7 +272,8 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
 
     private void OnProjectNamePressed(PointerPressedEventArgs e)
     {
-        if (!e.Properties.IsLeftButtonPressed)
+        // Under a system title bar (Linux) the name is ordinary client area, as before.
+        if (!DrawsInTitleBar || !e.Properties.IsLeftButtonPressed)
         {
             return;
         }

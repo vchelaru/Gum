@@ -88,10 +88,12 @@ public class MainTitleRowTests
     {
         MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
         Action<PointerPressedEventArgs> originalMove = window.BeginWindowMove;
+        bool originalDraws = window.DrawsInTitleBar;
         List<PointerPressedEventArgs> moves = new List<PointerPressedEventArgs>();
         window.BeginWindowMove = moves.Add;
         try
         {
+            window.DrawsInTitleBar = true;
             TextBlock name = ProjectName(window);
 
             name.RaiseEvent(Press(name, window, PointerUpdateKind.RightButtonPressed, clickCount: 1));
@@ -104,6 +106,37 @@ public class MainTitleRowTests
         finally
         {
             window.BeginWindowMove = originalMove;
+            window.DrawsInTitleBar = originalDraws;
+        }
+    }
+
+    [AvaloniaFact]
+    public void ProjectName_UnderASystemTitleBar_NeitherMovesNorMaximizes()
+    {
+        MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
+        Action<PointerPressedEventArgs> originalMove = window.BeginWindowMove;
+        bool originalDraws = window.DrawsInTitleBar;
+        WindowState originalState = window.WindowState;
+        List<PointerPressedEventArgs> moves = new List<PointerPressedEventArgs>();
+        window.BeginWindowMove = moves.Add;
+        try
+        {
+            // Linux keeps the system title bar and the row sits under it, as on main.
+            window.DrawsInTitleBar = false;
+            window.WindowState = WindowState.Normal;
+            TextBlock name = ProjectName(window);
+
+            name.RaiseEvent(Press(name, window, PointerUpdateKind.LeftButtonPressed, clickCount: 1));
+            name.RaiseEvent(Press(name, window, PointerUpdateKind.LeftButtonPressed, clickCount: 2));
+
+            moves.ShouldBeEmpty();
+            window.WindowState.ShouldBe(WindowState.Normal);
+        }
+        finally
+        {
+            window.BeginWindowMove = originalMove;
+            window.DrawsInTitleBar = originalDraws;
+            window.WindowState = originalState;
         }
     }
 
@@ -113,10 +146,12 @@ public class MainTitleRowTests
         MainWindow window = TestAppBuilder.Services.GetRequiredService<MainWindow>();
         Action<PointerPressedEventArgs> originalMove = window.BeginWindowMove;
         WindowState originalState = window.WindowState;
+        bool originalDraws = window.DrawsInTitleBar;
         List<PointerPressedEventArgs> moves = new List<PointerPressedEventArgs>();
         window.BeginWindowMove = moves.Add;
         try
         {
+            window.DrawsInTitleBar = true;
             window.WindowState = WindowState.Normal;
             TextBlock name = ProjectName(window);
 
@@ -130,6 +165,7 @@ public class MainTitleRowTests
         finally
         {
             window.BeginWindowMove = originalMove;
+            window.DrawsInTitleBar = originalDraws;
             window.WindowState = originalState;
         }
     }
