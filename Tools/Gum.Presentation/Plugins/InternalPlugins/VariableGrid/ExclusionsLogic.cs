@@ -61,6 +61,9 @@ public class ExclusionsLogic
             case "AutoGridHorizontalCells":
             case "AutoGridVerticalCells":
                 return GetIfAutoGridIsExcluded(finder);
+            case "ClipMode":
+                // ClipMode only picks how children are clipped, so it does nothing without clipping.
+                return finder.GetValue(GetPrefix(variable) + "ClipsChildren") is false;
             case "BaseType":
                 return GetIfBaseTypeIsExcluded(finder);
             case "StackSpacing":
@@ -76,7 +79,7 @@ public class ExclusionsLogic
         }
 
         // Shape gradient / dropshadow / stroke channel exclusions
-        var prefix = string.IsNullOrEmpty(variable.SourceObject) ? "" : variable.SourceObject + '.';
+        var prefix = GetPrefix(variable);
         if (_shapeVariableExclusionLogic.GetIfShapeVariableIsExcluded(rootName, finder, GetCurrentRootStandardTypeName(), prefix, out bool shapeExcluded))
         {
             return shapeExcluded;
@@ -96,6 +99,9 @@ public class ExclusionsLogic
 
         return false;
     }
+
+    private static string GetPrefix(VariableSave variable) =>
+        string.IsNullOrEmpty(variable.SourceObject) ? "" : variable.SourceObject + '.';
 
     #region Shape Exclusions (gradient / dropshadow / stroke)
 
