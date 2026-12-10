@@ -44,7 +44,7 @@ public class DesignTokenUsageNavigationScenarioTests
         grid.Select(grid.Project.AddComponent("Other"));
 
         TestAppBuilder.Services.GetRequiredService<IDesignTokenUsageNavigator>()
-            .Show(new DesignTokenUsage(card, card.DefaultState, "Height", false));
+            .Show(new DesignTokenUsage(card, card.DefaultState!, "Height", false));
         grid.Settle();
 
         grid.SelectedState.SelectedElement.ShouldBe(card);

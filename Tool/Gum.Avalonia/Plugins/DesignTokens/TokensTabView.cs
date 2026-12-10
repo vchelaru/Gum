@@ -302,7 +302,7 @@ public sealed class TokensTabView : Grid
     // Escape clears it.
     private Control CreateFilterBox()
     {
-        TextBox box = new TextBox { Watermark = "Filter tokens", Width = 200, Padding = new Thickness(4, 2, 24, 2), VerticalAlignment = VerticalAlignment.Center };
+        TextBox box = new TextBox { PlaceholderText = "Filter tokens", Width = 200, Padding = new Thickness(4, 2, 24, 2), VerticalAlignment = VerticalAlignment.Center };
         box.Bind(TextBox.TextProperty, new Binding(nameof(TokensTabViewModel.FilterText)) { Mode = BindingMode.TwoWay });
         ToolTip.SetTip(box, "Show only tokens whose group or name contains this text. Escape clears it.");
         box.AddHandler(KeyDownEvent, (_, e) =>
