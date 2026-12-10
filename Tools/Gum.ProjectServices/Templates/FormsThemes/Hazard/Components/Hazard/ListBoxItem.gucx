@@ -129,7 +129,6 @@
       <Value>
         <string>Font = Components/Hazard/Styles.Normal.Font</string>
         <string>FontSize = Components/Hazard/Styles.Normal.FontSize</string>
-        <string>Color = Components/Hazard/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
   </State>

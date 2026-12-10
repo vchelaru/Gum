@@ -255,16 +255,6 @@
     </Variable>
     <VariableList xsi:type="VariableListSaveOfString">
       <Type>string</Type>
-      <Name>Background.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Editor/Styles.Primary.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
       <Name>FocusedIndicator.VariableReferences</Name>
       <Category>References</Category>
       <IsFile>false</IsFile>
@@ -280,7 +270,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
         <string>Font = Components/Editor/Styles.Strong.Font</string>
         <string>FontSize = Components/Editor/Styles.Strong.FontSize</string>
         <string>IsBold = Components/Editor/Styles.Strong.IsBold</string>
@@ -289,16 +278,6 @@
         <string>CustomFontFile = Components/Editor/Styles.Strong.CustomFontFile</string>
         <string>FontScale = Components/Editor/Styles.Strong.FontScale</string>
         <string>LineHeightMultiplier = Components/Editor/Styles.Strong.LineHeightMultiplier</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>Outline.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>StrokeColor = Components/Editor/Styles.BorderHover.FillColor</string>
       </Value>
     </VariableList>
   </State>

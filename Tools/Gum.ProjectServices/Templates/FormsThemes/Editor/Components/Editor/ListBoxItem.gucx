@@ -255,50 +255,12 @@
     </Variable>
     <VariableList xsi:type="VariableListSaveOfString">
       <Type>string</Type>
-      <Name>Background.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Editor/Styles.DarkGray.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
       <Name>FocusedIndicator.VariableReferences</Name>
       <Category>References</Category>
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
         <string>Color = Components/Editor/Styles.Warning.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>TextInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
-        <string>Font = Components/Editor/Styles.Normal.Font</string>
-        <string>FontSize = Components/Editor/Styles.Normal.FontSize</string>
-        <string>IsBold = Components/Editor/Styles.Normal.IsBold</string>
-        <string>IsItalic = Components/Editor/Styles.Normal.IsItalic</string>
-        <string>UseCustomFont = Components/Editor/Styles.Normal.UseCustomFont</string>
-        <string>CustomFontFile = Components/Editor/Styles.Normal.CustomFontFile</string>
-        <string>FontScale = Components/Editor/Styles.Normal.FontScale</string>
-        <string>LineHeightMultiplier = Components/Editor/Styles.Normal.LineHeightMultiplier</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>Outline.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>StrokeColor = Components/Editor/Styles.White.FillColor</string>
       </Value>
     </VariableList>
   </State>

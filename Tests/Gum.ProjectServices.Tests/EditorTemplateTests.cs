@@ -294,7 +294,9 @@ public class EditorTemplateTests
         GumProjectSave project = LoadEditor();
         ComponentSave listBox = GetControl(project, "ListBox");
 
-        GetStyleReference(listBox.DefaultState!, "Background", "Color").ShouldBe("Components/Editor/Styles.RecessedBackground.FillColor");
+        // The Enabled state holds the background reference; Default does not repeat it.
+        StateSave enabled = CategoryStates(listBox, "ListBoxCategory").Single(s => s.Name == "Enabled");
+        GetStyleReference(enabled, "Background", "Color").ShouldBe("Components/Editor/Styles.RecessedBackground.FillColor");
         GetStyleReference(listBox.DefaultState!, "Outline", "StrokeColor").ShouldBe("Components/Editor/Styles.Primary.FillColor");
         listBox.DefaultState!.Variables.Single(v => v.Name == "Outline.Parent").Value.ShouldBe("Background");
         GetBool(listBox.DefaultState!, "Outline.Visible").ShouldBe(true);
@@ -382,7 +384,7 @@ public class EditorTemplateTests
                 foreach (VariableSave variable in state.Variables.Where(v => v.SetsValue && v.Name != null))
                 {
                     string channel = variable.Name!.Substring(variable.Name.LastIndexOf('.') + 1);
-                    if (!channelSuffixes.Contains(channel) || wired.Contains(variable.Name))
+                    if (!channelSuffixes.Contains(channel) || wired.Contains(variable.Name) || EnabledStateReferenceRule.IsDefaultValueReferencedByEnabled(project, component, state, variable.Name!))
                     {
                         continue;
                     }

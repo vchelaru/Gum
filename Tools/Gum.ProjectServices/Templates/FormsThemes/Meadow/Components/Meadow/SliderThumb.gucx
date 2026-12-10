@@ -157,9 +157,7 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Meadow/Styles.Cream2.FillColor</string>
         <string>DropshadowColor = Components/Meadow/Styles.Blue.FillColor</string>
-        <string>StrokeColor = Components/Meadow/Styles.Blue.FillColor</string>
       </Value>
     </VariableList>
     <VariableList xsi:type="VariableListSaveOfString">

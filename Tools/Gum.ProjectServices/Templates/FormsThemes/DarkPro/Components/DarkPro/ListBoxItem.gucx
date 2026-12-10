@@ -129,7 +129,6 @@
       <Value>
         <string>Font = Components/DarkPro/Styles.Normal.Font</string>
         <string>FontSize = Components/DarkPro/Styles.Normal.FontSize</string>
-        <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
   </State>

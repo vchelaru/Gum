@@ -308,26 +308,6 @@
     </Variable>
     <VariableList xsi:type="VariableListSaveOfString">
       <Type>string</Type>
-      <Name>BevelInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>FillColor = Components/Retro95/Styles.WhiteFill.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>CaretInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>FillColor = Components/Retro95/Styles.Text.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
       <Name>SelectionInstance.VariableReferences</Name>
       <Category>References</Category>
       <IsFile>false</IsFile>
@@ -356,7 +336,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Retro95/Styles.Text.FillColor</string>
         <string>Font = Components/Retro95/Styles.Normal.Font</string>
         <string>FontSize = Components/Retro95/Styles.Normal.FontSize</string>
       </Value>

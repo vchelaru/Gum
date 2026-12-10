@@ -1022,6 +1022,63 @@ public class HeadlessErrorCheckerTests : BaseTestClass
                 "Title's FontSize ref is never going to fire, so flagging it as a conflict is a false positive.");
     }
 
+    [Fact]
+    public void GetErrorsFor_ShouldNotReportGum0002_WhenInheritedCategorizedRowSetsAnInnerInstanceVariable()
+    {
+        // Title's row sets TextInstance.FontSize inside the label, not the label's own FontSize.
+        ComponentSave button = BuildButtonWithLabelWhoseTitleSetsInnerFontSize("OuterFontSizeButton");
+        button.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "LabelInstance.FontSize", Type = "float", Value = 14f, SetsValue = true
+        });
+
+        IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(button, Project);
+
+        errors.ShouldNotContain(e => e.Code == "GUM0002");
+    }
+
+    [Fact]
+    public void GetErrorsFor_ShouldReportGum0002_WhenInheritedCategorizedRowDisagreesWithInnerInstanceScalar()
+    {
+        ComponentSave button = BuildButtonWithLabelWhoseTitleSetsInnerFontSize("InnerFontSizeButton");
+        button.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "LabelInstance.TextInstance.FontSize", Type = "float", Value = 14f, SetsValue = true
+        });
+
+        IReadOnlyList<ErrorResult> errors = _sut.GetErrorsFor(button, Project);
+
+        ErrorResult error = errors.ShouldHaveSingleItem();
+        error.Code.ShouldBe("GUM0002");
+        error.Message.ShouldContain("LabelInstance.TextInstance.FontSize");
+    }
+
+    private ComponentSave BuildButtonWithLabelWhoseTitleSetsInnerFontSize(string buttonName)
+    {
+        ComponentSave label = new() { Name = buttonName + "Label", BaseType = "Container" };
+        label.States.Add(new StateSave { Name = "Default", ParentContainer = label });
+        label.Instances.Add(new InstanceSave { Name = "TextInstance", BaseType = "Container", ParentContainer = label });
+        StateSaveCategory textCategory = new() { Name = "TextCategory" };
+        StateSave titleState = new() { Name = "Title", ParentContainer = label };
+        titleState.Variables.Add(new VariableSave { Name = "SourceFontSize", Type = "float", Value = 100f, SetsValue = true });
+        VariableListSave<string> innerRefs = new() { Name = "TextInstance.VariableReferences", Type = "string" };
+        innerRefs.ValueAsIList.Add("FontSize = SourceFontSize");
+        titleState.VariableLists.Add(innerRefs);
+        textCategory.States.Add(titleState);
+        label.Categories.Add(textCategory);
+        Project.Components.Add(label);
+
+        ComponentSave button = new() { Name = buttonName, BaseType = "Container" };
+        button.States.Add(new StateSave { Name = "Default", ParentContainer = button });
+        button.Instances.Add(new InstanceSave { Name = "LabelInstance", BaseType = label.Name, ParentContainer = button });
+        button.DefaultState.Variables.Add(new VariableSave
+        {
+            Name = "LabelInstance.TextCategoryState", Type = "TextCategory", Value = "Title", SetsValue = true
+        });
+        Project.Components.Add(button);
+        return button;
+    }
+
     #endregion
 
     #region GUM0003 — Category state sets its own category's selector
