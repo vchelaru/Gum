@@ -10,11 +10,25 @@ namespace SkiaGum.Tests.Renderables;
 /// same line spacing and per-line alignment. The unrotated render is the reference: each test samples it at
 /// every rotated pixel's center turned back about the origin and compares the ink. Both renders come from the
 /// same rasterizer in the same run, so no checked-in image is involved.
+/// Font hinting snaps glyph outlines to the device pixel grid, so even raw SkiaSharp text turned a quarter does
+/// not match its upright ink pixel for pixel (#9075). The comparison box-blurs both renders first, which keeps a
+/// misplaced line far above the bound while the hinting difference stays well under it.
 /// </summary>
 public class TextRotatedLinesInkTests
 {
     const int CanvasSize = 240;
     const string Lines = "ab\nabcdef\nW\nabc";
+    const int BlurRadius = 2;
+
+    // Measured on Windows (blurred): hinting alone gives up to 0.16 at a quarter turn and 0.28 at 45 degrees, while
+    // lines misplaced by a line height nudge of 0.2 give 1.15 or more.
+    const double QuarterTurnBound = 0.3;
+    // Off the pixel grid every antialiased edge also resamples, so the 45 degree match is looser.
+    const double Bound45 = 0.5;
+
+    // A bundled font, so every OS draws the same glyph outlines (the system "Arial" differs per OS).
+    static readonly SKTypeface Font = SKTypeface.FromFile(
+        Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "LiberationSans-Regular.ttf"));
 
     // Each rotation's origin keeps the turned block on the canvas.
     static (float X, float Y) OriginFor(float rotation) => rotation switch
@@ -35,7 +49,10 @@ public class TextRotatedLinesInkTests
         managers.Canvas = surface.Canvas;
 
         (float x, float y) = OriginFor(rotation);
+        // A missing file gives null, and Text would then silently fall back to a system font.
+        Font.ShouldNotBeNull();
         Text sut = new Text();
+        sut.Typeface = Font;
         sut.RawText = Lines;
         sut.FontSize = 20;
         sut.X = x;
@@ -62,6 +79,8 @@ public class TextRotatedLinesInkTests
     // unrotated render's total alpha: 0 for an exact match, about 2 when no ink lines up.
     static double TurnedDifference(byte[] unrotated, byte[] rotated, float rotation)
     {
+        unrotated = BoxBlur(unrotated);
+        rotated = BoxBlur(rotated);
         (float fromX, float fromY) = OriginFor(0);
         (float toX, float toY) = OriginFor(rotation);
         double radians = rotation * Math.PI / 180;
@@ -89,6 +108,29 @@ public class TextRotatedLinesInkTests
         return difference / (double)inkTotal;
     }
 
+    // A square box blur turns with the image, so it does not bias any rotation.
+    static byte[] BoxBlur(byte[] alpha)
+    {
+        const int span = 2 * BlurRadius + 1;
+        byte[] blurred = new byte[alpha.Length];
+        for (int y = 0; y < CanvasSize; y++)
+        {
+            for (int x = 0; x < CanvasSize; x++)
+            {
+                int sum = 0;
+                for (int j = Math.Max(0, y - BlurRadius); j <= Math.Min(CanvasSize - 1, y + BlurRadius); j++)
+                {
+                    for (int i = Math.Max(0, x - BlurRadius); i <= Math.Min(CanvasSize - 1, x + BlurRadius); i++)
+                    {
+                        sum += alpha[j * CanvasSize + i];
+                    }
+                }
+                blurred[y * CanvasSize + x] = (byte)(sum / (span * span));
+            }
+        }
+        return blurred;
+    }
+
     [Theory]
     [InlineData(90, HorizontalAlignment.Center, 1f)]
     [InlineData(90, HorizontalAlignment.Left, 1.9f)]
@@ -104,8 +146,34 @@ public class TextRotatedLinesInkTests
         byte[] unrotated = RenderAlpha(0, horizontalAlignment, lineHeightMultiplier);
         byte[] rotated = RenderAlpha(rotation, horizontalAlignment, lineHeightMultiplier);
 
-        // Glyph edges antialias a little differently once turned; a misplaced line or glyph differs by far more.
-        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(0.1);
+        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(QuarterTurnBound);
+    }
+
+    [Theory]
+    [InlineData(90, VerticalAlignment.Bottom)]
+    [InlineData(180, VerticalAlignment.Center)]
+    [InlineData(270, VerticalAlignment.Bottom)]
+    public void Render_QuarterTurnedVerticallyAlignedLines_TurnTheAlignmentOffset(float rotation, VerticalAlignment verticalAlignment)
+    {
+        // Height 100 leaves room under the block, so the vertical alignment offset is not zero and must turn too.
+        byte[] unrotated = RenderAlpha(0, HorizontalAlignment.Center, 1, text => text.VerticalAlignment = verticalAlignment);
+        byte[] rotated = RenderAlpha(rotation, HorizontalAlignment.Center, 1, text => text.VerticalAlignment = verticalAlignment);
+
+        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(QuarterTurnBound);
+    }
+
+    [Theory]
+    [InlineData(90f)]
+    [InlineData(180f)]
+    [InlineData(270f)]
+    [InlineData(45f)]
+    public void Render_MisplacedLines_ExceedTheBound(float rotation)
+    {
+        byte[] unrotated = RenderAlpha(0, HorizontalAlignment.Center, 1);
+        // Line height nudged by 0.2 moves lines 2 to 4 by about 4 to 12 pixels, the size of a real placement bug.
+        byte[] misplaced = RenderAlpha(rotation, HorizontalAlignment.Center, 1.2f);
+
+        TurnedDifference(unrotated, misplaced, rotation).ShouldBeGreaterThan(rotation == 45 ? Bound45 : QuarterTurnBound);
     }
 
     [Theory]
@@ -116,8 +184,7 @@ public class TextRotatedLinesInkTests
         byte[] unrotated = RenderAlpha(0, horizontalAlignment, lineHeightMultiplier);
         byte[] rotated = RenderAlpha(45, horizontalAlignment, lineHeightMultiplier);
 
-        // Off the pixel grid every antialiased edge resamples, so the match is loose; a misplaced line is not.
-        TurnedDifference(unrotated, rotated, 45).ShouldBeLessThan(0.5);
+        TurnedDifference(unrotated, rotated, 45).ShouldBeLessThan(Bound45);
     }
 
     [Theory]
@@ -134,7 +201,7 @@ public class TextRotatedLinesInkTests
         byte[] unrotated = RenderAlpha(0, HorizontalAlignment.Center, 1, shadow);
         byte[] rotated = RenderAlpha(rotation, HorizontalAlignment.Center, 1, shadow);
 
-        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(rotation == 45 ? 0.5 : 0.1);
+        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(rotation == 45 ? Bound45 : QuarterTurnBound);
     }
 
     [Theory]
@@ -150,6 +217,6 @@ public class TextRotatedLinesInkTests
         byte[] unrotated = RenderAlpha(0, HorizontalAlignment.Center, 1.9f, outline);
         byte[] rotated = RenderAlpha(rotation, HorizontalAlignment.Center, 1.9f, outline);
 
-        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(rotation == 45 ? 0.5 : 0.1);
+        TurnedDifference(unrotated, rotated, rotation).ShouldBeLessThan(rotation == 45 ? Bound45 : QuarterTurnBound);
     }
 }
