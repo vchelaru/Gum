@@ -17,6 +17,7 @@ using Gum.Services;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Gum.Undo;
+using ToolsUtilities;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -35,6 +36,9 @@ public record DesignTokenFileItem(string Alias, string Path, string FullPath)
 {
     /// <summary>The file picker's text, such as <c>Design · Design.tokens.json</c>.</summary>
     public string DisplayName => Alias + " · " + System.IO.Path.GetFileName(Path);
+
+    /// <summary>The <see cref="DisplayName"/>, so text made from the item never shows the full path.</summary>
+    public override string ToString() => DisplayName;
 }
 
 /// <summary>A row of the Tokens tab: a top-level group heading, or a token in it.</summary>
@@ -46,7 +50,7 @@ public record DesignTokenFileItem(string Alias, string Path, string FullPath)
 /// <param name="SwatchColor">A color token's value, shown as a swatch.</param>
 /// <param name="Description">The token's <c>$description</c>.</param>
 /// <param name="IsEditable">Whether the value is edited in place: a color, number, string, boolean or typography that is not an alias.</param>
-/// <param name="Error">Why the last edit of this row was refused; null when none.</param>
+/// <param name="Error">Why the last edit of this row was refused, else why the token is in error (GUM0053); null when neither.</param>
 /// <param name="UsedBy">How many rows in the project read the token.</param>
 /// <param name="AliasTarget">The path of the token this one aliases (<c>colors.primary</c>); null when it holds a value.</param>
 /// <param name="Typography">A typography token's values as its editor shows them; null for other types.</param>
@@ -220,6 +224,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             if (Set(value))
             {
                 NewTokenFileCommand.NotifyCanExecuteChanged();
+                AddExistingTokenFileCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -335,6 +340,120 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         Refresh();
     }
 
+    /// <summary>
+    /// Lists a token file picked on disk under an alias the user gives, and shows it. A file outside the project folder is
+    /// referenced where it is or copied beside the <c>.gumx</c>, the choice a texture picked from outside the folder offers.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCreateTokenFile))]
+    private void AddExistingTokenFile()
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null || !CanCreateTokenFile)
+        {
+            return;
+        }
+        string? picked = _dialogService.OpenFile(new OpenFileDialogOptions
+        {
+            Title = "Add Token File",
+            Filter = "Design token files (*.tokens.json;*.json)|*.tokens.json;*.json|All files (*.*)|*.*",
+        })?.FirstOrDefault();
+        if (picked == null)
+        {
+            return;
+        }
+        string directory = Path.GetDirectoryName(project.FullFileName)!;
+        string fullPath = Path.GetFullPath(picked);
+        // Case is folded only where the file system ignores it, so two files differing by case on Linux stay two files.
+        StringComparison comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        DesignTokenFileReference? listed = project.DesignTokenFiles.FirstOrDefault(file =>
+            !string.IsNullOrEmpty(file.Path) && string.Equals(FullPathOf(project, file.Path), fullPath, comparison));
+        if (listed != null)
+        {
+            _dialogService.ShowMessage($"{Path.GetFileName(listed.Path)} is already in the project as {listed.Alias}.");
+            return;
+        }
+        if (!FileManager.IsRelativeTo(fullPath, directory + Path.DirectorySeparatorChar))
+        {
+            DialogChoices<string> choices = new()
+            {
+                ["reference-current"] = "Reference the file in its current location",
+                ["copy-relative"] = "Copy the file relative to the Gum project and reference the copy",
+            };
+            string? choice = _dialogService.ShowChoices($"{Path.GetFileName(fullPath)} is not in the project folder. What would you like to do?",
+                choices, canCancel: true);
+            if (choice == null)
+            {
+                return;
+            }
+            if (choice == "copy-relative")
+            {
+                string copy = Path.Combine(directory, Path.GetFileName(fullPath));
+                if (File.Exists(copy))
+                {
+                    _dialogService.ShowMessage($"The project folder already has a file named {Path.GetFileName(copy)}. Pick that file, or rename one of them.");
+                    return;
+                }
+                byte[] bytes;
+                try
+                {
+                    bytes = File.ReadAllBytes(fullPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    _dialogService.ShowMessage($"Could not read {Path.GetFileName(fullPath)}: {exception.Message}");
+                    return;
+                }
+                if (!_writer.TryWriteFile(copy, bytes, out string? error))
+                {
+                    _dialogService.ShowMessage(error!);
+                    return;
+                }
+                fullPath = copy;
+            }
+        }
+        string fileName = Path.GetFileName(fullPath);
+        string defaultAlias = fileName.EndsWith(".tokens.json", StringComparison.OrdinalIgnoreCase)
+            ? fileName.Substring(0, fileName.Length - ".tokens.json".Length)
+            : Path.GetFileNameWithoutExtension(fileName);
+        string? alias = _dialogService.GetUserString($"Alias for {fileName}. Rows use it as {{Alias:colors.primary}}.", "Add Token File",
+            new GetUserStringOptions
+            {
+                InitialValue = defaultAlias,
+                PreSelect = true,
+                Validator = candidate => AliasRefusal(project, candidate),
+            });
+        if (alias == null)
+        {
+            return;
+        }
+        // As New token file: listing the file is not an undo step.
+        DesignTokenFileAdder.Add(project, new DesignTokenFileReference
+        {
+            Alias = alias.Trim(),
+            Path = Path.GetRelativePath(directory, fullPath).Replace('\\', '/'),
+        }, _fileCommands, _undoManager);
+        DesignTokenResolution.Invalidate();
+        Refresh();
+        SelectedFile = Files.FirstOrDefault(file => file.Alias == alias.Trim()) ?? SelectedFile;
+    }
+
+    // Why a new token file cannot be listed under alias; null when it can. AmberIndex decides what an alias may hold.
+    private static string? AliasRefusal(GumProjectSave project, string? alias)
+    {
+        string trimmed = alias?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
+        {
+            return "Enter an alias.";
+        }
+        if (!TokenReference.TryParse("{" + trimmed + ":token}", out TokenReference? reference) || reference!.Alias != trimmed)
+        {
+            return "An alias can't hold spaces, {, } or :.";
+        }
+        return project.DesignTokenFiles.Any(file => file.Alias == trimmed)
+            ? $"The project already has a token file with alias {trimmed}."
+            : null;
+    }
+
     /// <summary>Whether the selected file has an edit to undo.</summary>
     public bool CanUndo => SelectedFile != null && _writer.CanUndo(SelectedFile.FullPath);
 
@@ -385,7 +504,8 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             return false;
         }
         DesignTokenTableRow? target = Rows.FirstOrDefault(item => item.IsToken && item.Path == targetPath);
-        if (target != null && target.Type != row.Type)
+        // A broken alias has no type (#9018 PR6), so it may point at any token; that is how it gets fixed.
+        if (target != null && row.Type != null && target.Type != row.Type)
         {
             return Refuse(row.Path, $"{row.Path} can't point at {targetPath}: it is a {target.Type} token, and {row.Path} is a {row.Type}.");
         }
@@ -578,7 +698,7 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
             {
                 InitialValue = string.Empty,
                 Validator = candidate => File.Exists(fullPath)
-                    ? Add(candidate ?? string.Empty)(TokenDocument.LoadFile(fullPath)).Error?.Message
+                    ? RefusalOf(Add(candidate ?? string.Empty)(TokenDocument.LoadFile(fullPath)))
                     : Path.GetFileName(fullPath) + " was not found.",
             });
         if (name != null)
@@ -617,13 +737,9 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     public string? RenameRefusal(DesignTokenTableRow row, string? name)
     {
         string trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length == 0)
+        if (NameRefusal(trimmed) is { } refusal)
         {
-            return "Enter a name.";
-        }
-        if (trimmed.IndexOfAny(new[] { '{', '}', '.' }) >= 0 || trimmed.StartsWith("$"))
-        {
-            return "A name can't hold {, } or . or start with $.";
+            return refusal;
         }
         if (trimmed == row.Path.Substring(row.Path.LastIndexOf('.') + 1))
         {
@@ -677,6 +793,52 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                 verb == "move" ? "Move Token?" : "Rename Token?");
     }
 
+    /// <summary>Why <paramref name="name"/> cannot name a copy of <paramref name="row"/>'s token, in Gum's words; null when it can.</summary>
+    public string? DuplicateRefusal(DesignTokenTableRow row, string? name)
+    {
+        string trimmed = name?.Trim() ?? string.Empty;
+        return NameRefusal(trimmed) ?? TakenRefusal(DesignTokenStructure.Renamed(row.Path, trimmed)) ??
+            DryRun(document => document.Duplicate(row.Path, trimmed));
+    }
+
+    /// <summary>
+    /// Copies <paramref name="row"/>'s token, value, type and description, to <paramref name="name"/> in the same group, as
+    /// one step of the file's history, and selects the copy. A refused name shows on the row and changes nothing.
+    /// </summary>
+    public bool TryDuplicate(DesignTokenTableRow row, string name)
+    {
+        string? refusal = DuplicateRefusal(row, name);
+        if (refusal != null)
+        {
+            return Refuse(row.Path, refusal);
+        }
+        string trimmed = name.Trim();
+        return TryEdit(DesignTokenStructure.Renamed(row.Path, trimmed), $"Duplicate {row.Path} as {trimmed}",
+            document => document.Duplicate(row.Path, trimmed));
+    }
+
+    /// <summary>Asks for the copy's name, offering the token's name with the first free number, then duplicates it.</summary>
+    public void DuplicateToken(DesignTokenTableRow row)
+    {
+        if (!row.IsToken || SelectedFile == null)
+        {
+            return;
+        }
+        string baseName = row.Path.Substring(row.Path.LastIndexOf('.') + 1);
+        string initial = Enumerable.Range(2, 1000).Select(number => baseName + number)
+            .First(candidate => TakenRefusal(DesignTokenStructure.Renamed(row.Path, candidate)) == null);
+        string? name = _dialogService.GetUserString($"Name of the copy of {row.Path}.", "Duplicate Token", new GetUserStringOptions
+        {
+            InitialValue = initial,
+            PreSelect = true,
+            Validator = candidate => DuplicateRefusal(row, candidate),
+        });
+        if (name != null)
+        {
+            TryDuplicate(row, name);
+        }
+    }
+
     /// <summary>The groups <paramref name="row"/>'s token can move to: the other top-level groups of its type.</summary>
     public IReadOnlyList<string> MoveTargets(DesignTokenTableRow row)
     {
@@ -707,6 +869,12 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         return Restructure(row.Path, newPath, $"Move {row.Path} to {groupPath}", document => DesignTokenStructure.Move(document, row.Path, groupPath));
     }
 
+    // A plain message for a name no token can have; AmberIndex's own text names spec sections.
+    private static string? NameRefusal(string trimmed) =>
+        trimmed.Length == 0 ? "Enter a name."
+        : trimmed.IndexOfAny(new[] { '{', '}', '.' }) >= 0 || trimmed.StartsWith("$") ? "A name can't hold {, } or . or start with $."
+        : null;
+
     private static string ParentOf(string path) => path.LastIndexOf('.') is int dot and >= 0 ? path.Substring(0, dot) : string.Empty;
 
     // A plain message when newPath is a token or group already; AmberIndex's own text names spec sections.
@@ -717,7 +885,10 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     // AmberIndex's refusal of the edit, tried on a copy of the file; null when it would apply.
     private string? DryRun(Func<TokenDocument, TokenEditResult> edit) =>
-        SelectedFile == null || !File.Exists(SelectedFile.FullPath) ? null : edit(TokenDocument.LoadFile(SelectedFile.FullPath)).Error?.Message;
+        SelectedFile == null || !File.Exists(SelectedFile.FullPath) ? null : RefusalOf(edit(TokenDocument.LoadFile(SelectedFile.FullPath)));
+
+    private static string? RefusalOf(TokenEditResult result) =>
+        result.Error == null ? null : GumRuntime.DesignTokenFileSet.PlainMessage(result.Error.Message);
 
     // A rename or move: the file edit and the rewrite of every element row, as one step of the file's history.
     private bool Restructure(string oldPath, string newPath, string description, Func<TokenDocument, TokenEditResult> edit)
@@ -867,7 +1038,12 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         {
             return;
         }
-        FileError = ReadFileError(file);
+        // The file's own problem (missing, or its first parse error) shows above the table; a token in error, such as an
+        // alias to a token an outside edit removed, on its row. The Errors tab reports both as GUM0053.
+        List<DesignTokenFileErrors.FileProblem> problems = DesignTokenFileErrors.Find(file.Path, file.FullPath);
+        FileError = problems.FirstOrDefault(problem => problem.TokenPath == null)?.Message ?? string.Empty;
+        Dictionary<string, string> tokenProblems = problems.Where(problem => problem.TokenPath != null)
+            .GroupBy(problem => problem.TokenPath!).ToDictionary(group => group.Key, group => group.First().Problem);
         DesignTokenFileReference reference = new DesignTokenFileReference { Alias = file.Alias, Path = file.Path };
         IReadOnlyList<DesignTokenInfo> tokens = DesignTokenResolution.GetTokenTable(project, new[] { reference });
         IReadOnlyDictionary<string, int> usedBy = DesignTokenUsages.CountByReference(project);
@@ -891,22 +1067,10 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
                     ? ReadTypography(project, reference, token.Path, out _) : null;
                 Rows.Add(new DesignTokenTableRow(false, name, token.Path, token.Type, token.Value,
                     token.Type == "color" ? token.Value : null, token.Description, isEditable && (token.Type != "typography" || typography != null),
-                    refused?.Message, usedBy.TryGetValue(token.Reference, out int count) ? count : 0, token.AliasTarget, typography,
+                    refused?.Message ?? tokenProblems.GetValueOrDefault(token.Path), usedBy.TryGetValue(token.Reference, out int count) ? count : 0, token.AliasTarget, typography,
                     refused?.Field, refused?.Text));
             }
         }
-    }
-
-    // The file's first parse error with its line, or that it is missing; empty when it reads cleanly.
-    private static string ReadFileError(DesignTokenFileItem file)
-    {
-        string name = Path.GetFileName(file.Path);
-        if (!File.Exists(file.FullPath))
-        {
-            return name + " was not found.";
-        }
-        TokenError? error = TokenDocument.LoadFile(file.FullPath).Errors.FirstOrDefault(item => item.Severity == TokenErrorSeverity.Error);
-        return error == null ? string.Empty : $"{name}, line {error.Line}: {error.Message}";
     }
 
     private static string GroupOf(string path)

@@ -63,6 +63,7 @@ public class ErrorDocsRegistry : IErrorDocsRegistry
             ["GUM0050"] = "gum-tool/project-files#visible-sprite-or-nineslice-with-no-texture-gum0050",
             ["GUM0051"] = "gum-tool/design-tokens#design-token-with-no-value-gum0051",
             ["GUM0052"] = "gum-tool/gum-elements/general-properties/variable-references#rows-that-set-the-same-variable-gum0052",
+            ["GUM0053"] = "gum-tool/design-tokens#token-file-with-a-problem-gum0053",
         };
     }
 

@@ -213,4 +213,26 @@ public class ErrorCheckerTests : BaseTestClass
         fixer.Verify(f => f.Fix(details), Times.Once);
         revealService.Verify(r => r.RevealFile(It.IsAny<string>()), Times.Never);
     }
+
+    [Fact]
+    public void GetProjectErrors_OffersShowInTokensTab_WhenATokenFileHasAProblem()
+    {
+        GumProjectSave project = new GumProjectSave();
+        Mock<IHeadlessErrorChecker> headlessErrorChecker = new Mock<IHeadlessErrorChecker>();
+        headlessErrorChecker.Setup(c => c.GetProjectErrors(project)).Returns(new[]
+        {
+            new ErrorResult { ElementName = "Design.tokens.json", Code = "GUM0053", Message = "broken",
+                Details = new DesignTokenFileDetails { Alias = "Design", Path = "Design.tokens.json", TokenPath = "colors.accent" } },
+        });
+        Mock<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab> tokensTab = new Mock<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>();
+        ErrorChecker sut = new ErrorChecker(headlessErrorChecker.Object, new Mock<IPluginManager>().Object,
+            new ErrorDocsRegistry(), Mock.Of<IFileSystemRevealService>(), Mock.Of<IVariableReferenceConflictFixer>(),
+            Mock.Of<Gum.Plugins.Errors.IFileCaseMismatchFixer>(), new Lazy<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>(() => tokensTab.Object));
+
+        ErrorViewModel error = sut.GetProjectErrors(project).ShouldHaveSingleItem();
+
+        error.ActionName.ShouldBe("Show in Tokens tab");
+        error.ActionCommand!.Execute(null);
+        tokensTab.Verify(t => t.ShowToken(It.Is<DesignTokenInfo>(token => token.Alias == "Design" && token.Path == "colors.accent")), Times.Once);
+    }
 }

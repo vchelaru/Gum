@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using AmberIndex;
+using CommunityToolkit.Mvvm.Messaging;
+using Gum.Messages;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
@@ -82,12 +84,13 @@ public class DesignTokenWriter : IDesignTokenWriter
     private readonly IUndoManager _undoManager;
     private readonly IFileWatchIgnoreList _fileWatchIgnoreList;
     private readonly IOutputManager _outputManager;
+    private readonly IMessenger? _messenger;
     private readonly Dictionary<string, TokenFileHistory> _histories;
 
     /// <summary>Creates the writer.</summary>
     public DesignTokenWriter(IProjectState projectState, IFileCommands fileCommands, IGuiCommands guiCommands,
         IWireframeObjectManager wireframeObjectManager, IUndoManager undoManager, IFileWatchIgnoreList fileWatchIgnoreList,
-        IOutputManager outputManager)
+        IOutputManager outputManager, IMessenger? messenger = null)
     {
         _projectState = projectState;
         _fileCommands = fileCommands;
@@ -96,6 +99,7 @@ public class DesignTokenWriter : IDesignTokenWriter
         _undoManager = undoManager;
         _fileWatchIgnoreList = fileWatchIgnoreList;
         _outputManager = outputManager;
+        _messenger = messenger;
         _histories = new Dictionary<string, TokenFileHistory>(StringComparer.Ordinal);
     }
 
@@ -115,6 +119,10 @@ public class DesignTokenWriter : IDesignTokenWriter
                 File.WriteAllBytes(fullPath, bytes);
                 _fileWatchIgnoreList.RecordWrittenContent(filePath, bytes);
             }
+            // The file watch ignores the tool's own write, so the GUM0051 and GUM0053 rows reading this file are checked again
+            // here, against the new file.
+            DesignTokenResolution.Invalidate();
+            _messenger?.Send(new RequestErrorRefreshMessage { IncludesProject = true });
             error = null;
             return true;
         }
@@ -161,7 +169,7 @@ public class DesignTokenWriter : IDesignTokenWriter
         byte[] before = File.ReadAllBytes(fullPath);
         TokenDocument document = TokenDocument.Load(before);
         TokenEditResult result = edit(document);
-        refusal = result.Error?.Message;
+        refusal = result.Error == null ? null : GumRuntime.DesignTokenFileSet.PlainMessage(result.Error.Message);
         if (!result.Applied)
         {
             return false;

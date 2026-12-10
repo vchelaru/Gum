@@ -485,8 +485,15 @@ public sealed class DesignTokenFileSet
         return builder.Append('"').ToString();
     }
 
+    /// <summary>
+    /// <paramref name="message"/> from AmberIndex without the DTCG spec sections it cites, such as <c>(spec 7.4.5)</c>, which
+    /// mean nothing to someone editing tokens in Gum.
+    /// </summary>
+    public static string PlainMessage(string message) =>
+        System.Text.RegularExpressions.Regex.Replace(message, @"\s*\([^()]*\bspec\b[^()]*\)", string.Empty);
+
     private static DesignTokenFailure Fail(string token, string kind, string message) =>
-        new DesignTokenFailure { Reference = token, Kind = kind, Message = message };
+        new DesignTokenFailure { Reference = token, Kind = kind, Message = PlainMessage(message) };
 }
 
 /// <summary>

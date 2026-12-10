@@ -346,3 +346,19 @@ public class DesignTokenDetails : VariableReferenceLineDetails
     /// <summary>UnknownAlias, MissingFile, UnreadableFile, MissingToken, TokenInError or WrongType.</summary>
     public string Kind { get; set; } = "";
 }
+
+/// <summary>GUM0053: a token file the project lists is missing, cannot be read, or has a broken token.</summary>
+public class DesignTokenFileDetails : ErrorDetails
+{
+    /// <summary>The alias the project lists the file under, such as <c>Design</c>.</summary>
+    public string Alias { get; set; } = "";
+
+    /// <summary>The file's path as the project lists it, relative to the project folder.</summary>
+    public string Path { get; set; } = "";
+
+    /// <summary>The broken token's dot path, such as <c>colors.accent</c>; null when the problem is the whole file.</summary>
+    public string? TokenPath { get; set; }
+
+    /// <summary>The line of the problem in the file; null when the file is missing.</summary>
+    public int? Line { get; set; }
+}
