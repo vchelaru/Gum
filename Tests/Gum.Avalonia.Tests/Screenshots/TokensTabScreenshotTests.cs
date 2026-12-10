@@ -9,6 +9,7 @@ using Gum.DataTypes;
 using Gum.Plugins.InternalPlugins.DesignTokens;
 using Microsoft.Extensions.DependencyInjection;
 using Gum.Services.Dialogs;
+using Shouldly;
 
 namespace Gum.Avalonia.Tests.Screenshots;
 
@@ -373,6 +374,113 @@ public class TokensTabScreenshotTests
 
     private static global::Avalonia.Controls.TextBox ValueBox(MainWindow window, string text) =>
         window.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBox>().First(box => box.Text == text);
+
+    [Fact]
+    public void TokensTabUsagesFilterAndRefusals() => PrScreenshot.Run(() =>
+    {
+        // #9018 PR7: the filter box, Show usages and the row it jumps to, a rename refused while a row that reads the token
+        // gives no value, and the warning for a token file outside the project folder.
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        TokensTabViewModel viewModel = TestAppBuilder.Services.GetRequiredService<TokensTabViewModel>();
+        MainWindow window = ShowTokensTab(tree);
+        string folder = tree.Project.ProjectFolder;
+        File.WriteAllText(Path.Combine(folder, "Design.tokens.json"), """
+            {
+              "colors": { "$type": "color",
+                "primary": { "$value": "#2255ff", "$description": "Main brand color" },
+                "accent": { "$value": "{colors.primary}" },
+                "text": { "$value": "#f2f4f8" } },
+              "numbers": { "$type": "number", "padding": { "$value": 24 }, "gap": { "$value": 8 } }
+            }
+            """);
+        tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+        ComponentSave card = tree.Project.AddComponent("Card");
+        tree.Project.AddInstance(card, "Background", "Rectangle");
+        card.DefaultState!.VariableLists.Add(new Gum.DataTypes.Variables.VariableListSave<string>
+        {
+            Name = "Background.VariableReferences", Type = "string",
+            Value = new List<string> { "Red = {Design:colors.primary}.Red", "Width = {Design:numbers.padding}" },
+        });
+        ComponentSave badge = tree.Project.AddComponent("Badge");
+        tree.Project.AddInstance(badge, "Dot", "Rectangle");
+        badge.DefaultState!.VariableLists.Add(new Gum.DataTypes.Variables.VariableListSave<string>
+        {
+            Name = "VariableReferences", Type = "string", Value = new List<string> { "Height = {Design:numbers.padding}", "Dot.Red = {Design:colors.primary}.Red" },
+        });
+        viewModel.Refresh();
+        Dispatcher.UIThread.RunJobs();
+
+        viewModel.FilterText = "col";
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr7-filter");
+        viewModel.FilterText = string.Empty;
+        Dispatcher.UIThread.RunJobs();
+
+        Gum.Avalonia.Plugins.DesignTokens.TokensTabView view = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single();
+        // The primary row, near the top: a menu opened low in the window is shifted up to fit, away from its row.
+        global::Avalonia.Controls.Grid menuRow = view.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBlock>()
+            .First(text => text.Text == "primary").GetVisualAncestors().OfType<global::Avalonia.Controls.Grid>().First();
+        global::Avalonia.Controls.ContextMenu rowMenu = menuRow.ContextMenu!;
+        rowMenu.Placement = global::Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft;
+        rowMenu.PlacementTarget = menuRow;
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            rowMenu.Open(menuRow);
+            ScreenshotWindow.Pump(window);
+            rowMenu.Items.OfType<global::Avalonia.Controls.MenuItem>().Single(item => item.Header as string == "Show usages").IsSubMenuOpen = true;
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9018-pr7-show-usages-{theme.Key.ToString()!.ToLowerInvariant()}");
+            rowMenu.Close();
+            ScreenshotWindow.Pump(window);
+        }
+
+        viewModel.ShowUsage(viewModel.Usages(viewModel.Rows.Single(row => row.Path == "numbers.padding"))
+            .Single(usage => usage.Element == card));
+        Dispatcher.UIThread.RunJobs();
+        ScreenshotWindow.Pump(window);
+        // The jump lands on the Width row, scrolled into view and focused, as a Set by link does.
+        global::Avalonia.Visual focused = (global::Avalonia.Visual)window.FocusManager!.GetFocusedElement()!;
+        focused.GetSelfAndVisualAncestors().OfType<AvaloniaDataUi.SingleDataUiContainer>().First().Member!.Name.ShouldBe("Background.Width");
+        Save(window, "9018-pr7-usage-shown");
+
+        badge.DefaultState!.VariableLists.Single().ValueAsIList!.Add("Y = {Design:numbers.padding}.Missing");
+        viewModel.TryRename(viewModel.Rows.Single(row => row.Path == "numbers.padding"), "inset");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr7-rename-refused");
+
+        string outside = Path.Combine(Path.GetDirectoryName(folder)!, "Shared_" + Guid.NewGuid().ToString("N").Substring(0, 6));
+        Directory.CreateDirectory(outside);
+        try
+        {
+            File.WriteAllText(Path.Combine(outside, "Shared.tokens.json"), """{ "space": { "$type": "number", "gap": { "$value": 8 } } }""");
+            tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference
+            {
+                Alias = "Shared", Path = "../" + Path.GetFileName(outside) + "/Shared.tokens.json",
+            });
+            viewModel.Refresh();
+            viewModel.SelectedFile = viewModel.Files.Single(file => file.Alias == "Shared");
+            Dispatcher.UIThread.RunJobs();
+            tree.Dialogs.AnswerNextUserString("spacing");
+            tree.Dialogs.AnswerNextMessageInWindow(dialog =>
+            {
+                foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+                {
+                    dialog.Window.RequestedThemeVariant = theme;
+                    ScreenshotWindow.Pump(dialog.Window);
+                    PrScreenshot.SaveWindow(dialog.Window, $"9018-pr7-outside-warning-{theme.Key.ToString()!.ToLowerInvariant()}");
+                }
+                dialog.ClickButton("No");
+            });
+            viewModel.RenameToken(viewModel.Rows.Single(row => row.Path == "space.gap"));
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            Directory.Delete(outside, true);
+        }
+    });
 
     private static MainWindow ShowTokensTab(ProjectTreeHarness tree)
     {

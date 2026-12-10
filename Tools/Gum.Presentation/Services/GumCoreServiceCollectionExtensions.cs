@@ -276,6 +276,7 @@ public static class GumCoreServiceCollectionExtensions
         services.AddSingleton<IFileSystemRevealService, FileSystemRevealService>();
         services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokenWriter, Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenWriter>();
         services.AddSingleton<IDesignTokenPicker, DesignTokenPicker>();
+        services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokenUsageNavigator, Gum.Plugins.InternalPlugins.DesignTokens.DesignTokenUsageNavigator>();
         // The Tokens tab's view model; the picker's Show in Tokens tab reaches it through IDesignTokensTab (#9018).
         services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.TokensTabViewModel>();
         services.AddSingleton<Gum.Plugins.InternalPlugins.DesignTokens.IDesignTokensTab>(provider =>

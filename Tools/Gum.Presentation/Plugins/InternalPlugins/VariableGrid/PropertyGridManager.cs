@@ -299,6 +299,12 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     /// </summary>
     public void FocusVariableRow(string memberName)
     {
+        // Forward for a jump from another tab, such as the Tokens tab's Show usages; a Set by link is already on it.
+        if (_variablesTab != null)
+        {
+            _variablesTab.Show();
+            _variablesTab.IsSelected = true;
+        }
         mainControl?.FocusVariableRow(() =>
         {
             List<InstanceMember> members = mVariablesDataGrid.Categories.SelectMany(category => category.Members).ToList();

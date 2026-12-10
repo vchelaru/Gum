@@ -54,6 +54,32 @@ public static class DesignTokenUsages
     public static IReadOnlyList<DesignTokenUsage> Find(GumProjectSave project, string reference) =>
         FindAll(project).Where(item => item.Reference == Canonical(reference)).Select(item => item.Usage).ToList();
 
+    /// <summary>
+    /// The <c>VariableReferences</c> rows reading <paramref name="reference"/> whose right side gives no value now, such as
+    /// <c>{Design:colors.primary}.Missing</c>. A rename or move is refused while one exists (#9018 decision 3).
+    /// </summary>
+    public static IReadOnlyList<DesignTokenUsage> FindUnresolved(GumProjectSave project, string reference)
+    {
+        string canonical = Canonical(reference);
+        List<DesignTokenUsage> unresolved = new List<DesignTokenUsage>();
+        foreach (Row row in AllRows(project).Where(row => !row.IsTextTag))
+        {
+            string rightSide = row.Text.Substring(row.EqualsAt + 1);
+            bool reads = false;
+            DesignTokenReferences.ReplaceTokens(rightSide, (token, _) =>
+            {
+                reads |= Canonical(token) == canonical;
+                return token;
+            });
+            if (reads && !DesignTokenResolution.Resolve(project, rightSide, out _, out _))
+            {
+                string prefix = string.IsNullOrEmpty(row.List!.SourceObject) ? string.Empty : row.List.SourceObject + ".";
+                unresolved.Add(new DesignTokenUsage(row.Element, row.State, prefix + row.Text.Substring(0, row.EqualsAt).Trim(), false));
+            }
+        }
+        return unresolved;
+    }
+
     /// <summary>How many rows read each token, keyed by reference; a token no row reads is absent.</summary>
     public static IReadOnlyDictionary<string, int> CountByReference(GumProjectSave project) =>
         FindAll(project).GroupBy(item => item.Reference).ToDictionary(group => group.Key, group => group.Count());
