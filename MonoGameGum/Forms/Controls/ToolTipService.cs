@@ -36,6 +36,7 @@ public static class ToolTipService
 
     /// <summary>
     /// Length of time a tooltip stays open while the cursor remains on the host. Default 5s, matching WPF.
+    /// Once it closes it does not open again until the cursor leaves the host and returns.
     /// </summary>
     public static TimeSpan ShowDuration { get; set; } = TimeSpan.FromMilliseconds(5000);
 
@@ -87,8 +88,9 @@ public static class ToolTipService
         public double LastTooltipClosedAtSeconds = double.NegativeInfinity;
         public Tooltip? CurrentOpenTooltip;
 
-        // Set when a content callback returned null or threw, so it is not asked again every frame for as
-        // long as the cursor stays on the same host. Cleared when the hovered host changes.
+        // Set when a content callback returned null or threw, or the tooltip reached ShowDuration, so it
+        // does not open again for as long as the cursor stays on the same host. Cleared when the hovered
+        // host changes.
         public bool OpenDeclinedForThisHover;
     }
 
@@ -341,6 +343,9 @@ public static class ToolTipService
                 state.CurrentOpenTooltip.Hide();
                 state.CurrentOpenTooltip = null;
                 state.LastTooltipClosedAtSeconds = gameTimeSeconds;
+                // Stays closed until the cursor leaves the host and returns, as in WPF; reopening on
+                // the next frame made the tooltip blink (#9092).
+                state.OpenDeclinedForThisHover = true;
             }
             else if (RefreshInterval > TimeSpan.Zero &&
                      gameTimeSeconds - state.LastRefreshAtSeconds >= RefreshInterval.TotalSeconds)
