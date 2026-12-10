@@ -144,4 +144,32 @@ public class DimensionDisplayHighlightTests : BaseTestClass
 
         ShownTexts().ShouldBe(new[] { "70.0" });
     }
+
+    [Fact]
+    public void Guide_DrawsAboveOriginLinesCreatedAfterIt()
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        GraphicalUiElement element = Select(box, width: 80, height: 40);
+        _highlightState.SetHovered("row", new[] { new HighlightedVariable(box, "Width") });
+        // The selection's origin lines are made on selection, after the guides already exist.
+        OriginDisplay origin = new OriginDisplay(_context.OverlayLayer, _context.DisplayScale);
+        try
+        {
+            origin.UpdateTo(element);
+            ShownTexts().ShouldBe(new[] { "80.0" });
+
+            _context.OverlayLayer.SortRenderables();
+            List<IRenderableIpso> drawOrder = _context.OverlayLayer.Renderables.ToList();
+            int lastOriginLine = drawOrder.FindLastIndex(item => item.Name?.StartsWith("Origin") == true);
+            int firstGuidePart = drawOrder.FindIndex(item =>
+                item.Name is "MiddleLine" or "EndCap 1" or "EndCap 2" or "Dimension display text");
+
+            lastOriginLine.ShouldBeGreaterThanOrEqualTo(0);
+            firstGuidePart.ShouldBeGreaterThan(lastOriginLine);
+        }
+        finally
+        {
+            origin.Destroy();
+        }
+    }
 }
