@@ -68,9 +68,18 @@ public static class CapturedPointerDrag
             }
         }
 
+        // The press is handled below, so nothing else moves focus: the handle takes it, which makes a
+        // field still holding typed text (in this row or another) apply it before the drag starts.
+        handle.Focusable = true;
+        handle.IsTabStop = false;
         handle.PointerPressed += (_, e) =>
         {
-            if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed || !tryBegin(e))
+            if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+            handle.Focus(NavigationMethod.Pointer);
+            if (!tryBegin(e))
             {
                 return;
             }

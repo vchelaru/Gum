@@ -28,6 +28,7 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
     // True while the member's preview shows text that is not applied.
     private bool _isPreviewing;
     private bool _isShowingValue;
+    private bool _isApplying;
 
     /// <summary>Builds the displayer.</summary>
     public MultiLineTextBoxDisplay()
@@ -136,7 +137,13 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         _label.Text = InstanceMember.DisplayName;
         DataUiValueStateBrushes.ApplyBackground(_textBox, InstanceMember.ValueState);
         RefreshHint(_hint);
-        TrySetValueOnUi(InstanceMember.Value);
+        // A value refresh while the user is typing (a canvas move, another row's commit) keeps the
+        // unapplied text and its preview; leaving the field applies it, Escape reverts it.
+        bool isEditing = _textBox.IsFocused && !_isApplying && (_textBox.Text ?? string.Empty) != _appliedText;
+        if (!isEditing || forceRefreshEvenIfFocused)
+        {
+            TrySetValueOnUi(InstanceMember.Value);
+        }
         RefreshIsEnabled();
         SuppressSettingProperty = false;
     }
@@ -174,7 +181,17 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
         ApplyValueResult result = ApplyValueResult.Skipped;
         if ((_textBox.Text ?? string.Empty) != _appliedText)
         {
-            result = this.TrySetValueOnInstance();
+            // The commit's own refresh shows what was saved (a reference line expands), so it is not
+            // held back as a refresh during typing is.
+            _isApplying = true;
+            try
+            {
+                result = this.TrySetValueOnInstance();
+            }
+            finally
+            {
+                _isApplying = false;
+            }
             if (result is ApplyValueResult.Success or ApplyValueResult.Skipped)
             {
                 // The commit may rewrite the text (reference expansion), which refreshes it.
