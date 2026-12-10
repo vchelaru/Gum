@@ -52,10 +52,14 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     // has no resize border.
     private const double ResizeBorderThickness = 8;
 
-    private bool _drawsInTitleBar;
+    /// <summary>True where the window draws into its title bar (Windows, macOS); tests set it to cover Linux.</summary>
+    internal bool DrawsInTitleBar { get; set; }
 
     /// <summary>True after <see cref="ShowInBackground"/>; the window then never takes focus.</summary>
     public bool IsInBackground { get; private set; }
+
+    /// <summary>Starts the system's window move from a press; tests replace it to record the call.</summary>
+    internal Action<PointerPressedEventArgs> BeginWindowMove { get; set; }
 
     /// <summary>Builds the window; nothing here touches the project until the startup sequence runs.</summary>
     public MainWindow(
@@ -76,6 +80,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         IUndoContext undoContext)
     {
         _shell = shell;
+        BeginWindowMove = BeginMoveDrag;
         _ = new WindowPlacementTracker(this, shell, layoutSettings, () => IsInBackground);
         _fileSystemRevealService = fileSystemRevealService;
         _clipboardService = clipboardService;
@@ -168,7 +173,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
 
     private void ApplyResizeBorderMargin(Control panel)
     {
-        bool hasInnerResizeBorder = _drawsInTitleBar && WindowState == WindowState.Normal;
+        bool hasInnerResizeBorder = DrawsInTitleBar && WindowState == WindowState.Normal;
         panel.Margin = hasInnerResizeBorder ? new Thickness(0, 0, ResizeBorderThickness, 0) : new Thickness(0);
     }
 
@@ -202,7 +207,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     private Control CreateTitleRow(Menu? menu)
     {
         bool drawsInTitleBar = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
-        _drawsInTitleBar = drawsInTitleBar;
+        DrawsInTitleBar = drawsInTitleBar;
         if (drawsInTitleBar)
         {
             ExtendClientAreaToDecorationsHint = true;
@@ -239,6 +244,9 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         fileName.Bind(ToolTip.TipProperty, new AvaloniaBinding(nameof(ShellViewModel.ProjectFilePath)));
         fileName.ContextMenu = AvaloniaContextMenus.CreateRebuildingMenu(
             () => ProjectTitleContextMenuBuilder.Build(_shell.ProjectFilePath, _fileSystemRevealService, _clipboardService));
+        // The name hit-tests as client area (a caption role would swallow its right-click menu), so
+        // a left drag and double-click on it are routed to the window as the empty title space does.
+        fileName.PointerPressed += (_, e) => OnProjectNamePressed(e);
         Grid.SetColumn(fileName, 2);
 
         Grid row = new Grid
@@ -260,6 +268,22 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         }
         row.Children.Add(fileName);
         return row;
+    }
+
+    private void OnProjectNamePressed(PointerPressedEventArgs e)
+    {
+        // Under a system title bar (Linux) the name is ordinary client area, as before.
+        if (!DrawsInTitleBar || !e.Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            return;
+        }
+        BeginWindowMove(e);
     }
 
     // A size in pixels at the default base font size, grown or shrunk with the base font size (the zoom).
