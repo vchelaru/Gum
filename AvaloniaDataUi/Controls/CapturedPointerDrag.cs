@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -68,9 +69,10 @@ public static class CapturedPointerDrag
             }
         }
 
-        // The press is handled below, so nothing else moves focus: the handle takes it, which makes a
-        // field still holding typed text (in this row or another) apply it before the drag starts.
-        handle.Focusable = true;
+        // The press is handled below and the handle is not focusable, so nothing moves focus. When a
+        // grid editor holds it, the handle takes it for this press only, so a field still holding
+        // typed text applies it before the drag starts. Focus anywhere else (the canvas, which nudges
+        // with arrow keys) stays where it is; a handle left focusable would take it on every press.
         handle.IsTabStop = false;
         handle.PointerPressed += (_, e) =>
         {
@@ -78,7 +80,14 @@ public static class CapturedPointerDrag
             {
                 return;
             }
-            handle.Focus(NavigationMethod.Pointer);
+            if (TopLevel.GetTopLevel(handle)?.FocusManager?.GetFocusedElement() is Visual focused
+                && focused != handle
+                && focused.FindAncestorOfType<DataUiDisplayBase>(includeSelf: true) != null)
+            {
+                handle.Focusable = true;
+                handle.Focus(NavigationMethod.Pointer);
+                handle.Focusable = false;
+            }
             if (!tryBegin(e))
             {
                 return;

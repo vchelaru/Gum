@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using AvaloniaDataUi.Controls;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -38,10 +39,7 @@ public class PendingEditOnLabelPressScenarioTests
         grid.Settle();
 
         AssertAppliedOnce(grid, text, actionsBefore);
-        // Taking focus by pointer draws no focus rectangle, and Tab still skips the label.
-        labelHost.IsFocused.ShouldBeTrue();
-        labelHost.Classes.Contains(":focus-visible").ShouldBeFalse();
-        labelHost.IsTabStop.ShouldBeFalse();
+        grid.TextField("Text").IsFocused.ShouldBeFalse();
     }
 
     [AvaloniaFact]
@@ -116,6 +114,75 @@ public class PendingEditOnLabelPressScenarioTests
         VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.Text").ShouldBeNull();
         grid.FieldText("Text").ShouldNotBe(Typed);
         grid.UndoManager.CurrentElementHistory!.Actions.Count.ShouldBe(actionsBefore);
+    }
+
+    // Selection can move without focus leaving the box (keyboard, undo, a plugin): the typed text
+    // belongs to the old instance and is dropped, never written into the new one.
+    [AvaloniaFact]
+    public void TypedText_ThenSelectingAnotherInstanceWhileFocused_DropsTheText()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        InstanceSave first = SelectNewText(grid);
+        ElementSave element = grid.SelectedState.SelectedElement!;
+        InstanceSave second = grid.Project.AddInstance((ComponentSave)element, "Item2", "Text");
+        element.DefaultState.SetValue("Item2.Text", "Second", "string");
+        grid.Select(element);
+        grid.Select(first);
+        TypeIntoTextWithoutApplying(grid);
+
+        grid.Select(second);
+        grid.FieldText("Text").ShouldBe("Second");
+        grid.Input.Press(Key.Tab, PhysicalKey.Tab);
+        grid.Settle();
+
+        ElementSave current = grid.SelectedState.SelectedElement!;
+        VariableGridHarness.StoredValue(current, "Item2.Text").ShouldBe("Second");
+        VariableGridHarness.StoredValue(current, "Item.Text").ShouldBeNull();
+    }
+
+    // Focus outside the grid's editors (the canvas, which nudges with arrow keys; here the filter box)
+    // stays where it is when a label is pressed.
+    [AvaloniaFact]
+    public void PressingALabel_WhileAControlOutsideTheEditorsHasFocus_LeavesFocusThere()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        SelectNewText(grid);
+        TextBox filter = grid.View.GetVisualDescendants().OfType<TextBox>()
+            .First(box => box.Watermark?.ToString() == "Filter variables");
+        filter.Focus();
+        grid.Settle();
+
+        Point label = grid.Input.CenterOf(grid.Editor<TextBoxDisplay>("Width").LabelHost);
+        grid.Input.PressLeftAt(label);
+        grid.Input.MoveWithLeftHeld(label + new Point(10, 0));
+        grid.Input.Window.MouseUp(label + new Point(10, 0), MouseButton.Left, RawInputModifiers.None);
+        grid.Settle();
+
+        filter.IsFocused.ShouldBeTrue();
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.Width").ShouldNotBeNull();
+    }
+
+    [AvaloniaFact]
+    public void PressingALabel_WhileAComboIsOpen_OnlyClosesTheDropDown()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        SelectNewText(grid);
+        ComboBox combo = grid.Combo("Parent");
+        combo.Focus();
+        combo.IsDropDownOpen = true;
+        grid.Settle();
+        object? parentBefore = combo.SelectedItem;
+        combo.IsDropDownOpen.ShouldBeTrue();
+
+        Point label = grid.Input.CenterOf(grid.Editor<TextBoxDisplay>("Width").LabelHost);
+        grid.Input.PressLeftAt(label);
+        grid.Input.MoveWithLeftHeld(label + new Point(10, 0));
+        grid.Input.Window.MouseUp(label + new Point(10, 0), MouseButton.Left, RawInputModifiers.None);
+        grid.Settle();
+
+        combo.IsDropDownOpen.ShouldBeFalse();
+        combo.SelectedItem.ShouldBe(parentBefore);
+        VariableGridHarness.StoredValue(grid.SelectedState.SelectedElement!, "Item.Width").ShouldBeNull("the press only closes the drop-down");
     }
 
     private static InstanceSave SelectNewText(VariableGridHarness grid)

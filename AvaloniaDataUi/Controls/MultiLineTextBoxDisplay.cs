@@ -114,8 +114,11 @@ public class MultiLineTextBoxDisplay : DataUiDisplayBase
     /// <inheritdoc/>
     protected override void OnInstanceMemberChanging()
     {
-        // The row moves to another member (or instance) with the edit unapplied: show the saved value again.
+        // The row moves to another member (or instance) with the edit unapplied: the edit belongs to
+        // the old one, so it is dropped and the next refresh shows the new member's value.
         EndPreview();
+        ShowText(_appliedText);
+        RefreshApplyButton();
         base.OnInstanceMemberChanging();
     }
 
