@@ -34,7 +34,7 @@ public class StateSaveCategoryDisplayer
         List<string> commonMembers = new List<string>();
 
         // Any state may set a variable the others do not (hand- or tool-authored files), so list the
-        // union in first-seen order; each name once.
+        // union, each name once.
         foreach (var state in stateCategory.States)
         {
             foreach (var variable in state.Variables)
@@ -60,6 +60,11 @@ public class StateSaveCategoryDisplayer
         {
             return null;
         }
+
+        // One order for variables and variable lists across all states, so
+        // Background.VariableReferences sits with the other Background.* rows. Same comparison a
+        // save uses for StateSave.Variables.
+        commonMembers.Sort(GumProjectSave.CompareNames);
 
         var descriptor = new SyntheticCategoryDescriptor($"{stateCategory.Name} Variables");
 
