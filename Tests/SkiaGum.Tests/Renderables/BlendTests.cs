@@ -455,12 +455,13 @@ public class BlendTests
         }
     }
 
-    // Same expected pixels as StrokedShapeAlphaMaskSceneTests.TransparentStroke_LeavesTheFillCoveringTheRingZone: a
-    // transparent stroke changes nothing, so the 50% fill also covers where the ring would be.
+    // Same expected pixels as StrokedShapeAlphaMaskSceneTests.TransparentStroke_KeepsTheFillInset_RingZoneShowsTheBackdrop:
+    // the fill keeps its inset at stroke alpha 0 (#9109), so the ring zone takes the transparent stroke's alpha and
+    // the backdrop shows through it.
     [Theory]
     [InlineData(Blend.ReplaceAlpha)]
     [InlineData(Blend.MinAlpha)]
-    public void TransparentStroke_LeavesTheFillCoveringTheRingZone_MatchesMonoGamePixels(Blend blend)
+    public void TransparentStroke_KeepsTheFillInset_RingZoneShowsTheBackdrop_MatchesMonoGamePixels(Blend blend)
     {
         using SKSurface surface = SKSurface.Create(new SKImageInfo(120, 80));
         Gum.GumService.Default.Initialize(surface.Canvas, 120, 80);
@@ -488,7 +489,7 @@ public class BlendTests
 
         using SKImage image = surface.Snapshot();
         using SKBitmap bitmap = SKBitmap.FromImage(image);
-        AssertPixel(bitmap, 5, 60, new SKColor(135, 50, 60), "ring zone");
+        AssertPixel(bitmap, 5, 60, new SKColor(70, 70, 90), "ring zone");
         AssertPixel(bitmap, 20, 60, new SKColor(135, 50, 60), "interior");
     }
 

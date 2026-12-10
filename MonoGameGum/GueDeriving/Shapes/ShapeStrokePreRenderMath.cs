@@ -66,11 +66,10 @@ static class ShapeStrokePreRenderMath
     /// <param name="isAntialiased">The runtime's <c>IsAntialiased</c> value.</param>
     /// <param name="strokeSupportsAntialiasing">Whether the stroke slot implements <see cref="IAntialiasedRenderable"/>.</param>
     /// <param name="cameraZoom">Current camera zoom (1 when there is no camera).</param>
-    /// <param name="strokeColorAlpha">The stroke slot's current color alpha, gating the fill inset.</param>
     public static Result Compute(
         float strokeWidth, float strokeDashLength, float strokeGapLength,
         DimensionUnitType strokeWidthUnits, bool isAntialiased, bool strokeSupportsAntialiasing,
-        float cameraZoom, byte strokeColorAlpha)
+        float cameraZoom)
     {
         // Issue #2834/#2938 — the fill-inset gate below must read the ORIGINAL, unscaled
         // user-set stroke width (not the post-ScreenPixel-scaled local reassigned just below).
@@ -153,12 +152,11 @@ static class ShapeStrokePreRenderMath
         // strokes push a sub-pixel epsilon to Apos so the AA halo (still ~1 px) dominates and
         // would re-create the overlap without the floor.
         //
-        // Gated on stroke visibility: alpha 0 OR StrokeWidth 0 means the stroke isn't drawn,
-        // and inset would render a thin background ring/gap where the stroke would have been.
-        // Issue #2938 made StrokeWidth = 0 the canonical hide-stroke gate (StrokeColor is now
-        // non-nullable); the alpha guard stays as the pre-existing #2834 path.
+        // Gated on StrokeWidth only: StrokeWidth = 0 is the hide-stroke switch (#2938). Stroke
+        // alpha does not gate it (#9109), so fading the stroke to alpha 0 leaves the fill the
+        // same size as at any other alpha instead of jumping outward into the stroke band.
         float fillInset = 0f;
-        if (strokeColorAlpha > 0 && userStrokeWidth > 0)
+        if (userStrokeWidth > 0)
         {
             fillInset = renderableStrokeWidth;
             if (isAntialiased && strokeSupportsAntialiasing)

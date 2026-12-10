@@ -1627,7 +1627,7 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
 
         var strokeMath = ShapeStrokePreRenderMath.Compute(
             _strokeWidth, _strokeDashLength, _strokeGapLength, _strokeWidthUnits,
-            _isAntialiased, _stroke is IAntialiasedRenderable, cameraZoom, _stroke.Color.A);
+            _isAntialiased, _stroke is IAntialiasedRenderable, cameraZoom);
 
         _stroke.StrokeWidth = strokeMath.StrokeWidth;
 
@@ -2006,11 +2006,12 @@ public class RectangleRuntime : GraphicalUiElement, IShapeGradientProperties
             strokeRounded.CustomRadiusBottomLeft = bottomLeft.HasValue ? System.Math.Max(0f, bottomLeft.Value - strokeInset) : (float?)null;
             strokeRounded.CustomRadiusBottomRight = bottomRight.HasValue ? System.Math.Max(0f, bottomRight.Value - strokeInset) : (float?)null;
 
-            // Issue #4030 follow-up (mirrors CircleRuntime's SKIA PreRender / #2834) — when the
-            // stroke is visible, pull the fill's outer edge inside the stroke's inner edge (full
-            // StrokeWidth, not half) so the stroke's own antialiased outer boundary blends against
-            // the true background instead of the fill color sitting right behind it.
-            fill.FillInset = strokeRounded.Color.Alpha > 0 ? strokeRounded.StrokeWidth : 0f;
+            // Issue #4030 follow-up (mirrors CircleRuntime's SKIA PreRender / #2834) — pull the
+            // fill's outer edge inside the stroke's inner edge (full StrokeWidth, not half) so the
+            // stroke's own antialiased outer boundary blends against the true background instead
+            // of the fill color sitting right behind it. StrokeWidth = 0 (hidden stroke) gives no
+            // inset; stroke alpha does not gate it (#9109), so a faded stroke keeps the fill size.
+            fill.FillInset = System.Math.Max(0f, strokeRounded.StrokeWidth);
         }
     }
 

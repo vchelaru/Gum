@@ -997,7 +997,7 @@ public abstract class AposShapeRuntime : GraphicalUiElement, IShapeGradientPrope
         ShapeStrokePreRenderMath.Result strokeMath = ShapeStrokePreRenderMath.Compute(
             StrokeWidth, StrokeDashLength, StrokeGapLength,
             StrokeWidthUnits, IsAntialiased, fringeOutsideThickness,
-            cameraZoom, strokeColorAlpha: byte.MaxValue);
+            cameraZoom);
 
         ContainedRenderable.StrokeWidth = strokeMath.StrokeWidth;
         ContainedRenderable.StrokeDashLength = strokeMath.DashLength;

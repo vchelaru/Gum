@@ -14,7 +14,7 @@ public class ShapeStrokePreRenderMathTests
         DimensionUnitType units = DimensionUnitType.Absolute)
     {
         return ShapeStrokePreRenderMath.Compute(
-            strokeWidth, 0f, 0f, units, isAntialiased, strokeSupportsAntialiasing, cameraZoom, strokeColorAlpha: 255);
+            strokeWidth, 0f, 0f, units, isAntialiased, strokeSupportsAntialiasing, cameraZoom);
     }
 
     [Theory]

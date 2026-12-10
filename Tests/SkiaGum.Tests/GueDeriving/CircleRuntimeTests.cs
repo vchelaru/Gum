@@ -369,6 +369,25 @@ public class CircleRuntimeTests
         fillSlot.FillRadiusInset.ShouldBe(3f);
     }
 
+    // Issue #9109 — only StrokeWidth hides the stroke (#2938). A stroke faded to alpha 0 keeps
+    // the same fill inset as at full alpha, so the fill does not jump outward at alpha 0.
+    [Fact]
+    public void FillRadiusInset_WhenStrokeAlphaZero_MatchesFullAlphaInset()
+    {
+        CircleRuntime sut = new();
+        sut.Width = 56;
+        sut.Height = 56;
+        sut.FillColor = SKColors.Red;
+        sut.StrokeColor = new SKColor(255, 255, 255, 0);
+        sut.StrokeWidth = 4;
+        sut.StrokeWidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+
+        sut.PreRender();
+
+        Circle fillSlot = (Circle)sut.RenderableComponent;
+        fillSlot.FillRadiusInset.ShouldBe(3f);
+    }
+
     // Issue #2938 — stroke is hidden via StrokeWidth = 0 (StrokeColor is non-nullable now).
     // No stroke means no halo overlap to inset against.
     [Fact]
