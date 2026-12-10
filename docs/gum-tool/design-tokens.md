@@ -208,6 +208,10 @@ Games read token files in January 2027 and later, or now if building Gum from so
 
 Gum reports a **GUM0051** warning in the **Errors** tab and in `gumcli check` when a token row gives no value. The variable keeps its current value. To fix it, correct the alias or path in the row, list the file in the `.gumx`, or fix the token file.
 
+### Token File With a Problem (GUM0053)
+
+Gum reports a **GUM0053** warning in the **Errors** tab and in `gumcli check` when a token file the `.gumx` lists is missing, does not parse, or has a token in error, such as an alias to a token the file no longer has. Click **Show in Tokens tab** to open the file at the problem, then fix the token or the file.
+
 ## Importing Elements That Use Tokens
 
 [Importing elements](importing-elements.md) from another project adds the token files their rows read to this project's `.gumx`. The entry points at the source project's token file instead of copying it, so the imported elements keep following the shared file. An alias this project already uses for a different file is not changed; the import lists it as skipped.

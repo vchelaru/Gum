@@ -583,7 +583,7 @@ public class DesignTokenPicker : IDesignTokenPicker
         {
             result = value.SetValue(document, path);
         }
-        refusal = result.Error?.Message;
+        refusal = result.Error == null ? null : GumRuntime.DesignTokenFileSet.PlainMessage(result.Error.Message);
         if (!result.Applied)
         {
             return false;

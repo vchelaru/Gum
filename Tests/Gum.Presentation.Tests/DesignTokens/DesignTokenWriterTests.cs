@@ -80,6 +80,21 @@ public class DesignTokenWriterTests : BaseTestClass
     private float CardWidth => (float)_card.DefaultState!.GetValue("Width")!;
 
     [Fact]
+    public void TryEdit_ShouldAskForAProjectErrorRefresh_SoGUM0053RowsFollowTheFile()
+    {
+        CommunityToolkit.Mvvm.Messaging.WeakReferenceMessenger messenger = new CommunityToolkit.Mvvm.Messaging.WeakReferenceMessenger();
+        List<Gum.Messages.RequestErrorRefreshMessage> requests = new List<Gum.Messages.RequestErrorRefreshMessage>();
+        CommunityToolkit.Mvvm.Messaging.IMessengerExtensions.Register<Gum.Messages.RequestErrorRefreshMessage>(messenger, requests,
+            (recipient, message) => ((List<Gum.Messages.RequestErrorRefreshMessage>)recipient).Add(message));
+        DesignTokenWriter sut = new DesignTokenWriter(Mock.Of<IProjectState>(), _fileCommands.Object, Mock.Of<IGuiCommands>(),
+            Mock.Of<IWireframeObjectManager>(), _undoManager.Object, _ignoreList.Object, _outputManager.Object, messenger);
+
+        sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out _).ShouldBeTrue();
+
+        requests.ShouldHaveSingleItem().IncludesProject.ShouldBeTrue();
+    }
+
+    [Fact]
     public void TryEdit_ShouldWriteTheFile_RebakeTheRowsThatReadIt_AndRecordNoElementStep()
     {
         bool applied = _sut.TryEdit(_tokenPath, "Set numbers.padding", document => document.SetValue("numbers.padding", 32.0), out string? refusal);

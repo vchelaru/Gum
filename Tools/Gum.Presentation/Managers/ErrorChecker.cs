@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
 using Gum.Plugins.Errors;
+using Gum.Plugins.InternalPlugins.DesignTokens;
 using Gum.Plugins.InternalPlugins.VariableGrid;
 using CommunityToolkit.Mvvm.Input;
 using Gum.ProjectServices;
@@ -23,6 +24,7 @@ public class ErrorChecker : IErrorChecker
     private readonly IFileSystemRevealService _fileSystemRevealService;
     private readonly IVariableReferenceConflictFixer _variableReferenceConflictFixer;
     private readonly IFileCaseMismatchFixer _fileCaseMismatchFixer;
+    private readonly Lazy<IDesignTokensTab>? _tokensTab;
 
     public ErrorChecker(
         IHeadlessErrorChecker headlessErrorChecker,
@@ -30,7 +32,9 @@ public class ErrorChecker : IErrorChecker
         IErrorDocsRegistry errorDocsRegistry,
         IFileSystemRevealService fileSystemRevealService,
         IVariableReferenceConflictFixer variableReferenceConflictFixer,
-        IFileCaseMismatchFixer fileCaseMismatchFixer)
+        IFileCaseMismatchFixer fileCaseMismatchFixer,
+        // Lazy, so building the error checker does not build the Tokens tab.
+        Lazy<IDesignTokensTab>? tokensTab = null)
     {
         _headlessErrorChecker = headlessErrorChecker;
         _pluginManager = pluginManager;
@@ -38,6 +42,7 @@ public class ErrorChecker : IErrorChecker
         _fileSystemRevealService = fileSystemRevealService;
         _variableReferenceConflictFixer = variableReferenceConflictFixer;
         _fileCaseMismatchFixer = fileCaseMismatchFixer;
+        _tokensTab = tokensTab;
     }
 
     /// <inheritdoc/>
@@ -135,6 +140,13 @@ public class ErrorChecker : IErrorChecker
             // Two lines: what it sets, then why that value.
             vm.ActionName = $"{_variableReferenceConflictFixer.GetActionLabel(conflict)}\n(match reference)";
             vm.ActionCommand = new RelayCommand(() => _variableReferenceConflictFixer.Fix(conflict));
+        }
+        if (errorResult.Details is DesignTokenFileDetails tokenFile && _tokensTab != null)
+        {
+            Lazy<IDesignTokensTab> tokensTab = _tokensTab;
+            vm.ActionName = "Show in Tokens tab";
+            vm.ActionCommand = new RelayCommand(() =>
+                tokensTab.Value.ShowToken(new DesignTokenInfo(tokenFile.Alias, tokenFile.TokenPath ?? string.Empty, null)));
         }
         return vm;
     }

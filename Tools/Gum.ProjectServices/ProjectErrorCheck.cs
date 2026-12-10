@@ -25,6 +25,7 @@ public sealed class ProjectErrorCheck
     private List<ErrorResult>? _rowsBeforeBehaviors;
     private List<ErrorResult>? _rowsAfterBehaviors;
     private List<(string Name, string RelativePath)>? _missingBehaviors;
+    private List<DesignTokenFileErrors.ListedFile>? _tokenFiles;
     private int _next;
 
     internal ProjectErrorCheck(HeadlessErrorChecker checker, GumProjectSave project, FontReferenceCache fontReferences,
@@ -72,6 +73,7 @@ public sealed class ProjectErrorCheck
             _rowsAfterBehaviors = new List<ErrorResult>();
             _rowsAfterBehaviors.AddRange(_checker.GetDuplicateReferenceErrorsFor(_project));
             _rowsAfterBehaviors.AddRange(_checker.GetOrphanCodeFileErrorsFor(_project));
+            _tokenFiles = DesignTokenFileErrors.Prepare(_project);
             IsPrepared = true;
         }
         finally
@@ -108,10 +110,11 @@ public sealed class ProjectErrorCheck
         List<ErrorResult> errors = _projectFiles == null
             ? new List<ErrorResult>()
             : HeadlessErrorChecker.CheckProjectFiles(_projectFiles, caseMismatchPaths, _caseChecker);
-        // Same order as GetProjectErrors: font ranges and base types, then behaviors, duplicates and orphans.
+        // Same order as GetProjectErrors: font ranges and base types, then behaviors, duplicates, orphans and token files.
         errors.AddRange(_rowsBeforeBehaviors!);
         errors.AddRange(HeadlessErrorChecker.GetMissingBehaviorFileErrors(_missingBehaviors!, caseMismatchPaths));
         errors.AddRange(_rowsAfterBehaviors!);
+        errors.AddRange(DesignTokenFileErrors.Check(_tokenFiles!));
         return errors;
     }
 

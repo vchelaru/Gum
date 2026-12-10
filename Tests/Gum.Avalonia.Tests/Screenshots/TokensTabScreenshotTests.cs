@@ -255,6 +255,115 @@ public class TokensTabScreenshotTests
         Save(window, "9018-pr5-after-rename");
     });
 
+    [Fact]
+    public void TokensTabDuplicateAddExistingAndErrors() => PrScreenshot.Run(() =>
+    {
+        // #9018 PR6: the row menu's Duplicate and its result, Add existing file's prompts and the file it adds, a token in
+        // error shown on its row, and a file that does not parse.
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        TokensTabViewModel viewModel = TestAppBuilder.Services.GetRequiredService<TokensTabViewModel>();
+        MainWindow window = ShowTokensTab(tree);
+        string folder = tree.Project.ProjectFolder;
+        File.WriteAllText(Path.Combine(folder, "Design.tokens.json"), """
+            {
+              "colors": { "$type": "color",
+                "primary": { "$value": "#2255ff", "$description": "Main brand color" },
+                "accent": { "$value": "{colors.primary}" },
+                "text": { "$value": "#f2f4f8" } },
+              "numbers": { "$type": "number", "padding": { "$value": 24 } }
+            }
+            """);
+        tree.Project.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Design", Path = "Design.tokens.json" });
+        viewModel.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        Gum.Avalonia.Plugins.DesignTokens.TokensTabView view = window.GetVisualDescendants().OfType<Gum.Avalonia.Plugins.DesignTokens.TokensTabView>().Single();
+
+        global::Avalonia.Controls.Grid primaryRow = view.GetVisualDescendants().OfType<global::Avalonia.Controls.TextBlock>()
+            .First(text => text.Text == "primary").GetVisualAncestors().OfType<global::Avalonia.Controls.Grid>().First();
+        global::Avalonia.Controls.ContextMenu rowMenu = primaryRow.ContextMenu!;
+        rowMenu.Placement = global::Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft;
+        rowMenu.PlacementTarget = primaryRow;
+        foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+        {
+            window.RequestedThemeVariant = theme;
+            ScreenshotWindow.Pump(window);
+            rowMenu.Open(primaryRow);
+            ScreenshotWindow.Pump(window);
+            PrScreenshot.SaveWindow(window, $"9018-pr6-row-menu-{theme.Key.ToString()!.ToLowerInvariant()}");
+            rowMenu.Close();
+            ScreenshotWindow.Pump(window);
+        }
+
+        tree.Dialogs.AnswerNextUserString(null);
+        viewModel.DuplicateToken(viewModel.Rows.Single(row => row.Path == "colors.primary"));
+        (string message, string? title, GetUserStringOptions? options) = tree.Dialogs.LastUserStringPrompt!.Value;
+        GetUserStringDialogViewModel prompt = new GetUserStringDialogViewModel(options) { Title = title, Message = message, Value = options!.InitialValue };
+        prompt.Validate();
+        SaveDialog(prompt, "9018-pr6-duplicate-dialog");
+        viewModel.TryDuplicate(viewModel.Rows.Single(row => row.Path == "colors.primary"), "primary2");
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr6-duplicate");
+
+        string outside = Path.Combine(Path.GetDirectoryName(folder)!, "Shared_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outside);
+        try
+        {
+            string shared = Path.Combine(outside, "Brand.tokens.json");
+            File.WriteAllText(shared, """{ "brand": { "$type": "color", "main": { "$value": "#e03030" } } }""");
+            tree.Dialogs.AnswerNextOpenFile(shared);
+            tree.Dialogs.AnswerNextInWindow<ChoiceDialogViewModel>(dialog =>
+            {
+                foreach (ThemeVariant theme in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+                {
+                    dialog.Window.RequestedThemeVariant = theme;
+                    ScreenshotWindow.Pump(dialog.Window);
+                    PrScreenshot.SaveWindow(dialog.Window, $"9018-pr6-add-existing-outside-{theme.Key.ToString()!.ToLowerInvariant()}");
+                }
+                ChoiceDialogViewModel choices = (ChoiceDialogViewModel)dialog.Window.DataContext!;
+                choices.SelectedValue = choices.OptionValues.Single(option => option.StartsWith("Reference", StringComparison.Ordinal));
+                dialog.Click(dialog.AffirmativeButton);
+            });
+            tree.Dialogs.AnswerNextUserString("Brand");
+            viewModel.AddExistingTokenFileCommand.Execute(null);
+            (message, title, options) = tree.Dialogs.LastUserStringPrompt!.Value;
+            prompt = new GetUserStringDialogViewModel(options) { Title = title, Message = message, Value = "Design" };
+            prompt.Validate();
+            SaveDialog(prompt, "9018-pr6-add-existing-alias-taken");
+            Dispatcher.UIThread.RunJobs();
+            Save(window, "9018-pr6-add-existing");
+        }
+        finally
+        {
+            Directory.Delete(outside, true);
+        }
+
+        viewModel.SelectedFile = viewModel.Files.Single(file => file.Alias == "Design");
+        string design = Path.Combine(folder, "Design.tokens.json");
+        File.WriteAllText(design, File.ReadAllText(design).Replace("{colors.primary}", "{colors.gone}"));
+        Gum.ProjectServices.DesignTokenResolution.Invalidate();
+        viewModel.Refresh();
+        // The file watch queues the error check after an outside edit; the harness has none, so the test asks for it.
+        CommunityToolkit.Mvvm.Messaging.IMessengerExtensions.Send(TestAppBuilder.Services.GetRequiredService<CommunityToolkit.Mvvm.Messaging.IMessenger>(),
+            new Gum.Messages.RequestErrorRefreshMessage { IncludesProject = true });
+        object errorsContent = TestAppBuilder.Services.GetRequiredService<Gum.Avalonia.Shell.AvaloniaTabManager>().AllTabs.Single(tab => tab.Title == "Errors").Content;
+        Gum.Plugins.Errors.AllErrorsViewModel errors = errorsContent as Gum.Plugins.Errors.AllErrorsViewModel
+            ?? (Gum.Plugins.Errors.AllErrorsViewModel)((global::Avalonia.Controls.Control)errorsContent).DataContext!;
+        AsyncWorkWait.Until(() => errors.Errors.Any(error => error.Code == "GUM0053"), TimeSpan.FromSeconds(10),
+            "the GUM0053 row", () => Dispatcher.UIThread.RunJobs(), tree.Dialogs.Messages);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr6-broken-alias");
+
+        File.WriteAllText(design, "{\n  \"colors\": { \"$type\": \"color\",\n    \"primary\": { \"$value\": \"#2255ff\" }\n");
+        Gum.ProjectServices.DesignTokenResolution.Invalidate();
+        viewModel.Refresh();
+        CommunityToolkit.Mvvm.Messaging.IMessengerExtensions.Send(TestAppBuilder.Services.GetRequiredService<CommunityToolkit.Mvvm.Messaging.IMessenger>(),
+            new Gum.Messages.RequestErrorRefreshMessage { IncludesProject = true });
+        AsyncWorkWait.Until(() => errors.Errors.Any(error => error.Code == "GUM0053" && error.Message.Contains(", line ")), TimeSpan.FromSeconds(10),
+            "the GUM0053 parse row", () => Dispatcher.UIThread.RunJobs(), tree.Dialogs.Messages);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, "9018-pr6-parse-error");
+    });
+
     private static void ScrollToTypography(Gum.Avalonia.Plugins.DesignTokens.TokensTabView view, TokensTabViewModel viewModel)
     {
         global::Avalonia.Controls.ListBox rows = view.GetVisualDescendants().OfType<global::Avalonia.Controls.ListBox>().First();

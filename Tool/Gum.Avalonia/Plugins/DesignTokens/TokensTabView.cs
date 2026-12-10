@@ -100,6 +100,10 @@ public sealed class TokensTabView : Grid
         openInEditor.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.OpenInEditorCommand)));
         DockPanel.SetDock(openInEditor, Dock.Right);
         toolbar.Children.Add(openInEditor);
+        Button addFile = new Button { Content = "Add existing file", Padding = new Thickness(8, 1), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        addFile.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.AddExistingTokenFileCommand)));
+        DockPanel.SetDock(addFile, Dock.Right);
+        toolbar.Children.Add(addFile);
         DockPanel.SetDock(toolbar, Dock.Top);
         table.Children.Add(toolbar);
 
@@ -299,12 +303,14 @@ public sealed class TokensTabView : Grid
         useValue.Click += (_, _) => ViewModel?.ClearAlias(row);
         MenuItem rename = new MenuItem { Header = "Rename" };
         rename.Click += (_, _) => ViewModel?.RenameToken(row);
+        MenuItem duplicate = new MenuItem { Header = "Duplicate" };
+        duplicate.Click += (_, _) => ViewModel?.DuplicateToken(row);
         MenuItem move = new MenuItem { Header = "Move to group" };
         MenuItem delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => ViewModel?.DeleteToken(row);
         ContextMenu menu = new ContextMenu
         {
-            ItemsSource = row.IsAlias ? new[] { setAlias, useValue, rename, move, delete } : new[] { setAlias, rename, move, delete },
+            ItemsSource = row.IsAlias ? new[] { setAlias, useValue, rename, duplicate, move, delete } : new[] { setAlias, rename, duplicate, move, delete },
         };
         // Opened, not Opening: a menu opened from code raises no Opening.
         menu.Opened += (_, _) =>
@@ -488,6 +494,11 @@ public sealed class TokensTabView : Grid
         create.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.NewTokenFileCommand)));
         create.Bind(IsVisibleProperty, new Binding(nameof(TokensTabViewModel.CanCreateTokenFile)));
         empty.Children.Add(create);
+
+        Button addExisting = new Button { Content = "Add existing file", HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(10, 2) };
+        addExisting.Bind(Button.CommandProperty, new Binding(nameof(TokensTabViewModel.AddExistingTokenFileCommand)));
+        addExisting.Bind(IsVisibleProperty, new Binding(nameof(TokensTabViewModel.CanCreateTokenFile)));
+        empty.Children.Add(addExisting);
 
         TextBlock hint = new TextBlock
         {
