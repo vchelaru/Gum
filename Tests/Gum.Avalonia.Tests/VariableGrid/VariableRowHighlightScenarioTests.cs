@@ -88,6 +88,32 @@ public class VariableRowHighlightScenarioTests
     }
 
     [AvaloniaFact]
+    public void ClickingFromOneFieldToAnother_LeavesOnlyTheSecondHighlighted()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave box = grid.Project.AddInstance(button, "Box", "Rectangle");
+        grid.Select(box);
+        grid.Settle();
+
+        foreach ((string first, string second) in new[] { ("Width", "Height"), ("Height", "Width") })
+        {
+            Point firstField = grid.Input.CenterOf(grid.TextField(first));
+            grid.Input.Hover(firstField);
+            grid.Input.ClickAt(firstField);
+            grid.Settle();
+            Point secondField = grid.Input.CenterOf(grid.TextField(second));
+            grid.Input.Hover(secondField);
+            grid.Input.ClickAt(secondField);
+            grid.Settle();
+
+            Highlight.IsHighlighted(box, second).ShouldBeTrue(second);
+            Highlight.IsHighlighted(box, first).ShouldBeFalse(first + " after clicking " + second);
+        }
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
     public void FocusMovedInCode_RequestsACanvasRedraw()
     {
         using VariableGridHarness grid = new VariableGridHarness();
