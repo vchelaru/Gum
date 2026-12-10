@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Gum.Avalonia.Canvas;
@@ -47,6 +48,42 @@ public class VariableRowHighlightScenarioTests
         grid.Select(button);
         Hover(grid, "Width");
         Highlight.IsHighlighted(button, "Width").ShouldBeTrue("the element's own row");
+        HoverAway(grid);
+    }
+
+    [AvaloniaFact]
+    public void LabelScrub_KeepsTheRowHighlighted_UntilReleasedAway()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave box = grid.Project.AddInstance(button, "Box", "Rectangle");
+        grid.Select(box);
+        grid.Settle();
+        Point start = grid.Input.CenterOf(grid.Editor<AvaloniaDataUi.Controls.TextBoxDisplay>("Width").LabelHost);
+        grid.Input.Hover(start);
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("hovered");
+
+        // Pressing the label captures the pointer, which Avalonia reports as leaving the row.
+        grid.Input.PressLeftAt(start);
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("pressed");
+        grid.Input.MoveWithLeftHeld(start + new Point(10, 0));
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("first scrub step");
+        grid.Settle();
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("after the grid settles");
+        grid.Input.MoveWithLeftHeld(start + new Point(400, 300));
+        grid.Settle();
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("dragged off the row");
+
+        grid.Input.Window.MouseUp(start + new Point(400, 300), global::Avalonia.Input.MouseButton.Left, global::Avalonia.Input.RawInputModifiers.None);
+        grid.Settle();
+        Highlight.IsHighlighted(box, "Width").ShouldBeFalse("released away from the row");
+
+        grid.Input.Hover(start);
+        grid.Input.PressLeftAt(start);
+        grid.Input.MoveWithLeftHeld(start + new Point(5, 0));
+        grid.Input.Window.MouseUp(start + new Point(5, 0), global::Avalonia.Input.MouseButton.Left, global::Avalonia.Input.RawInputModifiers.None);
+        grid.Settle();
+        Highlight.IsHighlighted(box, "Width").ShouldBeTrue("released over the row");
         HoverAway(grid);
     }
 
