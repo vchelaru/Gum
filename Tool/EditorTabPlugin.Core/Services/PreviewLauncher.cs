@@ -96,11 +96,7 @@ public class PreviewLauncher : IPreviewLauncher
         {
             // Re-clicking Preview is an explicit ask to bring the window forward, unlike a passive
             // tree-selection change (issue #4717 follow-up).
-            PushSelection(PinnedElement ?? element, activate: true);
-            // The tool holds the foreground right after the click, so it can raise the window on
-            // Windows, where the preview's own raise is refused as a background process (#7542).
-            // Liveness only (IsRunning); which project the preview holds is not consulted.
-            _process?.Activate();
+            BringToFront(PinnedElement ?? element);
             return;
         }
 
@@ -264,7 +260,19 @@ public class PreviewLauncher : IPreviewLauncher
             return false;
         }
         SetPinned(_shownElement);
+        BringToFront(_shownElement);
         return true;
+    }
+
+    /// <summary>
+    /// Shows <paramref name="element"/> in the running preview and raises its window. Called from a
+    /// button click: the tool holds the foreground then, so it can raise the window on Windows, where
+    /// the preview's own raise is refused as a background process (#7542).
+    /// </summary>
+    private void BringToFront(ElementSave? element)
+    {
+        PushSelection(element, activate: true);
+        _process?.Activate();
     }
 
     /// <inheritdoc/>
@@ -275,7 +283,7 @@ public class PreviewLauncher : IPreviewLauncher
             return;
         }
         SetPinned(null);
-        PushSelection(_selectedState.SelectedElement);
+        BringToFront(_selectedState.SelectedElement);
     }
 
     private void SetPinned(ElementSave? element)

@@ -316,6 +316,44 @@ public class PreviewLauncherTests : IDisposable
     }
 
     [Fact]
+    public void Pin_WhileThePreviewRuns_BringsItsWindowToTheFront_LikeLaunch()
+    {
+        ScreenSave dialogue = new ScreenSave { Name = "Dialogue" };
+        PreviewLauncher launcher = LaunchShowing(dialogue, out RecordingPreviewStarter starter);
+        starter.ActivateCount.ShouldBe(0);
+
+        launcher.Pin().ShouldBeTrue();
+
+        starter.ActivateCount.ShouldBe(1);
+        PreviewSelectionMessage? pushed = LastPushed(starter);
+        DeleteSelectionFile(starter);
+        pushed.ShouldNotBeNull();
+        pushed.ElementName.ShouldBe("Dialogue");
+        pushed.Activate.ShouldBeTrue();
+        launcher.PinnedElement.ShouldBe(dialogue);
+    }
+
+    [Fact]
+    public void Unpin_BringsThePreviewToTheFront_ShowingTheCurrentSelection()
+    {
+        ScreenSave dialogue = new ScreenSave { Name = "Dialogue" };
+        ComponentSave button = new ComponentSave { Name = "ButtonStandard" };
+        PreviewLauncher launcher = LaunchShowing(dialogue, out RecordingPreviewStarter starter);
+        launcher.Pin();
+        int activationsAfterPin = starter.ActivateCount;
+        _selectedState.SetupGet(s => s.SelectedElement).Returns(button);
+
+        launcher.Unpin();
+
+        starter.ActivateCount.ShouldBe(activationsAfterPin + 1);
+        PreviewSelectionMessage? pushed = LastPushed(starter);
+        DeleteSelectionFile(starter);
+        pushed.ShouldNotBeNull();
+        pushed.ElementName.ShouldBe("ButtonStandard");
+        pushed.Activate.ShouldBeTrue();
+    }
+
+    [Fact]
     public void PushSelection_WhilePinned_IgnoresAnotherElement()
     {
         ScreenSave dialogue = new ScreenSave { Name = "Dialogue" };
