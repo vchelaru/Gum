@@ -114,8 +114,7 @@ public class ProjectOpenRequestRouter : IProjectOpenRequestRouter
     {
         if (ObjectFinder.Self.GetElementSave(elementName) is { } element)
         {
-            _selectedState.SelectedInstance = null;
-            _selectedState.SelectedElement = element;
+            _selectedState.SelectElementAndInstance(element, null);
         }
     }
 
