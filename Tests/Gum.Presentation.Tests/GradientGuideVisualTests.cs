@@ -21,6 +21,7 @@ namespace Gum.Presentation.Tests;
 public class GradientGuideVisualTests : BaseTestClass
 {
     private readonly SystemManagers? _previousDefault;
+    private readonly System.Action<IRenderableIpso, ISystemManagers, Layer?>? _previousAddRenderable = GraphicalUiElement.AddRenderableToManagers;
     private readonly VariableHighlightState _highlightState = new VariableHighlightState();
     private readonly EditorContext _context;
     private readonly GradientGuideVisual _visual;
@@ -34,7 +35,10 @@ public class GradientGuideVisualTests : BaseTestClass
             ShapeManager = new ShapeManager(),
             TextManager = new TextManager()
         };
-        _context = EditorContextTestHelper.Create();
+        // The tool adds a runtime's renderable to the layer it names (CustomSetPropertyOnRenderable.AddRenderableToManagers).
+        GraphicalUiElement.AddRenderableToManagers = (renderable, _, layer) => layer!.Add(renderable);
+        // The tool's canvas camera is the renderer's, which the shape runtimes read in PreRender.
+        _context = EditorContextTestHelper.Create(camera: SystemManagers.Default.Renderer.Camera);
         _visual = new GradientGuideVisual(_context, Mock.Of<IToolFontService>(), new VariableHighlightMatcher(_highlightState));
     }
 
@@ -44,6 +48,7 @@ public class GradientGuideVisualTests : BaseTestClass
         RenderableRegistry.ClearFactory<IFilledRectangleRenderable>();
         RenderableRegistry.ClearFactory<IStrokedRectangleRenderable>();
         SystemManagers.Default = _previousDefault!;
+        GraphicalUiElement.AddRenderableToManagers = _previousAddRenderable;
         base.Dispose();
     }
 
@@ -187,6 +192,71 @@ public class GradientGuideVisualTests : BaseTestClass
         if (expectedY is float y)
         {
             label.Y.ShouldBe(y, 0.01f);
+        }
+    }
+
+    /// <summary>
+    /// The on-screen width of each visible guide stroke of the internal renderable type <paramref name="renderableType"/>,
+    /// after its runtime resolves the stroke in PreRender, keyed by whether it is an outline (drawn at <see cref="GradientGuideVisual.OutlineZ"/>).
+    /// </summary>
+    private List<(bool IsOutline, float ScreenWidth)> ScreenStrokeWidths(string renderableType, float zoom, bool hasFringeOutside)
+    {
+        List<(bool, float)> widths = new List<(bool, float)>();
+        foreach (RenderableShapeBase shape in _context.OverlayLayer.Renderables.OfType<RenderableShapeBase>()
+            .Where(shape => shape.Visible && shape.GetType().Name == renderableType))
+        {
+            shape.PreRender();
+            // Apos draws a line's 1-pixel anti-aliased fringe outside its stroke, and a stroke thinner
+            // than that fringe as the fringe at StrokeAlphaScale strength. An arc fits it inside.
+            float screenWidth = hasFringeOutside
+                ? (shape.StrokeWidth * zoom + 1) * shape.StrokeAlphaScale
+                : shape.StrokeWidth * zoom;
+            widths.Add((shape.Z == GradientGuideVisual.OutlineZ, screenWidth));
+        }
+        return widths;
+    }
+
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(2f)]
+    public void LinearGuideStrokes_KeepTheirScreenWidthAtAnyZoom(float zoom)
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        SelectGradientRectangle(box, useGradient: true);
+        _context.Camera.Zoom = zoom;
+
+        _highlightState.SetFocused("x2 row", new[] { new HighlightedVariable(box, "GradientX2") });
+        _visual.Update();
+
+        // The connector and both arrow wings: a 1-pixel stroke over a 3-pixel outline.
+        List<(bool IsOutline, float ScreenWidth)> widths = ScreenStrokeWidths("Line", zoom, hasFringeOutside: true);
+        widths.Count.ShouldBe(6);
+        foreach ((bool isOutline, float screenWidth) in widths)
+        {
+            screenWidth.ShouldBe(isOutline ? 3 : 1, 0.05f);
+        }
+    }
+
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(2f)]
+    public void RadialGuideArcs_KeepTheirScreenWidthAtAnyZoom(float zoom)
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        GraphicalUiElement rectangle = SelectGradientRectangle(box, useGradient: true);
+#pragma warning disable CS0618 // the single-slot runtime SelectGradientRectangle makes
+        ((RoundedRectangleRuntime)rectangle).GradientType = GradientType.Radial;
+#pragma warning restore CS0618
+        _context.Camera.Zoom = zoom;
+
+        _highlightState.SetFocused("inner row", new[] { new HighlightedVariable(box, "GradientInnerRadius") });
+        _visual.Update();
+
+        List<(bool IsOutline, float ScreenWidth)> widths = ScreenStrokeWidths("Arc", zoom, hasFringeOutside: false);
+        widths.ShouldNotBeEmpty();
+        foreach ((bool isOutline, float screenWidth) in widths)
+        {
+            screenWidth.ShouldBe(isOutline ? 3 : 1, 0.05f);
         }
     }
 

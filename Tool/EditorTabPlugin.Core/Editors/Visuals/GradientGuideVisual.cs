@@ -1,3 +1,4 @@
+using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Renderables;
@@ -391,6 +392,9 @@ public class GradientGuideVisual : EditorVisualBase
                 Name = name,
                 Z = z,
                 IsFilled = false,
+                // PlaceLine sets a world width already divided by the zoom; a LineRuntime defaults to
+                // ScreenPixel, which would divide by the zoom a second time.
+                StrokeWidthUnits = DimensionUnitType.Absolute,
                 Visible = false,
             };
             line.AddToManagers(_systemManagers, _owner.OverlayLayer);
