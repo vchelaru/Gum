@@ -67,7 +67,8 @@ public interface IPreviewLauncher
 
     /// <summary>
     /// Pins the running preview to the element it is showing, so tool selection changes no longer
-    /// reach it. Returns false (and pins nothing) when no preview is running.
+    /// reach it, and brings its window to the front as <see cref="Launch"/> does for a running
+    /// preview. Returns false (and pins nothing) when no preview is running.
     /// </summary>
     bool Pin();
 
