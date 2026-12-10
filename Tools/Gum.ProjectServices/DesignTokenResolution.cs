@@ -18,6 +18,28 @@ public static class DesignTokenResolution
 {
     private static readonly object Gate = new object();
     private static DesignTokenFileSet? _current;
+    // Token files read from memory instead of disk, by full path: a value a picker drag is previewing.
+    private static readonly Dictionary<string, byte[]> Previews = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Resolves the token file at <paramref name="fullPath"/> from <paramref name="bytes"/> instead of the disk, until it is
+    /// called again with null, so a picker drag previews a value without writing the file. Invalidates, as a write does.
+    /// </summary>
+    public static void SetPreview(string fullPath, byte[]? bytes)
+    {
+        lock (Gate)
+        {
+            if (bytes == null)
+            {
+                Previews.Remove(Path.GetFullPath(fullPath));
+            }
+            else
+            {
+                Previews[Path.GetFullPath(fullPath)] = bytes;
+            }
+        }
+        Invalidate();
+    }
 
     /// <summary>
     /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
@@ -148,7 +170,16 @@ public static class DesignTokenResolution
     {
         string directory = Path.GetDirectoryName(project.FullFileName) ?? Directory.GetCurrentDirectory();
         FileNameCaseChecker caseChecker = new FileNameCaseChecker();
-        return new DesignTokenFileSet(project, files, key, directory, open: null, caseChecker.FindCaseMismatch);
+        Func<string, Stream>? open = null;
+        lock (Gate)
+        {
+            if (Previews.Count > 0)
+            {
+                Dictionary<string, byte[]> previews = new Dictionary<string, byte[]>(Previews, StringComparer.Ordinal);
+                open = path => previews.TryGetValue(Path.GetFullPath(path), out byte[]? bytes) ? new MemoryStream(bytes, writable: false) : File.OpenRead(path);
+            }
+        }
+        return new DesignTokenFileSet(project, files, key, directory, open, caseChecker.FindCaseMismatch);
     }
 
     private static IReadOnlyList<DesignTokenInfo> GetTokens(DesignTokenFileSet files, bool forTokensTab)

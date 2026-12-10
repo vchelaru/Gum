@@ -161,11 +161,11 @@ public class TokensTabScenarioTests
         Flyout flyout = (Flyout)swatch.Flyout!;
         string Hex() => $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}".ToLowerInvariant();
 
-        // Each drag step writes the file and re-bakes the rows that read the token, with the picker still open.
+        // Each drag step re-bakes the rows that read the token in memory, with the picker still open; the file waits for the close.
         input.PressLeftAt(PointIn(input, square, 0.25, 0.25));
         input.MoveWithLeftHeld(PointIn(input, square, 0.3, 0.5));
         flyout.IsOpen.ShouldBeTrue("a drag step must not close the picker");
-        File.ReadAllText(tokenPath).ShouldContain(Hex());
+        File.ReadAllText(tokenPath).ShouldBe(tokens, "a drag step is previewed in memory, not written");
         CardRed().ShouldBe((int)picker.Color.R);
         CardRed().ShouldNotBe(255);
         int firstStepRed = CardRed();
@@ -174,7 +174,7 @@ public class TokensTabScenarioTests
         input.Window.MouseUp(PointIn(input, square, 0.99, 0.01), MouseButton.Left, RawInputModifiers.None);
         input.Layout();
         flyout.IsOpen.ShouldBeTrue("releasing the drag leaves the picker open");
-        File.ReadAllText(tokenPath).ShouldContain(Hex());
+        File.ReadAllText(tokenPath).ShouldBe(tokens);
         CardRed().ShouldBe((int)picker.Color.R);
         CardRed().ShouldNotBe(firstStepRed);
         viewModel.Rows.Single(item => item.Path == "colors.accent").SwatchColor!.ToLowerInvariant().ShouldBe(Hex(),
