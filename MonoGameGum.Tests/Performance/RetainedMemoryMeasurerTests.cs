@@ -33,7 +33,9 @@ public class RetainedMemoryMeasurerTests
             return new byte[1000];
         }, count);
 
-        result.BytesPerInstance.ShouldBe(1024, result.ToString());
+        // The disturbed batches read 994 and 1014 bytes, outside the tolerance. Two undisturbed batches can both read
+        // 8 bytes off (seen on macOS arm64), which is 0.004 bytes per instance.
+        result.BytesPerInstance.ShouldBeInRange(1022, 1026, result.ToString());
     }
 
     [Fact]
