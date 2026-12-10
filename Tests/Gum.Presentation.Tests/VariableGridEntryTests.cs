@@ -203,6 +203,81 @@ public class VariableGridEntryTests : BaseTestClass
         sut.GetMakeDefaultPreviewValue().ShouldBe(0f);
     }
 
+    private static (ComponentSave component, InstanceSave instance, StateSaveCategory category, StateSave enabled) CreateComponentWithCategoryState()
+    {
+        ComponentSave component = CreateComponent("Button");
+        InstanceSave instance = new() { Name = "Background", BaseType = "NineSlice", ParentContainer = component };
+        component.Instances.Add(instance);
+        StateSaveCategory category = new StateSaveCategory { Name = "ButtonCategory" };
+        StateSave enabled = new StateSave { Name = "Enabled", ParentContainer = component };
+        category.States.Add(enabled);
+        component.Categories.Add(category);
+        return (component, instance, category, enabled);
+    }
+
+    [Theory]
+    [InlineData("Name")]
+    [InlineData("BaseType")]
+    [InlineData("Locked")]
+    [InlineData("IsSlot")]
+    public void IsDefault_ShouldBeTrue_WhenInstancePropertyNotStoredPerStateIsShownInCategoryState(string rootName)
+    {
+        (ComponentSave component, InstanceSave instance, StateSaveCategory category, StateSave enabled) = CreateComponentWithCategoryState();
+
+        VariableGridEntry sut = CreateSut("Background." + rootName, enabled, component, instance, stateSaveCategory: category);
+
+        sut.IsDefault.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("Name")]
+    [InlineData("BaseType")]
+    public void IsDefault_ShouldBeTrue_WhenElementPropertyNotStoredPerStateIsShownInCategoryState(string rootName)
+    {
+        (ComponentSave component, _, StateSaveCategory category, StateSave enabled) = CreateComponentWithCategoryState();
+        component.BaseType = "Container";
+
+        VariableGridEntry sut = CreateSut(rootName, enabled, component, stateSaveCategory: category);
+
+        sut.IsDefault.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("Name")]
+    [InlineData("BaseType")]
+    [InlineData("Locked")]
+    [InlineData("IsSlot")]
+    public void IsDefault_ShouldBeFalse_WhenInstancePropertyNotStoredPerStateIsShownInDefaultState(string rootName)
+    {
+        (ComponentSave component, InstanceSave instance, _, _) = CreateComponentWithCategoryState();
+
+        VariableGridEntry sut = CreateSut("Background." + rootName, component.GetDefaultStateOrThrow(), component, instance);
+
+        sut.IsDefault.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsDefault_ShouldBeFalse_WhenVariableIsSetInTheCategoryState()
+    {
+        (ComponentSave component, InstanceSave instance, StateSaveCategory category, StateSave enabled) = CreateComponentWithCategoryState();
+        enabled.SetValue("Background.Red", 200, "int");
+
+        VariableGridEntry sut = CreateSut("Background.Red", enabled, component, instance, stateSaveCategory: category);
+
+        sut.IsDefault.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsDefault_ShouldBeTrue_WhenVariableIsOnlySetInTheDefaultState()
+    {
+        (ComponentSave component, InstanceSave instance, StateSaveCategory category, StateSave enabled) = CreateComponentWithCategoryState();
+        component.GetDefaultStateOrThrow().SetValue("Background.Red", 200, "int");
+
+        VariableGridEntry sut = CreateSut("Background.Red", enabled, component, instance, stateSaveCategory: category);
+
+        sut.IsDefault.ShouldBeTrue();
+    }
+
     [Fact]
     public void ResetToDefault_ShouldSetCategoryStateToZero_WhenTheDefaultStatesCustomVariableHasNoValue()
     {
