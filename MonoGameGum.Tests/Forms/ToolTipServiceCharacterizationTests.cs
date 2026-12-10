@@ -23,6 +23,8 @@ public class ToolTipServiceCharacterizationTests : BaseTestClass
         ToolTipService.InitialShowDelay = TimeSpan.FromMilliseconds(500);
         ToolTipService.ShowDuration = TimeSpan.FromMilliseconds(5000);
         ToolTipService.BetweenShowDelay = TimeSpan.FromMilliseconds(100);
+        ToolTipService.HorizontalOffset = 12;
+        ToolTipService.VerticalOffset = 20;
     }
 
     public override void Dispose()
@@ -31,6 +33,8 @@ public class ToolTipServiceCharacterizationTests : BaseTestClass
         ToolTipService.InitialShowDelay = TimeSpan.FromMilliseconds(500);
         ToolTipService.ShowDuration = TimeSpan.FromMilliseconds(5000);
         ToolTipService.BetweenShowDelay = TimeSpan.FromMilliseconds(100);
+        ToolTipService.HorizontalOffset = 12;
+        ToolTipService.VerticalOffset = 20;
         base.Dispose();
     }
 
@@ -150,6 +154,21 @@ public class ToolTipServiceCharacterizationTests : BaseTestClass
         Tooltip tooltip = ToolTipService.GetTooltip(button)!;
         tooltip.Visual.X.ShouldBe(ToolTipTestHarness.CursorX + 12);
         tooltip.Visual.Y.ShouldBe(ToolTipTestHarness.CursorY + 20);
+    }
+
+    [Fact]
+    public void Open_WithChangedOffsets_PlacesTheTooltipAtThoseOffsetsFromTheCursor()
+    {
+        ToolTipService.HorizontalOffset = 40;
+        ToolTipService.VerticalOffset = 64;
+        Button button = CreateHost("hi");
+        Mock<ICursor> cursor = ToolTipTestHarness.SetupCursor();
+
+        ToolTipTestHarness.HoverUntilOpen(cursor, button.Visual);
+
+        Tooltip tooltip = ToolTipService.GetTooltip(button)!;
+        tooltip.Visual.X.ShouldBe(ToolTipTestHarness.CursorX + 40);
+        tooltip.Visual.Y.ShouldBe(ToolTipTestHarness.CursorY + 64);
     }
 
     [Fact]

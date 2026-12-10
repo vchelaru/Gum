@@ -32,6 +32,8 @@ public class ToolTipRefreshIntervalTests : BaseTestClass
         ToolTipService.ShowDuration = TimeSpan.FromMilliseconds(5000);
         ToolTipService.BetweenShowDelay = TimeSpan.FromMilliseconds(100);
         ToolTipService.RefreshInterval = TimeSpan.Zero;
+        ToolTipService.HorizontalOffset = 12;
+        ToolTipService.VerticalOffset = 20;
     }
 
     private static int OpenCount => FrameworkElement.PopupRoot.Children.Count;
@@ -67,6 +69,26 @@ public class ToolTipRefreshIntervalTests : BaseTestClass
 
         calls.ShouldBe(1);
         ContentOf(row).ShouldBe("n=1");
+    }
+
+    [Fact]
+    public void On_RefreshWithNewText_KeepsTheTooltipAtTheChangedOffsets()
+    {
+        ToolTipService.RefreshInterval = TimeSpan.FromSeconds(1);
+        ToolTipService.HorizontalOffset = 40;
+        ToolTipService.VerticalOffset = 64;
+        int calls = 0;
+        ContainerRuntime row = CreateContainerInRoot();
+        ToolTipService.SetToolTip(row, () => "n=" + ++calls);
+        Mock<ICursor> cursor = ToolTipTestHarness.SetupCursor();
+        ToolTipTestHarness.HoverUntilOpen(cursor, row);   // opens at 0.6
+
+        ToolTipTestHarness.TickTo(1.6);
+
+        ContentOf(row).ShouldBe("n=2");
+        Tooltip tooltip = ToolTipService.GetTooltip(row)!;
+        tooltip.Visual.X.ShouldBe(ToolTipTestHarness.CursorX + 40);
+        tooltip.Visual.Y.ShouldBe(ToolTipTestHarness.CursorY + 64);
     }
 
     [Fact]

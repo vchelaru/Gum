@@ -114,6 +114,18 @@ ToolTipService.BetweenShowDelay = TimeSpan.FromMilliseconds(50);
 
 These settings apply to every tooltip in your application.
 
+## Moving the Tooltip Away From the Cursor
+
+A tooltip opens below and to the right of the cursor, offset by `ToolTipService.HorizontalOffset` (default 12) and `ToolTipService.VerticalOffset` (default 20) in Gum units. If your game uses a large cursor, raise these so the cursor does not cover the tooltip:
+
+```csharp
+// Initialize, or whenever the cursor size changes
+ToolTipService.HorizontalOffset = 32;
+ToolTipService.VerticalOffset = 48;
+```
+
+The change applies the next time a tooltip opens. An open tooltip whose content refreshes on an interval picks up the new offsets at its next refresh.
+
 ## Programmatic Show and Hide
 
 You can also construct a `Tooltip` directly and show or hide it from code. This is useful when you need to display a tooltip in response to something other than hover (for example a keyboard shortcut or a validation error):
