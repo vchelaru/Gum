@@ -164,11 +164,16 @@ ones whose interaction language most diverges between the cloned theme and the n
 the code-only theme's state-wiring method directly.
 
 The reverse holds for Default. When a behavior picks the category from IsEnabled
-(`ButtonCategoryState = IsEnabled ? "Enabled" : ...`), the Enabled state always sits on top of Default,
-at runtime and on the tool canvas. So Default does not repeat a reference row that Enabled already has,
-and its stored value is left alone. `DefaultStateReferenceTemplateTests` enforces this, and
-`EnabledStateReferenceRule` exempts those Default values from the wired check. Slider, ScrollViewer and
-MenuItemSubmenuPopup have no such behavior line, so their Default keeps its rows.
+(`ButtonCategoryState = IsEnabled ? "Enabled" : ...`), the state that line picks with the Forms defaults
+(Enabled; EnabledOff for CheckBox, RadioButton and Toggle; Collapsed for Expander) always sits on top of
+Default, at runtime and on the tool canvas. So Default does not repeat a reference row that state already
+has, and its stored value is left alone. This covers every control with such a line: Slider and ScrollViewer
+have one, and MenuItemSubmenuPopup has the constant `ScrollViewerCategoryState = "Enabled"` (no IsEnabled
+property; the runtime wraps it in an enabled ScrollViewer). TabItem's line picks Selected/Unselected, so its
+Default keeps its rows. `DefaultStateReferenceTemplateTests` enforces this and requires a tool-only line for
+every behavior category with an Enabled state; `EnabledStateReferenceRule` exempts those Default values from
+the wired check. Plain Default values equal to the category state's are kept, since previews of the other
+category states read them.
 
 ## Recoloring after a clone
 

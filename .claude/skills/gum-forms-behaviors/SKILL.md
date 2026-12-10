@@ -130,6 +130,7 @@ State-mapped (FormsProperty + ToolOnlyVariableReference, three-tier default reso
 - `Value`/`Minimum`/`Maximum` — ProgressBar and Slider. The left side names a child instance: `IndicatorInstance.Width` (ProgressBar) and `ThumbInstance.X` (Slider) get the percent of the way from Minimum to Maximum, as `ProgressBar.UpdateIndicatorWidth` and `Slider.UpdateThumbPositionAccordingToValue` set them at runtime. Slider also hides its exposed alias `SliderPercent`.
 - `VerticalScrollBarVisibility` and `Orientation` — ListBox and ItemsControl. `VerticalScrollBarInstance.Visible` is true only for Visible (Auto matches an empty list at runtime), and `InnerPanelInstance.ChildrenLayout` follows `Orientation` as on StackPanel. Both left sides are hidden on instances.
 - `IsEnabled` — ListBoxItem and Menu too, whose components have a Disabled state their runtime `UpdateState` applies.
+- `IsEnabled` — Slider and ScrollViewer (`<X>CategoryState = IsEnabled ? "Enabled" : "Disabled"`, as `GetDesiredState` picks at runtime; ScrollViewer has no Disabled state, so a disabled one keeps Enabled's values). MenuItemSubmenuPopup has no IsEnabled, so its line is the constant `ScrollViewerCategoryState = "Enabled"`. `DefaultStateReferenceTemplateTests` fails for a behavior category with an Enabled state and no such line.
 
 `FormsPropertyCanvasPreviewTests` (Gum.Presentation.Tests) checks each previewed property against the runtime and fails when a new FormsProperty is neither previewed nor listed with the reason it draws nothing (or why the canvas cannot follow it yet).
 

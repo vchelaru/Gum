@@ -13,12 +13,33 @@ namespace Gum.ProjectServices.Tests;
 /// A Forms control always shows one of its category states (Enabled when nothing else applies), at runtime and on
 /// the tool canvas, so a reference row in a template's Default state whose left side the Enabled state also
 /// references is never what shows. Keeping it there means a theme author has to change the reference in two
-/// places, so the templates keep it only in the category states. Applies to components whose behavior drives the
-/// category from IsEnabled; others (Slider, ScrollViewer) show their Default values in the tool and keep the row.
+/// places, so the templates keep it only in the category states. Applies to the category state a behavior line
+/// picks from IsEnabled (EnabledOff for a checkable control) or names as a constant. TabItem's line picks
+/// Selected/Unselected, so its Default keeps the rows its EnabledOff state repeats.
 /// </summary>
 public class DefaultStateReferenceTemplateTests
 {
     public static IEnumerable<object[]> TemplateDirectories() => CategoryStateConsistencyTemplateTests.TemplateDirectories();
+
+    /// <summary>
+    /// The runtime control applies its category state on creation (<c>FrameworkElement.GetDesiredState</c>), so a
+    /// behavior category with an Enabled state needs the tool-only line that shows the same state on the canvas.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TemplateDirectories))]
+    public void BehaviorCategoryWithEnabledState_ShouldBeDrivenByAToolOnlyLine(string templateDir)
+    {
+        GumProjectSave project = Load(templateDir);
+
+        List<string> undriven = project.Behaviors
+            .SelectMany(behavior => behavior.Categories
+                .Where(category => category.States.Any(state => state.Name.StartsWith("Enabled", StringComparison.Ordinal)))
+                .Where(category => !behavior.ToolOnlyVariableReferences.Any(line => EnabledStateReferenceRule.LeftSide(line) == category.Name + "State"))
+                .Select(category => $"{behavior.Name} {category.Name}"))
+            .ToList();
+
+        undriven.ShouldBeEmpty(string.Join(Environment.NewLine, undriven));
+    }
 
     [Theory]
     [MemberData(nameof(TemplateDirectories))]

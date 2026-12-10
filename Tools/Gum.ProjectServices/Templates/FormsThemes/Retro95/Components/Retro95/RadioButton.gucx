@@ -199,7 +199,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Retro95/Styles.WhiteFill.FillColor</string>
         <string>StrokeColor = Components/Retro95/Styles.ShadowOuter.FillColor</string>
       </Value>
     </VariableList>
@@ -220,7 +219,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Retro95/Styles.Text.FillColor</string>
         <string>Font = Components/Retro95/Styles.Normal.Font</string>
         <string>FontSize = Components/Retro95/Styles.Normal.FontSize</string>
       </Value>

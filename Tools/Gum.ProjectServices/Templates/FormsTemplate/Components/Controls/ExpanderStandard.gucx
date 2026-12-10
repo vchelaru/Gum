@@ -191,18 +191,6 @@
     <Variable Type="DimensionUnitType" Name="WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>TextInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Styles.DarkGray.FillColor</string>
-        <string>Font = Components/Styles.Normal.Font</string>
-        <string>FontSize = Components/Styles.Normal.FontSize</string>
-      </Value>
-    </VariableList>
   </State>
   <Category>
     <Name>ExpanderCategory</Name>

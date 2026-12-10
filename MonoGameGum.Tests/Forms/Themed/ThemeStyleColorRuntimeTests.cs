@@ -159,19 +159,36 @@ public class ThemeStyleColorRuntimeTests : FileThemeInputTestBase
         styles.DefaultState!.SetValue($"{instance}.{prefix}Blue", color.Blue, "int");
     }
 
-    // Enabled-state rows of a control whose behavior picks the category from IsEnabled that read a Styles color.
+    // Rows that read a Styles color in the state a behavior line reading IsEnabled (or naming a constant) picks with
+    // the Forms defaults: Enabled, EnabledOff for a checkable control.
     private static IEnumerable<(string Owner, string Left, string Right)> GetEnabledStylesColorRows(GumProjectSave project, ComponentSave component)
     {
         string stylesName = "Components/" + Styles(project).Name + ".";
+        List<BehaviorSave> behaviors = component.Behaviors
+            .Select(reference => project.Behaviors.FirstOrDefault(item => item.Name == reference.BehaviorName))
+            .OfType<BehaviorSave>()
+            .ToList();
+        Dictionary<string, object?> formsDefaults = new();
+        foreach (VariableSave property in behaviors.SelectMany(behavior => behavior.FormsProperties))
+        {
+            formsDefaults.TryAdd(property.Name, property.Value);
+        }
         foreach (StateSaveCategory category in component.Categories)
         {
-            bool drivenByIsEnabled = component.Behaviors
-                .Select(reference => project.Behaviors.FirstOrDefault(item => item.Name == reference.BehaviorName))
-                .OfType<BehaviorSave>()
-                .SelectMany(behavior => behavior.ToolOnlyVariableReferences)
-                .Any(line => line.StartsWith(category.Name + "State ") && line.Contains("IsEnabled") && line.Contains("\"Enabled\""));
-            StateSave? enabled = category.States.FirstOrDefault(item => item.Name == "Enabled");
-            if (!drivenByIsEnabled || enabled == null)
+            string? categoryLine = behaviors.SelectMany(behavior => behavior.ToolOnlyVariableReferences)
+                .Where(line => line.StartsWith(category.Name + "State "))
+                .Select(line => line.Split('=', 2)[1].Trim())
+                .FirstOrDefault(item => item.Contains("IsEnabled") || (item.StartsWith('"') && item.Count(c => c == '"') == 2));
+            if (categoryLine == null)
+            {
+                continue;
+            }
+            Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax syntax = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(
+                Gum.Expressions.EvaluatedSyntax.ConvertToCSharpSyntax(categoryLine));
+            string? stateName = Gum.Expressions.EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(syntax,
+                name => formsDefaults.TryGetValue(name, out object? value) ? value : null)?.Value as string;
+            StateSave? enabled = category.States.FirstOrDefault(item => item.Name == stateName);
+            if (enabled == null)
             {
                 continue;
             }

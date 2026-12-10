@@ -138,19 +138,23 @@ public class ThemeStyleColorCanvasTests : BaseTestClass
     private static ComponentSave Styles(GumProjectSave project) =>
         project.Components.Single(item => item.Name == "Styles" || item.Name.EndsWith("/Styles"));
 
-    // Enabled-state rows of a control whose behavior picks the category from IsEnabled that read a Styles color,
-    // on an instance of a standard element (what the canvas draws).
+    // Rows that read a Styles color, on an instance of a standard element (what the canvas draws), in the state a
+    // behavior line reading IsEnabled (or naming a constant) picks with the Forms defaults: Enabled, EnabledOff for a
+    // checkable control.
     private static IEnumerable<(string Owner, string Left, string Right)> GetEnabledStylesColorRows(GumProjectSave project, ComponentSave component)
     {
         string stylesName = "Components/" + Styles(project).Name + ".";
+        List<string> activeNames = BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(component).Select(item => item.Name).ToList();
         foreach (StateSaveCategory category in component.Categories)
         {
             bool drivenByIsEnabled = component.Behaviors
                 .Select(reference => project.Behaviors.FirstOrDefault(item => item.Name == reference.BehaviorName))
                 .OfType<BehaviorSave>()
                 .SelectMany(behavior => behavior.ToolOnlyVariableReferences)
-                .Any(line => line.StartsWith(category.Name + "State ") && line.Contains("IsEnabled") && line.Contains("\"Enabled\""));
-            StateSave? enabled = category.States.FirstOrDefault(item => item.Name == "Enabled");
+                .Where(line => line.StartsWith(category.Name + "State "))
+                .Select(line => line.Split('=', 2)[1].Trim())
+                .Any(right => right.Contains("IsEnabled") || (right.StartsWith('"') && right.Count(item => item == '"') == 2));
+            StateSave? enabled = category.States.FirstOrDefault(item => activeNames.Contains(item.Name));
             if (!drivenByIsEnabled || enabled == null)
             {
                 continue;
