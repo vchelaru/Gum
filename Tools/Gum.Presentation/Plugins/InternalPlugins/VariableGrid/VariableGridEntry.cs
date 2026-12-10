@@ -211,6 +211,12 @@ public class VariableGridEntry
     {
         get
         {
+            // StateSave.GetValue answers these from the element or instance itself, whatever the
+            // state, so no non-default state ever sets them.
+            if (RootVariableName is "Name" or "BaseType" or "Locked" or "IsSlot" && IsNonDefaultState)
+            {
+                return true;
+            }
             if (RootVariableName == "Name")
             {
                 // this can never be default, and if it is that causes all kinds of weirdness in variable displays.
@@ -537,6 +543,9 @@ public class VariableGridEntry
     }
 
     private object? GetValueStrictlyOnSelectedState() => _stateSave?.GetValue(_variableName);
+
+    private bool IsNonDefaultState => StateSaveCategory != null
+        || (ElementSave != null && _stateSave != null && _stateSave != ElementSave.DefaultState);
 
     /// <summary>
     /// Headless replacement for <c>ElementSaveExtensionMethodsGumTool.GetVariableFromThisOrBase</c>
