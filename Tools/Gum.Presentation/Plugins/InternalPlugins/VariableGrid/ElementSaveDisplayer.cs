@@ -1201,12 +1201,14 @@ public class ElementSaveDisplayer
             {
                 var qualifiedName = instanceSave.Name + "." + defaultVariable.Name;
                 var currentState = _selectedState.SelectedStateSave;
-                var isExplicitlySet = currentState?.Variables.Any(v => v.Name == qualifiedName) == true;
+                var authored = currentState?.Variables.FirstOrDefault(v => v.Name == qualifiedName);
                 // A value materialized by a behavior tool-only reference (e.g.
                 // ButtonCategoryState = IsEnabled ? "Enabled" : "Disabled") is not user-authored,
                 // so the "explicitly set" escape hatch must not un-hide it - otherwise it surfaces
                 // as an editable combo that fights the FormsProperty driving it (issue #3028).
-                if (!isExplicitlySet || ObjectFinder.Self.IsVariableDrivenByToolOnlyReference(elementSave, hiddenCheckName))
+                // A value no driving line can produce (a ScrollViewer instance authoring Focused) was
+                // authored by hand, so it stays visible.
+                if (authored == null || IsProducibleByToolOnlyReference(elementSave, hiddenCheckName, authored.Value))
                 {
                     shouldInclude = false;
                 }
@@ -1298,6 +1300,37 @@ public class ElementSaveDisplayer
                 SetBy: _subtextLogic.GetCategorySettings(defaultVariable, name, elementSave, instanceSave));
         }
         return null;
+    }
+
+    // Whether a behavior tool-only line drives variableName and could have written value: a string the line names
+    // as a literal, or any value of a line that is not a category-state choice between literals.
+    private static bool IsProducibleByToolOnlyReference(ElementSave elementSave, string variableName, object? value)
+    {
+        if (!ObjectFinder.Self.IsVariableDrivenByToolOnlyReference(elementSave, variableName))
+        {
+            return false;
+        }
+        if (value is not string text)
+        {
+            return true;
+        }
+
+        for (ElementSave? current = elementSave; current != null; current = ObjectFinder.Self.GetBaseElement(current))
+        {
+            foreach (BehaviorSave behavior in current.Behaviors.Select(ObjectFinder.Self.GetBehavior).OfType<BehaviorSave>())
+            {
+                foreach (string line in behavior.ToolOnlyVariableReferences)
+                {
+                    string[] sides = line.Split('=', 2);
+                    if (sides.Length == 2 && sides[0].Trim() == variableName &&
+                        (!sides[1].Contains('"') || sides[1].Contains($"\"{text}\"")))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void AddDefaultChildContainerProperty(List<PropertyData> propertyList, bool isDefault)
