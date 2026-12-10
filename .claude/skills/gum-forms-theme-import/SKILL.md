@@ -240,6 +240,8 @@ and drops the `SourcePath` from the staged `GumProject.gumx`'s behavior referenc
 Add Forms and Import from .gumx load a staged theme as a normal source; a `SourcePath` into the
 repo's `FormsBehaviors` would dangle there. A theme built before that (a stale tool build) still has them, so `FormsThemeImporter` refuses to import a theme whose `GumxSourceProblems.Find` is not empty and lists each file, instead of adding components that point at behaviors the project never gets.
 
+A theme folder ships no `ProjectCodeSettings.codsj` with a `CodeProjectRoot` (`FormsThemesTemplateTests.CodeSettings_ShouldNotPointOutsideTheTemplate`): opened as a project, that root points outside the theme and the GUM0005 orphan-code scan walks unrelated folders.
+
 ## Verifying theme content changes
 
 **Structural checks prove the XML is well-formed; they prove nothing about whether the theme
