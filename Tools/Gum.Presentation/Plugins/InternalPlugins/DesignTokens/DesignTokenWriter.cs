@@ -91,8 +91,7 @@ public class DesignTokenWriter : IDesignTokenWriter
     private readonly IOutputManager _outputManager;
     private readonly IMessenger? _messenger;
     private readonly Dictionary<string, TokenFileHistory> _histories;
-    // Per file, the bytes an intermediate edit previews until the full one, and the elements the preview changed in memory.
-    private readonly Dictionary<string, byte[]> _previews = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    // The elements the open preview (DesignTokenResolution.GetPreview) changed in memory, saved by the full commit.
     private readonly HashSet<ElementSave> _previewChanged = new HashSet<ElementSave>();
 
     /// <summary>Creates the writer.</summary>
@@ -176,25 +175,29 @@ public class DesignTokenWriter : IDesignTokenWriter
         }
         // A preview is never written, so the disk holds the bytes from before the pick.
         byte[] before = File.ReadAllBytes(fullPath);
-        string key = Key(fullPath);
+        // Anything that changes the token data ends a preview (DesignTokenResolution.Invalidate), and re-bakes or reloads
+        // the elements it changed, so a preview that is gone leaves nothing here to save.
+        byte[]? shown = DesignTokenResolution.GetPreview(fullPath);
+        if (shown == null)
+        {
+            _previewChanged.Clear();
+        }
         if (commitType == SetPropertyCommitType.Intermediate)
         {
-            TokenDocument previewed = TokenDocument.Load(_previews.TryGetValue(key, out byte[]? shown) ? shown : before);
+            TokenDocument previewed = TokenDocument.Load(shown ?? before);
             if (!Apply(previewed, edit, out refusal))
             {
                 return false;
             }
-            byte[] preview = previewed.ToUtf8Bytes();
-            _previews[key] = preview;
-            DesignTokenResolution.SetPreview(fullPath, preview);
+            DesignTokenResolution.SetPreview(fullPath, previewed.ToUtf8Bytes());
             RebakePreview();
             return true;
         }
-        if (!_previews.Remove(key))
+        if (shown == null)
         {
             return TryCommit(fullPath, before, description, edit, out refusal, rename, out _);
         }
-        DesignTokenResolution.SetPreview(fullPath, null);
+        DesignTokenResolution.Invalidate();
         bool committed = TryCommit(fullPath, before, description, edit, out refusal, rename, out bool rebaked);
         if (!rebaked)
         {
@@ -288,6 +291,9 @@ public class DesignTokenWriter : IDesignTokenWriter
     /// <inheritdoc/>
     public void ClearHistory()
     {
+        // A project load replaces the token data, so an open preview ends with it.
+        DesignTokenResolution.Invalidate();
+        _previewChanged.Clear();
         _histories.Clear();
         HistoryChanged?.Invoke(null);
     }

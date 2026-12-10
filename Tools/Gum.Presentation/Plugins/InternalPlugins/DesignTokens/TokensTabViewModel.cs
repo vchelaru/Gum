@@ -134,8 +134,8 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private string? _shownKey;
     private bool _isRefreshing;
     private (string Path, string Message, DesignTokenTypographyField? Field, string? Text)? _refusal;
-    // The token whose value an open picker is previewing: its row is kept as it is until the full commit, so the picker
-    // stays open on it.
+    // The token whose value an open picker previewed last: its row is kept as it is while the preview lasts, so the picker
+    // stays open on it. The preview itself (DesignTokenResolution.GetPreview) decides whether one is open.
     private string? _previewPath;
 
     /// <summary>Creates the view model.</summary>
@@ -1126,11 +1126,12 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         List<DesignTokenTableRow> shown = _allRows
             .Where(row => row.IsToken ? tokens.Contains(row) : tokens.Any(token => GroupOf(token.Path) == row.Path))
             .ToList();
-        if (_previewPath != null && shown.Select(row => (row.IsGroup, row.Path)).SequenceEqual(Rows.Select(row => (row.IsGroup, row.Path))))
+        string? previewPath = SelectedFile != null && DesignTokenResolution.GetPreview(SelectedFile.FullPath) != null ? _previewPath : null;
+        if (previewPath != null && shown.Select(row => (row.IsGroup, row.Path)).SequenceEqual(Rows.Select(row => (row.IsGroup, row.Path))))
         {
             for (int i = 0; i < shown.Count; i++)
             {
-                if (Rows[i] != shown[i] && Rows[i].Path != _previewPath)
+                if (Rows[i] != shown[i] && Rows[i].Path != previewPath)
                 {
                     Rows[i] = shown[i];
                 }

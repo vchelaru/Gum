@@ -22,23 +22,27 @@ public static class DesignTokenResolution
     private static readonly Dictionary<string, byte[]> Previews = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
     /// <summary>
-    /// Resolves the token file at <paramref name="fullPath"/> from <paramref name="bytes"/> instead of the disk, until it is
-    /// called again with null, so a picker drag previews a value without writing the file. Invalidates, as a write does.
+    /// Resolves the token file at <paramref name="fullPath"/> from <paramref name="bytes"/> instead of the disk, so a picker
+    /// drag previews a value without writing the file. The preview lasts until <see cref="Invalidate"/>, which every change
+    /// to the token data runs (a write, an undo, an outside edit, a project load), so nothing outlives the data it previews.
     /// </summary>
-    public static void SetPreview(string fullPath, byte[]? bytes)
+    public static void SetPreview(string fullPath, byte[] bytes)
     {
         lock (Gate)
         {
-            if (bytes == null)
-            {
-                Previews.Remove(Path.GetFullPath(fullPath));
-            }
-            else
-            {
-                Previews[Path.GetFullPath(fullPath)] = bytes;
-            }
+            Previews[Path.GetFullPath(fullPath)] = bytes;
+            _current = null;
+            Generation++;
         }
-        Invalidate();
+    }
+
+    /// <summary>The bytes <see cref="SetPreview"/> gave the token file at <paramref name="fullPath"/>, or null when it reads the disk.</summary>
+    public static byte[]? GetPreview(string fullPath)
+    {
+        lock (Gate)
+        {
+            return Previews.TryGetValue(Path.GetFullPath(fullPath), out byte[]? bytes) ? bytes : null;
+        }
     }
 
     /// <summary>
@@ -54,12 +58,14 @@ public static class DesignTokenResolution
     }
 
     /// <summary>
-    /// Forgets every token file read so far, so the next resolve reads them again. Call when a token file changes on disk.
+    /// Forgets every token file read so far and every preview, so the next resolve reads the disk again. Call when a token
+    /// file changes on disk.
     /// </summary>
     public static void Invalidate()
     {
         lock (Gate)
         {
+            Previews.Clear();
             _current = null;
             Generation++;
         }

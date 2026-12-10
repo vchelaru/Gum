@@ -334,7 +334,9 @@ public class DesignTokenWriterTests : BaseTestClass
         _sut.TryEdit(_tokenPath, "Set numbers.missing to 35", document => document.SetValue("numbers.missing", 35.0), out _,
             commitType: SetPropertyCommitType.Intermediate).ShouldBeFalse();
 
-        CardWidth.ShouldBe(30f);
+        CardWidth.ShouldBe(30f, "the card keeps the last good preview");
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens, "the refused step writes nothing, and neither did the good one");
+        System.Text.Encoding.UTF8.GetString(DesignTokenResolution.GetPreview(_tokenPath)!).ShouldContain("30");
 
         _sut.TryEdit(_tokenPath, "Set numbers.padding to 50", document => document.SetValue("numbers.padding", 50.0), out _).ShouldBeTrue();
 
@@ -356,5 +358,33 @@ public class DesignTokenWriterTests : BaseTestClass
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
         CardWidth.ShouldBe(24f);
         _sut.CanUndo(_tokenPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Undo_DuringAnOpenPreview_EndsThePreview_AndTheRowsTakeTheRestoredFile()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 32", document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+        CardWidth.ShouldBe(30f);
+
+        _sut.Undo(_tokenPath);
+
+        DesignTokenResolution.GetPreview(_tokenPath).ShouldBeNull();
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+    }
+
+    [Fact]
+    public void ClearHistory_AsAProjectLoadDoes_DuringAnOpenPreview_EndsThePreview()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+
+        _sut.ClearHistory();
+
+        DesignTokenResolution.GetPreview(_tokenPath).ShouldBeNull();
+        DesignTokenResolution.Resolve(_project, "{Design:numbers.padding}", out string resolved, out _).ShouldBeTrue();
+        resolved.ShouldBe("(24)");
     }
 }
