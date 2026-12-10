@@ -302,12 +302,15 @@ public partial class HeadlessErrorChecker : IHeadlessErrorChecker
                 {
                     continue;
                 }
-                ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(matchedState, sourceObject: null);
+                // A row on an instance inside the instance's type (e.g. BevelOuterTop.VariableReferences)
+                // sets that inner instance's variable, so it is qualified by both instance names.
+                string? innerInstance = variableList.SourceObject;
+                ElementSave? channelOwner = ElementSaveExtensions.ResolveChannelOwner(matchedState, innerInstance);
                 foreach (string referenceString in variableList.ValueAsIList)
                 {
                     foreach (string expandedReferenceString in ElementSaveExtensions.ExpandCompositeReferenceLine(referenceString, channelOwner, variableList.ValueAsIList))
                     {
-                        if (TryParseReference(expandedReferenceString, sourceObject: null, out string leftOnInstance, out string right))
+                        if (TryParseReference(expandedReferenceString, innerInstance, out string leftOnInstance, out string right))
                         {
                             string qualifiedLeft = $"{variable.SourceObject}.{leftOnInstance}";
                             EmitConflictIfPresent(element, state, matchedState, qualifiedLeft, right, variable.SourceObject, referenceLine: null, errors);
