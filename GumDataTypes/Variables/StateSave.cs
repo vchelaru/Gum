@@ -139,6 +139,32 @@ public class StateSave
         }
     }
 
+    // Properties of the element or instance itself; GetValue answers them whatever the state.
+    private static readonly string[] RootNamesStoredOutsideState = { "Name", "BaseType", "Base Type", "Locked", "IsSlot" };
+
+    /// <summary>
+    /// Whether <paramref name="rootName"/> (the unqualified variable name) is a property of the element or
+    /// instance itself (Name, BaseType, Locked, IsSlot), which <see cref="GetValue"/> returns whatever the
+    /// state, so no state other than the default one ever sets it.
+    /// </summary>
+    public static bool IsStoredOutsideState(string rootName) =>
+        Array.IndexOf(RootNamesStoredOutsideState, rootName) >= 0;
+
+    // The root name of a qualified variable ("Instance.Locked") when it is stored outside state, else null. Does not allocate.
+    private static string? GetRootStoredOutsideState(string variableName)
+    {
+        foreach (string rootName in RootNamesStoredOutsideState)
+        {
+            int start = variableName.Length - rootName.Length;
+            if (start > 0 && variableName[start - 1] == '.'
+                && string.CompareOrdinal(variableName, start, rootName, 0, rootName.Length) == 0)
+            {
+                return rootName;
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// Attempts to get the value for the argument variableName, or null if not found.
     /// </summary>
@@ -175,24 +201,17 @@ public class StateSave
                 instanceSave = elementSave.GetInstance(instanceName);
             }
 
-            if (instanceSave != null)
+            string? rootStoredOutsideState = instanceSave == null ? null : GetRootStoredOutsideState(variableName);
+            if (instanceSave != null && rootStoredOutsideState != null)
             {
-                // This is a variable on an instance
-                if (variableName.EndsWith(".Name"))
+                // This is a property of the instance itself, not of any state
+                switch (rootStoredOutsideState)
                 {
-                    return instanceSave.Name;
-                }
-                else if (variableName.EndsWith(".Base Type") || variableName.EndsWith(".BaseType"))
-                {
-                    return instanceSave.BaseType;
-                }
-                else if (variableName.EndsWith(".Locked"))
-                {
-                    return instanceSave.Locked;
-                }
-                else if (variableName.EndsWith(".IsSlot"))
-                {
-                    return instanceSave.IsSlot;
+                    case "Name": return instanceSave.Name;
+                    case "BaseType":
+                    case "Base Type": return instanceSave.BaseType;
+                    case "Locked": return instanceSave.Locked;
+                    case "IsSlot": return instanceSave.IsSlot;
                 }
             }
         }

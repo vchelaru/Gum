@@ -213,7 +213,7 @@ public class VariableGridEntry
         {
             // StateSave.GetValue answers these from the element or instance itself, whatever the
             // state, so no non-default state ever sets them.
-            if (RootVariableName is "Name" or "BaseType" or "Locked" or "IsSlot" && IsNonDefaultState)
+            if (IsNonDefaultState && StateSave.IsStoredOutsideState(RootVariableName))
             {
                 return true;
             }
