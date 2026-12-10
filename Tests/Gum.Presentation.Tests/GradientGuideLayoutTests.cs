@@ -77,7 +77,7 @@ public class GradientGuideLayoutTests
     }
 
     [Fact]
-    public void PointOutsideBounds_KeepsPointButCutsTheDottedOffsetLineAtTheEdge()
+    public void PointOutsideBounds_KeepsPointButCutsTheOffsetLineAtTheEdge()
     {
         // X2 is 100 px past the right edge: the point is still drawn, its offset line lies wholly outside.
         GradientGuide guide = GradientGuideLayout.Create(

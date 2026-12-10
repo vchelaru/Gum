@@ -15,9 +15,8 @@ namespace Gum.Wireframe.Editors.Visuals;
 /// <summary>
 /// Shows where a shape's gradient runs while one of its gradient rows is hovered or focused in the
 /// Variables tab: the points and connector (linear) or the center and radius circles (radial), with the
-/// part the row moves in yellow and its measurement. Non-interactive. Everything is clipped to the shape's
-/// bounds, in the shape's own unrotated space (<see cref="GradientGuideLayout"/>), then rotated the way the
-/// runtime rotates the gradient.
+/// part the row moves in yellow and its measurement. Non-interactive. Laid out in the shape's own unrotated space
+/// (<see cref="GradientGuideLayout"/>), then rotated the way the runtime rotates the gradient.
 /// </summary>
 public class GradientGuideVisual : EditorVisualBase
 {
@@ -74,7 +73,7 @@ public class GradientGuideVisual : EditorVisualBase
             _highlightMatcher.AddHighlighted(Context.SelectedObjects, field, _matches);
             foreach (GraphicalUiElement match in _matches)
             {
-                if (match.RenderableComponent is not RenderableShapeBase { UseGradient: true })
+                if (GetGradientShape(match) == null)
                 {
                     continue;
                 }
@@ -102,7 +101,7 @@ public class GradientGuideVisual : EditorVisualBase
         {
             if (i < _shownObjects.Count)
             {
-                RenderableShapeBase shape = (RenderableShapeBase)_shownObjects[i].RenderableComponent!;
+                RenderableShapeBase shape = GetGradientShape(_shownObjects[i])!;
                 GradientGuide guide = GradientGuideLayout.Create(GradientGuideInput.From(shape), _shownFields[i]);
                 _drawings[i].Show(shape, guide);
             }
@@ -122,6 +121,47 @@ public class GradientGuideVisual : EditorVisualBase
         _drawings.Clear();
     }
 
+    /// <summary>
+    /// The renderable that paints <paramref name="element"/>'s gradient, or null when none does. A
+    /// RectangleRuntime or CircleRuntime holds a fill slot and, as its child, a stroke slot, and the gradient
+    /// paints only the slot that draws (ShapeGradientState.PushGradientGate): the fill when filled, the
+    /// stroke when not.
+    /// </summary>
+    private static RenderableShapeBase? GetGradientShape(GraphicalUiElement element)
+    {
+        if (element.RenderableComponent is RenderableShapeBase { UseGradient: true } shape)
+        {
+            return shape;
+        }
+        if (element.RenderableComponent is IRenderableIpso renderable)
+        {
+            foreach (IRenderableIpso child in renderable.Children)
+            {
+                if (child is RenderableShapeBase { UseGradient: true } strokeSlot)
+                {
+                    return strokeSlot;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="world"/> to the nearest spot where a stroke <paramref name="widthInPixels"/>
+    /// device pixels wide, centered on it, covers whole pixels: a pixel center for an odd width, a pixel
+    /// edge for an even one.
+    /// </summary>
+    internal static Vector2 SnapToPixels(Camera camera, Vector2 world, int widthInPixels)
+    {
+        float offset = widthInPixels % 2 == 1 ? 0.5f : 0;
+        camera.WorldToScreen(world.X, world.Y, out float screenX, out float screenY);
+        camera.ScreenToWorld(
+            MathF.Round(screenX - offset) + offset,
+            MathF.Round(screenY - offset) + offset,
+            out float snappedX, out float snappedY);
+        return new Vector2(snappedX, snappedY);
+    }
+
     /// <summary>The renderables that draw one shape's guide, reused frame to frame.</summary>
     private sealed class GradientGuideDrawing
     {
@@ -135,6 +175,8 @@ public class GradientGuideVisual : EditorVisualBase
         private int _usedArcs;
         private int _usedDots;
         private int _usedTexts;
+        private global::RenderingLibrary.Math.Geometry.Line? _offsetLine;
+        private bool _isOffsetLineUsed;
 
         private Vector2 _pivot;
         private float _rotationRadians;
@@ -147,6 +189,21 @@ public class GradientGuideVisual : EditorVisualBase
         private EditorContext Context => _owner.Context;
 
         private float World(float overlaySize) => _owner.ToWorldOverlaySize(overlaySize);
+
+        // A stroke a fraction of a pixel wide, or a 1-pixel stroke centered on a pixel edge, is smeared at
+        // part strength across two rows of pixels and looks blurry. Widths are whole device pixels, and
+        // each stroke's center sits where that width covers whole pixels: an odd width on a pixel center,
+        // an even width on a pixel edge. Project content renders at device pixels, so the camera zoom is
+        // device pixels per world unit.
+
+        /// <summary><paramref name="overlaySize"/> (see <see cref="World"/>) in whole device pixels, at least 1.</summary>
+        private int DevicePixels(float overlaySize) =>
+            Math.Max(1, (int)MathF.Round(overlaySize * Context.DisplayScale.DisplayScale));
+
+        private float PixelsToWorld(int devicePixels) => devicePixels / Context.Camera.Zoom;
+
+        private Vector2 SnapToPixels(Vector2 world, int widthInPixels) =>
+            GradientGuideVisual.SnapToPixels(Context.Camera, world, widthInPixels);
 
         private Vector2 ToWorld(Vector2 local)
         {
@@ -164,6 +221,7 @@ public class GradientGuideVisual : EditorVisualBase
             _usedArcs = 0;
             _usedDots = 0;
             _usedTexts = 0;
+            _isOffsetLineUsed = false;
             _pivot = new Vector2(shape.GetAbsoluteLeft(), shape.GetAbsoluteTop());
             _rotationRadians = Microsoft.Xna.Framework.MathHelper.ToRadians(-shape.GetAbsoluteRotation());
 
@@ -172,7 +230,7 @@ public class GradientGuideVisual : EditorVisualBase
 
             if (guide.IsLinear)
             {
-                AddLine(new GuideSegment(guide.Point1, guide.Point2), lineColor, isDotted: false);
+                AddLine(new GuideSegment(guide.Point1, guide.Point2), lineColor);
                 if (guide.IsArrowShown)
                 {
                     AddArrow(guide.Point1, guide.Point2, dotRadius, lineColor);
@@ -191,17 +249,24 @@ public class GradientGuideVisual : EditorVisualBase
 
             if (guide.DetailLine is { } detailLine)
             {
-                AddLine(detailLine, guide.IsDetailLineOffset ? Color.Yellow : lineColor, isDotted: guide.IsDetailLineOffset);
+                if (guide.IsDetailLineOffset)
+                {
+                    AddOffsetLine(detailLine);
+                }
+                else
+                {
+                    AddLine(detailLine, lineColor);
+                }
             }
 
-            AddDot(guide.Point1, dotRadius, guide.IsPoint1Highlighted);
+            AddDot(guide.Point1, guide.IsPoint1Highlighted);
             if (guide.IsLinear)
             {
                 AddPointLabel("1", guide.Point1, dotRadius);
             }
             if (guide.IsLinear)
             {
-                AddDot(guide.Point2, dotRadius, guide.IsPoint2Highlighted);
+                AddDot(guide.Point2, guide.IsPoint2Highlighted);
                 AddPointLabel("2", guide.Point2, dotRadius);
             }
             if (guide.DetailText != null)
@@ -219,11 +284,16 @@ public class GradientGuideVisual : EditorVisualBase
             _usedArcs = 0;
             _usedDots = 0;
             _usedTexts = 0;
+            _isOffsetLineUsed = false;
             HideUnused();
         }
 
         private void HideUnused()
         {
+            if (_offsetLine != null && !_isOffsetLineUsed)
+            {
+                _offsetLine.Visible = false;
+            }
             for (int i = _usedLines; i < _lines.Count; i++)
             {
                 _lines[i].Outline.Visible = false;
@@ -256,11 +326,11 @@ public class GradientGuideVisual : EditorVisualBase
             foreach (float angle in new[] { HalfAngle, -HalfAngle })
             {
                 Vector2 wing = Vector2.Transform(-direction, Matrix3x2.CreateRotation(angle));
-                AddLine(new GuideSegment(tip, tip + wing * length), color, isDotted: false);
+                AddLine(new GuideSegment(tip, tip + wing * length), color);
             }
         }
 
-        private void AddLine(GuideSegment localSegment, Color color, bool isDotted)
+        private void AddLine(GuideSegment localSegment, Color color)
         {
             if (_usedLines == _lines.Count)
             {
@@ -270,15 +340,15 @@ public class GradientGuideVisual : EditorVisualBase
                 _lines.Add((outline, stroke));
             }
             (LineRuntime outlineLine, LineRuntime strokeLine) = _lines[_usedLines++];
-            Vector2 start = ToWorld(localSegment.Start);
-            Vector2 end = ToWorld(localSegment.End);
-            float dash = isDotted ? World(DashLength) : 0;
-            PlaceLine(strokeLine, start, end, World(1), dash);
-            PlaceLine(outlineLine, start, end, World(1 + 2 * OutlineThickness), dash);
+            int strokePixels = DevicePixels(1);
+            Vector2 start = SnapToPixels(ToWorld(localSegment.Start), strokePixels);
+            Vector2 end = SnapToPixels(ToWorld(localSegment.End), strokePixels);
+            PlaceLine(strokeLine, start, end, PixelsToWorld(strokePixels));
+            PlaceLine(outlineLine, start, end, PixelsToWorld(strokePixels + 2 * DevicePixels(OutlineThickness)));
             strokeLine.Color = new XnaColor(color.R, color.G, color.B, color.A);
         }
 
-        private static void PlaceLine(LineRuntime line, Vector2 start, Vector2 end, float strokeWidth, float dashLength)
+        private static void PlaceLine(LineRuntime line, Vector2 start, Vector2 end, float strokeWidth)
         {
             // A Line runs from its box's top-left to its bottom-right corner.
             line.X = start.X;
@@ -286,9 +356,31 @@ public class GradientGuideVisual : EditorVisualBase
             line.Width = end.X - start.X;
             line.Height = end.Y - start.Y;
             line.StrokeWidth = strokeWidth;
-            line.StrokeDashLength = dashLength;
-            line.StrokeGapLength = dashLength;
             line.Visible = true;
+        }
+
+        /// <summary>
+        /// Draws an X or Y offset line the way the origin display draws a selected instance's X and Y
+        /// (<see cref="OriginDisplay"/>): a plain Line one display-scaled pixel wide, red across for X and
+        /// green down for Y, with no outline.
+        /// </summary>
+        private void AddOffsetLine(GuideSegment localSegment)
+        {
+            if (_offsetLine == null)
+            {
+                _offsetLine = new global::RenderingLibrary.Math.Geometry.Line(_systemManagers) { Name = "Gradient guide offset line", Z = StrokeZ };
+                _systemManagers.ShapeManager.Add(_offsetLine, _owner.OverlayLayer);
+            }
+            Vector2 start = ToWorld(localSegment.Start);
+            Vector2 end = ToWorld(localSegment.End);
+            bool isAlongX = localSegment.Start.Y == localSegment.End.Y;
+            _offsetLine.Color = isAlongX ? OriginDisplay.XOffsetLineColor : OriginDisplay.YOffsetLineColor;
+            _offsetLine.LinePixelWidth = Context.DisplayScale.DisplayScale;
+            _offsetLine.X = start.X;
+            _offsetLine.Y = start.Y;
+            _offsetLine.RelativePoint = end - start;
+            _offsetLine.Visible = true;
+            _isOffsetLineUsed = true;
         }
 
         private LineRuntime CreateLine(string name, float z)
@@ -314,16 +406,19 @@ public class GradientGuideVisual : EditorVisualBase
                 _arcs.Add((outline, stroke));
             }
             (ArcRuntime outlineArc, ArcRuntime strokeArc) = _arcs[_usedArcs++];
-            Vector2 center = ToWorld(localCenter);
+            // The circle's left, right, top and bottom land on whole pixels like a straight stroke:
+            // its center snapped like a line's end, its radius a whole number of pixels.
+            int strokePixels = DevicePixels(1);
+            Vector2 center = SnapToPixels(ToWorld(localCenter), strokePixels);
+            radius = PixelsToWorld(Math.Max(1, (int)MathF.Round(radius * Context.Camera.Zoom)));
 
             // Local angles run from +X toward +Y (down); the rotation adds to them. The Arc draws from
             // -StartAngle to -StartAngle - SweepAngle in those same screen terms.
             float startDegrees = -Microsoft.Xna.Framework.MathHelper.ToDegrees(arc.StartRadians + _rotationRadians);
             float sweepDegrees = -Microsoft.Xna.Framework.MathHelper.ToDegrees(arc.SweepRadians);
 
-            float strokeWidth = World(1);
-            PlaceArc(strokeArc, center, radius, strokeWidth, startDegrees, sweepDegrees);
-            PlaceArc(outlineArc, center, radius, World(1 + 2 * OutlineThickness), startDegrees, sweepDegrees);
+            PlaceArc(strokeArc, center, radius, PixelsToWorld(strokePixels), startDegrees, sweepDegrees);
+            PlaceArc(outlineArc, center, radius, PixelsToWorld(strokePixels + 2 * DevicePixels(OutlineThickness)), startDegrees, sweepDegrees);
             strokeArc.Color = new XnaColor(color.R, color.G, color.B, color.A);
         }
 
@@ -353,7 +448,7 @@ public class GradientGuideVisual : EditorVisualBase
             return arc;
         }
 
-        private void AddDot(Vector2 localCenter, float radius, bool isHighlighted)
+        private void AddDot(Vector2 localCenter, bool isHighlighted)
         {
             if (_usedDots == _dots.Count)
             {
@@ -363,9 +458,10 @@ public class GradientGuideVisual : EditorVisualBase
                 _dots.Add((outline, fill));
             }
             (CircleRuntime outlineDot, CircleRuntime fillDot) = _dots[_usedDots++];
-            Vector2 center = ToWorld(localCenter);
-            PlaceCircle(fillDot, center, radius);
-            PlaceCircle(outlineDot, center, radius + World(OutlineThickness));
+            int diameterPixels = DevicePixels(DotDiameter);
+            Vector2 center = SnapToPixels(ToWorld(localCenter), diameterPixels);
+            PlaceCircle(fillDot, center, PixelsToWorld(diameterPixels) / 2);
+            PlaceCircle(outlineDot, center, PixelsToWorld(diameterPixels + 2 * DevicePixels(OutlineThickness)) / 2);
             Color fillColor = isHighlighted ? Color.Yellow : Color.White;
             fillDot.FillColor = new XnaColor(fillColor.R, fillColor.G, fillColor.B, fillColor.A);
         }
@@ -451,6 +547,10 @@ public class GradientGuideVisual : EditorVisualBase
             foreach (Text text in _texts)
             {
                 _systemManagers.TextManager.Remove(text);
+            }
+            if (_offsetLine != null)
+            {
+                _systemManagers.ShapeManager.Remove(_offsetLine);
             }
         }
     }

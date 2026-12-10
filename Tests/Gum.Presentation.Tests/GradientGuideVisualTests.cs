@@ -4,6 +4,7 @@ using Gum.Converters;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Managers;
+using Gum.Renderables;
 using Gum.ToolStates;
 using Gum.Wireframe;
 using Gum.Wireframe.Editors;
@@ -94,6 +95,64 @@ public class GradientGuideVisualTests : BaseTestClass
         _highlightState.ClearFocused("x1 row");
         ShownTexts().ShouldBeEmpty();
         _visual.Visible.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("GradientX1", 255, 0, 0)]
+    [InlineData("GradientY1", 0, 128, 0)]
+    public void FocusedPosition_DrawsOffsetLineLikeTheOriginDisplay(string field, int red, int green, int blue)
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        SelectGradientRectangle(box, useGradient: true);
+
+        _highlightState.SetFocused("row", new[] { new HighlightedVariable(box, field) });
+        _visual.Update();
+
+        Line offsetLine = _context.OverlayLayer.Renderables.OfType<Line>().Single(line => line.Visible);
+        offsetLine.Color.ToArgb().ShouldBe(System.Drawing.Color.FromArgb(255, red, green, blue).ToArgb());
+        offsetLine.IsDotted.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(1, 0.5f)]
+    [InlineData(2, 0f)]
+    [InlineData(3, 0.5f)]
+    public void SnapToPixels_CentersStrokeSoItCoversWholePixels(int widthInPixels, float expectedFraction)
+    {
+        // A 1-pixel stroke centered on a pixel edge is drawn at half strength across two pixels (blurry).
+        Camera camera = _context.Camera;
+        camera.Zoom = 1.5f;
+        camera.X = 3.3f;
+
+        System.Numerics.Vector2 snapped = GradientGuideVisual.SnapToPixels(camera, new System.Numerics.Vector2(10.3f, 20.7f), widthInPixels);
+
+        camera.WorldToScreen(snapped.X, snapped.Y, out float screenX, out float screenY);
+        (screenX - System.MathF.Floor(screenX)).ShouldBe(expectedFraction, 0.001f);
+        (screenY - System.MathF.Floor(screenY)).ShouldBe(expectedFraction, 0.001f);
+    }
+
+    [Fact]
+    public void UnfilledTwoSlotRectangle_ShowsGuidesFromItsStrokeSlot()
+    {
+        // The tool's Rectangle: fill and stroke slots as AposShapeRuntime.RegisterRuntimeTypes makes them.
+        // Unfilled, the gradient paints the stroke slot, a child of the fill slot.
+        RenderableRegistry.RegisterFactory<IFilledRectangleRenderable>(() => new RoundedRectangle { IsFilled = true });
+        RenderableRegistry.RegisterFactory<IStrokedRectangleRenderable>(() => new RoundedRectangle { IsFilled = false });
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        RectangleRuntime rectangle = new RectangleRuntime
+        {
+            Tag = box,
+            Width = 540,
+            Height = 330,
+            IsFilled = false,
+            UseGradient = true,
+            GradientX1 = 90,
+        };
+        _context.SelectedObjects.Add(rectangle);
+
+        _highlightState.SetFocused("x1 row", new[] { new HighlightedVariable(box, "GradientX1") });
+
+        ShownTexts().ShouldBe(new[] { "1", "2", "90 px from left" });
     }
 
     [Fact]

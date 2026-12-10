@@ -41,7 +41,7 @@ public readonly record struct GuideArc(float StartRadians, float SweepRadians);
 
 /// <summary>
 /// What the canvas shows for one shape's gradient, all in the shape's local space. Points, the connector
-/// and the circles are drawn in full even past the shape's bounds; only the dotted offset line is cut to them.
+/// and the circles are drawn in full even past the shape's bounds; only the offset line is cut to them.
 /// </summary>
 public sealed class GradientGuide
 {
@@ -69,7 +69,7 @@ public sealed class GradientGuide
     /// </summary>
     public GuideSegment? DetailLine { get; init; }
 
-    /// <summary>Whether <see cref="DetailLine"/> is an offset line (drawn dotted) rather than a radius.</summary>
+    /// <summary>Whether <see cref="DetailLine"/> is an X or Y offset line (drawn like the origin display's) rather than a radius.</summary>
     public bool IsDetailLineOffset { get; init; }
 
     public string? DetailText { get; init; }
