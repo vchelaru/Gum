@@ -47,6 +47,18 @@ public static class ToolTipService
     public static TimeSpan BetweenShowDelay { get; set; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
+    /// Horizontal distance, in gum units, from the cursor hotspot to the tooltip's left edge when it
+    /// opens. Default 12. Raise it for a large cursor so the cursor does not cover the tooltip.
+    /// </summary>
+    public static float HorizontalOffset { get; set; } = 12;
+
+    /// <summary>
+    /// Vertical distance, in gum units, from the cursor hotspot to the tooltip's top edge when it
+    /// opens. Default 20. Raise it for a large cursor so the cursor does not cover the tooltip.
+    /// </summary>
+    public static float VerticalOffset { get; set; } = 20;
+
+    /// <summary>
     /// How often a tooltip whose content comes from a callback (see
     /// <see cref="SetToolTip(InteractiveGue, Func{string?}?)"/>) asks the callback again while it is open.
     /// Default <see cref="TimeSpan.Zero"/>, which is off: the callback runs only when the tooltip opens.

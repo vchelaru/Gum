@@ -125,8 +125,8 @@ public class Tooltip : FrameworkElement
         // Place below-right of cursor, matching WPF default Bottom placement.
         _shownAtCursorX = cursorX;
         _shownAtCursorY = cursorY;
-        Visual.X = cursorX + 12;
-        Visual.Y = cursorY + 20;
+        Visual.X = cursorX + ToolTipService.HorizontalOffset;
+        Visual.Y = cursorY + ToolTipService.VerticalOffset;
 
         if (FrameworkElement.PopupRoot != null)
         {
@@ -157,8 +157,8 @@ public class Tooltip : FrameworkElement
 #if !FRB
         if (IsOpen && Visual != null)
         {
-            Visual.X = _shownAtCursorX + 12;
-            Visual.Y = _shownAtCursorY + 20;
+            Visual.X = _shownAtCursorX + ToolTipService.HorizontalOffset;
+            Visual.Y = _shownAtCursorY + ToolTipService.VerticalOffset;
             RepositionToKeepInScreen();
         }
 #endif
