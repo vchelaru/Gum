@@ -74,8 +74,14 @@ public sealed class GradientGuide
 
     public string? DetailText { get; init; }
 
-    /// <summary>Where the detail text is centered, just past the measured line, in local space.</summary>
-    public Vector2 DetailTextAnchor { get; init; }
+    /// <summary>
+    /// The line the detail text follows, in local space: the offset line inside the bounds (or all of it when
+    /// it lies wholly outside), or the radius line.
+    /// </summary>
+    public GuideSegment DetailTextLine { get; init; }
+
+    /// <summary>The middle of <see cref="DetailTextLine"/>, where the detail text goes when all of it is on screen.</summary>
+    public Vector2 DetailTextAnchor => GradientGuideLayout.Middle(DetailTextLine);
 }
 
 /// <summary>
@@ -138,20 +144,20 @@ public static class GradientGuideLayout
 
             GuideSegment? detailLine = null;
             string? detailText = null;
-            Vector2 anchor = default;
+            GuideSegment textLine = default;
             switch (detailField)
             {
                 case GradientX1:
-                    (detailLine, detailText, anchor) = HorizontalOffset(point1, input.X1, input.X1Units, width, height);
+                    (detailLine, detailText, textLine) = HorizontalOffset(point1, input.X1, input.X1Units, width, height);
                     break;
                 case GradientY1:
-                    (detailLine, detailText, anchor) = VerticalOffset(point1, input.Y1, input.Y1Units, width, height);
+                    (detailLine, detailText, textLine) = VerticalOffset(point1, input.Y1, input.Y1Units, width, height);
                     break;
                 case GradientX2:
-                    (detailLine, detailText, anchor) = HorizontalOffset(point2, input.X2, input.X2Units, width, height);
+                    (detailLine, detailText, textLine) = HorizontalOffset(point2, input.X2, input.X2Units, width, height);
                     break;
                 case GradientY2:
-                    (detailLine, detailText, anchor) = VerticalOffset(point2, input.Y2, input.Y2Units, width, height);
+                    (detailLine, detailText, textLine) = VerticalOffset(point2, input.Y2, input.Y2Units, width, height);
                     break;
             }
 
@@ -166,7 +172,7 @@ public static class GradientGuideLayout
                 DetailLine = detailLine,
                 IsDetailLineOffset = true,
                 DetailText = detailText,
-                DetailTextAnchor = anchor,
+                DetailTextLine = textLine,
             };
         }
         else
@@ -176,24 +182,24 @@ public static class GradientGuideLayout
 
             GuideSegment? detailLine = null;
             string? detailText = null;
-            Vector2 anchor = default;
+            GuideSegment textLine = default;
             bool isOffset = true;
             switch (detailField)
             {
                 case GradientX1:
-                    (detailLine, detailText, anchor) = HorizontalOffset(point1, input.X1, input.X1Units, width, height);
+                    (detailLine, detailText, textLine) = HorizontalOffset(point1, input.X1, input.X1Units, width, height);
                     break;
                 case GradientY1:
-                    (detailLine, detailText, anchor) = VerticalOffset(point1, input.Y1, input.Y1Units, width, height);
+                    (detailLine, detailText, textLine) = VerticalOffset(point1, input.Y1, input.Y1Units, width, height);
                     break;
                 case GradientInnerRadius:
-                    (detailLine, detailText, anchor) = RadiusLine(point1, innerRadius,
+                    (detailLine, detailText, textLine) = RadiusLine(point1, innerRadius,
                         RadiusText(input.InnerRadius, input.InnerRadiusUnits, innerRadius, isFallback: false));
                     isOffset = false;
                     break;
                 case GradientOuterRadius:
                     bool isFallback = RenderableShapeBase.ResolveRadius(input.OuterRadius, input.OuterRadiusUnits, width) <= 0;
-                    (detailLine, detailText, anchor) = RadiusLine(point1, outerRadius,
+                    (detailLine, detailText, textLine) = RadiusLine(point1, outerRadius,
                         RadiusText(input.OuterRadius, input.OuterRadiusUnits, outerRadius, isFallback));
                     isOffset = false;
                     break;
@@ -211,14 +217,14 @@ public static class GradientGuideLayout
                 DetailLine = detailLine,
                 IsDetailLineOffset = isOffset,
                 DetailText = detailText,
-                DetailTextAnchor = anchor,
+                DetailTextLine = textLine,
             };
         }
     }
 
     #region Labels
 
-    private static (GuideSegment?, string, Vector2) HorizontalOffset(Vector2 point, float value, GeneralUnitType units, float width, float height)
+    private static (GuideSegment?, string, GuideSegment) HorizontalOffset(Vector2 point, float value, GeneralUnitType units, float width, float height)
     {
         float referenceX = units switch
         {
@@ -228,11 +234,10 @@ public static class GradientGuideLayout
         };
         GuideSegment offset = new GuideSegment(new Vector2(referenceX, point.Y), point);
         GuideSegment? line = ClipSegment(offset, width, height);
-        Vector2 anchor = Middle(line ?? offset);
-        return (line, PositionText(value, units, point.X, isX: true), anchor);
+        return (line, PositionText(value, units, point.X, isX: true), line ?? offset);
     }
 
-    private static (GuideSegment?, string, Vector2) VerticalOffset(Vector2 point, float value, GeneralUnitType units, float width, float height)
+    private static (GuideSegment?, string, GuideSegment) VerticalOffset(Vector2 point, float value, GeneralUnitType units, float width, float height)
     {
         float referenceY = units switch
         {
@@ -242,17 +247,16 @@ public static class GradientGuideLayout
         };
         GuideSegment offset = new GuideSegment(new Vector2(point.X, referenceY), point);
         GuideSegment? line = ClipSegment(offset, width, height);
-        Vector2 anchor = Middle(line ?? offset);
-        return (line, PositionText(value, units, point.Y, isX: false), anchor);
+        return (line, PositionText(value, units, point.Y, isX: false), line ?? offset);
     }
 
-    private static (GuideSegment?, string, Vector2) RadiusLine(Vector2 center, float radius, string text)
+    private static (GuideSegment?, string, GuideSegment) RadiusLine(Vector2 center, float radius, string text)
     {
         GuideSegment line = new GuideSegment(center, center + new Vector2(radius, 0));
-        return (line, text, Middle(line));
+        return (line, text, line);
     }
 
-    private static Vector2 Middle(GuideSegment segment) => (segment.Start + segment.End) / 2;
+    internal static Vector2 Middle(GuideSegment segment) => (segment.Start + segment.End) / 2;
 
     /// <summary>The label for a gradient X or Y value, naming the edge it is measured from.</summary>
     public static string PositionText(float value, GeneralUnitType units, float resolved, bool isX)
@@ -291,6 +295,13 @@ public static class GradientGuideLayout
     #region Clipping
 
     /// <summary>The part of <paramref name="segment"/> inside 0..width, 0..height (Liang-Barsky), or null when none is.</summary>
+    /// <summary>The part of <paramref name="segment"/> inside the rectangle from <paramref name="min"/> to <paramref name="max"/>, or null.</summary>
+    public static GuideSegment? ClipSegment(GuideSegment segment, Vector2 min, Vector2 max)
+    {
+        GuideSegment? clipped = ClipSegment(new GuideSegment(segment.Start - min, segment.End - min), max.X - min.X, max.Y - min.Y);
+        return clipped is { } part ? new GuideSegment(part.Start + min, part.End + min) : null;
+    }
+
     public static GuideSegment? ClipSegment(GuideSegment segment, float width, float height)
     {
         Vector2 start = segment.Start;

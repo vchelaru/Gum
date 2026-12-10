@@ -157,6 +157,39 @@ public class GradientGuideVisualTests : BaseTestClass
         ShownTexts().ShouldBe(new[] { "1", "2", "90 px from left" });
     }
 
+    [Theory]
+    // X1 = 90 from the left at Y1 = 60: its label follows the line (0,60)-(90,60). With the view's left
+    // edge at 50, the visible part is 50..90.
+    [InlineData("GradientX1", 50f, 0f, 70f, null)]
+    // Y1 = 60 from the top at X1 = 90: its label follows (90,0)-(90,60). With the view's top at 40, the
+    // visible part is 40..60.
+    [InlineData("GradientY1", 0f, 40f, null, 50f)]
+    public void OffsetLinePartlyOffScreen_LabelCentersOnTheVisiblePart(string field, float viewLeft, float viewTop, float? expectedX, float? expectedY)
+    {
+        InstanceSave box = new InstanceSave { Name = "Box" };
+        SelectGradientRectangle(box, useGradient: true);
+        Camera camera = _context.Camera;
+        camera.ClientWidth = 400;
+        camera.ClientHeight = 400;
+        camera.Zoom = 1;
+        camera.X += viewLeft - camera.AbsoluteLeft;
+        camera.Y += viewTop - camera.AbsoluteTop;
+
+        _highlightState.SetFocused("row", new[] { new HighlightedVariable(box, field) });
+        _visual.Update();
+
+        // The mocked tool font has no glyphs, so the label has no size and sits on its anchor.
+        Text label = _context.OverlayLayer.Renderables.OfType<Text>().Single(text => text.Visible && text.RawText!.Contains("px from"));
+        if (expectedX is float x)
+        {
+            label.X.ShouldBe(x, 0.01f);
+        }
+        if (expectedY is float y)
+        {
+            label.Y.ShouldBe(y, 0.01f);
+        }
+    }
+
     [Fact]
     public void HoveredGradientType_ShowsOnlyTheBaseLayer()
     {

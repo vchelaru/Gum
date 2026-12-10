@@ -271,8 +271,9 @@ public class GradientGuideVisual : EditorVisualBase
             }
             if (guide.DetailText != null)
             {
-                bool isVertical = guide.DetailLine is { } line && line.Start.X == line.End.X && line.Start.Y != line.End.Y;
-                AddDetailLabel(guide.DetailText, guide.DetailTextAnchor, isVertical);
+                GuideSegment textLine = guide.DetailTextLine;
+                bool isVertical = textLine.Start.X == textLine.End.X && textLine.Start.Y != textLine.End.Y;
+                AddDetailLabel(guide.DetailText, textLine, isVertical);
             }
 
             HideUnused();
@@ -512,18 +513,42 @@ public class GradientGuideVisual : EditorVisualBase
 #pragma warning restore CS0618
         }
 
-        private void AddDetailLabel(string label, Vector2 localAnchor, bool isBesideVerticalLine)
+        private void AddDetailLabel(string label, GuideSegment localTextLine, bool isBesideVerticalLine)
         {
             Text text = NextText(label);
-            Vector2 anchor = ToWorld(localAnchor);
+            GuideSegment textLine = new GuideSegment(ToWorld(localTextLine.Start), ToWorld(localTextLine.End));
+
+            // Zoomed in, the line can run off the canvas. While any of it is on screen, the label is centered
+            // on that part and kept on screen along the line; across the line it may still leave the view.
+            Camera camera = Context.Camera;
+            Vector2 viewMin = new Vector2(camera.AbsoluteLeft, camera.AbsoluteTop);
+            Vector2 viewMax = new Vector2(camera.AbsoluteRight, camera.AbsoluteBottom);
+            GuideSegment? visiblePart = GradientGuideLayout.ClipSegment(textLine, viewMin, viewMax);
+            Vector2 anchor = GradientGuideLayout.Middle(visiblePart ?? textLine);
+
             float gap = World(4);
             Vector2 position = isBesideVerticalLine
                 ? new Vector2(anchor.X + gap, anchor.Y - text.WrappedTextHeight / 2)
                 : new Vector2(anchor.X - text.WrappedTextWidth / 2, anchor.Y - text.WrappedTextHeight - gap);
+            if (visiblePart != null)
+            {
+                if (isBesideVerticalLine)
+                {
+                    position.Y = KeepInside(position.Y, text.WrappedTextHeight, viewMin.Y, viewMax.Y);
+                }
+                else
+                {
+                    position.X = KeepInside(position.X, text.WrappedTextWidth, viewMin.X, viewMax.X);
+                }
+            }
 #pragma warning disable CS0618 // a plain renderable, not a GraphicalUiElement, so the X/Y ambiguity does not apply
             text.SetPosition(position);
 #pragma warning restore CS0618
         }
+
+        /// <summary>Moves a span starting at <paramref name="start"/> into the view; a span longer than the view starts at its start.</summary>
+        private static float KeepInside(float start, float size, float viewStart, float viewEnd) =>
+            MathF.Max(viewStart, MathF.Min(start, viewEnd - size));
 
         #endregion
 
