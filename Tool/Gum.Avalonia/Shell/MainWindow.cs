@@ -53,7 +53,19 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
     private const double ResizeBorderThickness = 8;
 
     /// <summary>True where the window draws into its title bar (Windows, macOS); tests set it to cover Linux.</summary>
-    internal bool DrawsInTitleBar { get; set; }
+    internal bool DrawsInTitleBar
+    {
+        get => _drawsInTitleBar;
+        set
+        {
+            _drawsInTitleBar = value;
+            ApplyResizeBorderMargin();
+        }
+    }
+    private bool _drawsInTitleBar;
+
+    // The five-region panel, null until the constructor builds it.
+    private Control? _panel;
 
     /// <summary>True after <see cref="ShowInBackground"/>; the window then never takes focus.</summary>
     public bool IsInBackground { get; private set; }
@@ -143,6 +155,7 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         statusOverlay.Bind(IsVisibleProperty, new AvaloniaBinding(nameof(ShellViewModel.ProgressText)) { Converter = StringConverters.IsNotNullOrEmpty });
 
         MainPanelView panel = new MainPanelView(tabs);
+        _panel = panel;
         DockPanel content = new DockPanel();
         content.Children.Add(titleRow);
         content.Children.Add(panel);
@@ -151,13 +164,13 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         root.Children.Add(content);
         root.Children.Add(statusOverlay);
         Content = root;
-        ApplyResizeBorderMargin(panel);
+        ApplyResizeBorderMargin();
 
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty)
             {
-                ApplyResizeBorderMargin(panel);
+                ApplyResizeBorderMargin();
             }
             else if (e.Property == OffScreenMarginProperty)
             {
@@ -171,10 +184,14 @@ public sealed class MainWindow : Window, IRecipient<CloseMainWindowMessage>
         UndoScope.Track(this, undoContext);
     }
 
-    private void ApplyResizeBorderMargin(Control panel)
+    private void ApplyResizeBorderMargin()
     {
         bool hasInnerResizeBorder = DrawsInTitleBar && WindowState == WindowState.Normal;
-        panel.Margin = hasInnerResizeBorder ? new Thickness(0, 0, ResizeBorderThickness, 0) : new Thickness(0);
+        if (_panel == null)
+        {
+            return;
+        }
+        _panel.Margin = hasInnerResizeBorder ? new Thickness(0, 0, ResizeBorderThickness, 0) : new Thickness(0);
     }
 
     // With the client area extended, Avalonia 12 draws the caption buttons itself, plus the window's
