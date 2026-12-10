@@ -137,17 +137,18 @@ public class StrokedShapeAlphaMaskSceneTests : BaseTestClass
         AssertAt(19, 26, Red, "fill");
     }
 
-    // A transparent stroke draws nothing, so the fill is not inset and covers the ring zone itself.
+    // Issue #9109 — the fill keeps its inset at stroke alpha 0 (only StrokeWidth hides the stroke), so the
+    // ring zone takes the transparent stroke's alpha and the backdrop shows through it.
     [Theory]
     [InlineData(Gum.RenderingLibrary.Blend.ReplaceAlpha)]
     [InlineData(Gum.RenderingLibrary.Blend.MinAlpha)]
-    public void TransparentStroke_LeavesTheFillCoveringTheRingZone(Gum.RenderingLibrary.Blend blend)
+    public void TransparentStroke_KeepsTheFillInset_RingZoneShowsTheBackdrop(Gum.RenderingLibrary.Blend blend)
     {
         XnaColor[] pixels = Render(blend, useGradientFill: false, strokeAlpha: 0);
 
         int left = Origin;
         int top = Origin + Pitch;
-        AssertPixel(pixels, left + 3, top + (ShapeSize / 2), HalfRed, "ring zone");
+        AssertPixel(pixels, left + 3, top + (ShapeSize / 2), Backdrop, "ring zone");
         AssertPixel(pixels, left + (ShapeSize / 2), top + (ShapeSize / 2), HalfRed, "interior");
     }
 
