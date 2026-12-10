@@ -283,12 +283,18 @@ public class AvaloniaGraphicsDeviceControl : Grid, IDisposable, IRenderTargetFra
     }
 
     /// <summary>
-    /// Takes keyboard focus when clicked. The canvas only receives keys while focused, and clicking
-    /// it is how the user hands focus over from the rest of the UI.
+    /// Takes keyboard focus on a left or right click. The canvas only receives keys while focused,
+    /// and clicking it is how the user hands focus over from the rest of the UI. Any other press (a
+    /// middle-button pan, a side button) leaves focus where it is, so a Variables tab field keeps
+    /// its canvas guides while the user pans (#9106).
     /// </summary>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        Focus();
+        PointerUpdateKind kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        if (kind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.RightButtonPressed)
+        {
+            Focus();
+        }
         base.OnPointerPressed(e);
     }
 
