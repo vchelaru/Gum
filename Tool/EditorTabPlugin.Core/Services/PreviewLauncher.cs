@@ -260,7 +260,6 @@ public class PreviewLauncher : IPreviewLauncher
             return false;
         }
         SetPinned(_shownElement);
-        // Pinning means "keep this in view", so raise the window as the Preview button does.
         BringToFront(_shownElement);
         return true;
     }
@@ -270,7 +269,7 @@ public class PreviewLauncher : IPreviewLauncher
     /// button click: the tool holds the foreground then, so it can raise the window on Windows, where
     /// the preview's own raise is refused as a background process (#7542).
     /// </summary>
-    private void BringToFront(ElementSave element)
+    private void BringToFront(ElementSave? element)
     {
         PushSelection(element, activate: true);
         _process?.Activate();
@@ -284,7 +283,7 @@ public class PreviewLauncher : IPreviewLauncher
             return;
         }
         SetPinned(null);
-        PushSelection(_selectedState.SelectedElement);
+        BringToFront(_selectedState.SelectedElement);
     }
 
     private void SetPinned(ElementSave? element)

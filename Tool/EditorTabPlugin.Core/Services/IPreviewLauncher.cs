@@ -66,9 +66,10 @@ public interface IPreviewLauncher
     event Action? PinnedChanged;
 
     /// <summary>
-    /// Pins the running preview to the element it is showing, so tool selection changes no longer
-    /// reach it, and brings its window to the front as <see cref="Launch"/> does for a running
-    /// preview. Returns false (and pins nothing) when no preview is running.
+    /// Pins the running preview to the element it is showing, so it stops following the tool's
+    /// selection. This is not a window pin: pinning and unpinning both bring the preview's window to
+    /// the front, as <see cref="Launch"/> does for a running preview. Returns false (and pins
+    /// nothing) when no preview is running.
     /// </summary>
     bool Pin();
 
@@ -79,8 +80,8 @@ public interface IPreviewLauncher
     void Close();
 
     /// <summary>
-    /// Releases the pin and sends the tool's current selection to the preview. Does nothing when
-    /// the preview isn't pinned.
+    /// Releases the pin, sends the tool's current selection to the preview and brings its window to
+    /// the front. Does nothing when the preview isn't pinned.
     /// </summary>
     void Unpin();
 }

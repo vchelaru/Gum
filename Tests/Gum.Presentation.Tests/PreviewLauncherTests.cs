@@ -334,20 +334,23 @@ public class PreviewLauncherTests : IDisposable
     }
 
     [Fact]
-    public void Unpin_DoesNotBringThePreviewToTheFront()
+    public void Unpin_BringsThePreviewToTheFront_ShowingTheCurrentSelection()
     {
         ScreenSave dialogue = new ScreenSave { Name = "Dialogue" };
+        ComponentSave button = new ComponentSave { Name = "ButtonStandard" };
         PreviewLauncher launcher = LaunchShowing(dialogue, out RecordingPreviewStarter starter);
         launcher.Pin();
         int activationsAfterPin = starter.ActivateCount;
+        _selectedState.SetupGet(s => s.SelectedElement).Returns(button);
 
         launcher.Unpin();
 
-        starter.ActivateCount.ShouldBe(activationsAfterPin);
+        starter.ActivateCount.ShouldBe(activationsAfterPin + 1);
         PreviewSelectionMessage? pushed = LastPushed(starter);
         DeleteSelectionFile(starter);
         pushed.ShouldNotBeNull();
-        pushed.Activate.ShouldBeFalse();
+        pushed.ElementName.ShouldBe("ButtonStandard");
+        pushed.Activate.ShouldBeTrue();
     }
 
     [Fact]
