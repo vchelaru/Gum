@@ -26,7 +26,6 @@ public class DimensionDisplayVisual : EditorVisualBase
 
     private readonly WidthOrHeight _dimensionType;
     private readonly string _variableName;
-    private readonly IUiSettingsService _uiSettingsService;
     private readonly ResizeInputHandler _resizeInputHandler;
     private readonly VariableHighlightMatcher _highlightMatcher;
     private readonly IToolFontService _toolFontService;
@@ -48,7 +47,6 @@ public class DimensionDisplayVisual : EditorVisualBase
         _resizeInputHandler = resizeInputHandler;
         _highlightMatcher = highlightMatcher;
         _toolFontService = toolFontService;
-        _uiSettingsService = context.UiSettingsService;
         _lineColor = context.LineColor;
         _textColor = context.TextColor;
 
@@ -175,16 +173,7 @@ public class DimensionDisplayVisual : EditorVisualBase
 
         var topLeft = new Vector2(left, top);
 
-        // Adjust the Font size based on the UI's scale. Instead of the Editors zoom level.
-        // This should have ZERO affect for anyone not using UI level zoom
-        float scaleFactor = (float)(_uiSettingsService.BaseFontSize / 12);
-        float decreasedScaleFactor = scaleFactor * 0.75f;
-        // divide by the global font scale - we don't want the Dimension Display to be affected by global
-        // font scale
-        float finalizedScaleFactor = (decreasedScaleFactor < 1 ? 1 : decreasedScaleFactor) / GraphicalUiElement.GlobalFontScale;
-
-        // Keeps the text the same on-screen size at any editor zoom, scaled by the OS display scale.
-        float adjustedScaleFactorWithEditorZoom = ToWorldOverlaySize(finalizedScaleFactor);
+        float adjustedScaleFactorWithEditorZoom = GetGuideTextScale();
 
         // Apply zoom factors combined to the offsets and font scale
         float fromBodyOffset = 26 * adjustedScaleFactorWithEditorZoom;
@@ -362,16 +351,7 @@ public class DimensionDisplayVisual : EditorVisualBase
             MiddleLine = new Line(systemManagers) { Name = "MiddleLine", Z = GuideZ };
             systemManagers.ShapeManager.Add(MiddleLine, layer);
 
-            Text = new Text(systemManagers)
-            {
-                RenderBoundary = false,
-                Width = null,
-                Height = 0,
-                Name = "Dimension display text",
-                BitmapFont = toolFontService.ToolFont,
-                Z = GuideZ,
-            };
-            systemManagers.TextManager.Add(Text, layer);
+            Text = CreateGuideText(systemManagers, layer, toolFontService, "Dimension display text", GuideZ);
 
             EndCap1 = new Line(systemManagers) { Name = "EndCap 1", Z = GuideZ };
             systemManagers.ShapeManager.Add(EndCap1, layer);

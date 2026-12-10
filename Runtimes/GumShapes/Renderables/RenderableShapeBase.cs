@@ -889,35 +889,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         var secondColor = ApplyContainerAlpha(new Microsoft.Xna.Framework.Color(
             (byte)Red2, (byte)Green2, (byte)Blue2, (byte)Alpha2));
 
-        var effectiveGradientX1 = absoluteLeft + GradientX1;
-        switch (this.GradientX1Units)
-        {
-            case GeneralUnitType.PixelsFromMiddle:
-                effectiveGradientX1 += Width / 2.0f;
-                break;
-            case GeneralUnitType.PixelsFromLarge:
-                effectiveGradientX1 += Width;
-                break;
-            case GeneralUnitType.Percentage:
-                effectiveGradientX1 = absoluteLeft + Width * GradientX1 / 100;
-                break;
-        }
-
-
-        var effectiveGradientY1 = absoluteTop + GradientY1;
-        switch (this.GradientY1Units)
-        {
-            case GeneralUnitType.PixelsFromMiddle:
-                effectiveGradientY1 += Height / 2.0f;
-                break;
-            case GeneralUnitType.PixelsFromLarge:
-                effectiveGradientY1 += Height;
-                break;
-            case GeneralUnitType.Percentage:
-                effectiveGradientY1 = absoluteTop + Height * GradientY1 / 100;
-                break;
-        }
-
+        var effectiveGradientX1 = absoluteLeft + ResolveGradientPosition(GradientX1, GradientX1Units, Width);
+        var effectiveGradientY1 = absoluteTop + ResolveGradientPosition(GradientY1, GradientY1Units, Height);
 
         // The gradient is object-space-anchored: endpoints are computed in unrotated
         // bounding-box coordinates above, then rotated around the GUE rotation pivot
@@ -929,32 +902,8 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
 
         if(_gradientType == GradientType.Linear)
         {
-            var effectiveGradientX2 = absoluteLeft + GradientX2;
-            switch (this.GradientX2Units)
-            {
-                case GeneralUnitType.PixelsFromMiddle:
-                    effectiveGradientX2 += Width / 2.0f;
-                    break;
-                case GeneralUnitType.PixelsFromLarge:
-                    effectiveGradientX2 += Width;
-                    break;
-                case GeneralUnitType.Percentage:
-                    effectiveGradientX2 = absoluteLeft + Width * GradientX2 / 100;
-                    break;
-            }
-            var effectiveGradientY2 = absoluteTop + GradientY2;
-            switch (this.GradientY2Units)
-            {
-                case GeneralUnitType.PixelsFromMiddle:
-                    effectiveGradientY2 += Height / 2.0f;
-                    break;
-                case GeneralUnitType.PixelsFromLarge:
-                    effectiveGradientY2 += Height;
-                    break;
-                case GeneralUnitType.Percentage:
-                    effectiveGradientY2 = absoluteTop + Height * GradientY2 / 100;
-                    break;
-            }
+            var effectiveGradientX2 = absoluteLeft + ResolveGradientPosition(GradientX2, GradientX2Units, Width);
+            var effectiveGradientY2 = absoluteTop + ResolveGradientPosition(GradientY2, GradientY2Units, Height);
 
             var pointA = RotateAround(new Vector2(effectiveGradientX1, effectiveGradientY1), pivot, rotationRadians);
             var pointB = RotateAround(new Vector2(effectiveGradientX2, effectiveGradientY2), pivot, rotationRadians);
@@ -969,12 +918,7 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         }
         else
         {
-            var effectiveOuterRadius = ResolveRadius(_gradientOuterRadius, _gradientOuterRadiusUnits, Width);
-            if (effectiveOuterRadius <= 0)
-            {
-                // Same fallback as Skia: an unset or negative outer radius is 100 pixels.
-                effectiveOuterRadius = 100;
-            }
+            var effectiveOuterRadius = ResolveGradientOuterRadius(_gradientOuterRadius, _gradientOuterRadiusUnits, Width);
             var effectiveInnerRadius = ResolveRadius(_gradientInnerRadius, _gradientInnerRadiusUnits, Width);
 
             var effectiveGradientX2 = effectiveGradientX1 + effectiveOuterRadius;
@@ -992,7 +936,39 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
         }
     }
 
-    internal static float ResolveRadius(float value, DimensionUnitType units, float width)
+    /// <summary>
+    /// A gradient point's offset, in pixels, from the shape's unrotated left (or top) edge for a
+    /// GradientX1/X2 (or Y1/Y2) <paramref name="value"/> in <paramref name="units"/>, where
+    /// <paramref name="size"/> is the shape's Width (or Height). Public so the tool's canvas guides place
+    /// the points where the runtime paints them.
+    /// </summary>
+    public static float ResolveGradientPosition(float value, GeneralUnitType units, float size)
+    {
+        switch (units)
+        {
+            case GeneralUnitType.PixelsFromMiddle:
+                return value + size / 2.0f;
+            case GeneralUnitType.PixelsFromLarge:
+                return value + size;
+            case GeneralUnitType.Percentage:
+                return size * value / 100;
+            default:
+                return value;
+        }
+    }
+
+    /// <summary>
+    /// The radial gradient's outer radius in pixels: <see cref="ResolveRadius"/>, except that an unset or
+    /// negative result is 100 pixels (the same fallback as Skia).
+    /// </summary>
+    public static float ResolveGradientOuterRadius(float value, DimensionUnitType units, float width)
+    {
+        float radius = ResolveRadius(value, units, width);
+        return radius <= 0 ? 100 : radius;
+    }
+
+    /// <summary>A gradient radius in pixels for <paramref name="value"/> in <paramref name="units"/>.</summary>
+    public static float ResolveRadius(float value, DimensionUnitType units, float width)
     {
         switch (units)
         {
