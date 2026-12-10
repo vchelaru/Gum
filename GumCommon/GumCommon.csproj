@@ -426,7 +426,7 @@
 	     shared framework; netstandard2.1 needs the package, at least the version AmberIndex asks for. Missing attributes are polyfilled in
 	     Polyfills/NetStandardPolyfills.cs. -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
-	  <PackageReference Include="System.Text.Json" Version="10.0.15" />
+	  <PackageReference Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 	<!-- netstandard2.1's BCL has no nullability annotations (Path.GetDirectoryName and friends read
 	     as non-null-returning), so it raises null warnings the annotated net8.0 build doesn't. The
