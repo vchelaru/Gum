@@ -18,6 +18,7 @@ using Gum.Services.Dialogs;
 using Gum.ToolStates;
 using Gum.Undo;
 using ToolsUtilities;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -133,6 +134,9 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     private string? _shownKey;
     private bool _isRefreshing;
     private (string Path, string Message, DesignTokenTypographyField? Field, string? Text)? _refusal;
+    // The token whose value an open picker previewed last: its row is kept as it is while the preview lasts, so the picker
+    // stays open on it. The preview itself (DesignTokenResolution.GetPreview) decides whether one is open.
+    private string? _previewPath;
 
     /// <summary>Creates the view model.</summary>
     public TokensTabViewModel(IProjectState projectState, IFileCommands fileCommands, IDesignTokenWriter writer,
@@ -503,16 +507,33 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     /// <summary>
     /// Sets <paramref name="row"/>'s value from <paramref name="text"/>: a color as <c>#RRGGBB</c> or <c>#RRGGBBAA</c> (written
     /// as hex), a number, any string, or <c>true</c>/<c>false</c>. When the text does not fit the type or the file refuses
-    /// it, the file is left as it was and the row shows why.
+    /// it, the file is left as it was and the row shows why. An <see cref="SetPropertyCommitType.Intermediate"/> value, a
+    /// picker drag step, is written and re-baked with no history step and leaves the row as it is; the next full value
+    /// records the whole pick as one step (<see cref="IDesignTokenWriter.TryEdit"/>).
     /// </summary>
-    public bool TrySetValue(DesignTokenTableRow row, string text)
+    public bool TrySetValue(DesignTokenTableRow row, string text, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (!row.IsEditable)
         {
             return false;
         }
+        _previewPath = commitType == SetPropertyCommitType.Intermediate ? row.Path : null;
         string? error = TryParseValue(row.Path, row.Type, text, out Func<TokenDocument, TokenEditResult>? edit);
-        return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!, null, text) : Refuse(row.Path, error, null, text);
+        return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!, null, text, commitType) : Refuse(row.Path, error, null, text);
+    }
+
+    /// <summary>
+    /// Commits the picker's <paramref name="text"/> as one full edit while <paramref name="row"/>'s preview is still open.
+    /// A change to the token data (undo, an outside edit, a project load or close) ends the preview and drops the pick, so
+    /// a picker closed by the rebuild that change causes writes nothing.
+    /// </summary>
+    public bool CommitPreview(DesignTokenTableRow row, string text)
+    {
+        if (_previewPath != row.Path || SelectedFile == null || DesignTokenResolution.GetPreview(SelectedFile.FullPath) == null)
+        {
+            return false;
+        }
+        return TrySetValue(row, text);
     }
 
     /// <summary>Sets <paramref name="row"/>'s description; an empty one removes it.</summary>
@@ -1016,13 +1037,13 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     }
 
     private bool TryEdit(string path, string description, Func<TokenDocument, TokenEditResult> edit,
-        DesignTokenTypographyField? field = null, string? text = null)
+        DesignTokenTypographyField? field = null, string? text = null, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (SelectedFile == null)
         {
             return false;
         }
-        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal))
+        if (!_writer.TryEdit(SelectedFile.FullPath, description, edit, out string? refusal, commitType: commitType))
         {
             return Refuse(path, refusal ?? "The token file refused the change.", field, text);
         }
@@ -1108,24 +1129,38 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
 
     // A token shows when its path contains the filter text, so a group's name shows its whole group; a heading shows
     // when any of its tokens does.
+    // While a picker previews a value, rows are refreshed in place: a row whose values changed is replaced and the previewed
+    // row is kept, so the picker on it stays open. Otherwise every row is rebuilt, which the view relies on to drop a
+    // committed text box and to show a typography row opened or closed.
     private void ApplyFilter()
     {
-        Rows.Clear();
         string filter = FilterText.Trim();
         List<DesignTokenTableRow> tokens = _allRows.Where(row => row.IsToken &&
             (filter.Length == 0 || row.Path.Contains(filter, StringComparison.OrdinalIgnoreCase))).ToList();
-        foreach (DesignTokenTableRow row in _allRows)
+        List<DesignTokenTableRow> shown = _allRows
+            .Where(row => row.IsToken ? tokens.Contains(row) : tokens.Any(token => GroupOf(token.Path) == row.Path))
+            .ToList();
+        string? previewPath = SelectedFile != null && DesignTokenResolution.GetPreview(SelectedFile.FullPath) != null ? _previewPath : null;
+        if (previewPath != null && shown.Select(row => (row.IsGroup, row.Path)).SequenceEqual(Rows.Select(row => (row.IsGroup, row.Path))))
         {
-            if (row.IsToken ? tokens.Contains(row) : tokens.Any(token => GroupOf(token.Path) == row.Path))
+            for (int i = 0; i < shown.Count; i++)
             {
-                Rows.Add(row);
+                if (Rows[i] != shown[i] && Rows[i].Path != previewPath)
+                {
+                    Rows[i] = shown[i];
+                }
             }
+            return;
+        }
+        Rows.Clear();
+        foreach (DesignTokenTableRow row in shown)
+        {
+            Rows.Add(row);
         }
     }
 
     private void FillAllRows()
     {
-        Rows.Clear();
         _allRows.Clear();
         FileError = string.Empty;
         GumProjectSave? project = _projectState.GumProjectSave;

@@ -14,6 +14,7 @@ using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
 using ToolsUtilities;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -45,9 +46,13 @@ public interface IDesignTokenWriter
     /// <paramref name="rename"/> is set for a rename or move: every element row and older element undo step that reads the
     /// old path takes the new one in the same step, so undo and redo move the file and the rows together. A read-only
     /// element file refuses it before anything is written.
+    /// <paramref name="commitType"/> works as it does for a Variables tab drag: an <see cref="SetPropertyCommitType.Intermediate"/>
+    /// edit is previewed in memory (<see cref="DesignTokenResolution.SetPreview"/>) and re-baked for the canvas, with nothing
+    /// written, saved or recorded; the next <see cref="SetPropertyCommitType.Full"/> edit ends the preview, writes the file,
+    /// saves the elements the preview changed and records one step (none when the value ends where it began).
     /// </summary>
     bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
-        DesignTokenReferenceRename? rename = null);
+        DesignTokenReferenceRename? rename = null, SetPropertyCommitType commitType = SetPropertyCommitType.Full);
 
     /// <summary>
     /// The descriptions of the file's steps, oldest first, and the index of the last applied one (-1 when none is), for
@@ -86,6 +91,8 @@ public class DesignTokenWriter : IDesignTokenWriter
     private readonly IOutputManager _outputManager;
     private readonly IMessenger? _messenger;
     private readonly Dictionary<string, TokenFileHistory> _histories;
+    // The elements the open preview (DesignTokenResolution.GetPreview) changed in memory, saved by the full commit.
+    private readonly HashSet<ElementSave> _previewChanged = new HashSet<ElementSave>();
 
     /// <summary>Creates the writer.</summary>
     public DesignTokenWriter(IProjectState projectState, IFileCommands fileCommands, IGuiCommands guiCommands,
@@ -159,18 +166,61 @@ public class DesignTokenWriter : IDesignTokenWriter
 
     /// <inheritdoc/>
     public bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
-        DesignTokenReferenceRename? rename = null)
+        DesignTokenReferenceRename? rename = null, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (!File.Exists(fullPath))
         {
             refusal = Path.GetFileName(fullPath) + " was not found.";
             return false;
         }
+        // A preview is never written, so the disk holds the bytes from before the pick.
         byte[] before = File.ReadAllBytes(fullPath);
-        TokenDocument document = TokenDocument.Load(before);
+        // Anything that changes the token data ends a preview (DesignTokenResolution.Invalidate), and re-bakes or reloads
+        // the elements it changed, so a preview that is gone leaves nothing here to save.
+        byte[]? shown = DesignTokenResolution.GetPreview(fullPath);
+        if (shown == null)
+        {
+            _previewChanged.Clear();
+        }
+        if (commitType == SetPropertyCommitType.Intermediate)
+        {
+            TokenDocument previewed = TokenDocument.Load(shown ?? before);
+            if (!Apply(previewed, edit, out refusal))
+            {
+                return false;
+            }
+            DesignTokenResolution.SetPreview(fullPath, previewed.ToUtf8Bytes());
+            RebakePreview();
+            return true;
+        }
+        if (shown == null)
+        {
+            return TryCommit(fullPath, before, description, edit, out refusal, rename, out _);
+        }
+        DesignTokenResolution.Invalidate();
+        bool committed = TryCommit(fullPath, before, description, edit, out refusal, rename, out bool rebaked);
+        if (!rebaked)
+        {
+            // Nothing new was written, so the elements take the file's values back from the preview's.
+            Rebake();
+        }
+        _previewChanged.Clear();
+        return committed;
+    }
+
+    private static bool Apply(TokenDocument document, Func<TokenDocument, TokenEditResult> edit, out string? refusal)
+    {
         TokenEditResult result = edit(document);
         refusal = result.Error == null ? null : GumRuntime.DesignTokenFileSet.PlainMessage(result.Error.Message);
-        if (!result.Applied)
+        return result.Applied;
+    }
+
+    private bool TryCommit(string fullPath, byte[] before, string description, Func<TokenDocument, TokenEditResult> edit,
+        out string? refusal, DesignTokenReferenceRename? rename, out bool rebaked)
+    {
+        rebaked = false;
+        TokenDocument document = TokenDocument.Load(before);
+        if (!Apply(document, edit, out refusal))
         {
             return false;
         }
@@ -192,6 +242,7 @@ public class DesignTokenWriter : IDesignTokenWriter
         HistoryOf(fullPath).Record(step);
         HistoryChanged?.Invoke(fullPath);
         Rebake();
+        rebaked = true;
         return true;
     }
 
@@ -240,6 +291,9 @@ public class DesignTokenWriter : IDesignTokenWriter
     /// <inheritdoc/>
     public void ClearHistory()
     {
+        // A project load replaces the token data, so an open preview ends with it.
+        DesignTokenResolution.Invalidate();
+        _previewChanged.Clear();
         _histories.Clear();
         HistoryChanged?.Invoke(null);
     }
@@ -269,7 +323,8 @@ public class DesignTokenWriter : IDesignTokenWriter
         {
             return;
         }
-        foreach (ElementSave element in DesignTokenReapplier.Reapply(project, _wireframeObjectManager.GetRepresentation))
+        // An element a preview changed may already hold the final value, so the re-bake alone would not list it.
+        foreach (ElementSave element in DesignTokenReapplier.Reapply(project, _wireframeObjectManager.GetRepresentation).Union(_previewChanged))
         {
             _fileCommands.TryAutoSaveElement(element);
         }
@@ -277,6 +332,19 @@ public class DesignTokenWriter : IDesignTokenWriter
         _wireframeObjectManager.RefreshAll(forceLayout: true);
         _guiCommands.RefreshVariables(force: true);
         _undoManager.RecordState();
+    }
+
+    // A picker drag step: the rows that read tokens take the previewed values in memory and the canvas shows them. Nothing
+    // is saved and no baseline is taken; the full commit does both, as a Variables tab drag does.
+    private void RebakePreview()
+    {
+        GumProjectSave? project = _projectState.GumProjectSave;
+        if (project == null)
+        {
+            return;
+        }
+        _previewChanged.UnionWith(DesignTokenReapplier.Reapply(project, _wireframeObjectManager.GetRepresentation));
+        _wireframeObjectManager.RefreshAll(forceLayout: true);
     }
 
     // A rename or move: writes its element rows (or puts them back) and saves their elements, then rewrites the reference in

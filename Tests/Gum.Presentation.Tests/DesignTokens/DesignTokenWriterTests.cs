@@ -14,6 +14,7 @@ using GumRuntime;
 using Moq;
 using Shouldly;
 using ToolsUtilities;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Presentation.Tests.DesignTokens;
 
@@ -293,5 +294,97 @@ public class DesignTokenWriterTests : BaseTestClass
         refusal.ShouldBe("Card.gucx is read-only, so its token rows can't be rewritten.");
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
         ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
+    }
+
+    [Fact]
+    public void TryEdit_IntermediateCommits_RebakeInMemoryOnly_AndTheFullCommitWritesSavesAndRecordsOneStep()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate).ShouldBeTrue();
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 40", document => document.SetValue("numbers.padding", 40.0), out _,
+            commitType: SetPropertyCommitType.Intermediate).ShouldBeTrue();
+
+        CardWidth.ShouldBe(40f);
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens, "a drag step is previewed in memory, not written");
+        _ignoreList.Verify(list => list.IgnoreNextChangeUntil(It.IsAny<FilePath>(), It.IsAny<DateTime?>()), Times.Never);
+        _fileCommands.Verify(commands => commands.TryAutoSaveElement(It.IsAny<ElementSave>()), Times.Never);
+        _undoManager.Verify(manager => manager.RecordState(), Times.Never);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+
+        // The full value is the last previewed one, so the card already holds it; it is still saved.
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 40", document => document.SetValue("numbers.padding", 40.0), out _).ShouldBeTrue();
+
+        File.ReadAllText(_tokenPath).ShouldContain("40");
+        _ignoreList.Verify(list => list.IgnoreNextChangeUntil(It.IsAny<FilePath>(), It.IsAny<DateTime?>()), Times.Once);
+        _fileCommands.Verify(commands => commands.TryAutoSaveElement(_card), Times.Once);
+        _sut.GetHistory(_tokenPath, out _).ShouldBe(new[] { "Set numbers.padding to 40" });
+
+        _sut.Undo(_tokenPath);
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+    }
+
+    [Fact]
+    public void TryEdit_IntermediateRefusedMidDrag_KeepsThePreview_AndTheFullCommitIsOneStepFromTheFile()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+
+        _sut.TryEdit(_tokenPath, "Set numbers.missing to 35", document => document.SetValue("numbers.missing", 35.0), out _,
+            commitType: SetPropertyCommitType.Intermediate).ShouldBeFalse();
+
+        CardWidth.ShouldBe(30f, "the card keeps the last good preview");
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens, "the refused step writes nothing, and neither did the good one");
+        System.Text.Encoding.UTF8.GetString(DesignTokenResolution.GetPreview(_tokenPath)!).ShouldContain("30");
+
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 50", document => document.SetValue("numbers.padding", 50.0), out _).ShouldBeTrue();
+
+        _sut.GetHistory(_tokenPath, out _).ShouldBe(new[] { "Set numbers.padding to 50" });
+        CardWidth.ShouldBe(50f);
+        _sut.Undo(_tokenPath);
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+    }
+
+    [Fact]
+    public void TryEdit_FullCommitBackToTheValueBeforeTheIntermediates_RestoresTheFileWithNoStep()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 24", document => document.SetValue("numbers.padding", 24.0), out _).ShouldBeTrue();
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Undo_DuringAnOpenPreview_EndsThePreview_AndTheRowsTakeTheRestoredFile()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 32", document => document.SetValue("numbers.padding", 32.0), out _);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+        CardWidth.ShouldBe(30f);
+
+        _sut.Undo(_tokenPath);
+
+        DesignTokenResolution.GetPreview(_tokenPath).ShouldBeNull();
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+    }
+
+    [Fact]
+    public void ClearHistory_AsAProjectLoadDoes_DuringAnOpenPreview_EndsThePreview()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+
+        _sut.ClearHistory();
+
+        DesignTokenResolution.GetPreview(_tokenPath).ShouldBeNull();
+        DesignTokenResolution.Resolve(_project, "{Design:numbers.padding}", out string resolved, out _).ShouldBeTrue();
+        resolved.ShouldBe("(24)");
     }
 }

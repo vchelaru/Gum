@@ -398,9 +398,9 @@ public sealed class TokensTabView : Grid
         return menu;
     }
 
-    // The color row's swatch opens the Variables tab's compact picker. Dragging only previews on the swatch; the pick is
-    // written when the picker closes, so a whole pick is one step of the file's history. The token's alpha is kept, as the
-    // picker edits red, green and blue.
+    // The color row's swatch opens the Variables tab's compact picker. As in the Variables tab's ColorDisplay, each drag step
+    // is an intermediate write, so the canvas previews it, and a full commit follows; here it is when the picker closes,
+    // so a whole pick is one step of the file's history. The token's alpha is kept, as the picker edits red, green and blue.
     private Button CreateColorPickerButton(DesignTokenTableRow row)
     {
         Color original = ParseTokenColor(row.Value);
@@ -413,18 +413,16 @@ public sealed class TokensTabView : Grid
             Background = new SolidColorBrush(original),
         }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Contrast.Subtle");
         CompactColorPicker picker = new CompactColorPicker { Color = Color.FromRgb(original.R, original.G, original.B) };
-        picker.ColorChanged += (_, color) => swatch.Background = new SolidColorBrush(Color.FromArgb(original.A, color.R, color.G, color.B));
+        string alpha = original.A == 255 ? string.Empty : original.A.ToString("X2");
+        string Hex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}{alpha}";
+        picker.ColorChanged += (_, color) =>
+        {
+            swatch.Background = new SolidColorBrush(Color.FromArgb(original.A, color.R, color.G, color.B));
+            ViewModel?.TrySetValue(row, Hex(color), WpfDataUi.DataTypes.SetPropertyCommitType.Intermediate);
+        };
         Flyout flyout = new Flyout { Content = picker };
         flyout.Opening += (_, _) => picker.OriginalColor = picker.Color;
-        flyout.Closed += (_, _) =>
-        {
-            Color picked = picker.Color;
-            if (picked.R != original.R || picked.G != original.G || picked.B != original.B)
-            {
-                string alpha = original.A == 255 ? string.Empty : original.A.ToString("X2");
-                ViewModel?.TrySetValue(row, $"#{picked.R:X2}{picked.G:X2}{picked.B:X2}{alpha}");
-            }
-        };
+        flyout.Closed += (_, _) => ViewModel?.CommitPreview(row, Hex(picker.Color));
         Button button = new Button { Content = swatch, Padding = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Flyout = flyout };
         ToolTip.SetTip(button, "Pick a color");
         return button;

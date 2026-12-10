@@ -18,6 +18,32 @@ public static class DesignTokenResolution
 {
     private static readonly object Gate = new object();
     private static DesignTokenFileSet? _current;
+    // Token files read from memory instead of disk, by full path: a value a picker drag is previewing.
+    private static readonly Dictionary<string, byte[]> Previews = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Resolves the token file at <paramref name="fullPath"/> from <paramref name="bytes"/> instead of the disk, so a picker
+    /// drag previews a value without writing the file. The preview lasts until <see cref="Invalidate"/>, which every change
+    /// to the token data runs (a write, an undo, an outside edit, a project load), so nothing outlives the data it previews.
+    /// </summary>
+    public static void SetPreview(string fullPath, byte[] bytes)
+    {
+        lock (Gate)
+        {
+            Previews[Path.GetFullPath(fullPath)] = bytes;
+            _current = null;
+            Generation++;
+        }
+    }
+
+    /// <summary>The bytes <see cref="SetPreview"/> gave the token file at <paramref name="fullPath"/>, or null when it reads the disk.</summary>
+    public static byte[]? GetPreview(string fullPath)
+    {
+        lock (Gate)
+        {
+            return Previews.TryGetValue(Path.GetFullPath(fullPath), out byte[]? bytes) ? bytes : null;
+        }
+    }
 
     /// <summary>
     /// Sets <see cref="ElementSaveExtensions.CustomResolveDesignTokens"/> to resolve against
@@ -32,12 +58,14 @@ public static class DesignTokenResolution
     }
 
     /// <summary>
-    /// Forgets every token file read so far, so the next resolve reads them again. Call when a token file changes on disk.
+    /// Forgets every token file read so far and every preview, so the next resolve reads the disk again. Call when a token
+    /// file changes on disk.
     /// </summary>
     public static void Invalidate()
     {
         lock (Gate)
         {
+            Previews.Clear();
             _current = null;
             Generation++;
         }
@@ -148,7 +176,16 @@ public static class DesignTokenResolution
     {
         string directory = Path.GetDirectoryName(project.FullFileName) ?? Directory.GetCurrentDirectory();
         FileNameCaseChecker caseChecker = new FileNameCaseChecker();
-        return new DesignTokenFileSet(project, files, key, directory, open: null, caseChecker.FindCaseMismatch);
+        Func<string, Stream>? open = null;
+        lock (Gate)
+        {
+            if (Previews.Count > 0)
+            {
+                Dictionary<string, byte[]> previews = new Dictionary<string, byte[]>(Previews, StringComparer.Ordinal);
+                open = path => previews.TryGetValue(Path.GetFullPath(path), out byte[]? bytes) ? new MemoryStream(bytes, writable: false) : File.OpenRead(path);
+            }
+        }
+        return new DesignTokenFileSet(project, files, key, directory, open, caseChecker.FindCaseMismatch);
     }
 
     private static IReadOnlyList<DesignTokenInfo> GetTokens(DesignTokenFileSet files, bool forTokensTab)
