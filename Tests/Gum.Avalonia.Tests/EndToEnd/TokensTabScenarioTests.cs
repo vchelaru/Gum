@@ -123,18 +123,27 @@ public class TokensTabScenarioTests
     }
 
     [AvaloniaFact]
-    public void ColorRow_PickerDrag_WritesOnceWhenThePickerCloses_AndOneCtrlZRestoresIt()
+    public void ColorRow_PickerDrag_PreviewsEachStepWithThePickerOpen_AndTheWholePickIsOneUndoStep()
     {
         using ToolProjectFixture fixture = new ToolProjectFixture("GumTokensTabColor9018");
         string tokenPath = Path.Combine(fixture.ProjectFolder, "Brand.tokens.json");
         const string tokens = """
             {
-              "colors": { "$type": "color", "primary": { "$value": "#ffffff" } }
+              "colors": { "$type": "color", "primary": { "$value": "#ffffff" }, "accent": { "$value": "{colors.primary}" } }
             }
             """;
         File.WriteAllText(tokenPath, tokens);
         fixture.Project.DesignTokenFiles.Add(new DesignTokenFileReference { Alias = "Brand", Path = "Brand.tokens.json" });
+        ComponentSave card = fixture.AddComponent("Card", "ColoredRectangle");
+        card.DefaultState!.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            Value = new List<string> { "Red = {Brand:colors.primary}.Red" },
+        });
         fixture.SaveAndReload();
+        int CardRed() => (int)fixture.Project.Components.Single(item => item.Name == "Card").DefaultState!.GetValue("Red")!;
+        CardRed().ShouldBe(255);
         AvaloniaTabManager tabs = TestAppBuilder.Services.GetRequiredService<AvaloniaTabManager>();
         TokensTabView view = tabs.RightBottom.Single(tab => tab.Title == "Tokens").Content.ShouldBeOfType<TokensTabView>();
         TokensTabViewModel viewModel = (TokensTabViewModel)view.DataContext!;
@@ -149,19 +158,43 @@ public class TokensTabScenarioTests
         CompactColorPicker picker = ((Flyout)swatch.Flyout!).Content.ShouldBeOfType<CompactColorPicker>();
         picker.IsEffectivelyVisible.ShouldBeTrue("clicking the swatch should open the picker");
         Control square = picker.Spectrum.GetVisualDescendants().OfType<Control>().Single(control => control.Name == "PART_InputTarget");
-        input.Drag(PointIn(input, square, 0.25, 0.25), PointIn(input, square, 0.99, 0.01), steps: 6);
+        Flyout flyout = (Flyout)swatch.Flyout!;
+        string Hex() => $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}".ToLowerInvariant();
 
-        File.ReadAllText(tokenPath).ShouldBe(tokens, "a drag previews; the file is written when the pick is done");
+        // Each drag step writes the file and re-bakes the rows that read the token, with the picker still open.
+        input.PressLeftAt(PointIn(input, square, 0.25, 0.25));
+        input.MoveWithLeftHeld(PointIn(input, square, 0.3, 0.5));
+        flyout.IsOpen.ShouldBeTrue("a drag step must not close the picker");
+        File.ReadAllText(tokenPath).ShouldContain(Hex());
+        CardRed().ShouldBe((int)picker.Color.R);
+        CardRed().ShouldNotBe(255);
+        int firstStepRed = CardRed();
 
-        swatch.Flyout!.Hide();
+        input.MoveWithLeftHeld(PointIn(input, square, 0.99, 0.01));
+        input.Window.MouseUp(PointIn(input, square, 0.99, 0.01), MouseButton.Left, RawInputModifiers.None);
+        input.Layout();
+        flyout.IsOpen.ShouldBeTrue("releasing the drag leaves the picker open");
+        File.ReadAllText(tokenPath).ShouldContain(Hex());
+        CardRed().ShouldBe((int)picker.Color.R);
+        CardRed().ShouldNotBe(firstStepRed);
+        viewModel.Rows.Single(item => item.Path == "colors.accent").SwatchColor!.ToLowerInvariant().ShouldBe(Hex(),
+            "the other rows refresh in place while the picker stays open");
+        viewModel.HistoryItems.ShouldBeEmpty("drag steps are previews, not history steps");
+
+        // A second drag in the same pick.
+        input.Drag(PointIn(input, square, 0.6, 0.6), PointIn(input, square, 0.7, 0.4), steps: 3);
+        flyout.IsOpen.ShouldBeTrue();
+
+        flyout.Hide();
         input.Layout();
 
-        File.ReadAllText(tokenPath).ShouldNotBe(tokens);
-        DesignTokenTableRow row = viewModel.Rows.Single(item => item.Path == "colors.primary");
-        row.Value.ShouldBe($"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}");
+        viewModel.HistoryItems.Count.ShouldBe(1, "closing the picker commits the whole pick as one step");
+        File.ReadAllText(tokenPath).ShouldContain(Hex());
+        viewModel.Rows.Single(item => item.Path == "colors.primary").Value!.ToLowerInvariant().ShouldBe(Hex());
 
         viewModel.PerformUndo();
         File.ReadAllText(tokenPath).ShouldBe(tokens, "one undo restores the whole pick");
+        CardRed().ShouldBe(255);
     }
 
     private static Point PointIn(HeadlessWindowDriver input, Control control, double fractionX, double fractionY)

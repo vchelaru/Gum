@@ -14,6 +14,7 @@ using Gum.ToolStates;
 using Gum.Undo;
 using Gum.Wireframe;
 using ToolsUtilities;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Plugins.InternalPlugins.DesignTokens;
 
@@ -45,9 +46,12 @@ public interface IDesignTokenWriter
     /// <paramref name="rename"/> is set for a rename or move: every element row and older element undo step that reads the
     /// old path takes the new one in the same step, so undo and redo move the file and the rows together. A read-only
     /// element file refuses it before anything is written.
+    /// <paramref name="commitType"/> works as it does for a Variables tab drag: an <see cref="SetPropertyCommitType.Intermediate"/>
+    /// edit writes and re-bakes but records no step, and the next <see cref="SetPropertyCommitType.Full"/> edit records one
+    /// step from the bytes before the first intermediate one (none when it ends where they began).
     /// </summary>
     bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
-        DesignTokenReferenceRename? rename = null);
+        DesignTokenReferenceRename? rename = null, SetPropertyCommitType commitType = SetPropertyCommitType.Full);
 
     /// <summary>
     /// The descriptions of the file's steps, oldest first, and the index of the last applied one (-1 when none is), for
@@ -86,6 +90,8 @@ public class DesignTokenWriter : IDesignTokenWriter
     private readonly IOutputManager _outputManager;
     private readonly IMessenger? _messenger;
     private readonly Dictionary<string, TokenFileHistory> _histories;
+    // Per file, the bytes before the first intermediate edit not yet followed by a full one.
+    private readonly Dictionary<string, byte[]> _beforeIntermediate = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
     /// <summary>Creates the writer.</summary>
     public DesignTokenWriter(IProjectState projectState, IFileCommands fileCommands, IGuiCommands guiCommands,
@@ -159,7 +165,7 @@ public class DesignTokenWriter : IDesignTokenWriter
 
     /// <inheritdoc/>
     public bool TryEdit(string fullPath, string description, Func<TokenDocument, TokenEditResult> edit, out string? refusal,
-        DesignTokenReferenceRename? rename = null)
+        DesignTokenReferenceRename? rename = null, SetPropertyCommitType commitType = SetPropertyCommitType.Full)
     {
         if (!File.Exists(fullPath))
         {
@@ -175,8 +181,37 @@ public class DesignTokenWriter : IDesignTokenWriter
             return false;
         }
         byte[] after = document.ToUtf8Bytes();
+        string key = Key(fullPath);
+        if (commitType == SetPropertyCommitType.Intermediate)
+        {
+            if (after.AsSpan().SequenceEqual(before))
+            {
+                return true;
+            }
+            if (!TryWriteFile(fullPath, after, out refusal))
+            {
+                return false;
+            }
+            _beforeIntermediate.TryAdd(key, before);
+            Rebake();
+            return true;
+        }
+        // The file holds the last intermediate edit; the step starts from the bytes before the first.
+        byte[] written = before;
+        if (_beforeIntermediate.Remove(key, out byte[]? beforeIntermediate))
+        {
+            before = beforeIntermediate;
+        }
         if (after.AsSpan().SequenceEqual(before))
         {
+            if (!after.AsSpan().SequenceEqual(written))
+            {
+                if (!TryWriteFile(fullPath, after, out refusal))
+                {
+                    return false;
+                }
+                Rebake();
+            }
             return true;
         }
         GumProjectSave? project = _projectState.GumProjectSave;

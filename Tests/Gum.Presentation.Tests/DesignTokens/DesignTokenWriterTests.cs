@@ -14,6 +14,7 @@ using GumRuntime;
 using Moq;
 using Shouldly;
 using ToolsUtilities;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Presentation.Tests.DesignTokens;
 
@@ -293,5 +294,41 @@ public class DesignTokenWriterTests : BaseTestClass
         refusal.ShouldBe("Card.gucx is read-only, so its token rows can't be rewritten.");
         File.ReadAllText(_tokenPath).ShouldBe(Tokens);
         ReferenceLine.ShouldBe("Width = {Design:numbers.padding}");
+    }
+
+    [Fact]
+    public void TryEdit_IntermediateCommits_WriteAndRebakeWithNoStep_AndTheFullCommitIsOneStepFromBeforeTheFirst()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate).ShouldBeTrue();
+
+        File.ReadAllText(_tokenPath).ShouldContain("30");
+        CardWidth.ShouldBe(30f);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
+
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 40", document => document.SetValue("numbers.padding", 40.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 50", document => document.SetValue("numbers.padding", 50.0), out _);
+
+        _sut.GetHistory(_tokenPath, out _).ShouldBe(new[] { "Set numbers.padding to 50" });
+        CardWidth.ShouldBe(50f);
+
+        _sut.Undo(_tokenPath);
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+    }
+
+    [Fact]
+    public void TryEdit_FullCommitBackToTheValueBeforeTheIntermediates_RestoresTheFileWithNoStep()
+    {
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 30", document => document.SetValue("numbers.padding", 30.0), out _,
+            commitType: SetPropertyCommitType.Intermediate);
+
+        _sut.TryEdit(_tokenPath, "Set numbers.padding to 24", document => document.SetValue("numbers.padding", 24.0), out _).ShouldBeTrue();
+
+        File.ReadAllText(_tokenPath).ShouldBe(Tokens);
+        CardWidth.ShouldBe(24f);
+        _sut.CanUndo(_tokenPath).ShouldBeFalse();
     }
 }
