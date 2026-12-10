@@ -24,6 +24,11 @@ on:
         required: false
         type: string
         default: ''
+      unacquired-retried:
+        description: True when rerun-unacquired.yaml re-runs this workflow, so a job that never got a runner is reported only on attempt 3
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   Report:
@@ -39,4 +44,5 @@ jobs:
           TITLE: ${{ inputs.title }}
           LABEL_DESCRIPTION: ${{ inputs.label-description }}
           JOB_NAME: ${{ inputs.job-name }}
+          UNACQUIRED_RETRIED: ${{ inputs.unacquired-retried }}
         run: bash .github/scripts/report-nightly-failure.sh

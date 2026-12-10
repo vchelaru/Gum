@@ -1078,3 +1078,4 @@ jobs:
       title: Nightly macOS Build-and-Test is failing
       label-description: Nightly macOS Build-and-Test failure (#8164)
       job-name: Build-and-Test (macos-15)
+      unacquired-retried: true
