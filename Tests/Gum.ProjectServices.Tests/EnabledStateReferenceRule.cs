@@ -4,6 +4,9 @@ using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
+using Gum.Expressions;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Gum.ProjectServices.Tests;
 
@@ -15,23 +18,41 @@ namespace Gum.ProjectServices.Tests;
 /// </summary>
 internal static class EnabledStateReferenceRule
 {
-    /// <summary>The Enabled state of each category of <paramref name="component"/> that a behavior drives from IsEnabled.</summary>
+    /// <summary>
+    /// The state of each category of <paramref name="component"/> that the control shows over Default with its Forms
+    /// defaults, at runtime and on the tool canvas: the state a behavior line reading IsEnabled picks (Enabled, or
+    /// EnabledOff for a checkable control), or the state a constant line names.
+    /// </summary>
     public static IEnumerable<StateSave> GetEnabledStatesDrivenByIsEnabled(GumProjectSave project, ComponentSave component)
     {
-        List<string> behaviorLines = component.Behaviors
+        List<BehaviorSave> behaviors = component.Behaviors
             .Select(reference => project.Behaviors.FirstOrDefault(item => item.Name == reference.BehaviorName))
             .OfType<BehaviorSave>()
-            .SelectMany(behavior => behavior.ToolOnlyVariableReferences)
             .ToList();
-
-        foreach (StateSaveCategory category in component.Categories)
+        Dictionary<string, object?> formsDefaults = new();
+        foreach (VariableSave property in behaviors.SelectMany(behavior => behavior.FormsProperties))
         {
-            bool drivenByIsEnabled = behaviorLines.Any(line =>
-                LeftSide(line) == category.Name + "State" && line.Contains("IsEnabled") && line.Contains("\"Enabled\""));
-            StateSave? enabled = category.States.FirstOrDefault(item => item.Name == "Enabled");
-            if (drivenByIsEnabled && enabled != null)
+            formsDefaults.TryAdd(property.Name, property.Value);
+        }
+
+        foreach (string line in behaviors.SelectMany(behavior => behavior.ToolOnlyVariableReferences))
+        {
+            string? left = LeftSide(line);
+            StateSaveCategory? category = component.Categories.FirstOrDefault(item => item.Name + "State" == left);
+            string right = line.Split('=', 2)[^1].Trim();
+            bool isConstant = right.StartsWith('"') && right.Count(item => item == '"') == 2;
+            if (category == null || !(right.Contains("IsEnabled") || isConstant))
             {
-                yield return enabled;
+                continue;
+            }
+
+            ExpressionSyntax syntax = SyntaxFactory.ParseExpression(EvaluatedSyntax.ConvertToCSharpSyntax(right));
+            string? stateName = EvaluatedSyntax.FromSyntaxNodeUsingDefaultsOnly(syntax,
+                name => formsDefaults.TryGetValue(name, out object? value) ? value : null)?.Value as string;
+            StateSave? state = category.States.FirstOrDefault(item => item.Name == stateName);
+            if (state != null)
+            {
+                yield return state;
             }
         }
     }

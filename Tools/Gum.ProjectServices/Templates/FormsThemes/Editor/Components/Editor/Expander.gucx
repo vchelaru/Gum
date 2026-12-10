@@ -198,7 +198,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Editor/Styles.TextPrimary.FillColor</string>
         <string>Font = Components/Editor/Styles.Normal.Font</string>
         <string>FontSize = Components/Editor/Styles.Normal.FontSize</string>
       </Value>

@@ -115,16 +115,6 @@
     <Variable Type="float" Name="Width" SetsValue="true">
       <Value xsi:type="xsd:float">128</Value>
     </Variable>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>TrackBackground.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>FillColor = Components/Meadow/Styles.BlueHover.FillColor</string>
-      </Value>
-    </VariableList>
   </State>
   <Category>
     <Name>SliderCategory</Name>

@@ -151,7 +151,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Hazard/Styles.Background.FillColor</string>
         <string>Font = Components/Hazard/Styles.Strong.Font</string>
         <string>FontSize = Components/Hazard/Styles.Strong.FontSize</string>
         <string>IsBold = Components/Hazard/Styles.Strong.IsBold</string>
@@ -164,7 +163,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         <string>DropshadowColor = Components/Hazard/Styles.Accent.FillColor</string>
       </Value>
     </VariableList>

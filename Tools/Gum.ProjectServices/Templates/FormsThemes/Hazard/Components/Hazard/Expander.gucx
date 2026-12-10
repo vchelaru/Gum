@@ -238,7 +238,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Hazard/Styles.Text.FillColor</string>
         <string>Font = Components/Hazard/Styles.Normal.Font</string>
         <string>FontSize = Components/Hazard/Styles.Normal.FontSize</string>
       </Value>
@@ -250,7 +249,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>Color = Components/Hazard/Styles.Text.FillColor</string>
         <string>Font = Components/Hazard/Styles.Normal.Font</string>
         <string>FontSize = Components/Hazard/Styles.Normal.FontSize</string>
       </Value>

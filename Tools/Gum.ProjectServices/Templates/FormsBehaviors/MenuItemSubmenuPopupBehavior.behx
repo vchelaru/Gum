@@ -2,6 +2,7 @@
 <BehaviorSave xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <Name>MenuItemSubmenuPopupBehavior</Name>
   <RequiredVariables />
+  <ToolOnlyVariableReference>ScrollViewerCategoryState = "Enabled"</ToolOnlyVariableReference>
   <Category>
     <Name>ScrollBarVisibility</Name>
     <State>
