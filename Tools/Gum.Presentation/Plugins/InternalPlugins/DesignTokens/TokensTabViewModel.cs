@@ -522,6 +522,20 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
         return error == null ? TryEdit(row.Path, $"Set {row.Path} to {text.Trim()}", edit!, null, text, commitType) : Refuse(row.Path, error, null, text);
     }
 
+    /// <summary>
+    /// Commits the picker's <paramref name="text"/> as one full edit while <paramref name="row"/>'s preview is still open.
+    /// A change to the token data (undo, an outside edit, a project load or close) ends the preview and drops the pick, so
+    /// a picker closed by the rebuild that change causes writes nothing.
+    /// </summary>
+    public bool CommitPreview(DesignTokenTableRow row, string text)
+    {
+        if (_previewPath != row.Path || SelectedFile == null || DesignTokenResolution.GetPreview(SelectedFile.FullPath) == null)
+        {
+            return false;
+        }
+        return TrySetValue(row, text);
+    }
+
     /// <summary>Sets <paramref name="row"/>'s description; an empty one removes it.</summary>
     public bool TrySetDescription(DesignTokenTableRow row, string text)
     {

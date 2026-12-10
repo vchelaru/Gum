@@ -415,23 +415,14 @@ public sealed class TokensTabView : Grid
         CompactColorPicker picker = new CompactColorPicker { Color = Color.FromRgb(original.R, original.G, original.B) };
         string alpha = original.A == 255 ? string.Empty : original.A.ToString("X2");
         string Hex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}{alpha}";
-        bool needsFullCommit = false;
         picker.ColorChanged += (_, color) =>
         {
             swatch.Background = new SolidColorBrush(Color.FromArgb(original.A, color.R, color.G, color.B));
             ViewModel?.TrySetValue(row, Hex(color), WpfDataUi.DataTypes.SetPropertyCommitType.Intermediate);
-            needsFullCommit = true;
         };
         Flyout flyout = new Flyout { Content = picker };
         flyout.Opening += (_, _) => picker.OriginalColor = picker.Color;
-        flyout.Closed += (_, _) =>
-        {
-            if (needsFullCommit)
-            {
-                needsFullCommit = false;
-                ViewModel?.TrySetValue(row, Hex(picker.Color));
-            }
-        };
+        flyout.Closed += (_, _) => ViewModel?.CommitPreview(row, Hex(picker.Color));
         Button button = new Button { Content = swatch, Padding = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Flyout = flyout };
         ToolTip.SetTip(button, "Pick a color");
         return button;

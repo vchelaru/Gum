@@ -245,12 +245,21 @@ public class TokensTabScenarioTests
         committedRed.ShouldNotBe(255);
 
         // The project reloads mid-drag: the preview ends and the rows read the file.
-        using HeadlessWindowDriver second = new HeadlessWindowDriver(view, width: 700, height: 500, framesFolderName: "GumTokensTabColorPreviewEnd9079b");
+        HeadlessWindowDriver second = new HeadlessWindowDriver(view, width: 700, height: 500, framesFolderName: "GumTokensTabColorPreviewEnd9079b");
         DragOneStep(second);
         fixture.SaveAndReload();
 
         Gum.ProjectServices.DesignTokenResolution.GetPreview(tokenPath).ShouldBeNull();
         CardRed().ShouldBe(committedRed);
+
+        // The project closes mid-drag, with no other project loaded: the preview ends with it.
+        second.Dispose();
+        using HeadlessWindowDriver third = new HeadlessWindowDriver(view, width: 700, height: 500, framesFolderName: "GumTokensTabColorPreviewEnd9079c");
+        DragOneStep(third);
+        fixture.Dialogs.AnswerNext<Gum.Dialogs.NewProjectDialogViewModel>(_ => false);
+        TestAppBuilder.Services.GetRequiredService<Gum.Commands.IFileCommands>().CloseProjectAsync().GetAwaiter().GetResult();
+
+        Gum.ProjectServices.DesignTokenResolution.GetPreview(tokenPath).ShouldBeNull();
     }
 
     private static Point PointIn(HeadlessWindowDriver input, Control control, double fractionX, double fractionY)
