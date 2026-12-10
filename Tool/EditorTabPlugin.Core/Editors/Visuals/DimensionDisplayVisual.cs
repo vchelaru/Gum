@@ -349,13 +349,17 @@ public class DimensionDisplayVisual : EditorVisualBase
     /// <summary>The line, end caps and text that measure one object.</summary>
     private sealed class DimensionGuide
     {
+        // Above the overlay layer's Z 0 parts, such as the selection's origin lines (made on selection,
+        // after the guide), and above the grid (Z 1).
+        private const float GuideZ = 2;
+
         private readonly SystemManagers _systemManagers;
 
         public DimensionGuide(SystemManagers systemManagers, Layer layer, IToolFontService toolFontService)
         {
             _systemManagers = systemManagers;
 
-            MiddleLine = new Line(systemManagers) { Name = "MiddleLine" };
+            MiddleLine = new Line(systemManagers) { Name = "MiddleLine", Z = GuideZ };
             systemManagers.ShapeManager.Add(MiddleLine, layer);
 
             Text = new Text(systemManagers)
@@ -365,13 +369,14 @@ public class DimensionDisplayVisual : EditorVisualBase
                 Height = 0,
                 Name = "Dimension display text",
                 BitmapFont = toolFontService.ToolFont,
+                Z = GuideZ,
             };
             systemManagers.TextManager.Add(Text, layer);
 
-            EndCap1 = new Line(systemManagers) { Name = "EndCap 1" };
+            EndCap1 = new Line(systemManagers) { Name = "EndCap 1", Z = GuideZ };
             systemManagers.ShapeManager.Add(EndCap1, layer);
 
-            EndCap2 = new Line(systemManagers) { Name = "EndCap 2" };
+            EndCap2 = new Line(systemManagers) { Name = "EndCap 2", Z = GuideZ };
             systemManagers.ShapeManager.Add(EndCap2, layer);
         }
 
