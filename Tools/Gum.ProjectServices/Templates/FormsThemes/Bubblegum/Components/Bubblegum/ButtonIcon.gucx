@@ -204,7 +204,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Bubblegum/Styles.Accent.FillColor</string>
         <string>DropshadowColor = Components/Bubblegum/Styles.Accent.FillColor</string>
       </Value>
     </VariableList>

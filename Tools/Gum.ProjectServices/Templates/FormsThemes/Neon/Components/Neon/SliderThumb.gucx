@@ -154,8 +154,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
         <string>DropshadowColor = Components/Neon/Styles.SliderThumbShadow.FillColor</string>
         <string>DropshadowAlpha = Components/Neon/Styles.SliderThumbShadow.FillAlpha</string>
       </Value>

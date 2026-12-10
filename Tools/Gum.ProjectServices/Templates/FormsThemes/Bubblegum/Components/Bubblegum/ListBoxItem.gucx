@@ -129,7 +129,6 @@
       <Value>
         <string>Font = Components/Bubblegum/Styles.Normal.Font</string>
         <string>FontSize = Components/Bubblegum/Styles.Normal.FontSize</string>
-        <string>Color = Components/Bubblegum/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
   </State>

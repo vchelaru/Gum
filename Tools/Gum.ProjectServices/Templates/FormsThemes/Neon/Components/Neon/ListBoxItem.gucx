@@ -129,7 +129,6 @@
       <Value>
         <string>Font = Components/Neon/Styles.Normal.Font</string>
         <string>FontSize = Components/Neon/Styles.Normal.FontSize</string>
-        <string>Color = Components/Neon/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
   </State>

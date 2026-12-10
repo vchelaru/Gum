@@ -204,7 +204,6 @@
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
-        <string>FillColor = Components/Meadow/Styles.Blue.FillColor</string>
         <string>DropshadowColor = Components/Meadow/Styles.Blue.FillColor</string>
       </Value>
     </VariableList>

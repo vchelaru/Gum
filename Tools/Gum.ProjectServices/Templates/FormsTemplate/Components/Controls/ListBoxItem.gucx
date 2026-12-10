@@ -207,40 +207,12 @@
     </Variable>
     <VariableList xsi:type="VariableListSaveOfString">
       <Type>string</Type>
-      <Name>Background.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Styles.DarkGray.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
       <Name>FocusedIndicator.VariableReferences</Name>
       <Category>References</Category>
       <IsFile>false</IsFile>
       <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
       <Value>
         <string>Color = Components/Styles.Warning.FillColor</string>
-      </Value>
-    </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>TextInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>Color = Components/Styles.White.FillColor</string>
-        <string>Font = Components/Styles.Normal.Font</string>
-        <string>FontSize = Components/Styles.Normal.FontSize</string>
-        <string>IsBold = Components/Styles.Normal.IsBold</string>
-        <string>IsItalic = Components/Styles.Normal.IsItalic</string>
-        <string>UseCustomFont = Components/Styles.Normal.UseCustomFont</string>
-        <string>CustomFontFile = Components/Styles.Normal.CustomFontFile</string>
-        <string>FontScale = Components/Styles.Normal.FontScale</string>
-        <string>LineHeightMultiplier = Components/Styles.Normal.LineHeightMultiplier</string>
       </Value>
     </VariableList>
   </State>

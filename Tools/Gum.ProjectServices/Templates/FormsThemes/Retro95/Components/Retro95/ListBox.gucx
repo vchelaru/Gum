@@ -217,16 +217,6 @@
     <Variable Type="float" Name="Width" SetsValue="true">
       <Value xsi:type="xsd:float">256</Value>
     </Variable>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>BevelInstance.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>FillColor = Components/Retro95/Styles.WhiteFill.FillColor</string>
-      </Value>
-    </VariableList>
   </State>
   <Category>
     <Name>ListBoxCategory</Name>

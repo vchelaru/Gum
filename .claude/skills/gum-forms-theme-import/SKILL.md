@@ -163,6 +163,13 @@ proves *some* Styles swatch is wired, not the *right* one — a state referencin
 ones whose interaction language most diverges between the cloned theme and the new one) against
 the code-only theme's state-wiring method directly.
 
+The reverse holds for Default. When a behavior picks the category from IsEnabled
+(`ButtonCategoryState = IsEnabled ? "Enabled" : ...`), the Enabled state always sits on top of Default,
+at runtime and on the tool canvas. So Default does not repeat a reference row that Enabled already has,
+and its stored value is left alone. `DefaultStateReferenceTemplateTests` enforces this, and
+`EnabledStateReferenceRule` exempts those Default values from the wired check. Slider, ScrollViewer and
+MenuItemSubmenuPopup have no such behavior line, so their Default keeps its rows.
+
 ## Recoloring after a clone
 
 A cloned theme's controls already reference the old theme's swatch names throughout.

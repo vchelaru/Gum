@@ -66,16 +66,6 @@
     <Variable Type="DimensionUnitType" Name="WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>Body.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>FillColor = Components/Neon/Styles.Muted.FillColor</string>
-      </Value>
-    </VariableList>
   </State>
   <Category>
     <Name>ButtonCategory</Name>

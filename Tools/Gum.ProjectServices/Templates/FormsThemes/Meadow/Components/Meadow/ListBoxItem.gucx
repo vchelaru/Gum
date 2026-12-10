@@ -129,7 +129,6 @@
       <Value>
         <string>Font = Components/Meadow/Styles.Body.Font</string>
         <string>FontSize = Components/Meadow/Styles.Body.FontSize</string>
-        <string>Color = Components/Meadow/Styles.TealDark.FillColor</string>
       </Value>
     </VariableList>
   </State>

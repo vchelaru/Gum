@@ -279,7 +279,7 @@ public class BubblegumTemplateTests
                         continue;
                     }
 
-                    if (wired.Contains(variable.Name))
+                    if (wired.Contains(variable.Name) || EnabledStateReferenceRule.IsDefaultValueReferencedByEnabled(project, component, state, variable.Name))
                     {
                         continue;
                     }

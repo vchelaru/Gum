@@ -126,7 +126,6 @@
       <Value>
         <string>Font = Components/Retro95/Styles.Normal.Font</string>
         <string>FontSize = Components/Retro95/Styles.Normal.FontSize</string>
-        <string>Color = Components/Retro95/Styles.Text.FillColor</string>
       </Value>
     </VariableList>
   </State>
