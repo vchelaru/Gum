@@ -97,6 +97,29 @@ public class CompositeInstanceMember : InstanceMember
         }
     }
 
+    /// <summary>
+    /// Takes the row text and links of <paramref name="other"/>, a fresh build of this row, so the row
+    /// can stay on screen (its editor open) while showing what a rebuild would.
+    /// </summary>
+    public void CopyDisplayFrom(CompositeInstanceMember other)
+    {
+        DisplayName = other.DisplayName;
+        DetailText = other.DetailText;
+        DetailLink = other.DetailLink;
+        MoreDetailLinks = other.MoreDetailLinks;
+        DetailAction = other.DetailAction;
+        MarkerColorName = other.MarkerColorName;
+        ToolTipText = other.ToolTipText;
+        // The menu reflects saved state (an exposed variable offers Un-expose).
+        ContextMenuEvents.Clear();
+        foreach (KeyValuePair<string, EventHandler> item in other.ContextMenuEvents)
+        {
+            ContextMenuEvents[item.Key] = item.Value;
+        }
+        SimulateValueChanged();
+        OnPropertyChanged(nameof(DisplayName));
+    }
+
     private void HandleChannelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         SimulateValueChanged();

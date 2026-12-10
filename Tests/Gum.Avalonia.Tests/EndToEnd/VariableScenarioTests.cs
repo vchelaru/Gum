@@ -218,12 +218,16 @@ public class VariableScenarioTests
         VariableGridHarness grid = tree.Grid;
         ProjectFileSnapshot start = tree.SnapshotFiles();
 
-        // Undo rebuilds the grid, which closes the flyout and replaces the editor, so each pick
-        // opens the flyout again with a click on the swatch.
+        // Undo keeps the row and its open flyout; a click on the swatch then would close it (light
+        // dismiss), so the swatch is clicked only while the flyout is closed.
         CompactColorPicker OpenPicker()
         {
             ColorDisplay display = grid.Editor<ColorDisplay>("Color");
-            grid.Input.Click(display.GetVisualDescendants().OfType<Button>().Single());
+            Button swatch = display.GetVisualDescendants().OfType<Button>().Single();
+            if (swatch.Flyout?.IsOpen != true)
+            {
+                grid.Input.Click(swatch);
+            }
             display.ColorPicker.IsEffectivelyVisible.ShouldBeTrue("a click on the swatch should open the flyout");
             return display.ColorPicker;
         }

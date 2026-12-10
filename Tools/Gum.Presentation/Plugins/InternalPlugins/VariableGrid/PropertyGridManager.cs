@@ -420,6 +420,12 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             (bool hasChangedObjectShowing, bool instanceIdentityChanged) =
                 DetermineRefreshFlags(structuralChange, newInstances, mLastInstanceSaves);
 
+            // A forced refresh of what is already shown (a value that adds or hides rows, a reference
+            // note to recompute, an undo's copy of the element) keeps each row that still exists, so an
+            // editor open on it (a color picker, a focused field) stays open.
+            bool isSameTargetShowing = hasChangedObjectShowing && newInstances.Count <= 1 &&
+                IsSameTarget(element, state, stateCategory, behaviorSave, newInstances);
+
             var hasCustomState = _selectedState.CustomCurrentStateSave != null;
 
             if (hasCustomState)
@@ -487,7 +493,15 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
             mLastBehaviorSave = behaviorSave;
 
-            if (hasChangedObjectShowing)
+            if (isSameTargetShowing && !hasCustomState)
+            {
+                mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
+                // The filter narrows each category's members; rows are matched against the full lists.
+                mVariablesDataGrid.ApplyMemberFilter(null);
+                KeepExistingRows(mVariablesDataGrid.Categories, listOfCategories[0]);
+                RefreshVariableFilter();
+            }
+            else if (hasChangedObjectShowing)
             {
                 // UI is fast, I dont' think we need this....
                 //Application.DoEvents();
@@ -903,6 +917,131 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 gridCategories.Remove(oldCategory);
             }
             gridCategories.Insert(newIndex, resultCategory);
+        }
+    }
+
+    // Compared by name as well as identity: an undo replaces the element (and its states and
+    // instances) with a copy, which still shows the same rows.
+    private bool IsSameTarget(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
+        BehaviorSave? behaviorSave, List<InstanceSave> newInstances)
+    {
+        return IsSame(mLastElement, element, item => item.Name) &&
+            IsSame(mLastState, state, item => item.Name) &&
+            IsSame(mLastCategory, stateCategory, item => item.Name) &&
+            IsSame(mLastBehaviorSave, behaviorSave, item => item.Name) &&
+            mLastInstanceSaves.Count == newInstances.Count &&
+            mLastInstanceSaves.Zip(newInstances).All(pair => IsSame(pair.First, pair.Second, item => item.Name));
+    }
+
+    private static bool IsSame<T>(T? last, T? current, Func<T, string?> name) where T : class =>
+        ReferenceEquals(last, current) || (last != null && current != null && name(last) == name(current));
+
+    /// <summary>
+    /// Brings <paramref name="gridCategories"/> to <paramref name="newCategories"/> for the object already
+    /// shown, row by row: a row that still exists (same name and editor) keeps its member object, re-pointed
+    /// at the fresh one's data, so its editor is never recreated; rows and categories that appear or leave
+    /// are added or removed.
+    /// </summary>
+    public static void KeepExistingRows(IList<MemberCategory> gridCategories, IReadOnlyList<MemberCategory> newCategories)
+    {
+        for (int i = gridCategories.Count - 1; i >= 0; i--)
+        {
+            if (!newCategories.Any(newCategory => newCategory.Name == gridCategories[i].Name))
+            {
+                gridCategories.RemoveAt(i);
+            }
+        }
+
+        for (int newIndex = 0; newIndex < newCategories.Count; newIndex++)
+        {
+            MemberCategory newCategory = newCategories[newIndex];
+            MemberCategory? oldCategory = gridCategories.FirstOrDefault(item => item.Name == newCategory.Name);
+            MemberCategory resultCategory = newCategory;
+            if (oldCategory != null)
+            {
+                List<InstanceMember> desired = newCategory.Members
+                    .Select(newMember => TryKeep(oldCategory.Members, newMember) ?? newMember)
+                    .ToList();
+                SyncMembers(oldCategory.Members, desired);
+                resultCategory = oldCategory;
+            }
+
+            if (newIndex < gridCategories.Count && ReferenceEquals(gridCategories[newIndex], resultCategory))
+            {
+                continue;
+            }
+            if (oldCategory != null)
+            {
+                gridCategories.Remove(oldCategory);
+            }
+            gridCategories.Insert(newIndex, resultCategory);
+        }
+    }
+
+    // The old member re-pointed at newMember's data, or null when the row must be replaced.
+    private static InstanceMember? TryKeep(IList<InstanceMember> oldMembers, InstanceMember newMember)
+    {
+        InstanceMember? oldMember = oldMembers.FirstOrDefault(member => member.Name == newMember.Name);
+        if (oldMember is StateReferencingInstanceMember oldSrim && newMember is StateReferencingInstanceMember newSrim
+            && oldSrim.CanRetargetTo(newSrim))
+        {
+            oldSrim.Retarget(newSrim.Entry);
+            return oldSrim;
+        }
+        if (oldMember is CompositeInstanceMember oldComposite && newMember is CompositeInstanceMember newComposite
+            && CanRetargetComposite(oldComposite, newComposite))
+        {
+            // The row's editor refreshes from the new data as a new editor would, focused fields included.
+            oldComposite.RaiseRetargeting();
+            for (int i = 0; i < oldComposite.ChannelMembers.Count; i++)
+            {
+                ((StateReferencingInstanceMember)oldComposite.ChannelMembers[i])
+                    .Retarget(((StateReferencingInstanceMember)newComposite.ChannelMembers[i]).Entry);
+            }
+            oldComposite.CopyDisplayFrom(newComposite);
+            return oldComposite;
+        }
+        return null;
+    }
+
+    private static bool CanRetargetComposite(CompositeInstanceMember oldComposite, CompositeInstanceMember newComposite) =>
+        oldComposite.PreferredDisplayer == newComposite.PreferredDisplayer &&
+        oldComposite.ChannelMembers.Count == newComposite.ChannelMembers.Count &&
+        oldComposite.ChannelMembers.Zip(newComposite.ChannelMembers).All(pair =>
+            pair.First is StateReferencingInstanceMember oldChannel &&
+            pair.Second is StateReferencingInstanceMember newChannel &&
+            oldChannel.Name == newChannel.Name &&
+            oldChannel.CanRetargetTo(newChannel));
+
+    // Moves members toward desired one change at a time, so rows that stay keep their editors.
+    private static void SyncMembers(ObservableCollection<InstanceMember> members, List<InstanceMember> desired)
+    {
+        for (int i = members.Count - 1; i >= 0; i--)
+        {
+            if (!desired.Contains(members[i]))
+            {
+                members.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < desired.Count; i++)
+        {
+            if (i >= members.Count)
+            {
+                members.Add(desired[i]);
+            }
+            else if (!ReferenceEquals(members[i], desired[i]))
+            {
+                int existing = members.IndexOf(desired[i]);
+                if (existing > i)
+                {
+                    members.Move(existing, i);
+                }
+                else
+                {
+                    members.Insert(i, desired[i]);
+                }
+            }
         }
     }
 
