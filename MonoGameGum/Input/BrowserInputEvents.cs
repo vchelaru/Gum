@@ -39,6 +39,14 @@ internal sealed partial class BrowserInputEvents
     {
         _keyboard = keyboard;
         ListenToBrowserOnce();
+#if !KNI
+        // MonoGame web (and FNA) take keys and typed text from SDL, which listens on the whole page, so
+        // the keyboard ignores them while another page element has focus (#9147). KNI reads only the game's.
+        if (OperatingSystem.IsBrowser())
+        {
+            keyboard.KeyboardStateProcessor.ReadIsGameFocused = IsGameFocused;
+        }
+#endif
     }
 
     /// <summary>Stops delivering events to any cursor or keyboard.</summary>
@@ -72,10 +80,12 @@ internal sealed partial class BrowserInputEvents
     /// <summary>
     /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
     /// event's target. Recorded only while the game has keyboard focus (see <see cref="IsGameKeyboardTarget"/>).
+    /// A repeat is never a new press: a key held in another page element keeps repeating after the canvas
+    /// takes focus, and must not push in the game (#9147).
     /// </summary>
-    internal void RaiseKeyDown(int keyCode, int location, string? targetTagName)
+    internal void RaiseKeyDown(int keyCode, int location, string? targetTagName, bool isRepeat = false)
     {
-        if (IsGameKeyboardTarget(targetTagName))
+        if (!isRepeat && IsGameKeyboardTarget(targetTagName))
         {
             _keyboard?.KeyboardStateProcessor.RecordKeyDown(ToXnaKey(keyCode, location));
         }
@@ -96,6 +106,16 @@ internal sealed partial class BrowserInputEvents
     /// </summary>
     internal static bool IsGameKeyboardTarget(string? targetTagName) =>
         targetTagName is "CANVAS" or "BODY" or "HTML";
+
+    // Whether the page's focused element belongs to the game, by the same rule as a key event's target.
+    [SupportedOSPlatform("browser")]
+    static bool IsGameFocused()
+    {
+        using JSObject? document = JSHost.GlobalThis.GetPropertyAsJSObject("document");
+        using JSObject? activeElement = document?.GetPropertyAsJSObject("activeElement");
+        // No focused element at all means the page itself, which counts as the game.
+        return activeElement == null || IsGameKeyboardTarget(activeElement.GetPropertyAsString("tagName"));
+    }
 
     // The same mapping KNI's browser window uses: XNA's Keys are Windows virtual-key codes, which the
     // DOM keyCode matches, except that Shift, Control and Alt are split into left and right by location.
@@ -200,17 +220,19 @@ internal sealed partial class BrowserInputEvents
     {
         int keyCode;
         int location;
+        bool isRepeat;
         string? targetTagName;
         using (keyEvent)
         {
             keyCode = keyEvent.GetPropertyAsInt32("keyCode");
             location = keyEvent.GetPropertyAsInt32("location");
+            isRepeat = keyEvent.GetPropertyAsBoolean("repeat");
             using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
             targetTagName = target?.GetPropertyAsString("tagName");
         }
         if (isDown)
         {
-            RaiseKeyDown(keyCode, location, targetTagName);
+            RaiseKeyDown(keyCode, location, targetTagName, isRepeat);
         }
         else
         {

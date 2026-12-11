@@ -67,6 +67,20 @@ public class BrowserKeyTargetTests
         keyboard.KeyReleased(Keys.Tab).ShouldBeTrue();
     }
 
+    [Fact]
+    public void RaiseKeyDown_RepeatOfAKeyPressedInAnotherPageElement_IsNotRecorded()
+    {
+        BrowserInputEvents events = new BrowserInputEvents();
+        Keyboard keyboard = AttachedKeyboard(events);
+
+        // Held in an HTML input, then the canvas is clicked: the key's repeats now target the canvas.
+        events.RaiseKeyDown(TabKeyCode, 0, "INPUT");
+        events.RaiseKeyDown(TabKeyCode, 0, "CANVAS", isRepeat: true);
+        keyboard.Activity(0.016);
+
+        keyboard.KeyPushed(Keys.Tab).ShouldBeFalse();
+    }
+
     private static Keyboard AttachedKeyboard(BrowserInputEvents events)
     {
         Keyboard keyboard = new Keyboard();
