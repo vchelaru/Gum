@@ -10,6 +10,8 @@ Available in January 2027, or now if building Gum from source.
 
 The `KniGumInCode` sample is the working example. Its tests in `Samples/KniGumInCode/KniGumInCode.PlaywrightTests` run against both the KNI build and the MonoGame web build (`Samples/MonoGameGumInCode/MonoGameGumInCode.Web`).
 
+For a desktop build, see [Automating Desktop Games](automating-desktop-games.md).
+
 ## Adding the Bridge to Your Game
 
 Gum ships no library code for the bridge. To add it:

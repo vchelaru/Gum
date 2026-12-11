@@ -6,6 +6,7 @@ This section collects tools and techniques for understanding, inspecting, and it
 * [Runtime Snapshot](runtime-snapshot.md) — export the live UI tree to a Gum project you can open and inspect in the tool; the reverse of hot reload, and especially useful for code-only UIs.
 * [Accessibility Snapshot](aria-snapshot.md): read the live UI as roles, names and states in Playwright's ARIA snapshot format, for tests and AI agents.
 * [Testing Web Builds With Playwright](testing-web-builds-with-playwright.md): find, click and check Gum elements in a KNI or MonoGame web build from Playwright tests.
+* [Automating Desktop Games](automating-desktop-games.md): play a script of clicks, key presses and checks against your running game, with a pass or fail exit code.
 
 ## See also
 
