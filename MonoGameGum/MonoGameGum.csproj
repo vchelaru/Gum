@@ -22,7 +22,7 @@
 		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<!-- [JSImport] in BrowserMouseButtonEvents generates unsafe marshalling code (#9129). -->
+		<!-- [JSImport] in BrowserInputEvents generates unsafe marshalling code (#9129). -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.MonoGame</PackageId>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>

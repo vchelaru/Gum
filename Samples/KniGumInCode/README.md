@@ -75,9 +75,9 @@ string? text = await page.EvaluateAsync<string?>("() => window.gumAutomation.get
 
 `GumPageExtensions.cs` wraps these as `GumBoundsAsync`, `GumSetAsync` and `GumGetTextAsync`. Gum applies input and variable changes on the game's next frame, so poll for the result instead of reading straight after a click (see `WaitForAsync` in `KniGumInCodeBrowserTests.cs`).
 
-### Hold keys across a frame
+### Clicks and key presses between frames
 
-Gum registers a mouse click even when the press and release both land between two frames, so `page.Mouse.ClickAsync` works as is. Keys are still read once per frame: `page.Keyboard.PressAsync` presses and releases between two frames, so Gum never sees the key down. Use `page.Keyboard.DownAsync`, wait a frame, then `UpAsync`. Typed text arrives through the window's text input event, so `page.Keyboard.TypeAsync` works as is.
+The game reads the mouse and keyboard once per frame, but Gum also listens to the browser's button and key events, so a press and release that both land between two frames still registers. `page.Mouse.ClickAsync` and `page.Keyboard.PressAsync` work as is. Typed text arrives through the window's text input event, so `page.Keyboard.TypeAsync` works too. Tab is the exception: the browser moves focus out of the page, and the game stops reading input until the page has focus again.
 
 ## Limits
 

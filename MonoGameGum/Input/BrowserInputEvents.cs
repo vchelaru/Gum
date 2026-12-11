@@ -2,29 +2,54 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using Microsoft.Xna.Framework.Input;
 
 namespace Gum.Input;
 
 /// <summary>
-/// Feeds the browser's mousedown and mouseup events to a <see cref="Cursor"/> in web builds (KNI and
-/// MonoGame, #9129). Their browser mouse keeps only the latest button state, so a press and release
-/// that both land between two frames (such as Playwright's click) never show up in <c>Mouse.GetState</c>.
+/// Feeds the browser's mouse button and key events to a <see cref="Cursor"/> and a <see cref="Keyboard"/>
+/// in web builds (KNI and MonoGame, #9129, #9134). Their browser input keeps only the latest state, so a
+/// press and release that both land between two frames (such as Playwright's click or key press) never
+/// show up in <c>Mouse.GetState</c> or <c>Keyboard.GetState</c>.
 /// </summary>
-internal sealed partial class BrowserMouseButtonEvents
+internal sealed partial class BrowserInputEvents
 {
     const int KnownButtons = (int)(Cursor.MouseButtonFlags.Left | Cursor.MouseButtonFlags.Right | Cursor.MouseButtonFlags.Middle);
 
-    /// <summary>The instance the browser window feeds; GumService attaches its cursor here.</summary>
-    public static BrowserMouseButtonEvents Default { get; } = new BrowserMouseButtonEvents();
+    // KeyboardEvent.location values.
+    const int RightLocation = 2;
 
-    // One cursor at a time, so a cursor from an earlier Initialize stops receiving events.
-    Cursor? _target;
+    /// <summary>The instance the browser window feeds; GumService attaches its cursor and keyboard here.</summary>
+    public static BrowserInputEvents Default { get; } = new BrowserInputEvents();
+
+    // One cursor and one keyboard at a time, so those from an earlier Initialize stop receiving events.
+    Cursor? _cursor;
+    Keyboard? _keyboard;
     bool _isListeningToBrowser;
 
     /// <summary>Makes the cursor the one that receives the browser's button events, replacing any earlier one.</summary>
     public void Attach(Cursor cursor)
     {
-        _target = cursor;
+        _cursor = cursor;
+        ListenToBrowserOnce();
+    }
+
+    /// <summary>Makes the keyboard the one that receives the browser's key events, replacing any earlier one.</summary>
+    public void Attach(Keyboard keyboard)
+    {
+        _keyboard = keyboard;
+        ListenToBrowserOnce();
+    }
+
+    /// <summary>Stops delivering events to any cursor or keyboard.</summary>
+    public void Detach()
+    {
+        _cursor = null;
+        _keyboard = null;
+    }
+
+    void ListenToBrowserOnce()
+    {
         if (!_isListeningToBrowser && OperatingSystem.IsBrowser())
         {
             ListenToBrowser();
@@ -32,20 +57,55 @@ internal sealed partial class BrowserMouseButtonEvents
         }
     }
 
-    /// <summary>Stops delivering button events to any cursor.</summary>
-    public void Detach() => _target = null;
-
     // The DOM reports the buttons held after the event, not the one that changed. The cursor
     // keeps only the buttons whose state this changes. x and y are where the pointer was, in the
     // same units as the cursor's polled mouse, or null if unknown.
 
     /// <summary>A mousedown, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
     internal void RaiseMouseDown(int buttons, int? x = null, int? y = null) =>
-        _target?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons), x, y);
+        _cursor?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons), x, y);
 
     /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
     internal void RaiseMouseUp(int buttons, int? x = null, int? y = null) =>
-        _target?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
+        _cursor?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
+
+    /// <summary>
+    /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
+    /// event's target. Recorded only while the game has keyboard focus (see <see cref="IsGameKeyboardTarget"/>).
+    /// </summary>
+    internal void RaiseKeyDown(int keyCode, int location, string? targetTagName)
+    {
+        if (IsGameKeyboardTarget(targetTagName))
+        {
+            _keyboard?.KeyboardStateProcessor.RecordKeyDown(ToXnaKey(keyCode, location));
+        }
+    }
+
+    /// <summary>
+    /// A keyup, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
+    /// event's target. Recorded whatever the target, so a key pressed in the game and released after focus
+    /// moved elsewhere doesn't stay down; a release of a key that is already up is ignored.
+    /// </summary>
+    internal void RaiseKeyUp(int keyCode, int location, string? targetTagName) =>
+        _keyboard?.KeyboardStateProcessor.RecordKeyUp(ToXnaKey(keyCode, location));
+
+    /// <summary>
+    /// Whether a key event with this target <c>tagName</c> belongs to the game: the target is the canvas,
+    /// or the page itself because nothing else has focus. Keys typed in any other page element, such as
+    /// an HTML input, belong to that element.
+    /// </summary>
+    internal static bool IsGameKeyboardTarget(string? targetTagName) =>
+        targetTagName is "CANVAS" or "BODY" or "HTML";
+
+    // The same mapping KNI's browser window uses: XNA's Keys are Windows virtual-key codes, which the
+    // DOM keyCode matches, except that Shift, Control and Alt are split into left and right by location.
+    static Keys ToXnaKey(int keyCode, int location) => keyCode switch
+    {
+        16 => location == RightLocation ? Keys.RightShift : Keys.LeftShift,
+        17 => location == RightLocation ? Keys.RightControl : Keys.LeftControl,
+        18 => location == RightLocation ? Keys.RightAlt : Keys.LeftAlt,
+        _ => (Keys)keyCode,
+    };
 
     /// <summary>
     /// Converts an offset in CSS pixels from a canvas's edge into canvas (back buffer) pixels, the way
@@ -54,19 +114,21 @@ internal sealed partial class BrowserMouseButtonEvents
     internal static int ToCanvasPixels(double offset, double cssSize, int canvasPixels) =>
         cssSize > 0 ? (int)(offset * canvasPixels / cssSize) : (int)offset;
 
-    // Bubble-phase listeners on the window, added after the engine's own mouse listeners.
+    // Bubble-phase listeners on the window, added after the engine's own listeners.
     [SupportedOSPlatform("browser")]
     [MethodImpl(MethodImplOptions.NoInlining)]
     void ListenToBrowser()
     {
         AddWindowEventListener("mousedown", mouseEvent => OnMouseEvent(mouseEvent, isDown: true), useCapture: false);
         AddWindowEventListener("mouseup", mouseEvent => OnMouseEvent(mouseEvent, isDown: false), useCapture: false);
+        AddWindowEventListener("keydown", keyEvent => OnKeyEvent(keyEvent, isDown: true), useCapture: false);
+        AddWindowEventListener("keyup", keyEvent => OnKeyEvent(keyEvent, isDown: false), useCapture: false);
     }
 
     [SupportedOSPlatform("browser")]
     void OnMouseEvent(JSObject mouseEvent, bool isDown)
     {
-        Cursor? target = _target;
+        Cursor? target = _cursor;
         int buttons;
         int? x = null;
         int? y = null;
@@ -131,6 +193,29 @@ internal sealed partial class BrowserMouseButtonEvents
         x = position.X;
         y = position.Y;
         return true;
+    }
+
+    [SupportedOSPlatform("browser")]
+    void OnKeyEvent(JSObject keyEvent, bool isDown)
+    {
+        int keyCode;
+        int location;
+        string? targetTagName;
+        using (keyEvent)
+        {
+            keyCode = keyEvent.GetPropertyAsInt32("keyCode");
+            location = keyEvent.GetPropertyAsInt32("location");
+            using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
+            targetTagName = target?.GetPropertyAsString("tagName");
+        }
+        if (isDown)
+        {
+            RaiseKeyDown(keyCode, location, targetTagName);
+        }
+        else
+        {
+            RaiseKeyUp(keyCode, location, targetTagName);
+        }
     }
 
     [SupportedOSPlatform("browser")]

@@ -530,7 +530,7 @@ public partial class GumService
         if (isLastService)
         {
             RenderableRegistry.Reset();
-            BrowserMouseButtonEvents.Default.Detach();
+            BrowserInputEvents.Default.Detach();
 
             // Issue #4416 — reset optional packages' own static state (e.g. ShapeRenderer.Self for
             // Gum.Shapes.MonoGame/KNI) via the same reflection hook RegisterRuntimeTypesThroughReflection

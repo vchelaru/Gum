@@ -187,7 +187,12 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     /// </summary>
     /// <param name="game">The optional <see cref="Game"/> instance, used to subscribe to the
     /// Game's Window TextInput event if it is available on the current platform.</param>
-    internal static Keyboard CreateForCurrentPlatform(Game? game) => new Keyboard(game);
+    internal static Keyboard CreateForCurrentPlatform(Game? game)
+    {
+        Keyboard keyboard = new Keyboard(game);
+        BrowserInputEvents.Default.Attach(keyboard);
+        return keyboard;
+    }
 
     /// <summary>
     /// Instantiates a new Keyboard instance, optionally subscribing to the provided Game's Window TextInput event.

@@ -48,6 +48,7 @@ public class KeyboardStateProcessor
     {
         mKeyboardState = new KeyboardState();
         mLastFrameKeyboardState = new KeyboardState();
+        _keyTransitions.Clear();
     }
 
     /// <summary>
@@ -86,7 +87,7 @@ public class KeyboardStateProcessor
     public virtual void Update()
     {
         mLastFrameKeyboardState = mKeyboardState;
-        mKeyboardState = GetKeyboardState();
+        mKeyboardState = ApplyKeyTransitions(GetKeyboardState());
     }
 
     /// <summary>
@@ -94,5 +95,86 @@ public class KeyboardStateProcessor
     /// replace the input source, for automation and tests, without reading the OS keyboard.
     /// </summary>
     protected virtual KeyboardState GetKeyboardState() => ReadKeyboardState();
+
+    // Key changes reported by a platform that raises key events (a KNI or MonoGame browser build, #9134),
+    // oldest first. Polling once per frame misses a key pressed and released between two frames, so
+    // Update plays these out one per frame instead; with none queued it uses the polled state.
+    readonly System.Collections.Generic.Queue<(Keys Key, bool IsDown)> _keyTransitions =
+        new System.Collections.Generic.Queue<(Keys Key, bool IsDown)>();
+
+    /// <summary>
+    /// Records that a key went down, from a platform that raises key events. A key already down is
+    /// ignored, so a held key's repeated key-down events change nothing. Each change plays out on its
+    /// own frame, so a key pressed and released between two frames still pushes, then releases.
+    /// </summary>
+    internal void RecordKeyDown(Keys key) => RecordKeyChange(key, isDown: true);
+
+    /// <summary>Records that a key went up. A key already up is ignored. See <see cref="RecordKeyDown"/>.</summary>
+    internal void RecordKeyUp(Keys key) => RecordKeyChange(key, isDown: false);
+
+    void RecordKeyChange(Keys key, bool isDown)
+    {
+        if (IsKeyDownAfterQueue(key) != isDown)
+        {
+            _keyTransitions.Enqueue((key, isDown));
+        }
+    }
+
+    bool IsKeyDownAfterQueue(Keys key)
+    {
+        bool isDown = mKeyboardState.IsKeyDown(key);
+        foreach ((Keys Key, bool IsDown) transition in _keyTransitions)
+        {
+            if (transition.Key == key)
+            {
+                isDown = transition.IsDown;
+            }
+        }
+        return isDown;
+    }
+
+    bool IsStillQueued(Keys key)
+    {
+        foreach ((Keys Key, bool IsDown) transition in _keyTransitions)
+        {
+            if (transition.Key == key)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Plays the oldest queued change. A key it does not touch keeps last frame's state while later
+    // changes for it are still queued, and otherwise takes the polled state.
+    KeyboardState ApplyKeyTransitions(KeyboardState polled)
+    {
+        if (_keyTransitions.Count == 0)
+        {
+            return polled;
+        }
+
+        (Keys Key, bool IsDown) played = _keyTransitions.Dequeue();
+        System.Collections.Generic.List<Keys> down = new System.Collections.Generic.List<Keys>();
+        if (played.IsDown)
+        {
+            down.Add(played.Key);
+        }
+        foreach (Keys key in polled.GetPressedKeys())
+        {
+            if (key != played.Key && !IsStillQueued(key))
+            {
+                down.Add(key);
+            }
+        }
+        foreach (Keys key in mLastFrameKeyboardState.GetPressedKeys())
+        {
+            if (key != played.Key && IsStillQueued(key))
+            {
+                down.Add(key);
+            }
+        }
+        return new KeyboardState(down.ToArray());
+    }
 
 }
