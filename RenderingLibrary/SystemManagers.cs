@@ -107,6 +107,12 @@ public partial class SystemManagers : ISystemManagers
         }
     }
 
+    /// <summary>
+    /// Makes <see cref="IsRedrawNeeded"/> true until the next full <see cref="Draw()"/>, for a change the fingerprint
+    /// cannot see, such as new pixels written into a texture already on screen.
+    /// </summary>
+    internal void RequestRedraw() => _hasDrawnFingerprint = false;
+
 #if !RAYLIB
     // The managers below are created in Initialize.
     public SpriteManager SpriteManager

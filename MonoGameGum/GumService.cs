@@ -445,13 +445,36 @@ public partial class GumService : IGumService
             ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider, path => LoaderManager.Self.Dispose(path))
         {
             LocalizationServiceProvider = () => CustomSetPropertyOnRenderable.LocalizationService,
-            ReplaceCachedImage = ReplaceCachedTexture,
-            ReparseTextMarkup = CustomSetPropertyOnRenderable.ReparseTextMarkup
+            ReplaceCachedImage = ReplaceCachedImageForHotReload,
+            ReparseTextMarkup = ReparseTextMarkupForHotReload
         };
         _hotReloadManager.ReloadCompleted += () => HotReloadCompleted?.Invoke();
         _hotReloadManager.ReloadFinished += result => HotReloadFinished?.Invoke(result);
         _hotReloadManager.Start(absoluteGumxSourcePath);
         return this;
+    }
+
+    // Hot reload changes these in place, where the redraw fingerprint cannot see them: an image's new pixels go into
+    // the texture already on screen, and a token file edit can restyle a Text without changing its text.
+    internal CachedImageReplacement ReplaceCachedImageForHotReload(string path)
+    {
+        CachedImageReplacement replacement = ReplaceCachedTexture(path);
+#if !RAYLIB
+        // raylib's IsRedrawNeeded is always true.
+        if (replacement == CachedImageReplacement.Replaced)
+        {
+            _systemManagers?.RequestRedraw();
+        }
+#endif
+        return replacement;
+    }
+
+    internal void ReparseTextMarkupForHotReload(IText text, GraphicalUiElement element)
+    {
+        CustomSetPropertyOnRenderable.ReparseTextMarkup(text, element);
+#if !RAYLIB
+        _systemManagers?.RequestRedraw();
+#endif
     }
 
     /// <summary>
