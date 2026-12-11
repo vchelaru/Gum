@@ -28,7 +28,7 @@ public partial class Cursor
     internal static Cursor CreateForCurrentPlatform(Game? game)
     {
         Cursor cursor = new Cursor(game?.Window);
-        BrowserMouseButtonEvents.Default.Attach(cursor);
+        BrowserInputEvents.Default.Attach(cursor);
         return cursor;
     }
 
