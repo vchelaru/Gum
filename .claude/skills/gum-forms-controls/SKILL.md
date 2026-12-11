@@ -117,3 +117,5 @@ FrameworkElement
 **`ParentFrameworkElement` walks the Visual parent chain**, skipping non-Forms Gue nodes, until it finds a Gue whose `FormsControlAsObject` is a `FrameworkElement`. It does not just return the direct parent.
 
 **Re-adding a child is safe through the helpers, not through the raw collection.** `AddToRoot`, `GraphicalUiElement.AddChild` (both overloads), `FrameworkElementExt.AddChild`, and `Window`/`ScrollViewer.AddChild` do nothing when the child is already under that parent, and move it when it is under another. They all funnel through `GraphicalUiElement.AddChild(GraphicalUiElement)`; a raw `Children.Add` of an existing child still duplicates it.
+
+**A new control type needs a role in `GumCommon/Forms/AriaSnapshot.cs` (`RoleOf`).** `GetAriaSnapshot` maps controls by type; an unmapped control is hoisted like a panel, so only its text shows. Pin the mapping in `MonoGameGum.Tests/Forms/AriaSnapshotTests.cs`.

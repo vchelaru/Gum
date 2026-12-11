@@ -153,6 +153,15 @@ public class IGumServiceParityTests : BaseTestClass
     }
 
     [Fact]
+    public void GetAriaSnapshot_ReturnsTheConcreteSnapshot()
+    {
+        new Gum.Forms.Controls.Button { Text = "Go" }.AddToRoot();
+
+        Service.GetAriaSnapshot().ShouldBe(Concrete.GetAriaSnapshot());
+        Service.GetAriaSnapshot().ShouldBe("- button \"Go\"\n");
+    }
+
+    [Fact]
     public void ExportSnapshot_WritesTheProjectFile()
     {
         string directory = Path.Combine(Path.GetTempPath(), "GumSnapshot_" + Guid.NewGuid().ToString("N"));

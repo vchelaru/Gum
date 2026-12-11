@@ -51,6 +51,7 @@ public static class GumAutomationBridge
     find: (name) => call('find', { name }),
     get: (name, property) => call('get', { name, property }),
     set: (name, property, value) => call('set', { name, property, value }),
+    ariaSnapshot: () => call('ariaSnapshot'),
     bounds: (name) => {
       const b = call('bounds', { name });
       const canvas = document.getElementById('theCanvas');
@@ -100,6 +101,9 @@ public static class GumAutomationBridge
                 return GumUI.Root != null && _game.GraphicsDevice != null;
             case "find":
                 return Describe(Require(args));
+            case "ariaSnapshot":
+                // Playwright ARIA snapshot YAML; a test can pass it to toMatchAriaSnapshot.
+                return GumUI.GetAriaSnapshot();
             case "bounds":
                 return GetBounds(Require(args));
             case "get":

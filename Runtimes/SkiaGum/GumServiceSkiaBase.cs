@@ -423,6 +423,14 @@ public abstract class GumServiceSkiaBase : IGumService
         SnapshotExporter.ExportSnapshot(Root, filePath, shake);
 
     /// <summary>
+    /// Returns the live UI under <see cref="Root"/>, <see cref="PopupRoot"/> and <see cref="ModalRoot"/>
+    /// as an accessibility tree in Playwright's ARIA snapshot YAML: WAI-ARIA roles, names and states
+    /// for Forms controls, and text for Text visuals. Built from the live tree on each call.
+    /// </summary>
+    public string GetAriaSnapshot() =>
+        Gum.Forms.AriaSnapshot.ToYaml(Root, PopupRoot, ModalRoot);
+
+    /// <summary>
     /// Loads animations for all elements in the project by enumerating the project's
     /// <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files through
     /// <see cref="CurrentProjectResolution"/>'s file provider: the loaded project's directory, or its
