@@ -63,16 +63,27 @@ namespace ToolsUtilities
                 else
                 {
 
-                    string result = AppContext.BaseDirectory;
-
-                    // Blazor-WASM returns "/" for BaseDirectory, which is invalid for GetDirectoryName.
-                    if (result != "/")
-                        result = Path.GetDirectoryName(result)!; // null only for a root, which BaseDirectory never is
-
-                    return result.Replace('/', Path.DirectorySeparatorChar)
-                                 .Replace('\\', Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                    return ExeLocationFrom(AppContext.BaseDirectory);
                 }
             }
+        }
+
+        /// <summary>
+        /// The desktop <see cref="ExeLocation"/> for a base directory: the directory with platform
+        /// separators and exactly one trailing separator.
+        /// </summary>
+        internal static string ExeLocationFrom(string baseDirectory)
+        {
+            // GetDirectoryName strips the trailing separator; it returns null (or "") for a root such
+            // as Blazor WebAssembly's "/", which already ends with one.
+            string? directory = Path.GetDirectoryName(baseDirectory);
+            string result = string.IsNullOrEmpty(directory) ? baseDirectory : directory!;
+
+            result = result.Replace('/', Path.DirectorySeparatorChar)
+                           .Replace('\\', Path.DirectorySeparatorChar);
+
+            // A doubled separator ("//") would read as a network path, which IsRefusedPath refuses.
+            return result.EndsWith(Path.DirectorySeparatorChar.ToString()) ? result : result + Path.DirectorySeparatorChar;
         }
 
         static string mRelativeDirectory = ExeLocation;

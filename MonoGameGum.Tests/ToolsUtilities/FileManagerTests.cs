@@ -234,6 +234,26 @@ public class FileManagerTests : IDisposable
         FileManager.ExeLocation.ShouldBe(AppContext.BaseDirectory);
     }
 
+    // Blazor WebAssembly reports "/" as its base directory. A doubled separator ("//") reads as a
+    // network path, which IsRefusedPath refuses, so no loose file loads on the web (#9122).
+    [Fact]
+    public void ExeLocationFrom_RootBaseDirectory_ShouldNotDoubleTheSeparator()
+    {
+        string root = Path.GetPathRoot(Path.GetTempPath())!;
+
+        FileManager.ExeLocationFrom("/").ShouldBe(Path.DirectorySeparatorChar.ToString());
+        FileManager.ExeLocationFrom(root).ShouldBe(root);
+    }
+
+    [Fact]
+    public void ExeLocationFrom_AppDirectory_ShouldEndWithOneSeparator()
+    {
+        char separator = Path.DirectorySeparatorChar;
+        string appDirectory = Path.Combine(Path.GetTempPath(), "GumApp") + separator;
+
+        FileManager.ExeLocationFrom(appDirectory).ShouldBe(appDirectory);
+    }
+
     [Fact]
     public void GetStreamForFile_ShouldThrowFileNotFoundException_WhenCustomHookReturnsNull()
     {
