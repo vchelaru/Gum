@@ -295,4 +295,8 @@ public class Circle : RenderableShapeBase,
             }
         }
     }
+
+    // Redraw fingerprint (#9119).
+    protected override ulong MixOwnRedrawFingerprint(ulong hash) =>
+        global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, Radius), FillRadiusInset);
 }

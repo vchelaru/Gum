@@ -1072,6 +1072,14 @@ public partial class GumService : IGumService
 
     #endregion
 
+    /// <inheritdoc/>
+#if RAYLIB
+    // Raylib's renderer has no fingerprint yet, so every frame draws.
+    public bool IsRedrawNeeded => true;
+#else
+    public bool IsRedrawNeeded => (_systemManagers ?? SystemManagers.Default)?.IsRedrawNeeded ?? true;
+#endif
+
     public void Draw()
     {
         // This service's own managers, not whichever service initialized last. A service that was never

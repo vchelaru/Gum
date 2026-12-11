@@ -35,7 +35,7 @@ public class RenderStateVariables
 
 #endregion
 
-public class Renderer : IRenderer
+public partial class Renderer : IRenderer
 {
     /// <summary>
     /// Whether renderable objects should call Render

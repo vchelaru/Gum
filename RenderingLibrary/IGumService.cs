@@ -101,6 +101,13 @@ namespace RenderingLibrary
         void Draw();
 
         /// <summary>
+        /// Whether what Gum would draw now differs from what the last <see cref="Draw"/> showed. Hidden elements and
+        /// elements clipped out of view do not count. A game that skips drawing idle frames ORs this with changes to what it
+        /// draws outside Gum. A service that does not track changes returns true.
+        /// </summary>
+        bool IsRedrawNeeded => true;
+
+        /// <summary>
         /// The root container that owns top-level elements. <c>GraphicalUiElement.AddToRoot</c>
         /// and the Forms <c>AddToRoot</c> extension dispatch through this so callers in
         /// <c>GumCommon</c> can add elements without taking a runtime-specific reference.
