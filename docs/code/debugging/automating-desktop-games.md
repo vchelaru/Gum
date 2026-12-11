@@ -1,0 +1,109 @@
+# Automating Desktop Games
+
+## Introduction
+
+`Gum.Automation` plays a script of clicks, key presses and checks against your running MonoGame or KNI Skia game, then exits with a pass or fail code. It feeds Gum a scripted cursor and keyboard instead of moving the real mouse, so a run can happen in a hidden window while you keep working, or on a build machine.
+
+The `MonoGameGumInCode` sample is the working example. Its script is `Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`.
+
+## Adding Automation to Your Game
+
+Gum ships no package for automation. To add it:
+
+1.  Create a class library next to your game, copy the five `.cs` files from `Tests/Gum.Automation` into it, and give it the same packages as your game:
+
+    ```xml
+    <ItemGroup>
+      <PackageReference Include="MonoGame.Framework.DesktopGL" Version="<your MonoGame version>" />
+      <PackageReference Include="Gum.MonoGame" Version="<your Gum version>" />
+    </ItemGroup>
+    ```
+
+    For a KNI Skia game, reference KNI and KniSkiaGum instead and add `KNISKIA` to `DefineConstants`, as `Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj` does.
+2.  Reference the library from your game in Debug builds only:
+
+    ```xml
+    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+      <ProjectReference Include="..\GameAutomation\GameAutomation.csproj" />
+    </ItemGroup>
+    ```
+3.  Create the host in your `Game` constructor and call it at the top of `Update`:
+
+    ```csharp
+    // Class scope
+    #if DEBUG
+    Gum.Automation.GumAutomationHost _automation;
+    #endif
+
+    // In the Game constructor
+    #if DEBUG
+    _automation = Gum.Automation.GumAutomationHost.FromArgs(
+        System.Environment.GetCommandLineArgs(), this);
+    #endif
+
+    // Update, before GumUI.Update
+    #if DEBUG
+    _automation?.BeforeUpdate();
+    #endif
+    ```
+
+    `FromArgs` returns `null` unless the game was launched with a script, so a normal run is unchanged.
+4.  Give every element your scripts use a `Name`.
+
+{% hint style="warning" %}
+A script can click and type anywhere in your game. Keep the library out of player builds; the `Debug` condition above does this.
+{% endhint %}
+
+## Writing a Script
+
+A script is an `.ndjson` file: one JSON command per line. Blank lines and lines starting with `//` are skipped. This script opens the sample's Forms page, checks a box, and confirms it is checked:
+
+```
+{"cmd":"click","target":"NavForms"}
+{"cmd":"step","frames":2}
+{"cmd":"click","target":"NormalCheckBox"}
+{"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":true}
+{"cmd":"screenshot","path":"forms.png"}
+```
+
+| Command | Example | Does |
+|---|---|---|
+| `step` | `{"cmd":"step","frames":3}` | Runs frames (default 1) |
+| `move` | `{"cmd":"move","target":"OkButton"}` | Moves the cursor to an element's center, or to `x` and `y` |
+| `click` | `{"cmd":"click","target":"OkButton"}` | Moves, presses and releases; `button` is `primary` (default), `secondary` or `middle`; `x` and `y` work instead of `target` |
+| `down`, `up` | `{"cmd":"down"}` | Holds or releases `button` where the cursor is |
+| `drag` | `{"cmd":"drag","target":"ThumbInstance","toX":300,"toY":40}` | Presses on `target`, moves to the point, releases |
+| `scroll` | `{"cmd":"scroll","target":"List","detents":-2}` | Turns the mouse wheel over `target`; negative scrolls down |
+| `type` | `{"cmd":"type","text":"hello"}` | Types into the focused control |
+| `key` | `{"cmd":"key","key":"Enter"}` | Presses a key by its `Gum.Forms.Input.Keys` name; `"down":true` or `false` only holds or releases it |
+| `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
+| `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI to a PNG, relative to the working folder |
+
+`target` is an element's `Name`. Gum searches `ModalRoot` first, then `PopupRoot`, then `Root`. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+
+## Running a Script
+
+Launch the game with the script path:
+
+```
+dotnet run -- --gum-automation Automation/smoke.ndjson --gum-automation-hide --gum-automation-report report.txt
+```
+
+* `--gum-automation <path>` plays the script.
+* `--gum-automation-hide` keeps the window off-screen and leaves keyboard focus with your current window (Windows only).
+* `--gum-automation-report <path>` also writes the report to a file.
+
+The game exits when the script ends. Exit code `0` means every line passed and `1` means a line failed. The report lists each line that ran and stops at the first failure:
+
+```
+PASS line 5: {"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":true}
+FAIL line 7: {"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":false} -> NormalCheckBox.IsChecked is True, expected false.
+AUTOMATION FAILED
+FOREGROUND UNCHANGED
+```
+
+`FOREGROUND UNCHANGED` appears in hidden runs and confirms the run did not take focus from your window.
+
+## Checking the UI by Role and Name
+
+Scripts have no command for an [Accessibility Snapshot](aria-snapshot.md). To check which controls are on screen by role and name, call `GumUI.GetAriaSnapshot()` from your own code.
