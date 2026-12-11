@@ -174,6 +174,77 @@ public class CursorSubFrameClickTests : BaseTestClass
     }
 
     [Fact]
+    public void Activity_QueuedClickWithPosition_PushesAndClicksWhereTheEventHappened()
+    {
+        Cursor cursor = new Cursor(null);
+        cursor.Activity(0, Mouse(x: 10, y: 10), new TouchCollection());
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left, 200, 150);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left, 200, 150);
+        // The mouse moved on before the frame read it.
+        cursor.Activity(0.016, Mouse(x: 10, y: 10), new TouchCollection());
+
+        cursor.PrimaryPush.ShouldBeTrue();
+        cursor.X.ShouldBe(200);
+        cursor.Y.ShouldBe(150);
+
+        cursor.Activity(0.032, Mouse(x: 10, y: 10), new TouchCollection());
+
+        cursor.PrimaryClick.ShouldBeTrue();
+        cursor.X.ShouldBe(200);
+        cursor.Y.ShouldBe(150);
+
+        cursor.Activity(0.048, Mouse(x: 10, y: 10), new TouchCollection());
+        cursor.X.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Activity_TwoClicksASecondApartPlayedAfterAStall_DoNotDoubleClick()
+    {
+        double clock = 0;
+        Cursor cursor = new Cursor(null) { TransitionClock = () => clock };
+        double time = 0;
+        cursor.Activity(time, Mouse(), new TouchCollection());
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        clock = 1.0;
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        clock = 1.1;
+
+        (int pushes, int clicks, int doubleClicks) = CountFrames(cursor, Mouse(), 6, ref time);
+
+        pushes.ShouldBe(2);
+        clicks.ShouldBe(2);
+        doubleClicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Update_QueuedClickWithPosition_ClicksTheButtonUnderTheEvent()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        SourcedCursor cursor = new SourcedCursor();
+        FormsUtilities.SetCursor(cursor);
+        int x = (int)(button.Visual.AbsoluteLeft + button.Visual.AbsoluteWidth / 2);
+        int y = (int)(button.Visual.AbsoluteTop + button.Visual.AbsoluteHeight / 2);
+        int awayX = (int)(button.Visual.AbsoluteLeft + button.Visual.AbsoluteWidth + 100);
+        cursor.Next = Mouse(awayX, y);
+        Frame();
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left, x, y);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left, x, y);
+        Frame();
+        Frame();
+        Frame();
+
+        clicks.ShouldBe(1);
+    }
+
+    [Fact]
     public void Activity_DoubleClickBetweenTwoFrames_PushesAndClicksTwiceAndDoubleClicks()
     {
         Cursor cursor = new Cursor(null);

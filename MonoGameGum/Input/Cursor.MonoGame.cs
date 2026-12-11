@@ -64,7 +64,10 @@ public partial class Cursor
         return touchCollection;
     }
 
-    private int? GetViewportLeft() => 
+    /// <summary>Reads the mouse now, between frames, so a button event can note where it happened.</summary>
+    internal MouseState ReadMouseStateForEvent() => GetMouseState();
+
+    private int? GetViewportLeft() =>
         global::RenderingLibrary.SystemManagers.Default.Renderer.GraphicsDevice?.Viewport.Bounds.Left;
 
     private int? GetViewportTop() =>

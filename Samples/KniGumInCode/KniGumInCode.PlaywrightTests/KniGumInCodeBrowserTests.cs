@@ -52,6 +52,30 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     }
 
     [Fact]
+    public async Task Click_ThenMoveAwayBeforeTheNextFrame_ClicksWhereThePressHappened()
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("OptionsComboBox");
+        bool wasOpen = await _browser.Page.GumVisibleAsync("ListBoxInstance");
+
+        // Press, release and move away in one task, so no frame runs in between.
+        async Task ClickAndMoveAwayAsync() => await _browser.Page.EvaluateAsync(@"([x, y]) => {
+            const send = (type, cx, cy, buttons) => document.querySelector('canvas').dispatchEvent(
+                new MouseEvent(type, { bubbles: true, clientX: cx, clientY: cy, button: 0, buttons }));
+            send('mousemove', x, y, 0);
+            send('mousedown', x, y, 1);
+            send('mouseup', x, y, 0);
+            send('mousemove', x + 400, y + 300, 0);
+        }", new[] { bounds.CenterX, bounds.CenterY });
+
+        await ClickAndMoveAwayAsync();
+        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") != wasOpen);
+
+        // Toggle back so the other tests on this page start from the same state.
+        await ClickAndMoveAwayAsync();
+        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") == wasOpen);
+    }
+
+    [Fact]
     public async Task DoubleClick_SelectsAllTextInATextBox()
     {
         await ClickAsync("TextBox2");

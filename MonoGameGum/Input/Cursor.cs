@@ -530,14 +530,22 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     // so Activity plays these out one per frame instead; with none queued it uses the polled state.
     readonly struct ButtonTransition
     {
-        public ButtonTransition(MouseButtonFlags buttons, bool isDown)
+        public ButtonTransition(MouseButtonFlags buttons, bool isDown, int? x, int? y, double time)
         {
             Buttons = buttons;
             IsDown = isDown;
+            X = x;
+            Y = y;
+            Time = time;
         }
 
         public MouseButtonFlags Buttons { get; }
         public bool IsDown { get; }
+        // Where the pointer was when the event happened, in the same units as the polled mouse; null if unknown.
+        public int? X { get; }
+        public int? Y { get; }
+        // TransitionClock when the event happened.
+        public double Time { get; }
     }
 
     readonly System.Collections.Generic.Queue<ButtonTransition> _buttonTransitions =
@@ -546,29 +554,39 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     MouseButtonFlags _buttonsDownAfterQueue;
 
     /// <summary>
+    /// Seconds on a steady clock. A recorded transition notes this time, so a transition that plays
+    /// frames later still counts toward double clicks by when it happened, not when it played.
+    /// </summary>
+    internal Func<double> TransitionClock { get; set; } =
+        () => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    // How long ago, in seconds, the transition played this frame happened. 0 when none played.
+    double _playedTransitionAge;
+
+    /// <summary>
     /// Records that buttons are down, from a platform that raises button events. Buttons already down
     /// are ignored. Each change plays out on its own frame, so presses and releases that land between
     /// two frames still push and click, in order.
     /// </summary>
-    internal void RecordMouseButtonsDown(MouseButtonFlags buttons)
+    internal void RecordMouseButtonsDown(MouseButtonFlags buttons, int? x = null, int? y = null)
     {
         MouseButtonFlags held = ButtonsDownAfterQueue();
         MouseButtonFlags pressed = buttons & ~held;
         if (pressed != MouseButtonFlags.None)
         {
-            _buttonTransitions.Enqueue(new ButtonTransition(pressed, isDown: true));
+            _buttonTransitions.Enqueue(new ButtonTransition(pressed, isDown: true, x, y, TransitionClock()));
             _buttonsDownAfterQueue = held | pressed;
         }
     }
 
     /// <summary>Records that buttons are up. Buttons already up are ignored. See <see cref="RecordMouseButtonsDown"/>.</summary>
-    internal void RecordMouseButtonsUp(MouseButtonFlags buttons)
+    internal void RecordMouseButtonsUp(MouseButtonFlags buttons, int? x = null, int? y = null)
     {
         MouseButtonFlags held = ButtonsDownAfterQueue();
         MouseButtonFlags released = buttons & held;
         if (released != MouseButtonFlags.None)
         {
-            _buttonTransitions.Enqueue(new ButtonTransition(released, isDown: false));
+            _buttonTransitions.Enqueue(new ButtonTransition(released, isDown: false, x, y, TransitionClock()));
             _buttonsDownAfterQueue = held & ~released;
         }
     }
@@ -590,12 +608,14 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
     // later transitions for it are still queued, and otherwise takes the polled state.
     MouseState ApplyButtonTransitions(MouseState polled)
     {
+        _playedTransitionAge = 0;
         if (_buttonTransitions.Count == 0)
         {
             return polled;
         }
 
         ButtonTransition transition = _buttonTransitions.Dequeue();
+        _playedTransitionAge = Math.Max(0, TransitionClock() - transition.Time);
         MouseButtonFlags stillQueued = MouseButtonFlags.None;
         foreach (ButtonTransition later in _buttonTransitions)
         {
@@ -606,14 +626,15 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         ButtonState middle = ResolveButton(MouseButtonFlags.Middle, transition, stillQueued, _mouseState.MiddleButton, polled.MiddleButton);
         ButtonState right = ResolveButton(MouseButtonFlags.Right, transition, stillQueued, _mouseState.RightButton, polled.RightButton);
 
-        if (left == polled.LeftButton && middle == polled.MiddleButton && right == polled.RightButton)
-        {
-            return polled;
-        }
+        // A push or click is hit-tested where it happened, not where the pointer has moved since.
+        int x = transition.X ?? polled.X;
+        int y = transition.Y ?? polled.Y;
 #if XNALIKE
-        return new MouseState(polled.X, polled.Y, polled.ScrollWheelValue, left, middle, right,
+        return new MouseState(x, y, polled.ScrollWheelValue, left, middle, right,
             polled.XButton1, polled.XButton2);
 #else
+        polled.X = x;
+        polled.Y = y;
         polled.LeftButton = left;
         polled.MiddleButton = middle;
         polled.RightButton = right;
@@ -766,12 +787,14 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         }
 
         var isTouch = LastInputDevice == InputDevice.TouchScreen;
-        _primaryClicks.Update(gameTime, PrimaryPush, PrimaryClick, X, Y,
+        // A queued transition counts for double clicks at the time it happened.
+        double clickTime = gameTime - _playedTransitionAge;
+        _primaryClicks.Update(clickTime, PrimaryPush, PrimaryClick, X, Y,
             isTouch ? TouchDoubleClickTolerance : MouseDoubleClickTolerance,
             isTouch ? TouchDragThreshold : MouseDragThreshold);
-        _secondaryClicks.Update(gameTime, SecondaryPush, SecondaryClick, X, Y,
+        _secondaryClicks.Update(clickTime, SecondaryPush, SecondaryClick, X, Y,
             MouseDoubleClickTolerance, MouseDragThreshold);
-        _middleClicks.Update(gameTime, MiddlePush, MiddleClick, X, Y,
+        _middleClicks.Update(clickTime, MiddlePush, MiddleClick, X, Y,
             MouseDoubleClickTolerance, MouseDragThreshold);
     }
 

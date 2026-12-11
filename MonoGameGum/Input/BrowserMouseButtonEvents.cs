@@ -36,31 +36,48 @@ internal sealed partial class BrowserMouseButtonEvents
     public void Detach() => _target = null;
 
     // The DOM reports the buttons held after the event, not the one that changed. The cursor
-    // keeps only the buttons whose state this changes.
+    // keeps only the buttons whose state this changes. x and y are where the pointer was, in the
+    // same units as the cursor's polled mouse, or null if unknown.
 
     /// <summary>A mousedown, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseDown(int buttons) =>
-        _target?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons));
+    internal void RaiseMouseDown(int buttons, int? x = null, int? y = null) =>
+        _target?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons), x, y);
 
     /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseUp(int buttons) =>
-        _target?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons));
+    internal void RaiseMouseUp(int buttons, int? x = null, int? y = null) =>
+        _target?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
 
-    // Capture-phase listeners on the window, so a page that stops propagation still reports the button.
+    // Bubble-phase listeners on the window, added after the engine's own mouse listeners, so the
+    // engine's mouse state already holds the event's position when these run.
     [SupportedOSPlatform("browser")]
     [MethodImpl(MethodImplOptions.NoInlining)]
     void ListenToBrowser()
     {
-        AddWindowEventListener("mousedown", mouseEvent => RaiseMouseDown(ReadButtons(mouseEvent)), useCapture: true);
-        AddWindowEventListener("mouseup", mouseEvent => RaiseMouseUp(ReadButtons(mouseEvent)), useCapture: true);
+        AddWindowEventListener("mousedown", mouseEvent => OnMouseEvent(mouseEvent, isDown: true), useCapture: false);
+        AddWindowEventListener("mouseup", mouseEvent => OnMouseEvent(mouseEvent, isDown: false), useCapture: false);
     }
 
     [SupportedOSPlatform("browser")]
-    static int ReadButtons(JSObject mouseEvent)
+    void OnMouseEvent(JSObject mouseEvent, bool isDown)
     {
+        int buttons;
         using (mouseEvent)
         {
-            return mouseEvent.GetPropertyAsInt32("buttons");
+            buttons = mouseEvent.GetPropertyAsInt32("buttons");
+        }
+        Cursor? target = _target;
+        if (target == null)
+        {
+            return;
+        }
+        Microsoft.Xna.Framework.Input.MouseState position = target.ReadMouseStateForEvent();
+        if (isDown)
+        {
+            RaiseMouseDown(buttons, position.X, position.Y);
+        }
+        else
+        {
+            RaiseMouseUp(buttons, position.X, position.Y);
         }
     }
 
