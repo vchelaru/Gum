@@ -213,7 +213,15 @@ public class SelectionManager : ISelectionManager
     public bool AreHighlightsVisible
     {
         get => highlightManager.AreHighlightsVisible;
-        set => highlightManager.AreHighlightsVisible = value;
+        set
+        {
+            highlightManager.AreHighlightsVisible = value;
+            if (!value)
+            {
+                // Also drops the yellow hover outline, which Export as Image must leave out.
+                HighlightedIpso = null;
+            }
+        }
     }
 
     // This is used to punch through the selected and go back up to the top. More info here:
