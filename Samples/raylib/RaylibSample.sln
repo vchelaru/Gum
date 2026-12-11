@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KernSmith.GumCommon", "..\.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RaylibGum.ShadowDusk", "..\..\Runtimes\RaylibGum.ShadowDusk\RaylibGum.ShadowDusk.csproj", "{0758289E-97E8-4229-ACA6-AB045D9F9309}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gum.Automation.Raylib", "..\..\Tests\Gum.Automation.Raylib\Gum.Automation.Raylib.csproj", "{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -99,6 +101,18 @@ Global
 		{0758289E-97E8-4229-ACA6-AB045D9F9309}.Release|x64.Build.0 = Release|Any CPU
 		{0758289E-97E8-4229-ACA6-AB045D9F9309}.Release|x86.ActiveCfg = Release|Any CPU
 		{0758289E-97E8-4229-ACA6-AB045D9F9309}.Release|x86.Build.0 = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|x64.Build.0 = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Debug|x86.Build.0 = Debug|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|x64.ActiveCfg = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|x64.Build.0 = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|x86.ActiveCfg = Release|Any CPU
+		{2A96E868-CB66-4DD6-BEE6-4C1E25DE2F57}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

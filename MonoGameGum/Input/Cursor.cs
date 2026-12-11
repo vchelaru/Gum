@@ -234,11 +234,7 @@ public partial class Cursor : ICursor
     /// value of 120 units. This property is useful for detecting discrete scroll actions in input handling
     /// scenarios.</remarks>
     public int ScrollWheelChange =>
-#if RAYLIB
-        (int)Raylib.GetMouseWheelMoveV().Y;
-#else
         (_mouseState.ScrollWheelValue - mLastFrameMouseState.ScrollWheelValue) / 120;
-#endif
 
     /// <summary>
     /// The movement rate of the controlling input (usually mouse) on the z axis. 

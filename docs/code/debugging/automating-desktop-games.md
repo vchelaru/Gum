@@ -2,18 +2,29 @@
 
 ## Introduction
 
-`Gum.Automation` plays a script of clicks, key presses and checks against your running MonoGame or KNI Skia game, then exits with a pass or fail code. It feeds Gum a scripted cursor and keyboard instead of moving the real mouse, so a run can happen in a hidden window while you keep working, or on a build machine.
+`Gum.Automation` plays a script of clicks, key presses and checks against your running MonoGame, KNI Skia or raylib game, then exits with a pass or fail code. It feeds Gum a scripted cursor and keyboard instead of moving the real mouse, so a run can happen in a hidden window while you keep working, or on a build machine.
 
-The `MonoGameGumInCode` sample is the working example. Its script is [`Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson).
+{% hint style="info" %}
+raylib support is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+The `MonoGameGumInCode` and raylib samples are the working examples. Their scripts are [`Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson) and [`Samples/raylib/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/raylib/Automation/smoke.ndjson).
 
 For a KNI or MonoGame web build, see [Automating Web Games](automating-web-games.md).
 
 ## Adding Automation to Your Game
 
-Gum ships no package for automation. The code is six files in the Gum repository that you copy into your own solution:
+Gum ships no package for automation. The code is seven files in the Gum repository that you copy into your own solution:
 
-1.  Create a class library named `GameAutomation` next to your game, copy the six `.cs` files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it (`AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumElementLookup.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`), and give it the same packages as your game:
+1.  Create a class library named `GameAutomation` next to your game and copy these files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it:
 
+    * `AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumElementLookup.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`, which every game uses.
+    * `GumAutomation.Xna.cs` for MonoGame or KNI Skia, or `GumAutomation.Raylib.cs` for raylib.
+
+    Give the library the same packages as your game:
+
+    {% tabs %}
+    {% tab title="MonoGame" %}
     ```xml
     <ItemGroup>
       <PackageReference Include="MonoGame.Framework.DesktopGL" Version="<your MonoGame version>" />
@@ -22,6 +33,17 @@ Gum ships no package for automation. The code is six files in the Gum repository
     ```
 
     For a KNI Skia game, reference KNI and KniSkiaGum instead and add `KNISKIA` to `DefineConstants`, as [`Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj) does.
+    {% endtab %}
+
+    {% tab title="raylib" %}
+    ```xml
+    <ItemGroup>
+      <PackageReference Include="Raylib-cs" Version="<your Raylib-cs version>" />
+      <PackageReference Include="Gum.raylib" Version="<your Gum version>" />
+    </ItemGroup>
+    ```
+    {% endtab %}
+    {% endtabs %}
 2.  Reference the library from your game in Debug builds only:
 
     ```xml
@@ -29,8 +51,10 @@ Gum ships no package for automation. The code is six files in the Gum repository
       <ProjectReference Include="..\GameAutomation\GameAutomation.csproj" />
     </ItemGroup>
     ```
-3.  Create the host in your `Game` constructor and call it at the top of `Update`:
+3.  Create the host at startup and call it at the top of your update:
 
+    {% tabs %}
+    {% tab title="MonoGame" %}
     ```csharp
     // Class scope
     #if DEBUG
@@ -48,6 +72,28 @@ Gum ships no package for automation. The code is six files in the Gum repository
     _automation?.BeforeUpdate();
     #endif
     ```
+    {% endtab %}
+
+    {% tab title="raylib" %}
+    ```csharp
+    // Class scope
+    #if DEBUG
+    static Gum.Automation.GumAutomationHost _automation;
+    #endif
+
+    // Before InitWindow
+    #if DEBUG
+    _automation = Gum.Automation.GumAutomationHost.FromArgs(
+        System.Environment.GetCommandLineArgs());
+    #endif
+
+    // Update, before GumUI.Update
+    #if DEBUG
+    _automation?.BeforeUpdate();
+    #endif
+    ```
+    {% endtab %}
+    {% endtabs %}
 
     `FromArgs` returns `null` unless the game was launched with a script, so a normal run is unchanged.
 4.  Give every element your scripts use a `Name`.

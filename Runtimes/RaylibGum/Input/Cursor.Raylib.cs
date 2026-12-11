@@ -43,10 +43,15 @@ public partial class Cursor
         state.LeftButton = Raylib.IsMouseButtonDown(MouseButton.Left) ? ButtonState.Pressed : ButtonState.Released;
         state.MiddleButton = Raylib.IsMouseButtonDown(MouseButton.Middle) ? ButtonState.Pressed : ButtonState.Released;
         state.RightButton = Raylib.IsMouseButtonDown(MouseButton.Right) ? ButtonState.Pressed : ButtonState.Released;
-        
+        // raylib reports this frame's wheel movement in notches; the mouse state carries the running
+        // total in 120-unit detents, as on every other host, and ScrollWheelChange is the difference.
+        _scrollWheelUnits += Raylib.GetMouseWheelMoveV().Y * 120;
+        state.ScrollWheelValue = (int)_scrollWheelUnits;
 
         return state;
     }
+
+    private double _scrollWheelUnits;
 
     /// <summary>
     /// Reads the touch points for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it

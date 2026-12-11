@@ -3,7 +3,7 @@
   <!--
     Gum.Automation for KNI Skia hosts (Runtimes/KniSkiaGum): the same driver, NDJSON runner, host and
     window parker, compiled from ../Gum.Automation's sources against KniSkiaGum instead of MonoGameGum.
-    The KNISKIA branches in those files cover the few places the hosts differ (Gum's neutral mouse
+    The KNISKIA branches in the XNA adapter (GumAutomation.Xna.cs) cover the few places the hosts differ (Gum's neutral mouse
     state, typed text, no viewport inset, the Skia screenshot). Test and tooling code only; not packed.
   -->
   <PropertyGroup>
@@ -19,7 +19,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Gum.Automation\*.cs" />
+    <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.Raylib.cs" />
   </ItemGroup>
 
   <ItemGroup>

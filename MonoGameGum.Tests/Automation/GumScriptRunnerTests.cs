@@ -55,6 +55,14 @@ public class GumScriptRunnerTests : BaseTestClass
     }
 
     [Fact]
+    public void Options_NameATypeInfoResolver_SoScriptsParseWithReflectionSerializationOff()
+    {
+        // A game that sets JsonSerializerIsReflectionEnabledByDefault=false (the Silk.NET sample) gets no
+        // default resolver, and every line fails with InvalidOperationException unless the options name one.
+        GumScriptRunner.Options.TypeInfoResolver.ShouldNotBeNull();
+    }
+
+    [Fact]
     public void Run_ClickTypeAndCheckScript_DrivesRealControlsAndPassesEveryLine()
     {
         string script = """
