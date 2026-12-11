@@ -4,15 +4,15 @@
 
 `Gum.Automation` plays a script of clicks, key presses and checks against your running MonoGame or KNI Skia game, then exits with a pass or fail code. It feeds Gum a scripted cursor and keyboard instead of moving the real mouse, so a run can happen in a hidden window while you keep working, or on a build machine.
 
-The `MonoGameGumInCode` sample is the working example. Its script is `Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`.
+The `MonoGameGumInCode` sample is the working example. Its script is [`Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson).
 
 For a KNI or MonoGame web build, see [Testing Web Builds With Playwright](testing-web-builds-with-playwright.md).
 
 ## Adding Automation to Your Game
 
-Gum ships no package for automation. To add it:
+Gum ships no package for automation. The code is five files in the Gum repository that you copy into your own solution:
 
-1.  Create a class library next to your game, copy the five `.cs` files from `Tests/Gum.Automation` into it, and give it the same packages as your game:
+1.  Create a class library named `GameAutomation` next to your game, copy the five `.cs` files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it (`AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`), and give it the same packages as your game:
 
     ```xml
     <ItemGroup>
@@ -21,7 +21,7 @@ Gum ships no package for automation. To add it:
     </ItemGroup>
     ```
 
-    For a KNI Skia game, reference KNI and KniSkiaGum instead and add `KNISKIA` to `DefineConstants`, as `Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj` does.
+    For a KNI Skia game, reference KNI and KniSkiaGum instead and add `KNISKIA` to `DefineConstants`, as [`Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj) does.
 2.  Reference the library from your game in Debug builds only:
 
     ```xml
@@ -81,7 +81,7 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI to a PNG, relative to the working folder |
 
-`target` is an element's `Name`. Gum searches `ModalRoot` first, then `PopupRoot`, then `Root`. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+`target` is an element's `Name`. Gum searches `ModalRoot` first, then `PopupRoot`, then `Root`. This differs from the [web bridge](testing-web-builds-with-playwright.md), which searches `Root` first. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
 
 ## Running a Script
 
@@ -92,19 +92,23 @@ dotnet run -- --gum-automation Automation/smoke.ndjson --gum-automation-hide --g
 ```
 
 * `--gum-automation <path>` plays the script.
-* `--gum-automation-hide` keeps the window off-screen and leaves keyboard focus with your current window (Windows only).
+* `--gum-automation-hide` keeps the window off-screen and leaves keyboard focus with your current window. On other operating systems, Gum ignores it and the window shows normally.
 * `--gum-automation-report <path>` also writes the report to a file.
 
-The game exits when the script ends. Exit code `0` means every line passed and `1` means a line failed. The report lists each line that ran and stops at the first failure:
+The game exits when the script ends. Exit code `0` means every line passed and `1` means a line failed. The report lists each line that ran and stops at the first failure. If line 4 of the script above expected `false`, the report reads:
 
 ```
-PASS line 5: {"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":true}
-FAIL line 7: {"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":false} -> NormalCheckBox.IsChecked is True, expected false.
+PASS line 1: {"cmd":"click","target":"NavForms"}
+PASS line 2: {"cmd":"step","frames":2}
+PASS line 3: {"cmd":"click","target":"NormalCheckBox"}
+FAIL line 4: {"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":false} -> NormalCheckBox.IsChecked is True, expected false.
 AUTOMATION FAILED
 FOREGROUND UNCHANGED
 ```
 
 `FOREGROUND UNCHANGED` appears in hidden runs and confirms the run did not take focus from your window.
+
+On a build machine, run the built game with the same flags and fail the job when its exit code is not `0`.
 
 ## Checking the UI by Role and Name
 

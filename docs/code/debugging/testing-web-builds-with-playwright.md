@@ -5,18 +5,18 @@
 A Gum UI in a KNI or MonoGame web build draws into one WebGL canvas, so [Playwright](https://playwright.dev/) sees no buttons or text, only pixels. An **automation bridge** fills the gap: a small file in your game that gives the page a `window.gumAutomation` object, so a test can find Gum elements by name, read and set their variables, and ask where they are on screen. Clicks and typing still go through the browser's real input.
 
 {% hint style="info" %}
-Available in January 2027, or now if building Gum from source.
+Available in January 2027, or now if building Gum from source. Before January 2027, Playwright's standard clicks and key presses do nothing in a KNI or MonoGame web build, because the press and release land between two frames. There, hold the mouse button or key down until Gum has read it, then release it.
 {% endhint %}
 
-The `KniGumInCode` sample is the working example. Its tests in `Samples/KniGumInCode/KniGumInCode.PlaywrightTests` run against both the KNI build and the MonoGame web build (`Samples/MonoGameGumInCode/MonoGameGumInCode.Web`).
+The `KniGumInCode` sample is the working example. Its tests in [`Samples/KniGumInCode/KniGumInCode.PlaywrightTests`](https://github.com/vchelaru/Gum/tree/main/Samples/KniGumInCode/KniGumInCode.PlaywrightTests) run against both the KNI build and the MonoGame web build (`Samples/MonoGameGumInCode/MonoGameGumInCode.Web`).
 
 For a desktop build, see [Automating Desktop Games](automating-desktop-games.md).
 
 ## Adding the Bridge to Your Game
 
-Gum ships no library code for the bridge. To add it:
+Gum ships no package for the bridge. It is one file in the Gum repository that you copy into your game:
 
-1. Copy `Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs` into your web project. The whole file sits inside `#if GUM_AUTOMATION`.
+1. Copy [`Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs) into your web project. The whole file sits inside `#if GUM_AUTOMATION`.
 2. Add the following to your web project's `.csproj`. The bridge uses .NET's `[JSImport]`, which needs unsafe code allowed.
 
     ```xml
@@ -27,12 +27,12 @@ Gum ships no library code for the bridge. To add it:
       <DefineConstants>$(DefineConstants);GUM_AUTOMATION</DefineConstants>
     </PropertyGroup>
     ```
-3. Call `Install` once your `Game` object exists:
+3. Call `Install` once your `Game` object exists. In a KNI Blazor project, that is in `TickDotNet` in `Pages/Index.razor.cs`, right after the code that creates the game and calls `Run`. `KniGumInCode.Automation` is the namespace in the copied file, so change it to match yours.
 
     ```csharp
-    // After creating the Game
+    // In TickDotNet, after _game.Run()
     #if GUM_AUTOMATION
-    KniGumInCode.Automation.GumAutomationBridge.Install(game);
+    KniGumInCode.Automation.GumAutomationBridge.Install(_game);
     #endif
     ```
 4. Give every element your tests use a `Name`.
@@ -71,7 +71,7 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 | `focused()` | The name of the control that has keyboard focus, or `null` |
 | `setKeepTabInGame(value)` | Sets `Keyboard.KeepTabInGame` |
 
-A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `Root` first, then `PopupRoot` (open drop-downs), then `ModalRoot`. `bounds` ignores rotation.
+A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `Root` first, then `PopupRoot` (open drop-downs), then `ModalRoot`. This differs from [desktop automation](automating-desktop-games.md), which searches `ModalRoot` first. `bounds` ignores rotation.
 
 ## Clicking and Typing
 
@@ -85,15 +85,52 @@ await page.Mouse.ClickAsync((float)box.CenterX, (float)box.CenterY);
 await page.Keyboard.TypeAsync("hello");
 ```
 
-`GumBounds` is a plain class with the fields `bounds` returns; the sample's `GumPageExtensions.cs` defines it along with one-line wrappers for the other calls.
+`GumBounds` is a plain class with the fields `bounds` returns; the sample's [`GumPageExtensions.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.PlaywrightTests/GumPageExtensions.cs) defines it along with one-line wrappers for the other calls.
 
 Key presses (`page.Keyboard.PressAsync`) and typing (`page.Keyboard.TypeAsync`) also work as is.
 
-Gum applies clicks, key presses and `set` calls on the game's next frame. Poll for the result instead of reading it straight after the action, as `WaitForAsync` in the sample's `KniGumInCodeBrowserTests.cs` does.
+Gum applies clicks, key presses and `set` calls on the game's next frame. Poll for the result instead of reading it straight after the action, as `WaitForAsync` in the sample's [`KniGumInCodeBrowserTests.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCodeBrowserTests.cs) does.
 
-{% hint style="warning" %}
-Playwright's standard clicks and key presses work in a KNI or MonoGame web build starting with Gum January 2027, available now if building Gum from source. In earlier versions they do nothing, because the press and release land between two frames. There, hold the mouse button or key down until Gum has read it, then release it.
-{% endhint %}
+## A Complete Test
+
+This test uses the `Microsoft.Playwright` and `xunit` packages, as the sample's tests do. Playwright's [.NET installation page](https://playwright.dev/dotnet/docs/intro) covers setting up a test project. The test opens the served `KniGumInCode` sample, clicks the combo box, and checks that its drop-down opened. `Channel = "chrome"` uses the installed Chrome, so Playwright downloads no browser.
+
+```csharp
+// In a Playwright test project
+using Microsoft.Playwright;
+using Xunit;
+
+public record GumBounds
+{
+    public double CenterX { get; init; }
+    public double CenterY { get; init; }
+}
+
+public class ComboBoxTests
+{
+    [Fact]
+    public async Task Click_OpensTheDropDown()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new() { Channel = "chrome" });
+        var page = await browser.NewPageAsync();
+        await page.GotoAsync("http://localhost:5088/");
+
+        // The web runtime downloads first, so allow up to two minutes.
+        await page.WaitForFunctionAsync(
+            "() => { try { return window.gumAutomation.ready(); } catch { return false; } }",
+            null, new() { Timeout = 120_000 });
+
+        var box = await page.EvaluateAsync<GumBounds>(
+            "name => window.gumAutomation.bounds(name)", "OptionsComboBox");
+        await page.Mouse.ClickAsync((float)box.CenterX, (float)box.CenterY);
+
+        // Gum handles the click on its next frame, so wait for the result.
+        await page.WaitForFunctionAsync("() => window.gumAutomation.find('ListBoxInstance').visible");
+        Assert.True(await page.EvaluateAsync<bool>("() => window.gumAutomation.find('ListBoxInstance').visible"));
+    }
+}
+```
 
 ## Checking the UI by Role and Name
 
@@ -109,4 +146,10 @@ Assert.Contains("- button \"Start\"", yaml);
 
 ## Running the Sample Tests
 
-`Samples/KniGumInCode/README.md` has the exact commands to publish and serve the sample and run its tests.
+Publish and serve `Samples/KniGumInCode/KniGumInCode.BlazorGL` as shown in [Building and Serving](#building-and-serving), then run this from the repository root:
+
+```
+dotnet test Samples/KniGumInCode/KniGumInCode.PlaywrightTests
+```
+
+The tests expect the page at `http://localhost:5088/`. Set the `GUM_SAMPLE_URL` environment variable to use another address.
