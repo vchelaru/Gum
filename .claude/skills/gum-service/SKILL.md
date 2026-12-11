@@ -102,7 +102,7 @@ Uninitialize tests are split across two projects because `FormsUtilities`, `Load
 
 ## Draw on Demand
 
-`IsRedrawNeeded` (also an `IGumService` default member returning true) reads an `internal bool IsRedrawNeeded` on the service's own `SystemManagers` (MonoGame, raylib, Skia each have one), never a static, so services don't leak into each other. Elements report through `EffectiveManagers?.NotifyRedrawNeeded()` (internal `ISystemManagers` member) in both `ApplyState` overloads and at the top of a running layout; `AnimateRoots`/Skia `UpdateFrame` report a non-idle root; the full `SystemManagers.Draw()` clears it, so every draw entry point clears without its own code. User docs: `docs/code/performance-and-optimization/skipping-idle-frames.md`.
+`IsRedrawNeeded` (also an `IGumService` default member returning true) reads an `internal bool IsRedrawNeeded` on the service's own `SystemManagers` (MonoGame, raylib, Skia each have one), never a static, so services don't leak into each other. Elements report through the internal `ISystemManagers.NotifyRedrawNeeded()`: `InvalidateLayoutPath` (every layout that runs, `Visible`, child add/remove) finds the managers during its existing parent walk, `AddToManagers`/`RemoveFromManagers`/`MoveToLayer` cover layer membership, and both `ApplyState` overloads climb to the first element with managers (a new change to what is drawn belongs on one of these paths, not its own setter hook); `AnimateRoots`/Skia `UpdateFrame` report a non-idle root; the full `SystemManagers.Draw()` clears it, so every draw entry point clears without its own code. User docs: `docs/code/performance-and-optimization/skipping-idle-frames.md`.
 
 ## Hot Reload
 

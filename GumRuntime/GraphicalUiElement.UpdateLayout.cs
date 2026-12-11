@@ -255,10 +255,14 @@ public partial class GraphicalUiElement
         {
             s_layoutInvalidationCount++;
         }
+        // Every layout that runs and every change to what is drawn (Visible, a child added or removed, a new
+        // container) comes through here, so this walk also finds the managers to tell about it (#9119).
+        ISystemManagers? managers = null;
         // No early stop: a hidden element is not part of its parent's convergence, so an ancestor above an
         // element that is not converged can still be.
         for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
         {
+            managers ??= element.mManagers;
             if (markInput)
             {
                 element._subtreeLayoutClean = false;
@@ -268,6 +272,7 @@ public partial class GraphicalUiElement
                 element.FlushPendingSubtreeInvalidation();
             }
         }
+        managers?.NotifyRedrawNeeded();
     }
 
     private void FlushPendingSubtreeInvalidation()
@@ -519,11 +524,6 @@ public partial class GraphicalUiElement
         }
         // This should be *after* the return when updating the parent otherwise we double-count layouts
         UpdateLayoutCallCount++;
-        // Only the top of a layout reports a redraw (#9119): the children it visits are in the same tree.
-        if (originatingRequest || gateClimbOnSizeChange)
-        {
-            EffectiveManagers?.NotifyRedrawNeeded();
-        }
         int changesAtLayoutStart = s_layoutChangeCount;
         QueueLiveLayoutOwnersOfThis();
         // Converged again only if this layout finds it so (see Subtree reuse across sessions).

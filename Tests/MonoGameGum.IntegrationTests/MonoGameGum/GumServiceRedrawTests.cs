@@ -11,8 +11,9 @@ using System;
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
 /// <summary>
-/// <see cref="Gum.GumService.IsRedrawNeeded"/> (#9119): set by a layout, a state application or a
-/// running animation since the last Draw, cleared by Draw, and tracked per service.
+/// <see cref="Gum.GumService.IsRedrawNeeded"/> (#9119): set by a layout, a state application, a change to
+/// what is drawn (visibility, children, layers) or a running animation since the last Draw, cleared by Draw,
+/// and tracked per service.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class GumServiceRedrawTests : BaseTestClass
@@ -111,6 +112,145 @@ public class GumServiceRedrawTests : BaseTestClass
 
         game.A.IsRedrawNeeded.ShouldBeTrue();
         game.B!.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeSetOnOwningService_WhenOtherServiceIsDefault()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 2);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangleA = game.AddRectangle(game.A);
+        game.AddRectangle(game.B!);
+        game.Settle(game.A);
+        game.Settle(game.B!);
+        StateSave dim = new StateSave { Name = "Dim" };
+        dim.Variables.Add(new VariableSave { Name = "Alpha", Value = 100, SetsValue = true });
+        RenderingLibrary.IGumService.Default = game.B;
+
+        rectangleA.ApplyState(dim);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+        game.B!.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterStateOnGrandchildAddedAfterParent()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ContainerRuntime parent = new ContainerRuntime();
+        game.A.Root.Children.Add(parent);
+        ColoredRectangleRuntime child = new ColoredRectangleRuntime();
+        parent.Children.Add(child);
+        game.Settle(game.A);
+        StateSave dim = new StateSave { Name = "Dim" };
+        dim.Variables.Add(new VariableSave { Name = "Alpha", Value = 100, SetsValue = true });
+
+        child.ApplyState(dim);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterStateOnPopupRootChild()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime child = new ColoredRectangleRuntime();
+        game.A.PopupRoot.Children.Add(child);
+        game.Settle(game.A);
+        StateSave dim = new StateSave { Name = "Dim" };
+        dim.Variables.Add(new VariableSave { Name = "Alpha", Value = 100, SetsValue = true });
+
+        child.ApplyState(dim);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterModalRootChildResized()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime child = new ColoredRectangleRuntime();
+        game.A.ModalRoot.Children.Add(child);
+        game.Settle(game.A);
+
+        child.Width = 77;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterTextChangesOnFixedSizeText()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        TextRuntime text = new TextRuntime { Width = 200, Height = 50, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute, Text = "a" };
+        game.A.Root.Children.Add(text);
+        game.Settle(game.A);
+
+        text.Text = "b";
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterElementHidden()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangle = game.AddRectangle(game.A);
+        game.Settle(game.A);
+
+        rectangle.Visible = false;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterChildRemoved()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangle = game.AddRectangle(game.A);
+        game.Settle(game.A);
+
+        game.A.Root.Children.Remove(rectangle);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterElementRemovedFromManagers()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        ColoredRectangleRuntime rectangle = new ColoredRectangleRuntime { Width = 50, Height = 50 };
+        rectangle.AddToManagers(game.A.SystemManagers, null);
+        game.Settle(game.A);
+
+        rectangle.RemoveFromManagers();
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterElementMovedToLayer()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        ColoredRectangleRuntime rectangle = new ColoredRectangleRuntime { Width = 50, Height = 50 };
+        rectangle.AddToManagers(game.A.SystemManagers, null);
+        Layer layer = game.A.SystemManagers.Renderer.AddLayer();
+        game.Settle(game.A);
+
+        rectangle.MoveToLayer(layer);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
     // Reports work every frame, like a DialogBox that is still typing.
