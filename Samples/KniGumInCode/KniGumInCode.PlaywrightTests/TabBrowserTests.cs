@@ -7,8 +7,7 @@ namespace KniGumInCode.PlaywrightTests;
 /// Tab in a web build (#9139). While the game has focus, Tab moves between Gum controls instead of moving the
 /// browser's focus to the next element on the page; Keyboard.KeepTabInGame = false gives Tab back to the page.
 /// Each test adds an HTML input and button to the page, standing in for a page that embeds the game.
-/// MonoGame's web host makes its canvas focusable and its SDL key handler takes Tab from the whole page (#9147),
-/// so the tests that need Tab to reach the page are skipped there.
+/// MonoGame's web host makes its canvas focusable and its SDL key handler blocks Tab across the whole page, so the tests that need Tab to reach the page are skipped there.
 /// </summary>
 public class TabBrowserTests : IClassFixture<GumBrowserFixture>
 {
@@ -19,7 +18,7 @@ public class TabBrowserTests : IClassFixture<GumBrowserFixture>
     IPage Page => _browser.Page;
 
     const string MonoGameTakesTab =
-        "MonoGame's SDL host calls preventDefault on every Tab in the page, so Tab cannot reach the page (#9147).";
+        "MonoGame's SDL host calls preventDefault on every Tab in the page, so Tab cannot reach the page. Gum itself ignores keys typed outside the game since #9147.";
 
     [Fact]
     public async Task Tab_KeepTabInGame_MovesFocusBetweenGumControlsAndKeepsTheGameFocused()
