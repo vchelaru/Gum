@@ -19,6 +19,7 @@
   <ItemGroup>
     <Compile Include="..\..\KniGumInCode\KniGumInCodeCommon\KniGumInCodeGame.cs" Link="KniGumInCodeGame.cs" />
     <Compile Include="..\..\KniGumInCode\KniGumInCode.BlazorGL\Automation\GumAutomationBridge.cs" Link="Automation\GumAutomationBridge.cs" />
+    <Compile Include="..\..\..\Tests\Gum.Automation\GumElementLookup.cs" Link="Automation\GumElementLookup.cs" />
   </ItemGroup>
 
   <ItemGroup>

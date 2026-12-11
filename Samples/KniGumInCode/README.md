@@ -1,15 +1,16 @@
 # KniGumInCode: driving the browser build from Playwright
 
-This sample's browser builds include the Gum **automation bridge**, and `KniGumInCode.PlaywrightTests` drives them from Playwright. [Testing Web Builds With Playwright](../../docs/code/debugging/testing-web-builds-with-playwright.md) explains the bridge, its `window.gumAutomation` calls and how to use them from a test. This file covers only running the sample.
+This sample's browser builds include the Gum **automation bridge**, and `KniGumInCode.PlaywrightTests` drives them from Playwright. [Automating Web Games](../../docs/code/debugging/automating-web-games.md) explains the bridge, its `window.gumAutomation` calls and how to use them from a test. This file covers only running the sample.
 
 ## What is where
 
 | Path | What |
 |---|---|
 | `KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs` | The bridge. The whole file sits inside `#if GUM_AUTOMATION`. |
+| `../../Tests/Gum.Automation/GumElementLookup.cs` | The name lookup, linked into both web builds and shared with desktop automation. |
 | `KniGumInCode.BlazorGL/KniGumInCode.BlazorGL.csproj` | Defines `GUM_AUTOMATION` when `-p:GumAutomation=true`. |
 | `KniGumInCode.BlazorGL/Pages/Index.razor.cs` | Calls `GumAutomationBridge.Install` under `#if GUM_AUTOMATION`. |
-| `../MonoGameGumInCode/MonoGameGumInCode.Web/` | The MonoGame web build of the same game. It links the bridge file and calls `Install` in `Program.cs`. |
+| `../MonoGameGumInCode/MonoGameGumInCode.Web/` | The MonoGame web build of the same game. It links the bridge and lookup files and calls `Install` in `Program.cs`. |
 | `KniGumInCode.PlaywrightTests/` | C# Playwright tests that use the bridge. They run against either build. |
 | `KniGumInCodeCommon/KniGumInCodeGame.cs` | The game. Elements the tests use are given a `Name`. |
 

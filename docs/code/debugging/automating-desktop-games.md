@@ -6,13 +6,13 @@
 
 The `MonoGameGumInCode` sample is the working example. Its script is [`Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson).
 
-For a KNI or MonoGame web build, see [Testing Web Builds With Playwright](testing-web-builds-with-playwright.md).
+For a KNI or MonoGame web build, see [Automating Web Games](automating-web-games.md).
 
 ## Adding Automation to Your Game
 
-Gum ships no package for automation. The code is five files in the Gum repository that you copy into your own solution:
+Gum ships no package for automation. The code is six files in the Gum repository that you copy into your own solution:
 
-1.  Create a class library named `GameAutomation` next to your game, copy the five `.cs` files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it (`AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`), and give it the same packages as your game:
+1.  Create a class library named `GameAutomation` next to your game, copy the six `.cs` files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it (`AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumElementLookup.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`), and give it the same packages as your game:
 
     ```xml
     <ItemGroup>
@@ -81,7 +81,7 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI to a PNG, relative to the working folder |
 
-`target` is an element's `Name`. Gum searches `ModalRoot` first, then `PopupRoot`, then `Root`. This differs from the [web bridge](testing-web-builds-with-playwright.md), which searches `Root` first. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
 
 ## Running a Script
 

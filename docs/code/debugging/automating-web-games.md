@@ -1,4 +1,4 @@
-# Testing Web Builds With Playwright
+# Automating Web Games
 
 ## Introduction
 
@@ -12,11 +12,11 @@ The `KniGumInCode` sample is the working example. Its tests in [`Samples/KniGumI
 
 For a desktop build, see [Automating Desktop Games](automating-desktop-games.md).
 
-## Adding the Bridge to Your Game
+## Adding Automation to Your Game
 
-Gum ships no package for the bridge. It is one file in the Gum repository that you copy into your game:
+Gum ships no package for the bridge. It is two files in the Gum repository that you copy into your game:
 
-1. Copy [`Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs) into your web project. The whole file sits inside `#if GUM_AUTOMATION`.
+1. Copy [`Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs) and [`Tests/Gum.Automation/GumElementLookup.cs`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation/GumElementLookup.cs) into your web project. The bridge sits inside `#if GUM_AUTOMATION`. `GumElementLookup.cs` only finds elements by name, and desktop automation uses the same file.
 2. Add the following to your web project's `.csproj`. The bridge uses .NET's `[JSImport]`, which needs unsafe code allowed.
 
     ```xml
@@ -71,7 +71,7 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 | `focused()` | The name of the control that has keyboard focus, or `null` |
 | `setKeepTabInGame(value)` | Sets `Keyboard.KeepTabInGame` |
 
-A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `Root` first, then `PopupRoot` (open drop-downs), then `ModalRoot`. This differs from [desktop automation](automating-desktop-games.md), which searches `ModalRoot` first. `bounds` ignores rotation.
+A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. `bounds` ignores rotation.
 
 ## Clicking and Typing
 

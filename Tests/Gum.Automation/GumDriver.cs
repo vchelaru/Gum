@@ -58,7 +58,7 @@ public sealed class GumDriver
 
     /// <summary>The modal, popup and main roots of <paramref name="service"/>, topmost first.</summary>
     public static IEnumerable<GraphicalUiElement?> RootsOf(GumService service) =>
-        new GraphicalUiElement?[] { service.ModalRoot, service.PopupRoot, service.Root };
+        GumElementLookup.RootsOf(service);
 
     /// <summary>The cursor Forms reads once <see cref="Install"/> has run.</summary>
     public ScriptedCursor Cursor { get; } = new ScriptedCursor();
@@ -91,28 +91,14 @@ public sealed class GumDriver
         }
     }
 
-    /// <summary>The first element named <paramref name="name"/>, searching the roots topmost first.</summary>
+    /// <summary>
+    /// The element named <paramref name="name"/>, or at a dotted path such as "Parent.Child", searching
+    /// the roots topmost first. See <see cref="GumElementLookup.Find(IEnumerable{GraphicalUiElement}, string)"/>.
+    /// </summary>
     /// <exception cref="GumAutomationException">No element has that name.</exception>
-    public GraphicalUiElement Find(string name)
-    {
-        foreach (GraphicalUiElement? root in _roots())
-        {
-            if (root == null)
-            {
-                continue;
-            }
-            if (root.Name == name)
-            {
-                return root;
-            }
-            GraphicalUiElement? found = root.FindByName(name);
-            if (found != null)
-            {
-                return found;
-            }
-        }
-        throw new GumAutomationException($"No element named '{name}' under any root.");
-    }
+    public GraphicalUiElement Find(string name) =>
+        GumElementLookup.Find(_roots(), name)
+        ?? throw new GumAutomationException($"No element named '{name}' under any root.");
 
     /// <summary>
     /// The screen pixel at the center of <paramref name="name"/>: its world center mapped through the
