@@ -31,16 +31,9 @@ internal class AccessibilityNode
     public bool IsCheckable { get; set; }
 
     public bool Disabled { get; set; }
-    public bool Focused { get; set; }
     public bool Selected { get; set; }
     public bool? Expanded { get; set; }
     public bool? Pressed { get; set; }
-    public bool ReadOnly { get; set; }
-    public double? ValueMin { get; set; }
-    public double? ValueMax { get; set; }
-
-    /// <summary>Absolute bounds in Gum units (before camera zoom): left, top, width, height.</summary>
-    public (float Left, float Top, float Width, float Height) Bounds { get; set; }
 
     public List<AccessibilityNode> Children { get; } = new();
 }
@@ -64,6 +57,7 @@ internal static class AriaSnapshot
                 AddChildrenOf(root, result);
             }
         }
+        WrapOrphans(result, parentRole: null);
         return result;
     }
 
@@ -132,7 +126,7 @@ internal static class AriaSnapshot
     {
         if (element.RenderableComponent is IText text && !string.IsNullOrWhiteSpace(text.RawText))
         {
-            into.Add(new AccessibilityNode { Role = "text", Name = Normalize(text.RawText), Bounds = BoundsOf(element) });
+            into.Add(new AccessibilityNode { Role = "text", Name = Normalize(text.RawText) });
         }
 
         AddChildrenOf(element, into);
@@ -158,8 +152,6 @@ internal static class AriaSnapshot
         {
             Role = role,
             Disabled = !control.IsEnabled,
-            Focused = control.IsFocused,
-            Bounds = BoundsOf(element),
         };
 
         switch (control)
@@ -175,7 +167,6 @@ internal static class AriaSnapshot
                 // The placeholder is the name of last resort for a text field (HTML-AAM).
                 node.Name = NullIfEmpty(textBox.Placeholder);
                 node.Value = (control as TextBox)?.Text; // PasswordBox: never expose the value
-                node.ReadOnly = textBox.IsReadOnly;
                 break;
             case ComboBox comboBox:
                 node.Value = comboBox.Text;
@@ -183,8 +174,6 @@ internal static class AriaSnapshot
                 break;
             case RangeBase range:
                 node.Value = range.Value.ToString(CultureInfo.InvariantCulture);
-                node.ValueMin = range.Minimum;
-                node.ValueMax = range.Maximum;
                 break;
             case ListBoxItem item:
                 node.Selected = item.IsSelected;
@@ -204,6 +193,7 @@ internal static class AriaSnapshot
         if (IsContainerRole(role))
         {
             AddChildrenOf(element, node.Children);
+            WrapOrphans(node.Children, role);
         }
         else if (node.Name == null && role != "textbox" && role != "combobox")
         {
@@ -223,6 +213,46 @@ internal static class AriaSnapshot
         }
 
         into.Add(node);
+    }
+
+    // WAI-ARIA requires these roles inside a context role. Gum's visual tree does not always have a
+    // control for it (TabControl's header row, a submenu popup), so a run of them that is not already
+    // inside the context gets one.
+    private static string? RequiredContextOf(string role) => role switch
+    {
+        "tab" => "tablist",
+        "menuitem" => "menu",
+        "option" => "listbox",
+        _ => null,
+    };
+
+    private static bool IsInContext(string role, string? parentRole) => role switch
+    {
+        "menuitem" => parentRole is "menu" or "menubar",
+        _ => parentRole == RequiredContextOf(role),
+    };
+
+    private static void WrapOrphans(List<AccessibilityNode> nodes, string? parentRole)
+    {
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            string role = nodes[i].Role;
+            string? context = RequiredContextOf(role);
+            if (context == null || IsInContext(role, parentRole))
+            {
+                continue;
+            }
+
+            AccessibilityNode wrapper = new() { Role = context };
+            int end = i;
+            while (end < nodes.Count && nodes[end].Role == role)
+            {
+                wrapper.Children.Add(nodes[end]);
+                end++;
+            }
+            nodes.RemoveRange(i, end - i);
+            nodes.Insert(i, wrapper);
+        }
     }
 
     private static string? RoleOf(FrameworkElement control) => control switch
@@ -282,9 +312,6 @@ internal static class AriaSnapshot
             }
         }
     }
-
-    private static (float, float, float, float) BoundsOf(GraphicalUiElement element) =>
-        (element.AbsoluteLeft, element.AbsoluteTop, element.GetAbsoluteWidth(), element.GetAbsoluteHeight());
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

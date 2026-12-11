@@ -17,7 +17,7 @@ Game UI frameworks change, and an AI assistant's training data is always somewha
 * [MCP Documentation Server](mcp-server.md) — connect your AI assistant directly to Gum's documentation so it can search and read authoritative guidance live.
 * [GumCli for Agents](gumcli-for-agents.md) — a recipe-oriented walkthrough of the commands an agent uses most: editing the project, generating code, checking for errors, and capturing screenshots for self-verification.
 * [AI Skills](ai-skills.md) — reusable, consumer-facing skills you can drop into your project so your assistant understands Gum's file formats, layout system, and Forms controls.
-* [Accessibility Snapshot](../code/debugging/aria-snapshot.md) — let an agent read your running UI by role and name (`GumUI.GetAriaSnapshot()`), in Playwright's ARIA snapshot format.
+* [Accessibility Snapshot](../code/debugging/aria-snapshot.md): `GumUI.GetAriaSnapshot()` lets an agent read your running UI by role and name, in Playwright's ARIA snapshot format.
 
 {% hint style="info" %}
 These pieces are complementary, not exclusive. The MCP server keeps your assistant's knowledge current, the skills give it durable context that loads automatically, and `gumcli` lets it act on a project and check the result.

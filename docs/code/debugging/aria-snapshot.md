@@ -47,8 +47,8 @@ The tree is built from the live UI on each call. It covers `Root`, then `PopupRo
 | `ComboBox` | `combobox` | The selected text is the value; `[expanded]` while open |
 | `ListBox`, `ListBoxItem` | `listbox`, `option` | `[selected]` |
 | `Slider`, `ProgressBar` | `slider`, `progressbar` | `Value` is the value |
-| `Menu`, `MenuItem` | `menubar`, `menuitem` | Named by `Header` |
-| `TabItem`, `TabPage` | `tab`, `tabpanel` | `[selected]` |
+| `Menu`, `MenuItem` | `menubar`, `menuitem` (an open submenu is a `menu`) | Named by `Header` |
+| `TabItem`, `TabPage` | `tab` (inside a `tablist`), `tabpanel` | `[selected]` |
 | `Expander` | `group` | Named by `Header`; `[expanded]` |
 | `Window`, `DialogBox` | `dialog` | |
 | `Tooltip`, `Image` | `tooltip`, `img` | |

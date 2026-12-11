@@ -4,7 +4,6 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;
 using Shouldly;
-using System.Collections.Generic;
 using Xunit;
 
 namespace MonoGameGum.Tests.Forms;
@@ -128,7 +127,34 @@ public class AriaSnapshotTests : BaseTestClass
     }
 
     [Fact]
-    public void GetAriaSnapshot_TabControl_WritesTabsWithSelectionAndTheSelectedPanel()
+    public void GetAriaSnapshot_OpenSubmenu_WrapsItsMenuItemsInAMenu()
+    {
+        Menu menu = new Menu();
+        menu.AddToRoot();
+        MenuItem file = new MenuItem { Header = "File" };
+        menu.Items.Add(file);
+        file.Items.Add(new MenuItem { Header = "Open" });
+        file.Items.Add(new MenuItem { Header = "Save" });
+        file.IsSelected = true;
+
+        Snapshot().ShouldBe(
+            "- menubar:\n" +
+            "  - menuitem \"File\"\n" +
+            "- menu:\n" +
+            "  - menuitem \"Open\"\n" +
+            "  - menuitem \"Save\"\n");
+    }
+
+    [Fact]
+    public void GetAriaSnapshot_ListBoxItemOutsideAListBox_IsWrappedInAListbox()
+    {
+        new ListBoxItem().AddToRoot();
+
+        Snapshot().ShouldStartWith("- listbox:\n  - option");
+    }
+
+    [Fact]
+    public void GetAriaSnapshot_TabControl_WritesTablistWithSelectionAndTheSelectedPanel()
     {
         TabControl tabs = new TabControl();
         tabs.AddToRoot();
@@ -137,8 +163,9 @@ public class AriaSnapshotTests : BaseTestClass
         tabs.SelectedIndex = 0;
 
         Snapshot().ShouldBe(
-            "- tab \"Video\" [selected]\n" +
-            "- tab \"Audio\"\n" +
+            "- tablist:\n" +
+            "  - tab \"Video\" [selected]\n" +
+            "  - tab \"Audio\"\n" +
             "- tabpanel:\n" +
             "  - button \"Play\"\n");
     }
@@ -256,23 +283,5 @@ public class AriaSnapshotTests : BaseTestClass
         new Button { Text = "Say \"hi\"" }.AddToRoot();
 
         Snapshot().ShouldBe("- button \"Say \\\"hi\\\"\"\n");
-    }
-
-    [Fact]
-    public void BuildTree_FocusedButton_RecordsFocusAndBounds()
-    {
-        Button button = new Button { Text = "Go" };
-        button.AddToRoot();
-        button.X = 10;
-        button.Y = 20;
-        button.IsFocused = true;
-
-        List<AccessibilityNode> nodes = AriaSnapshot.BuildTree(Gum.GumService.Default.Root);
-
-        AccessibilityNode node = nodes.ShouldHaveSingleItem();
-        node.Focused.ShouldBeTrue();
-        node.Bounds.Left.ShouldBe(10);
-        node.Bounds.Top.ShouldBe(20);
-        node.Bounds.Width.ShouldBe(button.Visual.GetAbsoluteWidth());
     }
 }
