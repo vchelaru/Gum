@@ -1,10 +1,6 @@
 # KniGumInCode: driving the browser build from Playwright
 
-A Gum UI in the KNI browser build is one WebGL canvas, so Playwright can only click coordinates and compare screenshots. This sample adds a small **automation bridge** to the BlazorGL head so a test can find Gum elements by name, read and set their variables, and ask where an element is on screen. Clicks and typing still go through the real browser input path.
-
-The bridge lives only in the sample. Gum ships no library code for it; copy `KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs` into your game and add the commands your game needs.
-
-> **Warning:** the bridge can read and set any Gum object in the running game. Never ship it in a player build. It is compiled in only when you pass `-p:GumAutomation=true`; every normal build leaves it out.
+This sample's browser builds include the Gum **automation bridge**, and `KniGumInCode.PlaywrightTests` drives them from Playwright. [Testing Web Builds With Playwright](../../docs/code/debugging/testing-web-builds-with-playwright.md) explains the bridge, its `window.gumAutomation` calls and how to use them from a test. This file covers only running the sample.
 
 ## What is where
 
@@ -13,43 +9,22 @@ The bridge lives only in the sample. Gum ships no library code for it; copy `Kni
 | `KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs` | The bridge. The whole file sits inside `#if GUM_AUTOMATION`. |
 | `KniGumInCode.BlazorGL/KniGumInCode.BlazorGL.csproj` | Defines `GUM_AUTOMATION` when `-p:GumAutomation=true`. |
 | `KniGumInCode.BlazorGL/Pages/Index.razor.cs` | Calls `GumAutomationBridge.Install` under `#if GUM_AUTOMATION`. |
-| `KniGumInCode.PlaywrightTests/` | C# Playwright tests that use the bridge. |
+| `../MonoGameGumInCode/MonoGameGumInCode.Web/` | The MonoGame web build of the same game. It links the bridge file and calls `Install` in `Program.cs`. |
+| `KniGumInCode.PlaywrightTests/` | C# Playwright tests that use the bridge. They run against either build. |
 | `KniGumInCodeCommon/KniGumInCodeGame.cs` | The game. Elements the tests use are given a `Name`. |
-
-## The page API
-
-`Install` defines `window.gumAutomation`:
-
-| Call | Returns |
-|---|---|
-| `ready()` | `true` once the game is running |
-| `cursor()` | `{ x, y, primaryDown, over }`: Gum's cursor as the game read it on its last frame. `x`, `y` are canvas pixels; `over` is the name of the element under it |
-| `find(name)` | `{ name, type, visible }`; throws if there is no such element |
-| `bounds(name)` | `{ left, top, width, height, centerX, centerY, visible }` in CSS pixels in the page viewport |
-| `get(name, property)` | The variable's current value (enums come back as their name) |
-| `set(name, property, value)` | `true`; `value` is a number, string, boolean or null |
-| `ariaSnapshot()` | The UI as Playwright ARIA snapshot YAML, from `GumService.GetAriaSnapshot()`. Pass it to `toMatchAriaSnapshot` or read it to find controls by role and name |
-| `call(command, args)` | What the other calls run on. `command` is `ready`, `cursor`, `find`, `bounds`, `get`, `set` or `ariaSnapshot`; `args` is `{ name, property, value }` with the fields that command needs. Returns the command's result or throws. `call('bounds', ...)` is in canvas pixels; only `bounds()` converts to CSS pixels |
-
-A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Each segment is the shallowest descendant with that name under the previous one, so names that repeat in many components (`TextInstance`, `Background`) are reached through the named parent. The first segment is searched in `GumService.Default.Root`, then `PopupRoot` (open drop-downs), then `ModalRoot`.
-
-`bounds` is what makes clicking work. C# reports the element in canvas pixels with the Gum camera zoom applied; the script scales that by `getBoundingClientRect().width / canvas.width` and adds the canvas's offset in the page. Browser zoom needs nothing extra because `getBoundingClientRect` already reports CSS pixels, which is what `page.Mouse` uses.
 
 ## Build and serve
 
-From `Samples/KniGumInCode/KniGumInCode.BlazorGL`:
+KNI, from `Samples/KniGumInCode/KniGumInCode.BlazorGL`:
 
 ```
 dotnet publish -c Release -p:GumAutomation=true -o <publish folder>
-```
-
-Pick a publish folder outside the repo. Then serve its `wwwroot` folder with any static server:
-
-```
 python -m http.server 5088 --directory <publish folder>/wwwroot
 ```
 
-Without `-p:GumAutomation=true` the same project builds with no bridge: the type is not in `KniGumInCode.dll` and `window.gumAutomation` does not exist.
+MonoGame web, from `Samples/MonoGameGumInCode/MonoGameGumInCode.Web` (needs the `wasm-tools` workload): the same two commands.
+
+Pick a publish folder outside the repo.
 
 ## Run the Playwright tests
 
@@ -59,27 +34,4 @@ The tests use the Chrome that is installed on the machine (`Channel = "chrome"`)
 dotnet test Samples/KniGumInCode/KniGumInCode.PlaywrightTests
 ```
 
-They expect the page at `http://localhost:5088/`; set `GUM_SAMPLE_URL` to use another address, and `GUM_HEADED=1` to watch the browser.
-
-## Using it from a test
-
-```csharp
-// Where is the combo box? Ask Gum, then click it with the real mouse.
-GumBounds box = await page.EvaluateAsync<GumBounds>("name => window.gumAutomation.bounds(name)", "OptionsComboBox");
-await page.Mouse.ClickAsync((float)box.CenterX, (float)box.CenterY);
-
-// Read and set variables by name.
-await page.EvaluateAsync("() => window.gumAutomation.set('TitleText', 'Text', 'Hello')");
-string? text = await page.EvaluateAsync<string?>("() => window.gumAutomation.get('TitleText', 'Text')");
-```
-
-`GumPageExtensions.cs` wraps these as `GumBoundsAsync`, `GumSetAsync` and `GumGetTextAsync`. Gum applies input and variable changes on the game's next frame, so poll for the result instead of reading straight after a click (see `WaitForAsync` in `KniGumInCodeBrowserTests.cs`).
-
-### Clicks and key presses between frames
-
-The game reads the mouse and keyboard once per frame, but Gum also listens to the browser's button and key events, so a press and release that both land between two frames still registers. `page.Mouse.ClickAsync` and `page.Keyboard.PressAsync` work as is. Typed text arrives through the window's text input event, so `page.Keyboard.TypeAsync` works too. Tab is the exception: the browser moves focus out of the page, and the game stops reading input until the page has focus again.
-
-## Limits
-
-- Bounds ignore rotation; a rotated element reports its unrotated box.
-- The tests are written against headless Chrome with software WebGL (`--enable-unsafe-swiftshader`); if your machine renders blank, run with `GUM_HEADED=1`.
+They expect the page at `http://localhost:5088/`; set `GUM_SAMPLE_URL` to use another address, and `GUM_HEADED=1` to watch the browser. They run headless Chrome with software WebGL (`--enable-unsafe-swiftshader`); if your machine renders blank, run with `GUM_HEADED=1`.
