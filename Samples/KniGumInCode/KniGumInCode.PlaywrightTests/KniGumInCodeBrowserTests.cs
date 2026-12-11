@@ -34,7 +34,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     [Fact]
     public async Task ClickAndType_GoThroughTheRealInputPath()
     {
-        await _browser.Page.GumClickAsync("TextBox1");
+        await ClickAsync("TextBox1");
         await _browser.Page.Keyboard.TypeAsync("hello");
 
         await WaitForAsync(async () =>
@@ -46,9 +46,58 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     {
         Assert.False(await _browser.Page.GumVisibleAsync("ListBoxInstance"));
 
-        await _browser.Page.GumClickAsync("OptionsComboBox");
+        await ClickAsync("OptionsComboBox");
 
         await WaitForAsync(() => _browser.Page.GumVisibleAsync("ListBoxInstance"));
+    }
+
+    [Fact]
+    public async Task Click_ThenMoveAwayBeforeTheNextFrame_ClicksWhereThePressHappened()
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("OptionsComboBox");
+        bool wasOpen = await _browser.Page.GumVisibleAsync("ListBoxInstance");
+
+        // Press, release and move away in one task, so no frame runs in between.
+        async Task ClickAndMoveAwayAsync() => await _browser.Page.EvaluateAsync(@"([x, y]) => {
+            const send = (type, cx, cy, buttons) => document.querySelector('canvas').dispatchEvent(
+                new MouseEvent(type, { bubbles: true, clientX: cx, clientY: cy, button: 0, buttons }));
+            send('mousemove', x, y, 0);
+            send('mousedown', x, y, 1);
+            send('mouseup', x, y, 0);
+            send('mousemove', x + 400, y + 300, 0);
+        }", new[] { bounds.CenterX, bounds.CenterY });
+
+        await ClickAndMoveAwayAsync();
+        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") != wasOpen);
+
+        // Toggle back so the other tests on this page start from the same state.
+        await ClickAndMoveAwayAsync();
+        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") == wasOpen);
+    }
+
+    [Fact]
+    public async Task DoubleClick_SelectsAllTextInATextBox()
+    {
+        await ClickAsync("TextBox2");
+        await _browser.Page.Keyboard.TypeAsync("hello");
+        await WaitForAsync(async () =>
+            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "hello");
+
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("TextBox2");
+        await _browser.Page.Mouse.DblClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
+        // The four button changes play out one per frame; let them finish before typing.
+        await Task.Delay(500);
+        await _browser.Page.Keyboard.TypeAsync("x");
+
+        await WaitForAsync(async () =>
+            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "x");
+    }
+
+    // Playwright's standard click: the press and release land between two game frames (#9129).
+    async Task ClickAsync(string name)
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync(name);
+        await _browser.Page.Mouse.ClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
     }
 
     // Gum updates on the game's next frame, so poll instead of reading straight after a click or set.

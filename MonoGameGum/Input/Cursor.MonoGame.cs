@@ -25,7 +25,12 @@ public partial class Cursor
     /// </summary>
     /// <param name="game">The optional <see cref="Game"/> instance, used only to source the
     /// <see cref="GameWindow"/> for mobile touch-offset math.</param>
-    internal static Cursor CreateForCurrentPlatform(Game? game) => new Cursor(game?.Window);
+    internal static Cursor CreateForCurrentPlatform(Game? game)
+    {
+        Cursor cursor = new Cursor(game?.Window);
+        BrowserMouseButtonEvents.Default.Attach(cursor);
+        return cursor;
+    }
 
     /// <summary>
     /// Reads the mouse for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it to
@@ -59,7 +64,10 @@ public partial class Cursor
         return touchCollection;
     }
 
-    private int? GetViewportLeft() => 
+    /// <summary>Reads the mouse now, between frames, so a button event can note where it happened.</summary>
+    internal MouseState ReadMouseStateForEvent() => GetMouseState();
+
+    private int? GetViewportLeft() =>
         global::RenderingLibrary.SystemManagers.Default.Renderer.GraphicsDevice?.Viewport.Bounds.Left;
 
     private int? GetViewportTop() =>

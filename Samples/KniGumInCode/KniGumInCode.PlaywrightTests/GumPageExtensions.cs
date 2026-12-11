@@ -35,39 +35,4 @@ public static class GumPageExtensions
 
     public static Task GumSetAsync(this IPage page, string name, string property, object value) =>
         page.EvaluateAsync("([n, p, v]) => window.gumAutomation.set(n, p, v)", new object[] { name, property, value });
-
-    /// <summary>
-    /// Clicks the middle of an element with the real mouse, so Gum sees an ordinary browser click.
-    /// The game reads the mouse once per frame, so the button stays down until Gum's cursor reports
-    /// it down; page.Mouse.ClickAsync presses and releases between two frames and Gum never sees the press.
-    /// </summary>
-    public static async Task GumClickAsync(this IPage page, string name)
-    {
-        GumBounds bounds = await page.GumBoundsAsync(name);
-        await page.Mouse.MoveAsync((float)bounds.CenterX, (float)bounds.CenterY);
-        await page.Mouse.DownAsync();
-        await page.WaitForGumCursorAsync(primaryDown: true, $"press on '{name}' at ({bounds.CenterX}, {bounds.CenterY})");
-        await page.Mouse.UpAsync();
-        await page.WaitForGumCursorAsync(primaryDown: false, $"release on '{name}'");
-    }
-
-    /// <summary>
-    /// Waits until Gum's cursor, as read by the game on its last frame, has the button down or up.
-    /// Throws with the cursor's last state if that does not happen within 5 seconds.
-    /// </summary>
-    public static async Task WaitForGumCursorAsync(this IPage page, bool primaryDown, string what)
-    {
-        try
-        {
-            await page.WaitForFunctionAsync(
-                "down => window.gumAutomation.cursor().primaryDown === down",
-                primaryDown,
-                new PageWaitForFunctionOptions { Timeout = 5_000 });
-        }
-        catch (TimeoutException)
-        {
-            string cursor = await page.EvaluateAsync<string>("() => JSON.stringify(window.gumAutomation.cursor())");
-            throw new TimeoutException($"Gum did not see the {what} within 5 seconds. Cursor: {cursor}");
-        }
-    }
 }

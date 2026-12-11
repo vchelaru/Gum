@@ -4,6 +4,8 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<!-- [JSImport] in BrowserMouseButtonEvents generates unsafe marshalling code (#9129). -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.FNA</PackageId>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Version>2026.4.5.1</Version>
