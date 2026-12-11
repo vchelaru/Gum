@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- MonoGame web (browser-wasm) build of the KNI sample's game, so the same Playwright tests
+       (Samples/KniGumInCode/KniGumInCode.PlaywrightTests) run against MonoGame web and KNI.
+       Needs the wasm-tools workload; build-all.ps1 skips it and the End-to-End Nightly workflow publishes it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <Nullable>disable</Nullable>
+    <WasmBuildNative>true</WasmBuildNative>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Opt-in test bridge (see Samples/KniGumInCode/README.md). Off unless you pass -p:GumAutomation=true. Never ship it. -->
+  <PropertyGroup Condition="'$(GumAutomation)' == 'true'">
+    <DefineConstants>$(DefineConstants);GUM_AUTOMATION</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\KniGumInCode\KniGumInCodeCommon\KniGumInCodeGame.cs" Link="KniGumInCodeGame.cs" />
+    <Compile Include="..\..\KniGumInCode\KniGumInCode.BlazorGL\Automation\GumAutomationBridge.cs" Link="Automation\GumAutomationBridge.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Files under wwwroot/Content are listed in MonoGame's content manifest and load like Content/ files on desktop. -->
+    <Content Include="..\..\KniGumInCode\KniGumInCodeContent\BearTexture.png" Link="wwwroot\Content\BearTexture.png" />
+    <Content Include="..\..\KniGumInCode\KniGumInCodeContent\Frame.png" Link="wwwroot\Content\Frame.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.7-preview.1" />
+    <PackageReference Include="MonoGame.Runtime.Browser.WebGL2" Version="3.8.7-preview.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\GumCommon\GumCommon.csproj" />
+    <ProjectReference Include="..\..\..\MonoGameGum\MonoGameGum.csproj" />
+    <ProjectReference Include="..\..\..\Runtimes\GumShadowDusk\MonoGameGum.ShadowDusk.csproj" />
+  </ItemGroup>
+</Project>

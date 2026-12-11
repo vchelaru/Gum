@@ -3,10 +3,11 @@
 // GUM_AUTOMATION constant is defined (see the README: build with -p:GumAutomation=true).
 #if GUM_AUTOMATION
 using System;
+using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Gum;
 using Gum.Wireframe;
-using Microsoft.JSInterop;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
@@ -16,15 +17,13 @@ namespace KniGumInCode.Automation;
 /// <summary>
 /// Lets browser automation (Playwright, Selenium, the dev tools console) find named Gum elements,
 /// read and set their variables, and get their on-screen bounds. The page sees one JS object,
-/// <c>window.gumAutomation</c>, installed by <see cref="Install"/>.
+/// <c>window.gumAutomation</c>, installed by <see cref="Install"/>. It uses only .NET's own
+/// JavaScript interop ([JSImport]), so the same file serves the KNI BlazorGL head and the MonoGame
+/// web sample (Samples/MonoGameGumInCode/MonoGameGumInCode.Web links it).
 /// </summary>
-public static class GumAutomationBridge
+public static partial class GumAutomationBridge
 {
     static GumService GumUI => GumService.Default;
-
-    // The assembly name of the BlazorGL head (AssemblyName in the csproj). DotNet.invokeMethod
-    // needs it to find the [JSInvokable] method below.
-    const string AssemblyName = "KniGumInCode";
 
     static Game _game;
 
@@ -39,9 +38,9 @@ public static class GumAutomationBridge
     // Browser zoom needs no extra handling: getBoundingClientRect already reports CSS pixels,
     // and Playwright clicks in CSS pixels.
     const string Script = @"
-(function () {
+globalThis.gumAutomationConnect = (execute) => {
   const call = (command, args) => {
-    const reply = JSON.parse(DotNet.invokeMethod('" + AssemblyName + @"', 'Execute', command, JSON.stringify(args || {})));
+    const reply = JSON.parse(execute(command, JSON.stringify(args || {})));
     if (!reply.ok) throw new Error(reply.error);
     return reply.result;
   };
@@ -55,7 +54,7 @@ public static class GumAutomationBridge
     ariaSnapshot: () => call('ariaSnapshot'),
     bounds: (name) => {
       const b = call('bounds', { name });
-      const canvas = document.getElementById('theCanvas');
+      const canvas = document.querySelector('canvas');
       const rect = canvas.getBoundingClientRect();
       const sx = rect.width / canvas.width, sy = rect.height / canvas.height;
       const left = rect.left + b.left * sx, top = rect.top + b.top * sy;
@@ -63,37 +62,46 @@ public static class GumAutomationBridge
       return { left, top, width, height, centerX: left + width / 2, centerY: top + height / 2, visible: b.visible };
     }
   };
-})();";
+};";
 
     /// <summary>
     /// Call once after the game object exists. Defines window.gumAutomation in the page.
     /// </summary>
-    public static void Install(IJSRuntime js, Game game)
+    public static void Install(Game game)
     {
         _game = game;
         // eval keeps the JS in this file, so a build without the constant leaves no trace in index.html.
-        ((IJSInProcessRuntime)js).InvokeVoid("eval", Script);
+        Eval(Script);
+        Connect(Execute);
     }
+
+    [JSImport("globalThis.eval")]
+    private static partial void Eval(string code);
+
+    [JSImport("globalThis.gumAutomationConnect")]
+    private static partial void Connect(
+        [JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.String>>] Func<string, string, string> execute);
 
     /// <summary>
     /// Runs one command. Arguments and reply are JSON: {"ok":true,"result":...} or {"ok":false,"error":"..."}.
     /// </summary>
-    [JSInvokable]
     public static string Execute(string command, string argsJson)
     {
         try
         {
             using JsonDocument args = JsonDocument.Parse(string.IsNullOrEmpty(argsJson) ? "{}" : argsJson);
-            object result = Run(command, args.RootElement);
-            return JsonSerializer.Serialize(new { ok = true, result });
+            JsonNode result = Run(command, args.RootElement);
+            return new JsonObject { ["ok"] = true, ["result"] = result }.ToJsonString();
         }
         catch (Exception e)
         {
-            return JsonSerializer.Serialize(new { ok = false, error = e.Message });
+            return new JsonObject { ["ok"] = false, ["error"] = e.Message }.ToJsonString();
         }
     }
 
-    static object Run(string command, JsonElement args)
+    // Replies are built as JsonNode, not serialized from anonymous types: a trimmed WebAssembly
+    // build (MonoGame web) has reflection-based JSON off and strips the names it needs.
+    static JsonNode Run(string command, JsonElement args)
     {
         switch (command)
         {
@@ -103,12 +111,12 @@ public static class GumAutomationBridge
             case "cursor":
                 // What Gum's cursor read from the mouse on the last frame, in canvas pixels.
                 Gum.Input.Cursor cursor = GumUI.Cursor;
-                return new
+                return new JsonObject
                 {
-                    x = cursor.X,
-                    y = cursor.Y,
-                    primaryDown = cursor.PrimaryDown,
-                    over = cursor.VisualOver?.Name,
+                    ["x"] = cursor.X,
+                    ["y"] = cursor.Y,
+                    ["primaryDown"] = cursor.PrimaryDown,
+                    ["over"] = cursor.VisualOver?.Name,
                 };
             case "find":
                 return Describe(Require(args));
@@ -123,7 +131,7 @@ public static class GumAutomationBridge
                 {
                     throw new InvalidOperationException($"Unknown property '{property}'");
                 }
-                return value is Enum ? value.ToString() : value;
+                return ToJson(value);
             case "set":
                 Require(args).SetProperty(args.GetProperty("property").GetString(), ToClrValue(args.GetProperty("value")));
                 return true;
@@ -162,31 +170,46 @@ public static class GumAutomationBridge
         return null;
     }
 
-    static object Describe(GraphicalUiElement element) => new
+    static JsonNode Describe(GraphicalUiElement element) => new JsonObject
     {
-        name = element.Name,
-        type = element.GetType().Name,
-        visible = element.AbsoluteVisible,
+        ["name"] = element.Name,
+        ["type"] = element.GetType().Name,
+        ["visible"] = element.AbsoluteVisible,
     };
 
     // Canvas (back buffer) pixels. The camera maps Gum units to the screen with
     // (gum - camera position) * zoom, offset by the viewport. This is the inverse of what
     // Cursor.XRespectingGumZoomAndBounds does for mouse input. Rotation is ignored, so a rotated
     // element reports its unrotated box.
-    static object GetBounds(GraphicalUiElement element)
+    static JsonNode GetBounds(GraphicalUiElement element)
     {
         Camera camera = SystemManagers.Default.Renderer.Camera;
         float zoom = camera.Zoom;
         Viewport viewport = _game.GraphicsDevice.Viewport;
-        return new
+        return new JsonObject
         {
-            left = (element.AbsoluteLeft - camera.X) * zoom + viewport.X,
-            top = (element.AbsoluteTop - camera.Y) * zoom + viewport.Y,
-            width = element.AbsoluteWidth * zoom,
-            height = element.AbsoluteHeight * zoom,
-            visible = element.AbsoluteVisible,
+            ["left"] = (element.AbsoluteLeft - camera.X) * zoom + viewport.X,
+            ["top"] = (element.AbsoluteTop - camera.Y) * zoom + viewport.Y,
+            ["width"] = element.AbsoluteWidth * zoom,
+            ["height"] = element.AbsoluteHeight * zoom,
+            ["visible"] = element.AbsoluteVisible,
         };
     }
+
+    // A Gum variable's value as JSON. Enums go by name; other values are numbers, booleans or text.
+    static JsonNode ToJson(object value) => value switch
+    {
+        null => null,
+        Enum e => e.ToString(),
+        bool b => b,
+        string str => str,
+        float f => f,
+        double d => d,
+        int i => i,
+        long l => l,
+        decimal m => m,
+        _ => value.ToString(),
+    };
 
     // JSON has one number type and Gum variables are mostly float. SetProperty converts the float
     // to int, and enum names to enums, for typed properties.

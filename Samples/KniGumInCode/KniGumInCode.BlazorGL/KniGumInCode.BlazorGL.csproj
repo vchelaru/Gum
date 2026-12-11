@@ -10,6 +10,8 @@
 		<AssemblyName>KniGumInCode</AssemblyName>
 		<DefineConstants>$(DefineConstants);BLAZORGL</DefineConstants>
 		<KniPlatform>BlazorGL</KniPlatform>
+		<!-- [JSImport] in Automation/GumAutomationBridge.cs generates unsafe marshalling code. -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
 
 	<PropertyGroup>

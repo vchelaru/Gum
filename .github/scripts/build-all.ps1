@@ -20,7 +20,7 @@ $successes = [System.Collections.Generic.List[string]]::new()
 # The SokolGum samples need Sokol.NET, which is no longer a submodule (it dragged in 11 nested
 # submodules and ~143 MB of native binaries, and broke `git pull` for anyone who initialized it).
 # Building them requires cloning Sokol.NET by hand — see Runtimes/SokolGum/README.md.
-$excludeLeafNames = @('MauiSkiaGum.sln', 'SokolGumSample.slnx', 'SokolGumFromFile.slnx')
+$excludeLeafNames = @('MauiSkiaGum.sln', 'MonoGameGumInCode.Web.slnx', 'SokolGumSample.slnx', 'SokolGumFromFile.slnx')
 
 $slns = Get-ChildItem -Path $Path -Recurse -File |
         Where-Object { $_.Extension -in '.sln', '.slnx' } |

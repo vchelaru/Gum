@@ -320,6 +320,25 @@ public class CursorSubFrameClickTests : BaseTestClass
     }
 
     [Fact]
+    public void ToCanvasPixels_CanvasDrawnAtItsOwnSize_KeepsTheOffset()
+    {
+        BrowserMouseButtonEvents.ToCanvasPixels(684.8, cssSize: 1024, canvasPixels: 1024).ShouldBe(684);
+    }
+
+    [Fact]
+    public void ToCanvasPixels_CanvasStretchedByCss_ScalesToCanvasPixels()
+    {
+        // An 800-pixel canvas shown 1024 CSS pixels wide: the middle of the page is the middle of the canvas.
+        BrowserMouseButtonEvents.ToCanvasPixels(512, cssSize: 1024, canvasPixels: 800).ShouldBe(400);
+    }
+
+    [Fact]
+    public void ToCanvasPixels_CanvasWithNoLayoutSize_KeepsTheOffset()
+    {
+        BrowserMouseButtonEvents.ToCanvasPixels(40, cssSize: 0, canvasPixels: 800).ShouldBe(40);
+    }
+
+    [Fact]
     public void Update_DoubleClickBetweenTwoFrames_RaisesClickTwiceAndDoubleClickOnce()
     {
         Button button = new Button();
