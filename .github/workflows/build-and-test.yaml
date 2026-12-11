@@ -982,7 +982,7 @@ jobs:
           Write-Host "Registered lavapipe ICD $($icd.FullName)"
 
       # Windows runs the test projects as concurrent streams (#6282): the headless projects in one, the
-      # Mesa llvmpipe ones in three more, each manifest line its own `dotnet test` with its own trx. The
+      # Mesa llvmpipe ones in two more, each manifest line its own `dotnet test` with its own trx. The
       # project-to-stream list is .github/scripts/windows-test-groups.txt, and the script fails fast
       # unless it matches Tests/CiTestProjects.slnf exactly. Only the Mesa streams get GALLIUM_DRIVER.
       # Fast scope (the `fast-ci` label) keeps compiling every test project but runs only the headless
@@ -992,9 +992,9 @@ jobs:
         timeout-minutes: 25
         shell: bash
         env:
-          # The Mesa leg runs the three Mesa streams; the other Windows leg runs the headless stream, split
+          # The Mesa leg runs the two Mesa streams; the other Windows leg runs the headless stream, split
           # three ways because the Mesa streams are on their own runner (#8169). Fast scope skips the Mesa leg.
-          STREAMS: ${{ matrix.mesa && 'mesa-1 mesa-2 mesa-3' || 'headless' }}
+          STREAMS: ${{ matrix.mesa && 'mesa-1 mesa-2' || 'headless' }}
           SPLIT: ${{ !matrix.mesa && 'headless=3' || '' }}
           # #8190: allocation tests append the runtime events inside an allocating call to their failure output.
           GUM_ALLOCATION_EVENTS: "1"
