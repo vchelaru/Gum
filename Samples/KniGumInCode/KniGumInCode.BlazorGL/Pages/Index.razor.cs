@@ -27,7 +27,7 @@ namespace KniGumInCode.Pages
                 _game = new KniGumInCodeGame();
                 _game.Run();
 #if GUM_AUTOMATION
-                KniGumInCode.Automation.GumAutomationBridge.Install(JsRuntime, _game);
+                KniGumInCode.Automation.GumAutomationBridge.Install(_game);
 #endif
             }
 

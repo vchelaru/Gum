@@ -54,9 +54,50 @@ jobs:
             TestResults/**/Sequence_*.xml
           if-no-files-found: ignore
 
+  # The KNI sample's Playwright tests against its two browser builds: KNI BlazorGL and MonoGame web
+  # (Samples/MonoGameGumInCode/MonoGameGumInCode.Web runs the same game). Each build is served
+  # locally and the same tests run once per URL. Chrome comes preinstalled on the runner.
+  Browser-Samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Install wasm-tools
+        run: dotnet workload install wasm-tools wasm-tools-net8
+      - name: Publish KNI BlazorGL sample
+        run: dotnet publish Samples/KniGumInCode/KniGumInCode.BlazorGL/KniGumInCode.BlazorGL.csproj -c Release -p:GumAutomation=true -o "$RUNNER_TEMP/kni"
+      - name: Publish MonoGame web sample
+        run: dotnet publish Samples/MonoGameGumInCode/MonoGameGumInCode.Web/MonoGameGumInCode.Web.csproj -c Release -p:GumAutomation=true -o "$RUNNER_TEMP/mgweb"
+      - name: Build Playwright tests
+        run: dotnet build Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCode.PlaywrightTests.csproj
+      - name: Playwright tests (KNI)
+        run: |
+          python3 -m http.server 5088 --directory "$RUNNER_TEMP/kni/wwwroot" &
+          GUM_SAMPLE_URL=http://localhost:5088/ dotnet test Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCode.PlaywrightTests.csproj --no-build --logger "trx;LogFileName=kni.trx" --results-directory TestResults
+      - name: Playwright tests (MonoGame web)
+        if: always()
+        run: |
+          python3 -m http.server 5090 --directory "$RUNNER_TEMP/mgweb/wwwroot" &
+          GUM_SAMPLE_URL=http://localhost:5090/ dotnet test Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCode.PlaywrightTests.csproj --no-build --logger "trx;LogFileName=mgweb.trx" --results-directory TestResults
+      - name: Publish Test Results
+        if: always()
+        uses: dorny/test-reporter@v2
+        with:
+          name: Browser samples
+          path: "TestResults/*.trx"
+          reporter: dotnet-trx
+          fail-on-error: true
+
   # A failed or cancelled scheduled run files an issue labeled `nightly-end-to-end`, or comments on the open one.
   Report-Nightly-Failure:
-    needs: [End-to-End]
+    needs: [End-to-End, Browser-Samples]
     if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     permissions:
       contents: read
