@@ -588,21 +588,10 @@ public class BeginnerToolCodegenTests : BaseTestClass
             .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
             .ToList();
 
-        // Only the framework and the MonoGame runtime: RaylibGum and the Forms placeholders declare the same type names.
-        string frameworkDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        HashSet<string> referencePaths = new HashSet<string>(
-            Directory.GetFiles(frameworkDirectory, "*.dll").Where(IsManagedAssembly),
-            StringComparer.OrdinalIgnoreCase)
-        {
-            Assembly.Load("GumCommon").Location,
-            Assembly.Load("MonoGameGum").Location,
-            Assembly.Load("MonoGame.Framework").Location,
-        };
-
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BeginnerGame_" + Guid.NewGuid().ToString("N"),
             trees,
-            referencePaths.Where(File.Exists).Select(path => MetadataReference.CreateFromFile(path)),
+            GeneratedCodeReferences.MonoGame,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Annotations));
 
         using MemoryStream stream = new MemoryStream();
@@ -612,19 +601,6 @@ public class BeginnerToolCodegenTests : BaseTestClass
             .Select(diagnostic => diagnostic.ToString())
             .Take(10)
             .ToList();
-    }
-
-    private static bool IsManagedAssembly(string path)
-    {
-        try
-        {
-            AssemblyName.GetAssemblyName(path);
-            return true;
-        }
-        catch (BadImageFormatException)
-        {
-            return false;
-        }
     }
 
     #endregion
