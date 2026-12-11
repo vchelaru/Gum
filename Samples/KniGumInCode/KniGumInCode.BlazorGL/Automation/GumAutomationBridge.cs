@@ -49,6 +49,7 @@ public static class GumAutomationBridge
     call,
     ready: () => call('ready'),
     find: (name) => call('find', { name }),
+    cursor: () => call('cursor'),
     get: (name, property) => call('get', { name, property }),
     set: (name, property, value) => call('set', { name, property, value }),
     ariaSnapshot: () => call('ariaSnapshot'),
@@ -99,6 +100,16 @@ public static class GumAutomationBridge
             case "ready":
                 // The game is created on the first frame, so the Gum roots exist a moment later.
                 return GumUI.Root != null && _game.GraphicsDevice != null;
+            case "cursor":
+                // What Gum's cursor read from the mouse on the last frame, in canvas pixels.
+                Gum.Input.Cursor cursor = GumUI.Cursor;
+                return new
+                {
+                    x = cursor.X,
+                    y = cursor.Y,
+                    primaryDown = cursor.PrimaryDown,
+                    over = cursor.VisualOver?.Name,
+                };
             case "find":
                 return Describe(Require(args));
             case "ariaSnapshot":
