@@ -24,6 +24,10 @@ public class Game1 : Game
     int _count;
     double _nextCountSeconds = 1;
 
+    // Shown in the window title so skipped frames are visible.
+    int _drawCount;
+    int _updateCount;
+
     public Game1()
     {
         _graphics = new GraphicsDeviceManager(this);
@@ -60,6 +64,7 @@ public class Game1 : Game
 
     protected override void Update(GameTime gameTime)
     {
+        _updateCount++;
         _gum.Update(gameTime);
 
         // The game's own visual changes. A layout or state change is already in IsRedrawNeeded; a change
@@ -101,6 +106,9 @@ public class Game1 : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        _drawCount++;
+        Window.Title = $"Draws: {_drawCount}  Updates: {_updateCount}";
+
         GraphicsDevice.Clear(new Color(30, 30, 40));
         _gum.Draw();
         base.Draw(gameTime);
