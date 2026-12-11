@@ -12,6 +12,7 @@ Git ref to diff against. Default origin/main.
 
 .PARAMETER Files
 Treat these repo-relative files as the changed set (every line changed) instead of diffing against Base.
+Comma-joined paths are split; a path that does not exist exits 1.
 
 .PARAMETER ListOnly
 Print the test and build steps the changed files resolve to, then exit without running them.
@@ -38,6 +39,16 @@ Set-Location $repo
 # The diff starts where this branch left Base, so commits merged into Base since then are not
 # treated as this branch's changes.
 $changedLines = @{}
+# From bash, `-Files a,b` arrives as the one string "a,b", so split it; a path that does not exist
+# would otherwise resolve to nothing and the run would check nothing.
+if ($Files) {
+    $Files = @($Files | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $missingFiles = @($Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repo $_)) })
+    if ($missingFiles.Count -gt 0) {
+        Write-Error "-Files path not found (repo-relative, comma separated): $($missingFiles -join ', ')" -ErrorAction Continue
+        exit 1
+    }
+}
 $diffBase = git merge-base HEAD $Base 2>$null
 if (-not $diffBase) { $diffBase = $Base }
 # The outer @() keeps a one-file list an array: an if statement unrolls its output, and a lone string

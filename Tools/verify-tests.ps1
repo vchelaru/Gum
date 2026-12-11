@@ -91,6 +91,16 @@ Assert-Builds 'file every linking csproj removes with Compile Remove builds only
     'MonoGameGum/Input/KeyCombo.cs' `
     @('GumCommon/GumCommon.csproj')
 
+# From bash, `-Files a,b` reaches pwsh -File as one string "a,b"; each path must still resolve.
+Assert-Builds 'comma-joined -Files string builds the projects of each path' `
+    'MonoGameGum/Input/KeyCombo.cs,Runtimes/GumShapes/AssemblyInfo.cs' `
+    @('GumCommon/GumCommon.csproj', 'Runtimes/GumShapes/KniGumShapes.csproj', 'Runtimes/GumShapes/MonoGameGumShapes.csproj')
+
+# A -Files path that does not exist fails loudly instead of resolving to nothing.
+$output = @(& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'verify.ps1') -Files 'MonoGameGum/Input/NoSuchFile.cs' -ListOnly 2>&1 6>&1 | ForEach-Object { "$_" })
+if ($LASTEXITCODE -ne 0 -and ($output -match 'NoSuchFile\.cs')) { Write-Host 'pass  a missing -Files path exits nonzero and names the path' }
+else { Write-Host "FAIL  a missing -Files path exits nonzero and names the path`n  exit: $LASTEXITCODE`n  output:`n    $($output -join "`n    ")"; $failures++ }
+
 # fast-test.ps1 -ListOnly: a test class in a shared folder that test projects link in with
 # <Compile Include> runs in every project that includes it; Project:Class picks one.
 function Assert-FastTest([string]$name, [string]$request, [string[]]$expected) {
