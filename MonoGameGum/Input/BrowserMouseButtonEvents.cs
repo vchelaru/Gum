@@ -70,15 +70,16 @@ internal sealed partial class BrowserMouseButtonEvents
         int buttons;
         int? x = null;
         int? y = null;
+        bool reachesGame = false;
         using (mouseEvent)
         {
             buttons = mouseEvent.GetPropertyAsInt32("buttons");
             if (target != null)
             {
-                ReadPosition(mouseEvent, target, out x, out y);
+                reachesGame = ReadPosition(mouseEvent, target, isDown, out x, out y);
             }
         }
-        if (target == null)
+        if (target == null || !reachesGame)
         {
             return;
         }
@@ -92,24 +93,36 @@ internal sealed partial class BrowserMouseButtonEvents
         }
     }
 
-    // Where the event happened, in the units of the engine's polled mouse.
+    // Where the event happened, in the units of the engine's polled mouse. False when the engine
+    // never sees the event, so the cursor should not either.
     [SupportedOSPlatform("browser")]
-    static void ReadPosition(JSObject mouseEvent, Cursor target, out int? x, out int? y)
+    static bool ReadPosition(JSObject mouseEvent, Cursor target, bool isDown, out int? x, out int? y)
     {
 #if !KNI
         // MonoGame web (and FNA) take the mouse from SDL, which moves the engine's mouse only when the
         // next frame pumps its events, so the engine still reports where the pointer was before this
-        // event. Over the canvas, convert the event's own offset the same way SDL does.
+        // event. Over the game's canvas (Module.canvas, the one SDL reads), convert the event's own
+        // position the same way SDL does: from the canvas's border edge, over its border-box size.
         using (JSObject? element = mouseEvent.GetPropertyAsJSObject("target"))
+        using (JSObject? module = JSHost.GlobalThis.GetPropertyAsJSObject("Module"))
+        using (JSObject? gameCanvas = module?.GetPropertyAsJSObject("canvas"))
         {
-            if (element != null && element.GetPropertyAsString("tagName") == "CANVAS")
+            if (element != null && gameCanvas != null && IsSameObject(element, gameCanvas))
             {
-                x = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetX"),
-                    element.GetPropertyAsDouble("clientWidth"), element.GetPropertyAsInt32("width"));
-                y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY"),
-                    element.GetPropertyAsDouble("clientHeight"), element.GetPropertyAsInt32("height"));
-                return;
+                // offsetX is from the padding edge; clientLeft is the left border's width.
+                x = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetX") + element.GetPropertyAsDouble("clientLeft"),
+                    element.GetPropertyAsDouble("offsetWidth"), element.GetPropertyAsInt32("width"));
+                y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY") + element.GetPropertyAsDouble("clientTop"),
+                    element.GetPropertyAsDouble("offsetHeight"), element.GetPropertyAsInt32("height"));
+                return true;
             }
+        }
+        // SDL takes presses only from its canvas, but releases from the whole page.
+        if (isDown)
+        {
+            x = null;
+            y = null;
+            return false;
         }
 #endif
         // KNI moves its mouse in its own window listener, added before this one, so the engine already
@@ -117,7 +130,12 @@ internal sealed partial class BrowserMouseButtonEvents
         Microsoft.Xna.Framework.Input.MouseState position = target.ReadMouseStateForEvent();
         x = position.X;
         y = position.Y;
+        return true;
     }
+
+    [SupportedOSPlatform("browser")]
+    [JSImport("globalThis.Object.is")]
+    private static partial bool IsSameObject(JSObject first, JSObject second);
 
     [SupportedOSPlatform("browser")]
     [JSImport("globalThis.addEventListener")]
