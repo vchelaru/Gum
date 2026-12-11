@@ -28,9 +28,7 @@ public partial class Cursor
     internal static Cursor CreateForCurrentPlatform(Game? game)
     {
         Cursor cursor = new Cursor(game?.Window);
-#if KNI
-        BrowserMouseButtonEvents.SubscribeIfBrowser(cursor);
-#endif
+        BrowserMouseButtonEvents.Default.Attach(cursor);
         return cursor;
     }
 

@@ -158,6 +158,125 @@ public class CursorSubFrameClickTests : BaseTestClass
         cursor.PrimaryPush.ShouldBeFalse();
     }
 
+    // Runs frames until the recorded transitions have played out, counting pushes and clicks.
+    private static (int pushes, int clicks, int doubleClicks) CountFrames(Cursor cursor, MouseState polled, int frames, ref double time)
+    {
+        int pushes = 0, clicks = 0, doubleClicks = 0;
+        for (int i = 0; i < frames; i++)
+        {
+            time += 1 / 60.0;
+            cursor.Activity(time, polled, new TouchCollection());
+            if (cursor.PrimaryPush) pushes++;
+            if (cursor.PrimaryClick) clicks++;
+            if (cursor.PrimaryDoubleClick) doubleClicks++;
+        }
+        return (pushes, clicks, doubleClicks);
+    }
+
+    [Fact]
+    public void Activity_DoubleClickBetweenTwoFrames_PushesAndClicksTwiceAndDoubleClicks()
+    {
+        Cursor cursor = new Cursor(null);
+        double time = 0;
+        cursor.Activity(time, Mouse(), new TouchCollection());
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+
+        (int pushes, int clicks, int doubleClicks) = CountFrames(cursor, Mouse(), 6, ref time);
+
+        pushes.ShouldBe(2);
+        clicks.ShouldBe(2);
+        doubleClicks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Activity_ClickThenHeldPressBetweenFrames_PushesAndClicksTwice()
+    {
+        Cursor cursor = new Cursor(null);
+        double time = 0;
+        cursor.Activity(time, Mouse(), new TouchCollection());
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        (int pushes, int clicks, _) = CountFrames(cursor, Mouse(left: true), 5, ref time);
+        cursor.PrimaryDown.ShouldBeTrue();
+
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        (int laterPushes, int laterClicks, _) = CountFrames(cursor, Mouse(), 3, ref time);
+
+        (pushes + laterPushes).ShouldBe(2);
+        (clicks + laterClicks).ShouldBe(2);
+    }
+
+    [Fact]
+    public void BrowserEvents_ReachOnlyTheLatestPlatformCursor()
+    {
+        BrowserMouseButtonEvents events = new BrowserMouseButtonEvents();
+        Cursor replaced = new Cursor(null);
+        Cursor current = new Cursor(null);
+        events.Attach(replaced);
+        events.Attach(current);
+        replaced.Activity(0, Mouse(), new TouchCollection());
+        current.Activity(0, Mouse(), new TouchCollection());
+
+        events.RaiseMouseDown(1);
+        events.RaiseMouseUp(0);
+        replaced.Activity(0.016, Mouse(), new TouchCollection());
+        current.Activity(0.016, Mouse(), new TouchCollection());
+
+        replaced.PrimaryPush.ShouldBeFalse();
+        current.PrimaryPush.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void BrowserEvents_AfterDetach_ReachNoCursor()
+    {
+        BrowserMouseButtonEvents events = new BrowserMouseButtonEvents();
+        Cursor cursor = new Cursor(null);
+        events.Attach(cursor);
+        cursor.Activity(0, Mouse(), new TouchCollection());
+
+        events.Detach();
+        events.RaiseMouseDown(1);
+        events.RaiseMouseUp(0);
+        cursor.Activity(0.016, Mouse(), new TouchCollection());
+
+        cursor.PrimaryPush.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Update_DoubleClickBetweenTwoFrames_RaisesClickTwiceAndDoubleClickOnce()
+    {
+        Button button = new Button();
+        button.AddToRoot();
+        int clicks = 0;
+        int doubleClicks = 0;
+        button.Visual.Click += (_, _) => clicks++;
+        button.Visual.DoubleClick += (_, _) => doubleClicks++;
+        SourcedCursor cursor = new SourcedCursor();
+        FormsUtilities.SetCursor(cursor);
+        int x = (int)(button.Visual.AbsoluteLeft + button.Visual.AbsoluteWidth / 2);
+        int y = (int)(button.Visual.AbsoluteTop + button.Visual.AbsoluteHeight / 2);
+        cursor.Next = Mouse(x, y);
+        Frame();
+
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsDown(Cursor.MouseButtonFlags.Left);
+        cursor.RecordMouseButtonsUp(Cursor.MouseButtonFlags.Left);
+        for (int i = 0; i < 6; i++)
+        {
+            Frame();
+        }
+
+        clicks.ShouldBe(2);
+        doubleClicks.ShouldBe(1);
+    }
+
     [Fact]
     public void Update_PolledClickOverSeveralFrames_RaisesPushClickAndReleaseOnceInOrder()
     {

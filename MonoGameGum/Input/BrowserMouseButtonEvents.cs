@@ -1,4 +1,3 @@
-#if KNI
 using System;
 using System.Runtime.CompilerServices;
 
@@ -10,31 +9,55 @@ namespace Gum.Input;
 /// between two frames (such as Playwright's click) never show up in <c>Mouse.GetState</c>.
 /// The events come from the same <c>nkast.Wasm.Dom.Window</c> that KNI's own mouse listens to.
 /// </summary>
-internal static class BrowserMouseButtonEvents
+internal sealed class BrowserMouseButtonEvents
 {
-    /// <summary>Subscribes the cursor when running in a browser; does nothing elsewhere.</summary>
-    public static void SubscribeIfBrowser(Cursor cursor)
+    const int KnownButtons = (int)(Cursor.MouseButtonFlags.Left | Cursor.MouseButtonFlags.Right | Cursor.MouseButtonFlags.Middle);
+
+    /// <summary>The instance the browser window feeds; GumService attaches its cursor here.</summary>
+    public static BrowserMouseButtonEvents Default { get; } = new BrowserMouseButtonEvents();
+
+    // One cursor at a time, so a cursor from an earlier Initialize stops receiving events.
+    Cursor? _target;
+#if KNI
+    bool _isSubscribedToBrowser;
+#endif
+
+    /// <summary>Makes the cursor the one that receives the browser's button events, replacing any earlier one.</summary>
+    public void Attach(Cursor cursor)
     {
-        if (OperatingSystem.IsBrowser())
+        _target = cursor;
+#if KNI
+        if (!_isSubscribedToBrowser && OperatingSystem.IsBrowser())
         {
-            Subscribe(cursor);
+            SubscribeToBrowser();
+            _isSubscribedToBrowser = true;
         }
+#endif
     }
 
-    // Kept out of SubscribeIfBrowser so desktop and Android never JIT a method that references
+    /// <summary>Stops delivering button events to any cursor.</summary>
+    public void Detach() => _target = null;
+
+    // The DOM reports the buttons held after the event, not the one that changed. The cursor
+    // keeps only the buttons whose state this changes.
+
+    /// <summary>A mousedown, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
+    internal void RaiseMouseDown(int buttons) =>
+        _target?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons));
+
+    /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
+    internal void RaiseMouseUp(int buttons) =>
+        _target?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons));
+
+#if KNI
+    // Kept out of Attach so desktop and Android never JIT a method that references
     // nkast.Wasm.Dom, which only browser builds ship.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void Subscribe(Cursor cursor)
+    void SubscribeToBrowser()
     {
         nkast.Wasm.Dom.Window window = nkast.Wasm.Dom.Window.Current;
-        // The DOM reports the buttons held after the event, not the one that changed. Recording every
-        // held button as down (and every other button as up) is safe: the cursor only uses an event
-        // when it contradicts what it polled on both frames.
-        const int knownButtons = (int)(Cursor.MouseButtonFlags.Left | Cursor.MouseButtonFlags.Right | Cursor.MouseButtonFlags.Middle);
-        window.OnMouseDown += (_, _, _, buttons) =>
-            cursor.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & knownButtons));
-        window.OnMouseUp += (_, _, _, buttons) =>
-            cursor.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & knownButtons));
+        window.OnMouseDown += (_, _, _, buttons) => RaiseMouseDown(buttons);
+        window.OnMouseUp += (_, _, _, buttons) => RaiseMouseUp(buttons);
     }
-}
 #endif
+}
