@@ -265,7 +265,7 @@ public class Text : SpriteBatchRenderableBase, IRenderableIpso, IVisible, IWrapp
     private float ComposeFontScale(float baseFontScale) =>
         baseFontScale * SystemManagers.GlobalFontScale * mOversampleCompensationScale;
 
-    private float EffectiveFontScale => ComposeFontScale(mFontScale);
+    internal float EffectiveFontScale => ComposeFontScale(mFontScale);
 
     // The step between plain lines as DrawTextLines draws them: the pinned measurement font while oversampling.
     private float PlainDrawnLineStep =>

@@ -34,6 +34,13 @@ public partial class Renderer
         Camera camera = mCamera;
         hash = Mix(Mix(Mix(hash, camera.X), camera.Y), camera.Zoom);
         hash = Mix(Mix(hash, camera.ClientWidth), camera.ClientHeight);
+        hash = Mix(hash, (int)camera.CameraCenterOnScreen);
+
+        // Process-wide draw settings.
+        hash = Mix(hash, (int)EffectiveTextureFilter);
+        hash = Mix(hash, ApplyCameraZoomOnWorldTranslation);
+        hash = Mix(Mix(hash, Camera.PixelPerfectOffsetX), Camera.PixelPerfectOffsetY);
+        hash = Mix(Mix(hash, (int)Text.TextRenderingMode), (int)Text.TextRenderingPositionMode);
 
         for (int layerIndex = 0; layerIndex < _layers.Count; layerIndex++)
         {
@@ -152,6 +159,9 @@ public partial class Renderer
                 hash = Mix(hash, sprite.Color);
                 hash = Mix(hash, sprite.SourceRectangle);
                 hash = Mix(Mix(hash, sprite.FlipVertical), sprite.FlipDiagonal);
+                // Its own Wrap: a non-power-of-two texture tiles with several draws while the renderer-facing Wrap is false.
+                hash = Mix(hash, sprite.Wrap);
+                hash = MixAnimationFrame(hash, sprite.AnimationLogic);
                 if (sprite.RenderTargetTextureSource is IRenderableIpso source)
                 {
                     // The sprite shows another container's baked picture.
@@ -160,9 +170,17 @@ public partial class Renderer
                 break;
             case Text text:
                 hash = Mix(hash, text.RawText);
+                // The drawn lines, so anything that rewraps counts (wrap width override, measurement font, global scale).
+                List<string> lines = text.WrappedText;
+                hash = Mix(hash, lines.Count);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    hash = Mix(hash, lines[i]);
+                }
                 hash = Mix(hash, text.Color);
                 hash = MixIdentity(hash, text.BitmapFont);
-                hash = Mix(hash, text.FontScale);
+                hash = MixIdentity(hash, text.MeasurementFont);
+                hash = Mix(Mix(hash, text.FontScale), text.EffectiveFontScale);
                 hash = Mix(Mix(hash, (int)text.HorizontalAlignment), (int)text.VerticalAlignment);
                 hash = Mix(hash, text.MaxLettersToShow ?? -1);
                 hash = Mix(hash, text.MaxNumberOfLines ?? -1);
@@ -170,10 +188,12 @@ public partial class Renderer
                 hash = Mix(hash, text.Width);
                 hash = Mix(hash, text.IsTruncatingWithEllipsisOnLastLine);
                 hash = Mix(hash, (int)text.TextOverflowVerticalMode);
+                hash = Mix(hash, (int)text.OverlapDirection);
+                hash = Mix(hash, text.OverrideTextRenderingPositionMode.HasValue ? (int)text.OverrideTextRenderingPositionMode.Value : -1);
                 hash = Mix(hash, text.HasDropshadow);
                 hash = Mix(hash, text.DropshadowColor);
                 hash = Mix(Mix(hash, text.DropshadowOffsetX), text.DropshadowOffsetY);
-                hash = Mix(hash, text.InlineVariables.Count);
+                hash = MixInlineVariables(hash, text.InlineVariables);
                 hash = Mix(hash, text.RenderBoundary);
                 break;
             case NineSlice nineSlice:
@@ -196,6 +216,7 @@ public partial class Renderer
                     nineSlice.CustomBorderScaleRight), nineSlice.CustomBorderScaleBottom);
                 hash = Mix(hash, nineSlice.IsTilingMiddleSections);
                 hash = Mix(Mix(Mix(hash, nineSlice.FlipHorizontal), nineSlice.FlipVertical), nineSlice.FlipDiagonal);
+                hash = MixAnimationFrame(hash, nineSlice.AnimationLogic);
                 break;
             case SolidRectangle solidRectangle:
                 hash = Mix(hash, solidRectangle.Color);
@@ -225,6 +246,7 @@ public partial class Renderer
                 break;
             case LineGrid lineGrid:
                 hash = Mix(Mix(Mix(hash, lineGrid.Color), lineGrid.RowCount), lineGrid.ColumnCount);
+                hash = Mix(Mix(hash, lineGrid.RowWidth), lineGrid.ColumnWidth);
                 break;
             case FilledStrokedRectangle filledStroked:
                 hash = Mix(Mix(hash, filledStroked.FillColor), filledStroked.StrokeColor);
@@ -249,6 +271,64 @@ public partial class Renderer
         }
 
         return hash;
+    }
+
+    // Each markup run's name, range and value. A built-in effect ([Wave], ...) adds its clock; a registered [Custom]
+    // function can read anything, so it counts as changed every read (the rule IAnimatingRenderable.IsAnimating uses).
+    private ulong MixInlineVariables(ulong hash, List<InlineVariable> variables)
+    {
+        hash = Mix(hash, variables.Count);
+        bool hasEffect = false;
+        bool hasCustomFunction = false;
+        for (int i = 0; i < variables.Count; i++)
+        {
+            InlineVariable variable = variables[i];
+            hash = Mix(hash, variable.VariableName);
+            hash = Mix(Mix(hash, variable.StartIndex), variable.CharacterCount);
+            object? value = variable.Value;
+            if (value is ParameterizedLetterCustomizationCall call)
+            {
+                hash = Mix(Mix(Mix(hash, call.FunctionName), call.CharacterIndex), call.TextBlock);
+                hash = MixIdentity(hash, call.BuiltInEffect);
+                if (call.BuiltInEffect != null)
+                {
+                    hasEffect = true;
+                }
+                else if (!hasCustomFunction && (call.Function != null || call.ContextFunction != null))
+                {
+                    hasCustomFunction = true;
+                }
+            }
+            else
+            {
+                // Color, byte and float hash by value; a font by reference.
+                hash = Mix(hash, value == null ? 0 : value.GetHashCode());
+            }
+        }
+        if (hasEffect)
+        {
+            hash = Mix(hash, Gum.Wireframe.BbCodeTextEffect.TimeSeconds());
+        }
+        if (hasCustomFunction)
+        {
+            hash = Mix(hash, ++_unknownRenderableCounter);
+        }
+        return hash;
+    }
+
+    // The current frame and its offset, which a glide moves between frame changes and a Sprite or NineSlice reads
+    // only when it draws.
+    private static ulong MixAnimationFrame(ulong hash, RenderingLibrary.Graphics.Animation.AnimationChainLogic animation)
+    {
+        Gum.Graphics.Animation.AnimationChain? chain = animation.CurrentChain;
+        if (chain == null)
+        {
+            return Mix(hash, 0);
+        }
+        hash = MixIdentity(hash, chain);
+        hash = Mix(hash, animation.CurrentFrameIndex);
+        (float x, float y) = animation.CurrentOffset;
+        return Mix(Mix(hash, x), y);
     }
 
     // Visible descendants of a baked container. Not culled, so a change to a child the bake clips away still counts.
@@ -300,6 +380,7 @@ internal static class RedrawFingerprint
         return hash ^ (hash >> 29);
     }
 
+    internal static ulong Mix(ulong hash, double value) => Mix(hash, (ulong)System.BitConverter.DoubleToInt64Bits(value));
     internal static ulong Mix(ulong hash, float value) => Mix(hash, (ulong)(uint)System.BitConverter.SingleToInt32Bits(value));
     internal static ulong Mix(ulong hash, int value) => Mix(hash, (ulong)(uint)value);
     internal static ulong Mix(ulong hash, bool value) => Mix(hash, value ? 1UL : 2UL);
