@@ -19,7 +19,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.Raylib.cs" />
+    <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.*.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.Xna.cs" />
   </ItemGroup>
 
   <ItemGroup>

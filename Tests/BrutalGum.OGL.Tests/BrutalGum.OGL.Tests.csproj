@@ -34,6 +34,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtimes\BrutalGum.OGL\BrutalGum.OGL.csproj" />
     <ProjectReference Include="..\SkiaHost.TestsCommon\SkiaHost.TestsCommon.csproj" />
+    <!-- Gum.Automation with its Brutal adapter, for the automation tests every runtime runs. -->
+    <ProjectReference Include="..\Gum.Automation.Brutal\Gum.Automation.Brutal.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\CrossRuntime\GumAutomationDriverTests.cs" Link="Automation\GumAutomationDriverTests.cs" />
+    <Using Include="BrutalGum.Tests.BaseTestClass" Alias="AutomationTestBase" />
     <!-- A .Skia theme in a BRUTAL project: proves the theme package shares SkiaGum's types with this host. -->
     <ProjectReference Include="..\..\Themes\Gum.Themes.Neon.Skia\Gum.Themes.Neon.Skia.csproj" />
   </ItemGroup>

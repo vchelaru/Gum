@@ -34,7 +34,7 @@ public class Keyboard : TablePolledKeyboard<Key>
     /// null. Also used by unit tests to drive the translation table and edge detection through the
     /// <see cref="IsKeyPressed"/> seam without a live Silk device.
     /// </summary>
-    internal Keyboard() : base(GumToSilk)
+    protected internal Keyboard() : base(GumToSilk)
     {
     }
 

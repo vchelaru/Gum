@@ -5,19 +5,21 @@ using Gum.Wireframe;
 using Shouldly;
 using Xunit;
 
-namespace RaylibGum.Tests.Automation;
+namespace GumAutomationTests;
 
 /// <summary>
-/// The shared NDJSON script runner and driver played through the raylib adapter
-/// (GumAutomation.Raylib.cs): the same script lines a MonoGame game runs, against raylib's Cursor and Keyboard.
+/// The shared NDJSON script runner and driver played through a runtime's automation adapter
+/// (GumAutomation.&lt;Runtime&gt;.cs): the same script lines a MonoGame game runs, against that runtime's
+/// Cursor and Keyboard. Linked into each runtime's test project, which names its test base class
+/// <c>AutomationTestBase</c> with a global using alias.
 /// </summary>
-public class RaylibGumDriverTests : BaseTestClass
+public class GumAutomationDriverTests : AutomationTestBase
 {
     private readonly ICursor? _originalCursor = FormsUtilities.Cursor;
     private readonly IInputReceiverKeyboard? _originalKeyboard = FormsUtilities.Keyboard;
     private readonly GumDriver _driver;
 
-    public RaylibGumDriverTests()
+    public GumAutomationDriverTests()
     {
         _driver = GumDriver.ForGumService(Gum.GumService.Default);
         _driver.Install();

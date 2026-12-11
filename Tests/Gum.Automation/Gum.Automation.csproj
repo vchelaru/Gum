@@ -20,8 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The raylib adapter; Gum.Automation.Raylib compiles it instead of GumAutomation.Xna.cs. -->
-    <Compile Remove="GumAutomation.Raylib.cs" />
+    <!-- The runtime adapters (GumAutomation.<Runtime>.cs); this project compiles only the XNA one. -->
+    <Compile Remove="GumAutomation.*.cs" />
+    <Compile Include="GumAutomation.Xna.cs" />
     <InternalsVisibleTo Include="MonoGameGum.Tests" />
   </ItemGroup>
 

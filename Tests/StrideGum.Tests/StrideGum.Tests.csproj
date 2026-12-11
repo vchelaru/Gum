@@ -32,6 +32,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtimes\StrideGum\StrideGum.csproj" />
     <ProjectReference Include="..\SkiaHost.TestsCommon\SkiaHost.TestsCommon.csproj" />
+    <!-- Gum.Automation with its Stride adapter, for the automation tests every runtime runs. -->
+    <ProjectReference Include="..\Gum.Automation.Stride\Gum.Automation.Stride.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\CrossRuntime\GumAutomationDriverTests.cs" Link="Automation\GumAutomationDriverTests.cs" />
+    <Using Include="StrideGum.Tests.BaseTestClass" Alias="AutomationTestBase" />
   </ItemGroup>
 
   <ItemGroup>

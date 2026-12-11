@@ -51,6 +51,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The automation tests every runtime runs, against this runtime's adapter. -->
+    <Compile Include="..\Shared\CrossRuntime\GumAutomationDriverTests.cs" Link="Automation\GumAutomationDriverTests.cs" />
+    <Using Include="RaylibGum.Tests.BaseTestClass" Alias="AutomationTestBase" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Gold AngelCode bitmap-font fixture (real Gum font-pipeline output) used by
          ContentLoader font-loading tests. Copied to output so the tests can read the
          raw bytes and serve them through an in-memory CustomGetStreamFromFile hook. -->

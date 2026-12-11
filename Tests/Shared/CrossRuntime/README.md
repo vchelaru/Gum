@@ -38,3 +38,7 @@ full CI run showed the two rasterizers disagree on 25 cells, all of them texel-b
 edges. So `NineSliceKnownDifferences` (shared, with the reasons) marks every tie and fractional-edge cell as
 rasterizer dependent and the MonoGame sheet test skips those cells; every other cell, including the odd-height
 ones, is compared exactly. Skia still compares all cells against the Mac baselines.
+
+## Automation
+
+`GumAutomationDriverTests.cs` is the same automation test (click, type, scroll, key edges) linked into each runtime's test project, which names its test base class `AutomationTestBase` with a global `<Using Alias>` and references that runtime's `Tests/Gum.Automation.<Runtime>` project.
