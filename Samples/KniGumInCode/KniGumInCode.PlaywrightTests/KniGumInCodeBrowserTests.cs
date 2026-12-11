@@ -51,6 +51,24 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         await WaitForAsync(() => _browser.Page.GumVisibleAsync("ListBoxInstance"));
     }
 
+    [Fact]
+    public async Task DoubleClick_SelectsAllTextInATextBox()
+    {
+        await ClickAsync("TextBox2");
+        await _browser.Page.Keyboard.TypeAsync("hello");
+        await WaitForAsync(async () =>
+            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "hello");
+
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("TextBox2");
+        await _browser.Page.Mouse.DblClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
+        // The four button changes play out one per frame; let them finish before typing.
+        await Task.Delay(500);
+        await _browser.Page.Keyboard.TypeAsync("x");
+
+        await WaitForAsync(async () =>
+            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "x");
+    }
+
     // Playwright's standard click: the press and release land between two game frames (#9129).
     async Task ClickAsync(string name)
     {

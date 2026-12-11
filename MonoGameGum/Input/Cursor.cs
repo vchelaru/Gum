@@ -525,7 +525,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         Middle = 4,
     }
 
-    // Button transitions reported by a platform that raises button events (KNI in a browser, #9129),
+    // Button transitions reported by a platform that raises button events (a KNI or MonoGame browser build, #9129),
     // oldest first. Polling once per frame misses presses and releases that land between two frames,
     // so Activity plays these out one per frame instead; with none queued it uses the polled state.
     readonly struct ButtonTransition
