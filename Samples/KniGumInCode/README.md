@@ -65,14 +65,22 @@ They expect the page at `http://localhost:5088/`; set `GUM_SAMPLE_URL` to use an
 ```csharp
 // Where is the combo box? Ask Gum, then click it with the real mouse.
 GumBounds box = await page.EvaluateAsync<GumBounds>("name => window.gumAutomation.bounds(name)", "OptionsComboBox");
-await page.Mouse.ClickAsync((float)box.CenterX, (float)box.CenterY);
+await page.Mouse.MoveAsync((float)box.CenterX, (float)box.CenterY);
+await page.Mouse.DownAsync();
+// Hold the button until the game has run a frame (see "Hold input across a frame" below).
+await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+await page.Mouse.UpAsync();
 
 // Read and set variables by name.
 await page.EvaluateAsync("() => window.gumAutomation.set('TitleText', 'Text', 'Hello')");
 string? text = await page.EvaluateAsync<string?>("() => window.gumAutomation.get('TitleText', 'Text')");
 ```
 
-`GumPageExtensions.cs` wraps these as `GumBoundsAsync`, `GumClickAsync`, `GumSetAsync` and `GumGetTextAsync`. Gum applies input and variable changes on the game's next frame, so poll for the result instead of reading straight after a click (see `WaitForAsync` in `KniGumInCodeBrowserTests.cs`).
+`GumPageExtensions.cs` wraps these as `GumBoundsAsync`, `GumClickAsync`, `GumSetAsync`, `GumGetTextAsync` and `WaitForGameFrameAsync`. Gum applies input and variable changes on the game's next frame, so poll for the result instead of reading straight after a click (see `WaitForAsync` in `KniGumInCodeBrowserTests.cs`).
+
+### Hold input across a frame
+
+The game reads the mouse and keyboard state once per frame, like any XNA game. `page.Mouse.ClickAsync` and `page.Keyboard.PressAsync` press and release within a few milliseconds, between two frames, so Gum never sees the button or key down. Press, wait for a frame with `WaitForGameFrameAsync`, then release; `GumClickAsync` does this. Typed text is the exception: it arrives through the window's text input event, so `page.Keyboard.TypeAsync` works as is.
 
 ## Limits
 

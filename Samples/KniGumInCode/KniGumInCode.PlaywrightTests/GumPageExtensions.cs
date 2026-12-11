@@ -36,10 +36,24 @@ public static class GumPageExtensions
     public static Task GumSetAsync(this IPage page, string name, string property, object value) =>
         page.EvaluateAsync("([n, p, v]) => window.gumAutomation.set(n, p, v)", new object[] { name, property, value });
 
-    /// <summary>Clicks the middle of an element with the real mouse, so Gum sees an ordinary browser click.</summary>
+    /// <summary>
+    /// Clicks the middle of an element with the real mouse, so Gum sees an ordinary browser click.
+    /// The game reads the mouse once per frame, so the button is held until a frame has run;
+    /// page.Mouse.ClickAsync presses and releases between two frames and Gum never sees the press.
+    /// </summary>
     public static async Task GumClickAsync(this IPage page, string name)
     {
         GumBounds bounds = await page.GumBoundsAsync(name);
-        await page.Mouse.ClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
+        await page.Mouse.MoveAsync((float)bounds.CenterX, (float)bounds.CenterY);
+        await page.Mouse.DownAsync();
+        await page.WaitForGameFrameAsync();
+        await page.Mouse.UpAsync();
     }
+
+    /// <summary>
+    /// Returns once the game has run a frame that read the input sent before this call. The game
+    /// ticks in requestAnimationFrame, and two animation frames always contain one full tick.
+    /// </summary>
+    public static Task WaitForGameFrameAsync(this IPage page) =>
+        page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
 }
