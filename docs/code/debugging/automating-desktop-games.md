@@ -4,6 +4,10 @@
 
 `Gum.Automation` plays a script of clicks, key presses and checks against your running MonoGame, KNI Skia or raylib game, then exits with a pass or fail code. It feeds Gum a scripted cursor and keyboard instead of moving the real mouse, so a run can happen in a hidden window while you keep working, or on a build machine.
 
+{% hint style="info" %}
+raylib support is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 The `MonoGameGumInCode` and raylib samples are the working examples. Their scripts are [`Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson) and [`Samples/raylib/Automation/smoke.ndjson`](https://github.com/vchelaru/Gum/blob/main/Samples/raylib/Automation/smoke.ndjson).
 
 For a KNI or MonoGame web build, see [Automating Web Games](automating-web-games.md).
