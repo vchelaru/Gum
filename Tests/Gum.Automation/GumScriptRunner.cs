@@ -120,10 +120,13 @@ public sealed class GumScriptResult
 /// <summary>Plays an NDJSON script (see <see cref="GumScriptCommand"/>) through a <see cref="GumDriver"/>.</summary>
 public static class GumScriptRunner
 {
-    private static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         PropertyNameCaseInsensitive = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        // Named explicitly so scripts still parse in an app that turns off reflection-based
+        // serialization by default (JsonSerializerIsReflectionEnabledByDefault=false).
+        TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver(),
     };
 
     /// <summary>Runs the script file at <paramref name="path"/>.</summary>
