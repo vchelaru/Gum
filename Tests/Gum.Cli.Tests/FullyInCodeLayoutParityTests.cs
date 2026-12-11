@@ -354,7 +354,7 @@ public class FullyInCodeLayoutParityTests : GeneratedFormsConstructionHarness
     // FullyInCode first, then by name, both with the project loaded.
     private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName) BuildParityCardBothWays(OutputLibrary outputLibrary)
     {
-        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard);
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityCard, shareKey: nameof(AddParityCard));
         LoadProjectForFindByName();
         GraphicalUiElement fullyInCode = RootVisual(ConstructWithDefaults(generated, ParityCardType(outputLibrary)));
         return (fullyInCode, BuildByNameWithoutGeneratedClasses(generated, ParityCardName));
@@ -406,7 +406,7 @@ public class FullyInCodeLayoutParityTests : GeneratedFormsConstructionHarness
     private (GraphicalUiElement FullyInCode, GraphicalUiElement ByName, int FullyInCodeLayouts, int ByNameLayouts)
         BuildParityHostBothWays(OutputLibrary outputLibrary, bool byNameUsesGeneratedClasses = false)
     {
-        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost);
+        Assembly generated = GenerateAndCompile(outputLibrary, editProject: AddParityHost, shareKey: nameof(AddParityHost));
         LoadProjectForFindByName();
         string typeName = outputLibrary == OutputLibrary.GumForms ? "ParityHost" : "ParityHostRuntime";
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(generated.ManifestModule.ModuleHandle);

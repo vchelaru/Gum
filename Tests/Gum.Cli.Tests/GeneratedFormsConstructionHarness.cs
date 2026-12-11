@@ -42,14 +42,15 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
     }
 
     /// <summary>
-    /// The unedited template's generated and compiled output, built once per output library and shared by
-    /// the tests that only construct from it. Generating and compiling takes ~2 s a test (#8169).
+    /// Generated and compiled output, built once and shared by the tests that only construct from it: the
+    /// unedited template's per output library, and an edited project's when its tests name the edit with a
+    /// share key. Generating and compiling takes ~2 s a test (#8169).
     /// </summary>
     public sealed class SharedBuilds : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "GumCliTests", "GeneratedFormsShared_" + Guid.NewGuid().ToString("N"));
 
-        public Dictionary<(OutputLibrary, ObjectInstantiationType), (Assembly Assembly, string Directory)> Builds { get; } = new();
+        public Dictionary<(OutputLibrary, ObjectInstantiationType, string? ShareKey), (Assembly Assembly, string Directory)> Builds { get; } = new();
 
         public void Dispose()
         {
@@ -141,12 +142,14 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         Action<CodeOutputProjectSettings>? editSettings = null,
         Action? afterCodegen = null,
         string? theme = null,
-        bool freshAssembly = false)
+        bool freshAssembly = false,
+        string? shareKey = null)
     {
-        // A test that runs the module initializer itself needs an assembly no earlier test has touched.
-        bool shareable = !freshAssembly && !obsoleteUseIsError && editProject == null && editSettings == null
-            && afterCodegen == null && theme == null;
-        if (shareable && _sharedBuilds.Builds.TryGetValue((outputLibrary, instantiationType), out var shared))
+        // A test that runs the module initializer itself needs an assembly no earlier test has touched. An
+        // edited project is shared only under a share key; every caller passing one key passes the same edit.
+        bool shareable = !freshAssembly && !obsoleteUseIsError && (editProject == null || shareKey != null)
+            && editSettings == null && afterCodegen == null && theme == null;
+        if (shareable && _sharedBuilds.Builds.TryGetValue((outputLibrary, instantiationType, shareKey), out var shared))
         {
             _generatedDirectory = shared.Directory;
             InstallHeadlessRuntime();
@@ -156,7 +159,7 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         }
 
         _generatedDirectory = shareable
-            ? Path.Combine(_sharedBuilds.Root, $"{outputLibrary}_{instantiationType}")
+            ? Path.Combine(_sharedBuilds.Root, $"{outputLibrary}_{instantiationType}_{shareKey}")
             : TempDirectory;
         Directory.CreateDirectory(_generatedDirectory);
         Generate(_generatedDirectory, outputLibrary, instantiationType, editProject, editSettings, theme);
@@ -165,7 +168,7 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         Assembly generated = Compile(Directory.GetFiles(_generatedDirectory, "*.cs", SearchOption.AllDirectories), obsoleteUseIsError);
         if (shareable)
         {
-            _sharedBuilds.Builds[(outputLibrary, instantiationType)] = (generated, _generatedDirectory);
+            _sharedBuilds.Builds[(outputLibrary, instantiationType, shareKey)] = (generated, _generatedDirectory);
         }
         InstallHeadlessRuntime();
         RemoveRegistrationsOutside(GumRuntimeAssemblies.Append(generated).ToArray());
