@@ -6,6 +6,8 @@
 
 The `MonoGameGumInCode` sample is the working example. Its script is `Samples/MonoGameGumInCode/MonoGameGumInCode/Automation/smoke.ndjson`.
 
+For a KNI or MonoGame web build, see [Testing Web Builds With Playwright](testing-web-builds-with-playwright.md).
+
 ## Adding Automation to Your Game
 
 Gum ships no package for automation. To add it:
