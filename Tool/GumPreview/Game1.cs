@@ -248,6 +248,10 @@ public class Game1 : Game, IPreviewDefaultsTarget
         KeepWindowOffScreen();
         if (_loadError != null)
         {
+            if (!_redrawGate.ShouldDrawLoadError())
+            {
+                SuppressDraw();
+            }
             SleepUntilNextFrame();
             base.Update(gameTime);
             return;

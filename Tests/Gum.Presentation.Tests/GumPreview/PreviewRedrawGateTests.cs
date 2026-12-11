@@ -65,6 +65,28 @@ public class PreviewRedrawGateTests
     }
 
     [Fact]
+    public void ShouldDrawLoadError_GumReportsAChange_IsFalseAndDoesNotReadGum()
+    {
+        PreviewRedrawGate gate = CreateDrawnGate();
+        _isGumRedrawNeeded = true;
+
+        gate.ShouldDrawLoadError().ShouldBeFalse();
+        _gumReads.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ShouldDrawLoadError_PreviewRequested_IsTrueUntilTheNextDraw()
+    {
+        PreviewRedrawGate gate = CreateDrawnGate();
+
+        gate.Request();
+
+        gate.ShouldDrawLoadError().ShouldBeTrue();
+        gate.OnDrawn();
+        gate.ShouldDrawLoadError().ShouldBeFalse();
+    }
+
+    [Fact]
     public void ShouldDraw_PreviewRequested_DoesNotReadGum()
     {
         PreviewRedrawGate gate = CreateDrawnGate();

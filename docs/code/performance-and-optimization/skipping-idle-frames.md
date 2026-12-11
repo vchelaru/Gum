@@ -12,7 +12,7 @@ Available in January 2027, or now if building Gum from source.
 
 `IsRedrawNeeded` is true when what Gum would draw differs from what the last `Draw` showed. Any visible change counts, including `Color`, `Alpha` or text set in code. Changes to hidden elements, or to elements clipped out of view, do not.
 
-Report anything your game draws outside Gum yourself. A texture whose pixels you change in place (`SetData`, or a render target you draw into) also needs reporting, because Gum sees the same texture.
+Report anything your game draws outside Gum yourself. A texture whose pixels you change in place (`SetData`, or a render target you draw into) also needs reporting, because Gum sees the same texture. Hot reload reports the images it replaces itself.
 
 The game below draws only when Gum or its own drawing changed, and paces itself with one sleep per frame so a skipped frame uses almost no CPU:
 

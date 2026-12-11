@@ -23,5 +23,11 @@ public sealed class PreviewRedrawGate
     /// <summary>Gum's flag is read last, so a frame that draws anyway skips computing its fingerprint.</summary>
     public bool ShouldDraw(bool isCapturePending) => _isRequested || isCapturePending || _isGumRedrawNeeded();
 
+    /// <summary>
+    /// For a project that failed to load: the window shows a static error, and Gum has nothing loaded to ask, so
+    /// only a request (the first frame, a window change) draws.
+    /// </summary>
+    public bool ShouldDrawLoadError() => _isRequested;
+
     public void OnDrawn() => _isRequested = false;
 }

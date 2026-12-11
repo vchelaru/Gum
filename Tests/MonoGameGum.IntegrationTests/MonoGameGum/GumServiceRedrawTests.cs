@@ -1,3 +1,4 @@
+using Gum;
 using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
@@ -440,6 +441,65 @@ public class GumServiceRedrawTests : BaseTestClass
         shape.CornerRadius = 12;
 
         game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrueOnce_AfterHotReloadReplacesAnImagesPixels()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        bool cacheTextures = RenderingLibrary.Content.LoaderManager.Self.CacheTextures;
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GumRedrawReplacedImage_" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(directory);
+        try
+        {
+            RenderingLibrary.Content.LoaderManager.Self.CacheTextures = true;
+            string path = System.IO.Path.Combine(directory, "art.png");
+            WritePng(game, path, Color.Red);
+            RenderingLibrary.IGumService.Default = game.A;
+            game.A.Root.Children.Add(new SpriteRuntime { SourceFileName = path });
+            game.Settle(game.A);
+            game.Tick(game.A);
+            WritePng(game, path, Color.Blue);
+
+            game.A.ReplaceCachedImageForHotReload(path).ShouldBe(CachedImageReplacement.Replaced);
+
+            game.A.IsRedrawNeeded.ShouldBeTrue();
+            game.A.Draw();
+            game.Tick(game.A);
+            game.A.IsRedrawNeeded.ShouldBeFalse();
+        }
+        finally
+        {
+            RenderingLibrary.Content.LoaderManager.Self.CacheTextures = cacheTextures;
+            try { System.IO.Directory.Delete(directory, recursive: true); } catch { /* best effort */ }
+        }
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterHotReloadReparsesTextMarkup()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        TextRuntime text = new TextRuntime { Text = "[Color=Red]a[/Color]" };
+        game.A.Root.Children.Add(text);
+        game.Settle(game.A);
+        game.Tick(game.A);
+
+        game.A.ReparseTextMarkupForHotReload((RenderingLibrary.Graphics.IText)text.RenderableComponent, text);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    private static void WritePng(RedrawGame game, string path, Color color)
+    {
+        using Microsoft.Xna.Framework.Graphics.Texture2D source = new(game.GraphicsDevice, 4, 4, false, Microsoft.Xna.Framework.Graphics.SurfaceFormat.Color);
+        Color[] pixels = new Color[16];
+        Array.Fill(pixels, color);
+        source.SetData(pixels);
+        using System.IO.FileStream stream = System.IO.File.Create(path);
+        source.SaveAsPng(stream, 4, 4);
     }
 
     private sealed class RedrawGame : SharedGameLease
