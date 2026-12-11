@@ -7,6 +7,8 @@ namespace KniGumInCode.PlaywrightTests;
 /// Tab in a web build (#9139). While the game has focus, Tab moves between Gum controls instead of moving the
 /// browser's focus to the next element on the page; Keyboard.KeepTabInGame = false gives Tab back to the page.
 /// Each test adds an HTML input and button to the page, standing in for a page that embeds the game.
+/// MonoGame's web host makes its canvas focusable and its SDL key handler takes Tab from the whole page (#9147),
+/// so the tests that need Tab to reach the page are skipped there.
 /// </summary>
 public class TabBrowserTests : IClassFixture<GumBrowserFixture>
 {
@@ -16,25 +18,32 @@ public class TabBrowserTests : IClassFixture<GumBrowserFixture>
 
     IPage Page => _browser.Page;
 
+    const string MonoGameTakesTab =
+        "MonoGame's SDL host calls preventDefault on every Tab in the page, so Tab cannot reach the page (#9147).";
+
     [Fact]
     public async Task Tab_KeepTabInGame_MovesFocusBetweenGumControlsAndKeepsTheGameFocused()
     {
         await PrepareAsync(keepTabInGame: true);
         await FocusGumControlAsync("TextBox1");
+        // KNI's canvas is not focusable, so the game has focus while the body does; MonoGame's canvas takes focus on click.
+        string gameElement = await IsMonoGameAsync() ? "CANVAS" : "BODY";
+        Assert.Equal(gameElement, await ActiveElementTagAsync());
 
         await Page.Keyboard.PressAsync("Tab");
         await WaitForGumFocusAsync("TextBox2");
-        Assert.Equal("BODY", await ActiveElementTagAsync());
+        Assert.Equal(gameElement, await ActiveElementTagAsync());
         Assert.True(await Page.EvaluateAsync<bool>("() => document.hasFocus()"));
 
         await Page.Keyboard.PressAsync("Shift+Tab");
         await WaitForGumFocusAsync("TextBox1");
-        Assert.Equal("BODY", await ActiveElementTagAsync());
+        Assert.Equal(gameElement, await ActiveElementTagAsync());
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task Tab_KeepTabInGameOff_MovesBrowserFocusToThePage()
     {
+        Skip.If(await IsMonoGameAsync(), MonoGameTakesTab);
         await PrepareAsync(keepTabInGame: false);
         await FocusGumControlAsync("TextBox1");
 
@@ -43,9 +52,10 @@ public class TabBrowserTests : IClassFixture<GumBrowserFixture>
         Assert.Equal("pageInput", await ActiveElementIdAsync());
     }
 
-    [Fact]
+    [SkippableFact]
     public async Task Tab_InAnHtmlInput_KeepsItsBrowserDefault()
     {
+        Skip.If(await IsMonoGameAsync(), MonoGameTakesTab);
         await PrepareAsync(keepTabInGame: true);
         await Page.FocusAsync("#pageInput");
 
@@ -84,6 +94,10 @@ public class TabBrowserTests : IClassFixture<GumBrowserFixture>
             "n => window.gumAutomation.focused() === n",
             name,
             new PageWaitForFunctionOptions { Timeout = 5000 });
+
+    // MonoGame's web build is a plain Emscripten page whose Module owns the canvas; KNI's is a Blazor page.
+    Task<bool> IsMonoGameAsync() =>
+        Page.EvaluateAsync<bool>("() => typeof Module !== 'undefined' && !!Module.canvas");
 
     Task<string> ActiveElementTagAsync() => Page.EvaluateAsync<string>("() => document.activeElement.tagName");
 
