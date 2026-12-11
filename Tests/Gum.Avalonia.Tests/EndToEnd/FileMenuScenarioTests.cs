@@ -404,6 +404,8 @@ public class FileMenuScenarioTests
             canvas.AddInstance(group, "Holder", "Container", x: 20, y: 20, width: 60, height: 40);
             canvas.Tree.Click(canvas.Tree.NodeFor(group));
             canvas.Frame();
+            // The cursor rests over the Holder, so the canvas shows its yellow hover outline.
+            canvas.MoveTo(canvas.WindowPointOf(50, 40));
             string folder = Path.Combine(Path.GetTempPath(), "GumFileMenuScenarios", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             string png = Path.Combine(folder, "Group.png");
