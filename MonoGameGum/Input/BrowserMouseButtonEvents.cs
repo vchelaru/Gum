@@ -47,8 +47,14 @@ internal sealed partial class BrowserMouseButtonEvents
     internal void RaiseMouseUp(int buttons, int? x = null, int? y = null) =>
         _target?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
 
-    // Bubble-phase listeners on the window, added after the engine's own mouse listeners, so the
-    // engine's mouse state already holds the event's position when these run.
+    /// <summary>
+    /// Converts an offset in CSS pixels from a canvas's edge into canvas (back buffer) pixels, the way
+    /// SDL's web backend does: scaled by the canvas's pixel size over its CSS size, then truncated.
+    /// </summary>
+    internal static int ToCanvasPixels(double offset, double cssSize, int canvasPixels) =>
+        cssSize > 0 ? (int)(offset * canvasPixels / cssSize) : (int)offset;
+
+    // Bubble-phase listeners on the window, added after the engine's own mouse listeners.
     [SupportedOSPlatform("browser")]
     [MethodImpl(MethodImplOptions.NoInlining)]
     void ListenToBrowser()
@@ -60,25 +66,57 @@ internal sealed partial class BrowserMouseButtonEvents
     [SupportedOSPlatform("browser")]
     void OnMouseEvent(JSObject mouseEvent, bool isDown)
     {
+        Cursor? target = _target;
         int buttons;
+        int? x = null;
+        int? y = null;
         using (mouseEvent)
         {
             buttons = mouseEvent.GetPropertyAsInt32("buttons");
+            if (target != null)
+            {
+                ReadPosition(mouseEvent, target, out x, out y);
+            }
         }
-        Cursor? target = _target;
         if (target == null)
         {
             return;
         }
-        Microsoft.Xna.Framework.Input.MouseState position = target.ReadMouseStateForEvent();
         if (isDown)
         {
-            RaiseMouseDown(buttons, position.X, position.Y);
+            RaiseMouseDown(buttons, x, y);
         }
         else
         {
-            RaiseMouseUp(buttons, position.X, position.Y);
+            RaiseMouseUp(buttons, x, y);
         }
+    }
+
+    // Where the event happened, in the units of the engine's polled mouse.
+    [SupportedOSPlatform("browser")]
+    static void ReadPosition(JSObject mouseEvent, Cursor target, out int? x, out int? y)
+    {
+#if !KNI
+        // MonoGame web (and FNA) take the mouse from SDL, which moves the engine's mouse only when the
+        // next frame pumps its events, so the engine still reports where the pointer was before this
+        // event. Over the canvas, convert the event's own offset the same way SDL does.
+        using (JSObject? element = mouseEvent.GetPropertyAsJSObject("target"))
+        {
+            if (element != null && element.GetPropertyAsString("tagName") == "CANVAS")
+            {
+                x = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetX"),
+                    element.GetPropertyAsDouble("clientWidth"), element.GetPropertyAsInt32("width"));
+                y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY"),
+                    element.GetPropertyAsDouble("clientHeight"), element.GetPropertyAsInt32("height"));
+                return;
+            }
+        }
+#endif
+        // KNI moves its mouse in its own window listener, added before this one, so the engine already
+        // holds the event's position.
+        Microsoft.Xna.Framework.Input.MouseState position = target.ReadMouseStateForEvent();
+        x = position.X;
+        y = position.Y;
     }
 
     [SupportedOSPlatform("browser")]
