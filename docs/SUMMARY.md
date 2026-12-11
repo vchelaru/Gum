@@ -399,7 +399,7 @@
   * [Hot Reload](code/debugging/hot-reload.md)
   * [Runtime Snapshot](code/debugging/runtime-snapshot.md)
   * [Accessibility Snapshot](code/debugging/aria-snapshot.md)
-  * [Testing Web Builds With Playwright](code/debugging/testing-web-builds-with-playwright.md)
+  * [Automating Web Games](code/debugging/automating-web-games.md)
   * [Automating Desktop Games](code/debugging/automating-desktop-games.md)
 * [Binding and MVVM](code/binding-viewmodels/README.md)
   * [Tutorial - Settings Screen](code/binding-viewmodels/tutorial-settings-screen.md)

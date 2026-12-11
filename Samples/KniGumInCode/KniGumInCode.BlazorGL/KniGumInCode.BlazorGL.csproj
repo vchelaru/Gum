@@ -34,6 +34,7 @@
 
 	<ItemGroup>
 		<Compile Include="Automation\GumAutomationBridge.cs" />
+		<Compile Include="..\..\..\Tests\Gum.Automation\GumElementLookup.cs" Link="Automation\GumElementLookup.cs" />
 		<Compile Include="Pages\Index.razor.cs" />
 		<Compile Include="Program.cs" />
 	</ItemGroup>

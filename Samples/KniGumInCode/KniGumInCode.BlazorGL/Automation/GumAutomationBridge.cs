@@ -7,6 +7,7 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Gum;
+using Gum.Automation;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -151,31 +152,7 @@ globalThis.gumAutomationConnect = (execute) => {
     static GraphicalUiElement Require(JsonElement args)
     {
         string name = args.GetProperty("name").GetString();
-        return Find(name) ?? throw new InvalidOperationException($"No element named '{name}'");
-    }
-
-    /// <summary>
-    /// Resolves "Name" or a dotted path such as "OptionsComboBox.TextInstance". Each segment is the
-    /// shallowest descendant with that name under the previous one, so a name that repeats inside many
-    /// components (TextInstance, Background) is reached through its named parent. The first segment is
-    /// searched in the root, the popup root (drop-downs) and the modal root (dialogs), in that order.
-    /// </summary>
-    static GraphicalUiElement Find(string path)
-    {
-        string[] segments = path.Split('.');
-        foreach (GraphicalUiElement root in new GraphicalUiElement[] { GumUI.Root, GumUI.PopupRoot, GumUI.ModalRoot })
-        {
-            GraphicalUiElement current = root;
-            foreach (string segment in segments)
-            {
-                current = current?.FindByName(segment);
-            }
-            if (current != null)
-            {
-                return current;
-            }
-        }
-        return null;
+        return GumElementLookup.Find(GumUI, name) ?? throw new InvalidOperationException($"No element named '{name}'");
     }
 
     static JsonNode Describe(GraphicalUiElement element) => new JsonObject
