@@ -50,8 +50,9 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     /// <summary>
     /// Web builds only: whether Tab and Shift+Tab stay in the game while it has focus. When true (the default),
     /// Gum blocks the browser's own Tab action, so Tab moves between Gum controls instead of moving the
-    /// browser's focus off the game. Set it to false on a page that embeds the game, so keyboard users can
-    /// Tab past it. Tab inside another element on the page, such as an HTML text input, is never blocked.
+    /// browser's focus off the game. Setting it to false stops Gum from blocking Tab; on KNI web builds this lets
+    /// keyboard users Tab past a game embedded in a page. Gum never blocks Tab inside another element on the page,
+    /// such as an HTML text input, or Tab with Ctrl, Alt or Meta held.
     /// </summary>
     public bool KeepTabInGame { get; set; } = true;
 

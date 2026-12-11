@@ -106,7 +106,7 @@ For a longer worked example, including tabbing on a per-control basis by handlin
 
 In a web build, Tab is also the browser's key for moving to the next element on the page. While the game has focus, Gum stops the browser from acting on Tab and Shift+Tab, so they move focus between Gum controls and the game keeps focus. Tab inside another element on the page, such as an HTML text box, works as usual.
 
-A page that embeds the game next to other content can give Tab back to the browser, so keyboard users can move past the game:
+In a KNI web build, a page that embeds the game next to other content can give Tab back to the browser, so keyboard users can move past the game:
 
 ```csharp
 // Initialize

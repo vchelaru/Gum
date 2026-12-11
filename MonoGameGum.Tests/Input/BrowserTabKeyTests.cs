@@ -22,7 +22,7 @@ public class BrowserTabKeyTests
         BrowserInputEvents events = new BrowserInputEvents();
         events.Attach(new Keyboard());
 
-        events.ShouldBlockBrowserDefault(TabKeyCode, targetTagName).ShouldBeTrue();
+        events.ShouldBlockBrowserDefault(TabKeyCode, targetTagName, isCtrlAltOrMetaDown: false).ShouldBeTrue();
     }
 
     [Theory]
@@ -37,7 +37,7 @@ public class BrowserTabKeyTests
         BrowserInputEvents events = new BrowserInputEvents();
         events.Attach(new Keyboard());
 
-        events.ShouldBlockBrowserDefault(TabKeyCode, targetTagName).ShouldBeFalse();
+        events.ShouldBlockBrowserDefault(TabKeyCode, targetTagName, isCtrlAltOrMetaDown: false).ShouldBeFalse();
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class BrowserTabKeyTests
         keyboard.KeepTabInGame = false;
         events.Attach(keyboard);
 
-        events.ShouldBlockBrowserDefault(TabKeyCode, "CANVAS").ShouldBeFalse();
+        events.ShouldBlockBrowserDefault(TabKeyCode, "CANVAS", isCtrlAltOrMetaDown: false).ShouldBeFalse();
     }
 
     [Fact]
@@ -59,7 +59,17 @@ public class BrowserTabKeyTests
         withKeyboard.Attach(new Keyboard());
         BrowserInputEvents withoutKeyboard = new BrowserInputEvents();
 
-        withKeyboard.ShouldBlockBrowserDefault(enterKeyCode, "CANVAS").ShouldBeFalse();
-        withoutKeyboard.ShouldBlockBrowserDefault(TabKeyCode, "CANVAS").ShouldBeFalse();
+        withKeyboard.ShouldBlockBrowserDefault(enterKeyCode, "CANVAS", isCtrlAltOrMetaDown: false).ShouldBeFalse();
+        withoutKeyboard.ShouldBlockBrowserDefault(TabKeyCode, "CANVAS", isCtrlAltOrMetaDown: false).ShouldBeFalse();
+    }
+
+    // Ctrl+Tab, Alt+Tab and Cmd+Tab belong to the browser and the OS (switching tabs and windows).
+    [Fact]
+    public void ShouldBlockBrowserDefault_TabWithCtrlAltOrMeta_IsFalse()
+    {
+        BrowserInputEvents events = new BrowserInputEvents();
+        events.Attach(new Keyboard());
+
+        events.ShouldBlockBrowserDefault(TabKeyCode, "CANVAS", isCtrlAltOrMetaDown: true).ShouldBeFalse();
     }
 }

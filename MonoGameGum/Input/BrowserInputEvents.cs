@@ -123,10 +123,12 @@ internal sealed partial class BrowserInputEvents
     /// Whether a keydown's browser default must be blocked, given the DOM <c>keyCode</c> and the
     /// <c>tagName</c> of the event's target. Tab is blocked while the game has focus
     /// (<see cref="IsGameKeyboardTarget"/>) and <see cref="Keyboard.KeepTabInGame"/> is on (#9139).
-    /// Tab in any other page element, such as an HTML input, keeps its browser default.
+    /// Tab in any other page element, such as an HTML input, keeps its browser default, and so do
+    /// Ctrl, Alt and Meta with Tab, which the browser and OS use to switch tabs and windows. Shift+Tab is blocked.
     /// </summary>
-    internal bool ShouldBlockBrowserDefault(int keyCode, string? targetTagName) =>
+    internal bool ShouldBlockBrowserDefault(int keyCode, string? targetTagName, bool isCtrlAltOrMetaDown) =>
         keyCode == TabKeyCode &&
+        !isCtrlAltOrMetaDown &&
         _keyboard?.KeepTabInGame == true &&
         IsGameKeyboardTarget(targetTagName);
 
@@ -243,7 +245,8 @@ internal sealed partial class BrowserInputEvents
             targetTagName = ReadTargetTagName(keyEvent);
             // The browser runs this listener synchronously (single-threaded wasm), so preventDefault
             // still applies to this event.
-            if (isDown && ShouldBlockBrowserDefault(keyCode, targetTagName))
+            if (isDown && ShouldBlockBrowserDefault(keyCode, targetTagName,
+                    keyEvent.GetPropertyAsBoolean("ctrlKey") || keyEvent.GetPropertyAsBoolean("altKey") || keyEvent.GetPropertyAsBoolean("metaKey")))
             {
                 using JSObject preventDefault = keyEvent.GetPropertyAsJSObject("preventDefault")!;
                 ReflectApply(preventDefault, keyEvent, Array.Empty<object>());
