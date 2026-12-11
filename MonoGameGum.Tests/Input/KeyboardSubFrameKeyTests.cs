@@ -169,8 +169,8 @@ public class KeyboardSubFrameKeyTests : BaseTestClass
         events.Attach(keyboard);
         keyboard.Activity(0);
 
-        events.RaiseKeyDown(keyCode, location);
-        events.RaiseKeyUp(keyCode, location);
+        events.RaiseKeyDown(keyCode, location, "CANVAS");
+        events.RaiseKeyUp(keyCode, location, "CANVAS");
         keyboard.Activity(0.016);
 
         keyboard.KeyPushed(expected).ShouldBeTrue();
@@ -186,7 +186,7 @@ public class KeyboardSubFrameKeyTests : BaseTestClass
         keyboard.Activity(0);
 
         events.Detach();
-        events.RaiseKeyDown(13, 0);
+        events.RaiseKeyDown(13, 0, "CANVAS");
         keyboard.Activity(0.016);
 
         keyboard.KeyPushed(Keys.Enter).ShouldBeFalse();

@@ -69,13 +69,33 @@ internal sealed partial class BrowserInputEvents
     internal void RaiseMouseUp(int buttons, int? x = null, int? y = null) =>
         _cursor?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
 
-    /// <summary>A keydown, with the DOM <c>KeyboardEvent.keyCode</c> and <c>location</c>.</summary>
-    internal void RaiseKeyDown(int keyCode, int location) =>
-        _keyboard?.KeyboardStateProcessor.RecordKeyDown(ToXnaKey(keyCode, location));
+    /// <summary>
+    /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
+    /// event's target. Recorded only while the game has keyboard focus (see <see cref="IsGameKeyboardTarget"/>).
+    /// </summary>
+    internal void RaiseKeyDown(int keyCode, int location, string? targetTagName)
+    {
+        if (IsGameKeyboardTarget(targetTagName))
+        {
+            _keyboard?.KeyboardStateProcessor.RecordKeyDown(ToXnaKey(keyCode, location));
+        }
+    }
 
-    /// <summary>A keyup, with the DOM <c>KeyboardEvent.keyCode</c> and <c>location</c>.</summary>
-    internal void RaiseKeyUp(int keyCode, int location) =>
+    /// <summary>
+    /// A keyup, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
+    /// event's target. Recorded whatever the target, so a key pressed in the game and released after focus
+    /// moved elsewhere doesn't stay down; a release of a key that is already up is ignored.
+    /// </summary>
+    internal void RaiseKeyUp(int keyCode, int location, string? targetTagName) =>
         _keyboard?.KeyboardStateProcessor.RecordKeyUp(ToXnaKey(keyCode, location));
+
+    /// <summary>
+    /// Whether a key event with this target <c>tagName</c> belongs to the game: the target is the canvas,
+    /// or the page itself because nothing else has focus. Keys typed in any other page element, such as
+    /// an HTML input, belong to that element.
+    /// </summary>
+    internal static bool IsGameKeyboardTarget(string? targetTagName) =>
+        targetTagName is "CANVAS" or "BODY" or "HTML";
 
     // The same mapping KNI's browser window uses: XNA's Keys are Windows virtual-key codes, which the
     // DOM keyCode matches, except that Shift, Control and Alt are split into left and right by location.
@@ -180,18 +200,21 @@ internal sealed partial class BrowserInputEvents
     {
         int keyCode;
         int location;
+        string? targetTagName;
         using (keyEvent)
         {
             keyCode = keyEvent.GetPropertyAsInt32("keyCode");
             location = keyEvent.GetPropertyAsInt32("location");
+            using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
+            targetTagName = target?.GetPropertyAsString("tagName");
         }
         if (isDown)
         {
-            RaiseKeyDown(keyCode, location);
+            RaiseKeyDown(keyCode, location, targetTagName);
         }
         else
         {
-            RaiseKeyUp(keyCode, location);
+            RaiseKeyUp(keyCode, location, targetTagName);
         }
     }
 
