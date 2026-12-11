@@ -24,7 +24,8 @@ namespace Gum.Renderables;
 // implemented on the concrete shape classes (Circle, RoundedRectangle) directly, not the
 // shared base. The base no longer participates in any renderable-registry contract — only
 // the concrete shape classes do.
-public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBlendedRenderable, global::RenderingLibrary.Graphics.IStencilRenderable, Gum.GueDeriving.IPreRenderOwnedRenderable
+public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBlendedRenderable, global::RenderingLibrary.Graphics.IStencilRenderable, Gum.GueDeriving.IPreRenderOwnedRenderable,
+    global::RenderingLibrary.Graphics.IRedrawFingerprintRenderable
 {
     protected ShapeRenderer ShapeRenderer => ShapeRenderer.Self;
 
@@ -1290,4 +1291,55 @@ public abstract class RenderableShapeBase : RenderableBase, Gum.GueDeriving.IBle
             rasterizerState = spriteRenderer.ScissorTestRasterizerState;
         }
     }
+
+    #region Redraw fingerprint (#9119)
+
+    private ulong _unknownShapeCounter;
+
+    ulong global::RenderingLibrary.Graphics.IRedrawFingerprintRenderable.MixRedrawFingerprint(ulong hash, IRenderableIpso drawnAs)
+    {
+        hash = RedrawFingerprint.Mix(hash, (int)(uint)Color.PackedValue);
+        hash = RedrawFingerprint.Mix(hash, (int)Blend);
+        hash = RedrawFingerprint.Mix(hash, UseGradient);
+        if (UseGradient)
+        {
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, (int)GradientType), Alpha1 | (Red1 << 8) | (Green1 << 16) | (Blue1 << 24));
+            hash = RedrawFingerprint.Mix(hash, Alpha2 | (Red2 << 8) | (Green2 << 16) | (Blue2 << 24));
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, GradientX1), GradientY1), GradientX2), GradientY2);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, (int)GradientX1Units), (int)GradientY1Units), (int)GradientX2Units), (int)GradientY2Units);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, GradientInnerRadius), GradientOuterRadius);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, (int)GradientInnerRadiusUnits), (int)GradientOuterRadiusUnits);
+        }
+        hash = RedrawFingerprint.Mix(hash, HasDropshadow);
+        if (HasDropshadow)
+        {
+            hash = RedrawFingerprint.Mix(hash, (int)(uint)DropshadowColor.PackedValue);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, DropshadowOffsetX), DropshadowOffsetY);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, DropshadowBlurX), DropshadowBlurY);
+        }
+        hash = RedrawFingerprint.Mix(hash, IsFilled);
+        // The stroke values reach this shape only in the runtime's PreRender, which runs during Draw, after the
+        // fingerprint is read, so they are read from the runtime when there is one.
+        if ((drawnAs as AposShapeRuntime ?? PreRenderOwner as AposShapeRuntime) is AposShapeRuntime owner && ReferenceEquals(owner.RenderableComponent, this))
+        {
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeWidth), (int)owner.StrokeWidthUnits);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, owner.StrokeDashLength), owner.StrokeGapLength);
+            hash = RedrawFingerprint.Mix(hash, owner.IsAntialiased);
+        }
+        else
+        {
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, StrokeWidth), StrokeAlphaScale);
+            hash = RedrawFingerprint.Mix(RedrawFingerprint.Mix(hash, StrokeDashLength), StrokeGapLength);
+            hash = RedrawFingerprint.Mix(hash, IsAntialiased);
+        }
+        return MixOwnRedrawFingerprint(hash);
+    }
+
+    /// <summary>
+    /// Folds in the values only this shape type draws with. A shape that does not override it counts as changed
+    /// every frame, so it is never shown stale.
+    /// </summary>
+    protected virtual ulong MixOwnRedrawFingerprint(ulong hash) => RedrawFingerprint.Mix(hash, ++_unknownShapeCounter);
+
+    #endregion
 }

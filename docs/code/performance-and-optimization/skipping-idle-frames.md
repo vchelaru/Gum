@@ -10,9 +10,11 @@ Available in January 2027, or now if building Gum from source.
 
 ## Skipping Draw When Nothing Changed
 
-`IsRedrawNeeded` is true when, since the last `Draw`, Gum ran a layout, applied a state (hover, pressed, focus, or a state your code applied), or ran an animation. Changes that need neither a layout nor a state, such as setting `Color`, `Alpha` or texture coordinates in code, are yours to report.
+`IsRedrawNeeded` is true when what Gum would draw differs from what the last `Draw` showed. Any visible change counts, including `Color`, `Alpha` or text set in code. Changes to hidden elements, or to elements clipped out of view, do not.
 
-The game below draws only when Gum or its own code changed something, and paces itself with one sleep per frame so a skipped frame uses almost no CPU:
+Report anything your game draws outside Gum yourself. A texture whose pixels you change in place (`SetData`, or a render target you draw into) also needs reporting, because Gum sees the same texture.
+
+The game below draws only when Gum or its own drawing changed, and paces itself with one sleep per frame so a skipped frame uses almost no CPU:
 
 ```csharp
 // Class scope
@@ -27,8 +29,8 @@ graphics.SynchronizeWithVerticalRetrace = true;
 // Update
 GumUI.Update(gameTime);
 
-bool gameChangedVisuals = UpdateMyGame(); // true when your code changed Color, Alpha and the like
-if (!gameChangedVisuals && !GumUI.IsRedrawNeeded)
+bool gameChangedVisuals = UpdateMyGame(); // true when something your game draws outside Gum changed
+if (!GumUI.IsRedrawNeeded && !gameChangedVisuals)
 {
     SuppressDraw();
 }
@@ -47,6 +49,8 @@ if (remaining > 0)
 nextFrameMilliseconds += FrameMilliseconds;
 ```
 
-`IsFixedTimeStep = false` lets the sleep set the frame rate. Vertical sync stays on so drawn frames do not tear.
+`IsFixedTimeStep = false` lets the sleep set the frame rate, because MonoGame's fixed time step waits by spinning the CPU. Vertical sync stays on so drawn frames do not tear.
 
-`Samples/RedrawOnDemandSample` in the Gum repository runs this recipe with a counter that changes once per second.
+Reading `IsRedrawNeeded` costs a walk over everything Gum draws, a fraction of a full draw, so read it once per frame. While a `LineRuntime`, a filled `PolygonRuntime` or an `SvgRuntime` is on screen, `IsRedrawNeeded` is always true.
+
+`Samples/RedrawOnDemandSample` in the Gum repository runs this recipe with a label that counts once per second.

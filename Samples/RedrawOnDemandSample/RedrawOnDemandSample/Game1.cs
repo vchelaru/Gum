@@ -8,9 +8,10 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace RedrawOnDemandSample;
 
-// Draws only when something changed: Gum reports its own changes through GumService.IsRedrawNeeded, and
-// the game reports the rest (here, a counter that ticks once per second). The game paces itself with one
-// sleep per frame, because MonoGame's fixed-step wait spins the CPU while it waits.
+// Draws only when something changed: GumService.IsRedrawNeeded compares what Gum would draw with what it last
+// drew, so the label that counts once per second redraws by itself. A game that draws outside Gum ORs in its
+// own changes. The game paces itself with one sleep per frame, because MonoGame's fixed-step wait spins the CPU
+// while it waits.
 public class Game1 : Game
 {
     const double FrameMilliseconds = 1000.0 / 60.0;
@@ -67,18 +68,15 @@ public class Game1 : Game
         _updateCount++;
         _gum.Update(gameTime);
 
-        // The game's own visual changes. A layout or state change is already in IsRedrawNeeded; a change
-        // that needs neither (Color, Alpha, texture coordinates set in code) must be reported here.
-        bool gameChangedVisuals = false;
         if (gameTime.TotalGameTime.TotalSeconds >= _nextCountSeconds)
         {
             _nextCountSeconds += 1;
             _count++;
             _counter.Text = $"Count: {_count}";
-            gameChangedVisuals = true;
         }
 
-        if (!gameChangedVisuals && !_gum.IsRedrawNeeded)
+        // This sample draws nothing outside Gum, so Gum's answer is the whole answer.
+        if (!_gum.IsRedrawNeeded)
         {
             SuppressDraw();
         }

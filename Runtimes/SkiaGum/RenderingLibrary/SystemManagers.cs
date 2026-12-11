@@ -361,15 +361,6 @@ namespace RenderingLibrary
             }
         }
 
-        /// <summary>
-        /// Whether something these managers draw may have changed since the last full Draw (#9119): a layout ran or
-        /// a state was applied on one of their elements, or an animation ran. Starts true so the first frame draws.
-        /// GumService.IsRedrawNeeded reads it.
-        /// </summary>
-        internal bool IsRedrawNeeded { get; set; } = true;
-
-        void ISystemManagers.NotifyRedrawNeeded() => IsRedrawNeeded = true;
-
         public void InvalidateSurface()
         {
 
@@ -377,7 +368,6 @@ namespace RenderingLibrary
 
         public void Draw()
         {
-            IsRedrawNeeded = false;
             Renderer.Draw(this);
         }
 

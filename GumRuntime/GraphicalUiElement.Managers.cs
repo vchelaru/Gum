@@ -86,7 +86,6 @@ public partial class GraphicalUiElement
         {
             mLayer = layer;
             mManagers = managers;
-            managers.NotifyRedrawNeeded();
 
             AddContainedRenderableToManagers(managers, layer);
 
@@ -123,20 +122,6 @@ public partial class GraphicalUiElement
     public void AttachManagersOnly(ISystemManagers managers)
     {
         mManagers = managers;
-    }
-
-    // Draw on demand (#9119): tells the managers that draw this element that what they show may have changed.
-    // A child added after its parent joined the managers has none of its own, so this climbs to the first that has.
-    private void NotifyRedrawNeeded()
-    {
-        for (GraphicalUiElement? element = this; element != null; element = element.EffectiveParentGue)
-        {
-            if (element.mManagers != null)
-            {
-                element.mManagers.NotifyRedrawNeeded();
-                return;
-            }
-        }
     }
 
     private static void RecursivelyAddIManagedChildren(GraphicalUiElement gue)
@@ -429,7 +414,6 @@ public partial class GraphicalUiElement
 
     public void MoveToLayer(Layer? layer)
     {
-        NotifyRedrawNeeded();
         var layerToRemoveFrom = mLayer;
         if (mLayer == null && mManagers != null)
         {
@@ -504,7 +488,6 @@ public partial class GraphicalUiElement
         // if mManagers is null, then it was never added to the managers
         if (mManagers != null)
         {
-            mManagers.NotifyRedrawNeeded();
             RemoveRenderableFromManagers?.Invoke(mContainedObjectAsIpso!, mManagers);
 
             CustomRemoveFromManagers();

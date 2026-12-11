@@ -1050,10 +1050,6 @@ public partial class GumService : IGumService
         {
             // Safe for animation event handlers that add or remove roots.
             GraphicalUiElement.AnimateEach(list, difference);
-            for (int i = 0; i < list.Count; i++)
-            {
-                ReportRedrawIfActive(list[i]);
-            }
         }
         else
         {
@@ -1065,7 +1061,6 @@ public partial class GumService : IGumService
                 for (int i = 0; i < _rootSnapshot.Count; i++)
                 {
                     _rootSnapshot[i].AnimateSelf(difference);
-                    ReportRedrawIfActive(_rootSnapshot[i]);
                 }
             }
             finally
@@ -1075,31 +1070,10 @@ public partial class GumService : IGumService
         }
     }
 
-    // A root that is not idle after animating ran something this frame (a state animation, an AnimationChain, an
-    // IUpdateEveryFrame control), so what it shows may have changed (#9119). This is the same idle cache that lets
-    // the walk skip quiet subtrees, so any animation kind that runs at all is covered.
-    private void ReportRedrawIfActive(GraphicalUiElement root)
-    {
-        if (!root.IsIdle)
-        {
-            MarkRedrawNeeded();
-        }
-    }
-
     #endregion
 
     /// <inheritdoc/>
     public bool IsRedrawNeeded => (_systemManagers ?? SystemManagers.Default)?.IsRedrawNeeded ?? true;
-
-    // The same managers Draw uses.
-    private void MarkRedrawNeeded()
-    {
-        SystemManagers? managers = _systemManagers ?? SystemManagers.Default;
-        if (managers != null)
-        {
-            managers.IsRedrawNeeded = true;
-        }
-    }
 
     public void Draw()
     {

@@ -302,4 +302,11 @@ internal class Arc : RenderableShapeBase
             ShapeRenderer.PopView();
         }
     }
+
+    // Redraw fingerprint (#9119).
+    protected override ulong MixOwnRedrawFingerprint(ulong hash)
+    {
+        hash = global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, StartAngle), SweepAngle);
+        return global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, Thickness), IsEndRounded);
+    }
 }

@@ -81,14 +81,31 @@ public partial class SystemManagers : ISystemManagers
     // Explicit for the same reason as GumService: see IGumService.Context.
     global::Gum.GumContext? ISystemManagers.Context => Context;
 
-    /// <summary>
-    /// Whether something these managers draw may have changed since the last full <see cref="Draw()"/> (#9119):
-    /// a layout ran or a state was applied on one of their elements, or an animation ran. Starts true so the
-    /// first frame draws. GumService.IsRedrawNeeded reads it.
-    /// </summary>
-    internal bool IsRedrawNeeded { get; set; } = true;
+    // Draw on demand (#9119): the fingerprint of what the last full Draw() showed, and the one the last
+    // IsRedrawNeeded read computed. Once a game has read IsRedrawNeeded, a Draw() with no read before it (a game
+    // that draws for its own reasons and skips the read) computes the fingerprint itself.
+    private bool _isRedrawTracked;
+    private ulong _drawnFingerprint;
+    private bool _hasDrawnFingerprint;
+    private ulong _readFingerprint;
+    private bool _hasReadFingerprint;
 
-    void ISystemManagers.NotifyRedrawNeeded() => IsRedrawNeeded = true;
+    /// <summary>
+    /// Whether what the next full <see cref="Draw()"/> would show differs from what the last one showed (#9119).
+    /// Each read fingerprints the draw list the renderer would build (visible, not culled renderables and the values
+    /// they draw with), so a change to anything hidden or culled never asks for a redraw. GumService.IsRedrawNeeded
+    /// reads it.
+    /// </summary>
+    internal bool IsRedrawNeeded
+    {
+        get
+        {
+            _readFingerprint = Renderer.ComputeRedrawFingerprint();
+            _hasReadFingerprint = true;
+            _isRedrawTracked = true;
+            return !_hasDrawnFingerprint || _drawnFingerprint != _readFingerprint;
+        }
+    }
 
 #if !RAYLIB
     // The managers below are created in Initialize.
@@ -462,6 +479,8 @@ public partial class SystemManagers : ISystemManagers
     /// <exception cref="InvalidOperationException">Exception thrown if the SystemManagers hasn't yet been initialized.</exception>
     public void Activity(double currentTime)
     {
+        // A new frame: a read from a frame whose draw was skipped no longer describes the scene.
+        _hasReadFingerprint = false;
 #if !RAYLIB
         if (currentTime != _lastActivityTime)
         {
@@ -478,10 +497,7 @@ public partial class SystemManagers : ISystemManagers
         }
 #endif
 
-        if (SpriteManager.ActivityReportingAnimation(currentTime))
-        {
-            IsRedrawNeeded = true;
-        }
+        SpriteManager.Activity(currentTime);
 #endif
     }
 
@@ -505,7 +521,16 @@ public partial class SystemManagers : ISystemManagers
 
     public void Draw()
     {
-        IsRedrawNeeded = false;
+        // A change made between the read and this draw shows now but is not in the fingerprint, so the next read
+        // reports one extra redraw, never a missed one.
+        if (_isRedrawTracked && !_hasReadFingerprint)
+        {
+            _readFingerprint = Renderer.ComputeRedrawFingerprint();
+            _hasReadFingerprint = true;
+        }
+        _drawnFingerprint = _readFingerprint;
+        _hasDrawnFingerprint = _hasReadFingerprint;
+        _hasReadFingerprint = false;
         Renderer.Draw(this);
     }
 

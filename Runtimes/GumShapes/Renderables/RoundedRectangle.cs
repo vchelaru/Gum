@@ -385,4 +385,12 @@ public class RoundedRectangle : RenderableShapeBase,
         return true;
     }
 
+
+    // Redraw fingerprint (#9119).
+    protected override ulong MixOwnRedrawFingerprint(ulong hash)
+    {
+        hash = global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, CornerRadius), FillInset);
+        hash = global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, CustomRadiusTopLeft), CustomRadiusTopRight);
+        return global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(global::RenderingLibrary.Graphics.RedrawFingerprint.Mix(hash, CustomRadiusBottomRight), CustomRadiusBottomLeft);
+    }
 }

@@ -101,11 +101,9 @@ namespace RenderingLibrary
         void Draw();
 
         /// <summary>
-        /// Whether Gum changed, or may have changed, what is on screen since the last <see cref="Draw"/>: a layout
-        /// ran, a state was applied (hover, pressed, focus, or a state the game applied), or an animation ran.
-        /// A game that skips drawing idle frames ORs this with its own changes and skips the draw when both are
-        /// false. Changes that need no layout or state, such as setting Color or Alpha in code, are the game's to
-        /// report. A service that does not track changes returns true.
+        /// Whether what Gum would draw now differs from what the last <see cref="Draw"/> showed. Hidden elements and
+        /// elements clipped out of view do not count. A game that skips drawing idle frames ORs this with changes to what it
+        /// draws outside Gum. A service that does not track changes returns true.
         /// </summary>
         bool IsRedrawNeeded => true;
 

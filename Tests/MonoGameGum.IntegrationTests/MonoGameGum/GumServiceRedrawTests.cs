@@ -1,10 +1,10 @@
 using Gum.DataTypes.Variables;
 using Gum.Forms;
+using Gum.Forms.Controls;
 using Gum.Forms.Controls.Games;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
-using Moq;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
@@ -12,9 +12,8 @@ using System;
 namespace MonoGameGum.IntegrationTests.MonoGameGum;
 
 /// <summary>
-/// <see cref="Gum.GumService.IsRedrawNeeded"/> (#9119): set by a layout, a state application, a change to
-/// what is drawn (visibility, children, layers) or a running animation since the last Draw, cleared by Draw,
-/// and tracked per service.
+/// <see cref="Gum.GumService.IsRedrawNeeded"/> (#9119): true when a fingerprint of what Draw would show differs
+/// from the one read before the last Draw. Hidden and culled renderables never count. Tracked per service.
 /// </summary>
 [Collection(SharedGame.CollectionName)]
 public class GumServiceRedrawTests : BaseTestClass
@@ -61,37 +60,6 @@ public class GumServiceRedrawTests : BaseTestClass
         rectangle.ApplyState(dim);
 
         GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore, "the state must change appearance only");
-        game.A.IsRedrawNeeded.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void IsRedrawNeeded_ShouldBeTrue_WhileAnimationRuns()
-    {
-        using RedrawGame game = new RedrawGame(serviceCount: 1);
-        game.RunOneFrame();
-        InteractiveGue animated = new InteractiveGue(new InvisibleRenderable());
-        animated.FormsControlAsObject = new AlwaysActiveControl();
-        game.A.Root.Children.Add(animated);
-        game.Settle(game.A);
-        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
-
-        game.Tick(game.A);
-
-        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore, "only the animation should report a change");
-        game.A.IsRedrawNeeded.ShouldBeTrue();
-    }
-
-    [Fact]
-    public void IsRedrawNeeded_ShouldBeTrue_WhileLegacySpriteAnimationRuns()
-    {
-        using RedrawGame game = new RedrawGame(serviceCount: 1);
-        game.RunOneFrame();
-        Sprite sprite = new Sprite(null) { Animation = new Mock<IAnimation>().Object, Animate = true };
-        game.A.SystemManagers.SpriteManager.Add(sprite);
-        game.Settle(game.A);
-
-        game.Tick(game.A);
-
         game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
@@ -273,7 +241,8 @@ public class GumServiceRedrawTests : BaseTestClass
         using RedrawGame game = new RedrawGame(serviceCount: 1);
         game.RunOneFrame();
         DialogBox dialogBox = game.AddDialogBox(game.A);
-        dialogBox.LettersPerSecond = 10;
+        // Two letters a frame, so the next tick shows more text.
+        dialogBox.LettersPerSecond = 120;
         game.Settle(game.A);
         game.Settle(game.A);
         dialogBox.Show("hello there");
@@ -284,12 +253,193 @@ public class GumServiceRedrawTests : BaseTestClass
         game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
-    // Reports work every frame, like a DialogBox that is still typing.
-    private sealed class AlwaysActiveControl : IUpdateEveryFrame
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_WhenSameStateReappliedOnHoveredItem()
     {
-        public void Activity(double secondDifference) { }
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        ListBox listBox = new ListBox();
+        listBox.Items.Add("one");
+        listBox.Items.Add("two");
+        game.A.Root.Children.Add(listBox.Visual);
+        game.Settle(game.A);
+        game.Settle(game.A);
+        ListBoxItem item = (ListBoxItem)listBox.ListBoxItems[0];
 
-        bool IUpdateEveryFrame.IsActivityNeeded => true;
+        // What every mouse move over an item does: the item applies the state it already shows.
+        item.UpdateState();
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_WhenComboBoxOpenAndIdle()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        ComboBox comboBox = new ComboBox();
+        comboBox.Items.Add("one");
+        comboBox.Items.Add("two");
+        game.A.Root.Children.Add(comboBox.Visual);
+        game.Settle(game.A);
+        comboBox.IsDropDownOpen = true;
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        game.Tick(game.A);
+
+        comboBox.IsDropDownOpen.ShouldBeTrue();
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterWindowMovedByDrag()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        Window window = new Window();
+        game.A.Root.Children.Add(window.Visual);
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        // What Window's drag handler does each frame of a drag.
+        window.Visual.X += 40;
+        window.Visual.Y += 25;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_AfterHiddenElementChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangle = game.AddRectangle(game.A);
+        rectangle.Visible = false;
+        game.Settle(game.A);
+        StateSave dim = new StateSave { Name = "Dim" };
+        dim.Variables.Add(new VariableSave { Name = "Alpha", Value = 100, SetsValue = true });
+
+        rectangle.Width = 123;
+        rectangle.Color = Color.Red;
+        rectangle.ApplyState(dim);
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterColorSetInCode()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangle = game.AddRectangle(game.A);
+        game.Settle(game.A);
+        int layoutsBefore = GraphicalUiElement.UpdateLayoutCallCount;
+
+        rectangle.Color = Color.Red;
+
+        GraphicalUiElement.UpdateLayoutCallCount.ShouldBe(layoutsBefore, "a color change runs no layout");
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_AfterDrawWithoutRead()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        ColoredRectangleRuntime rectangle = game.AddRectangle(game.A);
+        game.Settle(game.A);
+
+        // A game that draws for its own reasons skips the read; the draw records what it showed.
+        rectangle.Color = Color.Red;
+        game.A.Draw();
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_BeforeFirstDraw()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        game.AddRectangle(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_OnFrameAfterLabelTextChangeWasDrawn()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        Label label = new Label();
+        label.Text = "Count: 0";
+        game.A.Root.Children.Add(label.Visual);
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        // An idle frame: read, nothing to draw.
+        game.Tick(game.A);
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+        // The sample's order: Update, then the game's own change, then a draw with no read.
+        game.Tick(game.A);
+        label.Text = "Count: 1";
+        game.A.Draw();
+        game.Tick(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_OnIdleFrameWithRoundedRectangle()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        game.A.Root.Children.Add(new RoundedRectangleRuntime { Width = 80, Height = 40, CornerRadius = 6 });
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        game.Tick(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterRoundedRectangleStrokeWidthChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        RoundedRectangleRuntime shape = new RoundedRectangleRuntime { Width = 80, Height = 40, IsFilled = false, StrokeWidth = 2 };
+        game.A.Root.Children.Add(shape);
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        // Reaches the renderable only in PreRender, during Draw.
+        shape.StrokeWidth = 5;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterRoundedRectangleCornerRadiusChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        RoundedRectangleRuntime shape = new RoundedRectangleRuntime { Width = 80, Height = 40, CornerRadius = 6 };
+        game.A.Root.Children.Add(shape);
+        game.Settle(game.A);
+        game.Settle(game.A);
+
+        shape.CornerRadius = 12;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
     private sealed class RedrawGame : SharedGameLease
@@ -308,6 +458,8 @@ public class GumServiceRedrawTests : BaseTestClass
         protected override void OnInitialize()
         {
             A.Initialize(Game, DefaultVisualsVersion.V3);
+            // Every shape test here sets up its own lease; the renderer is shared on the device.
+            Gum.Renderables.ShapeRenderer.Self.Initialize(GraphicsDevice, Content);
             if (_serviceCount > 1)
             {
                 B = new Gum.GumService();
@@ -332,10 +484,12 @@ public class GumServiceRedrawTests : BaseTestClass
             return dialogBox;
         }
 
-        /// <summary>Updates, then draws, so the next frame starts with nothing undrawn.</summary>
+        /// <summary>Updates, reads IsRedrawNeeded (which records the fingerprint), then draws, so the next frame
+        /// starts with nothing undrawn.</summary>
         public void Settle(Gum.GumService service)
         {
             Tick(service);
+            _ = service.IsRedrawNeeded;
             service.Draw();
         }
 
