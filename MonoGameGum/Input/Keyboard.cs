@@ -48,6 +48,15 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
     public TimeSpan RepeatRate { get; set; } = KeyRepeatTimer.DefaultRate;
 
     /// <summary>
+    /// Web builds only: whether Tab and Shift+Tab stay in the game while it has focus. When true (the default),
+    /// Gum blocks the browser's own Tab action, so Tab moves between Gum controls instead of moving the
+    /// browser's focus off the game. Setting it to false stops Gum from blocking Tab; on KNI web builds this lets
+    /// keyboard users Tab past a game embedded in a page. Gum never blocks Tab inside another element on the page,
+    /// such as an HTML text input, or Tab with Ctrl, Alt or Meta held.
+    /// </summary>
+    public bool KeepTabInGame { get; set; } = true;
+
+    /// <summary>
     /// Returns whether either Shift key is currently held down.
     /// </summary>
     public bool IsShiftDown => KeyDownCore(Keys.LeftShift) || KeyDownCore(Keys.RightShift);

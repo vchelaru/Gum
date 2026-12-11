@@ -52,6 +52,8 @@ globalThis.gumAutomationConnect = (execute) => {
     get: (name, property) => call('get', { name, property }),
     set: (name, property, value) => call('set', { name, property, value }),
     ariaSnapshot: () => call('ariaSnapshot'),
+    focused: () => call('focused'),
+    setKeepTabInGame: (value) => call('setKeepTabInGame', { value }),
     bounds: (name) => {
       const b = call('bounds', { name });
       const canvas = document.querySelector('canvas');
@@ -120,6 +122,12 @@ globalThis.gumAutomationConnect = (execute) => {
                 };
             case "find":
                 return Describe(Require(args));
+            case "focused":
+                // The name of the visual of the control that has keyboard focus, or null.
+                return (InteractiveGue.CurrentInputReceiver as Gum.Forms.Controls.FrameworkElement)?.Visual?.Name;
+            case "setKeepTabInGame":
+                GumUI.Keyboard.KeepTabInGame = args.GetProperty("value").GetBoolean();
+                return true;
             case "ariaSnapshot":
                 // Playwright ARIA snapshot YAML; a test can pass it to toMatchAriaSnapshot.
                 return GumUI.GetAriaSnapshot();
