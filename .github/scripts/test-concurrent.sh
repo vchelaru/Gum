@@ -23,15 +23,16 @@ manifest="$(mktemp)"; tr -d '\015' < "$manifest_file" > "$manifest"
 slnf="${2:-Tests/CiTestProjects.slnf}"
 results="TestResults"
 
-manifest_projects="$(grep -vE '^[[:space:]]*(#|$)' "$manifest" | awk '{print $2}' | sort)"
+manifest_projects="$(grep -vE '^[[:space:]]*(#|$)' "$manifest" | awk '{print $2}' | sort -u)"
+# A project may be split across several lines only when every one of them has a --filter.
+dupes="$(grep -vE '^[[:space:]]*(#|$)' "$manifest" | awk '{ n[$2]++; if ($0 !~ /--filter/) u[$2] = 1 } END { for (p in n) if (n[p] > 1 && u[p]) print p }')"
+[ -z "$dupes" ] || { echo "::error::$manifest_file lists a project twice without a --filter on every line: $dupes"; exit 1; }
 if [ "$slnf" = "-" ]; then
-  dupes="$(echo "$manifest_projects" | uniq -d)"
-  [ -z "$dupes" ] || { echo "::error::$manifest_file lists a project twice: $dupes"; exit 1; }
   for p in $manifest_projects; do
     [ -d "$p" ] || { echo "::error::$manifest_file lists $p, which is not a directory."; exit 1; }
   done
 else
-  # The manifest must list exactly the projects the build step compiles (the slnf), each once.
+  # The manifest must list exactly the projects the build step compiles (the slnf).
   slnf_projects="$(grep -o '"[^"]*\.csproj"' "$slnf" | tr -d '"' | sed -E 's#\\+#/#g; s#/[^/]*$##' | sort)"
   if [ "$slnf_projects" != "$manifest_projects" ]; then
     echo "::error::$manifest_file and $slnf list different test projects."
