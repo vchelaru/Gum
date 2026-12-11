@@ -1,7 +1,6 @@
 using System.Reflection;
 using Gum.Forms;
 using Gum.Wireframe;
-using Microsoft.Xna.Framework;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
 using GumKeys = Gum.Forms.Input.Keys;
@@ -25,7 +24,7 @@ public sealed class GumAutomationException : Exception
 /// after Gum has processed it: <see cref="Click(string, MouseButton)"/> is a move frame, a push frame
 /// and a release frame. Call <see cref="Install"/> once before driving.
 /// </remarks>
-public sealed class GumDriver
+public sealed partial class GumDriver
 {
     private readonly Action _runOneFrame;
     private readonly Func<IEnumerable<GraphicalUiElement?>> _roots;
@@ -51,7 +50,7 @@ public sealed class GumDriver
             () =>
             {
                 total += step;
-                service.Update(new GameTime(total, step));
+                UpdateService(service, total, step);
             },
             () => RootsOf(service));
     }
@@ -59,6 +58,12 @@ public sealed class GumDriver
     /// <summary>The modal, popup and main roots of <paramref name="service"/>, topmost first.</summary>
     public static IEnumerable<GraphicalUiElement?> RootsOf(GumService service) =>
         GumElementLookup.RootsOf(service);
+
+    // Runtime adapter: one Gum update at total game time total, step since the last one.
+    private static partial void UpdateService(GumService service, TimeSpan total, TimeSpan step);
+
+    // Runtime adapter: the screen pixel where the renderer's viewport starts.
+    private static partial (int Left, int Top) ViewportOffset(Renderer renderer);
 
     /// <summary>The cursor Forms reads once <see cref="Install"/> has run.</summary>
     public ScriptedCursor Cursor { get; } = new ScriptedCursor();
@@ -86,6 +91,7 @@ public sealed class GumDriver
     {
         for (int i = 0; i < frames; i++)
         {
+            Keyboard.BeginFrame();
             _runOneFrame();
             FrameCount++;
         }
@@ -116,13 +122,7 @@ public sealed class GumDriver
             return ((int)worldX, (int)worldY);
         }
         Camera camera = renderer.Camera;
-#if KNISKIA
-        // Skia hosts draw into a canvas that fills the window, so there is no viewport inset.
-        (int left, int top) = (0, 0);
-#else
-        Rectangle? viewport = renderer.GraphicsDevice?.Viewport.Bounds;
-        (int left, int top) = (viewport?.Left ?? 0, viewport?.Top ?? 0);
-#endif
+        (int left, int top) = ViewportOffset(renderer);
         return ((int)((worldX - camera.X) * camera.Zoom + left),
             (int)((worldY - camera.Y) * camera.Zoom + top));
     }

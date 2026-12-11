@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The raylib adapter; Gum.Automation.Raylib compiles it instead of GumAutomation.Xna.cs. -->
+    <Compile Remove="GumAutomation.Raylib.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
     <ProjectReference Include="..\..\MonoGameGum\MonoGameGum.csproj" />
   </ItemGroup>

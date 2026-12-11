@@ -25,6 +25,12 @@ public class BasicShapes
 
     static readonly GumGallery gallery = new GumGallery();
 
+#if DEBUG
+    // Plays an NDJSON script when launched with --gum-automation <script>; null otherwise.
+    // Automation/smoke.ndjson has the launch command; GumAutomationHost documents the flags.
+    static Gum.Automation.GumAutomationHost? _automation;
+#endif
+
     // Manual-camera demo state. When _useManualCamera is true the render loop calls
     // GumUI.Draw(_manualCamera) instead of GumUI.Draw(), exercising the new
     // Draw(Camera2D) overload (#2846). Arrow keys pan; mouse wheel zooms.
@@ -63,6 +69,10 @@ public class BasicShapes
         SetConfigFlags(screenshotPath != null
             ? ConfigFlags.UnfocusedWindow
             : ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
+#if DEBUG
+        // Before InitWindow, so --gum-automation-hide can open the window without focus.
+        _automation = Gum.Automation.GumAutomationHost.FromArgs(Environment.GetCommandLineArgs());
+#endif
         InitWindow(screenWidth, screenHeight, "Gum raylib gallery");
 
         GumUI.Initialize();
@@ -100,6 +110,9 @@ public class BasicShapes
 
         while (!WindowShouldClose())
         {
+#if DEBUG
+            _automation?.BeforeUpdate();
+#endif
             GumUI.Update(GetTime());
 
             gallery.Tick(GetFrameTime());

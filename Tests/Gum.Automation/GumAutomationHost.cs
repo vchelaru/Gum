@@ -1,27 +1,28 @@
 using System.Collections.Concurrent;
 using Gum.Wireframe;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 
 namespace Gum.Automation;
 
 /// <summary>
-/// Plays an NDJSON script against a running MonoGame app from inside its own loop: the script runs
-/// on a worker thread and the game thread hands it one frame at a time, so the app renders and pumps
+/// Plays an NDJSON script against a running app from inside its own loop: the script runs on a
+/// worker thread and the game thread hands it one frame at a time, so the app renders and pumps
 /// window messages normally while every Gum input comes from the script.
 /// </summary>
 /// <remarks>
 /// Wiring (debug/automation builds only):
 /// <code>
-/// // Game constructor:   _automation = GumAutomationHost.FromArgs(Environment.GetCommandLineArgs(), this);
+/// // at startup:         _automation = GumAutomationHost.FromArgs(Environment.GetCommandLineArgs(), this); // MonoGame/KNI
+/// //                     _automation = GumAutomationHost.FromArgs(Environment.GetCommandLineArgs());       // raylib, before InitWindow
 /// // top of Update:      _automation?.BeforeUpdate();
 /// </code>
-/// Launch with <c>--gum-automation script.ndjson</c>; add <c>--gum-automation-hide</c> to park the
-/// window off-screen without focus (Windows). The report is written to stdout and, with
+/// Launch with <c>--gum-automation script.ndjson</c>; add <c>--gum-automation-hide</c> to keep the
+/// window off-screen without focus. The report is written to stdout and, with
 /// <c>--gum-automation-report path</c>, to a file; the process exit code is 0 when every line passed.
 /// The game thread is blocked while a script line runs, so lines may read Gum state safely.
+/// <c>FromArgs</c> and the screenshot and hide code are in the runtime's adapter file
+/// (GumAutomation.Xna.cs or GumAutomation.Raylib.cs); everything here is the same on every runtime.
 /// </remarks>
-public sealed class GumAutomationHost
+public sealed partial class GumAutomationHost
 {
     /// <summary>Followed by the path of the NDJSON script to play.</summary>
     public const string ScriptFlag = "--gum-automation";
@@ -41,10 +42,10 @@ public sealed class GumAutomationHost
     private bool _frameInFlight;
     private Thread? _worker;
 
-    /// <summary>Creates a host. Prefer <see cref="FromArgs"/> for a real game.</summary>
+    /// <summary>Creates a host. Prefer <c>FromArgs</c> for a real game.</summary>
     /// <param name="script">The NDJSON script text.</param>
     /// <param name="roots">The Gum roots searched by name, topmost first.</param>
-    /// <param name="game">The game kept active while unfocused, or null.</param>
+    /// <param name="game">The game kept active while unfocused (MonoGame/KNI), or null.</param>
     /// <param name="parker">Parks the window each frame, or null to leave it alone.</param>
     /// <param name="onFinished">Runs on the game thread once the script ends.</param>
     public GumAutomationHost(string script, Func<IEnumerable<GraphicalUiElement?>> roots, object? game,
@@ -58,17 +59,18 @@ public sealed class GumAutomationHost
     }
 
     /// <summary>
-    /// A host for <paramref name="game"/> when <paramref name="args"/> contain <see cref="ScriptFlag"/>,
-    /// otherwise null. Uses <see cref="GumService.Default"/>'s roots and a screenshot writer that renders
-    /// Gum into a render target.
+    /// The host a runtime's <c>FromArgs</c> returns: reads the flags, parks the window when asked,
+    /// searches <see cref="GumService.Default"/>'s roots then <paramref name="extraRoots"/>, writes the
+    /// report, sets the exit code and calls <paramref name="exit"/> once the script ends.
     /// </summary>
     /// <param name="args">The process arguments.</param>
-    /// <param name="game">The game the script drives.</param>
-    /// <param name="extraRoots">
-    /// Elements searched by name after GumService's roots, for visuals added with
-    /// <c>AddToManagers</c> instead of <c>AddToRoot</c>. Enumerated on each search, so a list filled later works.
-    /// </param>
-    public static GumAutomationHost? FromArgs(string[] args, Game game, IEnumerable<GraphicalUiElement>? extraRoots = null)
+    /// <param name="game">The game kept active while unfocused, or null.</param>
+    /// <param name="extraRoots">Elements searched after GumService's roots, enumerated on each search.</param>
+    /// <param name="hideBeforeShow">Keeps the window off-screen from its first frame; runs only when the window is parked (<see cref="HideFlag"/> on Windows).</param>
+    /// <param name="saveFrame">Writes the current Gum frame to a PNG path; runs on the game thread.</param>
+    /// <param name="exit">Ends the app; the exit code is already set.</param>
+    private static GumAutomationHost? FromArgs(string[] args, object? game, IEnumerable<GraphicalUiElement>? extraRoots,
+        Action hideBeforeShow, Action<string> saveFrame, Action exit)
     {
         string? scriptPath = ValueAfter(args, ScriptFlag);
         if (scriptPath == null)
@@ -80,7 +82,7 @@ public sealed class GumAutomationHost
         IntPtr foregroundAtStart = AutomationWindowParker.ForegroundWindow();
         if (parker != null)
         {
-            HideBeforeFirstShow(game);
+            hideBeforeShow();
         }
 
         GumAutomationHost? host = null;
@@ -100,101 +102,16 @@ public sealed class GumAutomationHost
                     File.WriteAllText(reportPath, report);
                 }
                 Environment.ExitCode = result.Passed ? 0 : 1;
-                game.Exit();
+                exit();
             });
-        host.Driver.ScreenshotWriter = path => host.RunOnGameThread(() => SaveGumFrame(game.GraphicsDevice, path));
+        host.Driver.ScreenshotWriter = path => host.RunOnGameThread(() =>
+        {
+            CreateFolderOf(path);
+            saveFrame(path);
+        });
         return host;
     }
 
-    /// <summary>
-    /// Keeps the window off-screen and unfocused from its first frame. MonoGame DesktopGL creates the
-    /// SDL window hidden, sizes and centers it when the device is created, and shows it when the loop
-    /// starts. SDL's <c>SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN</c> hint (read from the environment when
-    /// the window is shown) stops that show from taking focus, and moving the window once the device
-    /// exists puts it off-screen before it is shown.
-    /// </summary>
-    private static void HideBeforeFirstShow(Game game)
-    {
-        Environment.SetEnvironmentVariable("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
-#if KNISKIA
-        // KNI's GameWindow has no Position, but its desktop backend is SDL too: it creates the SDL
-        // window hidden with the device, pulls an off-screen position back onto a display when the
-        // device change ends (after DeviceCreated), and shows the window when the loop starts.
-        // Window.Handle is the SDL window, so it is moved through SDL from a component's Initialize,
-        // which runs after the device change and before the show.
-        Action moveOffScreen = () => SdlMoveOffScreen(game.Window.Handle);
-        game.Components.Add(new RunOnInitialize(game, moveOffScreen));
-#else
-        Point offScreen = new Point(-32000, -32000);
-        Action moveOffScreen = () => game.Window.Position = offScreen;
-#endif
-        moveOffScreen();
-        if (game.Services.GetService(typeof(IGraphicsDeviceService)) is IGraphicsDeviceService graphics)
-        {
-            graphics.DeviceCreated += (_, _) => moveOffScreen();
-            graphics.DeviceReset += (_, _) => moveOffScreen();
-        }
-    }
-
-#if KNISKIA
-    private static void SdlMoveOffScreen(IntPtr sdlWindow)
-    {
-        if (sdlWindow == IntPtr.Zero)
-        {
-            return;
-        }
-        SdlSetWindowPosition? setPosition = LoadSdlSetWindowPosition();
-        if (setPosition == null)
-        {
-            // The parker still moves the window on the first Update; only the pre-show move is lost.
-            Console.Error.WriteLine("Gum automation: SDL_SetWindowPosition was not found, so the window " +
-                "is parked from the first Update instead of before it is shown.");
-            return;
-        }
-        setPosition(sdlWindow, -32000, -32000);
-    }
-
-    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
-    private delegate void SdlSetWindowPosition(IntPtr window, int x, int y);
-
-    private static SdlSetWindowPosition? _sdlSetWindowPosition;
-
-    // KNI's SDL binding is internal, so the SDL2 library KNI loaded is resolved by its platform name.
-    private static SdlSetWindowPosition? LoadSdlSetWindowPosition()
-    {
-        if (_sdlSetWindowPosition != null)
-        {
-            return _sdlSetWindowPosition;
-        }
-        string[] names = OperatingSystem.IsWindows() ? new[] { "SDL2.dll", "SDL2" }
-            : OperatingSystem.IsMacOS() ? new[] { "libSDL2-2.0.0.dylib", "libSDL2.dylib", "SDL2" }
-            : new[] { "libSDL2-2.0.so.0", "libSDL2.so", "SDL2" };
-        foreach (string name in names)
-        {
-            if (System.Runtime.InteropServices.NativeLibrary.TryLoad(name, typeof(GumAutomationHost).Assembly, null, out IntPtr library)
-                && System.Runtime.InteropServices.NativeLibrary.TryGetExport(library, "SDL_SetWindowPosition", out IntPtr export))
-            {
-                _sdlSetWindowPosition = System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<SdlSetWindowPosition>(export);
-                return _sdlSetWindowPosition;
-            }
-        }
-        return null;
-    }
-
-    private sealed class RunOnInitialize : GameComponent
-    {
-        private readonly Action _action;
-
-        public RunOnInitialize(Game game, Action action) : base(game) => _action = action;
-
-        public override void Initialize()
-        {
-            _action();
-            base.Initialize();
-        }
-    }
-
-#endif
     /// <summary>The driver the script runs through.</summary>
     public GumDriver Driver { get; }
 
@@ -276,51 +193,6 @@ public sealed class GumAutomationHost
         {
             throw new GumAutomationException($"{error.GetType().Name}: {error.Message}");
         }
-    }
-
-    private static void SaveGumFrame(GraphicsDevice device, string path)
-    {
-        PresentationParameters parameters = device.PresentationParameters;
-#if KNISKIA
-        // Gum draws into any SKCanvas, so the frame is rendered into an offscreen Skia surface. The
-        // game's own canvas (or none, before the game's first Draw) is put back afterwards.
-        global::RenderingLibrary.SystemManagers managers = global::RenderingLibrary.SystemManagers.Default;
-        SkiaSharp.SKCanvas? previousCanvas = null;
-        try
-        {
-            previousCanvas = managers.Canvas;
-        }
-        catch (InvalidOperationException)
-        {
-            // The getter throws until a canvas is assigned; the game has not drawn yet.
-        }
-        using SkiaSharp.SKSurface surface = SkiaSharp.SKSurface.Create(
-            new SkiaSharp.SKImageInfo(parameters.BackBufferWidth, parameters.BackBufferHeight));
-        surface.Canvas.Clear(SkiaSharp.SKColors.Black);
-        try
-        {
-            managers.Canvas = surface.Canvas;
-            managers.Draw();
-        }
-        finally
-        {
-            managers.Canvas = previousCanvas!;
-        }
-        CreateFolderOf(path);
-        using SkiaSharp.SKImage image = surface.Snapshot();
-        using SkiaSharp.SKData png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-        using FileStream stream = File.Create(path);
-        png.SaveTo(stream);
-#else
-        using RenderTarget2D target = new RenderTarget2D(device, parameters.BackBufferWidth, parameters.BackBufferHeight);
-        device.SetRenderTarget(target);
-        device.Clear(Color.Black);
-        GumService.Default.Draw();
-        device.SetRenderTarget(null);
-        CreateFolderOf(path);
-        using FileStream stream = File.Create(path);
-        target.SaveAsPng(stream, target.Width, target.Height);
-#endif
     }
 
     private static void CreateFolderOf(string path)

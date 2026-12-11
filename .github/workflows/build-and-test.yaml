@@ -121,7 +121,7 @@ jobs:
               - 'Tests/BrutalGum.Vulkan.Tests/**'
               - 'Tests/SkiaHost.TestsCommon/**'
               - 'Tests/Gum.ProjectServices.*.Tests/**'
-              - 'Tests/Gum.Automation/**'
+              - 'Tests/Gum.Automation*/**'
               - 'Tests/Shared/**'
               - 'Tests/TestOrdering/**'
               - 'Tests/CiTestProjects.slnf'

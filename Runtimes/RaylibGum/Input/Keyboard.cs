@@ -165,6 +165,13 @@ public class Keyboard : IInputReceiverKeyboard
     #endregion
 
     /// <summary>
+    /// The raylib key Gum reads for <paramref name="key"/>, or null when raylib has none. A subclass that
+    /// overrides the raylib key queries (for automation and tests) uses it to answer them from Gum keys.
+    /// </summary>
+    protected static KeyboardKey? ToRaylibKey(GumKeys key) =>
+        _gumToRaylib.TryGetValue(key, out KeyboardKey raylibKey) ? raylibKey : null;
+
+    /// <summary>
     /// Returns true if either the left or right shift key is currently pressed down.
     /// </summary>
     public bool IsShiftDown => KeyDown(GumKeys.LeftShift) || KeyDown(GumKeys.RightShift);

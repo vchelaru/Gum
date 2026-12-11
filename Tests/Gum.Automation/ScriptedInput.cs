@@ -1,19 +1,5 @@
-using Gum.Input;
 using System.Text;
-using Microsoft.Xna.Framework;
 using GumKeys = Gum.Forms.Input.Keys;
-using Keyboard = Gum.Input.Keyboard;
-using Keys = Microsoft.Xna.Framework.Input.Keys;
-using KeyboardState = Microsoft.Xna.Framework.Input.KeyboardState;
-#if KNISKIA
-// KniSkiaGum's cursor reads Gum's engine-neutral mouse state; its keyboard takes typed text through
-// PolledKeyboard.AppendTypedText.
-using ButtonState = Gum.Input.ButtonState;
-using MouseState = Gum.Input.MouseState;
-#else
-using Microsoft.Xna.Framework.Input;
-using Microsoft.Xna.Framework.Input.Touch;
-#endif
 
 namespace Gum.Automation;
 
@@ -29,18 +15,16 @@ public enum MouseButton
 }
 
 /// <summary>
-/// Gum's real <see cref="Cursor"/> whose input source is scripted state instead of the OS mouse: it
-/// overrides only <see cref="Cursor.GetMouseState"/> (and, on MonoGame, <c>GetTouchCollection</c>), so
-/// Gum's unmodified Activity does push, click, double-click, drag and roll-over. Positions are screen pixels.
+/// Gum's real <c>Cursor</c> whose input source is scripted state instead of the OS mouse. This half
+/// holds the state and is the same on every runtime; the runtime's adapter file derives from that
+/// runtime's <c>Cursor</c> and overrides only its <c>GetMouseState</c>, so Gum's unmodified Activity
+/// does push, click, double-click, drag and roll-over. Positions are screen pixels.
 /// </summary>
-public sealed class ScriptedCursor : Cursor
+public sealed partial class ScriptedCursor
 {
     private int _x;
     private int _y;
     private int _wheel;
-
-    /// <summary>Creates a cursor with no window and every button up at (0, 0).</summary>
-    public ScriptedCursor() : base((GameWindow?)null) { }
 
     /// <summary>Whether the primary button is held on the next frame.</summary>
     public bool PrimaryHeld { get; set; }
@@ -78,76 +62,57 @@ public sealed class ScriptedCursor : Cursor
 
     /// <summary>Turns the wheel; negative scrolls down. One detent is 120 wheel units.</summary>
     public void Scroll(int detents) => _wheel += detents * 120;
-
-#if KNISKIA
-    /// <inheritdoc/>
-    protected override MouseState GetMouseState() => new MouseState
-    {
-        X = _x,
-        Y = _y,
-        ScrollWheelValue = _wheel,
-        LeftButton = PrimaryHeld ? ButtonState.Pressed : ButtonState.Released,
-        MiddleButton = MiddleHeld ? ButtonState.Pressed : ButtonState.Released,
-        RightButton = SecondaryHeld ? ButtonState.Pressed : ButtonState.Released,
-    };
-#else
-    /// <inheritdoc/>
-    protected override MouseState GetMouseState() => new MouseState(_x, _y, _wheel,
-        PrimaryHeld ? ButtonState.Pressed : ButtonState.Released,
-        MiddleHeld ? ButtonState.Pressed : ButtonState.Released,
-        SecondaryHeld ? ButtonState.Pressed : ButtonState.Released,
-        ButtonState.Released, ButtonState.Released);
-
-    /// <inheritdoc/>
-    protected override TouchCollection GetTouchCollection() => new TouchCollection();
-#endif
 }
 
 /// <summary>
-/// Gum's real <see cref="Keyboard"/> whose input source is scripted: held keys come from a
-/// <see cref="KeyboardStateProcessor"/> overriding <c>GetKeyboardState</c>, and typed text from an
-/// override of <c>GetTypedText</c> (on KNI Skia, <c>AppendTypedText</c>). Key repeat and typed-key logic stay Gum's own.
+/// Gum's real <c>Keyboard</c> whose input source is scripted. This half holds the held keys and the
+/// queued text and is the same on every runtime; the runtime's adapter file derives from that
+/// runtime's <c>Keyboard</c> and feeds it this state. Key repeat and typed-key logic stay Gum's own.
 /// </summary>
-public sealed class ScriptedKeyboard : Keyboard
+public sealed partial class ScriptedKeyboard
 {
-    private readonly ScriptedKeyboardState _state = new();
-#if !KNISKIA
+    private readonly HashSet<GumKeys> _held = new();
+    private HashSet<GumKeys> _heldThisFrame = new();
+    private HashSet<GumKeys> _heldLastFrame = new();
     private readonly StringBuilder _pendingText = new();
-#endif
-
-    /// <summary>Creates a keyboard with no keys held and no window.</summary>
-    public ScriptedKeyboard() : base(null)
-    {
-        KeyboardStateProcessor = _state;
-    }
 
     /// <summary>Sets whether <paramref name="key"/> is held on the next frame.</summary>
     public void SetKey(GumKeys key, bool held)
     {
-        Keys xnaKey = (Keys)(int)key;
-        if (held) { _state.Held.Add(xnaKey); } else { _state.Held.Remove(xnaKey); }
+        if (held) { _held.Add(key); } else { _held.Remove(key); }
     }
 
-#if KNISKIA
     /// <summary>Queues text delivered to the focused control on the next frame.</summary>
-    public void QueueText(string text) => AppendTypedText(text);
-#else
-    /// <summary>Queues text delivered to the focused control on the next frame.</summary>
-    public void QueueText(string text) => _pendingText.Append(text);
+    public void QueueText(string text)
+    {
+        _pendingText.Append(text);
+        OnTextQueued();
+    }
 
-    /// <inheritdoc/>
-    protected override string GetTypedText()
+    /// <summary>
+    /// Starts a frame: the keys held now are this frame's keys and the previous frame's become last
+    /// frame's, so a runtime that asks per key for presses and releases (raylib) can tell them apart.
+    /// <see cref="GumDriver"/> calls it before every frame it runs.
+    /// </summary>
+    public void BeginFrame()
+    {
+        (_heldLastFrame, _heldThisFrame) = (_heldThisFrame, _heldLastFrame);
+        _heldThisFrame.Clear();
+        _heldThisFrame.UnionWith(_held);
+    }
+
+    private bool IsHeld(GumKeys key) => _heldThisFrame.Contains(key);
+
+    private bool WasHeld(GumKeys key) => _heldLastFrame.Contains(key);
+
+    // Hands the queued text over once; the next frame's text starts empty.
+    private string TakePendingText()
     {
         string text = _pendingText.ToString();
         _pendingText.Clear();
         return text;
     }
-#endif
 
-    private sealed class ScriptedKeyboardState : KeyboardStateProcessor
-    {
-        public HashSet<Keys> Held { get; } = new();
-
-        protected override KeyboardState GetKeyboardState() => new KeyboardState(Held.ToArray());
-    }
+    // A runtime whose keyboard is handed text (rather than asking for it) implements this.
+    partial void OnTextQueued();
 }
