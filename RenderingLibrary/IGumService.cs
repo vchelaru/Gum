@@ -327,6 +327,13 @@ namespace RenderingLibrary
         }
 
         /// <summary>
+        /// Returns the live UI under <see cref="Root"/>, <see cref="PopupRoot"/> and <see cref="ModalRoot"/>
+        /// as an accessibility tree in Playwright's ARIA snapshot YAML: WAI-ARIA roles, names and states
+        /// for Forms controls, and text for Text visuals. Built from the live tree on each call.
+        /// </summary>
+        string GetAriaSnapshot() => Gum.Forms.AriaSnapshot.ToYaml(Root, PopupRoot, ModalRoot);
+
+        /// <summary>
         /// Gets the single-threaded synchronization context installed by <see cref="UseSingleThreadedAsync"/>,
         /// or null if it has not been called. The default is null.
         /// </summary>

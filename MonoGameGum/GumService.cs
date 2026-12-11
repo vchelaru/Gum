@@ -331,6 +331,14 @@ public partial class GumService : IGumService
     public void ExportSnapshot(string filePath, bool shake = true) =>
         SnapshotExporter.ExportSnapshot(Root, filePath, shake);
 
+    /// <summary>
+    /// Returns the live UI under <see cref="Root"/>, <see cref="PopupRoot"/> and <see cref="ModalRoot"/>
+    /// as an accessibility tree in Playwright's ARIA snapshot YAML: WAI-ARIA roles, names and states
+    /// for Forms controls, and text for Text visuals. Built from the live tree on each call.
+    /// </summary>
+    public string GetAriaSnapshot() =>
+        Gum.Forms.AriaSnapshot.ToYaml(Root, PopupRoot, ModalRoot);
+
     // Composed rather than owned inline so this shares the export logic with GumServiceSkiaBase
     // instead of a second copy (issue #4460). ExtractUnresolvedTextures needs Texture2D.SaveAsPng,
     // which only exists on XNALIKE; the seam is elided (passed null) elsewhere -- same as before
