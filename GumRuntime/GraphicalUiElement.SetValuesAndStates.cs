@@ -2212,6 +2212,7 @@ public partial class GraphicalUiElement
         {
             return; // don't do anything, this would cause infinite recursion
         }
+        EffectiveManagers?.NotifyRedrawNeeded();
 #if FULL_DIAGNOSTICS
         // Dynamic states can be applied in code. It is cumbersome for the user to
         // specify the ParentContainer, especially if the state is to be reused. 
@@ -2318,6 +2319,7 @@ public partial class GraphicalUiElement
 
     public void ApplyState(List<DataTypes.Variables.VariableSaveValues> variableSaveValues)
     {
+        EffectiveManagers?.NotifyRedrawNeeded();
         // Same rule as ApplyState(StateSave): under an outer suspension, leave the flush to it.
         bool didSuspend = false;
         if (GraphicalUiElement.IsAllLayoutSuspended == false && this.IsLayoutSuspended == false)

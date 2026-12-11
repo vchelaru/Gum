@@ -519,6 +519,11 @@ public partial class GraphicalUiElement
         }
         // This should be *after* the return when updating the parent otherwise we double-count layouts
         UpdateLayoutCallCount++;
+        // Only the top of a layout reports a redraw (#9119): the children it visits are in the same tree.
+        if (originatingRequest || gateClimbOnSizeChange)
+        {
+            EffectiveManagers?.NotifyRedrawNeeded();
+        }
         int changesAtLayoutStart = s_layoutChangeCount;
         QueueLiveLayoutOwnersOfThis();
         // Converged again only if this layout finds it so (see Subtree reuse across sessions).

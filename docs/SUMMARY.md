@@ -412,6 +412,7 @@
   * [Measuring Layout Calls](code/performance-and-optimization/measuring-layout-calls.md)
   * [Per-Frame Allocations](code/performance-and-optimization/per-frame-allocations.md)
   * [Updating UI Every Frame](code/performance-and-optimization/updating-ui-every-frame.md)
+  * [Skipping Idle Frames](code/performance-and-optimization/skipping-idle-frames.md)
   * [SinglePixelTexture](code/performance-and-optimization/singlepixeltexture.md)
   * [Batch Key Grouped Orderer](code/performance-and-optimization/batchkeygroupedorderer.md)
   * [Culling Off-Screen Renderables](code/performance-and-optimization/culling-offscreen-renderables.md)

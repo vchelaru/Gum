@@ -783,6 +783,9 @@ public abstract class GumServiceSkiaBase : IGumService
         camera.ClientHeight = height;
     }
 
+    /// <inheritdoc cref="IGumService.IsRedrawNeeded"/>
+    public bool IsRedrawNeeded => SystemManagers.Default?.IsRedrawNeeded ?? true;
+
     /// <summary>
     /// Draws Gum into the canvas it was initialized with.
     /// </summary>
@@ -873,6 +876,11 @@ public abstract class GumServiceSkiaBase : IGumService
             for (int i = 0; i < _animateSnapshot.Count; i++)
             {
                 _animateSnapshot[i].AnimateSelf(delta);
+                // A root that is not idle ran an animation this frame, so what it shows may have changed (#9119).
+                if (!_animateSnapshot[i].IsIdle && SystemManagers.Default != null)
+                {
+                    SystemManagers.Default.IsRedrawNeeded = true;
+                }
             }
         }
         finally

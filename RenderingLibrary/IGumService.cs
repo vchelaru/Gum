@@ -101,6 +101,15 @@ namespace RenderingLibrary
         void Draw();
 
         /// <summary>
+        /// Whether Gum changed, or may have changed, what is on screen since the last <see cref="Draw"/>: a layout
+        /// ran, a state was applied (hover, pressed, focus, or a state the game applied), or an animation ran.
+        /// A game that skips drawing idle frames ORs this with its own changes and skips the draw when both are
+        /// false. Changes that need no layout or state, such as setting Color or Alpha in code, are the game's to
+        /// report. A service that does not track changes returns true.
+        /// </summary>
+        bool IsRedrawNeeded => true;
+
+        /// <summary>
         /// The root container that owns top-level elements. <c>GraphicalUiElement.AddToRoot</c>
         /// and the Forms <c>AddToRoot</c> extension dispatch through this so callers in
         /// <c>GumCommon</c> can add elements without taking a runtime-specific reference.

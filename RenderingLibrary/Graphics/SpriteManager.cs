@@ -134,17 +134,23 @@ namespace RenderingLibrary.Graphics
             Renderer.RemoveRenderable(nineSlice);
         }
 
-        public void Activity(double currentTime)
+        public void Activity(double currentTime) => ActivityReportingAnimation(currentTime);
+
+        // Returns whether any sprite animated, so SystemManagers knows a redraw is needed (#9119).
+        internal bool ActivityReportingAnimation(double currentTime)
         {
+            bool animated = false;
             foreach (Sprite s in mSprites)
             {
                 if (s.Animation != null && s.Animate)
                 {
                     s.AnimationActivity(currentTime);
                     s.Texture = s.Animation.CurrentTexture;
+                    animated = true;
                 }
             }
             // maybe we need to support nine-slice animation at some point?
+            return animated;
         }
     }
 }

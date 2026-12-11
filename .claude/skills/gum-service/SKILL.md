@@ -100,6 +100,10 @@ Uninitialize tests are split across two projects because `FormsUtilities`, `Load
 - `Gum.ProjectServices.Tests` — `LoaderManager`, `ElementSaveExtensions`, `ObjectFinder` (no GPU needed)
 - `MonoGameGum.Tests.V3` — `FormsUtilities`, root containers, `FrameworkElement` statics (require test setup with a mock `SystemManagers`)
 
+## Draw on Demand
+
+`IsRedrawNeeded` (also an `IGumService` default member returning true) reads an `internal bool IsRedrawNeeded` on the service's own `SystemManagers` (MonoGame, raylib, Skia each have one), never a static, so services don't leak into each other. Elements report through `EffectiveManagers?.NotifyRedrawNeeded()` (internal `ISystemManagers` member) in both `ApplyState` overloads and at the top of a running layout; `AnimateRoots`/Skia `UpdateFrame` report a non-idle root; the full `SystemManagers.Draw()` clears it, so every draw entry point clears without its own code. User docs: `docs/code/performance-and-optimization/skipping-idle-frames.md`.
+
 ## Hot Reload
 
 `GumService.EnableHotReload(absoluteGumxSourcePath)` wires up a `GumHotReloadManager` that watches the source project directory and rebuilds `Root.Children` when `.gumx`/`.gusx`/`.gucx`/`.gutx`/`.fnt` files change. `GumService.Update` ticks it each frame; `Uninitialize` stops and nulls it. For details on the reload pipeline, debounce, font cache eviction, and gotchas, load the **gum-runtime-hot-reload** skill. Public docs: `docs/code/hot-reload.md`.
