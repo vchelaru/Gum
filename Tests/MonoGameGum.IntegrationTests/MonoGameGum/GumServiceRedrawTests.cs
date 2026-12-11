@@ -1,5 +1,6 @@
 using Gum.DataTypes.Variables;
 using Gum.Forms;
+using Gum.Forms.Controls.Games;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
@@ -253,6 +254,36 @@ public class GumServiceRedrawTests : BaseTestClass
         game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeFalse_WhenDialogBoxIsNotTyping()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        game.AddDialogBox(game.A);
+        game.Settle(game.A);
+
+        game.Tick(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_WhileDialogBoxTypes()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        DialogBox dialogBox = game.AddDialogBox(game.A);
+        dialogBox.LettersPerSecond = 10;
+        game.Settle(game.A);
+        game.Settle(game.A);
+        dialogBox.Show("hello there");
+        game.Settle(game.A);
+
+        game.Tick(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
     // Reports work every frame, like a DialogBox that is still typing.
     private sealed class AlwaysActiveControl : IUpdateEveryFrame
     {
@@ -291,6 +322,14 @@ public class GumServiceRedrawTests : BaseTestClass
             ColoredRectangleRuntime rectangle = new ColoredRectangleRuntime { Width = 50, Height = 50 };
             service.Root.Children.Add(rectangle);
             return rectangle;
+        }
+
+        public DialogBox AddDialogBox(Gum.GumService service)
+        {
+            RenderingLibrary.IGumService.Default = service;
+            DialogBox dialogBox = new DialogBox();
+            service.Root.Children.Add(dialogBox.Visual);
+            return dialogBox;
         }
 
         /// <summary>Updates, then draws, so the next frame starts with nothing undrawn.</summary>

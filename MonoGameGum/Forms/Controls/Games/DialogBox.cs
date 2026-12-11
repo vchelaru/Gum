@@ -528,6 +528,9 @@ public class DialogBox : FrameworkElement, IInputReceiver
 #else
             typingElapsedSeconds = 0;
             isTyping = true;
+            // Typing needs Activity every frame (IUpdateEveryFrame.IsActivityNeeded), which ancestors
+            // that already went idle would otherwise skip.
+            Visual.InvalidateSubtreeCaches();
 #endif
         }
         else
@@ -548,6 +551,8 @@ public class DialogBox : FrameworkElement, IInputReceiver
     }
 
 #if !FRB
+    bool Gum.Wireframe.IUpdateEveryFrame.IsActivityNeeded => isTyping;
+
     void Gum.Wireframe.IUpdateEveryFrame.Activity(double secondDifference)
     {
         if (!isTyping) return;
