@@ -6,6 +6,7 @@ using Gum.Forms.Controls.Games;
 using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
+using MonoGameGum.TestsCommon;
 using RenderingLibrary.Graphics;
 using Shouldly;
 using System;
@@ -492,6 +493,251 @@ public class GumServiceRedrawTests : BaseTestClass
         game.A.IsRedrawNeeded.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("[Color=Red]abc[/Color]", "[Color=Blue]abc[/Color]")]
+    [InlineData("[Color=Red]ab[/Color]c", "a[Color=Red]bc[/Color]")]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterMarkupChangeKeepingTextAndTagCount(string before, string after)
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        TextRuntime text = game.AddFixedSizeText(game.A, before);
+        game.Settle(game.A);
+
+        text.Text = after;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_OnIdleFrameWithTimeDrivenTextEffect()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        game.AddFixedSizeText(game.A, "[Wave]abc[/Wave]");
+        game.Settle(game.A);
+
+        // Only the effect clock moves.
+        game.Tick(game.A);
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_OnIdleFrameWithRegisteredCustomTextFunction()
+    {
+        Text.Customizations["Redraw9130"] = (index, block) => new LetterCustomization();
+        try
+        {
+            using RedrawGame game = new RedrawGame(serviceCount: 1);
+            game.RunOneFrame();
+            game.AddFixedSizeText(game.A, "[Custom=Redraw9130]abc[/Custom]");
+            game.Settle(game.A);
+
+            game.Tick(game.A);
+
+            game.A.IsRedrawNeeded.ShouldBeTrue();
+        }
+        finally
+        {
+            Text.Customizations.Remove("Redraw9130");
+        }
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterWrapWidthOverrideRewrapsText()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        TextRuntime text = game.AddFixedSizeText(game.A, "one two three four five");
+        game.Settle(game.A);
+        Text renderable = (Text)text.RenderableComponent;
+        int linesBefore = renderable.WrappedText.Count;
+
+        renderable.WrapWidthOverride = 40;
+
+        renderable.WrappedText.Count.ShouldBeGreaterThan(linesBefore);
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterTextOverlapDirectionChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        TextRuntime text = game.AddFixedSizeText(game.A, "abc");
+        game.Settle(game.A);
+        Text renderable = (Text)text.RenderableComponent;
+
+        renderable.OverlapDirection = renderable.OverlapDirection == Gum.Graphics.OverlapDirection.RightOnTop
+            ? Gum.Graphics.OverlapDirection.LeftOnTop
+            : Gum.Graphics.OverlapDirection.RightOnTop;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterSpriteAnimationMovesToFrameWithOtherOffset()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        using Microsoft.Xna.Framework.Graphics.Texture2D texture = new(game.GraphicsDevice, 4, 4);
+        // Same texture and source, so only the frame offset moves the drawn sprite.
+        Gum.Graphics.Animation.AnimationChain chain = new() { Name = "Bob" };
+        chain.Add(new Gum.Graphics.Animation.AnimationFrame { Texture = texture, FrameLength = 1, RelativeX = 0 });
+        chain.Add(new Gum.Graphics.Animation.AnimationFrame { Texture = texture, FrameLength = 1, RelativeX = 10 });
+        SpriteRuntime sprite = new SpriteRuntime { Width = 40, Height = 40, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute };
+        sprite.AnimationChains = new Gum.Graphics.Animation.AnimationChainList { chain };
+        sprite.CurrentChainName = "Bob";
+        game.A.Root.Children.Add(sprite);
+        game.Settle(game.A);
+        Sprite renderable = (Sprite)sprite.RenderableComponent;
+        renderable.CurrentFrameIndex.ShouldBe(0);
+
+        renderable.CurrentFrameIndex = 1;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterNonPowerOfTwoSpriteWrapChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.IGumService.Default = game.A;
+        using Microsoft.Xna.Framework.Graphics.Texture2D texture = new(game.GraphicsDevice, 3, 3);
+        SpriteRuntime sprite = new SpriteRuntime { Texture = texture, Width = 30, Height = 30, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute };
+        game.A.Root.Children.Add(sprite);
+        game.Settle(game.A);
+        Sprite renderable = (Sprite)sprite.RenderableComponent;
+
+        // A non-power-of-two texture tiles with several draws, so the renderer-facing Wrap stays false.
+        renderable.Wrap = true;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterLineGridCellSizeChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        RenderingLibrary.Math.Geometry.LineGrid grid = new(game.A.SystemManagers) { RowCount = 3, ColumnCount = 3, RowWidth = 10, ColumnWidth = 10 };
+        game.A.SystemManagers.Renderer.MainLayer.Add(grid);
+        game.Settle(game.A);
+
+        grid.RowWidth = 20;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterCameraCenterOnScreenChanges()
+    {
+        using RedrawGame game = new RedrawGame(serviceCount: 1);
+        game.RunOneFrame();
+        game.AddRectangle(game.A);
+        game.Settle(game.A);
+        RenderingLibrary.Camera camera = game.A.SystemManagers.Renderer.Camera;
+
+        camera.CameraCenterOnScreen = camera.CameraCenterOnScreen == RenderingLibrary.CameraCenterOnScreen.Center
+            ? RenderingLibrary.CameraCenterOnScreen.TopLeft
+            : RenderingLibrary.CameraCenterOnScreen.Center;
+
+        game.A.IsRedrawNeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(nameof(Renderer.TextureFilter))]
+    [InlineData(nameof(Renderer.ApplyCameraZoomOnWorldTranslation))]
+    [InlineData(nameof(RenderingLibrary.Camera.PixelPerfectOffsetX))]
+    [InlineData(nameof(Text.TextRenderingPositionMode))]
+    [InlineData(nameof(Text.TextRenderingMode))]
+    public void IsRedrawNeeded_ShouldBeTrue_AfterGlobalDrawSettingChanges(string setting)
+    {
+        Microsoft.Xna.Framework.Graphics.TextureFilter filter = Renderer.TextureFilter;
+        bool applyZoom = Renderer.ApplyCameraZoomOnWorldTranslation;
+        float pixelOffsetX = RenderingLibrary.Camera.PixelPerfectOffsetX;
+        TextRenderingPositionMode positionMode = Text.TextRenderingPositionMode;
+        TextRenderingMode renderingMode = Text.TextRenderingMode;
+        try
+        {
+            using RedrawGame game = new RedrawGame(serviceCount: 1);
+            game.RunOneFrame();
+            game.AddFixedSizeText(game.A, "abc");
+            game.Settle(game.A);
+
+            switch (setting)
+            {
+                case nameof(Renderer.TextureFilter):
+                    Renderer.TextureFilter = filter == Microsoft.Xna.Framework.Graphics.TextureFilter.Point
+                        ? Microsoft.Xna.Framework.Graphics.TextureFilter.Linear
+                        : Microsoft.Xna.Framework.Graphics.TextureFilter.Point;
+                    break;
+                case nameof(Renderer.ApplyCameraZoomOnWorldTranslation):
+                    Renderer.ApplyCameraZoomOnWorldTranslation = !applyZoom;
+                    break;
+                case nameof(RenderingLibrary.Camera.PixelPerfectOffsetX):
+                    RenderingLibrary.Camera.PixelPerfectOffsetX = pixelOffsetX + 0.5f;
+                    break;
+                case nameof(Text.TextRenderingPositionMode):
+                    Text.TextRenderingPositionMode = positionMode == TextRenderingPositionMode.SnapToPixel
+                        ? TextRenderingPositionMode.FreeFloating
+                        : TextRenderingPositionMode.SnapToPixel;
+                    break;
+                case nameof(Text.TextRenderingMode):
+                    Text.TextRenderingMode = renderingMode == TextRenderingMode.CharacterByCharacter
+                        ? TextRenderingMode.RenderTarget
+                        : TextRenderingMode.CharacterByCharacter;
+                    break;
+            }
+
+            game.A.IsRedrawNeeded.ShouldBeTrue();
+        }
+        finally
+        {
+            Renderer.TextureFilter = filter;
+            Renderer.ApplyCameraZoomOnWorldTranslation = applyZoom;
+            RenderingLibrary.Camera.PixelPerfectOffsetX = pixelOffsetX;
+            Text.TextRenderingPositionMode = positionMode;
+            Text.TextRenderingMode = renderingMode;
+        }
+    }
+
+    [Fact]
+    public void ComputeRedrawFingerprint_ShouldAllocateNothing_WithMarkupEffectsAndAnimatedSprite()
+    {
+        Text.Customizations["Redraw9130Alloc"] = (index, block) => new LetterCustomization();
+        try
+        {
+            using RedrawGame game = new RedrawGame(serviceCount: 1);
+            game.RunOneFrame();
+            using Microsoft.Xna.Framework.Graphics.Texture2D texture = new(game.GraphicsDevice, 4, 4);
+            game.AddFixedSizeText(game.A, "a [Color=Red]b[/Color] [Wave]c[/Wave] [Custom=Redraw9130Alloc]d[/Custom] [IsBold=true]e[/IsBold]");
+            Gum.Graphics.Animation.AnimationChain chain = new() { Name = "Bob" };
+            chain.Add(new Gum.Graphics.Animation.AnimationFrame { Texture = texture, FrameLength = 1, RelativeX = 0 });
+            chain.Add(new Gum.Graphics.Animation.AnimationFrame { Texture = texture, FrameLength = 1, RelativeX = 10 });
+            SpriteRuntime sprite = new SpriteRuntime { Width = 40, Height = 40, WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute, HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute };
+            sprite.AnimationChains = new Gum.Graphics.Animation.AnimationChainList { chain };
+            sprite.CurrentChainName = "Bob";
+            game.A.Root.Children.Add(sprite);
+            game.A.Root.Children.Add(new NineSliceRuntime { Width = 40, Height = 40 });
+            game.Settle(game.A);
+            Renderer renderer = game.A.SystemManagers.Renderer;
+
+            AllocationResult result = AllocationMeasurer.Measure(
+                () => renderer.ComputeRedrawFingerprint(),
+                warmupIterations: 30,
+                measuredIterations: 20);
+
+            result.TotalBytes.ShouldBe(0, $"measured {result.BytesPerIteration:N0} bytes/read");
+        }
+        finally
+        {
+            Text.Customizations.Remove("Redraw9130Alloc");
+        }
+    }
+
     private static void WritePng(RedrawGame game, string path, Color color)
     {
         using Microsoft.Xna.Framework.Graphics.Texture2D source = new(game.GraphicsDevice, 4, 4, false, Microsoft.Xna.Framework.Graphics.SurfaceFormat.Color);
@@ -534,6 +780,21 @@ public class GumServiceRedrawTests : BaseTestClass
             ColoredRectangleRuntime rectangle = new ColoredRectangleRuntime { Width = 50, Height = 50 };
             service.Root.Children.Add(rectangle);
             return rectangle;
+        }
+
+        public TextRuntime AddFixedSizeText(Gum.GumService service, string text)
+        {
+            RenderingLibrary.IGumService.Default = service;
+            TextRuntime textRuntime = new TextRuntime
+            {
+                Width = 200,
+                Height = 50,
+                WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute,
+                Text = text
+            };
+            service.Root.Children.Add(textRuntime);
+            return textRuntime;
         }
 
         public DialogBox AddDialogBox(Gum.GumService service)

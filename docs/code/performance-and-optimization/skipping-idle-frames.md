@@ -51,6 +51,6 @@ nextFrameMilliseconds += FrameMilliseconds;
 
 `IsFixedTimeStep = false` lets the sleep set the frame rate, because MonoGame's fixed time step waits by spinning the CPU. Vertical sync stays on so drawn frames do not tear.
 
-Reading `IsRedrawNeeded` costs a walk over everything Gum draws, a fraction of a full draw, so read it once per frame. While a `LineRuntime`, a filled `PolygonRuntime` or an `SvgRuntime` is on screen, `IsRedrawNeeded` is always true.
+Reading `IsRedrawNeeded` costs a walk over everything Gum draws, a fraction of a full draw, so read it once per frame. While a `LineRuntime`, a filled `PolygonRuntime`, an `SvgRuntime` or text using a registered `[Custom]` function is on screen, `IsRedrawNeeded` is always true. Text with a built-in effect such as `[Wave]` needs a redraw on every frame where the game time advances.
 
 `Samples/RedrawOnDemandSample` in the Gum repository runs this recipe with a label that counts once per second.
