@@ -476,6 +476,11 @@ public partial class Keyboard : IInputReceiverKeyboardMonoGame
         // After the key handling, so the key-press fallback in GetTypedText sees this frame's keys.
         // TextBox reads the result through GetStringTyped.
         typedTextThisFrame = GetTypedText() ?? string.Empty;
+        // Text typed in another page element on a web build whose engine reads the whole page (#9147).
+        if (typedTextThisFrame.Length > 0 && KeyboardStateProcessor.ReadIsGameFocused?.Invoke() == false)
+        {
+            typedTextThisFrame = string.Empty;
+        }
     }
 
     /// <summary>
