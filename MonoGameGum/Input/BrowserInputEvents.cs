@@ -19,6 +19,8 @@ internal sealed partial class BrowserInputEvents
     // KeyboardEvent.location values.
     const int RightLocation = 2;
 
+    const int TabKeyCode = 9;
+
     /// <summary>The instance the browser window feeds; GumService attaches its cursor and keyboard here.</summary>
     public static BrowserInputEvents Default { get; } = new BrowserInputEvents();
 
@@ -116,6 +118,17 @@ internal sealed partial class BrowserInputEvents
         // No focused element at all means the page itself, which counts as the game.
         return activeElement == null || IsGameKeyboardTarget(activeElement.GetPropertyAsString("tagName"));
     }
+
+    /// <summary>
+    /// Whether a keydown's browser default must be blocked, given the DOM <c>keyCode</c> and the
+    /// <c>tagName</c> of the event's target. Tab is blocked while the game has focus
+    /// (<see cref="IsGameKeyboardTarget"/>) and <see cref="Keyboard.KeepTabInGame"/> is on (#9139).
+    /// Tab in any other page element, such as an HTML input, keeps its browser default.
+    /// </summary>
+    internal bool ShouldBlockBrowserDefault(int keyCode, string? targetTagName) =>
+        keyCode == TabKeyCode &&
+        _keyboard?.KeepTabInGame == true &&
+        IsGameKeyboardTarget(targetTagName);
 
     // The same mapping KNI's browser window uses: XNA's Keys are Windows virtual-key codes, which the
     // DOM keyCode matches, except that Shift, Control and Alt are split into left and right by location.
@@ -227,8 +240,14 @@ internal sealed partial class BrowserInputEvents
             keyCode = keyEvent.GetPropertyAsInt32("keyCode");
             location = keyEvent.GetPropertyAsInt32("location");
             isRepeat = keyEvent.GetPropertyAsBoolean("repeat");
-            using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
-            targetTagName = target?.GetPropertyAsString("tagName");
+            targetTagName = ReadTargetTagName(keyEvent);
+            // The browser runs this listener synchronously (single-threaded wasm), so preventDefault
+            // still applies to this event.
+            if (isDown && ShouldBlockBrowserDefault(keyCode, targetTagName))
+            {
+                using JSObject preventDefault = keyEvent.GetPropertyAsJSObject("preventDefault")!;
+                ReflectApply(preventDefault, keyEvent, Array.Empty<object>());
+            }
         }
         if (isDown)
         {
@@ -243,6 +262,19 @@ internal sealed partial class BrowserInputEvents
     [SupportedOSPlatform("browser")]
     [JSImport("globalThis.Object.is")]
     private static partial bool IsSameObject(JSObject first, JSObject second);
+
+    [SupportedOSPlatform("browser")]
+    static string? ReadTargetTagName(JSObject keyEvent)
+    {
+        using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
+        return target?.GetPropertyAsString("tagName");
+    }
+
+    // JSObject has no way to call a method, so the event's preventDefault is called through Reflect.apply.
+    [SupportedOSPlatform("browser")]
+    [JSImport("globalThis.Reflect.apply")]
+    private static partial void ReflectApply(JSObject function, JSObject thisArgument,
+        [JSMarshalAs<JSType.Array<JSType.Any>>] object[] arguments);
 
     [SupportedOSPlatform("browser")]
     [JSImport("globalThis.addEventListener")]

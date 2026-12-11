@@ -68,6 +68,8 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 | `set(name, property, value)` | `true`; `value` is a number, string, boolean or null |
 | `cursor()` | `{ x, y, primaryDown, over }`: Gum's cursor as of the last frame, in canvas pixels; `over` is the name of the element under it |
 | `ariaSnapshot()` | The UI as an [Accessibility Snapshot](aria-snapshot.md) |
+| `focused()` | The name of the control that has keyboard focus, or `null` |
+| `setKeepTabInGame(value)` | Sets `Keyboard.KeepTabInGame` |
 
 A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `Root` first, then `PopupRoot` (open drop-downs), then `ModalRoot`. `bounds` ignores rotation.
 
