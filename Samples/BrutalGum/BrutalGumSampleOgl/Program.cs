@@ -28,6 +28,9 @@ try
 {
     SampleSupport.ApplyOpenGlHints();
     SampleSupport.ApplyWindowHints(sample);
+#if DEBUG
+    Gum.Automation.GumAutomationHost.ApplyWindowHints(args);
+#endif
     using GlfwWindow window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Gum.Brutal.OGL sample", Size = benchmark ? new int2(1280, 720) : new int2(1400, 900) });
     SampleSupport.PlaceWindow(window, sample);
     window.MakeContextCurrent();
@@ -36,6 +39,11 @@ try
     GumService GumUI = GumService.Default;
 
     GumUI.Initialize(window, "Content/GumProject/GumProject.gumx");
+#if DEBUG
+    // Plays an NDJSON script when launched with --gum-automation <script>; null otherwise.
+    // Automation/smoke.ndjson has the launch command; GumAutomationHost documents the flags.
+    Gum.Automation.GumAutomationHost? automation = Gum.Automation.GumAutomationHost.FromArgs(args, window);
+#endif
     SkiaGum.CustomSetPropertyOnRenderable.RenderTargetEffectResolver =
         SilkNetGum.Screens.RenderTargetShaderScreen.CompileEffectFromFile;
     GumUI.UseShadowDusk();
@@ -99,6 +107,9 @@ try
     while (!window.ShouldClose)
     {
         Glfw.PollEvents();
+#if DEBUG
+        automation?.BeforeUpdate();
+#endif
         double gameTime = clock.Elapsed.TotalSeconds;
         GumUI.Update(gameTime);
         gallery.Tick(gameTime - previousSeconds);

@@ -28,7 +28,7 @@ public class Keyboard : PolledKeyboard
     /// Device-less keyboard, so the Forms input pump still has a non-null keyboard to tick when the
     /// service has no window (tests).
     /// </summary>
-    internal Keyboard()
+    protected internal Keyboard()
     {
     }
 

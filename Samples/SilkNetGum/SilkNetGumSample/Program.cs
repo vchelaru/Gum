@@ -118,6 +118,12 @@ unsafe class Program
 
             GumUI.Initialize(window, "Content/GumProject/GumProject.gumx");
 
+#if DEBUG
+            // Plays an NDJSON script when launched with --gum-automation <script>; null otherwise.
+            // Automation/smoke.ndjson has the launch command; GumAutomationHost documents the flags.
+            Gum.Automation.GumAutomationHost? automation = Gum.Automation.GumAutomationHost.FromArgs(args, window);
+#endif
+
             // Issue #3998: Gum core ships no shader loader, so the app registers a resolver that turns a
             // ContainerRuntime.SourceShaderFile (.sksl path) into a compiled SKRuntimeEffect. With no
             // resolver registered, a SourceShaderFile fails like a missing file.
@@ -158,6 +164,9 @@ unsafe class Program
                     break;
                 }
 
+#if DEBUG
+                automation?.BeforeUpdate();
+#endif
                 double gameTime = totalTime.Elapsed.TotalSeconds;
                 GumUI.Update(gameTime);
 

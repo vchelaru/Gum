@@ -42,4 +42,13 @@
 		<ProjectReference Include="..\..\..\Runtimes\StrideGum\StrideGum.csproj" />
 	</ItemGroup>
 
+	<!-- In-process automation (scripted Gum input, NDJSON runner, off-screen window). Debug only, so it
+	     never ships to players. The launch command is at the top of Automation/smoke.ndjson. -->
+	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
+		<ProjectReference Include="..\..\..\Tests\Gum.Automation.Stride\Gum.Automation.Stride.csproj" />
+		<None Update="Automation\**\*.ndjson">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
 </Project>

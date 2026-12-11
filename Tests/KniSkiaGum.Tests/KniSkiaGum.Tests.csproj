@@ -35,6 +35,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtimes\KniSkiaGum\KniSkiaGum.csproj" />
     <ProjectReference Include="..\SkiaHost.TestsCommon\SkiaHost.TestsCommon.csproj" />
+    <!-- Gum.Automation with its KNI Skia adapter, for the automation tests every runtime runs. -->
+    <ProjectReference Include="..\Gum.Automation.KniSkia\Gum.Automation.KniSkia.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\CrossRuntime\GumAutomationDriverTests.cs" Link="Automation\GumAutomationDriverTests.cs" />
+    <Using Include="KniSkiaGum.Tests.BaseTestClass" Alias="AutomationTestBase" />
   </ItemGroup>
 
   <ItemGroup>

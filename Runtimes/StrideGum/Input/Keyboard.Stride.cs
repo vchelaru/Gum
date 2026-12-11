@@ -37,7 +37,7 @@ public class Keyboard : TablePolledKeyboard<StrideKeys>, IInputEventListener<Tex
     /// <see cref="KeyDown"/>/<see cref="KeyPushed"/>/<see cref="KeyReleased"/> seams without a live
     /// Stride device.
     /// </summary>
-    internal Keyboard() : base(GumToStride)
+    protected internal Keyboard() : base(GumToStride)
     {
     }
 

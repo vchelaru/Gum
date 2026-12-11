@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Gum.Automation for Stride games (Runtimes/StrideGum): the shared files from ../Gum.Automation plus
+    the Skia-host adapter (GumAutomation.SkiaHost.cs) and the Stride one (GumAutomation.Stride.cs).
+    Test and tooling code only; not packed.
+  -->
+  <PropertyGroup>
+    <!-- Both of StrideGum's targets, so a Windows game (net10.0-windows7.0) gets the build that matches its Gum.Stride. -->
+    <TargetFrameworks>net10.0;net10.0-windows7.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <RootNamespace>Gum.Automation</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.*.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.SkiaHost.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.Stride.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+    <ProjectReference Include="..\..\Runtimes\StrideGum\StrideGum.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -31,6 +31,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Runtimes\SilkNetGum\SilkNetGum.csproj" />
     <ProjectReference Include="..\SkiaHost.TestsCommon\SkiaHost.TestsCommon.csproj" />
+    <!-- Gum.Automation with its Silk.NET adapter, for the automation tests every runtime runs. -->
+    <ProjectReference Include="..\Gum.Automation.Silk\Gum.Automation.Silk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\CrossRuntime\GumAutomationDriverTests.cs" Link="Automation\GumAutomationDriverTests.cs" />
+    <Using Include="SilkNetGum.Tests.BaseTestClass" Alias="AutomationTestBase" />
   </ItemGroup>
 
   <ItemGroup>

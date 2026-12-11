@@ -39,7 +39,11 @@ public partial class Cursor : IInputEventListener<MouseWheelEvent>
     void IInputEventListener<MouseWheelEvent>.ProcessEvent(MouseWheelEvent inputEvent) =>
         AddScrollUnits((int)(inputEvent.WheelDelta * ScrollUnitsPerNotch));
 
-    private MouseState GetMouseState()
+    /// <summary>
+    /// Reads the mouse for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it to
+    /// replace the input source, for automation and tests, without reading the host mouse.
+    /// </summary>
+    protected virtual MouseState GetMouseState()
     {
         var state = new MouseState();
 

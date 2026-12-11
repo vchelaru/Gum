@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Gum.Automation for Silk.NET games (Runtimes/SilkNetGum): the shared files from ../Gum.Automation plus
+    the Skia-host adapter (GumAutomation.SkiaHost.cs) and the Silk one (GumAutomation.Silk.cs).
+    Test and tooling code only; not packed.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <RootNamespace>Gum.Automation</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.*.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.SkiaHost.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.Silk.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\GumCommon\GumCommon.csproj" />
+    <ProjectReference Include="..\..\Runtimes\SilkNetGum\SilkNetGum.csproj" />
+  </ItemGroup>
+
+</Project>

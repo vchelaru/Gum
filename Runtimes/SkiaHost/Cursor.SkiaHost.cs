@@ -42,7 +42,11 @@ public partial class Cursor : IDisposable
     // A host that polls its touch device implements this to refresh _hostTouches each frame.
     partial void ReadHostTouches();
 
-    private TouchCollection GetTouchCollection()
+    /// <summary>
+    /// Reads the touch points for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it
+    /// to replace the input source, for automation and tests.
+    /// </summary>
+    protected virtual TouchCollection GetTouchCollection()
     {
         ReadHostTouches();
         return _hostTouches;

@@ -1,0 +1,8 @@
+// Smoke script for the Stride sample. This sample has no gallery, so it clicks the sample's button
+// instead of NavForms. Run from the sample folder; paths are relative to it:
+// dotnet run -- --gum-automation Automation/smoke.ndjson --gum-automation-hide --gum-automation-report automation-report.txt
+{"cmd":"step","frames":2}
+{"cmd":"click","target":"ClickMeButton"}
+{"cmd":"step","frames":2}
+{"cmd":"assert","target":"StatusLabel","property":"Text","equals":"Clicked!"}
+{"cmd":"screenshot","path":"automation-forms.png"}
