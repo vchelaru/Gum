@@ -325,21 +325,10 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
             .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
             .ToList();
 
-        // Only the framework and the MonoGame runtime: RaylibGum and the Forms placeholders declare the same type names.
-        string frameworkDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        HashSet<string> referencePaths = new HashSet<string>(
-            Directory.GetFiles(frameworkDirectory, "*.dll").Where(IsManagedAssembly),
-            StringComparer.OrdinalIgnoreCase)
-        {
-            GumCommon.Location,
-            MonoGameGum.Location,
-            Assembly.Load("MonoGame.Framework").Location,
-        };
-
         CSharpCompilation compilation = CSharpCompilation.Create(
             "FullyInCodeGenerated_" + Guid.NewGuid().ToString("N"),
             trees,
-            referencePaths.Where(File.Exists).Select(path => MetadataReference.CreateFromFile(path)),
+            GeneratedCodeReferences.MonoGame,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Annotations,
                 specificDiagnosticOptions: obsoleteUseIsError
@@ -368,19 +357,6 @@ public abstract class GeneratedFormsConstructionHarness : BaseTestClass
         }
         PropertyInfo property = owner.GetProperty(memberName, BindingFlags.Public | BindingFlags.Static)!;
         property.SetValue(null, Delegate.CreateDelegate(property.PropertyType, method));
-    }
-
-    protected static bool IsManagedAssembly(string path)
-    {
-        try
-        {
-            AssemblyName.GetAssemblyName(path);
-            return true;
-        }
-        catch (BadImageFormatException)
-        {
-            return false;
-        }
     }
 
     protected class SilentLogger : ICodeGenLogger
