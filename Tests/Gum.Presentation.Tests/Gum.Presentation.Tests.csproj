@@ -71,5 +71,7 @@
     <Compile Include="..\..\Tool\GumPreview\PreviewFrameCapture.cs" Link="GumPreview\PreviewFrameCapture.cs" />
     <Compile Include="..\..\Tool\GumPreview\BackingScale.cs" Link="GumPreview\BackingScale.cs" />
     <Compile Include="..\..\Tool\GumPreview\PreviewReloadPolicy.cs" Link="GumPreview\PreviewReloadPolicy.cs" />
+    <Compile Include="..\..\Tool\GumPreview\PreviewRedrawGate.cs" Link="GumPreview\PreviewRedrawGate.cs" />
+    <Compile Include="..\..\Tool\GumPreview\PreviewFramePacer.cs" Link="GumPreview\PreviewFramePacer.cs" />
   </ItemGroup>
 </Project>

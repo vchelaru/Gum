@@ -27,6 +27,7 @@ namespace GumPreview;
 public class Game1 : Game, IPreviewDefaultsTarget
 {
     private const double SelectionPollIntervalSeconds = 0.25;
+    private const double FrameMilliseconds = 1000.0 / 60.0;
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly string _gumxPath;
@@ -57,6 +58,12 @@ public class Game1 : Game, IPreviewDefaultsTarget
     private readonly PreviewFailureLog _failureLog = new PreviewFailureLog();
     private bool _isRetinaBackingEnabled;
     private BackingScale _backingScale;
+
+    // Preview draws only when something changed (#9125): Gum's fingerprint covers what Gum draws, and
+    // _redrawGate.Request() covers the window and back buffer, which Gum's draw list does not.
+    private readonly PreviewRedrawGate _redrawGate = new PreviewRedrawGate(() => GumService.Default.IsRedrawNeeded);
+    private readonly PreviewFramePacer _framePacer = new PreviewFramePacer(FrameMilliseconds);
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
     /// <summary>The process exit code: 0, or 1 when an unattended run failed.</summary>
     public int UnattendedExitCode { get; private set; }
@@ -92,6 +99,10 @@ public class Game1 : Game, IPreviewDefaultsTarget
         // The HiDef profile Apos.Shapes needs; the list lives in PreviewDefaults.
         PreviewDefaults.Apply(this, PreviewDefaultPhase.Constructor);
         _graphics.PreparingDeviceSettings += PreviewDeviceSettings.PreserveBackBufferContents;
+        // A variable time step paced by the sleep at the end of Update: a skipped frame never presents, so it
+        // never waits on vsync, which stays on so drawn frames don't tear.
+        IsFixedTimeStep = false;
+        _graphics.SynchronizeWithVerticalRetrace = true;
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
@@ -237,6 +248,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         KeepWindowOffScreen();
         if (_loadError != null)
         {
+            SleepUntilNextFrame();
             base.Update(gameTime);
             return;
         }
@@ -250,11 +262,26 @@ public class Game1 : Game, IPreviewDefaultsTarget
         }
         GumService.Default.Update(gameTime);
         PollSelectionFile(gameTime);
+        if (!_redrawGate.ShouldDraw(isCapturePending: _frameCapture is { HasPending: true }))
+        {
+            SuppressDraw();
+        }
+        SleepUntilNextFrame();
         base.Update(gameTime);
+    }
+
+    private void SleepUntilNextFrame()
+    {
+        int milliseconds = _framePacer.MillisecondsToSleep(_clock.Elapsed.TotalMilliseconds);
+        if (milliseconds > 0)
+        {
+            System.Threading.Thread.Sleep(milliseconds);
+        }
     }
 
     protected override void Draw(GameTime gameTime)
     {
+        _redrawGate.OnDrawn();
         if (_loadError != null)
         {
             // Nothing loaded to draw; a dark red window with the reason in its title.
@@ -527,6 +554,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         if (message.Activate)
         {
             ActivateWindow();
+            _redrawGate.Request();
         }
 
         bool selectionChanged = !message.HasSameSelection(_selection);
@@ -583,6 +611,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
             _graphics.ApplyChanges();
         }
         PreviewCanvasSize.ApplyToCanvas(GumService.Default.Root, width, height);
+        _redrawGate.Request();
     }
 
     // Runs every frame: the window can move to a display with a different scale (a Retina laptop
@@ -598,6 +627,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
         {
             _backingScale = scale;
             FitWindowToBackBuffer();
+            _redrawGate.Request();
         }
     }
 
@@ -627,6 +657,7 @@ public class Game1 : Game, IPreviewDefaultsTarget
             GraphicsDevice.Viewport = new Viewport(0, 0, width, height);
         }
         PreviewCanvasSize.ApplyToCanvas(GumService.Default.Root, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+        _redrawGate.Request();
     }
 
     private void ShowElement()
