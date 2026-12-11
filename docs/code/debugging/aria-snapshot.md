@@ -58,8 +58,4 @@ A control with no text of its own is named by its `ToolTip` when that is a strin
 
 ## Using It From a Test
 
-The snapshot is a valid template for Playwright's `toMatchAriaSnapshot`. In a browser build, expose it to the page and read it with `page.evaluate`; the `KniGumInCode` sample's automation bridge does this with `window.gumAutomation.ariaSnapshot()`. In a headless unit test, compare `GetAriaSnapshot()` to the expected YAML directly.
-
-{% hint style="warning" %}
-Playwright's standard clicks and key presses (`page.Mouse.ClickAsync`, `locator.ClickAsync`, `page.Keyboard.PressAsync`) work in a KNI or MonoGame browser build starting with Gum January 2027, available now if building Gum from source. In earlier versions they do nothing, because they press and release between two frames. There, hold the button or key down until Gum reports it pressed, then release it.
-{% endhint %}
+A test compares the snapshot's YAML text to what it expects. Playwright's `toMatchAriaSnapshot` checks a page's HTML, and a Gum canvas has none, so it cannot check a Gum UI. In a web build, read the snapshot through the automation bridge described in [Testing Web Builds With Playwright](testing-web-builds-with-playwright.md). In a headless unit test, compare `GetAriaSnapshot()` to the expected YAML directly.
