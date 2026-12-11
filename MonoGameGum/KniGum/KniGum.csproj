@@ -19,6 +19,8 @@
 		<TargetFrameworks Condition="'$(IncludeAndroid)' == 'true'">$(TargetFrameworks);net9.0-android</TargetFrameworks>
 		<ImplicitUsings>disable</ImplicitUsings>
 		<Nullable>enable</Nullable>
+		<!-- [JSImport] in BrowserMouseButtonEvents generates unsafe marshalling code (#9129). -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<PackageId>Gum.KNI</PackageId>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Version>2026.4.5.1</Version>
@@ -270,9 +272,6 @@
 		<PackageReference Include="nkast.Xna.Framework.Devices" Version="4.3.9001" PrivateAssets="All" />
 		<PackageReference Include="nkast.Xna.Framework.Storage" Version="4.3.9001" PrivateAssets="All" />
 		<PackageReference Include="nkast.Xna.Framework.XR" Version="4.3.9001" PrivateAssets="All" />
-		<!-- Browser mousedown/mouseup events for sub-frame clicks (#9129). The KNI Blazor platform package
-		     brings this assembly to web builds; other platforms never load it (BrowserMouseButtonEvents). -->
-		<PackageReference Include="nkast.Wasm.Dom" Version="10.0.3" PrivateAssets="All" />
 
 		<PackageReference Include="TextCopy" Version="6.2.1" />
 		<!-- Browser texture decode in ContentLoader (#6522). KniGum is one build for every KNI platform, so desktop gets it too. -->
