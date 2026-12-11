@@ -515,8 +515,78 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
 #endif
 
 
+    /// <summary>Mouse buttons as bits, with the values of the DOM <c>MouseEvent.buttons</c> mask.</summary>
+    [Flags]
+    internal enum MouseButtonFlags
+    {
+        None = 0,
+        Left = 1,
+        Right = 2,
+        Middle = 4,
+    }
+
+    // Buttons that went down or up since the last Activity, as reported by a platform that raises
+    // button events (KNI in a browser, #9129). The polled state misses a press and release that
+    // both happen between two frames; these restore the missing half (see ApplyButtonEvents).
+    MouseButtonFlags _buttonsDownSinceLastFrame;
+    MouseButtonFlags _buttonsUpSinceLastFrame;
+
+    /// <summary>
+    /// Records that buttons went down since the last frame. A platform that raises button events calls
+    /// this so a press and release that both land between two frames still push and click.
+    /// </summary>
+    internal void RecordMouseButtonsDown(MouseButtonFlags buttons) => _buttonsDownSinceLastFrame |= buttons;
+
+    /// <summary>Records that buttons went up since the last frame. See <see cref="RecordMouseButtonsDown"/>.</summary>
+    internal void RecordMouseButtonsUp(MouseButtonFlags buttons) => _buttonsUpSinceLastFrame |= buttons;
+
+    // A button that was up last frame and is polled up now, but went down in between, is reported
+    // down for this frame, so it pushes now and clicks on the next frame. A button held through a
+    // release and re-press between frames is reported up, so it clicks now and pushes next frame.
+    MouseState ApplyButtonEvents(MouseState polled)
+    {
+        ButtonState left = ApplyButtonEvents(MouseButtonFlags.Left, _mouseState.LeftButton, polled.LeftButton);
+        ButtonState middle = ApplyButtonEvents(MouseButtonFlags.Middle, _mouseState.MiddleButton, polled.MiddleButton);
+        ButtonState right = ApplyButtonEvents(MouseButtonFlags.Right, _mouseState.RightButton, polled.RightButton);
+
+        _buttonsDownSinceLastFrame = MouseButtonFlags.None;
+        _buttonsUpSinceLastFrame = MouseButtonFlags.None;
+
+        if (left == polled.LeftButton && middle == polled.MiddleButton && right == polled.RightButton)
+        {
+            return polled;
+        }
+#if XNALIKE
+        return new MouseState(polled.X, polled.Y, polled.ScrollWheelValue, left, middle, right,
+            polled.XButton1, polled.XButton2);
+#else
+        polled.LeftButton = left;
+        polled.MiddleButton = middle;
+        polled.RightButton = right;
+        return polled;
+#endif
+    }
+
+    ButtonState ApplyButtonEvents(MouseButtonFlags button, ButtonState lastFrame, ButtonState polled)
+    {
+        if (lastFrame == ButtonState.Released && polled == ButtonState.Released &&
+            (_buttonsDownSinceLastFrame & button) != 0)
+        {
+            return ButtonState.Pressed;
+        }
+        if (lastFrame == ButtonState.Pressed && polled == ButtonState.Pressed &&
+            (_buttonsUpSinceLastFrame & button) != 0)
+        {
+            return ButtonState.Released;
+        }
+        return polled;
+    }
+
     public void ClearInputValues()
     {
+        _buttonsDownSinceLastFrame = MouseButtonFlags.None;
+        _buttonsUpSinceLastFrame = MouseButtonFlags.None;
+
         _lastFrameTouchCollection = new TouchCollection();
         _touchCollection = new TouchCollection();
 
@@ -562,7 +632,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         {
             LastInputDevice = InputDevice.Mouse;
 
-            _mouseState = mouseState.Value;
+            _mouseState = ApplyButtonEvents(mouseState.Value);
             x = _mouseState.X;
             y = _mouseState.Y;
         }

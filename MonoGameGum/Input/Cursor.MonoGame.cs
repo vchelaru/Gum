@@ -25,7 +25,14 @@ public partial class Cursor
     /// </summary>
     /// <param name="game">The optional <see cref="Game"/> instance, used only to source the
     /// <see cref="GameWindow"/> for mobile touch-offset math.</param>
-    internal static Cursor CreateForCurrentPlatform(Game? game) => new Cursor(game?.Window);
+    internal static Cursor CreateForCurrentPlatform(Game? game)
+    {
+        Cursor cursor = new Cursor(game?.Window);
+#if KNI
+        BrowserMouseButtonEvents.SubscribeIfBrowser(cursor);
+#endif
+        return cursor;
+    }
 
     /// <summary>
     /// Reads the mouse for this frame. <see cref="Activity(double)"/> calls it; a subclass overrides it to

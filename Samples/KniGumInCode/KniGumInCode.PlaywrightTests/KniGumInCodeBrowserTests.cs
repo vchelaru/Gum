@@ -34,7 +34,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     [Fact]
     public async Task ClickAndType_GoThroughTheRealInputPath()
     {
-        await _browser.Page.GumClickAsync("TextBox1");
+        await ClickAsync("TextBox1");
         await _browser.Page.Keyboard.TypeAsync("hello");
 
         await WaitForAsync(async () =>
@@ -46,9 +46,16 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     {
         Assert.False(await _browser.Page.GumVisibleAsync("ListBoxInstance"));
 
-        await _browser.Page.GumClickAsync("OptionsComboBox");
+        await ClickAsync("OptionsComboBox");
 
         await WaitForAsync(() => _browser.Page.GumVisibleAsync("ListBoxInstance"));
+    }
+
+    // Playwright's standard click: the press and release land between two game frames (#9129).
+    async Task ClickAsync(string name)
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync(name);
+        await _browser.Page.Mouse.ClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
     }
 
     // Gum updates on the game's next frame, so poll instead of reading straight after a click or set.

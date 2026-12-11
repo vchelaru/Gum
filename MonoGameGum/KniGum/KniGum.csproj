@@ -270,6 +270,9 @@
 		<PackageReference Include="nkast.Xna.Framework.Devices" Version="4.3.9001" PrivateAssets="All" />
 		<PackageReference Include="nkast.Xna.Framework.Storage" Version="4.3.9001" PrivateAssets="All" />
 		<PackageReference Include="nkast.Xna.Framework.XR" Version="4.3.9001" PrivateAssets="All" />
+		<!-- Browser mousedown/mouseup events for sub-frame clicks (#9129). The KNI Blazor platform package
+		     brings this assembly to web builds; other platforms never load it (BrowserMouseButtonEvents). -->
+		<PackageReference Include="nkast.Wasm.Dom" Version="10.0.3" PrivateAssets="All" />
 
 		<PackageReference Include="TextCopy" Version="6.2.1" />
 		<!-- Browser texture decode in ContentLoader (#6522). KniGum is one build for every KNI platform, so desktop gets it too. -->
