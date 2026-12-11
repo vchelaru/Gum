@@ -23,6 +23,12 @@ void Start(Scene rootScene)
 
     GumUI.UseGamepadDefaults();
 
+#if DEBUG
+    // Plays an NDJSON script when launched with --gum-automation <script>; null otherwise.
+    // Automation/smoke.ndjson has the launch command; GumAutomationHost documents the flags.
+    Gum.Automation.GumAutomationHost.FromArgs(args, game);
+#endif
+
     BuildDemoUi();
 
     game.Add3DCamera().Add3DCameraController();
@@ -40,12 +46,14 @@ void BuildDemoUi()
 
     var label = new Label
     {
+        Name = "StatusLabel",
         Text = "Hello from Gum on Stride!",
     };
     stackPanel.AddChild(label);
 
     var button = new Button
     {
+        Name = "ClickMeButton",
         Text = "Click me",
     };
     button.Click += (_, _) => label.Text = "Clicked!";

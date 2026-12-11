@@ -2,9 +2,9 @@
 
   <!--
     Gum.Automation for KNI Skia hosts (Runtimes/KniSkiaGum): the same driver, NDJSON runner, host and
-    window parker, compiled from ../Gum.Automation's sources against KniSkiaGum instead of MonoGameGum.
-    The KNISKIA branches in the XNA adapter (GumAutomation.Xna.cs) cover the few places the hosts differ (Gum's neutral mouse
-    state, typed text, no viewport inset, the Skia screenshot). Test and tooling code only; not packed.
+    window parker, compiled from ../Gum.Automation's sources against KniSkiaGum, with the Skia-host adapter
+    (GumAutomation.SkiaHost.cs) and the KNI one (GumAutomation.KniSkia.cs: SDL window hide, exit, device key poll).
+    Test and tooling code only; not packed.
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -15,12 +15,12 @@
     <Configurations>Debug;Release;Release_No_Diagnostics</Configurations>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RootNamespace>Gum.Automation</RootNamespace>
-    <DefineConstants>$(DefineConstants);KNISKIA</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\Gum.Automation\*.cs" Exclude="..\Gum.Automation\GumAutomation.*.cs" />
-    <Compile Include="..\Gum.Automation\GumAutomation.Xna.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.SkiaHost.cs" />
+    <Compile Include="..\Gum.Automation\GumAutomation.KniSkia.cs" />
   </ItemGroup>
 
   <ItemGroup>

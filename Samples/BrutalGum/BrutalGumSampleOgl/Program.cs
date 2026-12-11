@@ -28,6 +28,9 @@ try
 {
     SampleSupport.ApplyOpenGlHints();
     SampleSupport.ApplyWindowHints(sample);
+#if DEBUG
+    Gum.Automation.GumAutomationHost.ApplyWindowHints(args);
+#endif
     using GlfwWindow window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = "Gum.Brutal.OGL sample", Size = benchmark ? new int2(1280, 720) : new int2(1400, 900) });
     SampleSupport.PlaceWindow(window, sample);
     window.MakeContextCurrent();

@@ -23,6 +23,21 @@ public sealed partial class GumAutomationHost
             hideBeforeShow: () => window.Position = new Brutal.Numerics.int2(-32000, -32000),
             saveFrame: path => SaveSkiaFrame(window.FramebufferSize.X, window.FramebufferSize.Y, path),
             exit: () => window.ShouldClose = true);
+
+    /// <summary>
+    /// When <paramref name="args"/> ask for a hidden script run, sets the GLFW hints that stop the next
+    /// window from taking focus when it is shown. Call it just before <c>Glfw.CreateWindow</c>;
+    /// <c>FromArgs</c> then moves the window off-screen.
+    /// </summary>
+    /// <param name="args">The process arguments.</param>
+    public static void ApplyWindowHints(string[] args)
+    {
+        if (args.Contains(ScriptFlag) && args.Contains(HideFlag))
+        {
+            Glfw.WindowHint(GlfwWindowHint.Focused, Glfw.Constants.GLFW_FALSE);
+            Glfw.WindowHint(GlfwWindowHint.FocusOnShow, Glfw.Constants.GLFW_FALSE);
+        }
+    }
 }
 
 public sealed partial class ScriptedKeyboard

@@ -6,7 +6,8 @@
     Test and tooling code only; not packed.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- Both of StrideGum's targets, so a Windows game (net10.0-windows7.0) gets the build that matches its Gum.Stride. -->
+    <TargetFrameworks>net10.0;net10.0-windows7.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>

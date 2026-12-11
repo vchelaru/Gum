@@ -19,8 +19,8 @@ Gum ships no package for automation. The code is a few files in the Gum reposito
 1.  Create a class library named `GameAutomation` next to your game and copy these files from [`Tests/Gum.Automation`](https://github.com/vchelaru/Gum/tree/main/Tests/Gum.Automation) into it:
 
     * `AutomationWindowParker.cs`, `GumAutomationHost.cs`, `GumDriver.cs`, `GumElementLookup.cs`, `GumScriptRunner.cs` and `ScriptedInput.cs`, which every game uses.
-    * `GumAutomation.Xna.cs` for MonoGame or KNI Skia, or `GumAutomation.Raylib.cs` for raylib.
-    * For Silk.NET, Stride or BRUTAL, `GumAutomation.SkiaHost.cs` plus `GumAutomation.Silk.cs`, `GumAutomation.Stride.cs` or `GumAutomation.Brutal.cs`.
+    * `GumAutomation.Xna.cs` for MonoGame, or `GumAutomation.Raylib.cs` for raylib.
+    * For KNI Skia, Silk.NET, Stride or BRUTAL, `GumAutomation.SkiaHost.cs` plus `GumAutomation.KniSkia.cs`, `GumAutomation.Silk.cs`, `GumAutomation.Stride.cs` or `GumAutomation.Brutal.cs`.
 
     Give the library the same packages as your game:
 
@@ -33,7 +33,7 @@ Gum ships no package for automation. The code is a few files in the Gum reposito
     </ItemGroup>
     ```
 
-    For a KNI Skia game, reference KNI and KniSkiaGum instead and add `KNISKIA` to `DefineConstants`, as [`Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj) does.
+    For a KNI Skia game, reference KNI and KniSkiaGum instead, as [`Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation.KniSkia/Gum.Automation.KniSkia.csproj) does.
     {% endtab %}
 
     {% tab title="raylib" %}
@@ -113,7 +113,7 @@ Gum ships no package for automation. The code is a few files in the Gum reposito
     #endif
     ```
 
-    When the script ends, the host closes the window, so your loop ends.
+    When the script ends, the host closes the window, so your loop ends. In a BRUTAL game, also call `Gum.Automation.GumAutomationHost.ApplyWindowHints(args)` just before `Glfw.CreateWindow` so a hidden run does not take focus.
     {% endtab %}
 
     {% tab title="Stride" %}

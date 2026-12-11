@@ -1,6 +1,6 @@
-// Gum automation's half for the Skia-drawn hosts (Silk.NET, Stride, BRUTAL): the scripted cursor and
+// Gum automation's half for the Skia-drawn hosts (Silk.NET, Stride, BRUTAL, KNI Skia): the scripted cursor and
 // keyboard, the Gum update and the screenshot, which are the same on each. The host's own file
-// (GumAutomation.Silk.cs, GumAutomation.Stride.cs or GumAutomation.Brutal.cs) adds FromArgs and the
+// (GumAutomation.Silk.cs, .Stride.cs, .Brutal.cs or .KniSkia.cs) adds FromArgs and the
 // keyboard's device read.
 using Gum.Input;
 using RenderingLibrary.Graphics;
