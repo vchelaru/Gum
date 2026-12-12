@@ -141,6 +141,60 @@ public class GumScriptRunnerTests : BaseTestClass
     }
 
     [Fact]
+    public void Run_ClickByText_ClicksTheButtonUnderTheText()
+    {
+        Button newGame = new Button { Text = "New Game" };
+        newGame.AddToRoot();
+        int newGameClicks = 0;
+        newGame.Click += (_, _) => newGameClicks++;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","text":"New Game"}""");
+
+        result.Passed.ShouldBeTrue(result.ToString());
+        newGameClicks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Run_ClickByTextOnHiddenButton_FailsAsNotVisible()
+    {
+        Button newGame = new Button { Text = "New Game", IsVisible = false };
+        newGame.AddToRoot();
+        int newGameClicks = 0;
+        newGame.Click += (_, _) => newGameClicks++;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","text":"New Game"}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe("text 'New Game' is not visible.");
+        newGameClicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Run_AssertUnknownPropertyOnDottedPath_NamesThePath()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"assert","target":"OkButton.TextInstance","property":"NoSuchProperty","equals":1}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldStartWith("'OkButton.TextInstance' (");
+    }
+
+    [Fact]
+    public void Run_TargetAndTextTogether_FailsTheLine()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","target":"OkButton","text":"Ok"}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain("not both");
+        _clicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Run_DragWithNeitherTargetNorText_FailsTheLine()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"drag","toX":10,"toY":10}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain("'target' or 'text'");
+    }
+
+    [Fact]
     public void Run_MalformedOrUnknownCommand_ReportsLineNumber()
     {
         GumScriptRunner.Run(_driver, "{\"cmd\":\"click\",\"target\":")

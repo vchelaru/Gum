@@ -49,14 +49,15 @@ globalThis.gumAutomationConnect = (execute) => {
     call,
     ready: () => call('ready'),
     find: (name) => call('find', { name }),
+    findByText: (text) => call('find', { text }),
     cursor: () => call('cursor'),
     get: (name, property) => call('get', { name, property }),
     set: (name, property, value) => call('set', { name, property, value }),
     ariaSnapshot: () => call('ariaSnapshot'),
     focused: () => call('focused'),
     setKeepTabInGame: (value) => call('setKeepTabInGame', { value }),
-    bounds: (name) => {
-      const b = call('bounds', { name });
+    bounds: (target) => {
+      const b = call('bounds', typeof target === 'string' ? { name: target } : target);
       const canvas = document.querySelector('canvas');
       const rect = canvas.getBoundingClientRect();
       const sx = rect.width / canvas.width, sy = rect.height / canvas.height;
@@ -149,8 +150,14 @@ globalThis.gumAutomationConnect = (execute) => {
         }
     }
 
+    // args names the element with "name", or with "text" for the Text element showing that text.
     static GraphicalUiElement Require(JsonElement args)
     {
+        if (args.TryGetProperty("text", out JsonElement text))
+        {
+            string shown = text.GetString();
+            return GumElementLookup.FindByText(GumUI, shown) ?? throw new InvalidOperationException($"No Text element shows '{shown}'");
+        }
         string name = args.GetProperty("name").GetString();
         return GumElementLookup.Find(GumUI, name) ?? throw new InvalidOperationException($"No element named '{name}'");
     }

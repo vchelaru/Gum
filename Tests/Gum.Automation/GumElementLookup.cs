@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using Gum.Wireframe;
 using RenderingLibrary;
+using RenderingLibrary.Graphics;
 
 namespace Gum.Automation;
 
@@ -16,7 +17,7 @@ public sealed class GumAutomationException : Exception
 }
 
 /// <summary>
-/// Finds an element by name for automation. The desktop driver (<c>GumDriver</c>) and the web
+/// Finds an element by name or by its displayed text for automation. The desktop driver (<c>GumDriver</c>) and the web
 /// bridge (GumAutomationBridge.cs in the KniGumInCode sample) both use this file, so a name resolves
 /// the same way in both.
 /// </summary>
@@ -85,6 +86,42 @@ public static class GumElementLookup
                     $"'{path}' matches {matches.Count} elements: {string.Join(", ", matches.Select(Describe))}. Use a dotted path.");
             }
             level = next;
+        }
+        return null;
+    }
+
+    /// <summary>Finds the Text element showing <paramref name="text"/> in the roots of <paramref name="service"/>, topmost first.</summary>
+    public static GraphicalUiElement? FindByText(IGumService service, string text) => FindByText(RootsOf(service), text);
+
+    /// <summary>
+    /// The Text element whose text equals <paramref name="text"/>, ignoring case, in the topmost root
+    /// that has one. Only whole-text matches count. Returns null when no root has a match. Clicking the
+    /// Text lands on the control it sits in.
+    /// </summary>
+    /// <exception cref="GumAutomationException">
+    /// Several Text elements in that root match, at any depth; the message lists each with its rect.
+    /// </exception>
+    public static GraphicalUiElement? FindByText(IEnumerable<GraphicalUiElement?> roots, string text)
+    {
+        foreach (GraphicalUiElement? root in roots)
+        {
+            if (root == null)
+            {
+                continue;
+            }
+            List<GraphicalUiElement> matches = root.Descendants()
+                .Where(element => element.RenderableComponent is IText shown
+                    && string.Equals(shown.RawText, text, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (matches.Count == 1)
+            {
+                return matches[0];
+            }
+            if (matches.Count > 1)
+            {
+                throw new GumAutomationException(
+                    $"Text '{text}' matches {matches.Count} elements: {string.Join(", ", matches.Select(Describe))}. Target one by name.");
+            }
         }
         return null;
     }
