@@ -831,7 +831,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
     {
         (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
         ScreenSave reader = CreateScreenWithDefaultState(ObjectFinder.Self.GumProjectSave!, "Reader");
-        reader.DefaultState.VariableLists.Add(new VariableListSave<string>
+        reader.DefaultState!.VariableLists.Add(new VariableListSave<string>
         {
             Name = "VariableReferences",
             Type = "string",
