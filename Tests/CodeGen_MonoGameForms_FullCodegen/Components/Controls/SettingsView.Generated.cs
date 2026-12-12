@@ -108,23 +108,23 @@ partial class SettingsView : global::Gum.Forms.Controls.FrameworkElement
     }
     protected virtual void InitializeInstances()
     {
-        FullscreenCheckboxInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.CheckBox();
+        FullscreenCheckboxInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.CheckBox();
         FullscreenCheckboxInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("FullscreenCheckboxInstance");
         FullscreenCheckboxInstance.Visual.ElementGueContainingThis = this.Visual;
         FullscreenCheckboxInstance.Name = "FullscreenCheckboxInstance";
-        MusicVolumeLabel = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        MusicVolumeLabel = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
         MusicVolumeLabel.Visual.Tag = this.Visual.ElementSave?.GetInstance("MusicVolumeLabel");
         MusicVolumeLabel.Visual.ElementGueContainingThis = this.Visual;
         MusicVolumeLabel.Name = "MusicVolumeLabel";
-        MusicSliderInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
+        MusicSliderInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
         MusicSliderInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("MusicSliderInstance");
         MusicSliderInstance.Visual.ElementGueContainingThis = this.Visual;
         MusicSliderInstance.Name = "MusicSliderInstance";
-        SoundVolumeLabel = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        SoundVolumeLabel = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
         SoundVolumeLabel.Visual.Tag = this.Visual.ElementSave?.GetInstance("SoundVolumeLabel");
         SoundVolumeLabel.Visual.ElementGueContainingThis = this.Visual;
         SoundVolumeLabel.Name = "SoundVolumeLabel";
-        SoundSliderInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
+        SoundSliderInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.Slider();
         SoundSliderInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("SoundSliderInstance");
         SoundSliderInstance.Visual.ElementGueContainingThis = this.Visual;
         SoundSliderInstance.Name = "SoundSliderInstance";

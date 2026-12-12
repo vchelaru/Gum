@@ -193,7 +193,7 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
-        Icon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Icon = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         Icon.Visual.Tag = this.Visual.ElementSave?.GetInstance("Icon");
         Icon.Visual.ElementGueContainingThis = this.Visual;
         Icon.Name = "Icon";
@@ -252,7 +252,7 @@ partial class ButtonClose : global::Gum.Forms.Controls.Button
         this.Background.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
         this.Background.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
 
-        this.Icon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Close;
+        this.Icon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Close;
         this.Icon.Visual.X = 0f;
         this.Icon.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
         this.Icon.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;

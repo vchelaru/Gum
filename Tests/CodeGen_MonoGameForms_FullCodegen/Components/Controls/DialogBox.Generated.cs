@@ -161,7 +161,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
-        ContinueIndicatorInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        ContinueIndicatorInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         ContinueIndicatorInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ContinueIndicatorInstance");
         ContinueIndicatorInstance.Visual.ElementGueContainingThis = this.Visual;
         ContinueIndicatorInstance.Name = "ContinueIndicatorInstance";
@@ -196,7 +196,7 @@ partial class DialogBox : global::Gum.Forms.Controls.Games.DialogBox
         this.TextInstance.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
         this.TextInstance.Y = 8f;
 
-        this.ContinueIndicatorInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
+        this.ContinueIndicatorInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
         this.ContinueIndicatorInstance.Visual.Height = 24f;
         this.ContinueIndicatorInstance.Visual.Rotation = -90f;
         this.ContinueIndicatorInstance.Visual.Width = 24f;

@@ -135,7 +135,7 @@ partial class CheckBoxRuntime : ContainerRuntime
         }
         CheckboxBackground = this.GetGraphicalUiElementByName("CheckboxBackground") as global::Gum.GueDeriving.NineSliceRuntime;
         TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
-        Check = this.GetGraphicalUiElementByName("Check") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        Check = this.GetGraphicalUiElementByName("Check") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }

@@ -115,7 +115,7 @@ public class CodeGeneratorDebugOnlyTests : BaseTestClass
         string code = Generate(screen);
 
         code.ShouldNotContain("#if DEBUG");
-        code.ShouldContain("W = new MyGame.Components.Widget();");
+        code.ShouldContain("W = new global::MyGame.Components.Widget();");
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class CodeGeneratorDebugOnlyTests : BaseTestClass
         string code = Generate(screen);
 
         code.ShouldContain("#if DEBUG\r\n    public Widget W { get; protected set; }\r\n#endif");
-        code.ShouldContain("#if DEBUG\r\n        W = new MyGame.Components.Widget();\r\n" +
+        code.ShouldContain("#if DEBUG\r\n        W = new global::MyGame.Components.Widget();\r\n" +
             "        W.Visual.Tag = this.Visual.ElementSave?.GetInstance(\"W\");\r\n" +
             "        W.Visual.ElementGueContainingThis = this.Visual;\r\n" +
             "        W.Name = \"W\";\r\n#endif");

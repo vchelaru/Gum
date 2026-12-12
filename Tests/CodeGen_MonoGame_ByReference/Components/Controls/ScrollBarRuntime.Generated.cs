@@ -62,11 +62,11 @@ partial class ScrollBarRuntime : ContainerRuntime
         {
             FormsControlAsObject = new global::Gum.Forms.Controls.ScrollBar(this);
         }
-        UpButtonInstance = this.GetGraphicalUiElementByName("UpButtonInstance") as CodeGen_MonoGame_ByReference.Components.Controls.ButtonIconRuntime;
-        DownButtonInstance = this.GetGraphicalUiElementByName("DownButtonInstance") as CodeGen_MonoGame_ByReference.Components.Controls.ButtonIconRuntime;
+        UpButtonInstance = this.GetGraphicalUiElementByName("UpButtonInstance") as global::CodeGen_MonoGame_ByReference.Components.Controls.ButtonIconRuntime;
+        DownButtonInstance = this.GetGraphicalUiElementByName("DownButtonInstance") as global::CodeGen_MonoGame_ByReference.Components.Controls.ButtonIconRuntime;
         TrackInstance = this.GetGraphicalUiElementByName("TrackInstance") as global::Gum.GueDeriving.ContainerRuntime;
         TrackBackground = this.GetGraphicalUiElementByName("TrackBackground") as global::Gum.GueDeriving.NineSliceRuntime;
-        ThumbInstance = this.GetGraphicalUiElementByName("ThumbInstance") as CodeGen_MonoGame_ByReference.Components.Controls.ButtonStandardRuntime;
+        ThumbInstance = this.GetGraphicalUiElementByName("ThumbInstance") as global::CodeGen_MonoGame_ByReference.Components.Controls.ButtonStandardRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

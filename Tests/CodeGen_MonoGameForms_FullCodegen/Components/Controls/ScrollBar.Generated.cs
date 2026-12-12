@@ -123,11 +123,11 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
     }
     protected virtual void InitializeInstances()
     {
-        UpButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
+        UpButtonInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
         UpButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("UpButtonInstance");
         UpButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         UpButtonInstance.Name = "UpButtonInstance";
-        DownButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
+        DownButtonInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonIcon();
         DownButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("DownButtonInstance");
         DownButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         DownButtonInstance.Name = "DownButtonInstance";
@@ -168,7 +168,7 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         TrackBackground.Tag = this.Visual.ElementSave?.GetInstance("TrackBackground");
         TrackBackground.ElementGueContainingThis = this.Visual;
         TrackBackground.Name = "TrackBackground";
-        ThumbInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard();
+        ThumbInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonStandard();
         ThumbInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ThumbInstance");
         ThumbInstance.Visual.ElementGueContainingThis = this.Visual;
         ThumbInstance.Name = "ThumbInstance";
@@ -192,14 +192,14 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
     }
     protected virtual void ApplyDefaultVariables()
     {
-        this.UpButtonInstance.IconCategory = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow1;
+        this.UpButtonInstance.IconCategory = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow1;
         this.UpButtonInstance.Visual.Height = 24f;
         this.UpButtonInstance.Visual.Rotation = 90f;
         this.UpButtonInstance.Visual.Width = 24f;
         this.UpButtonInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Right;
         this.UpButtonInstance.Visual.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
 
-        this.DownButtonInstance.IconCategory = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow1;
+        this.DownButtonInstance.IconCategory = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow1;
         this.DownButtonInstance.Visual.Height = 24f;
         this.DownButtonInstance.Visual.Rotation = -90f;
         this.DownButtonInstance.Visual.Width = 24f;

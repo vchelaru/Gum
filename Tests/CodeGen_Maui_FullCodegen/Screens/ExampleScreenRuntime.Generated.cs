@@ -204,7 +204,7 @@ partial class ExampleScreenRuntime : global::Gum.Wireframe.GraphicalUiElement
         TextInstance4.Tag = this.ElementSave?.GetInstance("TextInstance4");
         TextInstance4.ElementGueContainingThis = this;
         TextInstance4.Name = "TextInstance4";
-        EmptyComponentInstance = new CodeGen_Maui_FullCodegen.Components.EmptyComponentRuntime();
+        EmptyComponentInstance = new global::CodeGen_Maui_FullCodegen.Components.EmptyComponentRuntime();
         EmptyComponentInstance.Tag = this.ElementSave?.GetInstance("EmptyComponentInstance");
         EmptyComponentInstance.ElementGueContainingThis = this;
         EmptyComponentInstance.Name = "EmptyComponentInstance";

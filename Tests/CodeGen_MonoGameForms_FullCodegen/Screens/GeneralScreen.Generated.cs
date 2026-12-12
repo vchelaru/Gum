@@ -146,7 +146,7 @@ partial class GeneralScreen : global::Gum.Forms.Controls.FrameworkElement
         CircleInstance.Tag = this.Visual.ElementSave?.GetInstance("CircleInstance");
         CircleInstance.ElementGueContainingThis = this.Visual;
         CircleInstance.Name = "CircleInstance";
-        LabelInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
+        LabelInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.Label();
         LabelInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("LabelInstance");
         LabelInstance.Visual.ElementGueContainingThis = this.Visual;
         LabelInstance.Name = "LabelInstance";

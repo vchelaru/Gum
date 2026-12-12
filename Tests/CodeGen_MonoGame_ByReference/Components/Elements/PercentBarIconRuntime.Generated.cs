@@ -107,11 +107,11 @@ partial class PercentBarIconRuntime : ContainerRuntime
     public override void AfterFullCreation()
     {
         Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
-        IconInstance = this.GetGraphicalUiElementByName("IconInstance") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        IconInstance = this.GetGraphicalUiElementByName("IconInstance") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         BarContainer = this.GetGraphicalUiElementByName("BarContainer") as global::Gum.GueDeriving.NineSliceRuntime;
         Bar = this.GetGraphicalUiElementByName("Bar") as global::Gum.GueDeriving.NineSliceRuntime;
-        CautionLinesInstance = this.GetGraphicalUiElementByName("CautionLinesInstance") as CodeGen_MonoGame_ByReference.Components.Elements.CautionLinesRuntime;
-        VerticalLinesInstance = this.GetGraphicalUiElementByName("VerticalLinesInstance") as CodeGen_MonoGame_ByReference.Components.Elements.VerticalLinesRuntime;
+        CautionLinesInstance = this.GetGraphicalUiElementByName("CautionLinesInstance") as global::CodeGen_MonoGame_ByReference.Components.Elements.CautionLinesRuntime;
+        VerticalLinesInstance = this.GetGraphicalUiElementByName("VerticalLinesInstance") as global::CodeGen_MonoGame_ByReference.Components.Elements.VerticalLinesRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

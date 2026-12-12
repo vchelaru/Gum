@@ -49,7 +49,7 @@ partial class DialogBoxRuntime : ContainerRuntime
         }
         NineSliceInstance = this.GetGraphicalUiElementByName("NineSliceInstance") as global::Gum.GueDeriving.NineSliceRuntime;
         TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
-        ContinueIndicatorInstance = this.GetGraphicalUiElementByName("ContinueIndicatorInstance") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        ContinueIndicatorInstance = this.GetGraphicalUiElementByName("ContinueIndicatorInstance") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

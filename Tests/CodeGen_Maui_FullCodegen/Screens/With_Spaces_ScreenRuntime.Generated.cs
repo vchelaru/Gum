@@ -94,11 +94,11 @@ partial class With_Spaces_ScreenRuntime : global::Gum.Wireframe.GraphicalUiEleme
         Child_With_Spaces.Tag = this.ElementSave?.GetInstance("Child With Spaces");
         Child_With_Spaces.ElementGueContainingThis = this;
         Child_With_Spaces.Name = "Child With Spaces";
-        Component_With_SpacesInstance = new CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
+        Component_With_SpacesInstance = new global::CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
         Component_With_SpacesInstance.Tag = this.ElementSave?.GetInstance("Component With SpacesInstance");
         Component_With_SpacesInstance.ElementGueContainingThis = this;
         Component_With_SpacesInstance.Name = "Component With SpacesInstance";
-        Component_With_SpacesInstance1 = new CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
+        Component_With_SpacesInstance1 = new global::CodeGen_Maui_FullCodegen.Components.Component_With_SpacesRuntime();
         Component_With_SpacesInstance1.Tag = this.ElementSave?.GetInstance("Component With SpacesInstance1");
         Component_With_SpacesInstance1.ElementGueContainingThis = this;
         Component_With_SpacesInstance1.Name = "Component With SpacesInstance1";

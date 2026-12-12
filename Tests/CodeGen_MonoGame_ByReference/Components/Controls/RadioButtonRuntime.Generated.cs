@@ -120,7 +120,7 @@ partial class RadioButtonRuntime : ContainerRuntime
             FormsControlAsObject = new global::Gum.Forms.Controls.RadioButton(this);
         }
         RadioBackground = this.GetGraphicalUiElementByName("RadioBackground") as global::Gum.GueDeriving.NineSliceRuntime;
-        Radio = this.GetGraphicalUiElementByName("Radio") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        Radio = this.GetGraphicalUiElementByName("Radio") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
         FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();

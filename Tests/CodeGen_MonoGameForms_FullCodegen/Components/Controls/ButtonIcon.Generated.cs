@@ -199,7 +199,7 @@ partial class ButtonIcon : global::Gum.Forms.Controls.Button
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
-        Icon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Icon = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         Icon.Visual.Tag = this.Visual.ElementSave?.GetInstance("Icon");
         Icon.Visual.ElementGueContainingThis = this.Visual;
         Icon.Name = "Icon";
