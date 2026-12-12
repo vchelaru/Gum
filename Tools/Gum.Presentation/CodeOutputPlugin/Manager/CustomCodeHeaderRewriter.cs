@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -88,21 +89,30 @@ public class CustomCodeHeaderRewriter
         contents = contents.Remove(startOfLine, endOfLine - startOfLine);
 
         var newHeader = _customCodeGenerator.GetClassHeader(element, codeOutputProjectSettings);
-        // When InheritanceLocation is InCustomCode the generated header already carries the base list,
-        // so re-appending the old one would emit "X : New : Old".
-        if (!newHeader.Contains(":"))
+        // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
+        // class declared twice. A stub written in the other inheritance mode is read as if written in this one.
+        bool headerDeclaresBase = newHeader.Contains(":");
+        if (codeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InCustomCode)
         {
-            // The generated half declares the base class, so the custom half keeps only its own
-            // additions (interfaces), or C# sees the base class declared twice.
+            // Gum writes the base first in a custom header, so the old first entry is the old base, even when
+            // the base element changed. The additions follow the new base.
+            if (oldBases.Count > 0)
+            {
+                oldBases.RemoveAt(0);
+            }
+        }
+        else
+        {
+            // The generated half declares the base; only a base added here by hand needs removing.
             string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
             if (!string.IsNullOrEmpty(generatedBase))
             {
-                oldBases.RemoveAll(oldBase => WithoutGlobal(oldBase) == WithoutGlobal(generatedBase));
+                oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
             }
-            if (oldBases.Count > 0)
-            {
-                newHeader += " : " + string.Join(", ", oldBases);
-            }
+        }
+        if (oldBases.Count > 0)
+        {
+            newHeader += (headerDeclaresBase ? ", " : " : ") + string.Join(", ", oldBases);
         }
         contents = contents.Insert(startOfLine, newHeader);
     }
@@ -133,6 +143,15 @@ public class CustomCodeHeaderRewriter
         bases.Add(baseList.Substring(start).Trim());
         bases.RemoveAll(string.IsNullOrEmpty);
         return bases;
+    }
+
+    // Card, NS.Card and global::NS.Card all name the generated base global::NS.Card: an older stub may have
+    // written the base bare or without global::.
+    private static bool NamesSameType(string oldBase, string generatedBase)
+    {
+        string old = WithoutGlobal(oldBase);
+        string generated = WithoutGlobal(generatedBase);
+        return old == generated || generated.EndsWith("." + old, StringComparison.Ordinal);
     }
 
     private static string WithoutGlobal(string typeName) =>

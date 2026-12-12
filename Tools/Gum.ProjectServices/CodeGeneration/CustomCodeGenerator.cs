@@ -146,7 +146,8 @@ namespace Gum.ProjectServices.CodeGeneration
         /// </summary>
         public string? GetBaseClass(ElementSave element, CodeOutputProjectSettings projectSettings) =>
             CodeGenerator.GetInheritance(element, projectSettings, _codeGenerator.ResolveSyntaxVersion(projectSettings), _nameVerifier,
-                _codeGenerator.AreBehaviorsDisabledByEngineProfile);
+                _codeGenerator.AreBehaviorsDisabledByEngineProfile,
+                baseElement => _codeGenerator.GetSavedElementNamespace(baseElement, projectSettings));
 
         /// <summary>
         /// The property a new custom code stub declares when its output library's runtimes have a

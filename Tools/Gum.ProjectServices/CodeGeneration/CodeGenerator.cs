@@ -847,13 +847,31 @@ public class CodeGenerator
         return settings;
     }
 
+    /// <summary>
+    /// The name generated code writes for an element class in qualified form: <c>global::NS.Type</c>, or
+    /// <c>global::Type</c> with no namespace. A bare name can bind to an inherited member of the same name
+    /// (ComboBox.ListBox), and NS.Type can bind NS to a nested namespace of the generated code's namespace.
+    /// </summary>
+    private static string ToQualifiedElementName(string namespaceName, string className) =>
+        string.IsNullOrWhiteSpace(namespaceName) ? "global::" + className : "global::" + namespaceName + "." + className;
+
+    /// <summary>
+    /// The namespace <paramref name="element"/>'s class is generated into, read from its saved .codsj. For callers
+    /// outside a generation pass, such as the custom code header.
+    /// </summary>
+    public string GetSavedElementNamespace(ElementSave element, CodeOutputProjectSettings projectSettings) =>
+        GetElementNamespace(element, _elementSettingsManager.LoadOrCreateSettingsFor(element), projectSettings);
+
     public string GetElementNamespace(ElementSave element, CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
     {
         return GetElementNamespace(element.Name, element.GetType(), elementSettings, projectSettings);
     }
 
-    public string GetElementNamespace(string elementName, Type elementType, CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
-    { 
+    public string GetElementNamespace(string elementName, Type elementType, CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings) =>
+        ComputeElementNamespace(elementName, elementType, elementSettings, projectSettings);
+
+    private static string ComputeElementNamespace(string elementName, Type elementType, CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
+    {
         var namespaceName = elementSettings?.Namespace ?? string.Empty;
 
         if (string.IsNullOrEmpty(namespaceName) && !string.IsNullOrWhiteSpace(projectSettings.RootNamespace))
@@ -905,7 +923,8 @@ public class CodeGenerator
 
         if (context.CodeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InGeneratedCode)
         {
-            var inheritance = GetInheritance(context.Element, context.CodeOutputProjectSettings, context.ResolvedSyntaxVersion, _codeGenerationNameVerifier, context.BehaviorsDisabled);
+            var inheritance = GetInheritance(context.Element, context.CodeOutputProjectSettings, context.ResolvedSyntaxVersion, _codeGenerationNameVerifier, context.BehaviorsDisabled,
+                baseElement => GetReferencedElementNamespace(baseElement, context.Element, context.ElementSettings, context.CodeOutputProjectSettings));
             header += " : " + inheritance;
         }
 
@@ -952,12 +971,8 @@ public class CodeGenerator
 
         if (isFullyQualified && container is ElementSave element && className != null)
         {
-            // global:: even with no namespace: a bare name can bind to an inherited member of the same name
-            // (ComboBox.ListBox), and NS.Type can bind NS to a nested namespace of the generated code's namespace.
             string prefixNamespace = GetReferencedElementNamespace(element, context.Element, context.ElementSettings, context.CodeOutputProjectSettings);
-            className = string.IsNullOrWhiteSpace(prefixNamespace)
-                ? "global::" + className
-                : "global::" + prefixNamespace + "." + className;
+            className = ToQualifiedElementName(prefixNamespace, className);
         }
 
         return className;
@@ -1035,7 +1050,8 @@ public class CodeGenerator
         return className;
     }
 
-    public static string? GetInheritance(ElementSave element, CodeOutputProjectSettings projectSettings, int resolvedSyntaxVersion = 0, CodeGenerationNameVerifier? nameVerifier = null, bool behaviorsDisabled = false)
+    public static string? GetInheritance(ElementSave element, CodeOutputProjectSettings projectSettings, int resolvedSyntaxVersion = 0, CodeGenerationNameVerifier? nameVerifier = null, bool behaviorsDisabled = false,
+        Func<ElementSave, string>? getElementNamespace = null)
     {
         string? inheritance = null;
         if (element is ScreenSave)
@@ -1048,7 +1064,7 @@ public class CodeGenerator
             {
                 // A generated base is inherited by its class name; a hand-written one, or one this
                 // project does not know, keeps the name as written.
-                inheritance = GetGeneratedBaseClassName(element, projectSettings, nameVerifier) ?? element.BaseType;
+                inheritance = GetGeneratedBaseClassName(element, projectSettings, nameVerifier, getElementNamespace) ?? element.BaseType;
             }
             else if (!string.IsNullOrEmpty(projectSettings.DefaultScreenBase))
             {
@@ -1127,7 +1143,7 @@ public class CodeGenerator
             {
                 inheritance = inheritance.Substring(inheritance.LastIndexOf('/') + 1);
             }
-            if (GetGeneratedBaseClassName(element, projectSettings, nameVerifier) is string generatedBaseName)
+            if (GetGeneratedBaseClassName(element, projectSettings, nameVerifier, getElementNamespace) is string generatedBaseName)
             {
                 inheritance = generatedBaseName;
             }
@@ -1145,11 +1161,12 @@ public class CodeGenerator
     /// <summary>
     /// The class name the generator gives <paramref name="element"/>'s base element, which a derived class
     /// must inherit: folder stripped, plus "Runtime" unless Gum Forms or the base is a Xamarin Forms control
-    /// (what <c>GetClassNameForType</c> returns for the base, sanitized by <paramref name="nameVerifier"/> when given). Null when the base is not generated here: no
+    /// (what <c>GetClassNameForType(isFullyQualified: true)</c> returns for the base, sanitized by <paramref name="nameVerifier"/> when given). Null when the base is not generated here: no
     /// base, one this project does not contain, a standard element, or one listed in
     /// <see cref="CodeOutputProjectSettings.BaseTypesNotCodeGenerated"/>.
     /// </summary>
-    private static string? GetGeneratedBaseClassName(ElementSave element, CodeOutputProjectSettings projectSettings, CodeGenerationNameVerifier? nameVerifier)
+    private static string? GetGeneratedBaseClassName(ElementSave element, CodeOutputProjectSettings projectSettings, CodeGenerationNameVerifier? nameVerifier,
+        Func<ElementSave, string>? getElementNamespace)
     {
         if (string.IsNullOrEmpty(element.BaseType) || IsBaseTypeNotCodeGenerated(element.BaseType, projectSettings))
         {
@@ -1170,7 +1187,13 @@ public class CodeGenerator
         string className = hasRuntimeSuffix ? name + "Runtime" : name;
 
         // The declaration sanitizes the name (spaces, leading digit, keyword); the inherited name must match.
-        return nameVerifier == null ? className : nameVerifier.ToCSharpName(className);
+        string sanitized = nameVerifier == null ? className : nameVerifier.ToCSharpName(className);
+
+        // Qualified with the base's own namespace, so the custom half (InCustomCode) needs no using for it.
+        // Without a namespace lookup, the project settings alone decide the namespace.
+        string baseNamespace = getElementNamespace?.Invoke(baseElement)
+            ?? ComputeElementNamespace(baseElement.Name, baseElement.GetType(), elementSettings: null, projectSettings);
+        return ToQualifiedElementName(baseNamespace, sanitized);
     }
 
     private static bool IsBaseTypeNotCodeGenerated(string baseType, CodeOutputProjectSettings? projectSettings) =>
