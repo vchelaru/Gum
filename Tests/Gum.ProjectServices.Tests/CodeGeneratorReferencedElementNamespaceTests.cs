@@ -91,15 +91,15 @@ public class CodeGeneratorReferencedElementNamespaceTests : BaseTestClass
         AssertReferencesClassIn(code, className, expectedNamespace, outerNamespace);
         if (instantiation == ObjectInstantiationType.FullyInCode)
         {
-            string qualified = expectedNamespace == "" ? className : expectedNamespace + "." + className;
+            string qualified = expectedNamespace == "" ? "global::" + className : "global::" + expectedNamespace + "." + className;
             code.ShouldContain($"new {qualified}()");
         }
     }
 
     [Theory]
-    [InlineData(OutputLibrary.GumForms, "", "MyGame.Components.Controls.Panel")]
-    [InlineData(OutputLibrary.GumForms, "Widgets", "Widgets.Panel")]
-    [InlineData(OutputLibrary.MonoGame, "Widgets", "Widgets.PanelRuntime")]
+    [InlineData(OutputLibrary.GumForms, "", "global::MyGame.Components.Controls.Panel")]
+    [InlineData(OutputLibrary.GumForms, "Widgets", "global::Widgets.Panel")]
+    [InlineData(OutputLibrary.MonoGame, "Widgets", "global::Widgets.PanelRuntime")]
     public void GetCodeForInstance_ScreenWithItsOwnNamespace_CreatesTheComponentFromItsOwnNamespace(
         OutputLibrary library, string componentNamespace, string expectedType)
     {
@@ -149,8 +149,8 @@ public class CodeGeneratorReferencedElementNamespaceTests : BaseTestClass
 
         code.ShouldContain("using Widgets;");
         code.ShouldContain("using MyGame.Components.Menus;");
-        code.ShouldContain("new Widgets.Panel()");
-        code.ShouldContain("new MyGame.Components.Menus.Header()");
+        code.ShouldContain("new global::Widgets.Panel()");
+        code.ShouldContain("new global::MyGame.Components.Menus.Header()");
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class CodeGeneratorReferencedElementNamespaceTests : BaseTestClass
         string code = Generate(screen, settings);
 
         AssertReferencesClassIn(code, "ButtonStandard", "Widgets", "UI");
-        code.ShouldContain("new Widgets.ButtonStandard()");
+        code.ShouldContain("new global::Widgets.ButtonStandard()");
     }
 
     #endregion

@@ -238,7 +238,7 @@ partial class ButtonStandardIcon : global::Gum.Forms.Controls.Button
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
-        Icon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Icon = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         Icon.Visual.Tag = this.Visual.ElementSave?.GetInstance("Icon");
         Icon.Visual.ElementGueContainingThis = this.Visual;
         Icon.Name = "Icon";

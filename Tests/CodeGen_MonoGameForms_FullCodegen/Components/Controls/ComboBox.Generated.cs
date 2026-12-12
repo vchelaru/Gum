@@ -221,11 +221,11 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
-        ListBoxInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ListBox();
+        ListBoxInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ListBox();
         ListBoxInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ListBoxInstance");
         ListBoxInstance.Visual.ElementGueContainingThis = this.Visual;
         ListBoxInstance.Name = "ListBoxInstance";
-        IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
         IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
@@ -306,7 +306,7 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         this.ListBoxInstance.Visual.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.ListBoxInstance.Visual.Y = 28f;
 
-        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
+        this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
         this.IconInstance.Visual.SetProperty("IconColor", "Primary");
         this.IconInstance.Visual.ExposeChildrenEvents = false;
         this.IconInstance.Visual.HasEvents = false;

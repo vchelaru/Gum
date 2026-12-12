@@ -101,7 +101,7 @@ partial class FormsScreen : global::Gum.Forms.Controls.FrameworkElement
     }
     protected virtual void InitializeInstances()
     {
-        TextBoxInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.TextBox();
+        TextBoxInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.TextBox();
         TextBoxInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("TextBoxInstance");
         TextBoxInstance.Visual.ElementGueContainingThis = this.Visual;
         TextBoxInstance.Name = "TextBoxInstance";

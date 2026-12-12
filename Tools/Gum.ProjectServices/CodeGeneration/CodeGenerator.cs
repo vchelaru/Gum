@@ -952,12 +952,12 @@ public class CodeGenerator
 
         if (isFullyQualified && container is ElementSave element && className != null)
         {
+            // global:: even with no namespace: a bare name can bind to an inherited member of the same name
+            // (ComboBox.ListBox), and NS.Type can bind NS to a nested namespace of the generated code's namespace.
             string prefixNamespace = GetReferencedElementNamespace(element, context.Element, context.ElementSettings, context.CodeOutputProjectSettings);
-            // If we don't have a namespace specified for the project, this can be empty
-            if (!string.IsNullOrWhiteSpace(prefixNamespace))
-            {
-                className = prefixNamespace + "." + className;
-            }
+            className = string.IsNullOrWhiteSpace(prefixNamespace)
+                ? "global::" + className
+                : "global::" + prefixNamespace + "." + className;
         }
 
         return className;
@@ -7549,8 +7549,7 @@ public class CodeGenerator
             return null;
         }
 
-        string qualifiedName = className.Contains('.') ? "global::" + className : className;
-        return $"new global::Gum.Forms.FrameworkElementTemplate(typeof({qualifiedName}))";
+        return $"new global::Gum.Forms.FrameworkElementTemplate(typeof({className}))";
     }
 
     /// <summary>

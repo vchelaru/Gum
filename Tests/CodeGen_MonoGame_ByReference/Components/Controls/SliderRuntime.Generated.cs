@@ -107,7 +107,7 @@ partial class SliderRuntime : ContainerRuntime
         }
         TrackInstance = this.GetGraphicalUiElementByName("TrackInstance") as global::Gum.GueDeriving.ContainerRuntime;
         TrackBackground = this.GetGraphicalUiElementByName("TrackBackground") as global::Gum.GueDeriving.NineSliceRuntime;
-        ThumbInstance = this.GetGraphicalUiElementByName("ThumbInstance") as CodeGen_MonoGame_ByReference.Components.Controls.ButtonStandardRuntime;
+        ThumbInstance = this.GetGraphicalUiElementByName("ThumbInstance") as global::CodeGen_MonoGame_ByReference.Components.Controls.ButtonStandardRuntime;
         FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }

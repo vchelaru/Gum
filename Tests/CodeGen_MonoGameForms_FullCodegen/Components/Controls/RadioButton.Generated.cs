@@ -263,7 +263,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         RadioBackground.Tag = this.Visual.ElementSave?.GetInstance("RadioBackground");
         RadioBackground.ElementGueContainingThis = this.Visual;
         RadioBackground.Name = "RadioBackground";
-        Radio = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        Radio = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         Radio.Visual.Tag = this.Visual.ElementSave?.GetInstance("Radio");
         Radio.Visual.ElementGueContainingThis = this.Visual;
         Radio.Name = "Radio";
@@ -349,7 +349,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         this.RadioBackground.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
         this.RadioBackground.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;
 
-        this.Radio.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Circle2;
+        this.Radio.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Circle2;
         this.Radio.Visual.SetProperty("IconColor", "White");
         this.Radio.Visual.ExposeChildrenEvents = false;
         this.Radio.Visual.HasEvents = false;

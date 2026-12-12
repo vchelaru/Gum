@@ -103,8 +103,8 @@ partial class ComboBoxRuntime : ContainerRuntime
         }
         Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
         TextInstance = this.GetGraphicalUiElementByName("TextInstance") as global::Gum.GueDeriving.TextRuntime;
-        ListBoxInstance = this.GetGraphicalUiElementByName("ListBoxInstance") as CodeGen_MonoGame_ByReference.Components.Controls.ListBoxRuntime;
-        IconInstance = this.GetGraphicalUiElementByName("IconInstance") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        ListBoxInstance = this.GetGraphicalUiElementByName("ListBoxInstance") as global::CodeGen_MonoGame_ByReference.Components.Controls.ListBoxRuntime;
+        IconInstance = this.GetGraphicalUiElementByName("IconInstance") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         FocusedIndicator = this.GetGraphicalUiElementByName("FocusedIndicator") as global::Gum.GueDeriving.NineSliceRuntime;
         CustomInitialize();
     }

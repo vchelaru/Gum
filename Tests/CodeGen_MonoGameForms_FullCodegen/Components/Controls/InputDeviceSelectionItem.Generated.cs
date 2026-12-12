@@ -52,12 +52,12 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
             switch (value)
             {
                 case JoinedCategory.NoInputDevice:
-                    this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.None;
+                    this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.None;
                     this.RemoveDeviceButtonInstance.Visual.Visible = false;
                     this.TextInstance.Visible = false;
                     break;
                 case JoinedCategory.HasInputDevice:
-                    this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
+                    this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
                     this.RemoveDeviceButtonInstance.Visual.Visible = true;
                     this.TextInstance.Visible = true;
                     break;
@@ -162,7 +162,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
-        IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
         IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
@@ -193,7 +193,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         TextInstance.Tag = this.Visual.ElementSave?.GetInstance("TextInstance");
         TextInstance.ElementGueContainingThis = this.Visual;
         TextInstance.Name = "TextInstance";
-        RemoveDeviceButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonClose();
+        RemoveDeviceButtonInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ButtonClose();
         RemoveDeviceButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("RemoveDeviceButtonInstance");
         RemoveDeviceButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         RemoveDeviceButtonInstance.Name = "RemoveDeviceButtonInstance";
@@ -218,7 +218,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         this.Background.SetProperty("ColorCategoryState", "Primary");
         this.Background.SetProperty("StyleCategoryState", "Panel");
 
-        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
+        this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
         this.IconInstance.Visual.X = 0f;
         this.IconInstance.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
         this.IconInstance.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;

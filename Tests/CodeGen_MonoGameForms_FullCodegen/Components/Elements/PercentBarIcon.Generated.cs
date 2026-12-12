@@ -180,7 +180,7 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
-        IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
         IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
@@ -236,11 +236,11 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
         Bar.Tag = this.Visual.ElementSave?.GetInstance("Bar");
         Bar.ElementGueContainingThis = this.Visual;
         Bar.Name = "Bar";
-        CautionLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.CautionLines();
+        CautionLinesInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.CautionLines();
         CautionLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("CautionLinesInstance");
         CautionLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         CautionLinesInstance.Name = "CautionLinesInstance";
-        VerticalLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.VerticalLines();
+        VerticalLinesInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.VerticalLines();
         VerticalLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("VerticalLinesInstance");
         VerticalLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         VerticalLinesInstance.Name = "VerticalLinesInstance";
@@ -269,7 +269,7 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
         this.Background.SetProperty("ColorCategoryState", "DarkGray");
         this.Background.SetProperty("StyleCategoryState", "Bordered");
 
-        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Heart;
+        this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Heart;
         this.IconInstance.Visual.SetProperty("IconColor", "Danger");
         this.IconInstance.Visual.Height = -4f;
         this.IconInstance.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;

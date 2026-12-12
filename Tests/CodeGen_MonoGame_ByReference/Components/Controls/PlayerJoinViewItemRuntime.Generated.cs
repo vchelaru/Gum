@@ -186,7 +186,7 @@ partial class PlayerJoinViewItemRuntime : ContainerRuntime
     {
         Background = this.GetGraphicalUiElementByName("Background") as global::Gum.GueDeriving.NineSliceRuntime;
         ControllerDisplayNameTextInstance = this.GetGraphicalUiElementByName("ControllerDisplayNameTextInstance") as global::Gum.GueDeriving.TextRuntime;
-        InputDeviceIcon = this.GetGraphicalUiElementByName("InputDeviceIcon") as CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
+        InputDeviceIcon = this.GetGraphicalUiElementByName("InputDeviceIcon") as global::CodeGen_MonoGame_ByReference.Components.Elements.IconRuntime;
         CustomInitialize();
     }
     //Not assigning variables because Object Instantiation Type is set to By Name rather than Fully In Code

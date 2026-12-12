@@ -215,7 +215,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         NineSliceInstance.Tag = this.Visual.ElementSave?.GetInstance("NineSliceInstance");
         NineSliceInstance.ElementGueContainingThis = this.Visual;
         NineSliceInstance.Name = "NineSliceInstance";
-        IconInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        IconInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         IconInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("IconInstance");
         IconInstance.Visual.ElementGueContainingThis = this.Visual;
         IconInstance.Name = "IconInstance";
@@ -236,7 +236,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         this.NineSliceInstance.SetProperty("ColorCategoryState", "Primary");
         this.NineSliceInstance.SetProperty("StyleCategoryState", "Bordered");
 
-        this.IconInstance.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
+        this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Arrow2;
         this.IconInstance.Visual.Height = 0f;
         this.IconInstance.Visual.HeightUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
         this.IconInstance.Visual.Width = 0f;

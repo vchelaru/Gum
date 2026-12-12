@@ -169,7 +169,7 @@ partial class ListBox : global::Gum.Forms.Controls.ListBox
         Background.Tag = this.Visual.ElementSave?.GetInstance("Background");
         Background.ElementGueContainingThis = this.Visual;
         Background.Name = "Background";
-        VerticalScrollBarInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ScrollBar();
+        VerticalScrollBarInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ScrollBar();
         VerticalScrollBarInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("VerticalScrollBarInstance");
         VerticalScrollBarInstance.Visual.ElementGueContainingThis = this.Visual;
         VerticalScrollBarInstance.Name = "VerticalScrollBarInstance";

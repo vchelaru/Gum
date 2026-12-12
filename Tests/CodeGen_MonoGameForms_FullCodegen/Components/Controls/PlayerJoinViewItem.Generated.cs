@@ -118,43 +118,43 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
             switch (value)
             {
                 case GamepadLayoutCategory.Unknown:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
                     this.InputDeviceIcon.Visual.Visible = false;
                     break;
                 case GamepadLayoutCategory.Keyboard:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Keyboard;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Keyboard;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.NES:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNES;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNES;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.SuperNintendo:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSNES;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSNES;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.Nintendo64:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNintendo64;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadNintendo64;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.GameCube:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadGamecube;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadGamecube;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.SwitchPro:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSwitchPro;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSwitchPro;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.Genesis:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSegaGenesis;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadSegaGenesis;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.Xbox360:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
                 case GamepadLayoutCategory.PlayStationDualShock:
-                    this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadPlaystationDualShock;
+                    this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadPlaystationDualShock;
                     this.InputDeviceIcon.Visual.Visible = true;
                     break;
             }
@@ -283,7 +283,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         ControllerDisplayNameTextInstance.Tag = this.Visual.ElementSave?.GetInstance("ControllerDisplayNameTextInstance");
         ControllerDisplayNameTextInstance.ElementGueContainingThis = this.Visual;
         ControllerDisplayNameTextInstance.Name = "ControllerDisplayNameTextInstance";
-        InputDeviceIcon = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
+        InputDeviceIcon = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon();
         InputDeviceIcon.Visual.Tag = this.Visual.ElementSave?.GetInstance("InputDeviceIcon");
         InputDeviceIcon.Visual.ElementGueContainingThis = this.Visual;
         InputDeviceIcon.Name = "InputDeviceIcon";
@@ -326,7 +326,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         this.ControllerDisplayNameTextInstance.YOrigin = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
         this.ControllerDisplayNameTextInstance.YUnits = global::Gum.Converters.GeneralUnitType.PixelsFromLarge;
 
-        this.InputDeviceIcon.IconCategoryState = CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
+        this.InputDeviceIcon.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.GamepadXbox;
         this.InputDeviceIcon.Visual.X = 0f;
         this.InputDeviceIcon.Visual.XOrigin = global::RenderingLibrary.Graphics.HorizontalAlignment.Center;
         this.InputDeviceIcon.Visual.XUnits = global::Gum.Converters.GeneralUnitType.PixelsFromMiddle;

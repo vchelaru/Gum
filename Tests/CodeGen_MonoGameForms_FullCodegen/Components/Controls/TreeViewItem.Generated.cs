@@ -108,11 +108,11 @@ partial class TreeViewItem : global::Gum.Forms.Controls.FrameworkElement
     }
     protected virtual void InitializeInstances()
     {
-        ToggleButtonInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.TreeViewToggle();
+        ToggleButtonInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.TreeViewToggle();
         ToggleButtonInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ToggleButtonInstance");
         ToggleButtonInstance.Visual.ElementGueContainingThis = this.Visual;
         ToggleButtonInstance.Name = "ToggleButtonInstance";
-        ListBoxItemInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Controls.ListBoxItem();
+        ListBoxItemInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Controls.ListBoxItem();
         ListBoxItemInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("ListBoxItemInstance");
         ListBoxItemInstance.Visual.ElementGueContainingThis = this.Visual;
         ListBoxItemInstance.Name = "ListBoxItemInstance";

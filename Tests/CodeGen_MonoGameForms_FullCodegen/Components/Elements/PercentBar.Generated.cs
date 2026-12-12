@@ -224,11 +224,11 @@ partial class PercentBar : global::Gum.Forms.Controls.FrameworkElement
         Bar.Tag = this.Visual.ElementSave?.GetInstance("Bar");
         Bar.ElementGueContainingThis = this.Visual;
         Bar.Name = "Bar";
-        CautionLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.CautionLines();
+        CautionLinesInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.CautionLines();
         CautionLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("CautionLinesInstance");
         CautionLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         CautionLinesInstance.Name = "CautionLinesInstance";
-        VerticalLinesInstance = new CodeGen_MonoGameForms_FullCodegen.Components.Elements.VerticalLines();
+        VerticalLinesInstance = new global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.VerticalLines();
         VerticalLinesInstance.Visual.Tag = this.Visual.ElementSave?.GetInstance("VerticalLinesInstance");
         VerticalLinesInstance.Visual.ElementGueContainingThis = this.Visual;
         VerticalLinesInstance.Name = "VerticalLinesInstance";
