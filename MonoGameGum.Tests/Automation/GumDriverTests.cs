@@ -46,6 +46,15 @@ public class GumDriverTests : BaseTestClass
     }
 
     [Fact]
+    public void Read_UnknownPropertyOnDottedPath_NamesThePathItWasGiven()
+    {
+        new Button { Name = "Ok" }.AddToRoot();
+
+        Should.Throw<GumAutomationException>(() => _driver.Read("Ok.TextInstance", "NoSuchProperty"))
+            .Message.ShouldStartWith("'Ok.TextInstance' (");
+    }
+
+    [Fact]
     public void Click_ByName_RaisesClickOnce()
     {
         Button button = new Button { Name = "Ok" };

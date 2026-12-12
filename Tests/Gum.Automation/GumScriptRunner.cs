@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gum.Wireframe;
 using GumKeys = Gum.Forms.Input.Keys;
 
 namespace Gum.Automation;
@@ -11,7 +12,9 @@ namespace Gum.Automation;
 /// <see cref="GumDriver"/> call. Unknown fields are errors, so a typo cannot be silently ignored.
 /// </summary>
 /// <remarks>
-/// Commands (positions are screen pixels; <c>target</c> is an element name, searched topmost root first):
+/// Commands (positions are screen pixels; <c>target</c> is an element name, searched topmost root first).
+/// Every command that takes <c>target</c> also takes <c>"text":"New Game"</c> instead: the Text element
+/// showing exactly that text, ignoring case. Giving both fails the line, as do several matching Texts.
 /// <list type="bullet">
 /// <item><c>{"cmd":"step","frames":3}</c> runs frames (default 1).</item>
 /// <item><c>{"cmd":"move","target":"OkButton"}</c> or <c>{"cmd":"move","x":10,"y":20}</c> moves the cursor.</item>
@@ -33,7 +36,7 @@ public sealed class GumScriptCommand
     /// <summary>The command name; see the remarks on <see cref="GumScriptCommand"/>.</summary>
     public string Cmd { get; set; } = "";
 
-    /// <summary>Element name for move, click, drag, scroll and assert.</summary>
+    /// <summary>Element name for move, click, drag, scroll, assert and until. Use <see cref="Text"/> instead to target by displayed text.</summary>
     public string? Target { get; set; }
 
     /// <summary>Screen x for move or click when no target is given.</summary>
@@ -57,7 +60,7 @@ public sealed class GumScriptCommand
     /// <summary>Wheel detents for scroll; negative scrolls down.</summary>
     public int? Detents { get; set; }
 
-    /// <summary>Text for type.</summary>
+    /// <summary>Text for type; for move, click, drag, scroll, assert and until, the displayed text of the target, in place of <see cref="Target"/>.</summary>
     public string? Text { get; set; }
 
     /// <summary>Key name for key, from <c>Gum.Forms.Input.Keys</c>.</summary>
@@ -191,11 +194,11 @@ public static class GumScriptRunner
                 driver.Step(command.Frames ?? 1);
                 break;
             case "move":
-                if (command.Target != null) { driver.MoveTo(command.Target); }
+                if (OptionalTarget(driver, command) is GraphicalUiElement moveTarget) { driver.MoveTo(moveTarget, Label(command)); }
                 else { driver.MoveTo(Required(command.X, "x"), Required(command.Y, "y")); }
                 break;
             case "click":
-                if (command.Target != null) { driver.Click(command.Target, ParseButton(command.Button)); }
+                if (OptionalTarget(driver, command) is GraphicalUiElement clickTarget) { driver.Click(clickTarget, ParseButton(command.Button), Label(command)); }
                 else { driver.Click(Required(command.X, "x"), Required(command.Y, "y"), ParseButton(command.Button)); }
                 break;
             case "down":
@@ -203,10 +206,10 @@ public static class GumScriptRunner
                 driver.SetButton(ParseButton(command.Button), held: command.Cmd.Equals("down", StringComparison.OrdinalIgnoreCase));
                 break;
             case "drag":
-                driver.Drag(Required(command.Target, "target"), Required(command.ToX, "toX"), Required(command.ToY, "toY"));
+                driver.Drag(RequiredTarget(driver, command), Required(command.ToX, "toX"), Required(command.ToY, "toY"), 4, Label(command));
                 break;
             case "scroll":
-                driver.Scroll(Required(command.Target, "target"), Required(command.Detents, "detents"));
+                driver.Scroll(RequiredTarget(driver, command), Required(command.Detents, "detents"), Label(command));
                 break;
             case "type":
                 driver.Type(Required(command.Text, "text"));
@@ -235,11 +238,12 @@ public static class GumScriptRunner
 
     private static void Assert(GumDriver driver, GumScriptCommand command)
     {
-        string target = Required(command.Target, "target");
+        GraphicalUiElement element = RequiredTarget(driver, command);
+        string target = command.Target ?? $"text '{command.Text}'";
         string property = Required(command.Property, "property");
         JsonElement expected = command.Expected
             ?? throw new GumAutomationException("assert needs 'equals'.");
-        object? actual = driver.Read(target, property);
+        object? actual = driver.Read(element, property, Label(command));
         if (!Matches(actual, expected))
         {
             throw new GumAutomationException($"{target}.{property} is {GumDriver.Describe(actual)}, expected {expected.GetRawText()}.");
@@ -248,7 +252,8 @@ public static class GumScriptRunner
 
     private static void Until(GumDriver driver, GumScriptCommand command)
     {
-        string target = Required(command.Target, "target");
+        Func<GraphicalUiElement?> find = TargetLookup(driver, command);
+        string label = Label(command);
         double seconds = Required(command.Within, "within");
         if (seconds <= 0)
         {
@@ -262,7 +267,7 @@ public static class GumScriptRunner
             {
                 throw new GumAutomationException("until takes 'visible' or 'property'/'equals', not both.");
             }
-            driver.UntilVisible(target, visible, within);
+            driver.UntilVisible(find, label, visible, within);
             return;
         }
         if (command.Property == null && command.Expected == null)
@@ -273,7 +278,7 @@ public static class GumScriptRunner
         JsonElement expected = command.Expected
             ?? throw new GumAutomationException("until needs 'equals' with 'property'.");
         ValidateExpected(expected);
-        driver.UntilProperty(target, property, actual => Matches(actual, expected), expected.GetRawText(), within);
+        driver.UntilProperty(find, label, property, actual => Matches(actual, expected), expected.GetRawText(), within);
     }
 
     private static void ValidateExpected(JsonElement expected)
@@ -298,6 +303,46 @@ public static class GumScriptRunner
             _ => Convert.ToString(actual, CultureInfo.InvariantCulture) == expected.GetString(),
         };
     }
+
+    // The element named by 'target' or shown by 'text', or null when the line gives neither.
+    private static GraphicalUiElement? OptionalTarget(GumDriver driver, GumScriptCommand command)
+    {
+        if (command.Target != null && command.Text != null)
+        {
+            throw new GumAutomationException("Give 'target' or 'text', not both.");
+        }
+        if (command.Target != null)
+        {
+            return driver.Find(command.Target);
+        }
+        return command.Text != null ? driver.FindByText(command.Text) : null;
+    }
+
+    // Like RequiredTarget, but looks the element up when called, so until can wait for one that does
+    // not exist yet. Both-given and neither-given fail at once.
+    private static Func<GraphicalUiElement?> TargetLookup(GumDriver driver, GumScriptCommand command)
+    {
+        if (command.Target != null && command.Text != null)
+        {
+            throw new GumAutomationException("Give 'target' or 'text', not both.");
+        }
+        if (command.Target is string name)
+        {
+            return () => driver.TryFind(name);
+        }
+        if (command.Text is string text)
+        {
+            return () => driver.TryFindByText(text);
+        }
+        throw new GumAutomationException("Missing 'target' or 'text'.");
+    }
+
+    // How errors name the line's target: "'OkButton'" or "text 'New Game'".
+    private static string Label(GumScriptCommand command) =>
+        command.Target != null ? $"'{command.Target}'" : $"text '{command.Text}'";
+
+    private static GraphicalUiElement RequiredTarget(GumDriver driver, GumScriptCommand command) =>
+        OptionalTarget(driver, command) ?? throw new GumAutomationException("Missing 'target' or 'text'.");
 
     private static MouseButton ParseButton(string? button) => button?.ToLowerInvariant() switch
     {

@@ -128,13 +128,26 @@ public sealed partial class GumDriver
         ?? throw new GumAutomationException($"No element named '{name}' under any root.");
 
     /// <summary>
+    /// The Text element whose text equals <paramref name="text"/>, ignoring case, searching the roots
+    /// topmost first. Pass it to the element overloads (<see cref="Click(GraphicalUiElement, MouseButton)"/>
+    /// and the rest); clicking a Text lands on the control it sits in. See
+    /// <see cref="GumElementLookup.FindByText(IEnumerable{GraphicalUiElement}, string)"/>.
+    /// </summary>
+    /// <exception cref="GumAutomationException">No Text shows it, or several in the same root do.</exception>
+    public GraphicalUiElement FindByText(string text) =>
+        GumElementLookup.FindByText(_roots(), text)
+        ?? throw new GumAutomationException($"No Text element shows '{text}' under any root.");
+
+    /// <summary>
     /// The screen pixel at the center of <paramref name="name"/>: its world center mapped through the
     /// default renderer's camera zoom and position and the viewport offset, the inverse of how the
     /// cursor maps screen to world.
     /// </summary>
-    public (int X, int Y) CenterOf(string name)
+    public (int X, int Y) CenterOf(string name) => CenterOf(Find(name));
+
+    /// <summary>The screen pixel at the center of <paramref name="element"/>; see <see cref="CenterOf(string)"/>.</summary>
+    public (int X, int Y) CenterOf(GraphicalUiElement element)
     {
-        GraphicalUiElement element = Find(name);
         float worldX = element.AbsoluteLeft + element.AbsoluteWidth / 2;
         float worldY = element.AbsoluteTop + element.AbsoluteHeight / 2;
         Renderer? renderer = SystemManagers.Default?.Renderer;
@@ -150,14 +163,17 @@ public sealed partial class GumDriver
 
     // The center of an input target. Input aimed at a hidden element would land on whatever is
     // drawn there, so the call fails instead.
-    private (int X, int Y) VisibleCenterOf(string name)
+    // label names the target in errors: "'OkButton'" or "text 'New Game'".
+    private (int X, int Y) VisibleCenterOf(GraphicalUiElement element, string label)
     {
-        if (!Find(name).AbsoluteVisible)
+        if (!element.AbsoluteVisible)
         {
-            throw new GumAutomationException($"'{name}' is not visible.");
+            throw new GumAutomationException($"{label} is not visible.");
         }
-        return CenterOf(name);
+        return CenterOf(element);
     }
+
+    private static string Quoted(string name) => $"'{name}'";
 
     /// <summary>Moves the cursor and runs one frame.</summary>
     public void MoveTo(int x, int y)
@@ -167,9 +183,14 @@ public sealed partial class GumDriver
     }
 
     /// <summary>Moves the cursor to the center of <paramref name="name"/> and runs one frame.</summary>
-    public void MoveTo(string name)
+    public void MoveTo(string name) => MoveTo(Find(name), Quoted(name));
+
+    /// <summary>Moves the cursor to the center of <paramref name="element"/> and runs one frame.</summary>
+    public void MoveTo(GraphicalUiElement element) => MoveTo(element, Quoted(element.Name));
+
+    internal void MoveTo(GraphicalUiElement element, string label)
     {
-        (int x, int y) = VisibleCenterOf(name);
+        (int x, int y) = VisibleCenterOf(element, label);
         MoveTo(x, y);
     }
 
@@ -189,9 +210,15 @@ public sealed partial class GumDriver
     }
 
     /// <summary>Clicks the center of <paramref name="name"/>.</summary>
-    public void Click(string name, MouseButton button = MouseButton.Primary)
+    public void Click(string name, MouseButton button = MouseButton.Primary) => Click(Find(name), button, Quoted(name));
+
+    /// <summary>Clicks the center of <paramref name="element"/>.</summary>
+    public void Click(GraphicalUiElement element, MouseButton button = MouseButton.Primary) =>
+        Click(element, button, Quoted(element.Name));
+
+    internal void Click(GraphicalUiElement element, MouseButton button, string label)
     {
-        (int x, int y) = VisibleCenterOf(name);
+        (int x, int y) = VisibleCenterOf(element, label);
         Click(x, y, button);
     }
 
@@ -199,9 +226,16 @@ public sealed partial class GumDriver
     /// Pushes on the center of <paramref name="name"/>, moves to (<paramref name="toX"/>,
     /// <paramref name="toY"/>) in <paramref name="moveFrames"/> even steps, and releases there.
     /// </summary>
-    public void Drag(string name, int toX, int toY, int moveFrames = 4)
+    public void Drag(string name, int toX, int toY, int moveFrames = 4) =>
+        Drag(Find(name), toX, toY, moveFrames, Quoted(name));
+
+    /// <summary>Drags from the center of <paramref name="element"/>; see <see cref="Drag(string, int, int, int)"/>.</summary>
+    public void Drag(GraphicalUiElement element, int toX, int toY, int moveFrames = 4) =>
+        Drag(element, toX, toY, moveFrames, Quoted(element.Name));
+
+    internal void Drag(GraphicalUiElement element, int toX, int toY, int moveFrames, string label)
     {
-        (int fromX, int fromY) = VisibleCenterOf(name);
+        (int fromX, int fromY) = VisibleCenterOf(element, label);
         MoveTo(fromX, fromY);
         SetButton(MouseButton.Primary, held: true);
         moveFrames = Math.Max(1, moveFrames);
@@ -216,9 +250,14 @@ public sealed partial class GumDriver
     /// Moves over <paramref name="name"/> and turns the wheel by <paramref name="detents"/>
     /// (negative scrolls down): two frames.
     /// </summary>
-    public void Scroll(string name, int detents)
+    public void Scroll(string name, int detents) => Scroll(Find(name), detents, Quoted(name));
+
+    /// <summary>Moves over <paramref name="element"/> and turns the wheel; see <see cref="Scroll(string, int)"/>.</summary>
+    public void Scroll(GraphicalUiElement element, int detents) => Scroll(element, detents, Quoted(element.Name));
+
+    internal void Scroll(GraphicalUiElement element, int detents, string label)
     {
-        MoveTo(name);
+        MoveTo(element, label);
         Sink.Scroll(detents);
         Step();
     }
@@ -249,7 +288,10 @@ public sealed partial class GumDriver
     /// one with that property, otherwise from the visual.
     /// </summary>
     /// <exception cref="GumAutomationException">Neither has a readable public property of that name.</exception>
-    public object? Read(string name, string property) => Read(Find(name), name, property);
+    public object? Read(string name, string property) => Read(Find(name), property, Quoted(name));
+
+    /// <summary>Reads <paramref name="property"/> from <paramref name="element"/>; see <see cref="Read(string, string)"/>.</summary>
+    public object? Read(GraphicalUiElement element, string property) => Read(element, property, Quoted(element.Name));
 
     /// <summary>
     /// Runs frames until <paramref name="name"/> is effectively visible (it and every ancestor), or, with
@@ -261,13 +303,7 @@ public sealed partial class GumDriver
     /// <param name="within">Real time, not game time, so background loading gets the time it needs.</param>
     /// <exception cref="GumAutomationException">The condition did not hold within the limit.</exception>
     public void UntilVisible(string name, bool visible, TimeSpan within) =>
-        Until($"'{name}' {(visible ? "not visible" : "still visible")}", within, () =>
-        {
-            GraphicalUiElement? element = GumElementLookup.Find(_roots(), name);
-            bool isVisible = element?.AbsoluteVisible == true;
-            string state = element == null ? "not found" : isVisible ? "found, visible" : "found, hidden";
-            return (isVisible == visible, state);
-        });
+        UntilVisible(() => TryFind(name), Quoted(name), visible, within);
 
     /// <summary>
     /// Runs frames until <paramref name="property"/> of <paramref name="name"/>, read as
@@ -281,14 +317,34 @@ public sealed partial class GumDriver
     /// <exception cref="GumAutomationException">The condition did not hold within the limit, or the
     /// element has no such property.</exception>
     public void UntilProperty(string name, string property, Func<object?, bool> matches, string expected, TimeSpan within) =>
-        Until($"'{name}'.{property} not {expected}", within, () =>
+        UntilProperty(() => TryFind(name), Quoted(name), property, matches, expected, within);
+
+    // Find and FindByText returning null instead of throwing when nothing matches; for waits that look
+    // the element up every frame.
+    internal GraphicalUiElement? TryFind(string name) => GumElementLookup.Find(_roots(), name);
+
+    internal GraphicalUiElement? TryFindByText(string text) => GumElementLookup.FindByText(_roots(), text);
+
+    // find looks the element up again each frame, since it may not exist yet; label names it in errors.
+    internal void UntilVisible(Func<GraphicalUiElement?> find, string label, bool visible, TimeSpan within) =>
+        Until($"{label} {(visible ? "not visible" : "still visible")}", within, () =>
         {
-            GraphicalUiElement? element = GumElementLookup.Find(_roots(), name);
+            GraphicalUiElement? element = find();
+            bool isVisible = element?.AbsoluteVisible == true;
+            string state = element == null ? "not found" : isVisible ? "found, visible" : "found, hidden";
+            return (isVisible == visible, state);
+        });
+
+    internal void UntilProperty(Func<GraphicalUiElement?> find, string label, string property,
+        Func<object?, bool> matches, string expected, TimeSpan within) =>
+        Until($"{label}.{property} not {expected}", within, () =>
+        {
+            GraphicalUiElement? element = find();
             if (element == null)
             {
                 return (false, "not found");
             }
-            object? value = Read(element, name, property);
+            object? value = Read(element, property, label);
             return (matches(value), "was " + Describe(value));
         });
 
@@ -319,7 +375,7 @@ public sealed partial class GumDriver
         }
     }
 
-    private static object? Read(GraphicalUiElement element, string name, string property)
+    internal object? Read(GraphicalUiElement element, string property, string label)
     {
         object? formsControl = (element as InteractiveGue)?.FormsControlAsObject;
         foreach (object? target in new[] { formsControl, element })
@@ -331,7 +387,7 @@ public sealed partial class GumDriver
             }
         }
         throw new GumAutomationException(
-            $"'{name}' ({formsControl?.GetType().Name ?? element.GetType().Name}) has no readable property '{property}'.");
+            $"{label} ({formsControl?.GetType().Name ?? element.GetType().Name}) has no readable property '{property}'.");
     }
 
     /// <summary>Writes the current frame to <paramref name="path"/> through <see cref="ScreenshotWriter"/>.</summary>

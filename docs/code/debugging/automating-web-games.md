@@ -16,7 +16,7 @@ For a desktop build, see [Automating Desktop Games](automating-desktop-games.md)
 
 Gum ships no package for the bridge. It is two files in the Gum repository that you copy into your game:
 
-1. Copy [`Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs) and [`Tests/Gum.Automation/GumElementLookup.cs`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation/GumElementLookup.cs) into your web project. The bridge sits inside `#if GUM_AUTOMATION`. `GumElementLookup.cs` only finds elements by name, and desktop automation uses the same file.
+1. Copy [`Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs`](https://github.com/vchelaru/Gum/blob/main/Samples/KniGumInCode/KniGumInCode.BlazorGL/Automation/GumAutomationBridge.cs) and [`Tests/Gum.Automation/GumElementLookup.cs`](https://github.com/vchelaru/Gum/blob/main/Tests/Gum.Automation/GumElementLookup.cs) into your web project. The bridge sits inside `#if GUM_AUTOMATION`. `GumElementLookup.cs` only finds elements by name or text, and desktop automation uses the same file.
 2. Add the following to your web project's `.csproj`. The bridge uses .NET's `[JSImport]`, which needs unsafe code allowed.
 
     ```xml
@@ -63,6 +63,7 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 |---|---|
 | `ready()` | `true` once the game is running |
 | `find(name)` | `{ name, type, visible }`; throws if there is no such element |
+| `findByText(text)` | Same as `find`, for the Text element that shows `text` |
 | `bounds(name)` | `{ left, top, width, height, centerX, centerY, visible }` in page pixels, ready for Playwright's mouse |
 | `get(name, property)` | The variable's current value (enums come back as their name) |
 | `set(name, property, value)` | `true`; `value` is a number, string, boolean or null |
@@ -72,6 +73,8 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 | `setKeepTabInGame(value)` | Sets `Keyboard.KeepTabInGame` |
 
 A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, the command fails and lists every match with its position and size, so use a dotted path. `bounds` ignores rotation.
+
+`findByText(text)` and `bounds({ text })` find the Text element that shows exactly `text`, ignoring case, and throw when several Text elements in the same root show it. Text targets break when the copy or the language changes, so prefer names in tests you keep.
 
 ## Clicking and Typing
 
