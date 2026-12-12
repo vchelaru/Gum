@@ -25,7 +25,8 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
 
         GumBounds before = await _browser.Page.GumBoundsAsync("ColoredRectangle");
         await _browser.Page.GumSetAsync("ColoredRectangle", "Width", 240);
-        GumBounds after = await WaitForBoundsAsync("ColoredRectangle", b => b.Width > before.Width + 1);
+        GumBounds after = await WaitForAsync(() => _browser.Page.GumBoundsAsync("ColoredRectangle"),
+            b => b.Width > before.Width + 1, $"ColoredRectangle wider than {before.Width}");
 
         // Width is in Gum units; the bounds are CSS pixels, so only the ratio is stable.
         Assert.Equal(240.0 / 120.0, after.Width / before.Width, 2);
@@ -37,8 +38,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         await ClickAsync("TextBox1");
         await _browser.Page.Keyboard.TypeAsync("hello");
 
-        await WaitForAsync(async () =>
-            await _browser.Page.GumGetTextAsync("TextBox1.TextInstance", "Text") == "hello");
+        await WaitForTextAsync("TextBox1.TextInstance", "hello");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
 
         await ClickAsync("OptionsComboBox");
 
-        await WaitForAsync(() => _browser.Page.GumVisibleAsync("ListBoxInstance"));
+        await WaitForVisibleAsync("ListBoxInstance", true);
     }
 
     [Fact]
@@ -68,11 +68,11 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         }", new[] { bounds.CenterX, bounds.CenterY });
 
         await ClickAndMoveAwayAsync();
-        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") != wasOpen);
+        await WaitForVisibleAsync("ListBoxInstance", !wasOpen);
 
         // Toggle back so the other tests on this page start from the same state.
         await ClickAndMoveAwayAsync();
-        await WaitForAsync(async () => await _browser.Page.GumVisibleAsync("ListBoxInstance") == wasOpen);
+        await WaitForVisibleAsync("ListBoxInstance", wasOpen);
     }
 
     [Fact]
@@ -80,8 +80,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     {
         await ClickAsync("TextBox2");
         await _browser.Page.Keyboard.TypeAsync("hello");
-        await WaitForAsync(async () =>
-            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "hello");
+        await WaitForTextAsync("TextBox2.TextInstance", "hello");
 
         GumBounds bounds = await _browser.Page.GumBoundsAsync("TextBox2");
         await _browser.Page.Mouse.DblClickAsync((float)bounds.CenterX, (float)bounds.CenterY);
@@ -89,8 +88,7 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         await Task.Delay(500);
         await _browser.Page.Keyboard.TypeAsync("x");
 
-        await WaitForAsync(async () =>
-            await _browser.Page.GumGetTextAsync("TextBox2.TextInstance", "Text") == "x");
+        await WaitForTextAsync("TextBox2.TextInstance", "x");
     }
 
     // Playwright's standard click: the press and release land between two game frames (#9129).
@@ -101,25 +99,26 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     }
 
     // Gum updates on the game's next frame, so poll instead of reading straight after a click or set.
-    static async Task WaitForAsync(Func<Task<bool>> condition)
+    // The failure names the last value read and the focused element, so a timeout says what the game showed.
+    async Task<T> WaitForAsync<T>(Func<Task<T>> read, Func<T, bool> condition, string description)
     {
-        for (int i = 0; i < 50; i++)
+        T last = await read();
+        for (int i = 0; i < 50 && !condition(last); i++)
         {
-            if (await condition()) return;
             await Task.Delay(100);
+            last = await read();
         }
-        Assert.Fail("Condition was not met within 5 seconds");
+        if (!condition(last))
+        {
+            string? focused = await _browser.Page.EvaluateAsync<string?>("() => window.gumAutomation.focused()");
+            Assert.Fail($"{description} was not met within 5 seconds. Last value read: {last?.ToString() ?? "null"}. Focused: {focused ?? "nothing"}");
+        }
+        return last;
     }
 
-    async Task<GumBounds> WaitForBoundsAsync(string name, Func<GumBounds, bool> condition)
-    {
-        GumBounds bounds = await _browser.Page.GumBoundsAsync(name);
-        for (int i = 0; i < 50 && !condition(bounds); i++)
-        {
-            await Task.Delay(100);
-            bounds = await _browser.Page.GumBoundsAsync(name);
-        }
-        Assert.True(condition(bounds), "Bounds did not change within 5 seconds");
-        return bounds;
-    }
+    Task<bool> WaitForVisibleAsync(string name, bool visible) =>
+        WaitForAsync(() => _browser.Page.GumVisibleAsync(name), v => v == visible, $"{name} visible == {visible}");
+
+    Task<string?> WaitForTextAsync(string name, string text) =>
+        WaitForAsync(() => _browser.Page.GumGetTextAsync(name, "Text"), t => t == text, $"{name}.Text == \"{text}\"");
 }

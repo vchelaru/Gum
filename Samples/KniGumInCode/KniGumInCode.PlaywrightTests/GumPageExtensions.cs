@@ -12,6 +12,8 @@ public class GumBounds
     public double CenterX { get; set; }
     public double CenterY { get; set; }
     public bool Visible { get; set; }
+
+    public override string ToString() => $"Left {Left}, Top {Top}, Width {Width}, Height {Height}, Visible {Visible}";
 }
 
 /// <summary>Thin C# wrappers over window.gumAutomation. Each one is a single page.EvaluateAsync call.</summary>
