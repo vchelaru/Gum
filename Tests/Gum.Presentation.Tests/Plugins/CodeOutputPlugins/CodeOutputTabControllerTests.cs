@@ -579,4 +579,27 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();
         File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
     }
+
+    // An element's Namespace edit in the Code tab: its custom file must follow, and elements that reference it regenerate.
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_CustomFileDeclaresTheNewNamespace()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
+        {
+            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange
+        });
+        CodeOutputTabController controller = CreateController();
+        controller.GenerateCodeForElement(showPopups: false, widget, settings);
+        string customFile = Path.Combine(_tempDirectory, "Components", "WidgetRuntime.cs");
+        File.ReadAllText(customFile).ShouldContain("namespace MyGame.Components");
+
+        _view.Object.CodeOutputElementSettings!.Namespace = "UI";
+        controller.HandleCodeOutputPropertyChanged(settings);
+        controller.GenerateCodeForElement(showPopups: false, widget, settings);
+
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
+        File.ReadAllText(customFile).ShouldContain("namespace UI");
+    }
 }
