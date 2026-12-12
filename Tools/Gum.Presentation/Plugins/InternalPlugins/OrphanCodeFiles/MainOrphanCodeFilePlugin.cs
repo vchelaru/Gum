@@ -190,7 +190,8 @@ internal class MainOrphanCodeFilePlugin : PluginBase
             return;
         }
 
-        _headerUpdater.Update(project, project.FullFileName, message.Current, message.Description);
+        message.RegeneratedElementNames.AddRange(
+            _headerUpdater.Update(project, project.FullFileName, message.Current, message.Description));
     }
 
     private void HandleRestoreRequested()

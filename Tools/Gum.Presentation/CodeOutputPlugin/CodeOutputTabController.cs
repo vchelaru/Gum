@@ -341,28 +341,33 @@ public class CodeOutputTabController
 
         var element = _selectedState.SelectedElement;
         string? namespaceChange = null;
+        bool debugOnlyChanged = false;
         if (element != null && _view.CodeOutputElementSettings != null)
         {
             CodeOutputElementSettings saved = _elementSettingsManager.LoadOrCreateSettingsFor(element);
-            bool debugOnlyChanged = saved.DebugOnly != _view.CodeOutputElementSettings.DebugOnly;
+            debugOnlyChanged = saved.DebugOnly != _view.CodeOutputElementSettings.DebugOnly;
             namespaceChange = DescribeNamespaceChange(element, saved, _view.CodeOutputElementSettings, codeOutputProjectSettings);
 
             _elementSettingsManager.WriteSettingsForElement(element, _view.CodeOutputElementSettings);
 
             RefreshCodeDisplay(codeOutputProjectSettings);
-
-            if (debugOnlyChanged)
-            {
-                RegenerateElementsAffectedByDebugOnly(element, codeOutputProjectSettings);
-            }
         }
         _codeOutputProjectSettingsManager.WriteSettingsForProject(codeOutputProjectSettings);
 
         // The custom code file declares the namespace too, so it goes through the same update prompt a
-        // project-level namespace change uses (#9173).
+        // project-level namespace change uses (#9173). The prompt regenerates what it rewrote.
+        IReadOnlyCollection<string> regeneratedByPrompt = System.Array.Empty<string>();
         if (namespaceChange != null)
         {
-            _messenger.Send(new CustomCodeHeadersChangedMessage(codeOutputProjectSettings, namespaceChange));
+            CustomCodeHeadersChangedMessage message = new CustomCodeHeadersChangedMessage(codeOutputProjectSettings, namespaceChange);
+            _messenger.Send(message);
+            regeneratedByPrompt = message.RegeneratedElementNames;
+        }
+
+        // Both settings change the code of every element that names this one (#9174).
+        if (element != null && (debugOnlyChanged || namespaceChange != null))
+        {
+            RegenerateElementsThatReference(element, codeOutputProjectSettings, regeneratedByPrompt);
         }
     }
 
@@ -383,11 +388,12 @@ public class CodeOutputTabController
     private static string Shown(string namespaceName) => namespaceName.Length == 0 ? "(none)" : namespaceName;
 
     /// <summary>
-    /// Toggling Debug Only changes the generated code of the element and of every element that references it,
+    /// Debug Only and Namespace change the generated code of the element and of every element that references it,
     /// so each of those regenerates, under the same rule as any other codegen: only when its own setting is
-    /// auto-generate.
+    /// auto-generate. Elements in <paramref name="alreadyRegenerated"/> were just regenerated and are skipped.
     /// </summary>
-    private void RegenerateElementsAffectedByDebugOnly(ElementSave toggled, CodeOutputProjectSettings codeOutputProjectSettings)
+    private void RegenerateElementsThatReference(ElementSave toggled, CodeOutputProjectSettings codeOutputProjectSettings,
+        IReadOnlyCollection<string> alreadyRegenerated)
     {
         GumProjectSave? project = _projectState.GumProjectSave;
         if (project == null || _viewModel.HasProjectSettingsLoadError)
@@ -400,7 +406,7 @@ public class CodeOutputTabController
             CodeOutputElementSettings settings = affected == toggled
                 ? _view.CodeOutputElementSettings!
                 : _elementSettingsManager.LoadOrCreateSettingsFor(affected);
-            if (settings.AutoGenerateOnChange)
+            if (settings.AutoGenerateOnChange && !alreadyRegenerated.Contains(affected.Name))
             {
                 GenerateCodeForElement(showPopups: false, affected, codeOutputProjectSettings, settings);
             }
