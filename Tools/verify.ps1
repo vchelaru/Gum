@@ -229,6 +229,15 @@ foreach ($project in @(@($sourceProjects) + @($indirectProjects.Keys) + @($testF
     $indirectProjects.Remove($project)
     $testFilters.Remove($project)
 }
+# Playwright tests drive a published web sample that must already be served (the nightly workflow
+# publishes and serves it), so their tests are skipped and the project is only built.
+foreach ($project in @($testFilters.Keys | Where-Object { (Get-Content -Raw $_) -match 'Include="Microsoft\.Playwright"' })) {
+    $relativeProject = $project.Substring($repo.Length + 1)
+    Write-Host ("skipped      test $relativeProject`: needs a served web sample (nightly e2e workflow), built only, unverified")
+    $unverified.Add("$relativeProject tests (need a served web sample)")
+    $testFilters.Remove($project)
+    [void]$sourceProjects.Add($project)
+}
 foreach ($project in @($sourceProjects)) {
     # A folder's second csproj can be a variant that needs a missing dependency (SkiaInGum.FNA needs fna).
     $missing = Find-MissingDependency $project ([System.Collections.Generic.HashSet[string]]::new())
