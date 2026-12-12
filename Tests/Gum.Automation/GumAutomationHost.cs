@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Gum.Wireframe;
 
 namespace Gum.Automation;
@@ -15,7 +16,8 @@ namespace Gum.Automation;
 /// //                     _automation = GumAutomationHost.FromArgs(Environment.GetCommandLineArgs());       // raylib, before InitWindow
 /// // top of Update:      _automation?.BeforeUpdate();
 /// </code>
-/// Launch with <c>--gum-automation script.ndjson</c>; add <c>--gum-automation-hide</c> to keep the
+/// Launch with <c>--gum-automation script.ndjson</c>, or <c>--gum-automation-serve 5123</c> to take
+/// script lines one per HTTP POST on 127.0.0.1 instead (see <see cref="ServeFlag"/>); add <c>--gum-automation-hide</c> to keep the
 /// window off-screen without focus. The report is written to stdout and, with
 /// <c>--gum-automation-report path</c>, to a file; the process exit code is 0 when every line passed.
 /// An exception the game throws during a script frame fails the current line and the report is
@@ -35,7 +37,15 @@ public sealed partial class GumAutomationHost
     /// <summary>Followed by a path the report is also written to.</summary>
     public const string ReportFlag = "--gum-automation-report";
 
-    private readonly string _script;
+    /// <summary>
+    /// Used instead of <see cref="ScriptFlag"/>, followed by a port (0 picks a free one): serves on
+    /// http://127.0.0.1:port/, where each POST body is one script line and the response is its result
+    /// as JSON. A failing line does not end the session; <c>{"cmd":"quit"}</c> does, with exit code 0.
+    /// </summary>
+    public const string ServeFlag = "--gum-automation-serve";
+
+    private readonly string? _script;
+    private readonly AutomationLineServer? _server;
     private readonly object? _game;
     private readonly AutomationWindowParker? _parker;
     private readonly Action<GumScriptResult> _onFinished;
@@ -62,6 +72,34 @@ public sealed partial class GumAutomationHost
         Driver = new GumDriver(RequestFrame, roots);
     }
 
+    private GumAutomationHost(AutomationLineServer server, Func<IEnumerable<GraphicalUiElement?>> roots, object? game,
+        AutomationWindowParker? parker, Action<GumScriptResult> onFinished)
+        : this(script: "", roots, game, parker, onFinished)
+    {
+        _script = null;
+        _server = server;
+    }
+
+    /// <summary>
+    /// Creates a host that takes script lines over HTTP (see <see cref="ServeFlag"/>) instead of from a
+    /// script. It listens from this call on; lines run once the game loop calls <see cref="BeforeUpdate"/>.
+    /// Prefer <c>FromArgs</c> for a real game.
+    /// </summary>
+    /// <param name="port">The port on 127.0.0.1; 0 picks a free one (read it from <see cref="ServeEndpoint"/>).</param>
+    /// <param name="roots">The Gum roots searched by name, topmost first.</param>
+    /// <param name="game">The game kept active while unfocused (MonoGame/KNI), or null.</param>
+    /// <param name="parker">Parks the window each frame, or null to leave it alone.</param>
+    /// <param name="onFinished">Runs on the game thread once a quit line (or a game crash) ends the session.</param>
+    public static GumAutomationHost Serve(int port, Func<IEnumerable<GraphicalUiElement?>> roots, object? game,
+        AutomationWindowParker? parker, Action<GumScriptResult> onFinished) =>
+        new GumAutomationHost(new AutomationLineServer(port), roots, game, parker, onFinished);
+
+    /// <summary>Where a serving host listens (always 127.0.0.1), or null for a script host.</summary>
+    public System.Net.IPEndPoint? ServeEndpoint => _server?.Endpoint;
+
+    /// <summary>Whether <paramref name="args"/> ask for a script run or a served session.</summary>
+    internal static bool IsAutomationRun(string[] args) => args.Contains(ScriptFlag) || args.Contains(ServeFlag);
+
     /// <summary>
     /// The host a runtime's <c>FromArgs</c> returns: reads the flags, parks the window when asked,
     /// searches <see cref="GumService.Default"/>'s roots then <paramref name="extraRoots"/>, writes the
@@ -77,7 +115,8 @@ public sealed partial class GumAutomationHost
         Action hideBeforeShow, Action<string> saveFrame, Action exit)
     {
         string? scriptPath = ValueAfter(args, ScriptFlag);
-        if (scriptPath == null)
+        string? servePort = ValueAfter(args, ServeFlag);
+        if (scriptPath == null && servePort == null)
         {
             return null;
         }
@@ -89,9 +128,8 @@ public sealed partial class GumAutomationHost
             hideBeforeShow();
         }
 
-        GumAutomationHost? host = null;
-        host = new GumAutomationHost(File.ReadAllText(scriptPath), () => GumDriver.RootsOf(GumService.Default).Concat(extraRoots ?? Enumerable.Empty<GraphicalUiElement>()),
-            game, parker, result =>
+        Func<IEnumerable<GraphicalUiElement?>> roots = () => GumDriver.RootsOf(GumService.Default).Concat(extraRoots ?? Enumerable.Empty<GraphicalUiElement>());
+        Action<GumScriptResult> onFinished = result =>
             {
                 string report = result.ToString() + (result.Passed ? "AUTOMATION PASSED" : "AUTOMATION FAILED");
                 if (parker != null)
@@ -107,7 +145,20 @@ public sealed partial class GumAutomationHost
                 }
                 Environment.ExitCode = result.Passed ? 0 : 1;
                 exit();
-            });
+            };
+        GumAutomationHost host;
+        if (scriptPath != null)
+        {
+            host = new GumAutomationHost(File.ReadAllText(scriptPath), roots, game, parker, onFinished);
+        }
+        else
+        {
+            int port = int.TryParse(servePort, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) && parsed <= 65535
+                ? parsed
+                : throw new GumAutomationException($"{ServeFlag} needs a port from 0 to 65535, not '{servePort}'.");
+            host = Serve(port, roots, game, parker, onFinished);
+            Console.WriteLine($"GUM AUTOMATION SERVING http://127.0.0.1:{host.ServeEndpoint!.Port}/");
+        }
         // The game's Update and Draw run outside the host, so an exception there reaches it only here,
         // just before the process ends.
         AppDomain.CurrentDomain.UnhandledException += host.OnUnhandledException;
@@ -164,7 +215,7 @@ public sealed partial class GumAutomationHost
 
     private void RunScript()
     {
-        GumScriptResult result = GumScriptRunner.Run(Driver, _script);
+        GumScriptResult result = _server != null ? ServeLines(_server) : GumScriptRunner.Run(Driver, _script!);
         _scriptResult = result;
         _work.Add(() =>
         {
@@ -172,6 +223,21 @@ public sealed partial class GumAutomationHost
             _onFinished(result);
             return true;
         });
+    }
+
+    /// <summary>Runs each POSTed line until a quit or a game crash; the result holds only that last line.</summary>
+    private GumScriptResult ServeLines(AutomationLineServer server)
+    {
+        int lineNumber = 0;
+        LineResult? last = null;
+        server.Serve(body =>
+        {
+            lineNumber++;
+            last = GumScriptRunner.RunLine(Driver, body, lineNumber)
+                ?? new LineResult(lineNumber, body.Trim(), "The request body is blank or a comment, not a script line.");
+            return (AutomationLineServer.ToJson(last), last.IsQuit || _crash != null);
+        });
+        return new GumScriptResult(new[] { last! });
     }
 
     private void RequestFrame()

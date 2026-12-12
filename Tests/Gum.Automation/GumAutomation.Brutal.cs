@@ -32,7 +32,7 @@ public sealed partial class GumAutomationHost
     /// <param name="args">The process arguments.</param>
     public static void ApplyWindowHints(string[] args)
     {
-        if (args.Contains(ScriptFlag) && args.Contains(HideFlag))
+        if (IsAutomationRun(args) && args.Contains(HideFlag))
         {
             Glfw.WindowHint(GlfwWindowHint.Focused, Glfw.Constants.GLFW_FALSE);
             Glfw.WindowHint(GlfwWindowHint.FocusOnShow, Glfw.Constants.GLFW_FALSE);

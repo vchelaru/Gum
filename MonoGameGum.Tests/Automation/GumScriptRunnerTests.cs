@@ -205,4 +205,18 @@ public class GumScriptRunnerTests : BaseTestClass
         GumScriptRunner.Run(_driver, "{\"cmd\":\"click\",\"targt\":\"OkButton\"}")
             .FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain("targt");
     }
+
+    [Fact]
+    public void Run_Quit_PassesAndSkipsTheLinesAfterIt()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver, """
+            {"cmd":"click","target":"OkButton"}
+            {"cmd":"quit"}
+            {"cmd":"click","target":"OkButton"}
+            """);
+
+        result.Passed.ShouldBeTrue(result.ToString());
+        result.Lines.Count.ShouldBe(2);
+        _clicks.ShouldBe(1);
+    }
 }

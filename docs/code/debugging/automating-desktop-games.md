@@ -161,6 +161,7 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
 | `until` | `{"cmd":"until","target":"MainMenu","visible":true,"within":10}` | Runs frames until the element and all its parents are visible, and fails if `within` seconds pass first; `"visible":false` waits until it is hidden or gone. Use `property` and `equals` instead of `visible` to wait until an `assert` would pass |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI, drawn on black without your game's own scene, to a PNG relative to the working folder; see [Screenshots of the Whole Game](#screenshots-of-the-whole-game) |
+| `quit` | `{"cmd":"quit"}` | Ends the run; later lines do not run |
 
 `target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, such as two buttons that each contain a `TextInstance`, the line fails and lists every match with its position and size, so use a dotted path. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements.
 
@@ -230,6 +231,26 @@ dotnet run -- --gum-automation Automation/smoke.ndjson --gum-automation-step
 ```
 
 Without the flag, `GumAutomationHost.Run` calls `game.Run()`, so normal runs are unchanged. Stepping also turns off vertical sync, which would otherwise hold each frame to the display's refresh rate. It sets private MonoGame fields, so it supports MonoGame only; on a MonoGame version without those fields the run fails with a message naming the missing field.
+
+### Sending Commands One at a Time
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+`--gum-automation-serve <port>`, used instead of a script path, lets a tool or an AI agent look at the game, decide and act one line at a time. The game listens on `http://127.0.0.1:<port>/` and prints that address when it starts; port `0` picks a free port. Each POST body is one script line, and the response is that line's result:
+
+```
+dotnet run -- --gum-automation-serve 5123 --gum-automation-hide
+curl -d '{"cmd":"click","target":"NavForms"}' http://127.0.0.1:5123/
+{"ok":true,"line":1}
+curl -d '{"cmd":"assert","target":"NormalCheckBox","property":"IsChecked","equals":true}' http://127.0.0.1:5123/
+{"ok":false,"line":2,"error":"NormalCheckBox.IsChecked is False, expected true."}
+curl -d '{"cmd":"quit"}' http://127.0.0.1:5123/
+{"ok":true,"line":3}
+```
+
+A passing `assert` returns the value it read as `value`, and `screenshot` returns the file's full path as `screenshot`. A failing line does not end the session; `quit` ends it with exit code `0`. The game runs frames only while a line runs, so it waits between requests. If the game throws during a line, the response carries the error and the game exits. `--gum-automation-step` works with serving too.
 
 ## Routing Input Through Your Own Cursor
 
