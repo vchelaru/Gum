@@ -143,4 +143,23 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "{\"Namespace\":\"" + namespaceName + "\",\"GenerationBehavior\":2}");
     }
+
+    // Inside namespace MyGame.UI, a qualified UI.Cards.Card binds UI to MyGame.UI unless it starts with global::.
+    [Fact]
+    public void Codegen_ComponentNamespaceStartingLikeANamespaceInsideTheScreens_Compiles()
+    {
+        string gumx = CreateGame(template: "forms", instantiationType: 0);
+        EditProject(gumx, project =>
+        {
+            AddComponent(project, "Cards/Card", "Container", ("Title", "Text"));
+            AddScreen(project, "TitleScreen", ("CardInstance", "Cards/Card"));
+        });
+        SetElementNamespace(gumx, "Screens/TitleScreen", "MyGame.UI");
+        SetElementNamespace(gumx, "Components/Cards/Card", "UI.Cards");
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        Compile().ShouldBeEmpty();
+    }
 }
