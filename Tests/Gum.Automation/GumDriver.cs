@@ -33,6 +33,8 @@ public sealed partial class GumDriver
         _runOneFrame = runOneFrame;
         _roots = roots;
         _ownInput = new OwnInput(Cursor, Keyboard);
+        System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Clock = () => stopwatch.Elapsed;
     }
 
     /// <summary>
@@ -82,6 +84,12 @@ public sealed partial class GumDriver
     /// Writes the current frame to a PNG path. Null until the host sets it; a headless host has none.
     /// </summary>
     public Action<string>? ScreenshotWriter { get; set; }
+
+    /// <summary>
+    /// Real elapsed time, read by the Until calls for their time limit. Defaults to a stopwatch started
+    /// with the driver; tests replace it so they never sleep.
+    /// </summary>
+    public Func<TimeSpan> Clock { get; set; }
 
     private IScriptedInput Sink => Input ?? _ownInput;
 
@@ -241,9 +249,78 @@ public sealed partial class GumDriver
     /// one with that property, otherwise from the visual.
     /// </summary>
     /// <exception cref="GumAutomationException">Neither has a readable public property of that name.</exception>
-    public object? Read(string name, string property)
+    public object? Read(string name, string property) => Read(Find(name), name, property);
+
+    /// <summary>
+    /// Runs frames until <paramref name="name"/> is effectively visible (it and every ancestor), or, with
+    /// <paramref name="visible"/> false, until it is hidden or gone. A missing element is not an error
+    /// while waiting.
+    /// </summary>
+    /// <param name="name">Element name or dotted path.</param>
+    /// <param name="visible">True waits for visible, false for hidden or gone.</param>
+    /// <param name="within">Real time, not game time, so background loading gets the time it needs.</param>
+    /// <exception cref="GumAutomationException">The condition did not hold within the limit.</exception>
+    public void UntilVisible(string name, bool visible, TimeSpan within) =>
+        Until($"'{name}' {(visible ? "not visible" : "still visible")}", within, () =>
+        {
+            GraphicalUiElement? element = GumElementLookup.Find(_roots(), name);
+            bool isVisible = element?.AbsoluteVisible == true;
+            string state = element == null ? "not found" : isVisible ? "found, visible" : "found, hidden";
+            return (isVisible == visible, state);
+        });
+
+    /// <summary>
+    /// Runs frames until <paramref name="property"/> of <paramref name="name"/>, read as
+    /// <see cref="Read(string, string)"/> does, satisfies <paramref name="matches"/>.
+    /// </summary>
+    /// <param name="name">Element name or dotted path.</param>
+    /// <param name="property">Property read from the Forms control, else the visual.</param>
+    /// <param name="matches">Returns true when the read value is the one waited for.</param>
+    /// <param name="expected">How the expected value reads in the timeout message.</param>
+    /// <param name="within">Real time, not game time.</param>
+    /// <exception cref="GumAutomationException">The condition did not hold within the limit, or the
+    /// element has no such property.</exception>
+    public void UntilProperty(string name, string property, Func<object?, bool> matches, string expected, TimeSpan within) =>
+        Until($"'{name}'.{property} not {expected}", within, () =>
+        {
+            GraphicalUiElement? element = GumElementLookup.Find(_roots(), name);
+            if (element == null)
+            {
+                return (false, "not found");
+            }
+            object? value = Read(element, name, property);
+            return (matches(value), "was " + Describe(value));
+        });
+
+    /// <summary>How a read value appears in a failure message.</summary>
+    internal static string Describe(object? value) =>
+        value == null ? "null" : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "null";
+
+    private void Until(string unmet, TimeSpan within, Func<(bool Met, string State)> check)
     {
-        GraphicalUiElement element = Find(name);
+        if (within <= TimeSpan.Zero)
+        {
+            throw new GumAutomationException("'within' must be positive.");
+        }
+        TimeSpan start = Clock();
+        while (true)
+        {
+            (bool met, string state) = check();
+            if (met)
+            {
+                return;
+            }
+            if (Clock() - start >= within)
+            {
+                string seconds = within.TotalSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+                throw new GumAutomationException($"{unmet} after {seconds} s ({state}).");
+            }
+            Step();
+        }
+    }
+
+    private static object? Read(GraphicalUiElement element, string name, string property)
+    {
         object? formsControl = (element as InteractiveGue)?.FormsControlAsObject;
         foreach (object? target in new[] { formsControl, element })
         {
