@@ -89,21 +89,22 @@ public class CustomCodeHeaderRewriter
         contents = contents.Remove(startOfLine, endOfLine - startOfLine);
 
         var newHeader = _customCodeGenerator.GetClassHeader(element, codeOutputProjectSettings);
-        // When InheritanceLocation is InCustomCode the generated header already carries the base list,
-        // so re-appending the old one would emit "X : New : Old".
-        if (!newHeader.Contains(":"))
+        // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
+        // class declared twice. With InCustomCode the new header already starts with the base, so they follow it.
+        bool headerDeclaresBase = newHeader.Contains(":");
+        if (oldBases.Count > 0 && !LooksLikeInterface(oldBases[0]))
         {
-            // The generated half declares the base class, so the custom half keeps only its own
-            // additions (interfaces), or C# sees the base class declared twice.
-            string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
-            if (!string.IsNullOrEmpty(generatedBase))
-            {
-                oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
-            }
-            if (oldBases.Count > 0)
-            {
-                newHeader += " : " + string.Join(", ", oldBases);
-            }
+            // C# puts a base class first, so this is the old base, even when the base element changed.
+            oldBases.RemoveAt(0);
+        }
+        string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
+        if (!string.IsNullOrEmpty(generatedBase))
+        {
+            oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
+        }
+        if (oldBases.Count > 0)
+        {
+            newHeader += (headerDeclaresBase ? ", " : " : ") + string.Join(", ", oldBases);
         }
         contents = contents.Insert(startOfLine, newHeader);
     }
@@ -143,6 +144,19 @@ public class CustomCodeHeaderRewriter
         string old = WithoutGlobal(oldBase);
         string generated = WithoutGlobal(generatedBase);
         return old == generated || generated.EndsWith("." + old, StringComparison.Ordinal);
+    }
+
+    // .NET interface naming: I plus an uppercase letter (IFoo, NS.IBar<A, B>).
+    private static bool LooksLikeInterface(string typeName)
+    {
+        string name = typeName;
+        int genericStart = name.IndexOf('<');
+        if (genericStart >= 0)
+        {
+            name = name.Substring(0, genericStart);
+        }
+        name = name.Substring(Math.Max(name.LastIndexOf('.'), name.LastIndexOf(':')) + 1).Trim();
+        return name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]);
     }
 
     private static string WithoutGlobal(string typeName) =>

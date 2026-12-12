@@ -52,6 +52,30 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
         result.ShouldContain("partial class BigCard : global::MyGame.Components.Cards.Card\n");
     }
 
+    [Theory]
+    [InlineData("Card")]
+    [InlineData("global::MyGame.Components.Cards.Card")]
+    // The base element changed from Panel to Card.
+    [InlineData("global::MyGame.Components.Cards.Panel")]
+    public void Rewrite_InheritanceInCustomCode_KeepsInterfacesAfterTheNewBase(string oldBase)
+    {
+        string contents = $"namespace MyGame.Components.Other;\n\npartial class BigCard : {oldBase}, IFoo, IBar<A, B>\n{{\n}}\n";
+
+        string result = Rewrite(contents, InheritanceLocation.InCustomCode);
+
+        result.ShouldContain("partial class BigCard : global::MyGame.Components.Cards.Card, IFoo, IBar<A, B>\n");
+    }
+
+    [Fact]
+    public void Rewrite_InheritanceInGeneratedCode_DropsAnOldBaseOfAnotherElement()
+    {
+        string contents = "namespace MyGame.Components.Other;\n\npartial class BigCard : global::MyGame.Components.Cards.Panel, IFoo\n{\n}\n";
+
+        string result = Rewrite(contents, InheritanceLocation.InGeneratedCode);
+
+        result.ShouldContain("partial class BigCard : IFoo\n");
+    }
+
     private string Rewrite(string contents, InheritanceLocation inheritanceLocation)
     {
         ObjectFinder.Self.GumProjectSave = _project;
