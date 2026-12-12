@@ -18,7 +18,7 @@ namespace Gum.Automation;
 /// and a release frame. Call <see cref="Install"/> once before driving. A call that aims input at a
 /// named element throws <see cref="GumAutomationException"/> without sending input when that element
 /// or an ancestor is not visible or it is clipped out of view, and aims at the part a clipping ancestor
-/// leaves showing; <see cref="Find"/> and <see cref="Read"/> still reach hidden elements.
+/// leaves showing; <see cref="Find"/> and <see cref="Read(string, string)"/> still reach hidden elements.
 /// </remarks>
 public sealed partial class GumDriver
 {
