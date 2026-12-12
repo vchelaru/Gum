@@ -302,7 +302,15 @@ internal sealed class HeadlessWindowDriver : IDisposable
         Click(box);
         box.Focus();
         box.SelectAll();
-        Window.KeyTextInput(text);
+        if (text.Length == 0)
+        {
+            // Text input with nothing in it leaves the selection, so clearing takes a Delete.
+            Press(Key.Delete, PhysicalKey.Delete);
+        }
+        else
+        {
+            Window.KeyTextInput(text);
+        }
         Layout();
     }
 

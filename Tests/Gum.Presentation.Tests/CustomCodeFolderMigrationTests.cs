@@ -19,7 +19,7 @@ namespace Gum.Presentation.Tests;
 
 /// <summary>
 /// End to end through the real scan, planner, applier, backup and migrator: setting a Custom Code
-/// Folder moves only the custom file, and Restore Last Code File Migration puts it back (issue #6775).
+/// Folder moves only the custom file, and clearing it moves the file back (issue #6775).
 /// </summary>
 public class CustomCodeFolderMigrationTests : BaseTestClass
 {
@@ -85,7 +85,7 @@ public class CustomCodeFolderMigrationTests : BaseTestClass
     }
 
     [Fact]
-    public void Migrate_MovesTheCustomFileToAnAbsoluteCustomFolder_AndRestoreBringsItBack()
+    public void Migrate_MovesTheCustomFileToAnAbsoluteCustomFolder_AndClearingTheFolderBringsItBack()
     {
         CodeOutputProjectSettings previous = Settings();
         CodeOutputProjectSettings current = Settings();
@@ -101,7 +101,8 @@ public class CustomCodeFolderMigrationTests : BaseTestClass
         File.Exists(oldCustom).ShouldBeFalse();
         File.Exists(generated).ShouldBeTrue("the generated file does not move with the custom file");
 
-        _migrator.RestoreLast(_projectFile);
+        // A settings-driven migration is undone by changing the setting back, not by Restore (#9186).
+        _migrator.Migrate(_project, _projectFile, previous, _scanService.Scan(_project, previous, current), "Custom Code Folder");
 
         File.ReadAllText(oldCustom).ShouldContain("Width = 10;");
         File.Exists(newCustom).ShouldBeFalse();
