@@ -190,6 +190,34 @@ FOREGROUND UNCHANGED
 
 On a build machine, run the built game with the same flags and fail the job when its exit code is not `0`.
 
+### Stepping Frames Without Waiting
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
+By default a script runs at your game's real frame rate. In a MonoGame game, `--gum-automation-step` runs frames back to back as fast as the computer allows instead, and each `Update` receives exactly 1/60 of a second of game time. The window is never shown, so `--gum-automation-hide` is not needed and several runs can happen at once.
+
+To support it, start your game through the host instead of calling `Run`:
+
+```csharp
+// Program.cs
+using var game = new Game1();
+#if DEBUG
+Gum.Automation.GumAutomationHost.Run(game, System.Environment.GetCommandLineArgs());
+#else
+game.Run();
+#endif
+```
+
+Then add the flag:
+
+```
+dotnet run -- --gum-automation Automation/smoke.ndjson --gum-automation-step
+```
+
+Without the flag, `GumAutomationHost.Run` calls `game.Run()`, so normal runs are unchanged. Stepping also turns off vertical sync, which would otherwise hold each frame to the display's refresh rate. It sets private MonoGame fields, so it supports MonoGame only; on a MonoGame version without those fields the run fails with a message naming the missing field.
+
 ## Routing Input Through Your Own Cursor
 
 By default the host replaces Forms' cursor and keyboard with its own, so only Gum sees scripted input. If your game already feeds Gum through its own `Cursor` and `Keyboard` classes, give the driver a class that implements `Gum.Automation.IScriptedInput`. The host then leaves Forms' cursor and keyboard alone and sends every move, button, wheel, key and text to your class, so your gameplay input sees the script too.

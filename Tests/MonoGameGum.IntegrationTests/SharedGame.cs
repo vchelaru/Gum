@@ -114,7 +114,10 @@ public sealed class SharedGame : IDisposable
             base.Dispose(disposing);
         }
 
-        protected override void Update(GameTime gameTime) { }
+        /// <summary>Raised from each Update, for a test that counts updates or reads their game time.</summary>
+        public event Action<GameTime>? Updated;
+
+        protected override void Update(GameTime gameTime) => Updated?.Invoke(gameTime);
 
         protected override void Draw(GameTime gameTime)
         {

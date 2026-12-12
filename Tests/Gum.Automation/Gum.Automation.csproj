@@ -24,6 +24,7 @@
     <Compile Remove="GumAutomation.*.cs" />
     <Compile Include="GumAutomation.Xna.cs" />
     <InternalsVisibleTo Include="MonoGameGum.Tests" />
+    <InternalsVisibleTo Include="MonoGameGum.IntegrationTests" />
   </ItemGroup>
 
   <ItemGroup>
