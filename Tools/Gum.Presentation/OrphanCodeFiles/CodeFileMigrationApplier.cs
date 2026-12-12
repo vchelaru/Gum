@@ -30,8 +30,12 @@ public class CodeFileMigrationResult
 /// <summary>Carries out a <see cref="CodeFileMigrationPlan"/>; see <see cref="CodeFileMigrationApplier"/>.</summary>
 public interface ICodeFileMigrationApplier
 {
-    /// <summary>Applies <paramref name="plan"/>, keeping its backup with <paramref name="projectFile"/>'s backups.</summary>
-    CodeFileMigrationResult Apply(FilePath projectFile, CodeOutputProjectSettings projectSettings, CodeFileMigrationPlan plan);
+    /// <summary>
+    /// Applies <paramref name="plan"/>, keeping its backup with <paramref name="projectFile"/>'s backups,
+    /// recorded as made for <paramref name="origin"/>.
+    /// </summary>
+    CodeFileMigrationResult Apply(FilePath projectFile, CodeOutputProjectSettings projectSettings, CodeFileMigrationPlan plan,
+        CodeFileBackupOrigin origin);
 }
 
 /// <summary>
@@ -57,7 +61,8 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
     }
 
     /// <inheritdoc/>
-    public CodeFileMigrationResult Apply(FilePath projectFile, CodeOutputProjectSettings projectSettings, CodeFileMigrationPlan plan)
+    public CodeFileMigrationResult Apply(FilePath projectFile, CodeOutputProjectSettings projectSettings, CodeFileMigrationPlan plan,
+        CodeFileBackupOrigin origin)
     {
         List<CodeFileMigrationStep> removeGenerated = StepsFor(plan, CodeFileMigrationAction.RemoveGenerated);
         List<CodeFileMigrationStep> removeStubs = StepsFor(plan, CodeFileMigrationAction.RemoveUntouchedStub);
@@ -83,7 +88,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         CodeFileBackup backup;
         try
         {
-            backup = _backupService.Create(projectFile, toBackUp);
+            backup = _backupService.Create(projectFile, toBackUp, origin);
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {

@@ -118,7 +118,7 @@ public class CodeGenScenarioTests
     }
 
     [AvaloniaFact]
-    public void ChangingTheGeneratedCodeFolderPrefix_OffersToMigrate_MovesTheCustomCode_RemovesTheEmptiedFolder_AndRestoreLastPutsItBack()
+    public void ChangingTheGeneratedCodeFolderPrefix_OffersToMigrate_MovesTheCustomCode_RemovesTheEmptiedFolder_AndChangingItBackPutsItBack()
     {
         using CodeTabHarness code = new CodeTabHarness();
         ComponentSave card = code.Project.AddComponent("Card");
@@ -149,11 +149,20 @@ public class CodeGenScenarioTests
         File.ReadAllText(code.CodeFile("GumComponents/Card.cs")).ShouldContain("int userField;");
         File.Exists(code.CodeFile("GumComponents/Card.Generated.cs")).ShouldBeTrue("migrating regenerates the element at its new path");
 
-        code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        // Restoring only the files would leave them out of step with the setting (#9186).
         code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         code.Tree.PickMainMenu("Content", "Restore Last Code File Migration…");
+        code.Project.Dialogs.Messages.Last().ShouldBe("This project has no code file migration to restore.");
+        File.Exists(oldCustom).ShouldBeFalse();
+
+        code.Project.Dialogs.AnswerNextMessageInWindow(window => window.ClickButton("Migrate"));
+        code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        shown = code.Project.Dialogs.Messages.Count;
+        code.TypeAndEnter("Generated Code Folder Prefix", "");
+        code.Tree.WaitUntil(() => code.Project.Dialogs.Messages.Count >= shown + 2, TimeSpan.FromSeconds(60), "the migration back and its result");
 
         File.ReadAllText(oldCustom).ShouldBe(userCode);
+        File.Exists(oldGenerated).ShouldBeTrue("migrating back regenerates the element at its old path");
         code.AssertOracles();
     }
 
@@ -632,7 +641,7 @@ public class CodeGenScenarioTests
     }
 
     [AvaloniaFact]
-    public void ChangingRootNamespace_OffersToUpdateCustomCode_AndRestoreLastPutsItBack()
+    public void ChangingRootNamespace_OffersToUpdateCustomCode_AndChangingItBackPutsItBack()
     {
         using CodeTabHarness code = new CodeTabHarness();
         ComponentSave card = code.Project.AddComponent("Card");
@@ -664,11 +673,20 @@ public class CodeGenScenarioTests
         File.ReadAllText(code.CodeFile("Components/Card.Generated.cs")).ShouldContain("namespace NewGame.Components",
             customMessage: "updating regenerates the element, so both halves stay one class");
 
-        code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        // Restoring only the custom file would leave it out of step with the setting (#9186).
         code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         code.Tree.PickMainMenu("Content", "Restore Last Code File Migration…");
+        code.Project.Dialogs.Messages.Last().ShouldBe("This project has no code file migration to restore.");
+        File.ReadAllText(custom).ShouldBe(updated);
+
+        code.Project.Dialogs.AnswerNextMessageInWindow(window => window.ClickButton("Update"));
+        code.Project.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        shown = code.Project.Dialogs.Messages.Count;
+        code.TypeAndEnter("Root Namespace", "OldGame");
+        code.Tree.WaitUntil(() => code.Project.Dialogs.Messages.Count >= shown + 2, TimeSpan.FromSeconds(60), "the update back and its result");
 
         File.ReadAllText(custom).ShouldBe(oldCustom);
+        File.ReadAllText(code.CodeFile("Components/Card.Generated.cs")).ShouldContain("namespace OldGame.Components");
         code.AssertOracles();
     }
 

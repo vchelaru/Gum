@@ -786,17 +786,18 @@ public class CodeOutputTabControllerTests : BaseTestClass
         backups.List(new FilePath(Path.Combine(_tempDirectory, "Game.gumx"))).ShouldBeEmpty();
     }
 
-    // The Code tab's settings are not in the undo history, so Restore Last Code File Migration is the way back.
+    // Restore would put back only the custom file, out of step with the setting, so the undo is changing it back (#9186).
     [Fact]
-    public void HandleCodeOutputPropertyChanged_NamespaceChanged_RestorePutsTheCustomFileBack()
+    public void HandleCodeOutputPropertyChanged_NamespaceChangedBack_PutsTheCustomFileBack()
     {
         (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
         CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
         string before = File.ReadAllText(CustomFile("Components", "Widget"));
-        CodeFileBackupService backups = RouteHeaderUpdates(MessageDialogResult.Affirmative);
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
 
         EditNamespace(controller, settings, "UI");
-        backups.Restore(backups.List(new FilePath(Path.Combine(_tempDirectory, "Game.gumx"))).ShouldHaveSingleItem());
+        File.ReadAllText(CustomFile("Components", "Widget")).ShouldContain("namespace UI");
+        EditNamespace(controller, settings, "");
 
         File.ReadAllText(CustomFile("Components", "Widget")).ShouldBe(before);
     }

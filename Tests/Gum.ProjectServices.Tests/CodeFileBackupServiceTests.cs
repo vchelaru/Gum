@@ -132,6 +132,27 @@ public class CodeFileBackupServiceTests : IDisposable
         service.List(_projectFile).Count.ShouldBe(2);
     }
 
+    // A manifest written before the origin was recorded came from the Migrate Code Files command (#9186).
+    [Fact]
+    public void List_ReadsEachBackupsOrigin_TreatingAManifestWithoutOneAsTheMigrateCommand()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup legacy = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+        string manifestPath = Path.Combine(legacy.Folder, "manifest.json");
+        File.WriteAllText(manifestPath, File.ReadAllText(manifestPath).Replace("\"Origin\": \"SettingsChange\",", ""));
+        _now = _now.AddMinutes(1);
+        CodeFileBackup settingsChange = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+
+        IReadOnlyList<CodeFileBackup> backups = service.List(_projectFile);
+
+        backups.Select(backup => (backup.Folder, backup.Origin)).ShouldBe(new[]
+        {
+            (settingsChange.Folder, CodeFileBackupOrigin.SettingsChange),
+            (legacy.Folder, CodeFileBackupOrigin.MigrateCommand),
+        });
+    }
+
     private CodeFileBackupService CreateService() => new CodeFileBackupService(_backupRoot, () => _now);
 
     private FilePath WriteFile(string relativePath, string contents)
