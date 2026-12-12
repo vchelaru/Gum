@@ -276,15 +276,16 @@ public sealed partial class GumDriver
     // Called with the cursor on the target. Input lands on the cursor's VisualOver, so when that is
     // something other than the target, inside it or one of its ancestors, the target is covered: wait
     // for the cover to go, then fail without sending the button or wheel. A null VisualOver is fine only
-    // for a target without events, which never becomes VisualOver; for one with events it means the
-    // input is going nowhere, for example blocked by a modal.
+    // when neither the target nor an ancestor below the roots has events, so nothing would take the
+    // input anyway; otherwise the input is going nowhere, for example blocked by a modal. Ancestors
+    // count because a target without events, such as a button's Text, passes the click to its button.
     private void WaitUntilUncovered(GraphicalUiElement target, string label)
     {
-        bool targetHasEvents = (target as InteractiveGue)?.HasEvents == true;
+        bool hasReceiver = HasReceiver(target);
         for (int waited = 0; ; waited++)
         {
             InteractiveGue? over = FormsUtilities.Cursor?.VisualOver;
-            if (over == null ? !targetHasEvents : IsAncestorOrSelf(over, target) || IsAncestorOrSelf(target, over))
+            if (over == null ? !hasReceiver : IsAncestorOrSelf(over, target) || IsAncestorOrSelf(target, over))
             {
                 return;
             }
@@ -296,6 +297,21 @@ public sealed partial class GumDriver
             }
             Step();
         }
+    }
+
+    // Whether target or an ancestor would take a click on it. The modal, popup and main roots are never
+    // walked by the Forms cursor themselves, only their children, so they do not count.
+    private bool HasReceiver(GraphicalUiElement target)
+    {
+        HashSet<GraphicalUiElement> roots = _roots().OfType<GraphicalUiElement>().ToHashSet();
+        for (GraphicalUiElement? item = target; item != null && !roots.Contains(item); item = item.Parent as GraphicalUiElement)
+        {
+            if ((item as InteractiveGue)?.HasEvents == true)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static bool IsAncestorOrSelf(GraphicalUiElement ancestor, GraphicalUiElement element)

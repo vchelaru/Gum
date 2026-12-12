@@ -452,20 +452,60 @@ public class GumDriverTests : BaseTestClass
         coverPushes.ShouldBe(0);
     }
 
-    [Fact]
-    public void ClickByText_TargetCoveredBySibling_FailsNamingTheText()
+    // A target without events of its own, such as the Text inside a button, is judged by the element
+    // the click reaches: the button.
+    [Theory]
+    [InlineData("""{"cmd":"click","text":"New Game"}""", "text 'New Game'")]
+    [InlineData("""{"cmd":"click","target":"Ok.TextInstance"}""", "'Ok.TextInstance'")]
+    public void ClickOnChildWithoutEvents_ButtonCoveredBySibling_FailsNamingTheCover(string line, string label)
     {
-        Button button = new Button { Text = "New Game" };
+        Button button = new Button { Name = "Ok", Text = "New Game" };
         button.AddToRoot();
         Button cover = new Button { Name = "Cover" };
         cover.AddToRoot();
         int clicks = 0;
         button.Click += (_, _) => clicks++;
 
-        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","text":"New Game"}""");
+        GumScriptResult result = GumScriptRunner.Run(_driver, line);
 
-        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe("text 'New Game' is covered by 'Cover'.");
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe($"{label} is covered by 'Cover'.");
         clicks.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("""{"cmd":"click","text":"New Game"}""", "text 'New Game'")]
+    [InlineData("""{"cmd":"click","target":"Ok.TextInstance"}""", "'Ok.TextInstance'")]
+    public void ClickOnChildWithoutEvents_ButtonUnderModal_FailsAsBlocked(string line, string label)
+    {
+        Button button = new Button { Name = "Ok", Text = "New Game" };
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        ContainerRuntime modal = new ContainerRuntime { Width = 400, Height = 400, HasEvents = false };
+        Gum.GumService.Default.ModalRoot.AddChild(modal);
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, line);
+
+        result.FirstFailure.ShouldNotBeNull().Error
+            .ShouldBe($"{label} is not receiving the cursor (blocked, for example by a modal).");
+        _driver.Cursor.PrimaryHeld.ShouldBeFalse();
+        clicks.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("""{"cmd":"click","text":"New Game"}""")]
+    [InlineData("""{"cmd":"click","target":"Ok.TextInstance"}""")]
+    public void ClickOnChildWithoutEvents_ButtonUncovered_ClicksTheButton(string line)
+    {
+        Button button = new Button { Name = "Ok", Text = "New Game" };
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, line);
+
+        result.FirstFailure.ShouldBeNull();
+        clicks.ShouldBe(1);
     }
 
     [Fact]
