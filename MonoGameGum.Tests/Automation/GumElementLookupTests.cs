@@ -141,4 +141,54 @@ public class GumElementLookupTests : BaseTestClass
             .Message.ShouldBe(
                 "'Ok' matches 2 elements: Main Root.Ok at (1, 2, 3x4), Main Root.Ok at (5, 6, 7x8). Use a dotted path.");
     }
+
+    [Fact]
+    public void FindByText_DifferentCase_ReturnsTheTextElement()
+    {
+        Button button = new Button { Text = "New Game" };
+        button.AddToRoot();
+
+        GraphicalUiElement? found = GumElementLookup.FindByText(Gum.GumService.Default, "nEW gAME");
+
+        found.ShouldBeSameAs(button.Visual.FindByName("TextInstance"));
+    }
+
+    [Fact]
+    public void FindByText_PartOfTheText_ReturnsNull()
+    {
+        Button button = new Button { Text = "New Game" };
+        button.AddToRoot();
+
+        GumElementLookup.FindByText(Gum.GumService.Default, "New").ShouldBeNull();
+    }
+
+    [Fact]
+    public void FindByText_TwoMatchesInOneRoot_ThrowsListingEachPathAndRect()
+    {
+        Button first = new Button { Name = "First", Text = "Ok", X = 10 };
+        first.AddToRoot();
+        Button second = new Button { Name = "Second", Text = "Ok", X = 300 };
+        second.AddToRoot();
+
+        GumAutomationException exception = Should.Throw<GumAutomationException>(
+            () => GumElementLookup.FindByText(Gum.GumService.Default, "Ok"));
+
+        exception.Message.ShouldContain("First.TextInstance");
+        exception.Message.ShouldContain("Second.TextInstance");
+        GraphicalUiElement secondText = second.Visual.FindByName("TextInstance")!;
+        exception.Message.ShouldContain($"Main Root.Second.TextInstance at ({secondText.AbsoluteLeft}, ");
+    }
+
+    [Fact]
+    public void FindByText_MatchInModalRootAndRoot_ReturnsTheModalRootOne()
+    {
+        Button inRoot = new Button { Text = "Ok" };
+        inRoot.AddToRoot();
+        Button inModal = new Button { Text = "Ok" };
+        Gum.GumService.Default.ModalRoot.Children.Add(inModal.Visual);
+
+        GraphicalUiElement? found = GumElementLookup.FindByText(Gum.GumService.Default, "Ok");
+
+        found.ShouldBeSameAs(inModal.Visual.FindByName("TextInstance"));
+    }
 }
