@@ -583,10 +583,18 @@ public class CodeOutputTabControllerTests : BaseTestClass
     [Fact]
     public void HandleCodeOutputPropertyChanged_NeitherDebugOnlyNorNamespaceChanged_RegeneratesNothing()
     {
-        (_, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        _elementSettingsManager.WriteSettingsForElement(widget, new CodeOutputElementSettings
+        {
+            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange,
+            Namespace = "Other"
+        });
+        // Same Namespace and Debug Only as saved; only an unrelated field changes.
         _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
         {
-            GenerationBehavior = GenerationBehavior.GenerateManually
+            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange,
+            Namespace = "Other",
+            UsingStatements = "using System.Text;"
         });
         CodeOutputTabController controller = CreateController();
 
