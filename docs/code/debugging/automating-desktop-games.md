@@ -159,7 +159,7 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `type` | `{"cmd":"type","text":"hello"}` | Types into the focused control |
 | `key` | `{"cmd":"key","key":"Enter"}` | Presses a key by its `Gum.Forms.Input.Keys` name; `"down":true` or `false` only holds or releases it |
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
-| `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI to a PNG, relative to the working folder |
+| `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI, drawn on black without your game's own scene, to a PNG relative to the working folder; see [Screenshots of the Whole Game](#screenshots-of-the-whole-game) |
 
 `target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
 
@@ -240,6 +240,34 @@ Positions arrive as pixels in the game window, the same values your cursor reads
 {% hint style="info" %}
 `IScriptedInput` is available in January 2027, or now if building Gum from source.
 {% endhint %}
+
+## Screenshots of the Whole Game
+
+The built-in `screenshot` command clears to black and draws only Gum. To capture your game's own scene under the UI, replace the driver's `ScreenshotWriter` with a method that draws both and saves a PNG. The script runs on its own thread, so the writer passes its drawing to `RunOnGameThread`:
+
+```csharp
+// Right after FromArgs
+#if DEBUG
+if (_automation != null)
+{
+    _automation.Driver.ScreenshotWriter = path => _automation.RunOnGameThread(() =>
+    {
+        var parameters = GraphicsDevice.PresentationParameters;
+        using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(
+            GraphicsDevice, parameters.BackBufferWidth, parameters.BackBufferHeight);
+        GraphicsDevice.SetRenderTarget(target);
+        GraphicsDevice.Clear(Microsoft.Xna.Framework.Color.CornflowerBlue);
+        DrawGameWorld(); // your own scene drawing
+        GumUI.Draw();
+        GraphicsDevice.SetRenderTarget(null);
+        using var stream = System.IO.File.Create(path);
+        target.SaveAsPng(stream, target.Width, target.Height);
+    });
+}
+#endif
+```
+
+Other runtimes work the same way, with their own call to save the frame.
 
 ## Checking the UI by Role and Name
 
