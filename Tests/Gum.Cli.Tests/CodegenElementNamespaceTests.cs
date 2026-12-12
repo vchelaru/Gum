@@ -162,4 +162,19 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         result.ExitCode.ShouldBe(0, result.StandardError);
         Compile().ShouldBeEmpty();
     }
+
+    // With no root namespace, ComboBox's bare ListBox.SizingCategory bound to the inherited ComboBox.ListBox property (CS1061).
+    [Fact]
+    public void Codegen_DefaultFormsProjectWithNoRootNamespace_Compiles()
+    {
+        string gumx = CreateGame(template: "forms", instantiationType: 0);
+        SetCodeSetting(gumx, "RootNamespace", "");
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        Compile().ShouldBeEmpty();
+        File.ReadAllText(Path.Combine(TempDirectory, "Components", "Controls", "ComboBox.Generated.cs"))
+            .ShouldContain("global::ListBox.SizingCategory.");
+    }
 }
