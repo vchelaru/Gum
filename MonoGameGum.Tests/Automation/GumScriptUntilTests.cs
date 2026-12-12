@@ -142,6 +142,40 @@ public class GumScriptUntilTests : BaseTestClass
         _driver.FrameCount.ShouldBe(4);
     }
 
+    [Fact]
+    public void Run_UntilVisibleByText_WaitsUntilTextAppears()
+    {
+        _onFrame = frame =>
+        {
+            if (frame == 3) { _panel.AddChild(new Button { Text = "New Game" }); }
+        };
+
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"until","text":"new game","visible":true,"within":5}""");
+
+        result.Passed.ShouldBeTrue(result.ToString());
+        _driver.FrameCount.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Run_UntilByText_TimesOutNamingTheText()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"until","text":"New Game","visible":true,"within":1}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe("text 'New Game' not visible after 1 s (not found).");
+    }
+
+    [Fact]
+    public void Run_UntilWithTargetAndText_FailsWithoutRunningFrames()
+    {
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"until","target":"AgreeBox","text":"Agree","visible":true,"within":1}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain("not both");
+        _driver.FrameCount.ShouldBe(0);
+    }
+
     private sealed class ThrowingVisual : Gum.Wireframe.GraphicalUiElement
     {
         public bool Explodes => throw new InvalidOperationException("getter failed");
