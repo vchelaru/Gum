@@ -17,7 +17,8 @@ namespace Gum.Automation;
 /// after Gum has processed it: <see cref="Click(string, MouseButton)"/> is a move frame, a push frame
 /// and a release frame. Call <see cref="Install"/> once before driving. A call that aims input at a
 /// named element throws <see cref="GumAutomationException"/> without sending input when that element
-/// or an ancestor is not visible; <see cref="Find"/> and <see cref="Read"/> still reach hidden elements.
+/// or an ancestor is not visible or it is clipped out of view, and aims at the part a clipping ancestor
+/// leaves showing; <see cref="Find"/> and <see cref="Read(string, string)"/> still reach hidden elements.
 /// </remarks>
 public sealed partial class GumDriver
 {
@@ -161,8 +162,8 @@ public sealed partial class GumDriver
             (int)((worldY - camera.Y) * camera.Zoom + top));
     }
 
-    // The center of an input target. Input aimed at a hidden element would land on whatever is
-    // drawn there, so the call fails instead.
+    // The center of the part of an input target that is drawn. Input aimed at a hidden or clipped-off
+    // element would land on whatever is drawn there, so the call fails instead.
     // label names the target in errors: "'OkButton'" or "text 'New Game'".
     private (int X, int Y) VisibleCenterOf(GraphicalUiElement element, string label)
     {
@@ -170,7 +171,49 @@ public sealed partial class GumDriver
         {
             throw new GumAutomationException($"{label} is not visible.");
         }
-        return CenterOf(element);
+        (int x, int y) = CenterOf(element);
+        Camera? camera = SystemManagers.Default?.Renderer?.Camera;
+        if (camera == null)
+        {
+            return (x, y);
+        }
+
+        List<GraphicalUiElement> rootFirst = new List<GraphicalUiElement>();
+        for (GraphicalUiElement? item = element; item != null; item = item.Parent as GraphicalUiElement)
+        {
+            rootFirst.Insert(0, item);
+        }
+
+        // The rules the cursor walk hits with and the renderers draw with: the walk enters a clipper's children
+        // only where the cursor is over the clipper, so a Scissor clipper cuts them at its edges; inside a
+        // Bounds clipper, a child crossing the edge is not drawn or hit. The walk uses the root's layer.
+        Layer? layer = rootFirst[0].Layer;
+        System.Drawing.Rectangle own = camera.GetScissorRectangleFor(layer, element);
+        System.Drawing.Rectangle visible = own;
+        System.Drawing.Rectangle? boundsClip = null;
+        foreach (GraphicalUiElement item in rootFirst)
+        {
+            if (boundsClip.HasValue && CameraScissorExtensions.GetBoundsClipResult(
+                camera.GetScissorRectangleFor(layer, item), boundsClip.Value) == BoundsClipResult.Skip)
+            {
+                throw new GumAutomationException($"{label} is clipped out of view.");
+            }
+            if (item == element || !item.ClipsChildren)
+            {
+                continue;
+            }
+            System.Drawing.Rectangle rect = camera.GetScissorRectangleFor(layer, item);
+            visible = System.Drawing.Rectangle.Intersect(visible, rect);
+            boundsClip = !CameraScissorExtensions.ClipsByBounds(item) ? null
+                : boundsClip.HasValue ? System.Drawing.Rectangle.Intersect(rect, boundsClip.Value) : rect;
+        }
+        if (visible.Width <= 0 || visible.Height <= 0)
+        {
+            throw new GumAutomationException($"{label} is clipped out of view.");
+        }
+        // The rectangles are in scissor pixels, the same scale as the input space, so the offset carries over.
+        return (x + visible.Left + visible.Width / 2 - (own.Left + own.Width / 2),
+            y + visible.Top + visible.Height / 2 - (own.Top + own.Height / 2));
     }
 
     private static string Quoted(string? name) => $"'{name}'";
