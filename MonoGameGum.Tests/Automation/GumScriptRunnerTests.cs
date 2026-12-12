@@ -111,6 +111,23 @@ public class GumScriptRunnerTests : BaseTestClass
     }
 
     [Fact]
+    public void Run_HiddenTarget_ClickFailsButAssertStillReadsIt()
+    {
+        _button.IsVisible = false;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, """
+            {"cmd":"assert","target":"OkButton","property":"IsVisible","equals":false}
+            {"cmd":"click","target":"OkButton"}
+            """);
+
+        result.Lines[0].Passed.ShouldBeTrue(result.ToString());
+        LineResult failure = result.FirstFailure.ShouldNotBeNull();
+        failure.LineNumber.ShouldBe(2);
+        failure.Error.ShouldBe("'OkButton' is not visible.");
+        _clicks.ShouldBe(0);
+    }
+
+    [Fact]
     public void Run_UnknownTarget_ReportsLineNumberAndName()
     {
         GumScriptResult result = GumScriptRunner.Run(_driver, """

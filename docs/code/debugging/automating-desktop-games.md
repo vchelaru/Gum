@@ -161,7 +161,7 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI to a PNG, relative to the working folder |
 
-`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
 
 ## Running a Script
 
