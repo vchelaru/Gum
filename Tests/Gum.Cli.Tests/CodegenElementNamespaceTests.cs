@@ -169,4 +169,20 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         File.ReadAllText(Path.Combine(TempDirectory, "Components", "Controls", "ComboBox.Generated.cs"))
             .ShouldContain("global::ListBox.SizingCategory.");
     }
+
+    // The custom file is written once, so a later Namespace change leaves it declaring the old namespace (CS0759).
+    [Fact]
+    public void Codegen_AfterTheScreensNamespaceChanges_WarnsThatTheCustomFileStillDeclaresTheOldOne()
+    {
+        string gumx = CreateGame(template: "forms");
+        EditProject(gumx, project => AddScreen(project, "TitleScreen", ("Stack", "Controls/StackPanel")));
+        Codegen(gumx).ExitCode.ShouldBe(0);
+        SetElementNamespace(gumx, "Screens/TitleScreen", "UI");
+
+        CliTestHelper result = Codegen(gumx);
+
+        File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.cs")).ShouldContain("namespace MyGame.Screens");
+        File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.Generated.cs")).ShouldContain("namespace UI");
+        result.StandardError.ShouldContain("TitleScreen.cs");
+    }
 }
