@@ -10,6 +10,8 @@ using Keys = Microsoft.Xna.Framework.Input.Keys;
 using KeyboardState = Microsoft.Xna.Framework.Input.KeyboardState;
 using Microsoft.Xna.Framework.Input;
 using Microsoft.Xna.Framework.Input.Touch;
+using System.Diagnostics;
+using System.Reflection;
 
 namespace Gum.Automation;
 
@@ -51,6 +53,39 @@ public sealed partial class GumAutomationHost
         }
     }
 
+
+    /// <summary>
+    /// With <see cref="ScriptFlag"/>, <see cref="Run"/> runs frames back to back, each one Update at
+    /// a fixed 1/60 s, instead of waiting for real time. The window is never shown (MonoGame only shows
+    /// it inside <c>Game.Run</c>), so <see cref="HideFlag"/> is not needed. MonoGame only.
+    /// </summary>
+    public const string StepFlag = "--gum-automation-step";
+
+    /// <summary>
+    /// Call instead of <c>game.Run()</c>. Steps frames until the game exits when <paramref name="args"/>
+    /// contain <see cref="ScriptFlag"/> and <see cref="StepFlag"/>, otherwise calls <c>game.Run()</c>.
+    /// </summary>
+    /// <exception cref="GumAutomationException">Stepping was asked for and this MonoGame lacks a field the stepper writes.</exception>
+    public static void Run(Game game, string[] args)
+    {
+        if (!args.Contains(ScriptFlag) || !args.Contains(StepFlag))
+        {
+            game.Run();
+            return;
+        }
+        MonoGameFrameStepper stepper = new MonoGameFrameStepper(game);
+        if (game.Services.GetService(typeof(IGraphicsDeviceManager)) is GraphicsDeviceManager graphics)
+        {
+            // Read when the device is created on the first step; with it on, each Present waits for the display.
+            graphics.SynchronizeWithVerticalRetrace = false;
+        }
+        bool exiting = false;
+        game.Exiting += (_, _) => exiting = true;
+        while (!exiting)
+        {
+            stepper.Step();
+        }
+    }
 
     private static void SaveGumFrame(GraphicsDevice device, string path)
     {
@@ -114,5 +149,68 @@ public sealed partial class ScriptedKeyboard : Keyboard
 
         protected override KeyboardState GetKeyboardState() =>
             new KeyboardState(_owner._held.Select(key => (Keys)(int)key).ToArray());
+    }
+}
+
+/// <summary>
+/// Runs a MonoGame <see cref="Game"/> one frame per <see cref="Step"/>, each one Update at exactly
+/// <see cref="Game.TargetElapsedTime"/>, with no waiting for real time. Writes MonoGame's private
+/// timing fields before each <see cref="Game.RunOneFrame"/> so its fixed-step loop sees exactly one
+/// step's worth of elapsed time. MonoGame only; another XNA-like runtime fails in the constructor.
+/// </summary>
+internal sealed class MonoGameFrameStepper
+{
+    private static readonly (string Name, Type Type)[] RequiredFields =
+    {
+        ("_accumulatedElapsedTime", typeof(TimeSpan)),
+        ("_previousTicks", typeof(long)),
+        ("_gameTimer", typeof(Stopwatch)),
+    };
+
+    /// <summary>The private <see cref="Game"/> fields the stepper writes.</summary>
+    internal static IEnumerable<string> RequiredFieldNames => RequiredFields.Select(field => field.Name);
+
+    private readonly Game _game;
+    private readonly FieldInfo _accumulatedElapsedTime;
+    private readonly FieldInfo _previousTicks;
+    private readonly FieldInfo _gameTimer;
+
+    /// <summary>Creates a stepper and switches <paramref name="game"/> to a fixed time step.</summary>
+    /// <exception cref="GumAutomationException">This MonoGame lacks a field the stepper writes.</exception>
+    public MonoGameFrameStepper(Game game)
+    {
+        FieldInfo[] fields = ValidateFields();
+        _accumulatedElapsedTime = fields[0];
+        _previousTicks = fields[1];
+        _gameTimer = fields[2];
+        _game = game;
+        _game.IsFixedTimeStep = true;
+    }
+
+    /// <summary>The required fields, in <see cref="RequiredFieldNames"/> order; throws a <see cref="GumAutomationException"/> when one is missing.</summary>
+    internal static FieldInfo[] ValidateFields() =>
+        RequiredFields.Select(field => FieldOf(field.Name, field.Type)).ToArray();
+
+    /// <summary>The private instance field <paramref name="name"/> of <see cref="Game"/>, or an exception naming it and the MonoGame version.</summary>
+    internal static FieldInfo FieldOf(string name, Type type)
+    {
+        FieldInfo? field = typeof(Game).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field == null || field.FieldType != type)
+        {
+            throw new GumAutomationException(
+                $"Stepped automation needs the private field Game.{name} ({type.Name}), which MonoGame " +
+                $"{typeof(Game).Assembly.GetName().Version} does not have. Run without {GumAutomationHost.StepFlag}.");
+        }
+        return field;
+    }
+
+    /// <summary>Runs one frame: one Update at <see cref="Game.TargetElapsedTime"/>, then Draw.</summary>
+    public void Step()
+    {
+        // Before the first frame the timer is null; RunOneFrame starts it near zero.
+        Stopwatch? timer = (Stopwatch?)_gameTimer.GetValue(_game);
+        _previousTicks.SetValue(_game, timer?.Elapsed.Ticks ?? 0L);
+        _accumulatedElapsedTime.SetValue(_game, _game.TargetElapsedTime);
+        _game.RunOneFrame();
     }
 }
