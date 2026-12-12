@@ -173,7 +173,7 @@ public sealed partial class GumDriver
         return CenterOf(element);
     }
 
-    private static string Quoted(string name) => $"'{name}'";
+    private static string Quoted(string? name) => $"'{name}'";
 
     /// <summary>Moves the cursor and runs one frame.</summary>
     public void MoveTo(int x, int y)
