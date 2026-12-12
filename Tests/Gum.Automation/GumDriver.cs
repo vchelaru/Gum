@@ -184,15 +184,17 @@ public sealed partial class GumDriver
             rootFirst.Insert(0, item);
         }
 
-        // The clip rules InteractiveGue hit-tests with and the renderers draw with: a Scissor clipper cuts
-        // its descendants at its edges; inside a Bounds clipper, a child crossing the edge is not drawn.
-        System.Drawing.Rectangle own = camera.GetScissorRectangleFor(null, element);
+        // The rules the cursor walk hits with and the renderers draw with: the walk enters a clipper's children
+        // only where the cursor is over the clipper, so a Scissor clipper cuts them at its edges; inside a
+        // Bounds clipper, a child crossing the edge is not drawn or hit. The walk uses the root's layer.
+        Layer? layer = rootFirst[0].Layer;
+        System.Drawing.Rectangle own = camera.GetScissorRectangleFor(layer, element);
         System.Drawing.Rectangle visible = own;
         System.Drawing.Rectangle? boundsClip = null;
         foreach (GraphicalUiElement item in rootFirst)
         {
             if (boundsClip.HasValue && CameraScissorExtensions.GetBoundsClipResult(
-                camera.GetScissorRectangleFor(null, item), boundsClip.Value) == BoundsClipResult.Skip)
+                camera.GetScissorRectangleFor(layer, item), boundsClip.Value) == BoundsClipResult.Skip)
             {
                 throw new GumAutomationException($"{label} is clipped out of view.");
             }
@@ -200,7 +202,7 @@ public sealed partial class GumDriver
             {
                 continue;
             }
-            System.Drawing.Rectangle rect = camera.GetScissorRectangleFor(null, item);
+            System.Drawing.Rectangle rect = camera.GetScissorRectangleFor(layer, item);
             visible = System.Drawing.Rectangle.Intersect(visible, rect);
             boundsClip = !CameraScissorExtensions.ClipsByBounds(item) ? null
                 : boundsClip.HasValue ? System.Drawing.Rectangle.Intersect(rect, boundsClip.Value) : rect;

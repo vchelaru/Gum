@@ -316,6 +316,102 @@ public class GumDriverTests : BaseTestClass
         input.Calls.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void Click_TargetHalfClippedUnderZoomedOffsetCamera_ClicksTheVisiblePart()
+    {
+        global::RenderingLibrary.Camera camera = global::RenderingLibrary.SystemManagers.Default.Renderer.Camera;
+        float originalZoom = camera.Zoom;
+        float originalX = camera.X;
+        float originalY = camera.Y;
+        try
+        {
+            camera.Zoom = 2;
+            camera.X = -10;
+            camera.Y = -20;
+            ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+            clip.AddToRoot();
+            Button button = new Button { Name = "Ok" };
+            button.Visual.Width = 50;
+            button.Visual.Height = 40;
+            button.Visual.Y = 90;
+            clip.AddChild(button.Visual);
+            Button cover = new Button { Name = "Cover" };
+            cover.Visual.Width = 100;
+            cover.Visual.Height = 100;
+            cover.Visual.Y = 100;
+            cover.AddToRoot();
+            int clicks = 0;
+            int coverClicks = 0;
+            button.Click += (_, _) => clicks++;
+            cover.Click += (_, _) => coverClicks++;
+
+            _driver.Click("Ok");
+
+            clicks.ShouldBe(1);
+            coverClicks.ShouldBe(0);
+        }
+        finally
+        {
+            camera.Zoom = originalZoom;
+            camera.X = originalX;
+            camera.Y = originalY;
+        }
+    }
+
+    [Fact]
+    public void Click_ChildCrossingInheritedBoundsClip_FailsAndSendsNoInput()
+    {
+        ContainerRuntime outer = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        outer.ClipMode = global::RenderingLibrary.ClipMode.Bounds;
+        outer.AddToRoot();
+        // Taller than outer, so outer walks into it instead of skipping it; its own clip holds the target.
+        ContainerRuntime inner = new ContainerRuntime { Width = 100, Height = 200, ClipsChildren = true };
+        inner.ClipMode = global::RenderingLibrary.ClipMode.Bounds;
+        outer.AddChild(inner);
+        Button button = new Button { Name = "Ok" };
+        button.Visual.Width = 50;
+        button.Visual.Height = 40;
+        button.Visual.Y = 90;
+        inner.AddChild(button.Visual);
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Should.Throw<GumAutomationException>(() => driver.Click("Ok")).Message.ShouldBe("'Ok' is clipped out of view.");
+        input.Calls.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Click_ScissorClipperInsideBoundsClipper_ClicksTheVisiblePart()
+    {
+        ContainerRuntime outer = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        outer.ClipMode = global::RenderingLibrary.ClipMode.Bounds;
+        outer.AddToRoot();
+        // A Scissor clipper cuts its own children, so the outer Bounds clip no longer skips them.
+        ContainerRuntime inner = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        outer.AddChild(inner);
+        Button button = new Button { Name = "Ok" };
+        button.Visual.Width = 50;
+        button.Visual.Height = 40;
+        button.Visual.Y = 90;
+        inner.AddChild(button.Visual);
+        Button cover = new Button { Name = "Cover" };
+        cover.Visual.Width = 100;
+        cover.Visual.Height = 100;
+        cover.Visual.Y = 100;
+        cover.AddToRoot();
+        int clicks = 0;
+        int coverClicks = 0;
+        button.Click += (_, _) => clicks++;
+        cover.Click += (_, _) => coverClicks++;
+
+        _driver.Click("Ok");
+
+        clicks.ShouldBe(1);
+        coverClicks.ShouldBe(0);
+    }
+
     private sealed class RecordingInput : IScriptedInput
     {
         public List<string> Calls { get; } = new();
