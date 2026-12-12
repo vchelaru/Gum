@@ -19,7 +19,18 @@ public class MonoGameFrameStepperTests : BaseTestClass
         bool wasFixedTimeStep = game.IsFixedTimeStep;
         List<TimeSpan> elapsed = new List<TimeSpan>();
         Action<GameTime> record = time => elapsed.Add(time.ElapsedGameTime);
+        bool delayThisFrame = false;
+        // Real time that passes inside RunOneFrame before MonoGame reads its timer, as MonoGame's own
+        // sleep for an inactive window or a busy machine does.
+        Action delay = () =>
+        {
+            if (delayThisFrame)
+            {
+                Thread.Sleep(100);
+            }
+        };
         game.Updated += record;
+        game.BeganRun += delay;
         try
         {
             MonoGameFrameStepper stepper = new MonoGameFrameStepper(game);
@@ -31,6 +42,7 @@ public class MonoGameFrameStepperTests : BaseTestClass
                     // Real time passing between steps must not add catch-up updates.
                     Thread.Sleep(100);
                 }
+                delayThisFrame = step == 4;
                 stepper.Step();
                 elapsed.Count.ShouldBe(step, $"updates after step {step}");
             }
@@ -41,6 +53,7 @@ public class MonoGameFrameStepperTests : BaseTestClass
         finally
         {
             game.Updated -= record;
+            game.BeganRun -= delay;
             game.IsFixedTimeStep = wasFixedTimeStep;
         }
     }

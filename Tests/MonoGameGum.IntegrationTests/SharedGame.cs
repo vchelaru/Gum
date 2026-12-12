@@ -119,6 +119,11 @@ public sealed class SharedGame : IDisposable
 
         protected override void Update(GameTime gameTime) => Updated?.Invoke(gameTime);
 
+        /// <summary>Raised from <see cref="Game.BeginRun"/>, which each <c>RunOneFrame</c> calls before it reads the game timer.</summary>
+        public event Action? BeganRun;
+
+        protected override void BeginRun() => BeganRun?.Invoke();
+
         protected override void Draw(GameTime gameTime)
         {
             FramesDrawn++;
