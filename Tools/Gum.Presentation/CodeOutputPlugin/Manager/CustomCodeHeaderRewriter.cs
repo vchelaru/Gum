@@ -22,12 +22,16 @@ public class CustomCodeHeaderRewriter
         _customCodeGenerator = customCodeGenerator;
     }
 
+    /// <param name="previousInheritanceLocation">The inheritance mode the file was written in, which says how to
+    /// read its base list. Null when unknown; the list is then read in the current mode.</param>
     /// <returns>The updated file contents.</returns>
     public string Rewrite(string contents, ElementSave element,
-        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings)
+        CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings codeOutputProjectSettings,
+        InheritanceLocation? previousInheritanceLocation = null)
     {
         RenameNamespaceInCode(element, elementSettings, codeOutputProjectSettings, ref contents);
-        RenameClassInCode(element, codeOutputProjectSettings, ref contents);
+        RenameClassInCode(element, codeOutputProjectSettings,
+            previousInheritanceLocation ?? codeOutputProjectSettings.InheritanceLocation, ref contents);
         return contents;
     }
 
@@ -42,7 +46,8 @@ public class CustomCodeHeaderRewriter
             _codeGenerator.ResolveUseFileScopedNamespace(codeOutputProjectSettings));
     }
 
-    private void RenameClassInCode(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings, ref string contents)
+    private void RenameClassInCode(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings,
+        InheritanceLocation writtenIn, ref string contents)
     {
         var startOfLine = CustomCodeNamespace.FindPartialClass(contents);
         ////////////////Early Out/////////////////
@@ -71,9 +76,9 @@ public class CustomCodeHeaderRewriter
 
         var newHeader = _customCodeGenerator.GetClassHeader(element, codeOutputProjectSettings);
         // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
-        // class declared twice. A stub written in the other inheritance mode is read as if written in this one.
+        // class declared twice. The old list is read in the mode it was written in.
         bool headerDeclaresBase = newHeader.Contains(":");
-        if (codeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InCustomCode)
+        if (writtenIn == InheritanceLocation.InCustomCode)
         {
             // Gum writes the base first in a custom header, so the old first entry is the old base, even when
             // the base element changed. The additions follow the new base.
@@ -84,7 +89,7 @@ public class CustomCodeHeaderRewriter
         }
         else
         {
-            // The generated half declares the base; only a base added here by hand needs removing.
+            // The generated half declared the base; only a base added here by hand needs removing.
             string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
             if (!string.IsNullOrEmpty(generatedBase))
             {

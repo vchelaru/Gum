@@ -66,22 +66,27 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
         result.ShouldContain("partial class BigCard : global::MyGame.Components.Cards.Card, IFoo, IBar<A, B>\n");
     }
 
-    // A stub written in the other mode is read as if written in the current one. From InCustomCode the old base
-    // matches the generated base and goes; from InGeneratedCode the first interface is taken for the old base.
+    // The old base list is read in the mode it was written in: an InCustomCode list starts with the base, an
+    // InGeneratedCode list holds only additions (or a hand-written copy of the base). With no previous mode the
+    // file is read in the current one, so an interfaces-only list then loses its first entry.
     [Theory]
-    [InlineData(InheritanceLocation.InGeneratedCode, "global::MyGame.Components.Cards.Card, IFoo", "partial class BigCard : IFoo\n")]
-    [InlineData(InheritanceLocation.InCustomCode, "IFoo, IBar", "partial class BigCard : global::MyGame.Components.Cards.Card, IBar\n")]
-    public void Rewrite_StubFromTheOtherInheritanceMode_ReadsItInTheCurrentMode(
-        InheritanceLocation currentMode, string oldBaseList, string expectedHeader)
+    [InlineData(InheritanceLocation.InGeneratedCode, InheritanceLocation.InCustomCode, "IFoo, IBar", "partial class BigCard : global::MyGame.Components.Cards.Card, IFoo, IBar\n")]
+    [InlineData(InheritanceLocation.InGeneratedCode, InheritanceLocation.InCustomCode, "Card, IFoo", "partial class BigCard : global::MyGame.Components.Cards.Card, IFoo\n")]
+    [InlineData(InheritanceLocation.InCustomCode, InheritanceLocation.InGeneratedCode, "global::MyGame.Components.Cards.Card, IFoo", "partial class BigCard : IFoo\n")]
+    [InlineData(InheritanceLocation.InCustomCode, InheritanceLocation.InGeneratedCode, "OldBase, IFoo", "partial class BigCard : IFoo\n")]
+    [InlineData(null, InheritanceLocation.InGeneratedCode, "global::MyGame.Components.Cards.Card, IFoo", "partial class BigCard : IFoo\n")]
+    [InlineData(null, InheritanceLocation.InCustomCode, "IFoo, IBar", "partial class BigCard : global::MyGame.Components.Cards.Card, IBar\n")]
+    public void Rewrite_ReadsTheOldBaseListInThePreviousInheritanceMode(
+        InheritanceLocation? previousMode, InheritanceLocation currentMode, string oldBaseList, string expectedHeader)
     {
         string contents = $"namespace MyGame.Components.Other;\n\npartial class BigCard : {oldBaseList}\n{{\n}}\n";
 
-        string result = Rewrite(contents, currentMode);
+        string result = Rewrite(contents, currentMode, previousMode);
 
         result.ShouldContain(expectedHeader);
     }
 
-    private string Rewrite(string contents, InheritanceLocation inheritanceLocation)
+    private string Rewrite(string contents, InheritanceLocation inheritanceLocation, InheritanceLocation? previousInheritanceLocation = null)
     {
         ObjectFinder.Self.GumProjectSave = _project;
         Mock<INameVerifier> nameVerifier = new();
@@ -101,7 +106,7 @@ public class CustomCodeHeaderRewriterBaseTests : BaseTestClass
             InheritanceLocation = inheritanceLocation
         };
 
-        return rewriter.Rewrite(contents, _project.Components[1], elementSettings: null, settings);
+        return rewriter.Rewrite(contents, _project.Components[1], elementSettings: null, settings, previousInheritanceLocation);
     }
 
     private static ComponentSave CreateComponent(string name, string baseType)

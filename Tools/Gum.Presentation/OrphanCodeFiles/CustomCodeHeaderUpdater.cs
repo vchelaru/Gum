@@ -17,9 +17,11 @@ public interface ICustomCodeHeaderUpdater
     /// <summary>
     /// Lists every custom code file whose namespace or class header no longer matches
     /// <paramref name="projectSettings"/>, and rewrites them if the user confirms.
+    /// <paramref name="previousSettings"/> are the settings before the edit, null when the caller has none.
     /// Returns the names of the elements it regenerated, empty when it changed nothing.
     /// </summary>
-    IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription);
+    IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription,
+        CodeOutputProjectSettings? previousSettings = null);
 }
 
 /// <summary>
@@ -56,9 +58,10 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription)
+    public IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription,
+        CodeOutputProjectSettings? previousSettings = null)
     {
-        List<Rewrite> rewrites = PlanRewrites(project, projectSettings);
+        List<Rewrite> rewrites = PlanRewrites(project, projectSettings, previousSettings?.InheritanceLocation);
 
         ///////////////////Early Out///////////////////
         if (rewrites.Count == 0)
@@ -104,7 +107,8 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
     }
 
     // Elements that never generate keep their custom code as it is: their generated half would not follow.
-    private List<Rewrite> PlanRewrites(GumProjectSave project, CodeOutputProjectSettings projectSettings)
+    private List<Rewrite> PlanRewrites(GumProjectSave project, CodeOutputProjectSettings projectSettings,
+        InheritanceLocation? previousInheritanceLocation)
     {
         List<Rewrite> rewrites = new List<Rewrite>();
         foreach (ElementSave element in project.Screens.Cast<ElementSave>().Concat(project.Components))
@@ -134,7 +138,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
                 continue;
             }
 
-            string updated = _headerRewriter.Rewrite(contents, element, elementSettings, projectSettings);
+            string updated = _headerRewriter.Rewrite(contents, element, elementSettings, projectSettings, previousInheritanceLocation);
             if (updated != contents)
             {
                 rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), updated, hasByteOrderMark));

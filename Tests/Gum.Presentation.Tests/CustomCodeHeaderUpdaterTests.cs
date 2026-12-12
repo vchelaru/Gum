@@ -185,6 +185,25 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("MyGame.Components.Controls", expectedHeader, fileScoped));
     }
 
+    // Written while the generated half declared the base, the list holds only interfaces, and every one stays.
+    [Fact]
+    public void Update_KeepsEveryInterface_WhenTheBaseMovesIntoCustomCode()
+    {
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs",
+            CustomCode("MyGame.Components.Controls", "partial class ButtonClose : System.IDisposable, IFoo", fileScoped: true));
+        CodeOutputProjectSettings previous = CreateProjectSettings();
+        previous.InheritanceLocation = InheritanceLocation.InGeneratedCode;
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.InheritanceLocation = InheritanceLocation.InCustomCode;
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, settings, "Inheritance Location", previous);
+
+        File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("MyGame.Components.Controls",
+            "partial class ButtonClose : global::Gum.Forms.Controls.FrameworkElement, System.IDisposable, IFoo", fileScoped: true));
+    }
+
     // A custom file with no namespace is stale once its generated half has one, and gets the generator's form (#9173).
     [Fact]
     public void Update_AddsANamespaceToACustomFileThatHasNone()
