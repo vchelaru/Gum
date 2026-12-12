@@ -138,6 +138,24 @@ public class GumAutomationServeTests : BaseTestClass
     }
 
     [Fact]
+    public void Serve_UntilAndAssertByText_RunLikeScriptLines()
+    {
+        new Button { Text = "New Game" }.AddToRoot();
+        GumAutomationHost host = Serve();
+
+        LineClient client = new LineClient(host,
+            """{"cmd":"until","text":"New Game","visible":true,"within":5}""",
+            """{"cmd":"assert","text":"New Game","property":"Text","equals":"New Game"}""",
+            """{"cmd":"quit"}""");
+        RunGameLoop(host);
+        List<JsonElement> responses = client.Responses();
+
+        responses[0].GetProperty("ok").GetBoolean().ShouldBeTrue(responses[0].ToString());
+        responses[1].GetProperty("ok").GetBoolean().ShouldBeTrue(responses[1].ToString());
+        responses[1].GetProperty("value").GetString().ShouldBe("New Game");
+    }
+
+    [Fact]
     public void Serve_PortZero_ListensOnLoopbackOnlyOnAFreePort()
     {
         GumAutomationHost host = Serve();
