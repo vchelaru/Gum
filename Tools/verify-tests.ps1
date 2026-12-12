@@ -38,6 +38,9 @@ function Assert-Plan([string]$name, [string]$file, [string]$expected) {
 Assert-Plan 'file in a test project not named *.Tests runs as a test' `
     'Tests/Gum.Layout.Benchmarks/LayoutTreeShapes.cs' 'test Tests/Gum.Layout.Benchmarks/Gum.Layout.Benchmarks.csproj FullyQualifiedName~Gum.Layout.Benchmarks.LayoutTreeShapes.|FullyQualifiedName~Gum.Layout.Benchmarks.LayoutTreeShapes+'
 
+Assert-Plan 'Playwright test class is built, not run (it needs a served web sample)' `
+    'Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCodeBrowserTests.cs' 'build Samples/KniGumInCode/KniGumInCode.PlaywrightTests/KniGumInCode.PlaywrightTests.csproj'
+
 # The filter comes from the classes a file declares, not its name: a partial file (Class.Part.cs) or
 # a file named differently from its class runs that class, and a file with no class builds only.
 Assert-Plan 'partial-class file Class.Part.cs runs its class' `
