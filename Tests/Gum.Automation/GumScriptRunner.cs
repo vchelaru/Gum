@@ -24,7 +24,8 @@ namespace Gum.Automation;
 /// <item><c>{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}</c> reads the Forms control's property, else the visual's, and compares.</item>
 /// <item><c>{"cmd":"screenshot","path":"out.png"}</c> writes the frame (needs a host screenshot writer).</item>
 /// </list>
-/// Blank lines and lines starting with <c>//</c> are skipped.
+/// Blank lines and lines starting with <c>//</c> are skipped. move, click, drag and scroll fail with
+/// "'&lt;target&gt;' is not visible" when the target or an ancestor is hidden; assert still reads it.
 /// </remarks>
 public sealed class GumScriptCommand
 {

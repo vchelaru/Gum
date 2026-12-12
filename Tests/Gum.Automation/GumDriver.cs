@@ -22,7 +22,9 @@ public sealed class GumAutomationException : Exception
 /// <remarks>
 /// Every input call runs the frames it needs through the host's frame callback, so a call returns
 /// after Gum has processed it: <see cref="Click(string, MouseButton)"/> is a move frame, a push frame
-/// and a release frame. Call <see cref="Install"/> once before driving.
+/// and a release frame. Call <see cref="Install"/> once before driving. A call that aims input at a
+/// named element throws <see cref="GumAutomationException"/> without sending input when that element
+/// or an ancestor is not visible; <see cref="Find"/> and <see cref="Read"/> still reach hidden elements.
 /// </remarks>
 public sealed partial class GumDriver
 {
@@ -145,6 +147,17 @@ public sealed partial class GumDriver
             (int)((worldY - camera.Y) * camera.Zoom + top));
     }
 
+    // The center of an input target. Input aimed at a hidden element would land on whatever is
+    // drawn there, so the call fails instead.
+    private (int X, int Y) VisibleCenterOf(string name)
+    {
+        if (!Find(name).AbsoluteVisible)
+        {
+            throw new GumAutomationException($"'{name}' is not visible.");
+        }
+        return CenterOf(name);
+    }
+
     /// <summary>Moves the cursor and runs one frame.</summary>
     public void MoveTo(int x, int y)
     {
@@ -155,7 +168,7 @@ public sealed partial class GumDriver
     /// <summary>Moves the cursor to the center of <paramref name="name"/> and runs one frame.</summary>
     public void MoveTo(string name)
     {
-        (int x, int y) = CenterOf(name);
+        (int x, int y) = VisibleCenterOf(name);
         MoveTo(x, y);
     }
 
@@ -177,7 +190,7 @@ public sealed partial class GumDriver
     /// <summary>Clicks the center of <paramref name="name"/>.</summary>
     public void Click(string name, MouseButton button = MouseButton.Primary)
     {
-        (int x, int y) = CenterOf(name);
+        (int x, int y) = VisibleCenterOf(name);
         Click(x, y, button);
     }
 
@@ -187,7 +200,7 @@ public sealed partial class GumDriver
     /// </summary>
     public void Drag(string name, int toX, int toY, int moveFrames = 4)
     {
-        (int fromX, int fromY) = CenterOf(name);
+        (int fromX, int fromY) = VisibleCenterOf(name);
         MoveTo(fromX, fromY);
         SetButton(MouseButton.Primary, held: true);
         moveFrames = Math.Max(1, moveFrames);

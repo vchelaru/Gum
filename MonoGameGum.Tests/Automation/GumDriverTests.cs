@@ -182,6 +182,52 @@ public class GumDriverTests : BaseTestClass
         });
     }
 
+    [Theory]
+    [InlineData("move")]
+    [InlineData("click")]
+    [InlineData("drag")]
+    [InlineData("scroll")]
+    public void TargetedInput_OnHiddenElement_FailsAndSendsNoInput(string command)
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        button.IsVisible = false;
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Action call = command switch
+        {
+            "move" => () => driver.MoveTo("Ok"),
+            "click" => () => driver.Click("Ok"),
+            "drag" => () => driver.Drag("Ok", 300, 40),
+            _ => () => driver.Scroll("Ok", detents: -1),
+        };
+
+        Should.Throw<GumAutomationException>(call).Message.ShouldBe("'Ok' is not visible.");
+        input.Calls.ShouldBeEmpty();
+        driver.FrameCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Click_ElementVisibleButParentHidden_FailsAndSendsNoInput()
+    {
+        StackPanel panel = new StackPanel();
+        panel.AddToRoot();
+        Button button = new Button { Name = "Ok" };
+        panel.AddChild(button);
+        panel.IsVisible = false;
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Should.Throw<GumAutomationException>(() => driver.Click("Ok")).Message.ShouldBe("'Ok' is not visible.");
+        button.IsVisible.ShouldBeTrue();
+        input.Calls.ShouldBeEmpty();
+    }
+
     private sealed class RecordingInput : IScriptedInput
     {
         public List<string> Calls { get; } = new();
