@@ -71,7 +71,7 @@ Before a test uses the bridge, it waits until `window.gumAutomation.ready()` ret
 | `focused()` | The name of the control that has keyboard focus, or `null` |
 | `setKeepTabInGame(value)` | Sets `Keyboard.KeepTabInGame` |
 
-A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. `bounds` ignores rotation.
+A name is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. The bridge searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, the command fails and lists every match with its position and size, so use a dotted path. `bounds` ignores rotation.
 
 ## Clicking and Typing
 

@@ -7,13 +7,6 @@ using GumKeys = Gum.Forms.Input.Keys;
 
 namespace Gum.Automation;
 
-/// <summary>Thrown when a driver call or script line cannot do what it was asked.</summary>
-public sealed class GumAutomationException : Exception
-{
-    /// <summary>Creates the exception.</summary>
-    public GumAutomationException(string message) : base(message) { }
-}
-
 /// <summary>
 /// Drives Gum Forms in-process: finds elements by name, moves and clicks a <see cref="ScriptedCursor"/>,
 /// types through a <see cref="ScriptedKeyboard"/> (or a game's own <see cref="Input"/>), steps frames and
