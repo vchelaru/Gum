@@ -110,13 +110,7 @@ public sealed partial class GumAutomationHost
             });
         // The game's Update and Draw run outside the host, so an exception there reaches it only here,
         // just before the process ends.
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            if (e.ExceptionObject is Exception exception)
-            {
-                host.ReportCrash(exception);
-            }
-        };
+        AppDomain.CurrentDomain.UnhandledException += host.OnUnhandledException;
         host.Driver.ScreenshotWriter = path => host.RunOnGameThread(() =>
         {
             CreateFolderOf(path);
@@ -195,24 +189,26 @@ public sealed partial class GumAutomationHost
     }
 
     /// <summary>
-    /// Reports <paramref name="exception"/>, thrown on the game thread during a frame the script asked
-    /// for, as the current line's failure, then finishes the script on this thread. Returns false, and
-    /// does nothing, when no script frame is running.
+    /// <see cref="AppDomain.UnhandledException"/> handler: an exception thrown on the game thread during
+    /// a frame the script asked for becomes the current line's failure, and the script finishes on this
+    /// thread. Does nothing when no script frame is running.
     /// </summary>
-    internal bool ReportCrash(Exception exception)
+    internal void OnUnhandledException(object? sender, UnhandledExceptionEventArgs e)
     {
-        if (IsFinished || !_frameInFlight || _worker == null)
+        if (IsFinished || !_frameInFlight || _worker == null || e.ExceptionObject is not Exception exception)
         {
-            return false;
+            return;
         }
         _frameInFlight = false;
         _crash = $"The game threw during frame {Driver.FrameCount + 1}: {exception.GetType().Name}: {exception.Message}"
             + Environment.NewLine + exception.StackTrace;
         _frameDone.Release();
-        _worker.Join();
+        if (!_worker.Join(TimeSpan.FromSeconds(10)))
+        {
+            throw new GumAutomationException("The script thread did not finish within 10 seconds of the game's exception.");
+        }
         Result = _scriptResult;
         _onFinished(Result!);
-        return true;
     }
 
     /// <summary>Runs <paramref name="action"/> on the game thread between frames and waits for it.</summary>

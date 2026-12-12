@@ -86,18 +86,18 @@ public class GumAutomationHostTests : BaseTestClass
     }
 
     [Fact]
-    public void ReportCrash_DuringAScriptFrame_FailsTheCurrentLineAndFinishesTheScript()
+    public void OnUnhandledException_DuringAScriptFrame_FailsTheCurrentLineAndFinishesTheScript()
     {
         GumScriptResult? finished = null;
+        int finishedCalls = 0;
         GumAutomationHost host = new GumAutomationHost("""
             {"cmd":"step","frames":2}
             {"cmd":"step","frames":3}
             {"cmd":"step"}
             """,
-            () => GumDriver.RootsOf(Gum.GumService.Default), game: null, parker: null, result => finished = result);
-        bool handled = false;
+            () => GumDriver.RootsOf(Gum.GumService.Default), game: null, parker: null, result => { finished = result; finishedCalls++; });
 
-        // The game loop, with the crash the unhandled-exception handler would see: frame 4 throws.
+        // The game loop, with the crash FromArgs routes from AppDomain.UnhandledException: frame 4 throws.
         for (int frame = 0; frame < 50 && !host.IsFinished; frame++)
         {
             host.BeforeUpdate();
@@ -110,12 +110,12 @@ public class GumAutomationHostTests : BaseTestClass
             }
             catch (InvalidOperationException exception)
             {
-                handled = host.ReportCrash(exception);
+                host.OnUnhandledException(null, new UnhandledExceptionEventArgs(exception, isTerminating: true));
                 break;
             }
         }
 
-        handled.ShouldBeTrue();
+        finishedCalls.ShouldBe(1);
         GumScriptResult result = host.Result.ShouldNotBeNull();
         finished.ShouldBeSameAs(result);
         result.Passed.ShouldBeFalse();
@@ -127,7 +127,8 @@ public class GumAutomationHostTests : BaseTestClass
         failure.Error.ShouldContain("InvalidOperationException: enemy list was null");
         failure.Error.ShouldContain(nameof(ThrowFromGameUpdate));
         // Once the script has finished, a later exception is the game's own, as without automation.
-        host.ReportCrash(new InvalidOperationException("after the script")).ShouldBeFalse();
+        host.OnUnhandledException(null, new UnhandledExceptionEventArgs(new InvalidOperationException("after the script"), isTerminating: true));
+        finishedCalls.ShouldBe(1);
     }
 
     private static void ThrowFromGameUpdate() => throw new InvalidOperationException("enemy list was null");

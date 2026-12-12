@@ -188,7 +188,7 @@ FOREGROUND UNCHANGED
 
 `FOREGROUND UNCHANGED` appears in hidden runs and confirms the run did not take focus from your window.
 
-If your game throws an exception during a frame the script runs, the line that ran the frame fails with the frame number, the exception and its stack trace. Gum writes the report, then the game crashes as it would without the script, so the exit code is not `0`.
+If your game throws an exception during a frame the script runs, the line that ran the frame fails with the frame number, the exception and its stack trace. Gum writes the report, and the process ends with an exit code other than `0`.
 
 On a build machine, run the built game with the same flags and fail the job when its exit code is not `0`.
 
