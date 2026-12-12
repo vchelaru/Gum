@@ -46,7 +46,7 @@ public class CodeGeneratorDerivedBaseNameTests : BaseTestClass
 
         string? result = CodeGenerator.GetInheritance(derived, new CodeOutputProjectSettings { OutputLibrary = library }, syntaxVersion);
 
-        result.ShouldBe("ScreenBaseRuntime");
+        result.ShouldBe("global::ScreenBaseRuntime");
     }
 
     [Theory]
@@ -61,18 +61,18 @@ public class CodeGeneratorDerivedBaseNameTests : BaseTestClass
 
         string? result = CodeGenerator.GetInheritance(derived, new CodeOutputProjectSettings { OutputLibrary = library });
 
-        result.ShouldBe("ScreenBaseRuntime");
+        result.ShouldBe("global::ScreenBaseRuntime");
     }
 
     [Fact]
-    public void GetInheritance_GumForms_ScreenOverGeneratedScreenInFolder_UsesBareClassNameOfBase()
+    public void GetInheritance_GumForms_ScreenOverGeneratedScreenInFolder_UsesClassNameOfBaseWithoutRuntime()
     {
         AddScreen("Screens/ScreenBase");
         ScreenSave derived = AddScreen("Screens/ScreenDerived", "Screens/ScreenBase");
 
         string? result = CodeGenerator.GetInheritance(derived, new CodeOutputProjectSettings { OutputLibrary = OutputLibrary.GumForms });
 
-        result.ShouldBe("ScreenBase");
+        result.ShouldBe("global::ScreenBase");
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public class CodeGeneratorDerivedBaseNameTests : BaseTestClass
 
         string? result = CodeGenerator.GetInheritance(derived, new CodeOutputProjectSettings { OutputLibrary = library });
 
-        result.ShouldBe(expected);
+        result.ShouldBe("global::" + expected);
     }
 
     // The inherited name must be the one the base class declaration uses, which sanitizes it.
@@ -167,7 +167,7 @@ public class CodeGeneratorDerivedBaseNameTests : BaseTestClass
         string? result = CodeGenerator.GetInheritance(
             derived, new CodeOutputProjectSettings { OutputLibrary = library }, nameVerifier: CreateNameVerifier());
 
-        result.ShouldBe(expected);
+        result.ShouldBe("global::" + expected);
     }
 
     [Theory]
@@ -184,6 +184,6 @@ public class CodeGeneratorDerivedBaseNameTests : BaseTestClass
         string? result = CodeGenerator.GetInheritance(
             derived, new CodeOutputProjectSettings { OutputLibrary = library }, nameVerifier: CreateNameVerifier());
 
-        result.ShouldBe(expected);
+        result.ShouldBe("global::" + expected);
     }
 }

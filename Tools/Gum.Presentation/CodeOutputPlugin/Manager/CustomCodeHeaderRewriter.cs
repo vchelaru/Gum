@@ -1,5 +1,6 @@
 using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -97,7 +98,7 @@ public class CustomCodeHeaderRewriter
             string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
             if (!string.IsNullOrEmpty(generatedBase))
             {
-                oldBases.RemoveAll(oldBase => WithoutGlobal(oldBase) == WithoutGlobal(generatedBase));
+                oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
             }
             if (oldBases.Count > 0)
             {
@@ -133,6 +134,15 @@ public class CustomCodeHeaderRewriter
         bases.Add(baseList.Substring(start).Trim());
         bases.RemoveAll(string.IsNullOrEmpty);
         return bases;
+    }
+
+    // Card, NS.Card and global::NS.Card all name the generated base global::NS.Card: an older stub may have
+    // written the base bare or without global::.
+    private static bool NamesSameType(string oldBase, string generatedBase)
+    {
+        string old = WithoutGlobal(oldBase);
+        string generated = WithoutGlobal(generatedBase);
+        return old == generated || generated.EndsWith("." + old, StringComparison.Ordinal);
     }
 
     private static string WithoutGlobal(string typeName) =>

@@ -193,7 +193,8 @@ public class CodeGeneratorReferencedElementNamespaceTests : BaseTestClass
         string code = Generate(derived, settings);
 
         AssertReferencesClassIn(code, baseClass, expectedNamespace, derivedNamespace);
-        code.ShouldContain($" : {baseClass}");
+        string qualifiedBase = expectedNamespace == "" ? $"global::{baseClass}" : $"global::{expectedNamespace}.{baseClass}";
+        code.ShouldContain($" : {qualifiedBase}");
     }
 
     [Fact]
@@ -208,7 +209,7 @@ public class CodeGeneratorReferencedElementNamespaceTests : BaseTestClass
         string code = Generate(derived, settings);
 
         code.ShouldContain("using Shared;");
-        code.ShouldContain(" : BaseScreen");
+        code.ShouldContain(" : global::Shared.BaseScreen");
     }
 
     #endregion

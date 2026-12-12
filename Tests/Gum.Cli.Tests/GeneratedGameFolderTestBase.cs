@@ -45,6 +45,14 @@ public abstract class GeneratedGameFolderTestBase : BaseTestClass
         File.WriteAllText(path, json);
     }
 
+    /// <summary>Writes the element's .codsj with <paramref name="namespaceName"/> set and generation on.</summary>
+    protected static void SetElementNamespace(string gumx, string elementPathWithoutExtension, string namespaceName)
+    {
+        string path = Path.Combine(Path.GetDirectoryName(gumx)!, elementPathWithoutExtension.Replace('/', Path.DirectorySeparatorChar) + ".codsj");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{\"Namespace\":\"" + namespaceName + "\",\"GenerationBehavior\":2}");
+    }
+
     protected static void EditProject(string gumx, Action<GumProjectSave> edit)
     {
         GumProjectSave project = GumProjectSave.Load(gumx, out _)!;

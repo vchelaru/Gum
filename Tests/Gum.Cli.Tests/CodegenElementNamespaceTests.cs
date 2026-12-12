@@ -136,14 +136,6 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         Compile().ShouldBeEmpty();
     }
 
-    /// <summary>Writes the element's .codsj with <paramref name="namespaceName"/> set and generation on.</summary>
-    private static void SetElementNamespace(string gumx, string elementPathWithoutExtension, string namespaceName)
-    {
-        string path = Path.Combine(Path.GetDirectoryName(gumx)!, elementPathWithoutExtension.Replace('/', Path.DirectorySeparatorChar) + ".codsj");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, "{\"Namespace\":\"" + namespaceName + "\",\"GenerationBehavior\":2}");
-    }
-
     // Inside namespace MyGame.UI, a qualified UI.Cards.Card binds UI to MyGame.UI unless it starts with global::.
     [Fact]
     public void Codegen_ComponentNamespaceStartingLikeANamespaceInsideTheScreens_Compiles()
