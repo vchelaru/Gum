@@ -16,8 +16,8 @@ public sealed class GumAutomationException : Exception
 
 /// <summary>
 /// Drives Gum Forms in-process: finds elements by name, moves and clicks a <see cref="ScriptedCursor"/>,
-/// types through a <see cref="ScriptedKeyboard"/>, steps frames and reads properties. Nothing here
-/// reads or moves the OS mouse or keyboard.
+/// types through a <see cref="ScriptedKeyboard"/> (or a game's own <see cref="Input"/>), steps frames and
+/// reads properties. Nothing here reads or moves the OS mouse or keyboard.
 /// </summary>
 /// <remarks>
 /// Every input call runs the frames it needs through the host's frame callback, so a call returns
@@ -28,6 +28,7 @@ public sealed partial class GumDriver
 {
     private readonly Action _runOneFrame;
     private readonly Func<IEnumerable<GraphicalUiElement?>> _roots;
+    private readonly IScriptedInput _ownInput;
 
     /// <summary>Creates a driver over any host.</summary>
     /// <param name="runOneFrame">Runs one frame of the host, which must call Gum's Forms update.</param>
@@ -36,6 +37,7 @@ public sealed partial class GumDriver
     {
         _runOneFrame = runOneFrame;
         _roots = roots;
+        _ownInput = new OwnInput(Cursor, Keyboard);
     }
 
     /// <summary>
@@ -65,11 +67,18 @@ public sealed partial class GumDriver
     // Runtime adapter: the screen pixel where the renderer's viewport starts.
     private static partial (int Left, int Top) ViewportOffset(Renderer renderer);
 
-    /// <summary>The cursor Forms reads once <see cref="Install"/> has run.</summary>
+    /// <summary>The cursor Forms reads once <see cref="Install"/> has run, unless <see cref="Input"/> is set.</summary>
     public ScriptedCursor Cursor { get; } = new ScriptedCursor();
 
-    /// <summary>The keyboard Forms reads once <see cref="Install"/> has run.</summary>
+    /// <summary>The keyboard Forms reads once <see cref="Install"/> has run, unless <see cref="Input"/> is set.</summary>
     public ScriptedKeyboard Keyboard { get; } = new ScriptedKeyboard();
+
+    /// <summary>
+    /// The sink every input call goes to, or null (the default) for <see cref="Cursor"/> and
+    /// <see cref="Keyboard"/>. Set it before <see cref="Install"/>; with a sink set,
+    /// <see cref="Install"/> leaves Forms' cursor and keyboard alone and the game routes the input itself.
+    /// </summary>
+    public IScriptedInput? Input { get; set; }
 
     /// <summary>Frames run through this driver so far.</summary>
     public int FrameCount { get; private set; }
@@ -79,9 +88,18 @@ public sealed partial class GumDriver
     /// </summary>
     public Action<string>? ScreenshotWriter { get; set; }
 
-    /// <summary>Makes Forms read <see cref="Cursor"/> and <see cref="Keyboard"/>.</summary>
+    private IScriptedInput Sink => Input ?? _ownInput;
+
+    /// <summary>
+    /// Makes Forms read <see cref="Cursor"/> and <see cref="Keyboard"/>. Does nothing when
+    /// <see cref="Input"/> is set.
+    /// </summary>
     public void Install()
     {
+        if (Input != null)
+        {
+            return;
+        }
         FormsUtilities.SetCursor(Cursor);
         FormsUtilities.SetKeyboard(Keyboard);
     }
@@ -130,7 +148,7 @@ public sealed partial class GumDriver
     /// <summary>Moves the cursor and runs one frame.</summary>
     public void MoveTo(int x, int y)
     {
-        Cursor.MoveTo(x, y);
+        Sink.MoveTo(x, y);
         Step();
     }
 
@@ -144,7 +162,7 @@ public sealed partial class GumDriver
     /// <summary>Presses or releases <paramref name="button"/> where the cursor is, and runs one frame.</summary>
     public void SetButton(MouseButton button, bool held)
     {
-        Cursor.SetButton(button, held);
+        Sink.SetButton(button, held);
         Step();
     }
 
@@ -187,21 +205,21 @@ public sealed partial class GumDriver
     public void Scroll(string name, int detents)
     {
         MoveTo(name);
-        Cursor.Scroll(detents);
+        Sink.Scroll(detents);
         Step();
     }
 
     /// <summary>Delivers <paramref name="text"/> to the focused control on the next frame.</summary>
     public void Type(string text)
     {
-        Keyboard.QueueText(text);
+        Sink.QueueText(text);
         Step();
     }
 
     /// <summary>Holds or releases <paramref name="key"/> and runs one frame.</summary>
     public void SetKey(GumKeys key, bool held)
     {
-        Keyboard.SetKey(key, held);
+        Sink.SetKey(key, held);
         Step();
     }
 
@@ -242,5 +260,27 @@ public sealed partial class GumDriver
             throw new GumAutomationException("This host has no screenshot writer; set GumDriver.ScreenshotWriter.");
         }
         ScreenshotWriter(path);
+    }
+
+    private sealed class OwnInput : IScriptedInput
+    {
+        private readonly ScriptedCursor _cursor;
+        private readonly ScriptedKeyboard _keyboard;
+
+        public OwnInput(ScriptedCursor cursor, ScriptedKeyboard keyboard)
+        {
+            _cursor = cursor;
+            _keyboard = keyboard;
+        }
+
+        public void MoveTo(int x, int y) => _cursor.MoveTo(x, y);
+
+        public void SetButton(MouseButton button, bool held) => _cursor.SetButton(button, held);
+
+        public void Scroll(int detents) => _cursor.Scroll(detents);
+
+        public void SetKey(GumKeys key, bool held) => _keyboard.SetKey(key, held);
+
+        public void QueueText(string text) => _keyboard.QueueText(text);
     }
 }

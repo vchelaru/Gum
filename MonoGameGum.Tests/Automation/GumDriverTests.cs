@@ -141,4 +141,59 @@ public class GumDriverTests : BaseTestClass
         Should.Throw<GumAutomationException>(() => _driver.Screenshot("out.png"))
             .Message.ShouldContain("screenshot");
     }
+
+    [Fact]
+    public void Install_WithCustomInput_LeavesFormsCursorAndKeyboardAlone()
+    {
+        ICursor? cursorBefore = FormsUtilities.Cursor;
+        IInputReceiverKeyboard? keyboardBefore = FormsUtilities.Keyboard;
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = new RecordingInput();
+
+        driver.Install();
+
+        FormsUtilities.Cursor.ShouldBeSameAs(cursorBefore);
+        FormsUtilities.Keyboard.ShouldBeSameAs(keyboardBefore);
+    }
+
+    [Fact]
+    public void InputCalls_WithCustomInput_GoThroughTheSink()
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        Gum.GumService.Default.Root.UpdateLayout();
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+        (int x, int y) = driver.CenterOf("Ok");
+
+        driver.Click(10, 20, MouseButton.Secondary);
+        driver.Scroll("Ok", detents: -2);
+        driver.Type("ab");
+        driver.PressKey(GumKeys.Back);
+
+        input.Calls.ShouldBe(new[]
+        {
+            "MoveTo 10,20", "SetButton Secondary True", "SetButton Secondary False",
+            $"MoveTo {x},{y}", "Scroll -2",
+            "QueueText ab",
+            "SetKey Back True", "SetKey Back False",
+        });
+    }
+
+    private sealed class RecordingInput : IScriptedInput
+    {
+        public List<string> Calls { get; } = new();
+
+        public void MoveTo(int x, int y) => Calls.Add($"MoveTo {x},{y}");
+
+        public void SetButton(MouseButton button, bool held) => Calls.Add($"SetButton {button} {held}");
+
+        public void Scroll(int detents) => Calls.Add($"Scroll {detents}");
+
+        public void SetKey(GumKeys key, bool held) => Calls.Add($"SetKey {key} {held}");
+
+        public void QueueText(string text) => Calls.Add($"QueueText {text}");
+    }
 }

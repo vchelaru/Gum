@@ -190,6 +190,27 @@ FOREGROUND UNCHANGED
 
 On a build machine, run the built game with the same flags and fail the job when its exit code is not `0`.
 
+## Routing Input Through Your Own Cursor
+
+By default the host replaces Forms' cursor and keyboard with its own, so only Gum sees scripted input. If your game already feeds Gum through its own `Cursor` and `Keyboard` classes, give the driver a class that implements `Gum.Automation.IScriptedInput`. The host then leaves Forms' cursor and keyboard alone and sends every move, button, wheel, key and text to your class, so your gameplay input sees the script too.
+
+```csharp
+// Right after FromArgs
+#if DEBUG
+if (_automation != null)
+{
+    // MyScriptedInput is your class that implements Gum.Automation.IScriptedInput
+    _automation.Driver.Input = new MyScriptedInput();
+}
+#endif
+```
+
+Positions arrive as pixels in the game window, the same values your cursor reads from the mouse.
+
+{% hint style="info" %}
+`IScriptedInput` is available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Checking the UI by Role and Name
 
 Scripts have no command for an [Accessibility Snapshot](aria-snapshot.md). To check which controls are on screen by role and name, call `GumUI.GetAriaSnapshot()` from your own code.

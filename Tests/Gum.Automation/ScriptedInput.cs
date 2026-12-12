@@ -15,6 +15,34 @@ public enum MouseButton
 }
 
 /// <summary>
+/// Where <see cref="GumDriver"/> sends its input. Set <see cref="GumDriver.Input"/> to a game's own
+/// implementation when the game feeds Gum through its own <c>Cursor</c> and <c>Keyboard</c>, so gameplay
+/// input sees the scripted input too. Each call sets the state read on the next frame the driver runs.
+/// </summary>
+/// <remarks>
+/// Positions are screen pixels in the window's client area, the same space as the mouse state Gum's
+/// <c>Cursor</c> reads: <see cref="GumDriver.CenterOf"/> maps an element's world center through the
+/// default renderer's camera and viewport offset into that space.
+/// </remarks>
+public interface IScriptedInput
+{
+    /// <summary>Sets the cursor position, in screen pixels.</summary>
+    void MoveTo(int x, int y);
+
+    /// <summary>Sets whether <paramref name="button"/> is held.</summary>
+    void SetButton(MouseButton button, bool held);
+
+    /// <summary>Turns the wheel by <paramref name="detents"/>; negative scrolls down.</summary>
+    void Scroll(int detents);
+
+    /// <summary>Sets whether <paramref name="key"/> is held.</summary>
+    void SetKey(GumKeys key, bool held);
+
+    /// <summary>Queues text delivered to the focused control.</summary>
+    void QueueText(string text);
+}
+
+/// <summary>
 /// Gum's real <c>Cursor</c> whose input source is scripted state instead of the OS mouse. This half
 /// holds the state and is the same on every runtime; the runtime's adapter file derives from that
 /// runtime's <c>Cursor</c> and overrides only its <c>GetMouseState</c>, so Gum's unmodified Activity
