@@ -22,6 +22,7 @@ namespace Gum.Automation;
 /// <item><c>{"cmd":"type","text":"hello"}</c> types into the focused control.</item>
 /// <item><c>{"cmd":"key","key":"Enter"}</c> presses a key (Gum.Forms.Input.Keys name); add <c>"down":true|false</c> to only hold or release it.</item>
 /// <item><c>{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}</c> reads the Forms control's property, else the visual's, and compares.</item>
+/// <item><c>{"cmd":"until","target":"MainMenu","visible":true,"within":10}</c> runs frames until the element is visible (false: hidden or gone), or with <c>property</c>/<c>equals</c> instead of <c>visible</c>, until assert would pass. Fails once <c>within</c> seconds of real time pass.</item>
 /// <item><c>{"cmd":"screenshot","path":"out.png"}</c> writes the frame (needs a host screenshot writer).</item>
 /// </list>
 /// Blank lines and lines starting with <c>//</c> are skipped. move, click, drag and scroll fail with
@@ -71,6 +72,12 @@ public sealed class GumScriptCommand
     /// <summary>Expected value for assert: a string, number, bool or null.</summary>
     [JsonPropertyName("equals")]
     public JsonElement? Expected { get; set; }
+
+    /// <summary>For until: true waits for the element to be visible, false for it to be hidden or gone.</summary>
+    public bool? Visible { get; set; }
+
+    /// <summary>For until: the real-time limit in seconds. Required and positive.</summary>
+    public double? Within { get; set; }
 
     /// <summary>Output file for screenshot.</summary>
     public string? Path { get; set; }
@@ -214,12 +221,15 @@ public static class GumScriptRunner
             case "assert":
                 Assert(driver, command);
                 break;
+            case "until":
+                Until(driver, command);
+                break;
             case "screenshot":
                 driver.Screenshot(Required(command.Path, "path"));
                 break;
             default:
                 throw new GumAutomationException(
-                    $"Unknown cmd '{command.Cmd}'. Known: step, move, click, down, up, drag, scroll, type, key, assert, screenshot.");
+                    $"Unknown cmd '{command.Cmd}'. Known: step, move, click, down, up, drag, scroll, type, key, assert, until, screenshot.");
         }
     }
 
@@ -230,23 +240,63 @@ public static class GumScriptRunner
         JsonElement expected = command.Expected
             ?? throw new GumAutomationException("assert needs 'equals'.");
         object? actual = driver.Read(target, property);
+        if (!Matches(actual, expected))
+        {
+            throw new GumAutomationException($"{target}.{property} is {GumDriver.Describe(actual)}, expected {expected.GetRawText()}.");
+        }
+    }
 
-        bool matches = expected.ValueKind switch
+    private static void Until(GumDriver driver, GumScriptCommand command)
+    {
+        string target = Required(command.Target, "target");
+        double seconds = Required(command.Within, "within");
+        if (seconds <= 0)
+        {
+            throw new GumAutomationException("'within' must be a positive number of seconds.");
+        }
+        TimeSpan within = TimeSpan.FromSeconds(seconds);
+
+        if (command.Visible is bool visible)
+        {
+            if (command.Property != null || command.Expected != null)
+            {
+                throw new GumAutomationException("until takes 'visible' or 'property'/'equals', not both.");
+            }
+            driver.UntilVisible(target, visible, within);
+            return;
+        }
+        if (command.Property == null && command.Expected == null)
+        {
+            throw new GumAutomationException("until needs 'visible', or 'property' and 'equals'.");
+        }
+        string property = Required(command.Property, "property");
+        JsonElement expected = command.Expected
+            ?? throw new GumAutomationException("until needs 'equals' with 'property'.");
+        ValidateExpected(expected);
+        driver.UntilProperty(target, property, actual => Matches(actual, expected), expected.GetRawText(), within);
+    }
+
+    private static void ValidateExpected(JsonElement expected)
+    {
+        if (expected.ValueKind is not (JsonValueKind.Null or JsonValueKind.True or JsonValueKind.False
+            or JsonValueKind.Number or JsonValueKind.String))
+        {
+            throw new GumAutomationException("'equals' must be a string, number, bool or null.");
+        }
+    }
+
+    private static bool Matches(object? actual, JsonElement expected)
+    {
+        ValidateExpected(expected);
+        return expected.ValueKind switch
         {
             JsonValueKind.Null => actual == null,
             JsonValueKind.True => actual is true,
             JsonValueKind.False => actual is false,
             JsonValueKind.Number => actual is IConvertible && actual is not bool && actual is not string
                 && Math.Abs(Convert.ToDouble(actual, CultureInfo.InvariantCulture) - expected.GetDouble()) < 0.0001,
-            JsonValueKind.String => Convert.ToString(actual, CultureInfo.InvariantCulture) == expected.GetString(),
-            _ => throw new GumAutomationException("'equals' must be a string, number, bool or null."),
+            _ => Convert.ToString(actual, CultureInfo.InvariantCulture) == expected.GetString(),
         };
-
-        if (!matches)
-        {
-            string actualText = actual == null ? "null" : Convert.ToString(actual, CultureInfo.InvariantCulture) ?? "null";
-            throw new GumAutomationException($"{target}.{property} is {actualText}, expected {expected.GetRawText()}.");
-        }
     }
 
     private static MouseButton ParseButton(string? button) => button?.ToLowerInvariant() switch

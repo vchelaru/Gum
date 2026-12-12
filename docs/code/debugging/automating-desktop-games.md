@@ -159,9 +159,17 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `type` | `{"cmd":"type","text":"hello"}` | Types into the focused control |
 | `key` | `{"cmd":"key","key":"Enter"}` | Presses a key by its `Gum.Forms.Input.Keys` name; `"down":true` or `false` only holds or releases it |
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
+| `until` | `{"cmd":"until","target":"MainMenu","visible":true,"within":10}` | Runs frames until the element and all its parents are visible, and fails if `within` seconds pass first; `"visible":false` waits until it is hidden or gone. Use `property` and `equals` instead of `visible` to wait until an `assert` would pass |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI, drawn on black without your game's own scene, to a PNG relative to the working folder; see [Screenshots of the Whole Game](#screenshots-of-the-whole-game) |
 
-`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, such as two buttons that each contain a `TextInstance`, the line fails and lists every match with its position and size, so use a dotted path. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+<<<<<<< HEAD
+`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, such as two buttons that each contain a `TextInstance`, the line fails and lists every match with its position and size, so use a dotted path. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame. Use `until` when the wait depends on time rather than frames, such as a screen that appears after loading. `within` is required and counts real seconds, so a slow load gets its time however fast frames run. An element that does not exist yet is not an error until time runs out, and the failure names the last state seen:
+
+```
+FAIL line 3: {"cmd":"until","target":"MainMenu","visible":true,"within":10} -> 'MainMenu' not visible after 10 s (found, hidden).
+```
+
+From code, `GumDriver.UntilVisible` and `GumDriver.UntilProperty` do the same.
 
 ## Running a Script
 
