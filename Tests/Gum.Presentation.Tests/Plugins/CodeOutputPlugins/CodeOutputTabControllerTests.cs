@@ -579,4 +579,21 @@ public class CodeOutputTabControllerTests : BaseTestClass
         File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();
         File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
     }
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_RegeneratesReferencingElementsThatAreAuto()
+    {
+        (_, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
+        {
+            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange,
+            Namespace = "UI"
+        });
+        CodeOutputTabController controller = CreateController();
+
+        controller.HandleCodeOutputPropertyChanged(settings);
+
+        File.ReadAllText(GeneratedFile("Screens", "Host")).ShouldContain("using UI;");
+        File.Exists(GeneratedFile("Screens", "ManualHost")).ShouldBeFalse();
+    }
 }
