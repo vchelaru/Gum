@@ -86,6 +86,53 @@ public class GumAutomationHostTests : BaseTestClass
     }
 
     [Fact]
+    public void ReportCrash_DuringAScriptFrame_FailsTheCurrentLineAndFinishesTheScript()
+    {
+        GumScriptResult? finished = null;
+        GumAutomationHost host = new GumAutomationHost("""
+            {"cmd":"step","frames":2}
+            {"cmd":"step","frames":3}
+            {"cmd":"step"}
+            """,
+            () => GumDriver.RootsOf(Gum.GumService.Default), game: null, parker: null, result => finished = result);
+        bool handled = false;
+
+        // The game loop, with the crash the unhandled-exception handler would see: frame 4 throws.
+        for (int frame = 0; frame < 50 && !host.IsFinished; frame++)
+        {
+            host.BeforeUpdate();
+            try
+            {
+                if (host.Driver.FrameCount == 3)
+                {
+                    ThrowFromGameUpdate();
+                }
+            }
+            catch (InvalidOperationException exception)
+            {
+                handled = host.ReportCrash(exception);
+                break;
+            }
+        }
+
+        handled.ShouldBeTrue();
+        GumScriptResult result = host.Result.ShouldNotBeNull();
+        finished.ShouldBeSameAs(result);
+        result.Passed.ShouldBeFalse();
+        // Line 3 never runs.
+        result.Lines.Count.ShouldBe(2);
+        LineResult failure = result.FirstFailure.ShouldNotBeNull();
+        failure.LineNumber.ShouldBe(2);
+        failure.Error.ShouldNotBeNull().ShouldContain("frame 4");
+        failure.Error.ShouldContain("InvalidOperationException: enemy list was null");
+        failure.Error.ShouldContain(nameof(ThrowFromGameUpdate));
+        // Once the script has finished, a later exception is the game's own, as without automation.
+        host.ReportCrash(new InvalidOperationException("after the script")).ShouldBeFalse();
+    }
+
+    private static void ThrowFromGameUpdate() => throw new InvalidOperationException("enemy list was null");
+
+    [Fact]
     public void RunOnGameThread_RunsBetweenFramesAndReportsFailures()
     {
         GumAutomationHost host = new GumAutomationHost("""

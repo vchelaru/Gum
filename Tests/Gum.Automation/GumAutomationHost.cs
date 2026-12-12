@@ -18,6 +18,8 @@ namespace Gum.Automation;
 /// Launch with <c>--gum-automation script.ndjson</c>; add <c>--gum-automation-hide</c> to keep the
 /// window off-screen without focus. The report is written to stdout and, with
 /// <c>--gum-automation-report path</c>, to a file; the process exit code is 0 when every line passed.
+/// An exception the game throws during a script frame fails the current line and the report is
+/// written before the process ends.
 /// The game thread is blocked while a script line runs, so lines may read Gum state safely.
 /// <c>FromArgs</c> and the screenshot and hide code are in the runtime's adapter file
 /// (GumAutomation.Xna.cs or GumAutomation.Raylib.cs); everything here is the same on every runtime.
@@ -41,6 +43,8 @@ public sealed partial class GumAutomationHost
     private readonly SemaphoreSlim _frameDone = new(0);
     private bool _frameInFlight;
     private Thread? _worker;
+    private GumScriptResult? _scriptResult;
+    private string? _crash;
 
     /// <summary>Creates a host. Prefer <c>FromArgs</c> for a real game.</summary>
     /// <param name="script">The NDJSON script text.</param>
@@ -104,6 +108,15 @@ public sealed partial class GumAutomationHost
                 Environment.ExitCode = result.Passed ? 0 : 1;
                 exit();
             });
+        // The game's Update and Draw run outside the host, so an exception there reaches it only here,
+        // just before the process ends.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception exception)
+            {
+                host.ReportCrash(exception);
+            }
+        };
         host.Driver.ScreenshotWriter = path => host.RunOnGameThread(() =>
         {
             CreateFolderOf(path);
@@ -158,6 +171,7 @@ public sealed partial class GumAutomationHost
     private void RunScript()
     {
         GumScriptResult result = GumScriptRunner.Run(Driver, _script);
+        _scriptResult = result;
         _work.Add(() =>
         {
             Result = result;
@@ -174,6 +188,31 @@ public sealed partial class GumAutomationHost
             return true;
         });
         _frameDone.Wait();
+        if (_crash != null)
+        {
+            throw new GumAutomationException(_crash);
+        }
+    }
+
+    /// <summary>
+    /// Reports <paramref name="exception"/>, thrown on the game thread during a frame the script asked
+    /// for, as the current line's failure, then finishes the script on this thread. Returns false, and
+    /// does nothing, when no script frame is running.
+    /// </summary>
+    internal bool ReportCrash(Exception exception)
+    {
+        if (IsFinished || !_frameInFlight || _worker == null)
+        {
+            return false;
+        }
+        _frameInFlight = false;
+        _crash = $"The game threw during frame {Driver.FrameCount + 1}: {exception.GetType().Name}: {exception.Message}"
+            + Environment.NewLine + exception.StackTrace;
+        _frameDone.Release();
+        _worker.Join();
+        Result = _scriptResult;
+        _onFinished(Result!);
+        return true;
     }
 
     /// <summary>Runs <paramref name="action"/> on the game thread between frames and waits for it.</summary>
