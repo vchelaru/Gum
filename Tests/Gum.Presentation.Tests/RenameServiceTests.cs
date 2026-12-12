@@ -396,6 +396,29 @@ public class RenameServiceTests : BaseTestClass
         movedCustomCode.ShouldContain("HandWrittenMarker();");
     }
 
+    // A custom file in the global namespace gets the generated half's namespace when its element is renamed (#9173).
+    [Fact]
+    public void HandleRename_WhenTheCustomFileHasNoNamespace_AddsTheGeneratedNamespace()
+    {
+        GivenFile("Components/OldName.cs",
+            "partial class OldName\r\n" +
+            "{\r\n" +
+            "    partial void CustomInitialize()\r\n" +
+            "    {\r\n" +
+            "        HandWrittenMarker();\r\n" +
+            "    }\r\n" +
+            "}\r\n");
+        ComponentSave element = GivenComponentInProject("Widgets/NewName");
+        CodeOutputProjectSettings projectSettings = GivenProjectSettings("MyGame", appendFolderToNamespace: true);
+
+        _renameService.HandleRename(element, oldName: "OldName", projectSettings, VisualApi.Gum);
+
+        string movedCustomCode = File.ReadAllText(Path.Combine(_codeProjectRoot, "Components", "Widgets", "NewName.cs"));
+        CustomCodeNamespace.GetDeclaredNamespace(movedCustomCode).ShouldBe("MyGame.Components.Widgets");
+        movedCustomCode.ShouldContain("partial class NewName");
+        movedCustomCode.ShouldContain("HandWrittenMarker();");
+    }
+
     [Fact]
     public void HandleRename_WhenOnlyCasingChanges_KeepsCustomCodeAndCorrectsFileNameCasing()
     {
@@ -602,11 +625,11 @@ public class RenameServiceTests : BaseTestClass
     }
 
     [Fact]
-    public void UpdateHeadersInCustomCode_WithNoRootNamespace_LeavesExistingNamespaceAlone()
+    public void UpdateHeadersInCustomCode_WithNoRootNamespace_RemovesTheNamespaceToMatchTheGeneratedCode()
     {
         ComponentSave element = GivenComponentInProject("Widgets/MyComponent");
-        // Without a RootNamespace codegen emits no namespace at all, so there is nothing to rename the
-        // user's hand-written namespace to. Blanking it would produce uncompilable code.
+        // Without a RootNamespace the generated half is in the global namespace, so the custom half
+        // must be too, or the two halves are separate classes (#9173).
         CodeOutputProjectSettings projectSettings = GivenProjectSettings(rootNamespace: string.Empty, appendFolderToNamespace: true);
         string contents =
             "namespace MyHandWrittenNamespace\r\n" +
@@ -618,7 +641,7 @@ public class RenameServiceTests : BaseTestClass
 
         string updated = _renameService.UpdateHeadersInCustomCode(contents, element, elementSettings: null, projectSettings);
 
-        updated.ShouldContain("namespace MyHandWrittenNamespace");
+        updated.ShouldBe("partial class MyComponent\r\n{\r\n}\r\n");
     }
 
     [Fact]

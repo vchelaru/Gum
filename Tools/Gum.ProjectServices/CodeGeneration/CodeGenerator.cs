@@ -554,7 +554,7 @@ public class CodeGenerator
     /// <summary>
     /// File-scoped namespaces need C# 10. An unknown language version is assumed to be modern.
     /// </summary>
-    internal bool ResolveUseFileScopedNamespace(CodeOutputProjectSettings projectSettings)
+    public bool ResolveUseFileScopedNamespace(CodeOutputProjectSettings projectSettings)
     {
         int? languageVersion = _cSharpVersionDetectionService?.Detect(
             projectSettings, _projectDirectoryProvider.ProjectDirectory);

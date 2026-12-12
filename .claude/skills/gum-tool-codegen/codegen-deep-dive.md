@@ -101,10 +101,7 @@ new projects). So a component named `Buttons/IconButton` with root namespace `My
 
 Code that names another element (an instance's type, the `using` for an instance or base type, a state enum, a Forms template) uses that element's namespace, read from its own `.codsj`. `CodeGenerator.GetReferencedElementNamespace` is the one place this happens; passing the generating element's settings puts a screen's `Namespace` on every component it contains.
 
-When `RootNamespace` is empty, generation emits **no namespace at all**. This has a consequence worth
-knowing: the rename logic will not rewrite a `namespace` line in your custom file in that
-configuration, because there is no generated namespace to match it to, so a hand-written one is left
-alone.
+When `RootNamespace` is empty and the element has no `Namespace`, generation emits **no namespace at all**, and a header rewrite removes the custom file's namespace (unindenting a block) so both halves stay in the global namespace. A custom file with no namespace gets one added in the generator's form. `CustomCodeNamespace` (`Tools/Gum.ProjectServices/CodeGeneration`) does both and skips comments and strings; a class inside nested namespaces is left alone.
 
 ## Project settings versus element settings
 

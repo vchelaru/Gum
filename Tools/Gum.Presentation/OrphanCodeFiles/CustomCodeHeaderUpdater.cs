@@ -121,9 +121,11 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             }
 
             string contents;
+            bool hasByteOrderMark;
             try
             {
                 contents = File.ReadAllText(file.FullPath);
+                hasByteOrderMark = HasByteOrderMark(file.FullPath);
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
@@ -133,7 +135,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             string updated = _headerRewriter.Rewrite(contents, element, elementSettings, projectSettings);
             if (updated != contents)
             {
-                rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), updated));
+                rewrites.Add(new Rewrite(element.Name, new FilePath(Path.GetFullPath(file.FullPath)), updated, hasByteOrderMark));
             }
         }
         return rewrites;
@@ -156,7 +158,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         {
             foreach (Rewrite rewrite in rewrites)
             {
-                File.WriteAllText(rewrite.File.FullPath, rewrite.Contents);
+                File.WriteAllText(rewrite.File.FullPath, rewrite.Contents, new UTF8Encoding(rewrite.HasByteOrderMark));
                 _backupService.AddCreatedFile(backup, rewrite.File);
             }
         }
@@ -168,5 +170,13 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         return null;
     }
 
-    private sealed record Rewrite(string ElementName, FilePath File, string Contents);
+    // A rewrite keeps the file's byte order mark, so only the header lines change.
+    private static bool HasByteOrderMark(string path)
+    {
+        byte[] start = new byte[3];
+        using FileStream stream = File.OpenRead(path);
+        return stream.Read(start, 0, 3) == 3 && start[0] == 0xEF && start[1] == 0xBB && start[2] == 0xBF;
+    }
+
+    private sealed record Rewrite(string ElementName, FilePath File, string Contents, bool HasByteOrderMark);
 }

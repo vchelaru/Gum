@@ -101,7 +101,7 @@ Before changing anything, Gum keeps a copy of every file the migration touches (
 
 If you click **Cancel**, or move files by hand, the files left at the old location appear as [orphaned code files](orphaned-code-files.md), and **Content > Migrate Code Files** offers the same migration at any time. If you already moved a custom file into the new location yourself, Gum finds it there and does not create a second one.
 
-Changing the Root Namespace, Append Folder to Namespace or [Inheritance Location](inheritance-location.md) does not move files. Gum lists the custom files whose `namespace` or class declaration no longer matches and rewrites them in place after you confirm. These rewrites are backed up too, so the same Restore menu item undoes them.
+Changing the Root Namespace, Append Folder to Namespace, [Inheritance Location](inheritance-location.md) or an element's own **Namespace** in the Code tab does not move files. Gum lists the custom files whose `namespace` or class declaration no longer matches and rewrites them in place after you confirm. These rewrites are backed up too, so the same Restore menu item undoes them.
 
 Renaming or moving an element in Gum renames or moves its code files to match. See [Orphaned Code Files](orphaned-code-files.md) for renames, deletes and leftover files.
 

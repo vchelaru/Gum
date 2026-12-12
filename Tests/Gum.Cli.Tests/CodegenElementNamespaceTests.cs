@@ -181,8 +181,49 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
 
         CliTestHelper result = Codegen(gumx);
 
+        result.ExitCode.ShouldBe(0, result.StandardError);
         File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.cs")).ShouldContain("namespace MyGame.Screens");
         File.ReadAllText(Path.Combine(TempDirectory, "Screens", "TitleScreen.Generated.cs")).ShouldContain("namespace UI");
-        result.StandardError.ShouldContain("TitleScreen.cs");
+        result.StandardError.ShouldContain(
+            "warning: Screens/TitleScreen.cs declares namespace MyGame.Screens, but the generated code for TitleScreen is in namespace UI");
+        result.StandardError.ShouldContain("Change the file's namespace to UI.");
+    }
+
+    // A default namespace, a folder namespace (Controls/...) and an element's own namespace all match their
+    // custom files when nothing changed between runs.
+    [Fact]
+    public void Codegen_RunAgainWithNoChange_WarnsAboutNoCustomFile()
+    {
+        string gumx = CreateGame(template: "forms");
+        EditProject(gumx, project =>
+        {
+            AddScreen(project, "TitleScreen", ("Stack", "Controls/StackPanel"));
+            AddScreen(project, "Menus/OptionsScreen");
+        });
+        SetElementNamespace(gumx, "Screens/Menus/OptionsScreen", "UI");
+        Codegen(gumx).StandardError.ShouldNotContain("declares namespace");
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardError.ShouldNotContain("declares namespace");
+    }
+
+    // The user's fix for the warning (the custom file's namespace line) makes the game compile and silences it.
+    [Fact]
+    public void Codegen_AfterTheCustomFileIsMovedToTheNewNamespace_WarnsNothingAndCompiles()
+    {
+        string gumx = CreateGame(template: "forms");
+        EditProject(gumx, project => AddScreen(project, "TitleScreen", ("Stack", "Controls/StackPanel")));
+        Codegen(gumx).ExitCode.ShouldBe(0);
+        SetElementNamespace(gumx, "Screens/TitleScreen", "UI");
+        string customFile = Path.Combine(TempDirectory, "Screens", "TitleScreen.cs");
+        File.WriteAllText(customFile, File.ReadAllText(customFile).Replace("namespace MyGame.Screens", "namespace UI"));
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardError.ShouldNotContain("declares namespace");
+        Compile().ShouldBeEmpty();
     }
 }
