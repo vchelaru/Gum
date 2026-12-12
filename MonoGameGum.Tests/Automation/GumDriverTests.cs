@@ -2,6 +2,7 @@ using Gum.Automation;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.Input;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using Shouldly;
 using Xunit;
@@ -234,6 +235,84 @@ public class GumDriverTests : BaseTestClass
 
         Should.Throw<GumAutomationException>(() => driver.Click("Ok")).Message.ShouldBe("'Ok' is not visible.");
         button.IsVisible.ShouldBeTrue();
+        input.Calls.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Click_TargetHalfClippedByScissor_ClicksTheVisiblePart()
+    {
+        ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        clip.AddToRoot();
+        Button button = new Button { Name = "Ok" };
+        button.Visual.Width = 50;
+        button.Visual.Height = 40;
+        button.Visual.Y = 90;
+        clip.AddChild(button.Visual);
+        // Covers the clipped-off half, where the whole element's center falls.
+        Button cover = new Button { Name = "Cover" };
+        cover.Visual.Width = 100;
+        cover.Visual.Height = 100;
+        cover.Visual.Y = 100;
+        cover.AddToRoot();
+        int clicks = 0;
+        int coverClicks = 0;
+        button.Click += (_, _) => clicks++;
+        cover.Click += (_, _) => coverClicks++;
+
+        _driver.Click("Ok");
+
+        clicks.ShouldBe(1);
+        coverClicks.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("move")]
+    [InlineData("click")]
+    [InlineData("drag")]
+    [InlineData("scroll")]
+    public void TargetedInput_OnElementScrolledOutOfClip_FailsAndSendsNoInput(string command)
+    {
+        ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        clip.AddToRoot();
+        Button button = new Button { Name = "Ok" };
+        button.Visual.Height = 40;
+        button.Visual.Y = 150;
+        clip.AddChild(button.Visual);
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Action call = command switch
+        {
+            "move" => () => driver.MoveTo("Ok"),
+            "click" => () => driver.Click("Ok"),
+            "drag" => () => driver.Drag("Ok", 300, 40),
+            _ => () => driver.Scroll("Ok", detents: -1),
+        };
+
+        Should.Throw<GumAutomationException>(call).Message.ShouldBe("'Ok' is clipped out of view.");
+        input.Calls.ShouldBeEmpty();
+        driver.FrameCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Click_ChildCrossingBoundsClipEdge_FailsAndSendsNoInput()
+    {
+        ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        clip.ClipMode = global::RenderingLibrary.ClipMode.Bounds;
+        clip.AddToRoot();
+        Button button = new Button { Name = "Ok" };
+        button.Visual.Width = 50;
+        button.Visual.Height = 40;
+        button.Visual.Y = 90;
+        clip.AddChild(button.Visual);
+        RecordingInput input = new RecordingInput();
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Should.Throw<GumAutomationException>(() => driver.Click("Ok")).Message.ShouldBe("'Ok' is clipped out of view.");
         input.Calls.ShouldBeEmpty();
     }
 
