@@ -55,7 +55,7 @@ public sealed partial class GumAutomationHost
 
 
     /// <summary>
-    /// With <see cref="ScriptFlag"/>, <see cref="Run"/> runs frames back to back, each one Update at
+    /// With <see cref="ScriptFlag"/> or <see cref="ServeFlag"/>, <see cref="Run"/> runs frames back to back, each one Update at
     /// a fixed 1/60 s, instead of waiting for real time. The window is never shown (MonoGame only shows
     /// it inside <c>Game.Run</c>), so <see cref="HideFlag"/> is not needed. MonoGame only.
     /// </summary>
@@ -63,12 +63,12 @@ public sealed partial class GumAutomationHost
 
     /// <summary>
     /// Call instead of <c>game.Run()</c>. Steps frames until the game exits when <paramref name="args"/>
-    /// contain <see cref="ScriptFlag"/> and <see cref="StepFlag"/>, otherwise calls <c>game.Run()</c>.
+    /// contain <see cref="StepFlag"/> and <see cref="ScriptFlag"/> or <see cref="ServeFlag"/>, otherwise calls <c>game.Run()</c>.
     /// </summary>
     /// <exception cref="GumAutomationException">Stepping was asked for and this MonoGame lacks a field the stepper writes.</exception>
     public static void Run(Game game, string[] args)
     {
-        if (!args.Contains(ScriptFlag) || !args.Contains(StepFlag))
+        if (!IsAutomationRun(args) || !args.Contains(StepFlag))
         {
             game.Run();
             return;

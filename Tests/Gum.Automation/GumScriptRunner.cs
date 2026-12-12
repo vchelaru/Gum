@@ -27,6 +27,7 @@ namespace Gum.Automation;
 /// <item><c>{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}</c> reads the Forms control's property, else the visual's, and compares.</item>
 /// <item><c>{"cmd":"until","target":"MainMenu","visible":true,"within":10}</c> runs frames until the element is visible (false: hidden or gone), or with <c>property</c>/<c>equals</c> instead of <c>visible</c>, until assert would pass. Fails once <c>within</c> seconds of real time pass.</item>
 /// <item><c>{"cmd":"screenshot","path":"out.png"}</c> writes the frame (needs a host screenshot writer).</item>
+/// <item><c>{"cmd":"quit"}</c> ends the run; the lines after it do not run.</item>
 /// </list>
 /// Blank lines and lines starting with <c>//</c> are skipped. move, click, drag and scroll fail with
 /// "'&lt;target&gt;' is not visible" when the target or an ancestor is hidden; assert still reads it.
@@ -94,6 +95,15 @@ public sealed record LineResult(int LineNumber, string Text, string? Error)
 {
     /// <summary>Whether the line ran without error.</summary>
     public bool Passed => Error == null;
+
+    /// <summary>The value a passing assert read, otherwise null.</summary>
+    public object? Value { get; init; }
+
+    /// <summary>The full path a passing screenshot wrote, otherwise null.</summary>
+    public string? ScreenshotPath { get; init; }
+
+    /// <summary>Whether the line was a passing quit, which ends the run.</summary>
+    public bool IsQuit { get; init; }
 }
 
 /// <summary>The outcome of a script run: every line that ran, stopping at the first failure.</summary>
@@ -143,42 +153,20 @@ public static class GumScriptRunner
     /// <summary>Runs the script file at <paramref name="path"/>.</summary>
     public static GumScriptResult RunFile(GumDriver driver, string path) => Run(driver, File.ReadAllText(path));
 
-    /// <summary>Runs <paramref name="script"/> line by line and stops at the first failing line.</summary>
+    /// <summary>Runs <paramref name="script"/> line by line and stops at the first failing line or a quit.</summary>
     public static GumScriptResult Run(GumDriver driver, string script)
     {
         List<LineResult> results = new();
         string[] lines = script.Replace("\r\n", "\n").Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
-            string text = lines[i].Trim();
-            if (text.Length == 0 || text.StartsWith("//", StringComparison.Ordinal))
+            LineResult? result = RunLine(driver, lines[i], i + 1);
+            if (result == null)
             {
                 continue;
             }
-
-            string? error = null;
-            try
-            {
-                GumScriptCommand command = JsonSerializer.Deserialize<GumScriptCommand>(text, Options)
-                    ?? throw new GumAutomationException("Line is JSON null.");
-                Execute(driver, command);
-            }
-            catch (JsonException exception)
-            {
-                error = "Invalid JSON: " + exception.Message;
-            }
-            catch (GumAutomationException exception)
-            {
-                error = exception.Message;
-            }
-            catch (Exception exception)
-            {
-                // An app exception thrown while a line runs is that line's failure, not a runner crash.
-                error = $"{exception.GetType().Name}: {exception.Message}";
-            }
-
-            results.Add(new LineResult(i + 1, text, error));
-            if (error != null)
+            results.Add(result);
+            if (!result.Passed || result.IsQuit)
             {
                 break;
             }
@@ -186,8 +174,43 @@ public static class GumScriptRunner
         return new GumScriptResult(results);
     }
 
-    private static void Execute(GumDriver driver, GumScriptCommand command)
+    /// <summary>
+    /// Runs one script line. Returns null for a blank line or a <c>//</c> comment, otherwise the line's
+    /// result; invalid JSON, a failed command and an app exception all fail the line instead of throwing.
+    /// </summary>
+    public static LineResult? RunLine(GumDriver driver, string line, int lineNumber)
     {
+        string text = line.Trim();
+        if (text.Length == 0 || text.StartsWith("//", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            GumScriptCommand command = JsonSerializer.Deserialize<GumScriptCommand>(text, Options)
+                ?? throw new GumAutomationException("Line is JSON null.");
+            return Execute(driver, command) with { LineNumber = lineNumber, Text = text };
+        }
+        catch (JsonException exception)
+        {
+            return new LineResult(lineNumber, text, "Invalid JSON: " + exception.Message);
+        }
+        catch (GumAutomationException exception)
+        {
+            return new LineResult(lineNumber, text, exception.Message);
+        }
+        catch (Exception exception)
+        {
+            // An app exception thrown while a line runs is that line's failure, not a runner crash.
+            return new LineResult(lineNumber, text, $"{exception.GetType().Name}: {exception.Message}");
+        }
+    }
+
+    /// <summary>Runs <paramref name="command"/>; the caller fills in the result's line number and text.</summary>
+    private static LineResult Execute(GumDriver driver, GumScriptCommand command)
+    {
+        LineResult passed = new LineResult(0, "", null);
         switch (command.Cmd.ToLowerInvariant())
         {
             case "step":
@@ -222,21 +245,24 @@ public static class GumScriptRunner
                 else { driver.PressKey(key); }
                 break;
             case "assert":
-                Assert(driver, command);
-                break;
+                return passed with { Value = Assert(driver, command) };
             case "until":
                 Until(driver, command);
                 break;
             case "screenshot":
-                driver.Screenshot(Required(command.Path, "path"));
-                break;
+                string path = Required(command.Path, "path");
+                driver.Screenshot(path);
+                return passed with { ScreenshotPath = System.IO.Path.GetFullPath(path) };
+            case "quit":
+                return passed with { IsQuit = true };
             default:
                 throw new GumAutomationException(
-                    $"Unknown cmd '{command.Cmd}'. Known: step, move, click, down, up, drag, scroll, type, key, assert, until, screenshot.");
+                    $"Unknown cmd '{command.Cmd}'. Known: step, move, click, down, up, drag, scroll, type, key, assert, until, screenshot, quit.");
         }
+        return passed;
     }
 
-    private static void Assert(GumDriver driver, GumScriptCommand command)
+    private static object? Assert(GumDriver driver, GumScriptCommand command)
     {
         GraphicalUiElement element = RequiredTarget(driver, command);
         string target = command.Target ?? $"text '{command.Text}'";
@@ -248,6 +274,7 @@ public static class GumScriptRunner
         {
             throw new GumAutomationException($"{target}.{property} is {GumDriver.Describe(actual)}, expected {expected.GetRawText()}.");
         }
+        return actual;
     }
 
     private static void Until(GumDriver driver, GumScriptCommand command)
