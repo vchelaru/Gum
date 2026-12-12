@@ -353,6 +353,7 @@ public class CodeGenerator
     private readonly IVariableRestrictions? _variableRestrictions;
     private readonly ICollapsedShapeCodeGenLogic _collapsedShapeLogic;
     private readonly DebugOnlyElementLogic _debugOnlyLogic;
+    private readonly Dictionary<ElementSave, CodeOutputElementSettings> _savedElementSettings = new Dictionary<ElementSave, CodeOutputElementSettings>();
 
     /// <summary>
     /// The current project directory (folder containing the .gumx file). Read lazily from the
@@ -652,7 +653,7 @@ public class CodeGenerator
 
             if (instanceElement != null && instanceElement is not StandardElementSave)
             {
-                var elementNamespace = GetElementNamespace(instanceElement, elementSettings, projectSettings);
+                var elementNamespace = GetReferencedElementNamespace(instanceElement, element, elementSettings, projectSettings);
 
                 if (!string.IsNullOrEmpty(elementNamespace))
                 {
@@ -671,7 +672,7 @@ public class CodeGenerator
 
             if (baseElement != null && baseElement is not StandardElementSave)
             {
-                var baseNamespace = GetElementNamespace(baseElement, elementSettings, projectSettings);
+                var baseNamespace = GetReferencedElementNamespace(baseElement, element, elementSettings, projectSettings);
 
                 if (!string.IsNullOrEmpty(baseNamespace))
                 {
@@ -822,6 +823,30 @@ public class CodeGenerator
 
     #region Namespace
 
+    /// <summary>
+    /// The namespace <paramref name="referenced"/>'s class is generated into. Its own settings decide it, never
+    /// those of the element whose code references it (#9172). <paramref name="generating"/> is the element whose
+    /// code is being written and <paramref name="generatingSettings"/> its settings, used when it references itself
+    /// since they may be newer than its .codsj.
+    /// </summary>
+    private string GetReferencedElementNamespace(ElementSave referenced, ElementSave? generating,
+        CodeOutputElementSettings? generatingSettings, CodeOutputProjectSettings projectSettings)
+    {
+        CodeOutputElementSettings? settings = referenced == generating ? generatingSettings : GetSavedElementSettings(referenced);
+        return GetElementNamespace(referenced, settings, projectSettings);
+    }
+
+    /// <summary>The settings saved in <paramref name="element"/>'s .codsj, read once per generation.</summary>
+    private CodeOutputElementSettings GetSavedElementSettings(ElementSave element)
+    {
+        if (!_savedElementSettings.TryGetValue(element, out CodeOutputElementSettings? settings))
+        {
+            settings = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            _savedElementSettings[element] = settings;
+        }
+        return settings;
+    }
+
     public string GetElementNamespace(ElementSave element, CodeOutputElementSettings? elementSettings, CodeOutputProjectSettings projectSettings)
     {
         return GetElementNamespace(element.Name, element.GetType(), elementSettings, projectSettings);
@@ -923,10 +948,22 @@ public class CodeGenerator
 
     public string? GetClassNameForType(IStateContainer container, VisualApi visualApi, CodeGenerationContext context, out bool isPrefixed, bool isFullyQualified = false)
     {
-        return GetClassNameForType(container.Name, container.GetType(), visualApi, context, out isPrefixed, isFullyQualified);
+        string? className = GetClassNameForType(container.Name, container.GetType(), visualApi, context, out isPrefixed);
+
+        if (isFullyQualified && container is ElementSave element && className != null)
+        {
+            string prefixNamespace = GetReferencedElementNamespace(element, context.Element, context.ElementSettings, context.CodeOutputProjectSettings);
+            // If we don't have a namespace specified for the project, this can be empty
+            if (!string.IsNullOrWhiteSpace(prefixNamespace))
+            {
+                className = prefixNamespace + "." + className;
+            }
+        }
+
+        return className;
     }
 
-    public string? GetClassNameForType(string gumName, Type elementType, VisualApi visualApi, CodeGenerationContext context, out bool isPrefixed, bool isFullyQualified = false)
+    public string? GetClassNameForType(string gumName, Type elementType, VisualApi visualApi, CodeGenerationContext context, out bool isPrefixed)
     {
         isPrefixed = false;
         
@@ -994,16 +1031,6 @@ public class CodeGenerator
         }
 
         className = className == null ? string.Empty : _codeGenerationNameVerifier.ToCSharpName(className);
-
-        if(isFullyQualified && typeof(ElementSave).IsAssignableFrom(elementType))
-        {
-            var prefixNamespace = GetElementNamespace(gumName, elementType, context.ElementSettings, context.CodeOutputProjectSettings);
-            // If we don't have a namespace specified for the project, this can be empty
-            if(!string.IsNullOrWhiteSpace(prefixNamespace))
-            {
-                className = prefixNamespace + "." + className;
-            }
-        }
 
         return className;
     }
@@ -4761,6 +4788,7 @@ public class CodeGenerator
     public string GetGeneratedCodeForElement(ElementSave element, CodeOutputElementSettings elementSettings, CodeOutputProjectSettings projectSettings)
     {
         _debugOnlyLogic.ClearCache();
+        _savedElementSettings.Clear();
         string code = GetGeneratedCodeForElementCore(element, elementSettings, projectSettings);
 
         // A Debug Only element (or one that inherits from one) has its whole generated file left out of release builds.
@@ -5105,6 +5133,7 @@ public class CodeGenerator
     public string GetCodeForInstance(InstanceSave instance, ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings)
     {
         _debugOnlyLogic.ClearCache();
+        _savedElementSettings.Clear();
         var context = new CodeGenerationContext(_codeGenerationNameVerifier, element) { BehaviorsDisabled = AreBehaviorsDisabledByEngineProfile };
         if (IsInstanceBlockedByEngineProfile(instance))
         {
@@ -5112,6 +5141,7 @@ public class CodeGenerator
         }
         context.Instance = instance;
         context.CodeOutputProjectSettings = codeOutputProjectSettings;
+        context.ElementSettings = GetSavedElementSettings(element);
         context.ResolvedSyntaxVersion = ResolveSyntaxVersion(codeOutputProjectSettings);
         using IDisposable memberNames = ReserveMemberNames(element, context);
         var stringBuilder = context.StringBuilder;
@@ -6193,6 +6223,7 @@ public class CodeGenerator
                         {
                             var context = new CodeGenerationContext(_codeGenerationNameVerifier, categoryContainer) { BehaviorsDisabled = AreBehaviorsDisabledByEngineProfile };
                             context.CodeOutputProjectSettings = settings;
+                            context.ElementSettings = GetSavedElementSettings(categoryContainer);
 
                             // We're going to make it easier for the user by getting the fully-qualified type name for their component:
                             //containerClassName = GetClassNameForType(categoryContainer.Name, VisualApi.Gum, context);
