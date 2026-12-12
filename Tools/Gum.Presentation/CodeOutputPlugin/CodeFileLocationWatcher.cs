@@ -51,7 +51,7 @@ public class CodeFileLocationWatcher
         string? headerDescription = _headerChange.Describe(previous, settings);
         if (headerDescription != null)
         {
-            _messenger.Send(new CustomCodeHeadersChangedMessage(settings, headerDescription));
+            _messenger.Send(new CustomCodeHeadersChangedMessage(settings, headerDescription, previous));
         }
     }
 

@@ -641,7 +641,7 @@ public class CodeOutputTabControllerTests : BaseTestClass
             _headerDialog.Object);
         _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) =>
             message.RegeneratedElementNames.AddRange(updater.Update(ObjectFinder.Self.GumProjectSave!, new FilePath(Path.Combine(_tempDirectory, "Game.gumx")),
-                message.Current, message.Description)));
+                message.Current, message.Description, message.Previous)));
         return backups;
     }
 

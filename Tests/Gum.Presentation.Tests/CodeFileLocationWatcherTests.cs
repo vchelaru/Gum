@@ -169,6 +169,7 @@ public class CodeFileLocationWatcherTests
 
         CustomCodeHeadersChangedMessage message = sent.ShouldHaveSingleItem();
         message.Current.ShouldBeSameAs(settings);
+        message.Previous.ShouldNotBeNull().RootNamespace.ShouldBe("Game");
         message.Description.ShouldBe("Root Namespace from Game to Renamed, Append Folder to Namespace from False to True");
     }
 }

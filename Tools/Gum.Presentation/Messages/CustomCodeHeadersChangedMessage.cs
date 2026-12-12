@@ -14,6 +14,12 @@ public class CustomCodeHeadersChangedMessage
     /// <summary>The settings after the edit.</summary>
     public CodeOutputProjectSettings Current { get; }
 
+    /// <summary>
+    /// The settings before the edit, which say how an existing file's base list was written. Null when the
+    /// edit was not a project settings edit (an element's own Namespace).
+    /// </summary>
+    public CodeOutputProjectSettings? Previous { get; }
+
     /// <summary>What changed, e.g. "Root Namespace from Game to MyGame".</summary>
     public string Description { get; }
 
@@ -23,9 +29,11 @@ public class CustomCodeHeadersChangedMessage
     /// </summary>
     public List<string> RegeneratedElementNames { get; } = new List<string>();
 
-    public CustomCodeHeadersChangedMessage(CodeOutputProjectSettings current, string description)
+    public CustomCodeHeadersChangedMessage(CodeOutputProjectSettings current, string description,
+        CodeOutputProjectSettings? previous = null)
     {
         Current = current;
         Description = description;
+        Previous = previous;
     }
 }
