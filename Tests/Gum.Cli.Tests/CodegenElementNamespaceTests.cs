@@ -189,6 +189,37 @@ public class CodegenElementNamespaceTests : GeneratedGameFolderTestBase
         result.StandardError.ShouldContain("Change the file's namespace to UI.");
     }
 
+    [Fact]
+    public void Codegen_CustomFileWithNoNamespace_WarnsThatItHasNoNamespaceDeclaration()
+    {
+        string gumx = CreateGame(template: "forms");
+        EditProject(gumx, project => AddScreen(project, "TitleScreen"));
+        Codegen(gumx).ExitCode.ShouldBe(0);
+        string customFile = Path.Combine(TempDirectory, "Screens", "TitleScreen.cs");
+        File.WriteAllText(customFile, "partial class TitleScreen\n{\n}\n");
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.StandardError.ShouldContain(
+            "warning: Screens/TitleScreen.cs has no namespace declaration, but the generated code for TitleScreen is in namespace MyGame.Screens");
+    }
+
+    // Which namespace applies depends on the build's symbols, so codegen cannot tell and says nothing.
+    [Fact]
+    public void Codegen_CustomFileWithNamespacesInsideAnIf_WarnsNothing()
+    {
+        string gumx = CreateGame(template: "forms");
+        EditProject(gumx, project => AddScreen(project, "TitleScreen"));
+        Codegen(gumx).ExitCode.ShouldBe(0);
+        string customFile = Path.Combine(TempDirectory, "Screens", "TitleScreen.cs");
+        File.WriteAllText(customFile, "#if X\nnamespace Old.Ns;\n#else\nnamespace MyGame.Screens;\n#endif\n\npartial class TitleScreen\n{\n}\n");
+
+        CliTestHelper result = Codegen(gumx);
+
+        result.ExitCode.ShouldBe(0, result.StandardError);
+        result.StandardError.ShouldNotContain("TitleScreen.cs");
+    }
+
     // A default namespace, a folder namespace (Controls/...) and an element's own namespace all match their
     // custom files when nothing changed between runs.
     [Fact]

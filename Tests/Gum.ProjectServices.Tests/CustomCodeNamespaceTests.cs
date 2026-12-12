@@ -193,6 +193,17 @@ public class CustomCodeNamespaceTests
         CustomCodeNamespace.SetNamespace(contents, "New", useFileScopedWhenAdding: true).ShouldBe(contents);
     }
 
+    // Which namespace applies depends on the build's symbols, so the file's namespace is unknown and left as it is.
+    [Theory]
+    [InlineData("#if X\nnamespace Old.Ns;\n#else\nnamespace MyGame.Screens;\n#endif\n\npartial class C\n{\n}\n")]
+    [InlineData("#if X\nnamespace Old.Ns\n#else\nnamespace MyGame.Screens\n#endif\n{\n    partial class C\n    {\n    }\n}\n")]
+    public void NamespaceInsideAnIf_IsReadAsUnknown_AndLeftAsItIs(string contents)
+    {
+        CustomCodeNamespace.GetDeclaredNamespace(contents).ShouldBeNull();
+        CustomCodeNamespace.SetNamespace(contents, "New", useFileScopedWhenAdding: true).ShouldBe(contents);
+        CustomCodeNamespace.SetNamespace(contents, "", useFileScopedWhenAdding: true).ShouldBe(contents);
+    }
+
     [Fact]
     public void SetNamespace_HandlesABraceOnTheNamespaceLine()
     {

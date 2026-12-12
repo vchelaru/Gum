@@ -20,12 +20,13 @@ public static class CustomCodeNamespace
 
     /// <summary>
     /// The namespace the file's first partial class is declared in, nested namespaces joined with dots,
-    /// or an empty string for the global namespace. Null when the file has no partial class.
+    /// or an empty string for the global namespace. Null when it cannot tell: no partial class, or a
+    /// namespace declaration inside <c>#if</c>.
     /// </summary>
     public static string? GetDeclaredNamespace(string contents)
     {
         CodeFile file = new CodeFile(contents);
-        if (file.ClassIndex < 0)
+        if (file.ClassIndex < 0 || file.HasConditionalNamespace)
         {
             return null;
         }
@@ -40,14 +41,14 @@ public static class CustomCodeNamespace
     /// An existing declaration keeps its own form (block or file-scoped); a missing one is added, file-scoped
     /// when <paramref name="useFileScopedWhenAdding"/> and the file has no other namespace. An empty
     /// <paramref name="newNamespace"/> removes the declaration and unindents what it held. A class inside nested
-    /// namespaces is left as it is, since no single line names its namespace.
+    /// namespaces, or a file with a namespace declaration inside <c>#if</c>, is left as it is.
     /// </summary>
     public static string SetNamespace(string contents, string newNamespace, bool useFileScopedWhenAdding)
     {
         CodeFile file = new CodeFile(contents);
 
         ///////////////////Early Out///////////////////
-        if (file.ClassIndex < 0 || file.Enclosing.Count > 1)
+        if (file.ClassIndex < 0 || file.Enclosing.Count > 1 || file.HasConditionalNamespace)
         {
             return contents;
         }
@@ -342,6 +343,11 @@ public static class CustomCodeNamespace
         public int ClassIndex { get; } = -1;
         /// <summary>The namespaces that enclose the class, outermost first.</summary>
         public List<NamespaceDeclaration> Enclosing { get; } = new List<NamespaceDeclaration>();
+        /// <summary>
+        /// A namespace declaration sits inside <c>#if</c>, so which one applies depends on the build's symbols
+        /// and the file's namespace cannot be read or changed.
+        /// </summary>
+        public bool HasConditionalNamespace { get; private set; }
 
         public CodeFile(string contents)
         {
@@ -353,6 +359,11 @@ public static class CustomCodeNamespace
                 int keywordIndex = match.Groups["keyword"].Index;
                 if (!IsCode(keywordIndex))
                 {
+                    continue;
+                }
+                if (IsInsideIf(keywordIndex))
+                {
+                    HasConditionalNamespace = true;
                     continue;
                 }
                 Group name = match.Groups["name"];
@@ -393,6 +404,31 @@ public static class CustomCodeNamespace
         }
 
         public bool IsCode(int index) => index >= 0 && index < _isCode.Length && _isCode[index];
+
+        // Counts the #if and #endif directive lines before index.
+        private bool IsInsideIf(int index)
+        {
+            int depth = 0;
+            int lineStart = 0;
+            while (lineStart < index)
+            {
+                int lineEnd = LineEnd(Contents, lineStart);
+                if (IsCode(lineStart))
+                {
+                    string line = Contents.Substring(lineStart, lineEnd - lineStart).TrimStart();
+                    if (line.StartsWith("#if"))
+                    {
+                        depth++;
+                    }
+                    else if (line.StartsWith("#endif"))
+                    {
+                        depth--;
+                    }
+                }
+                lineStart = AfterLine(Contents, lineStart);
+            }
+            return depth > 0;
+        }
 
         /// <summary>Whether the line starting at <paramref name="lineStart"/> begins outside a multi-line comment or string.</summary>
         public bool StartsInCode(int lineStart) => lineStart == 0 || IsCode(lineStart - 1);

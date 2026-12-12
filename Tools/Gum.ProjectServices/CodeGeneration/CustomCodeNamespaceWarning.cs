@@ -42,10 +42,13 @@ public static class CustomCodeNamespaceWarning
 
         string? folder = fileLocations.GetCustomCodeOutputFolder(projectSettings);
         string shownPath = folder == null ? path : Path.GetRelativePath(folder, path).Replace('\\', '/');
-        return $"{shownPath} declares namespace {Shown(declared)}, but the generated code for {element.Name} " +
-            $"is in namespace {Shown(expected)}, so the two halves of the partial class will not compile together. " +
+        string fileSide = declared.Length == 0
+            ? $"{shownPath} has no namespace declaration"
+            : $"{shownPath} declares namespace {declared}";
+        string generatedSide = expected.Length == 0
+            ? $"the generated code for {element.Name} has none"
+            : $"the generated code for {element.Name} is in namespace {expected}";
+        return $"{fileSide}, but {generatedSide}, so the two halves of the partial class will not compile together. " +
             (expected.Length == 0 ? "Remove the file's namespace declaration." : $"Change the file's namespace to {expected}.");
     }
-
-    private static string Shown(string namespaceName) => namespaceName.Length == 0 ? "(none)" : namespaceName;
 }
