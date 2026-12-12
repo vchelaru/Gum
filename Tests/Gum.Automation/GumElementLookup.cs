@@ -91,7 +91,8 @@ public static class GumElementLookup
 
     private static string Describe(GraphicalUiElement element)
     {
-        string fullPath = string.Join(".", element.AncestorsAndSelf().Reverse().Select(ancestor => ancestor.Name));
+        string fullPath = string.Join(".", element.AncestorsAndSelf().Reverse()
+            .Where(ancestor => !string.IsNullOrEmpty(ancestor.Name)).Select(ancestor => ancestor.Name));
         return string.Format(CultureInfo.InvariantCulture, "{0} at ({1}, {2}, {3}x{4})",
             fullPath, element.AbsoluteLeft, element.AbsoluteTop, element.AbsoluteWidth, element.AbsoluteHeight);
     }

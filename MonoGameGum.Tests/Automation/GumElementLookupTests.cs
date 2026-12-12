@@ -99,4 +99,46 @@ public class GumElementLookupTests : BaseTestClass
             .Message.ShouldStartWith("'Ok' matches 2 elements: Main Root.Left.Ok at ");
         GumElementLookup.Find(service, "Right.Ok").ShouldBeSameAs(rightOk);
     }
+
+    [Fact]
+    public void Find_TieInALaterDottedSegment_Throws()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        ContainerRuntime panel = new ContainerRuntime { Name = "Panel" };
+        service.Root.Children.Add(panel);
+        panel.Children.Add(new ContainerRuntime { Name = "Ok" });
+        panel.Children.Add(new ContainerRuntime { Name = "Ok" });
+
+        Should.Throw<GumAutomationException>(() => GumElementLookup.Find(service, "Panel.Ok"))
+            .Message.ShouldStartWith("'Panel.Ok' matches 2 elements: Main Root.Panel.Ok at ");
+    }
+
+    [Fact]
+    public void Find_TieInModalRootWithAUniqueMatchInRoot_Throws()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        service.Root.Children.Add(new ContainerRuntime { Name = "Ok" });
+        service.ModalRoot.Children.Add(new ContainerRuntime { Name = "Ok" });
+        service.ModalRoot.Children.Add(new ContainerRuntime { Name = "Ok" });
+
+        Should.Throw<GumAutomationException>(() => GumElementLookup.Find(service, "Ok"))
+            .Message.ShouldStartWith("'Ok' matches 2 elements: ");
+    }
+
+    [Fact]
+    public void Find_TieUnderUnnamedParents_ListedPathsSkipTheUnnamedAncestors()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        ContainerRuntime firstWrapper = new ContainerRuntime { Name = null };
+        service.Root.Children.Add(firstWrapper);
+        firstWrapper.Children.Add(new ContainerRuntime { Name = "Ok", X = 1, Y = 2, Width = 3, Height = 4 });
+        ContainerRuntime secondWrapper = new ContainerRuntime { Name = "" };
+        service.Root.Children.Add(secondWrapper);
+        secondWrapper.Children.Add(new ContainerRuntime { Name = "Ok", X = 5, Y = 6, Width = 7, Height = 8 });
+        service.Root.UpdateLayout();
+
+        Should.Throw<GumAutomationException>(() => GumElementLookup.Find(service, "Ok"))
+            .Message.ShouldBe(
+                "'Ok' matches 2 elements: Main Root.Ok at (1, 2, 3x4), Main Root.Ok at (5, 6, 7x8). Use a dotted path.");
+    }
 }
