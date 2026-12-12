@@ -509,6 +509,19 @@ public class GumDriverTests : BaseTestClass
     }
 
     [Fact]
+    public void Click_LabelWithNoClickableAncestor_ClicksWithoutWaiting()
+    {
+        TextRuntime label = new TextRuntime { Name = "Label", Text = "Score", HasEvents = false };
+        Gum.GumService.Default.Root.AddChild(label);
+
+        _driver.Click("Label");
+
+        _driver.Cursor.VisualOver.ShouldBeNull();
+        // Move, push and release: no frames spent waiting for a cover.
+        _driver.FrameCount.ShouldBe(3);
+    }
+
+    [Fact]
     public void Click_CoverRemovedOnThirdFrame_Clicks()
     {
         Button button = new Button { Name = "Ok" };
