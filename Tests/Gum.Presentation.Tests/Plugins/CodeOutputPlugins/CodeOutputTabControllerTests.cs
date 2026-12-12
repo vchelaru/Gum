@@ -53,6 +53,8 @@ public class CodeOutputTabControllerTests : BaseTestClass
     private readonly Mock<IDialogService> _headerDialog = new();
     private readonly CodeGenerationNameVerifier _codeGenNameVerifier;
     private readonly FixedProjectDirectoryProvider _directoryProvider;
+    // Every code file write goes through the retry service, so this counts generations.
+    private int _fileWrites;
 
     public CodeOutputTabControllerTests()
     {
@@ -80,7 +82,11 @@ public class CodeOutputTabControllerTests : BaseTestClass
         Mock<IRetryService> retryService = new();
         retryService
             .Setup(r => r.TryMultipleTimes(It.IsAny<Action>(), It.IsAny<int>()))
-            .Callback<Action, int>((action, _) => action());
+            .Callback<Action, int>((action, _) =>
+            {
+                _fileWrites++;
+                action();
+            });
 
         _codeGenerationService = new CodeGenerationService(
             Mock.Of<IGuiCommands>(),
@@ -575,13 +581,12 @@ public class CodeOutputTabControllerTests : BaseTestClass
     }
 
     [Fact]
-    public void HandleCodeOutputPropertyChanged_DebugOnlyUnchanged_RegeneratesNothing()
+    public void HandleCodeOutputPropertyChanged_NeitherDebugOnlyNorNamespaceChanged_RegeneratesNothing()
     {
         (_, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
         _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
         {
-            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange,
-            Namespace = "Other"
+            GenerationBehavior = GenerationBehavior.GenerateManually
         });
         CodeOutputTabController controller = CreateController();
 
@@ -589,6 +594,24 @@ public class CodeOutputTabControllerTests : BaseTestClass
 
         File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();
         File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
+    }
+
+    // A Namespace edit changes the code of every element that names the edited one (#9174).
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_RegeneratesReferencingElementsThatAreAuto()
+    {
+        (_, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
+        {
+            GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange,
+            Namespace = "UI"
+        });
+        CodeOutputTabController controller = CreateController();
+
+        controller.HandleCodeOutputPropertyChanged(settings);
+
+        File.ReadAllText(GeneratedFile("Screens", "Host")).ShouldContain("using UI;");
+        File.Exists(GeneratedFile("Screens", "ManualHost")).ShouldBeFalse();
     }
 
     // An element's Namespace edit in the Code tab goes through the same Update Custom Code prompt a
@@ -609,8 +632,8 @@ public class CodeOutputTabControllerTests : BaseTestClass
             new ElementCodeRegenerator(_codeGenerationService, _elementSettingsManager),
             _headerDialog.Object);
         _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) =>
-            updater.Update(ObjectFinder.Self.GumProjectSave!, new FilePath(Path.Combine(_tempDirectory, "Game.gumx")),
-                message.Current, message.Description));
+            message.RegeneratedElementNames.AddRange(updater.Update(ObjectFinder.Self.GumProjectSave!, new FilePath(Path.Combine(_tempDirectory, "Game.gumx")),
+                message.Current, message.Description)));
         return backups;
     }
 
@@ -768,5 +791,108 @@ public class CodeOutputTabControllerTests : BaseTestClass
         backups.Restore(backups.List(new FilePath(Path.Combine(_tempDirectory, "Game.gumx"))).ShouldHaveSingleItem());
 
         File.ReadAllText(CustomFile("Components", "Widget")).ShouldBe(before);
+    }
+
+    // A Namespace edit regenerates what names the element, under the Debug Only rules (#9174).
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_RegeneratesElementsThatReferenceItThroughOthers()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        GumProjectSave project = ObjectFinder.Self.GumProjectSave!;
+        ComponentSave panel = new() { Name = "Panel" };
+        panel.States.Add(new StateSave { Name = "Default", ParentContainer = panel });
+        panel.Instances.Add(new InstanceSave { Name = "W", BaseType = "Widget", ParentContainer = panel });
+        project.Components.Add(panel);
+        ComponentSave bigWidget = new() { Name = "BigWidget", BaseType = "Widget" };
+        bigWidget.States.Add(new StateSave { Name = "Default", ParentContainer = bigWidget });
+        project.Components.Add(bigWidget);
+        ScreenSave outer = CreateScreenWithDefaultState(project, "Outer");
+        outer.Instances.Add(new InstanceSave { Name = "P", BaseType = "Panel", ParentContainer = outer });
+        GenerationBehavior auto = GenerationBehavior.GenerateAutomaticallyOnPropertyChange;
+        foreach (ElementSave element in new ElementSave[] { panel, bigWidget, outer })
+        {
+            _elementSettingsManager.WriteSettingsForElement(element, new CodeOutputElementSettings { GenerationBehavior = auto });
+        }
+        CodeOutputTabController controller = GenerateWidget(widget, settings, auto, savedNamespace: "");
+
+        EditNamespace(controller, settings, "UI");
+
+        File.ReadAllText(GeneratedFile("Components", "Panel")).ShouldContain("using UI;");
+        File.ReadAllText(GeneratedFile("Components", "BigWidget")).ShouldContain("using UI;");
+        File.Exists(GeneratedFile("Screens", "Outer")).ShouldBeTrue();
+        // On manual generation, and so left alone.
+        File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
+    }
+
+    // A variable reference is evaluated in the tool, so the reading element's code never names the element.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_LeavesAnElementThatOnlyReadsAVariableOfIt()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        ScreenSave reader = CreateScreenWithDefaultState(ObjectFinder.Self.GumProjectSave!, "Reader");
+        reader.DefaultState.VariableLists.Add(new VariableListSave<string>
+        {
+            Name = "VariableReferences",
+            Type = "string",
+            ValueAsIList = new List<string> { "Width = Components/Widget.Width" }
+        });
+        _elementSettingsManager.WriteSettingsForElement(reader, new CodeOutputElementSettings { GenerationBehavior = GenerationBehavior.GenerateAutomaticallyOnPropertyChange });
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        string readerCodeBefore = _codeGenerator.GetGeneratedFileText(reader, _elementSettingsManager.LoadOrCreateSettingsFor(reader), settings);
+
+        EditNamespace(controller, settings, "UI");
+
+        File.Exists(GeneratedFile("Screens", "Reader")).ShouldBeFalse();
+        _codeGenerator.GetGeneratedFileText(reader, _elementSettingsManager.LoadOrCreateSettingsFor(reader), settings).ShouldBe(readerCodeBefore);
+    }
+
+    // A project-level namespace change is the settings page's update prompt alone; the Code tab sends no element change.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_RootNamespaceChanged_SendsNoElementChangeAndRegeneratesNothing()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        List<CustomCodeHeadersChangedMessage> sent = new();
+        _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) => sent.Add(message));
+        int writesBefore = _fileWrites;
+
+        settings.RootNamespace = "OtherGame";
+        controller.HandleCodeOutputPropertyChanged(settings);
+
+        sent.ShouldBeEmpty();
+        _fileWrites.ShouldBe(writesBefore);
+    }
+
+    // The update prompt regenerates the element whose custom file it rewrote, so the referencing pass skips it.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChangedAndUpdated_GeneratesEachElementOnce()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+        int writesBefore = _fileWrites;
+
+        EditNamespace(controller, settings, "UI");
+
+        // Widget (by the prompt) and Host (by the referencing pass).
+        (_fileWrites - writesBefore).ShouldBe(2);
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
+        File.ReadAllText(GeneratedFile("Screens", "Host")).ShouldContain("using UI;");
+    }
+
+    // Canceling the prompt still regenerates the edited element when it is auto, like any other setting edit.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChangedAndCanceled_StillRegeneratesTheAutoElements()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: true, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        RouteHeaderUpdates(MessageDialogResult.Negative);
+        int writesBefore = _fileWrites;
+
+        EditNamespace(controller, settings, "UI");
+
+        (_fileWrites - writesBefore).ShouldBe(2);
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
     }
 }

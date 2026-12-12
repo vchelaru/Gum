@@ -17,8 +17,9 @@ public interface ICustomCodeHeaderUpdater
     /// <summary>
     /// Lists every custom code file whose namespace or class header no longer matches
     /// <paramref name="projectSettings"/>, and rewrites them if the user confirms.
+    /// Returns the names of the elements it regenerated, empty when it changed nothing.
     /// </summary>
-    void Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription);
+    IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription);
 }
 
 /// <summary>
@@ -55,14 +56,14 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
     }
 
     /// <inheritdoc/>
-    public void Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription)
+    public IReadOnlyList<string> Update(GumProjectSave project, FilePath projectFile, CodeOutputProjectSettings projectSettings, string changeDescription)
     {
         List<Rewrite> rewrites = PlanRewrites(project, projectSettings);
 
         ///////////////////Early Out///////////////////
         if (rewrites.Count == 0)
         {
-            return;
+            return Array.Empty<string>();
         }
 
         string codeRoot = _fileLocationsService.GetCodeOutputFolder(projectSettings) ?? string.Empty;
@@ -78,7 +79,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         MessageDialogStyle confirm = new MessageDialogStyle { AffirmativeText = "Update", NegativeText = "Cancel" };
         if (_dialogService.ShowMessage(question.ToString(), Title, confirm) != MessageDialogResult.Affirmative)
         {
-            return;
+            return Array.Empty<string>();
         }
         /////////////////End Early Out/////////////////
 
@@ -86,7 +87,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         if (error != null)
         {
             _dialogService.ShowMessage(error, Title);
-            return;
+            return Array.Empty<string>();
         }
 
         foreach (Rewrite rewrite in rewrites)
@@ -99,6 +100,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             $"A copy of every file it changed is in:\n{backup?.Folder}\n\n" +
             $"To undo it, use {RestoreMenuPath}.",
             Title);
+        return rewrites.Select(rewrite => rewrite.ElementName).ToList();
     }
 
     // Elements that never generate keep their custom code as it is: their generated half would not follow.
