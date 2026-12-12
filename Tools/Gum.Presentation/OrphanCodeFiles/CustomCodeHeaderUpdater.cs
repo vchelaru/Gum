@@ -27,14 +27,13 @@ public interface ICustomCodeHeaderUpdater
 /// <summary>
 /// After a Code tab edit changes the root namespace, folder namespaces or inheritance location,
 /// rewrites each element's custom code file in place so it stays the same partial class as its
-/// regenerated <c>.Generated.cs</c> (#5855). Files are backed up first, the same way a code file
-/// migration is, so <b>Restore Last Code File Migration</b> undoes it. Shows nothing when every
-/// file already matches.
+/// regenerated <c>.Generated.cs</c> (#5855). Files are backed up first as a safety copy; the undo is
+/// changing the setting back, since restoring only the files would leave them out of step with it (#9186).
+/// Shows nothing when every file already matches.
 /// </summary>
 public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
 {
     private const string Title = "Update Custom Code";
-    private const string RestoreMenuPath = "Content > Restore Last Code File Migration";
 
     private readonly CodeGenerator _codeGenerator;
     private readonly CodeGenerationFileLocationsService _fileLocationsService;
@@ -101,7 +100,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         _dialogService.ShowMessage(
             $"Updated {rewrites.Count} file(s) and regenerated their elements' code.\n\n" +
             $"A copy of every file it changed is in:\n{backup?.Folder}\n\n" +
-            $"To undo it, use {RestoreMenuPath}.",
+            CodeFileMigrator.GetSettingsChangeUndoInstructions(changeDescription, "update"),
             Title);
         return rewrites.Select(rewrite => rewrite.ElementName).ToList();
     }
@@ -153,7 +152,7 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         backup = null;
         try
         {
-            backup = _backupService.Create(projectFile, rewrites.Select(rewrite => rewrite.File).ToList());
+            backup = _backupService.Create(projectFile, rewrites.Select(rewrite => rewrite.File).ToList(), CodeFileBackupOrigin.SettingsChange);
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {

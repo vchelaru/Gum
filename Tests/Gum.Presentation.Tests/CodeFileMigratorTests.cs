@@ -1,4 +1,8 @@
+using CodeOutputPlugin.Manager;
+using Gum.Commands;
 using Gum.DataTypes;
+using Gum.Localization;
+using Gum.Managers;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services.Dialogs;
 using Moq;
@@ -43,7 +47,7 @@ public class CodeFileMigratorTests : IDisposable
             isTruncated: true);
         CodeFileBackup backup = new CodeFileBackup(Path.Combine(_tempDirectory, "Backups", "1"), _projectFile,
             Array.Empty<CodeFileBackupEntry>(), Array.Empty<CodeFileCreatedEntry>());
-        _applier.Setup(a => a.Apply(_projectFile, _settings, It.IsAny<CodeFileMigrationPlan>()))
+        _applier.Setup(a => a.Apply(_projectFile, _settings, It.IsAny<CodeFileMigrationPlan>(), CodeFileBackupOrigin.MigrateCommand))
             .Returns(new CodeFileMigrationResult(backup, null));
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), "Migrate Code Files", It.Is<MessageDialogStyle>(s => s != null && s.AffirmativeText == "Migrate")))
             .Returns(MessageDialogResult.Affirmative);
@@ -91,7 +95,7 @@ public class CodeFileMigratorTests : IDisposable
 
         CreateMigrator().Migrate(_project, _projectFile, _settings, scan);
 
-        _applier.Verify(a => a.Apply(It.IsAny<FilePath>(), It.IsAny<CodeOutputProjectSettings>(), It.IsAny<CodeFileMigrationPlan>()), Times.Never);
+        _applier.Verify(a => a.Apply(It.IsAny<FilePath>(), It.IsAny<CodeOutputProjectSettings>(), It.IsAny<CodeFileMigrationPlan>(), It.IsAny<CodeFileBackupOrigin>()), Times.Never);
         _regenerator.Verify(r => r.Regenerate(It.IsAny<string>(), It.IsAny<CodeOutputProjectSettings>()), Times.Never);
     }
 
@@ -102,7 +106,7 @@ public class CodeFileMigratorTests : IDisposable
             "Controls/Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(_codeRoot + "ButtonRuntime.Generated.cs")));
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), "Migrate Code Files", It.Is<MessageDialogStyle>(s => s != null)))
             .Returns(MessageDialogResult.Affirmative);
-        _applier.Setup(a => a.Apply(_projectFile, _settings, It.IsAny<CodeFileMigrationPlan>()))
+        _applier.Setup(a => a.Apply(_projectFile, _settings, It.IsAny<CodeFileMigrationPlan>(), CodeFileBackupOrigin.MigrateCommand))
             .Returns(new CodeFileMigrationResult(null, "The file is locked."));
 
         CreateMigrator().Migrate(_project, _projectFile, _settings, scan);
@@ -143,6 +147,72 @@ public class CodeFileMigratorTests : IDisposable
             "Restore Last Code File Migration", null));
     }
 
+    // Restore puts back files, never settings, so a migration a settings edit raised is undone by changing the setting back (#9186).
+    [Fact]
+    public void Migrate_AfterASettingsChange_PointsAtTheSetting_AndRestoreSkipsItForTheNewestHandStartedMigration()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string handStarted = _codeRoot + "IconRuntime.Generated.cs";
+        File.WriteAllText(handStarted, "icon");
+        _backupService.Create(_projectFile, new[] { new FilePath(handStarted) });
+        File.Delete(handStarted);
+        string settingsDriven = _codeRoot + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(settingsDriven, "button");
+        string change = "Code Project Root from ../Old/ to ../New/";
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Controls/Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(settingsDriven)));
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.Is<MessageDialogStyle>(s => s != null)))
+            .Returns(MessageDialogResult.Affirmative);
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+
+        migrator.Migrate(_project, _projectFile, _settings, scan, change);
+        migrator.RestoreLast(_projectFile);
+
+        _dialogService.Verify(d => d.ShowMessage(
+            It.Is<string>(text => text.StartsWith("Migrated 1 file(s)")
+                && text.Contains("To undo it, change the setting back (" + change + ")")
+                && !text.Contains("Restore Last Code File Migration")),
+            "Migrate Code Files", null));
+        File.Exists(settingsDriven).ShouldBeFalse();
+        File.ReadAllText(handStarted).ShouldBe("icon");
+    }
+
+    [Fact]
+    public void RestoreLast_SaysThereIsNothingToRestore_WhenEveryBackupCameFromASettingsChange()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string generated = _codeRoot + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(generated, "button");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Controls/Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(generated)));
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.Is<MessageDialogStyle>(s => s != null)))
+            .Returns(MessageDialogResult.Affirmative);
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+
+        migrator.Migrate(_project, _projectFile, _settings, scan, "Code Project Root from ../Old/ to ../New/");
+        migrator.RestoreLast(_projectFile);
+
+        File.Exists(generated).ShouldBeFalse();
+        // The backup is still written as a safety copy.
+        _backupService.List(_projectFile).ShouldHaveSingleItem();
+        _dialogService.Verify(d => d.ShowMessage("This project has no code file migration to restore.",
+            "Restore Last Code File Migration", null));
+    }
+
+    private CodeFileMigrationApplier CreateRealApplier()
+    {
+        Mock<INameVerifier> nameVerifier = new();
+        string? whyNotValid;
+        CommonValidationError error;
+        nameVerifier.Setup(v => v.IsValidCSharpName(It.IsAny<string>(), out whyNotValid, out error)).Returns(true);
+        CodeGenerationNameVerifier codeGenNameVerifier = new(nameVerifier.Object);
+        FixedProjectDirectoryProvider directoryProvider = new(_codeRoot);
+        CodeOutputElementSettingsManager elementSettingsManager = new(directoryProvider);
+        CodeGenerator codeGenerator = new(codeGenNameVerifier, new LocalizationService(), elementSettingsManager, directoryProvider);
+        CustomCodeHeaderRewriter rewriter = new(codeGenerator, new CustomCodeGenerator(codeGenerator, codeGenNameVerifier));
+        return new CodeFileMigrationApplier(_backupService, new Mock<IFileCommands>().Object, rewriter, elementSettingsManager);
+    }
+
     private OrphanCodeFileScanResult GivenScanPlannedAs(CodeFileMigrationStep step, bool isTruncated = false)
     {
         OrphanCodeFileScanResult scan = new OrphanCodeFileScanResult(
@@ -151,8 +221,8 @@ public class CodeFileMigratorTests : IDisposable
         return scan;
     }
 
-    private CodeFileMigrator CreateMigrator() => new CodeFileMigrator(
-        _planner.Object, new CodeFileMigrationPlanFormatter(), _applier.Object, _backupService, _regenerator.Object, _dialogService.Object);
+    private CodeFileMigrator CreateMigrator(ICodeFileMigrationApplier? applier = null) => new CodeFileMigrator(
+        _planner.Object, new CodeFileMigrationPlanFormatter(), applier ?? _applier.Object, _backupService, _regenerator.Object, _dialogService.Object);
 
     public void Dispose()
     {

@@ -75,7 +75,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/Deny", CodeFileMigrationAction.SkipConflict, conflict),
         });
 
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
 
         result.Error.ShouldBeNull();
         File.Exists(oldGenerated.FullPath).ShouldBeFalse();
@@ -107,7 +107,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveUntouchedStub, otherStub),
         });
 
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
 
         result.Error.ShouldNotBeNull().ShouldContain("The file is open in another program.");
         File.ReadAllText(oldGenerated.FullPath).ShouldBe("//Code for Controls/ButtonClose (Container)");
@@ -128,7 +128,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/Icon", CodeFileMigrationAction.RemoveUntouchedStub, oldStub),
         });
 
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
 
         result.Error.ShouldBeNull();
         Directory.Exists(Path.Combine(_tempDirectory, "Components")).ShouldBeFalse("Components/Controls and Components were left empty");
@@ -146,7 +146,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveGenerated, oldGenerated),
         });
 
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
 
         result.Error.ShouldBeNull();
         File.Exists(handWritten.FullPath).ShouldBeTrue();
@@ -164,7 +164,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveGenerated, outside),
         });
 
-        CreateApplier().Apply(_projectFile, settings, plan);
+        CreateApplier().Apply(_projectFile, settings, plan, CodeFileBackupOrigin.MigrateCommand);
 
         File.Exists(outside.FullPath).ShouldBeFalse();
         Directory.Exists(Path.Combine(_tempDirectory, "Elsewhere", "Components")).ShouldBeTrue();
@@ -182,7 +182,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
             new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveGenerated, oldGenerated),
         });
 
-        CreateApplier().Apply(_projectFile, settings, plan);
+        CreateApplier().Apply(_projectFile, settings, plan, CodeFileBackupOrigin.MigrateCommand);
 
         File.Exists(oldGenerated.FullPath).ShouldBeFalse();
         Directory.Exists(Path.Combine(_tempDirectory, "Components", "Controls")).ShouldBeTrue();
@@ -196,7 +196,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
         {
             new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveGenerated, oldGenerated),
         });
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
         Directory.Exists(Path.Combine(_tempDirectory, "Components")).ShouldBeFalse();
 
         _backupService.Restore(result.Backup!);
@@ -220,7 +220,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
         CodeOutputProjectSettings settings = CreateProjectSettings();
         settings.AppendFolderToNamespace = true;
 
-        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, settings, plan);
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, settings, plan, CodeFileBackupOrigin.MigrateCommand);
 
         result.Error.ShouldBeNull();
         File.Exists(oldCustom.FullPath).ShouldBeFalse();

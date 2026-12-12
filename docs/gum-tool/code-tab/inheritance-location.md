@@ -11,4 +11,4 @@ Each Screen and Component is saved as a generated file (`MyScreen.Generated.cs`)
 * `InGeneratedCode` is the default and the recommended value. The generated file declares the base class and the custom file does not.
 * `InCustomCode` declares the base class in the custom file instead. Some environments, such as .NET Maui, can benefit from this.
 
-After a settings edit changes the value, Gum asks before rewriting the declaration in each existing custom file, and keeps a backup that **Content > Restore Last Code File Migration** puts back.
+After a settings edit changes the value, Gum asks before rewriting the declaration in each existing custom file. To undo the rewrite, change the value back, and Gum offers to rewrite the files again.

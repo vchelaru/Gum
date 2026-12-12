@@ -84,9 +84,58 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         _regenerator.Verify(r => r.Regenerate("Controls/ButtonClose", settings), Times.Once);
         _regenerator.Verify(r => r.Regenerate("Controls/Icon", It.IsAny<CodeOutputProjectSettings>()), Times.Never);
 
-        // Restore Last Code File Migration undoes it like a migration.
-        _backupService.Restore(_backupService.List(_projectFile).ShouldHaveSingleItem());
-        File.ReadAllText(stale.FullPath).ShouldBe(oldCode);
+        // Restore would put back only the files, out of step with the setting, so the undo is changing the setting back (#9186).
+        _dialogService.Verify(d => d.ShowMessage(
+            It.Is<string>(text => text.StartsWith("Updated 1 file(s)")
+                && text.Contains("To undo it, change the setting back (Root Namespace from OldGame to MyGame)")
+                && !text.Contains("Restore Last Code File Migration")),
+            Title, null));
+        _backupService.List(_projectFile).ShouldHaveSingleItem();
+        CreateMigrator().RestoreLast(_projectFile);
+        _dialogService.Verify(d => d.ShowMessage("This project has no code file migration to restore.",
+            "Restore Last Code File Migration", null));
+        File.ReadAllText(stale.FullPath).ShouldBe(rewritten);
+    }
+
+    // Changing the element's Namespace back offers the update again and puts the custom file back in step (#9186).
+    [Fact]
+    public void Update_PutsTheCustomFileBack_WhenAnElementsNamespaceIsClearedAndSetAgain()
+    {
+        string inUi = CustomCode("UI", "partial class ButtonClose", fileScoped: true);
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs", inUi);
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+        CustomCodeHeaderUpdater updater = CreateUpdater();
+
+        WriteFile("Components/Controls/ButtonClose.codsj", "{ \"Namespace\": \"\", \"GenerationBehavior\": 2 }");
+        updater.Update(_project, _projectFile, settings, "the Namespace of Controls/ButtonClose from UI to MyGame.Components.Controls");
+        File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("MyGame.Components.Controls", "partial class ButtonClose", fileScoped: true));
+
+        WriteFile("Components/Controls/ButtonClose.codsj", "{ \"Namespace\": \"UI\", \"GenerationBehavior\": 2 }");
+        updater.Update(_project, _projectFile, settings, "the Namespace of Controls/ButtonClose from MyGame.Components.Controls to UI");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(inUi);
+    }
+
+    // Changing the Root Namespace back offers the update again and puts the custom file back in step (#9186).
+    [Fact]
+    public void Update_PutsTheCustomFileBack_WhenTheRootNamespaceIsChangedBack()
+    {
+        string original = CustomCode("OldGame.Components.Controls", "partial class ButtonClose", fileScoped: false);
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs", original);
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+        CustomCodeHeaderUpdater updater = CreateUpdater();
+
+        updater.Update(_project, _projectFile, settings, "Root Namespace from OldGame to MyGame");
+        File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("MyGame.Components.Controls", "partial class ButtonClose", fileScoped: false));
+
+        settings.RootNamespace = "OldGame";
+        updater.Update(_project, _projectFile, settings, "Root Namespace from MyGame to OldGame");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(original);
     }
 
     [Fact]
@@ -353,6 +402,10 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         return new CustomCodeHeaderUpdater(codeGenerator, fileLocations, elementSettingsManager, rewriter,
             _backupService, _regenerator.Object, _dialogService.Object);
     }
+
+    private CodeFileMigrator CreateMigrator() => new CodeFileMigrator(new Mock<ICodeFileMigrationPlanner>().Object,
+        new CodeFileMigrationPlanFormatter(), new Mock<ICodeFileMigrationApplier>().Object, _backupService, _regenerator.Object,
+        _dialogService.Object);
 
     private static ComponentSave CreateComponent(string name)
     {

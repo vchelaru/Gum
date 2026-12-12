@@ -10,6 +10,19 @@ using ToolsUtilities;
 
 namespace Gum.ProjectServices.CodeGeneration;
 
+/// <summary>What started the change a <see cref="CodeFileBackup"/> was made for.</summary>
+public enum CodeFileBackupOrigin
+{
+    /// <summary>The Content menu's Migrate Code Files. Restore Last Code File Migration undoes it.</summary>
+    MigrateCommand,
+
+    /// <summary>
+    /// A Code tab settings edit. Restoring only the files would leave them out of step with the
+    /// setting, so the undo is changing the setting back, and Restore skips these.
+    /// </summary>
+    SettingsChange,
+}
+
 /// <summary>A backup made before a code file migration: its folder and what it holds.</summary>
 public class CodeFileBackup
 {
@@ -17,6 +30,9 @@ public class CodeFileBackup
 
     /// <summary>The backup's own folder under the backup root.</summary>
     public string Folder { get; }
+
+    /// <summary>What started the change. A backup written before this was recorded reads as <see cref="CodeFileBackupOrigin.MigrateCommand"/>.</summary>
+    public CodeFileBackupOrigin Origin { get; }
 
     /// <summary>The project the backup was made for.</summary>
     public FilePath ProjectFile { get; }
@@ -28,9 +44,10 @@ public class CodeFileBackup
     public IReadOnlyList<CodeFileCreatedEntry> CreatedFiles => _createdFiles;
 
     public CodeFileBackup(string folder, FilePath projectFile, IReadOnlyList<CodeFileBackupEntry> entries,
-        IEnumerable<CodeFileCreatedEntry> createdFiles)
+        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
     {
         Folder = folder;
+        Origin = origin;
         ProjectFile = projectFile;
         Entries = entries;
         _createdFiles = createdFiles.ToList();
@@ -120,7 +137,8 @@ public class CodeFileBackupService
     /// Copies <paramref name="files"/> into a new backup for <paramref name="projectFile"/>, then
     /// deletes that project's backups beyond the newest <see cref="MaxBackupsPerProject"/>.
     /// </summary>
-    public CodeFileBackup Create(FilePath projectFile, IReadOnlyList<FilePath> files)
+    public CodeFileBackup Create(FilePath projectFile, IReadOnlyList<FilePath> files,
+        CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
     {
         string projectFolder = GetProjectFolder(projectFile);
         string folder = CreateUniqueFolder(projectFolder, _utcNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
@@ -134,7 +152,7 @@ public class CodeFileBackupService
             entries.Add(new CodeFileBackupEntry(files[i], backupFileName, HashFile(files[i].FullPath)));
         }
 
-        CodeFileBackup backup = new CodeFileBackup(folder, projectFile, entries, Array.Empty<CodeFileCreatedEntry>());
+        CodeFileBackup backup = new CodeFileBackup(folder, projectFile, entries, Array.Empty<CodeFileCreatedEntry>(), origin);
         WriteManifest(backup);
 
         foreach (CodeFileBackup old in List(projectFile).Skip(MaxBackupsPerProject))
@@ -256,6 +274,7 @@ public class CodeFileBackupService
         Manifest manifest = new Manifest
         {
             ProjectFile = backup.ProjectFile.FullPath,
+            Origin = backup.Origin.ToString(),
             Entries = backup.Entries.Select(entry => new ManifestEntry
             {
                 OriginalPath = entry.OriginalPath.FullPath,
@@ -286,7 +305,11 @@ public class CodeFileBackupService
                 .ToList();
             IEnumerable<CodeFileCreatedEntry> createdFiles = (manifest.CreatedFiles ?? new List<ManifestCreatedFile>())
                 .Select(created => new CodeFileCreatedEntry(new FilePath(created.Path), created.Sha256));
-            return new CodeFileBackup(folder, new FilePath(manifest.ProjectFile), entries, createdFiles);
+            // Older manifests have no origin; only the Migrate Code Files command made backups then.
+            CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed)
+                ? parsed
+                : CodeFileBackupOrigin.MigrateCommand;
+            return new CodeFileBackup(folder, new FilePath(manifest.ProjectFile), entries, createdFiles, origin);
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException)
         {
@@ -299,6 +322,7 @@ public class CodeFileBackupService
     private sealed class Manifest
     {
         public string ProjectFile { get; set; } = string.Empty;
+        public string? Origin { get; set; }
         public List<ManifestEntry> Entries { get; set; } = new List<ManifestEntry>();
         public List<ManifestCreatedFile>? CreatedFiles { get; set; } = new List<ManifestCreatedFile>();
     }

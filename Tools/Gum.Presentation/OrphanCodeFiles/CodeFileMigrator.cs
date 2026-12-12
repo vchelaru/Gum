@@ -74,7 +74,8 @@ public class CodeFileMigrator
         }
         /////////////////End Early Out/////////////////
 
-        CodeFileMigrationResult result = _applier.Apply(projectFile, projectSettings, plan);
+        CodeFileBackupOrigin origin = changeDescription == null ? CodeFileBackupOrigin.MigrateCommand : CodeFileBackupOrigin.SettingsChange;
+        CodeFileMigrationResult result = _applier.Apply(projectFile, projectSettings, plan, origin);
         if (result.Error != null)
         {
             _dialogService.ShowMessage("The migration stopped: " + result.Error, MigrateTitle);
@@ -90,14 +91,27 @@ public class CodeFileMigrator
         _dialogService.ShowMessage(
             $"Migrated {changing.Count} file(s) and regenerated the affected elements' code.\n\n" +
             $"A copy of every file it changed is in:\n{result.Backup?.Folder}\n\n" +
-            $"To undo it, use {RestoreMenuPath}.",
+            (changeDescription == null
+                ? $"To undo it, use {RestoreMenuPath}."
+                : GetSettingsChangeUndoInstructions(changeDescription, "migrate")),
             MigrateTitle);
     }
 
-    /// <summary>After a confirmation, undoes the project's newest migration and reports files left as they were.</summary>
+    /// <summary>
+    /// How to undo a code file change a settings edit raised: change the setting back, since restoring
+    /// only the files would leave them out of step with it.
+    /// </summary>
+    internal static string GetSettingsChangeUndoInstructions(string changeDescription, string verb) =>
+        $"To undo it, change the setting back ({changeDescription}). Gum then offers to {verb} the files again.";
+
+    /// <summary>
+    /// After a confirmation, undoes the project's newest migration started from the Content menu and reports
+    /// files left as they were. Backups made for a settings edit are skipped; see <see cref="CodeFileBackupOrigin.SettingsChange"/>.
+    /// </summary>
     public void RestoreLast(FilePath projectFile)
     {
-        CodeFileBackup? backup = _backupService.List(projectFile).FirstOrDefault();
+        CodeFileBackup? backup = _backupService.List(projectFile)
+            .FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
 
         ///////////////////Early Out///////////////////
         if (backup == null)
