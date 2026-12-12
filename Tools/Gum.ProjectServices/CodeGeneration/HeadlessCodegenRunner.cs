@@ -217,12 +217,32 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
         // Standard Elements fallback file alone, issue #6042); otherwise the whole project.
         bool hasElementSubset = elementNames != null && elementNames.Count > 0;
         HashSet<string> printedProjectErrors = new HashSet<string>();
+        List<ElementSave> passedGate = new List<ElementSave>();
         CodeGenerationRunResult runResult = codeGenService.GenerateCodeForElements(
             project, projectSettings, new CodeGenerationRunOptions
             {
                 Elements = hasElementSubset ? ResolveElements(elementNames!, error) : null,
-                Gate = element => PassesErrorCheck(errorChecker, projectErrors, printedProjectErrors, element, project, error)
+                Gate = element =>
+                {
+                    bool passes = PassesErrorCheck(errorChecker, projectErrors, printedProjectErrors, element, project, error);
+                    if (passes)
+                    {
+                        passedGate.Add(element);
+                    }
+                    return passes;
+                }
             });
+
+        // The custom file is written once and never edited here, so a later namespace change leaves it behind.
+        foreach (ElementSave element in passedGate)
+        {
+            string? staleNamespace = CustomCodeNamespaceWarning.GetMessage(element,
+                elementSettingsManager.LoadOrCreateSettingsFor(element), projectSettings, codeGenerator, fileLocationsService);
+            if (staleNamespace != null)
+            {
+                error.WriteLine($"warning: {staleNamespace}");
+            }
+        }
 
         output.WriteLine($"Generated code for {runResult.GeneratedCount} element(s).");
 

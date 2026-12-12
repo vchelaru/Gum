@@ -561,7 +561,8 @@ public abstract class CodeOutputPluginBase : PluginBase
             _elementSettingsManager,
             _codeOutputProjectSettingsManager,
             viewModel,
-            _dispatcher);
+            _dispatcher,
+            _messenger);
 
         pluginTab.GotFocus += () => RefreshCodeDisplay();
     }

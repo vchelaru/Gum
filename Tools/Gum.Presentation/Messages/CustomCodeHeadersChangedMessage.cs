@@ -4,7 +4,8 @@ namespace Gum.Messages;
 
 /// <summary>
 /// Sent when a Code tab edit changed a setting that changes what custom code files must declare
-/// (root namespace, append folder to namespace, inheritance location), so their namespace and class
+/// (root namespace, append folder to namespace, inheritance location, or an element's own Namespace),
+/// so their namespace and class
 /// header can be rewritten to match (#5855). Never sent for a settings file reloaded from disk.
 /// </summary>
 public class CustomCodeHeadersChangedMessage

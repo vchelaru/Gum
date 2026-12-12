@@ -2,7 +2,6 @@ using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 
 namespace CodeOutputPlugin.Manager;
 
@@ -37,33 +36,15 @@ public class CustomCodeHeaderRewriter
     {
         var newNamespace = _codeGenerator.GetElementNamespace(element, elementSettings, codeOutputProjectSettings);
 
-        ////////////////Early Out/////////////////
-        // Generation would emit no namespace at all, so there is nothing to rename the existing
-        // (presumably hand-written) namespace to.
-        if (string.IsNullOrEmpty(newNamespace))
-        {
-            return;
-        }
-
-        // Matches both block-scoped ("namespace Foo") and file-scoped ("namespace Foo;") declarations.
-        var match = Regex.Match(contents,
-            @"^[ \t]*namespace[ \t]+(?<name>[^\s;{]+)",
-            RegexOptions.Multiline);
-
-        if (!match.Success)
-        {
-            return;
-        }
-        //////////////End Early Out///////////////
-
-        var nameGroup = match.Groups["name"];
-        contents = contents.Remove(nameGroup.Index, nameGroup.Length);
-        contents = contents.Insert(nameGroup.Index, newNamespace);
+        // The generated half is in newNamespace (none when it is empty), so the custom half moves there too:
+        // renamed in place, added in the form the generator uses, or removed.
+        contents = CustomCodeNamespace.SetNamespace(contents, newNamespace,
+            _codeGenerator.ResolveUseFileScopedNamespace(codeOutputProjectSettings));
     }
 
     private void RenameClassInCode(ElementSave element, CodeOutputProjectSettings codeOutputProjectSettings, ref string contents)
     {
-        var startOfLine = contents.IndexOf("partial class ");
+        var startOfLine = CustomCodeNamespace.FindPartialClass(contents);
         ////////////////Early Out/////////////////
         if (startOfLine <= -1)
         {

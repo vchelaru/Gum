@@ -1,7 +1,9 @@
 using CodeOutputPlugin.Manager;
 using CodeOutputPlugin.ViewModels;
+using CommunityToolkit.Mvvm.Messaging;
 using Gum.DataTypes;
 using Gum.Managers;
+using Gum.Messages;
 using Gum.Plugins;
 using Gum.Services;
 using Gum.ProjectServices.CodeGeneration;
@@ -39,6 +41,7 @@ public class CodeOutputTabController
     private readonly CodeOutputProjectSettingsManager _codeOutputProjectSettingsManager;
     private readonly CodeWindowViewModel _viewModel;
     private readonly IDispatcher _dispatcher;
+    private readonly IMessenger _messenger;
     private readonly HashSet<ElementSave> _pendingElements;
     private CodeOutputProjectSettings _pendingProjectSettings;
 
@@ -53,7 +56,8 @@ public class CodeOutputTabController
         CodeOutputElementSettingsManager elementSettingsManager,
         CodeOutputProjectSettingsManager codeOutputProjectSettingsManager,
         CodeWindowViewModel viewModel,
-        IDispatcher dispatcher)
+        IDispatcher dispatcher,
+        IMessenger messenger)
     {
         _view = view;
         _tabVisibility = tabVisibility;
@@ -66,6 +70,7 @@ public class CodeOutputTabController
         _codeOutputProjectSettingsManager = codeOutputProjectSettingsManager;
         _viewModel = viewModel;
         _dispatcher = dispatcher;
+        _messenger = messenger;
         _pendingElements = new HashSet<ElementSave>();
         _pendingProjectSettings = new CodeOutputProjectSettings();
     }
@@ -335,10 +340,12 @@ public class CodeOutputTabController
         CodeGenerator.CoerceToSupportedCombination(codeOutputProjectSettings);
 
         var element = _selectedState.SelectedElement;
+        string? namespaceChange = null;
         if (element != null && _view.CodeOutputElementSettings != null)
         {
-            bool debugOnlyChanged = _elementSettingsManager.LoadOrCreateSettingsFor(element).DebugOnly !=
-                _view.CodeOutputElementSettings.DebugOnly;
+            CodeOutputElementSettings saved = _elementSettingsManager.LoadOrCreateSettingsFor(element);
+            bool debugOnlyChanged = saved.DebugOnly != _view.CodeOutputElementSettings.DebugOnly;
+            namespaceChange = DescribeNamespaceChange(element, saved, _view.CodeOutputElementSettings, codeOutputProjectSettings);
 
             _elementSettingsManager.WriteSettingsForElement(element, _view.CodeOutputElementSettings);
 
@@ -350,7 +357,30 @@ public class CodeOutputTabController
             }
         }
         _codeOutputProjectSettingsManager.WriteSettingsForProject(codeOutputProjectSettings);
+
+        // The custom code file declares the namespace too, so it goes through the same update prompt a
+        // project-level namespace change uses (#9173).
+        if (namespaceChange != null)
+        {
+            _messenger.Send(new CustomCodeHeadersChangedMessage(codeOutputProjectSettings, namespaceChange));
+        }
     }
+
+    // Compares the namespace the element generates into, so clearing an override back to the default it
+    // already matched changes nothing.
+    private string? DescribeNamespaceChange(ElementSave element, CodeOutputElementSettings before,
+        CodeOutputElementSettings after, CodeOutputProjectSettings projectSettings)
+    {
+        string oldNamespace = _codeGenerator.GetElementNamespace(element, before, projectSettings);
+        string newNamespace = _codeGenerator.GetElementNamespace(element, after, projectSettings);
+        if (oldNamespace == newNamespace)
+        {
+            return null;
+        }
+        return $"the Namespace of {element.Name} from {Shown(oldNamespace)} to {Shown(newNamespace)}";
+    }
+
+    private static string Shown(string namespaceName) => namespaceName.Length == 0 ? "(none)" : namespaceName;
 
     /// <summary>
     /// Toggling Debug Only changes the generated code of the element and of every element that references it,

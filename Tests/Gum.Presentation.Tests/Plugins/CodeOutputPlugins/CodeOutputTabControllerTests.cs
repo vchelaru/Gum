@@ -1,6 +1,10 @@
 using CodeOutputPlugin;
 using CodeOutputPlugin.Manager;
 using CodeOutputPlugin.ViewModels;
+using CommunityToolkit.Mvvm.Messaging;
+using OrphanCodeFilePlugin;
+using Gum.Messages;
+using ToolsUtilities;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -45,6 +49,10 @@ public class CodeOutputTabControllerTests : BaseTestClass
     private readonly string _tempDirectory;
     private readonly List<Action> _posted = new();
     private readonly Mock<IDispatcher> _dispatcher = new();
+    private readonly StrongReferenceMessenger _messenger = new();
+    private readonly Mock<IDialogService> _headerDialog = new();
+    private readonly CodeGenerationNameVerifier _codeGenNameVerifier;
+    private readonly FixedProjectDirectoryProvider _directoryProvider;
 
     public CodeOutputTabControllerTests()
     {
@@ -59,9 +67,11 @@ public class CodeOutputTabControllerTests : BaseTestClass
             .Setup(v => v.IsValidCSharpName(It.IsAny<string>(), out whyNotValid, out error))
             .Returns(true);
         CodeGenerationNameVerifier codeGenNameVerifier = new(mockNameVerifier.Object);
+        _codeGenNameVerifier = codeGenNameVerifier;
         // Trailing separator matters: the code-generation path helpers do plain string
         // concatenation ("folder" + "Screens\\Foo.cs"), not Path.Combine.
         FixedProjectDirectoryProvider directoryProvider = new(_tempDirectory + Path.DirectorySeparatorChar);
+        _directoryProvider = directoryProvider;
         _elementSettingsManager = new CodeOutputElementSettingsManager(directoryProvider);
         LocalizationService localizationService = new();
         _codeGenerator = new CodeGenerator(codeGenNameVerifier, localizationService, _elementSettingsManager, directoryProvider);
@@ -111,7 +121,8 @@ public class CodeOutputTabControllerTests : BaseTestClass
         _elementSettingsManager,
         _codeOutputProjectSettingsManager,
         _viewModel,
-        _dispatcher.Object);
+        _dispatcher.Object,
+        _messenger);
 
     private static ScreenSave CreateScreenWithDefaultState(GumProjectSave project, string name = "MyScreen")
     {
@@ -578,5 +589,184 @@ public class CodeOutputTabControllerTests : BaseTestClass
 
         File.Exists(GeneratedFile("Components", "Widget")).ShouldBeFalse();
         File.Exists(GeneratedFile("Screens", "Host")).ShouldBeFalse();
+    }
+
+    // An element's Namespace edit in the Code tab goes through the same Update Custom Code prompt a
+    // project-level namespace change uses, so its custom file follows (#9173).
+
+    private const string UpdateTitle = "Update Custom Code";
+
+    // Routes the controller's message to the real update flow, the way MainOrphanCodeFilePlugin does.
+    private CodeFileBackupService RouteHeaderUpdates(MessageDialogResult answer)
+    {
+        CodeFileBackupService backups = new(Path.Combine(_tempDirectory, "Backups"), () => DateTime.UtcNow);
+        _headerDialog.Setup(d => d.ShowMessage(It.IsAny<string>(), UpdateTitle, It.IsAny<MessageDialogStyle?>())).Returns(answer);
+        CustomCodeHeaderUpdater updater = new(_codeGenerator,
+            new CodeGenerationFileLocationsService(_codeGenerator, _codeGenNameVerifier, _directoryProvider),
+            _elementSettingsManager,
+            new CustomCodeHeaderRewriter(_codeGenerator, new CustomCodeGenerator(_codeGenerator, _codeGenNameVerifier)),
+            backups,
+            new ElementCodeRegenerator(_codeGenerationService, _elementSettingsManager),
+            _headerDialog.Object);
+        _messenger.Register<CustomCodeHeadersChangedMessage>(this, (_, message) =>
+            updater.Update(ObjectFinder.Self.GumProjectSave!, new FilePath(Path.Combine(_tempDirectory, "Game.gumx")),
+                message.Current, message.Description));
+        return backups;
+    }
+
+    private string CustomFile(string folder, string name) => Path.Combine(_tempDirectory, folder, name + "Runtime.cs");
+
+    // Generates the widget once with the given saved settings, the way it is before the Namespace edit.
+    private CodeOutputTabController GenerateWidget(ComponentSave widget, CodeOutputProjectSettings settings,
+        GenerationBehavior behavior, string savedNamespace)
+    {
+        _view.SetupProperty(v => v.CodeOutputElementSettings, new CodeOutputElementSettings
+        {
+            GenerationBehavior = behavior,
+            Namespace = savedNamespace
+        });
+        _elementSettingsManager.WriteSettingsForElement(widget, _view.Object.CodeOutputElementSettings!);
+        CodeOutputTabController controller = CreateController();
+        controller.GenerateCodeForElement(showPopups: false, widget, settings);
+        return controller;
+    }
+
+    private void EditNamespace(CodeOutputTabController controller, CodeOutputProjectSettings settings, string newNamespace)
+    {
+        _view.Object.CodeOutputElementSettings!.Namespace = newNamespace;
+        controller.HandleCodeOutputPropertyChanged(settings);
+    }
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_CustomFileDeclaresTheNewNamespace()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        string customFile = CustomFile("Components", "Widget");
+        File.ReadAllText(customFile).ShouldContain("namespace MyGame.Components");
+        File.WriteAllText(customFile, File.ReadAllText(customFile).Replace("partial void CustomInitialize()", "// hand-written\n    partial void CustomInitialize()"));
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "UI");
+
+        _headerDialog.Verify(d => d.ShowMessage(
+            It.Is<string>(text => text.StartsWith("You changed the Namespace of Widget from MyGame.Components to UI.")
+                && text.Contains("  Components/WidgetRuntime.cs")),
+            UpdateTitle, It.Is<MessageDialogStyle?>(style => style != null)), Times.Once);
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
+        string custom = File.ReadAllText(customFile);
+        custom.ShouldContain("namespace UI;");
+        custom.ShouldContain("// hand-written");
+    }
+
+    // The reported flow: the element generates manually (Code tab, All, Generate manually), then its Namespace changes.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChangedOnManualElement_UpdatesBothFiles()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: false);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateManually, savedNamespace: "");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "UI");
+
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
+        File.ReadAllText(CustomFile("Components", "Widget")).ShouldContain("namespace UI;");
+    }
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceClearedThenSetAgain_CustomFileFollowsEachTime()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "UI");
+        string customFile = CustomFile("Components", "Widget");
+        File.ReadAllText(customFile).ShouldContain("namespace UI;");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "");
+        File.ReadAllText(customFile).ShouldContain("namespace MyGame.Components;");
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace MyGame.Components");
+
+        EditNamespace(controller, settings, "UI");
+        File.ReadAllText(customFile).ShouldContain("namespace UI;");
+        _headerDialog.Verify(d => d.ShowMessage(
+            It.Is<string>(text => text.StartsWith("You changed the Namespace of Widget from UI to MyGame.Components.")),
+            UpdateTitle, It.Is<MessageDialogStyle?>(style => style != null)), Times.Once);
+    }
+
+    // With no Root Namespace, clearing the override leaves the generated half with no namespace, so the custom half loses its own.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceClearedWithNoRootNamespace_RemovesTheCustomFilesNamespace()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        settings.RootNamespace = "";
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "UI");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "");
+
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldNotContain("namespace");
+        string custom = File.ReadAllText(CustomFile("Components", "Widget"));
+        custom.ShouldNotContain("namespace");
+        custom.ShouldContain("partial class WidgetRuntime");
+    }
+
+    // The reported project: no Root Namespace, so the custom file starts in the global namespace, then the element gets one.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceSetWithNoRootNamespace_AddsTheNamespaceToTheCustomFile()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: false);
+        settings.RootNamespace = "";
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateManually, savedNamespace: "");
+        File.ReadAllText(CustomFile("Components", "Widget")).ShouldNotContain("namespace");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "UI");
+
+        File.ReadAllText(GeneratedFile("Components", "Widget")).ShouldContain("namespace UI");
+        CustomCodeNamespace.GetDeclaredNamespace(File.ReadAllText(CustomFile("Components", "Widget"))).ShouldBe("UI");
+    }
+
+    // Typing the namespace the element already generates into is no change.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceSetToTheDefaultItAlreadyHad_AsksNothing()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "MyGame.Components");
+        _view.Object.CodeOutputElementSettings!.GenerationBehavior = GenerationBehavior.GenerateManually;
+        controller.HandleCodeOutputPropertyChanged(settings);
+
+        _headerDialog.Verify(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Never);
+    }
+
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChangeCanceled_LeavesTheCustomFileAndKeepsNoBackup()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        string before = File.ReadAllText(CustomFile("Components", "Widget"));
+        CodeFileBackupService backups = RouteHeaderUpdates(MessageDialogResult.Negative);
+
+        EditNamespace(controller, settings, "UI");
+
+        File.ReadAllText(CustomFile("Components", "Widget")).ShouldBe(before);
+        backups.List(new FilePath(Path.Combine(_tempDirectory, "Game.gumx"))).ShouldBeEmpty();
+    }
+
+    // The Code tab's settings are not in the undo history, so Restore Last Code File Migration is the way back.
+    [Fact]
+    public void HandleCodeOutputPropertyChanged_NamespaceChanged_RestorePutsTheCustomFileBack()
+    {
+        (ComponentSave widget, _, _, CodeOutputProjectSettings settings) = SetUpDebugOnlyProject(hostAuto: false, widgetAuto: true);
+        CodeOutputTabController controller = GenerateWidget(widget, settings, GenerationBehavior.GenerateAutomaticallyOnPropertyChange, savedNamespace: "");
+        string before = File.ReadAllText(CustomFile("Components", "Widget"));
+        CodeFileBackupService backups = RouteHeaderUpdates(MessageDialogResult.Affirmative);
+
+        EditNamespace(controller, settings, "UI");
+        backups.Restore(backups.List(new FilePath(Path.Combine(_tempDirectory, "Game.gumx"))).ShouldHaveSingleItem());
+
+        File.ReadAllText(CustomFile("Components", "Widget")).ShouldBe(before);
     }
 }

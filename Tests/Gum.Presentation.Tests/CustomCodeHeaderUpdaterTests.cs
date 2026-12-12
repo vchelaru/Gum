@@ -185,6 +185,132 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("MyGame.Components.Controls", expectedHeader, fileScoped));
     }
 
+    // A custom file with no namespace is stale once its generated half has one, and gets the generator's form (#9173).
+    [Fact]
+    public void Update_AddsANamespaceToACustomFileThatHasNone()
+    {
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs",
+            "using System;\n\npartial class ButtonClose\n{\n    partial void CustomInitialize()\n    {\n        Width = 10;\n    }\n}\n");
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, settings, "Root Namespace from (none) to MyGame");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(
+            "using System;\n\nnamespace MyGame.Components.Controls;\n\npartial class ButtonClose\n{\n    partial void CustomInitialize()\n    {\n        Width = 10;\n    }\n}\n");
+        _regenerator.Verify(r => r.Regenerate("Controls/ButtonClose", settings), Times.Once);
+    }
+
+    // With no namespace to generate into, the generated half is in the global namespace, so the custom half's namespace goes.
+    [Fact]
+    public void Update_RemovesTheNamespace_WhenTheRootNamespaceIsCleared()
+    {
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs",
+            CustomCode("MyGame.Components.Controls", "partial class ButtonClose", fileScoped: false));
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.RootNamespace = "";
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, settings, "Root Namespace from MyGame to (none)");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(
+            "partial class ButtonClose\n{\n    partial void CustomInitialize()\n    {\n        Width = 10;\n    }\n}\n");
+    }
+
+    // An element's own Namespace replaces the root and folder namespace, so a root change leaves its file alone.
+    [Fact]
+    public void Update_LeavesAnElementWithItsOwnNamespace_WhenTheRootNamespaceChanges()
+    {
+        string own = CustomCode("UI", "partial class ButtonClose", fileScoped: true);
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs", own);
+        WriteFile("Components/Controls/ButtonClose.codsj", "{ \"Namespace\": \"UI\", \"GenerationBehavior\": 2 }");
+        FilePath derived = WriteFile("Components/Controls/Icon.cs", CustomCode("OldGame.Components.Controls", "partial class Icon", fileScoped: true));
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, settings, "Root Namespace from OldGame to MyGame");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(own);
+        File.ReadAllText(derived.FullPath).ShouldContain("namespace MyGame.Components.Controls;");
+        _regenerator.Verify(r => r.Regenerate("Controls/ButtonClose", It.IsAny<CodeOutputProjectSettings>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true, "\r\n")]
+    [InlineData(false, "\n")]
+    public void Update_KeepsTheFilesByteOrderMarkAndLineEndings(bool byteOrderMark, string newLine)
+    {
+        string oldCode = CustomCode("OldGame.Components.Controls", "partial class ButtonClose", fileScoped: false).Replace("\n", newLine);
+        string fullPath = Path.Combine(_tempDirectory, "Components", "Controls", "ButtonClose.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, oldCode, new System.Text.UTF8Encoding(byteOrderMark));
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, CreateProjectSettings(), "Root Namespace from OldGame to MyGame");
+
+        byte[] bytes = File.ReadAllBytes(fullPath);
+        (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF).ShouldBe(byteOrderMark);
+        File.ReadAllText(fullPath).ShouldBe(oldCode.Replace("OldGame", "MyGame"));
+    }
+
+    // A file that cannot be written stops the update and puts back every file already written.
+    [Fact]
+    public void Update_ReportsAReadOnlyFile_AndPutsEveryFileBack()
+    {
+        string buttonCode = CustomCode("OldGame.Components.Controls", "partial class ButtonClose", fileScoped: true);
+        string iconCode = CustomCode("OldGame.Components.Controls", "partial class Icon", fileScoped: true);
+        FilePath button = WriteFile("Components/Controls/ButtonClose.cs", buttonCode);
+        FilePath icon = WriteFile("Components/Controls/Icon.cs", iconCode);
+        File.SetAttributes(icon.FullPath, FileAttributes.ReadOnly);
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        try
+        {
+            CreateUpdater().Update(_project, _projectFile, CreateProjectSettings(), "Root Namespace from OldGame to MyGame");
+        }
+        finally
+        {
+            // The backup copy keeps the attribute too.
+            foreach (string file in Directory.EnumerateFiles(_tempDirectory, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+
+        _dialogService.Verify(d => d.ShowMessage(It.Is<string>(text => text.StartsWith("The update stopped:")), Title, null), Times.Once);
+        File.ReadAllText(button.FullPath).ShouldBe(buttonCode);
+        File.ReadAllText(icon.FullPath).ShouldBe(iconCode);
+        _regenerator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void Update_AsksNothing_WhenTheCustomFileIsMissing()
+    {
+        CreateUpdater().Update(_project, _projectFile, CreateProjectSettings(), "Root Namespace from OldGame to MyGame");
+
+        _dialogService.VerifyNoOtherCalls();
+        _regenerator.VerifyNoOtherCalls();
+    }
+
+    // An element's own Namespace is used as it is: Append Folder to Namespace adds nothing to it.
+    [Fact]
+    public void Update_UsesAnElementsOwnNamespaceWithoutItsFolder()
+    {
+        FilePath custom = WriteFile("Components/Controls/ButtonClose.cs", CustomCode("MyGame.Components.Controls", "partial class ButtonClose", fileScoped: true));
+        WriteFile("Components/Controls/ButtonClose.codsj", "{ \"Namespace\": \"UI\", \"GenerationBehavior\": 1 }");
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater().Update(_project, _projectFile, CreateProjectSettings(), "the Namespace of Controls/ButtonClose from MyGame.Components.Controls to UI");
+
+        File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("UI", "partial class ButtonClose", fileScoped: true));
+    }
+
     /// <summary>A custom code file holding hand-written code, in either namespace form.</summary>
     private static string CustomCode(string namespaceName, string classHeader, bool fileScoped) => fileScoped
         ? $"namespace {namespaceName};\n\n{classHeader}\n{{\n    partial void CustomInitialize()\n    {{\n        Width = 10;\n    }}\n}}\n"
