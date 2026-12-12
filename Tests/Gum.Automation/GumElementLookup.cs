@@ -1,9 +1,19 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using Gum.Wireframe;
 using RenderingLibrary;
 
 namespace Gum.Automation;
+
+/// <summary>Thrown when a driver call or script line cannot do what it was asked.</summary>
+public sealed class GumAutomationException : Exception
+{
+    /// <summary>Creates the exception.</summary>
+    public GumAutomationException(string message) : base(message) { }
+}
 
 /// <summary>
 /// Finds an element by name for automation. The desktop driver (<c>GumDriver</c>) and the web
@@ -25,6 +35,9 @@ public static class GumElementLookup
     /// components (TextInstance, Background) is reached through its named parent. The first segment
     /// also matches a root by its own name. Returns null when no root has a match.
     /// </summary>
+    /// <exception cref="GumAutomationException">
+    /// A segment matches several elements at the same shallowest depth.
+    /// </exception>
     public static GraphicalUiElement? Find(IEnumerable<GraphicalUiElement?> roots, string path)
     {
         string[] segments = path.Split('.');
@@ -34,10 +47,10 @@ public static class GumElementLookup
             {
                 continue;
             }
-            GraphicalUiElement? current = root.Name == segments[0] ? root : root.FindByName(segments[0]);
+            GraphicalUiElement? current = root.Name == segments[0] ? root : FindShallowest(root, segments[0], path);
             for (int i = 1; i < segments.Length && current != null; i++)
             {
-                current = current.FindByName(segments[i]);
+                current = FindShallowest(current, segments[i], path);
             }
             if (current != null)
             {
@@ -45,5 +58,41 @@ public static class GumElementLookup
             }
         }
         return null;
+    }
+
+    // Breadth-first one depth at a time, so every match at the first depth that has one is seen.
+    private static GraphicalUiElement? FindShallowest(GraphicalUiElement parent, string name, string path)
+    {
+        List<GraphicalUiElement> level = new List<GraphicalUiElement> { parent };
+        while (level.Count > 0)
+        {
+            List<GraphicalUiElement> next = new List<GraphicalUiElement>();
+            foreach (GraphicalUiElement element in level)
+            {
+                foreach (GraphicalUiElement child in element.Children)
+                {
+                    next.Add(child);
+                }
+            }
+            List<GraphicalUiElement> matches = next.Where(element => element.Name == name).ToList();
+            if (matches.Count == 1)
+            {
+                return matches[0];
+            }
+            if (matches.Count > 1)
+            {
+                throw new GumAutomationException(
+                    $"'{path}' matches {matches.Count} elements: {string.Join(", ", matches.Select(Describe))}. Use a dotted path.");
+            }
+            level = next;
+        }
+        return null;
+    }
+
+    private static string Describe(GraphicalUiElement element)
+    {
+        string fullPath = string.Join(".", element.AncestorsAndSelf().Reverse().Select(ancestor => ancestor.Name));
+        return string.Format(CultureInfo.InvariantCulture, "{0} at ({1}, {2}, {3}x{4})",
+            fullPath, element.AbsoluteLeft, element.AbsoluteTop, element.AbsoluteWidth, element.AbsoluteHeight);
     }
 }

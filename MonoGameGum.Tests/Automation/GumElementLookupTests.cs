@@ -1,5 +1,6 @@
 using Gum.Automation;
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Wireframe;
 using Shouldly;
 using Xunit;
@@ -39,5 +40,63 @@ public class GumElementLookupTests : BaseTestClass
         found.ShouldNotBeNull();
         found.ShouldBeSameAs(second.Visual.FindByName("TextInstance"));
         GumElementLookup.Find(service, "Second.NoSuchChild").ShouldBeNull();
+    }
+
+    [Fact]
+    public void Find_TwoSameNameElementsAtTheShallowestDepth_ThrowsListingEachWithItsRect()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        ContainerRuntime first = new ContainerRuntime { Name = "Ok", X = 10, Y = 20, Width = 30, Height = 40 };
+        service.Root.Children.Add(first);
+        ContainerRuntime second = new ContainerRuntime { Name = "Ok", X = 50, Y = 60, Width = 70, Height = 80 };
+        service.Root.Children.Add(second);
+        service.Root.UpdateLayout();
+
+        GumAutomationException exception = Should.Throw<GumAutomationException>(() => GumElementLookup.Find(service, "Ok"));
+
+        exception.Message.ShouldBe(
+            "'Ok' matches 2 elements: Main Root.Ok at (10, 20, 30x40), Main Root.Ok at (50, 60, 70x80). Use a dotted path.");
+    }
+
+    [Fact]
+    public void Find_SameNameAtDifferentDepths_ReturnsTheShallowest()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        ContainerRuntime panel = new ContainerRuntime { Name = "Panel" };
+        service.Root.Children.Add(panel);
+        panel.Children.Add(new ContainerRuntime { Name = "Ok" });
+        ContainerRuntime shallow = new ContainerRuntime { Name = "Ok" };
+        service.Root.Children.Add(shallow);
+
+        GumElementLookup.Find(service, "Ok").ShouldBeSameAs(shallow);
+    }
+
+    [Fact]
+    public void Find_TieInRootButOneMatchInModalRoot_ReturnsTheModalRootOne()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        service.Root.Children.Add(new ContainerRuntime { Name = "Ok" });
+        service.Root.Children.Add(new ContainerRuntime { Name = "Ok" });
+        ContainerRuntime inModal = new ContainerRuntime { Name = "Ok" };
+        service.ModalRoot.Children.Add(inModal);
+
+        GumElementLookup.Find(service, "Ok").ShouldBeSameAs(inModal);
+    }
+
+    [Fact]
+    public void Find_TieUnderDifferentParents_DottedPathResolvesIt()
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        ContainerRuntime left = new ContainerRuntime { Name = "Left" };
+        service.Root.Children.Add(left);
+        left.Children.Add(new ContainerRuntime { Name = "Ok" });
+        ContainerRuntime right = new ContainerRuntime { Name = "Right" };
+        service.Root.Children.Add(right);
+        ContainerRuntime rightOk = new ContainerRuntime { Name = "Ok" };
+        right.Children.Add(rightOk);
+
+        Should.Throw<GumAutomationException>(() => GumElementLookup.Find(service, "Ok"))
+            .Message.ShouldStartWith("'Ok' matches 2 elements: Main Root.Left.Ok at ");
+        GumElementLookup.Find(service, "Right.Ok").ShouldBeSameAs(rightOk);
     }
 }

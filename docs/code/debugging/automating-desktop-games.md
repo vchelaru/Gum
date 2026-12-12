@@ -161,7 +161,11 @@ A script is an `.ndjson` file: one JSON command per line. Blank lines and lines 
 | `assert` | `{"cmd":"assert","target":"AgreeBox","property":"IsChecked","equals":true}` | Reads the property from the Forms control, or from the visual if the control has none, and fails if it differs; `equals` is a string, number, bool or null |
 | `screenshot` | `{"cmd":"screenshot","path":"out.png"}` | Saves the Gum UI, drawn on black without your game's own scene, to a PNG relative to the working folder; see [Screenshots of the Whole Game](#screenshots-of-the-whole-game) |
 
+<<<<<<< HEAD
 `target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`. A `move`, `click`, `drag` or `scroll` on a hidden element, or on one inside a hidden parent, fails with `'<name>' is not visible` and sends no input. `assert` still reads hidden elements. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+=======
+`target` is an element's `Name`, or a dotted path such as `OptionsComboBox.TextInstance` for a name inside a component. Gum searches `ModalRoot` first, then `PopupRoot` (open drop-downs), then `Root`, and uses the first that has a match. When the closest matches tie, such as two buttons that each contain a `TextInstance`, the line fails and lists every match with its position and size, so use a dotted path. Positions are pixels in the game window. Each input command waits until Gum has processed it, so an `assert` right after a `click` sees the result. Use `step` when your own code needs extra frames to react, such as a page that builds on the next frame.
+>>>>>>> f57e4a425 (Gum.Automation: fail when a name matches several elements at the same depth)
 
 ## Running a Script
 
