@@ -174,6 +174,7 @@ internal sealed class MonoGameFrameStepper
     private readonly FieldInfo _accumulatedElapsedTime;
     private readonly FieldInfo _previousTicks;
     private readonly FieldInfo _gameTimer;
+    private readonly Stopwatch _frozenTimer = new Stopwatch();
 
     /// <summary>Creates a stepper and switches <paramref name="game"/> to a fixed time step.</summary>
     /// <exception cref="GumAutomationException">This MonoGame lacks a field the stepper writes.</exception>
@@ -207,10 +208,36 @@ internal sealed class MonoGameFrameStepper
     /// <summary>Runs one frame: one Update at <see cref="Game.TargetElapsedTime"/>, then Draw.</summary>
     public void Step()
     {
-        // Before the first frame the timer is null; RunOneFrame starts it near zero.
+        // RunOneFrame spends real time before Tick reads the timer (InactiveSleepTime when the window is
+        // unfocused, plus whatever a busy machine adds), and each 1/60 s of it is a catch-up Update. So Tick
+        // reads a stopped timer at zero instead, and the game gets its own timer back afterwards. Before the
+        // first frame the timer is null and RunOneFrame starts one after initializing; skipping the inactive
+        // sleep keeps that frame to one Update too.
         Stopwatch? timer = (Stopwatch?)_gameTimer.GetValue(_game);
-        _previousTicks.SetValue(_game, timer?.Elapsed.Ticks ?? 0L);
+        TimeSpan inactiveSleepTime = _game.InactiveSleepTime;
+        if (timer != null)
+        {
+            _frozenTimer.Reset();
+            _gameTimer.SetValue(_game, _frozenTimer);
+        }
+        _previousTicks.SetValue(_game, 0L);
         _accumulatedElapsedTime.SetValue(_game, _game.TargetElapsedTime);
-        _game.RunOneFrame();
+        _game.InactiveSleepTime = TimeSpan.Zero;
+        try
+        {
+            _game.RunOneFrame();
+        }
+        finally
+        {
+            _game.InactiveSleepTime = inactiveSleepTime;
+            if (timer != null)
+            {
+                _gameTimer.SetValue(_game, timer);
+            }
+            // A frame run without the stepper then starts from now, not from the frozen timer's zero.
+            Stopwatch? running = (Stopwatch?)_gameTimer.GetValue(_game);
+            _previousTicks.SetValue(_game, running?.Elapsed.Ticks ?? 0L);
+            _accumulatedElapsedTime.SetValue(_game, TimeSpan.Zero);
+        }
     }
 }
