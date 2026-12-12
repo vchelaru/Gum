@@ -156,6 +156,47 @@ public class GumAutomationServeTests : BaseTestClass
     }
 
     [Fact]
+    public void Serve_BadRequests_AnswerAnErrorStatusAndKeepTheSession()
+    {
+        GumAutomationHost host = Serve();
+        int port = host.ServeEndpoint!.Port;
+        List<string> statusLines = new();
+        Thread client = new Thread(() =>
+        {
+            statusLines.Add(SendRaw(port, "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n"));
+            statusLines.Add(SendRaw(port, "POST / HTTP/1.1\r\nContent-Length: 2000000000\r\n\r\n"));
+            statusLines.Add(SendRaw(port, "GET / HTTP/1.1\r\n\r\n"));
+            statusLines.Add(SendRaw(port, "POST / HTTP/1.1\r\nContent-Length: 14\r\n\r\n{\"cmd\":\"quit\"}"));
+        }) { IsBackground = true };
+        client.Start();
+
+        RunGameLoop(host);
+
+        client.Join(TimeSpan.FromSeconds(10)).ShouldBeTrue("the client did not get every response");
+        statusLines.ShouldBe(new[]
+        {
+            "HTTP/1.1 400 Bad Request",
+            "HTTP/1.1 400 Bad Request",
+            "HTTP/1.1 405 Method Not Allowed",
+            "HTTP/1.1 200 OK",
+        });
+        host.Result.ShouldNotBeNull().Passed.ShouldBeTrue();
+    }
+
+    /// <summary>Sends <paramref name="request"/> as-is and returns the response's status line.</summary>
+    private static string SendRaw(int port, string request)
+    {
+        using System.Net.Sockets.TcpClient tcp = new System.Net.Sockets.TcpClient();
+        tcp.Connect(IPAddress.Loopback, port);
+        System.Net.Sockets.NetworkStream stream = tcp.GetStream();
+        stream.ReadTimeout = 10_000;
+        byte[] bytes = Encoding.ASCII.GetBytes(request);
+        stream.Write(bytes, 0, bytes.Length);
+        using StreamReader reader = new StreamReader(stream);
+        return reader.ReadLine() ?? "";
+    }
+
+    [Fact]
     public void Serve_GameThrowsDuringAServedFrame_AnswersTheRequestWithTheFailureAndEnds()
     {
         GumScriptResult? finished = null;

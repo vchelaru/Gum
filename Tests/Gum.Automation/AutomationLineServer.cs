@@ -15,6 +15,7 @@ namespace Gum.Automation;
 internal sealed class AutomationLineServer : IDisposable
 {
     private const int MaxHeaderBytes = 64 * 1024;
+    private const int MaxBodyBytes = 1024 * 1024;
     private readonly TcpListener _listener;
 
     /// <summary>Starts listening on 127.0.0.1:<paramref name="port"/>; 0 picks a free port.</summary>
@@ -149,7 +150,8 @@ internal sealed class AutomationLineServer : IDisposable
             }
             string name = line.Substring(0, colon).Trim();
             string value = line.Substring(colon + 1).Trim();
-            if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) && !int.TryParse(value, out length))
+            if (name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
+                && (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out length) || length > MaxBodyBytes))
             {
                 error = "malformed";
                 return null;
