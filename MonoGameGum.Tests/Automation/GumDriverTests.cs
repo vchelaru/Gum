@@ -430,15 +430,192 @@ public class GumDriverTests : BaseTestClass
         coverClicks.ShouldBe(0);
     }
 
+    [Fact]
+    public void Click_TargetCoveredBySibling_FailsAfterTenFramesWithoutPushing()
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        Button cover = new Button { Name = "Cover" };
+        cover.AddToRoot();
+        int clicks = 0;
+        int coverPushes = 0;
+        button.Click += (_, _) => clicks++;
+        cover.Visual.Push += (_, _) => coverPushes++;
+
+        Should.Throw<GumAutomationException>(() => _driver.Click("Ok"))
+            .Message.ShouldBe("'Ok' is covered by 'Cover'.");
+
+        // The move frame, then ten frames waiting for the cover to go.
+        _driver.FrameCount.ShouldBe(11);
+        _driver.Cursor.PrimaryHeld.ShouldBeFalse();
+        clicks.ShouldBe(0);
+        coverPushes.ShouldBe(0);
+    }
+
+    [Fact]
+    public void ClickByText_TargetCoveredBySibling_FailsNamingTheText()
+    {
+        Button button = new Button { Text = "New Game" };
+        button.AddToRoot();
+        Button cover = new Button { Name = "Cover" };
+        cover.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","text":"New Game"}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe("text 'New Game' is covered by 'Cover'.");
+        clicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Click_CoverRemovedOnThirdFrame_Clicks()
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        Button cover = new Button { Name = "Cover" };
+        cover.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        GumDriver driver = DriverWithFrameHook(frame =>
+        {
+            if (frame == 3)
+            {
+                cover.RemoveFromRoot();
+            }
+        });
+        driver.Install();
+
+        driver.Click("Ok");
+
+        clicks.ShouldBe(1);
+        driver.FrameCount.ShouldBe(5);
+    }
+
+    [Fact]
+    public void Click_TargetUnderModalWithoutEvents_FailsWithoutPushing()
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        // Forms sends input only to the top modal child, so nothing in Root is under the cursor.
+        ContainerRuntime modal = new ContainerRuntime { Width = 400, Height = 400, HasEvents = false };
+        Gum.GumService.Default.ModalRoot.AddChild(modal);
+
+        Should.Throw<GumAutomationException>(() => _driver.Click("Ok"))
+            .Message.ShouldBe("'Ok' is not receiving the cursor (blocked, for example by a modal).");
+
+        _driver.FrameCount.ShouldBe(11);
+        _driver.Cursor.PrimaryHeld.ShouldBeFalse();
+        clicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Click_InputBlockedTarget_FailsWithoutPushing()
+    {
+        Button button = new Button { Name = "A" };
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+        button.Visual.IsInputBlocked = true;
+
+        Should.Throw<GumAutomationException>(() => _driver.Click("A"))
+            .Message.ShouldBe("'A' is not receiving the cursor (blocked, for example by a modal).");
+
+        _driver.Cursor.PrimaryHeld.ShouldBeFalse();
+        clicks.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Click_TextInsideButton_ClicksTheButton()
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+
+        _driver.Click("TextInstance");
+
+        clicks.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("click")]
+    [InlineData("drag")]
+    [InlineData("scroll")]
+    public void TargetedInput_CoveredWithCustomSink_FailsWithoutPushOrWheel(string command)
+    {
+        Button button = new Button { Name = "Ok" };
+        button.AddToRoot();
+        Button cover = new Button { Name = "Cover" };
+        cover.AddToRoot();
+        // The game's own cursor: Forms reads it, and the sink feeds it.
+        ScriptedCursor gameCursor = new ScriptedCursor();
+        FormsUtilities.SetCursor(gameCursor);
+        RecordingInput input = new RecordingInput(gameCursor);
+        GumDriver driver = GumDriver.ForGumService(Gum.GumService.Default);
+        driver.Input = input;
+        driver.Install();
+
+        Action call = command switch
+        {
+            "click" => () => driver.Click("Ok"),
+            "drag" => () => driver.Drag("Ok", 300, 40),
+            _ => () => driver.Scroll("Ok", detents: -1),
+        };
+
+        Should.Throw<GumAutomationException>(call).Message.ShouldBe("'Ok' is covered by 'Cover'.");
+        input.Calls.Count.ShouldBe(1);
+        input.Calls[0].ShouldStartWith("MoveTo ");
+    }
+
+    private static GumDriver DriverWithFrameHook(Action<int> beforeFrame)
+    {
+        Gum.GumService service = Gum.GumService.Default;
+        TimeSpan step = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60);
+        TimeSpan total = TimeSpan.Zero;
+        int frame = 0;
+        return new GumDriver(
+            () =>
+            {
+                frame++;
+                beforeFrame(frame);
+                total += step;
+                service.Update(new Microsoft.Xna.Framework.GameTime(total, step));
+            },
+            () => GumDriver.RootsOf(service));
+    }
+
     private sealed class RecordingInput : IScriptedInput
     {
+        // When set, the game cursor this sink feeds, as a game routing input through its own cursor would.
+        private readonly ScriptedCursor? _cursor;
+
+        public RecordingInput(ScriptedCursor? cursor = null)
+        {
+            _cursor = cursor;
+        }
+
         public List<string> Calls { get; } = new();
 
-        public void MoveTo(int x, int y) => Calls.Add($"MoveTo {x},{y}");
+        public void MoveTo(int x, int y)
+        {
+            Calls.Add($"MoveTo {x},{y}");
+            _cursor?.MoveTo(x, y);
+        }
 
-        public void SetButton(MouseButton button, bool held) => Calls.Add($"SetButton {button} {held}");
+        public void SetButton(MouseButton button, bool held)
+        {
+            Calls.Add($"SetButton {button} {held}");
+            _cursor?.SetButton(button, held);
+        }
 
-        public void Scroll(int detents) => Calls.Add($"Scroll {detents}");
+        public void Scroll(int detents)
+        {
+            Calls.Add($"Scroll {detents}");
+            _cursor?.Scroll(detents);
+        }
 
         public void SetKey(GumKeys key, bool held) => Calls.Add($"SetKey {key} {held}");
 

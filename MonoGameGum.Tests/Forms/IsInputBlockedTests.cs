@@ -158,7 +158,8 @@ public class IsInputBlockedTests : BaseTestClass
         button.Click += (_, _) => clicks++;
 
         button.Visual.IsInputBlocked = true;
-        _driver.Click("A");
+        (int x, int y) = _driver.CenterOf("A");
+        _driver.Click(x, y);
 
         clicks.ShouldBe(0);
     }
@@ -173,7 +174,8 @@ public class IsInputBlockedTests : BaseTestClass
         button.Click += (_, _) => clicks++;
 
         screen.IsInputBlocked = true;
-        _driver.Click("A");
+        (int x, int y) = _driver.CenterOf("A");
+        _driver.Click(x, y);
 
         clicks.ShouldBe(0);
     }
@@ -202,7 +204,8 @@ public class IsInputBlockedTests : BaseTestClass
         button.Click += (_, _) => clicks++;
 
         button.Visual.IsInputBlocked = true;
-        _driver.Click("Modal");
+        (int x, int y) = _driver.CenterOf("Modal");
+        _driver.Click(x, y);
 
         clicks.ShouldBe(0);
     }

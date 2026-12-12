@@ -18,7 +18,9 @@ namespace Gum.Automation;
 /// and a release frame. Call <see cref="Install"/> once before driving. A call that aims input at a
 /// named element throws <see cref="GumAutomationException"/> without sending input when that element
 /// or an ancestor is not visible or it is clipped out of view, and aims at the part a clipping ancestor
-/// leaves showing; <see cref="Find"/> and <see cref="Read(string, string)"/> still reach hidden elements.
+/// leaves showing; <see cref="Find"/> and <see cref="Read(string, string)"/> still reach hidden elements. A click, drag
+/// or scroll on a named element waits up to 10 frames while something else is the Forms cursor's
+/// VisualOver there, then throws naming it without pressing or scrolling.
 /// </remarks>
 public sealed partial class GumDriver
 {
@@ -252,17 +254,60 @@ public sealed partial class GumDriver
         SetButton(button, held: false);
     }
 
-    /// <summary>Clicks the center of <paramref name="name"/>.</summary>
+    /// <summary>Clicks the center of <paramref name="name"/>, once nothing covers it.</summary>
     public void Click(string name, MouseButton button = MouseButton.Primary) => Click(Find(name), button, Quoted(name));
 
-    /// <summary>Clicks the center of <paramref name="element"/>.</summary>
+    /// <summary>Clicks the center of <paramref name="element"/>, once nothing covers it.</summary>
     public void Click(GraphicalUiElement element, MouseButton button = MouseButton.Primary) =>
         Click(element, button, Quoted(element.Name));
 
     internal void Click(GraphicalUiElement element, MouseButton button, string label)
     {
         (int x, int y) = VisibleCenterOf(element, label);
-        Click(x, y, button);
+        MoveTo(x, y);
+        WaitUntilUncovered(element, label);
+        SetButton(button, held: true);
+        SetButton(button, held: false);
+    }
+
+    // Frames a covered input target is given to come clear before the call fails.
+    private const int CoveredWaitFrames = 10;
+
+    // Called with the cursor on the target. Input lands on the cursor's VisualOver, so when that is
+    // something other than the target, inside it or one of its ancestors, the target is covered: wait
+    // for the cover to go, then fail without sending the button or wheel. A null VisualOver is fine only
+    // for a target without events, which never becomes VisualOver; for one with events it means the
+    // input is going nowhere, for example blocked by a modal.
+    private void WaitUntilUncovered(GraphicalUiElement target, string label)
+    {
+        bool targetHasEvents = (target as InteractiveGue)?.HasEvents == true;
+        for (int waited = 0; ; waited++)
+        {
+            InteractiveGue? over = FormsUtilities.Cursor?.VisualOver;
+            if (over == null ? !targetHasEvents : IsAncestorOrSelf(over, target) || IsAncestorOrSelf(target, over))
+            {
+                return;
+            }
+            if (waited == CoveredWaitFrames)
+            {
+                throw new GumAutomationException(over == null
+                    ? $"{label} is not receiving the cursor (blocked, for example by a modal)."
+                    : $"{label} is covered by '{over.Name}'.");
+            }
+            Step();
+        }
+    }
+
+    private static bool IsAncestorOrSelf(GraphicalUiElement ancestor, GraphicalUiElement element)
+    {
+        for (GraphicalUiElement? item = element; item != null; item = item.Parent as GraphicalUiElement)
+        {
+            if (item == ancestor)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -280,6 +325,7 @@ public sealed partial class GumDriver
     {
         (int fromX, int fromY) = VisibleCenterOf(element, label);
         MoveTo(fromX, fromY);
+        WaitUntilUncovered(element, label);
         SetButton(MouseButton.Primary, held: true);
         moveFrames = Math.Max(1, moveFrames);
         for (int i = 1; i <= moveFrames; i++)
@@ -301,6 +347,7 @@ public sealed partial class GumDriver
     internal void Scroll(GraphicalUiElement element, int detents, string label)
     {
         MoveTo(element, label);
+        WaitUntilUncovered(element, label);
         Sink.Scroll(detents);
         Step();
     }
