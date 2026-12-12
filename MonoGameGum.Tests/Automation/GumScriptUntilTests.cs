@@ -101,7 +101,7 @@ public class GumScriptUntilTests : BaseTestClass
     [InlineData("""{"cmd":"until","target":"AgreeBox","within":1}""", "visible")]
     [InlineData("""{"cmd":"until","target":"AgreeBox","visible":true,"property":"IsChecked","equals":true,"within":1}""", "not both")]
     [InlineData("""{"cmd":"until","target":"AgreeBox","property":"IsChecked","within":1}""", "equals")]
-    [InlineData("""{"cmd":"until","target":"AgreeBox","equals":true,"within":1}""", "property")]
+    [InlineData("""{"cmd":"until","target":"AgreeBox","equals":true,"within":1}""", "Missing 'property'")]
     [InlineData("""{"cmd":"until","visible":true,"within":1}""", "target")]
     [InlineData("""{"cmd":"until","target":"AgreeBox","property":"NoSuchProperty","equals":1,"within":1}""", "NoSuchProperty")]
     public void Run_UntilInvalidLine_FailsWithoutRunningFrames(string line, string expectedInError)
@@ -112,5 +112,38 @@ public class GumScriptUntilTests : BaseTestClass
 
         result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain(expectedInError);
         _driver.FrameCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Run_UntilPropertyWithThrowingGetter_FailsWithoutRunningFrames()
+    {
+        _panel.Visual.AddChild(new ThrowingVisual { Name = "Broken" });
+
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"until","target":"Broken","property":"Explodes","equals":true,"within":5}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldNotBeNull().ShouldContain("TargetInvocationException");
+        _driver.FrameCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Run_UntilProperty_WaitsThroughMissingElementUntilAdded()
+    {
+        CheckBox late = new CheckBox { Name = "LateBox", IsChecked = true };
+        _onFrame = frame =>
+        {
+            if (frame == 4) { _panel.AddChild(late); }
+        };
+
+        GumScriptResult result = GumScriptRunner.Run(_driver,
+            """{"cmd":"until","target":"LateBox","property":"IsChecked","equals":true,"within":5}""");
+
+        result.Passed.ShouldBeTrue(result.ToString());
+        _driver.FrameCount.ShouldBe(4);
+    }
+
+    private sealed class ThrowingVisual : Gum.Wireframe.GraphicalUiElement
+    {
+        public bool Explodes => throw new InvalidOperationException("getter failed");
     }
 }
