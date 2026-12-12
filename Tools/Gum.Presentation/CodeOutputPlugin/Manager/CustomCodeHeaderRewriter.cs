@@ -90,17 +90,25 @@ public class CustomCodeHeaderRewriter
 
         var newHeader = _customCodeGenerator.GetClassHeader(element, codeOutputProjectSettings);
         // The custom half keeps only its own additions (interfaces) from the old list, or C# sees the base
-        // class declared twice. With InCustomCode the new header already starts with the base, so they follow it.
+        // class declared twice. A stub written in the other inheritance mode is read as if written in this one.
         bool headerDeclaresBase = newHeader.Contains(":");
-        if (oldBases.Count > 0 && !LooksLikeInterface(oldBases[0]))
+        if (codeOutputProjectSettings.InheritanceLocation == InheritanceLocation.InCustomCode)
         {
-            // C# puts a base class first, so this is the old base, even when the base element changed.
-            oldBases.RemoveAt(0);
+            // Gum writes the base first in a custom header, so the old first entry is the old base, even when
+            // the base element changed. The additions follow the new base.
+            if (oldBases.Count > 0)
+            {
+                oldBases.RemoveAt(0);
+            }
         }
-        string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
-        if (!string.IsNullOrEmpty(generatedBase))
+        else
         {
-            oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
+            // The generated half declares the base; only a base added here by hand needs removing.
+            string? generatedBase = _customCodeGenerator.GetBaseClass(element, codeOutputProjectSettings);
+            if (!string.IsNullOrEmpty(generatedBase))
+            {
+                oldBases.RemoveAll(oldBase => NamesSameType(oldBase, generatedBase!));
+            }
         }
         if (oldBases.Count > 0)
         {
@@ -144,19 +152,6 @@ public class CustomCodeHeaderRewriter
         string old = WithoutGlobal(oldBase);
         string generated = WithoutGlobal(generatedBase);
         return old == generated || generated.EndsWith("." + old, StringComparison.Ordinal);
-    }
-
-    // .NET interface naming: I plus an uppercase letter (IFoo, NS.IBar<A, B>).
-    private static bool LooksLikeInterface(string typeName)
-    {
-        string name = typeName;
-        int genericStart = name.IndexOf('<');
-        if (genericStart >= 0)
-        {
-            name = name.Substring(0, genericStart);
-        }
-        name = name.Substring(Math.Max(name.LastIndexOf('.'), name.LastIndexOf(':')) + 1).Trim();
-        return name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]);
     }
 
     private static string WithoutGlobal(string typeName) =>
