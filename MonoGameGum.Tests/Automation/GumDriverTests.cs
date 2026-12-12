@@ -297,6 +297,24 @@ public class GumDriverTests : BaseTestClass
     }
 
     [Fact]
+    public void ClickByText_OnElementScrolledOutOfClip_FailsNamingTheText()
+    {
+        ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
+        clip.AddToRoot();
+        Button button = new Button { Text = "New Game" };
+        button.Visual.Height = 40;
+        button.Visual.Y = 150;
+        clip.AddChild(button.Visual);
+        int clicks = 0;
+        button.Click += (_, _) => clicks++;
+
+        GumScriptResult result = GumScriptRunner.Run(_driver, """{"cmd":"click","text":"New Game"}""");
+
+        result.FirstFailure.ShouldNotBeNull().Error.ShouldBe("text 'New Game' is clipped out of view.");
+        clicks.ShouldBe(0);
+    }
+
+    [Fact]
     public void Click_ChildCrossingBoundsClipEdge_FailsAndSendsNoInput()
     {
         ContainerRuntime clip = new ContainerRuntime { Width = 100, Height = 100, ClipsChildren = true };
