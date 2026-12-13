@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-	Fails if a packed .nupkg ships a lib assembly whose AssemblyVersion doesn't match the package version.
+	Fails if a packed .nupkg ships a lib assembly (or a GumCli tool package its gumcli.dll) whose AssemblyVersion doesn't match the package version.
 
 .DESCRIPTION
 	The release workflow passes -p:Version to build and pack, so every assembly and every package in a
@@ -80,7 +80,11 @@ try {
 			$expected = ConvertTo-AssemblyVersion $packageVersion
 
 			foreach ($entry in $archive.Entries) {
-				if ($entry.FullName -notlike 'lib/*' -or $entry.FullName -notlike '*.dll') { continue }
+				# A dotnet tool package has no lib/; its own assembly sits at tools/<tfm>/<rid>/gumcli.dll beside
+				# third-party assemblies that carry their own versions, so only that one is checked.
+				$isLibAssembly = $entry.FullName -like 'lib/*' -and $entry.FullName -like '*.dll'
+				$isToolAssembly = $entry.FullName -match '^tools/[^/]+/[^/]+/gumcli\.dll$'
+				if (-not $isLibAssembly -and -not $isToolAssembly) { continue }
 
 				$extracted = Join-Path $scratch ([guid]::NewGuid().ToString('N') + '.dll')
 				[System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $extracted, $true)

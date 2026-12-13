@@ -15,8 +15,9 @@
 		<Description>CLI for Gum UI projects — create projects, check errors, generate C# code</Description>
 		<!-- dotnet pack writes a small GumCli pointer package plus one GumCli.<rid> package per RID, so `dotnet tool install`
 		     downloads only the current platform's natives (#9190). The `any` package is the framework-dependent fallback for
-		     every other platform and carries every platform's natives, like the single package did before. -->
-		<RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64;any</RuntimeIdentifiers>
+		     every other platform and carries every platform's natives, like the single package did before. The musl RIDs
+		     are listed because NuGet's RID graph would otherwise send Alpine to the glibc linux-* package. -->
+		<RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;any</RuntimeIdentifiers>
 	</PropertyGroup>
 
 	<ItemGroup>
