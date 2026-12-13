@@ -45,13 +45,24 @@ partial class ButtonConfirm : global::Gum.Forms.Controls.Button
         DisabledFocused,
     }
 
-    ButtonCategory? _buttonCategoryState;
     public ButtonCategory? ButtonCategoryState
     {
-        get => _buttonCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ButtonCategory"))
+            {
+                case @"Enabled": return ButtonCategory.Enabled;
+                case @"Disabled": return ButtonCategory.Disabled;
+                case @"Highlighted": return ButtonCategory.Highlighted;
+                case @"Pushed": return ButtonCategory.Pushed;
+                case @"HighlightedFocused": return ButtonCategory.HighlightedFocused;
+                case @"Focused": return ButtonCategory.Focused;
+                case @"DisabledFocused": return ButtonCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _buttonCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -78,6 +89,7 @@ partial class ButtonConfirm : global::Gum.Forms.Controls.Button
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ButtonCategory", stateName);
                             break;
                         }
                     }

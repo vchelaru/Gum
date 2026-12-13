@@ -42,24 +42,32 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         HasInputDevice,
     }
 
-    private JoinedCategory? _joinedCategoryState;
     public JoinedCategory? JoinedCategoryState
     {
-        get => _joinedCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("JoinedCategory"))
+            {
+                case @"NoInputDevice": return JoinedCategory.NoInputDevice;
+                case @"HasInputDevice": return JoinedCategory.HasInputDevice;
+                default: return null;
+            }
+        }
         set
         {
-            _joinedCategoryState = value;
             switch (value)
             {
                 case JoinedCategory.NoInputDevice:
                     this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.None;
                     this.RemoveDeviceButtonInstance.Visual.Visible = false;
                     this.TextInstance.Visible = false;
+                    this.Visual.RecordAppliedState("JoinedCategory", @"NoInputDevice");
                     break;
                 case JoinedCategory.HasInputDevice:
                     this.IconInstance.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Gamepad;
                     this.RemoveDeviceButtonInstance.Visual.Visible = true;
                     this.TextInstance.Visible = true;
+                    this.Visual.RecordAppliedState("JoinedCategory", @"HasInputDevice");
                     break;
             }
         }

@@ -32,13 +32,21 @@ partial class PasswordBoxRuntime : ContainerRuntime
         Selected,
     }
 
-    PasswordBoxCategory? _passwordBoxCategoryState;
     public PasswordBoxCategory? PasswordBoxCategoryState
     {
-        get => _passwordBoxCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("PasswordBoxCategory"))
+            {
+                case @"Enabled": return PasswordBoxCategory.Enabled;
+                case @"Disabled": return PasswordBoxCategory.Disabled;
+                case @"Highlighted": return PasswordBoxCategory.Highlighted;
+                case @"Selected": return PasswordBoxCategory.Selected;
+                default: return null;
+            }
+        }
         set
         {
-            _passwordBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -62,6 +70,7 @@ partial class PasswordBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("PasswordBoxCategory", stateName);
                             break;
                         }
                     }

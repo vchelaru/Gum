@@ -2098,6 +2098,28 @@ public partial class GraphicalUiElement
     [System.ThreadStatic]
     internal static int BuildDepth;
 
+    /// <summary>
+    /// Returns the name of the state last applied in the category through <see cref="ApplyState(string, string)"/>
+    /// or <c>SetProperty("&lt;Category&gt;State", name)</c>, or null if none was applied. Generated
+    /// <c>&lt;Category&gt;State</c> properties read it.
+    /// </summary>
+    public string? GetAppliedState(string categoryName)
+    {
+        if (_appliedCategoryStates != null && _appliedCategoryStates.TryGetValue(categoryName, out string? stateName))
+        {
+            return stateName;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Records the state as applied in the category without applying it, so <see cref="GetAppliedState"/>
+    /// returns it. Generated Fully In Code <c>&lt;Category&gt;State</c> setters call it after setting the
+    /// state's values in code; other code should call <see cref="ApplyState(string, string)"/>.
+    /// </summary>
+    public void RecordAppliedState(string categoryName, string stateName) =>
+        RecordAppliedCategoryState(categoryName, stateName);
+
     private void RecordAppliedCategoryState(string categoryName, string stateName)
     {
         _appliedCategoryStates ??= new Dictionary<string, string>();

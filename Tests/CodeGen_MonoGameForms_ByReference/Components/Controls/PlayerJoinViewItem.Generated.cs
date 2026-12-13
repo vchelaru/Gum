@@ -62,13 +62,20 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         PlayStationDualShock,
     }
 
-    PlayerJoinCategory? _playerJoinCategoryState;
     public PlayerJoinCategory? PlayerJoinCategoryState
     {
-        get => _playerJoinCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("PlayerJoinCategory"))
+            {
+                case @"NotConnected": return PlayerJoinCategory.NotConnected;
+                case @"Connected": return PlayerJoinCategory.Connected;
+                case @"ConnectedAndJoined": return PlayerJoinCategory.ConnectedAndJoined;
+                default: return null;
+            }
+        }
         set
         {
-            _playerJoinCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -91,6 +98,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("PlayerJoinCategory", stateName);
                             break;
                         }
                     }
@@ -99,13 +107,21 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         }
     }
 
-    PlayerIndexCategory? _playerIndexCategoryState;
     public PlayerIndexCategory? PlayerIndexCategoryState
     {
-        get => _playerIndexCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("PlayerIndexCategory"))
+            {
+                case @"Player1": return PlayerIndexCategory.Player1;
+                case @"Player2": return PlayerIndexCategory.Player2;
+                case @"Player3": return PlayerIndexCategory.Player3;
+                case @"Player4": return PlayerIndexCategory.Player4;
+                default: return null;
+            }
+        }
         set
         {
-            _playerIndexCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -129,6 +145,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("PlayerIndexCategory", stateName);
                             break;
                         }
                     }
@@ -137,13 +154,27 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
         }
     }
 
-    GamepadLayoutCategory? _gamepadLayoutCategoryState;
     public GamepadLayoutCategory? GamepadLayoutCategoryState
     {
-        get => _gamepadLayoutCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("GamepadLayoutCategory"))
+            {
+                case @"Unknown": return GamepadLayoutCategory.Unknown;
+                case @"Keyboard": return GamepadLayoutCategory.Keyboard;
+                case @"NES": return GamepadLayoutCategory.NES;
+                case @"SuperNintendo": return GamepadLayoutCategory.SuperNintendo;
+                case @"Nintendo64": return GamepadLayoutCategory.Nintendo64;
+                case @"GameCube": return GamepadLayoutCategory.GameCube;
+                case @"SwitchPro": return GamepadLayoutCategory.SwitchPro;
+                case @"Genesis": return GamepadLayoutCategory.Genesis;
+                case @"Xbox360": return GamepadLayoutCategory.Xbox360;
+                case @"PlayStationDualShock": return GamepadLayoutCategory.PlayStationDualShock;
+                default: return null;
+            }
+        }
         set
         {
-            _gamepadLayoutCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -173,6 +204,7 @@ partial class PlayerJoinViewItem : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("GamepadLayoutCategory", stateName);
                             break;
                         }
                     }

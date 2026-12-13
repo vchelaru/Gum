@@ -47,13 +47,18 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
         Spaced_State,
     }
 
-    Spaced_Category? _spaced_CategoryState;
     public Spaced_Category? Spaced_CategoryState
     {
-        get => _spaced_CategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("Spaced Category"))
+            {
+                case @"Spaced State": return Spaced_Category.Spaced_State;
+                default: return null;
+            }
+        }
         set
         {
-            _spaced_CategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -74,6 +79,7 @@ partial class DemoScreenGum : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("Spaced Category", stateName);
                             break;
                         }
                     }

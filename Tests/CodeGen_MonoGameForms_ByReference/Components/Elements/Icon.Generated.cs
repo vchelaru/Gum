@@ -111,13 +111,89 @@ partial class Icon : global::Gum.Forms.Controls.FrameworkElement
         Wrench,
     }
 
-    IconCategory? _iconCategoryState;
     public IconCategory? IconCategoryState
     {
-        get => _iconCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("IconCategory"))
+            {
+                case @"None": return IconCategory.None;
+                case @"ArrowUpDown": return IconCategory.ArrowUpDown;
+                case @"Arrow1": return IconCategory.Arrow1;
+                case @"Arrow2": return IconCategory.Arrow2;
+                case @"Arrow3": return IconCategory.Arrow3;
+                case @"Basket": return IconCategory.Basket;
+                case @"Battery": return IconCategory.Battery;
+                case @"Check": return IconCategory.Check;
+                case @"CheckeredFlag": return IconCategory.CheckeredFlag;
+                case @"Circle1": return IconCategory.Circle1;
+                case @"Circle2": return IconCategory.Circle2;
+                case @"Close": return IconCategory.Close;
+                case @"Crosshairs": return IconCategory.Crosshairs;
+                case @"Currency": return IconCategory.Currency;
+                case @"Cursor": return IconCategory.Cursor;
+                case @"CursorText": return IconCategory.CursorText;
+                case @"Dash": return IconCategory.Dash;
+                case @"Delete": return IconCategory.Delete;
+                case @"Enter": return IconCategory.Enter;
+                case @"Expand": return IconCategory.Expand;
+                case @"Gamepad": return IconCategory.Gamepad;
+                case @"GamepadNES": return IconCategory.GamepadNES;
+                case @"GamepadSNES": return IconCategory.GamepadSNES;
+                case @"GamepadNintendo64": return IconCategory.GamepadNintendo64;
+                case @"GamepadGamecube": return IconCategory.GamepadGamecube;
+                case @"GamepadSwitchPro": return IconCategory.GamepadSwitchPro;
+                case @"GamepadXbox": return IconCategory.GamepadXbox;
+                case @"GamepadPlaystationDualShock": return IconCategory.GamepadPlaystationDualShock;
+                case @"GamepadSegaGenesis": return IconCategory.GamepadSegaGenesis;
+                case @"Gear": return IconCategory.Gear;
+                case @"FastForward": return IconCategory.FastForward;
+                case @"FastForwardBar": return IconCategory.FastForwardBar;
+                case @"FitToScreen": return IconCategory.FitToScreen;
+                case @"Flame1": return IconCategory.Flame1;
+                case @"Flame2": return IconCategory.Flame2;
+                case @"Heart": return IconCategory.Heart;
+                case @"Info": return IconCategory.Info;
+                case @"Keyboard": return IconCategory.Keyboard;
+                case @"Leaf": return IconCategory.Leaf;
+                case @"Lightning": return IconCategory.Lightning;
+                case @"Minimize": return IconCategory.Minimize;
+                case @"Monitor": return IconCategory.Monitor;
+                case @"Mouse": return IconCategory.Mouse;
+                case @"Music": return IconCategory.Music;
+                case @"Pause": return IconCategory.Pause;
+                case @"Pencil": return IconCategory.Pencil;
+                case @"Play": return IconCategory.Play;
+                case @"PlayBar": return IconCategory.PlayBar;
+                case @"Power": return IconCategory.Power;
+                case @"Radiation": return IconCategory.Radiation;
+                case @"Reduce": return IconCategory.Reduce;
+                case @"Shield": return IconCategory.Shield;
+                case @"Shot": return IconCategory.Shot;
+                case @"Skull": return IconCategory.Skull;
+                case @"Sliders": return IconCategory.Sliders;
+                case @"SoundMaximum": return IconCategory.SoundMaximum;
+                case @"SoundMinimum": return IconCategory.SoundMinimum;
+                case @"Speech": return IconCategory.Speech;
+                case @"Star": return IconCategory.Star;
+                case @"Stop": return IconCategory.Stop;
+                case @"Temperature": return IconCategory.Temperature;
+                case @"Touch": return IconCategory.Touch;
+                case @"Trash": return IconCategory.Trash;
+                case @"Trophy": return IconCategory.Trophy;
+                case @"User": return IconCategory.User;
+                case @"UserAdd": return IconCategory.UserAdd;
+                case @"UserDelete": return IconCategory.UserDelete;
+                case @"UserGear": return IconCategory.UserGear;
+                case @"UserMulti": return IconCategory.UserMulti;
+                case @"UserRemove": return IconCategory.UserRemove;
+                case @"Warning": return IconCategory.Warning;
+                case @"Wrench": return IconCategory.Wrench;
+                default: return null;
+            }
+        }
         set
         {
-            _iconCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -209,6 +285,7 @@ partial class Icon : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("IconCategory", stateName);
                             break;
                         }
                     }

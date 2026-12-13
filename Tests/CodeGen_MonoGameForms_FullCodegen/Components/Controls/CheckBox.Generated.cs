@@ -61,13 +61,38 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
         DisabledFocusedIndeterminate,
     }
 
-    private CheckBoxCategory? _checkBoxCategoryState;
     public CheckBoxCategory? CheckBoxCategoryState
     {
-        get => _checkBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("CheckBoxCategory"))
+            {
+                case @"EnabledOn": return CheckBoxCategory.EnabledOn;
+                case @"EnabledOff": return CheckBoxCategory.EnabledOff;
+                case @"EnabledIndeterminate": return CheckBoxCategory.EnabledIndeterminate;
+                case @"DisabledOn": return CheckBoxCategory.DisabledOn;
+                case @"DisabledOff": return CheckBoxCategory.DisabledOff;
+                case @"DisabledIndeterminate": return CheckBoxCategory.DisabledIndeterminate;
+                case @"HighlightedOn": return CheckBoxCategory.HighlightedOn;
+                case @"HighlightedOff": return CheckBoxCategory.HighlightedOff;
+                case @"HighlightedIndeterminate": return CheckBoxCategory.HighlightedIndeterminate;
+                case @"PushedOn": return CheckBoxCategory.PushedOn;
+                case @"PushedOff": return CheckBoxCategory.PushedOff;
+                case @"PushedIndeterminate": return CheckBoxCategory.PushedIndeterminate;
+                case @"FocusedOn": return CheckBoxCategory.FocusedOn;
+                case @"FocusedOff": return CheckBoxCategory.FocusedOff;
+                case @"FocusedIndeterminate": return CheckBoxCategory.FocusedIndeterminate;
+                case @"HighlightedFocusedOn": return CheckBoxCategory.HighlightedFocusedOn;
+                case @"HighlightedFocusedOff": return CheckBoxCategory.HighlightedFocusedOff;
+                case @"HighlightedFocusedIndeterminate": return CheckBoxCategory.HighlightedFocusedIndeterminate;
+                case @"DisabledFocusedOn": return CheckBoxCategory.DisabledFocusedOn;
+                case @"DisabledFocusedOff": return CheckBoxCategory.DisabledFocusedOff;
+                case @"DisabledFocusedIndeterminate": return CheckBoxCategory.DisabledFocusedIndeterminate;
+                default: return null;
+            }
+        }
         set
         {
-            _checkBoxCategoryState = value;
             switch (value)
             {
                 case CheckBoxCategory.EnabledOn:
@@ -77,6 +102,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"EnabledOn");
                     break;
                 case CheckBoxCategory.EnabledOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -85,6 +111,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"EnabledOff");
                     break;
                 case CheckBoxCategory.EnabledIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -93,6 +120,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"EnabledIndeterminate");
                     break;
                 case CheckBoxCategory.DisabledOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -101,6 +129,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledOn");
                     break;
                 case CheckBoxCategory.DisabledOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -109,6 +138,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledOff");
                     break;
                 case CheckBoxCategory.DisabledIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -117,6 +147,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledIndeterminate");
                     break;
                 case CheckBoxCategory.HighlightedOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -125,6 +156,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedOn");
                     break;
                 case CheckBoxCategory.HighlightedOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -133,6 +165,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedOff");
                     break;
                 case CheckBoxCategory.HighlightedIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -141,6 +174,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedIndeterminate");
                     break;
                 case CheckBoxCategory.PushedOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -149,6 +183,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"PushedOn");
                     break;
                 case CheckBoxCategory.PushedOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -157,6 +192,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"PushedOff");
                     break;
                 case CheckBoxCategory.PushedIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -165,6 +201,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"PushedIndeterminate");
                     break;
                 case CheckBoxCategory.FocusedOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -173,6 +210,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"FocusedOn");
                     break;
                 case CheckBoxCategory.FocusedOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -181,6 +219,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"FocusedOff");
                     break;
                 case CheckBoxCategory.FocusedIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -189,6 +228,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"FocusedIndeterminate");
                     break;
                 case CheckBoxCategory.HighlightedFocusedOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -197,6 +237,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedFocusedOn");
                     break;
                 case CheckBoxCategory.HighlightedFocusedOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -205,6 +246,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedFocusedOff");
                     break;
                 case CheckBoxCategory.HighlightedFocusedIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -213,6 +255,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"HighlightedFocusedIndeterminate");
                     break;
                 case CheckBoxCategory.DisabledFocusedOn:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -221,6 +264,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledFocusedOn");
                     break;
                 case CheckBoxCategory.DisabledFocusedOff:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Check;
@@ -229,6 +273,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledFocusedOff");
                     break;
                 case CheckBoxCategory.DisabledFocusedIndeterminate:
                     this.Check.IconCategoryState = global::CodeGen_MonoGameForms_FullCodegen.Components.Elements.Icon.IconCategory.Dash;
@@ -237,6 +282,7 @@ partial class CheckBox : global::Gum.Forms.Controls.CheckBox
                     this.CheckboxBackground.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("CheckBoxCategory", @"DisabledFocusedIndeterminate");
                     break;
             }
         }

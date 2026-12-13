@@ -43,13 +43,21 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
         Selected,
     }
 
-    PasswordBoxCategory? _passwordBoxCategoryState;
     public PasswordBoxCategory? PasswordBoxCategoryState
     {
-        get => _passwordBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("PasswordBoxCategory"))
+            {
+                case @"Enabled": return PasswordBoxCategory.Enabled;
+                case @"Disabled": return PasswordBoxCategory.Disabled;
+                case @"Highlighted": return PasswordBoxCategory.Highlighted;
+                case @"Selected": return PasswordBoxCategory.Selected;
+                default: return null;
+            }
+        }
         set
         {
-            _passwordBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -73,6 +81,7 @@ partial class PasswordBox : global::Gum.Forms.Controls.PasswordBox
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("PasswordBoxCategory", stateName);
                             break;
                         }
                     }

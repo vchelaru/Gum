@@ -29,13 +29,20 @@ partial class PercentBarRuntime : ContainerRuntime
         VerticalLines,
     }
 
-    BarDecorCategory? _barDecorCategoryState;
     public BarDecorCategory? BarDecorCategoryState
     {
-        get => _barDecorCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("BarDecorCategory"))
+            {
+                case @"None": return BarDecorCategory.None;
+                case @"CautionLines": return BarDecorCategory.CautionLines;
+                case @"VerticalLines": return BarDecorCategory.VerticalLines;
+                default: return null;
+            }
+        }
         set
         {
-            _barDecorCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -58,6 +65,7 @@ partial class PercentBarRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("BarDecorCategory", stateName);
                             break;
                         }
                     }

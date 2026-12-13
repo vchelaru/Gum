@@ -49,13 +49,25 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
         PushedOff,
     }
 
-    ToggleCategory? _toggleCategoryState;
     public ToggleCategory? ToggleCategoryState
     {
-        get => _toggleCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ToggleCategory"))
+            {
+                case @"EnabledOn": return ToggleCategory.EnabledOn;
+                case @"EnabledOff": return ToggleCategory.EnabledOff;
+                case @"DisabledOn": return ToggleCategory.DisabledOn;
+                case @"DisabledOff": return ToggleCategory.DisabledOff;
+                case @"HighlightedOn": return ToggleCategory.HighlightedOn;
+                case @"HighlightedOff": return ToggleCategory.HighlightedOff;
+                case @"PushedOn": return ToggleCategory.PushedOn;
+                case @"PushedOff": return ToggleCategory.PushedOff;
+                default: return null;
+            }
+        }
         set
         {
-            _toggleCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -83,6 +95,7 @@ partial class TreeViewToggle : global::Gum.Forms.Controls.ToggleButton
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ToggleCategory", stateName);
                             break;
                         }
                     }

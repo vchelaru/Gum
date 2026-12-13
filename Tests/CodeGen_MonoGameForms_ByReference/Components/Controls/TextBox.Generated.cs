@@ -49,13 +49,21 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         Multi,
     }
 
-    TextBoxCategory? _textBoxCategoryState;
     public TextBoxCategory? TextBoxCategoryState
     {
-        get => _textBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("TextBoxCategory"))
+            {
+                case @"Enabled": return TextBoxCategory.Enabled;
+                case @"Disabled": return TextBoxCategory.Disabled;
+                case @"Highlighted": return TextBoxCategory.Highlighted;
+                case @"Focused": return TextBoxCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _textBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -79,6 +87,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("TextBoxCategory", stateName);
                             break;
                         }
                     }
@@ -87,13 +96,19 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         }
     }
 
-    LineModeCategory? _lineModeCategoryState;
     public LineModeCategory? LineModeCategoryState
     {
-        get => _lineModeCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("LineModeCategory"))
+            {
+                case @"Single": return LineModeCategory.Single;
+                case @"Multi": return LineModeCategory.Multi;
+                default: return null;
+            }
+        }
         set
         {
-            _lineModeCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -115,6 +130,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("LineModeCategory", stateName);
                             break;
                         }
                     }

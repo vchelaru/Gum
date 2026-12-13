@@ -38,13 +38,25 @@ partial class TreeViewToggleRuntime : ContainerRuntime
         PushedOff,
     }
 
-    ToggleCategory? _toggleCategoryState;
     public ToggleCategory? ToggleCategoryState
     {
-        get => _toggleCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("ToggleCategory"))
+            {
+                case @"EnabledOn": return ToggleCategory.EnabledOn;
+                case @"EnabledOff": return ToggleCategory.EnabledOff;
+                case @"DisabledOn": return ToggleCategory.DisabledOn;
+                case @"DisabledOff": return ToggleCategory.DisabledOff;
+                case @"HighlightedOn": return ToggleCategory.HighlightedOn;
+                case @"HighlightedOff": return ToggleCategory.HighlightedOff;
+                case @"PushedOn": return ToggleCategory.PushedOn;
+                case @"PushedOff": return ToggleCategory.PushedOff;
+                default: return null;
+            }
+        }
         set
         {
-            _toggleCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -72,6 +84,7 @@ partial class TreeViewToggleRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("ToggleCategory", stateName);
                             break;
                         }
                     }

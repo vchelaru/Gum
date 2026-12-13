@@ -37,13 +37,24 @@ partial class ComboBoxRuntime : ContainerRuntime
         DisabledFocused,
     }
 
-    ComboBoxCategory? _comboBoxCategoryState;
     public ComboBoxCategory? ComboBoxCategoryState
     {
-        get => _comboBoxCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("ComboBoxCategory"))
+            {
+                case @"Enabled": return ComboBoxCategory.Enabled;
+                case @"Disabled": return ComboBoxCategory.Disabled;
+                case @"Highlighted": return ComboBoxCategory.Highlighted;
+                case @"Pushed": return ComboBoxCategory.Pushed;
+                case @"HighlightedFocused": return ComboBoxCategory.HighlightedFocused;
+                case @"Focused": return ComboBoxCategory.Focused;
+                case @"DisabledFocused": return ComboBoxCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _comboBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -70,6 +81,7 @@ partial class ComboBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("ComboBoxCategory", stateName);
                             break;
                         }
                     }

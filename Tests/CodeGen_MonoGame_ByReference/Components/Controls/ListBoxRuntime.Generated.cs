@@ -33,13 +33,21 @@ partial class ListBoxRuntime : ContainerRuntime
         DisabledFocused,
     }
 
-    ListBoxCategory? _listBoxCategoryState;
     public ListBoxCategory? ListBoxCategoryState
     {
-        get => _listBoxCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("ListBoxCategory"))
+            {
+                case @"Enabled": return ListBoxCategory.Enabled;
+                case @"Disabled": return ListBoxCategory.Disabled;
+                case @"Focused": return ListBoxCategory.Focused;
+                case @"DisabledFocused": return ListBoxCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _listBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -63,6 +71,7 @@ partial class ListBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("ListBoxCategory", stateName);
                             break;
                         }
                     }

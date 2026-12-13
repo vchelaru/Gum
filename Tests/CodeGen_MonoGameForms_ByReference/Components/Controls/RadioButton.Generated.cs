@@ -54,13 +54,31 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
         DisabledFocusedOff,
     }
 
-    RadioButtonCategory? _radioButtonCategoryState;
     public RadioButtonCategory? RadioButtonCategoryState
     {
-        get => _radioButtonCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("RadioButtonCategory"))
+            {
+                case @"EnabledOn": return RadioButtonCategory.EnabledOn;
+                case @"EnabledOff": return RadioButtonCategory.EnabledOff;
+                case @"DisabledOn": return RadioButtonCategory.DisabledOn;
+                case @"DisabledOff": return RadioButtonCategory.DisabledOff;
+                case @"HighlightedOn": return RadioButtonCategory.HighlightedOn;
+                case @"HighlightedOff": return RadioButtonCategory.HighlightedOff;
+                case @"PushedOn": return RadioButtonCategory.PushedOn;
+                case @"PushedOff": return RadioButtonCategory.PushedOff;
+                case @"FocusedOn": return RadioButtonCategory.FocusedOn;
+                case @"FocusedOff": return RadioButtonCategory.FocusedOff;
+                case @"HighlightedFocusedOn": return RadioButtonCategory.HighlightedFocusedOn;
+                case @"HighlightedFocusedOff": return RadioButtonCategory.HighlightedFocusedOff;
+                case @"DisabledFocusedOn": return RadioButtonCategory.DisabledFocusedOn;
+                case @"DisabledFocusedOff": return RadioButtonCategory.DisabledFocusedOff;
+                default: return null;
+            }
+        }
         set
         {
-            _radioButtonCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -94,6 +112,7 @@ partial class RadioButton : global::Gum.Forms.Controls.RadioButton
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("RadioButtonCategory", stateName);
                             break;
                         }
                     }

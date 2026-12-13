@@ -36,13 +36,24 @@ partial class SliderRuntime : ContainerRuntime
         Pushed,
     }
 
-    SliderCategory? _sliderCategoryState;
     public SliderCategory? SliderCategoryState
     {
-        get => _sliderCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("SliderCategory"))
+            {
+                case @"Enabled": return SliderCategory.Enabled;
+                case @"Disabled": return SliderCategory.Disabled;
+                case @"DisabledFocused": return SliderCategory.DisabledFocused;
+                case @"Focused": return SliderCategory.Focused;
+                case @"Highlighted": return SliderCategory.Highlighted;
+                case @"HighlightedFocused": return SliderCategory.HighlightedFocused;
+                case @"Pushed": return SliderCategory.Pushed;
+                default: return null;
+            }
+        }
         set
         {
-            _sliderCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -69,6 +80,7 @@ partial class SliderRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("SliderCategory", stateName);
                             break;
                         }
                     }

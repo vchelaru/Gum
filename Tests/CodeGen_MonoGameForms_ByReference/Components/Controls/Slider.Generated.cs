@@ -47,13 +47,24 @@ partial class Slider : global::Gum.Forms.Controls.Slider
         Pushed,
     }
 
-    SliderCategory? _sliderCategoryState;
     public SliderCategory? SliderCategoryState
     {
-        get => _sliderCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("SliderCategory"))
+            {
+                case @"Enabled": return SliderCategory.Enabled;
+                case @"Disabled": return SliderCategory.Disabled;
+                case @"DisabledFocused": return SliderCategory.DisabledFocused;
+                case @"Focused": return SliderCategory.Focused;
+                case @"Highlighted": return SliderCategory.Highlighted;
+                case @"HighlightedFocused": return SliderCategory.HighlightedFocused;
+                case @"Pushed": return SliderCategory.Pushed;
+                default: return null;
+            }
+        }
         set
         {
-            _sliderCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -80,6 +91,7 @@ partial class Slider : global::Gum.Forms.Controls.Slider
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("SliderCategory", stateName);
                             break;
                         }
                     }

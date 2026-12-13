@@ -48,13 +48,24 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         DisabledFocused,
     }
 
-    ComboBoxCategory? _comboBoxCategoryState;
     public ComboBoxCategory? ComboBoxCategoryState
     {
-        get => _comboBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ComboBoxCategory"))
+            {
+                case @"Enabled": return ComboBoxCategory.Enabled;
+                case @"Disabled": return ComboBoxCategory.Disabled;
+                case @"Highlighted": return ComboBoxCategory.Highlighted;
+                case @"Pushed": return ComboBoxCategory.Pushed;
+                case @"HighlightedFocused": return ComboBoxCategory.HighlightedFocused;
+                case @"Focused": return ComboBoxCategory.Focused;
+                case @"DisabledFocused": return ComboBoxCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _comboBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -81,6 +92,7 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ComboBoxCategory", stateName);
                             break;
                         }
                     }

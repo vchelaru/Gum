@@ -44,13 +44,21 @@ partial class ItemsControl : global::Gum.Forms.Controls.ItemsControl
         DisabledFocused,
     }
 
-    ItemsControlCategory? _itemsControlCategoryState;
     public ItemsControlCategory? ItemsControlCategoryState
     {
-        get => _itemsControlCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ItemsControlCategory"))
+            {
+                case @"Enabled": return ItemsControlCategory.Enabled;
+                case @"Disabled": return ItemsControlCategory.Disabled;
+                case @"Focused": return ItemsControlCategory.Focused;
+                case @"DisabledFocused": return ItemsControlCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _itemsControlCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -74,6 +82,7 @@ partial class ItemsControl : global::Gum.Forms.Controls.ItemsControl
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ItemsControlCategory", stateName);
                             break;
                         }
                     }

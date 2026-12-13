@@ -39,13 +39,18 @@ partial class @interface : global::Gum.Forms.Controls.FrameworkElement
         @checked,
     }
 
-    @class? _classState;
     public @class? @classState
     {
-        get => _classState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("class"))
+            {
+                case @"checked": return @class.@checked;
+                default: return null;
+            }
+        }
         set
         {
-            _classState = value;
             if(value != null)
             {
                 string stateName;
@@ -66,6 +71,7 @@ partial class @interface : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("class", stateName);
                             break;
                         }
                     }

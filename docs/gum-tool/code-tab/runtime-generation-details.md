@@ -86,6 +86,22 @@ For example, consider a Button with a category named ButtonCategory with states 
 
 <figure><img src="../../.gitbook/assets/04_16 49 26 (1).png" alt=""><figcaption><p>ButtonCategory and ButtonCategoryState in a generated ButtonRuntime class</p></figcaption></figure>
 
+Every set applies the whole state again, even when the value does not change: it sets every variable in the state and runs a layout. Code that sets a state every frame should check the value first:
+
+```csharp
+// Update
+if (ButtonRuntimeInstance.ButtonCategoryState != ButtonRuntime.ButtonCategory.Pushed)
+{
+    ButtonRuntimeInstance.ButtonCategoryState = ButtonRuntime.ButtonCategory.Pushed;
+}
+```
+
+The property returns the state last applied in the category, however it was set, including by a Forms control or by `ApplyState`. It returns `null` until a state is applied.
+
+{% hint style="info" %}
+Reading back a state set some other way requires [syntax version](../upgrading/syntax-versions.md) 11, available in January 2027, or now if building Gum from source. Older versions return the value last assigned to the property.
+{% endhint %}
+
 ### Creating Runtime Instances with FindByName
 
 As mentioned above, the most common approach for working with Gum is to use the FindByName option in combination with loading a Gum project. When using FindByName, instances of runtimes are usually not created by using the `new` keyword. Rather, instances are created using Gum elements.

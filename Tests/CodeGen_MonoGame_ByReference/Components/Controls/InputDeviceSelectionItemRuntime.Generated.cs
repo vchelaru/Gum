@@ -29,13 +29,19 @@ partial class InputDeviceSelectionItemRuntime : ContainerRuntime
         HasInputDevice,
     }
 
-    JoinedCategory? _joinedCategoryState;
     public JoinedCategory? JoinedCategoryState
     {
-        get => _joinedCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("JoinedCategory"))
+            {
+                case @"NoInputDevice": return JoinedCategory.NoInputDevice;
+                case @"HasInputDevice": return JoinedCategory.HasInputDevice;
+                default: return null;
+            }
+        }
         set
         {
-            _joinedCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -57,6 +63,7 @@ partial class InputDeviceSelectionItemRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("JoinedCategory", stateName);
                             break;
                         }
                     }
