@@ -54,6 +54,8 @@ public class ToolPackageThemeLayoutTests : BaseTestClass
         };
         startInfo.ArgumentList.Add("msbuild");
         startInfo.ArgumentList.Add(csprojPath);
+        // The themes are packed only into the per-RID packages; `any` is the one whose folder is tools/net10.0/any.
+        startInfo.ArgumentList.Add("-p:RuntimeIdentifier=any");
         startInfo.ArgumentList.Add("-getItem:None");
 
         using Process process = Process.Start(startInfo)!;

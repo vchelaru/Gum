@@ -119,15 +119,12 @@ jobs:
     - name: Pack NuGet packages
       run: dotnet pack ${{ env.SOLUTION_FILE }} --configuration ${{ env.CONFIGURATION }} --no-build --output ./nupkgs --include-symbols --include-source -p:IncludeAnalyzers=true -p:IncludeAndroid=true -p:IncludeIOS=true ${{ steps.ver.outputs.flag }}
 
-    # Build and pack GumCli as a dotnet tool (not in AllLibraries.sln).
-    # The version flag belongs on the build too, not just the pack: the pack step is --no-build,
-    # so without it the assembly keeps the csproj's version and `gumcli` reports a different
-    # version than the package it shipped in (#4515).
-    - name: Build GumCli
-      run: dotnet build Tools/Gum.Cli/Gum.Cli.csproj --configuration ${{ env.CONFIGURATION }} ${{ steps.ver.outputs.flag }}
-
+    # Pack GumCli as a dotnet tool (not in AllLibraries.sln): a GumCli pointer package plus one
+    # GumCli.<rid> package per RID in its csproj (#9190). Not --no-build: the pack builds each RID
+    # itself, and --no-build would reach those inner builds too. The version flag is on this one
+    # command, so the assemblies and the packages carry the same version (#4515).
     - name: Pack GumCli
-      run: dotnet pack Tools/Gum.Cli/Gum.Cli.csproj --configuration ${{ env.CONFIGURATION }} --no-build --output ./nupkgs ${{ steps.ver.outputs.flag }}
+      run: dotnet pack Tools/Gum.Cli/Gum.Cli.csproj --configuration ${{ env.CONFIGURATION }} --output ./nupkgs ${{ steps.ver.outputs.flag }}
 
     # Every package in a wave is built with the same -p:Version, so every packed assembly must carry
     # it too. A project rebuilt without that property (a nested `dotnet build` from a target, say)
