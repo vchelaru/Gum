@@ -1039,6 +1039,7 @@ public class SetVariableLogic : ISetVariableLogic
             sourceAbsoluteFile = FileManager.RemoveDotDotSlash(sourceAbsoluteFile);
 
             System.IO.File.Copy(sourceAbsoluteFile, targetAbsoluteFile, overwrite: true);
+            CopyFilesListedBy(sourceAbsoluteFile, directory);
 
             variable.Value = FileManager.RemovePath(value);
 
@@ -1048,6 +1049,39 @@ public class SetVariableLogic : ISetVariableLogic
             _dialogService.ShowMessage("Error copying file:\n" + e.ToString());
         }
 
+    }
+
+    /// <summary>
+    /// Copies the textures a copied animation chain lists into <paramref name="targetDirectory"/>, at the same
+    /// path relative to the chain, so the copy still finds them. Textures relative to the project folder resolve
+    /// the same before and after the copy, so they stay where they are.
+    /// </summary>
+    private static void CopyFilesListedBy(string sourceAbsoluteFile, string targetDirectory)
+    {
+        if (!AnimationChainTextureNames.IsChainFile(sourceAbsoluteFile) ||
+            AnimationChainTextureNames.Read(sourceAbsoluteFile) is not { FileRelative: true } chain)
+        {
+            return;
+        }
+
+        string sourceDirectory = FileManager.GetDirectory(sourceAbsoluteFile);
+        foreach (string texture in chain.Names)
+        {
+            if (System.IO.Path.IsPathRooted(texture))
+            {
+                continue;
+            }
+
+            string source = FileManager.RemoveDotDotSlash(sourceDirectory + texture);
+            if (!System.IO.File.Exists(source))
+            {
+                continue;
+            }
+
+            string target = FileManager.RemoveDotDotSlash(targetDirectory + texture);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+            System.IO.File.Copy(source, target, overwrite: true);
+        }
     }
 
     private void ReactIfChangedMemberIsParent(ElementSave parentElement, InstanceSave? instance, VariableSave? variable, string changedMember, object? oldValue, GeneralResponse response)

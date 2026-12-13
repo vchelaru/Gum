@@ -6,6 +6,7 @@ using Gum.DataTypes.Serialization;
 using Gum.DataTypes.Serialization.Json;
 using Gum.StateAnimation.SaveClasses;
 using Gum.Commands;
+using Gum.Logic;
 using Gum.Logic.FileWatch;
 using Gum.Managers;
 using Gum.Plugins.ImportPlugin.Manager;
@@ -159,7 +160,7 @@ public class GumxImportService : IGumxImportService
                 .Concat(selections.DirectComponents)
                 .Concat(selections.DirectScreens))
                 .Concat(CollectBehaviorAssetPaths(selections.Behaviors)),
-            sourceBase, projectDir, ReadChainTextureNames);
+            sourceBase, projectDir, AnimationChainTextureNames.Read);
         var (conflicts, unchanged, _) = ClassifyExistingDestinations(
             selections, nameMap, qualifiedNameMap, projectDir, IsDestinationJsonFormat, externalPlan);
         if (conflicts.Count > 0 && conflictResolution == ConflictResolution.Cancel)
@@ -437,13 +438,6 @@ public class GumxImportService : IGumxImportService
             .Select(variable => (string)variable.Value!)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
-    private static bool IsChainFile(string path)
-    {
-        string extension = Path.GetExtension(path);
-        return extension.Equals(".achx", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".achj", StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>
     /// The textures one .achx/.achj lists: each as its source-relative path with the fetched bytes (null when
     /// missing), plus the entries that were refused and why.
@@ -464,7 +458,7 @@ public class GumxImportService : IGumxImportService
     {
         Dictionary<string, ChainTextures> chains = new(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, Task<byte[]?>> fetches = new(StringComparer.OrdinalIgnoreCase);
-        foreach ((string chainPath, byte[]? bytes) in assetCache.Where(pair => pair.Value != null && IsChainFile(pair.Key)))
+        foreach ((string chainPath, byte[]? bytes) in assetCache.Where(pair => pair.Value != null && AnimationChainTextureNames.IsChainFile(pair.Key)))
         {
             ChainTextures chain = new ChainTextures();
             chains[chainPath] = chain;
@@ -490,12 +484,7 @@ public class GumxImportService : IGumxImportService
             string[] baseSegments = list.FileRelativeTextures
                 ? chainPath.Split('/', '\\').SkipLast(1).ToArray()
                 : Array.Empty<string>();
-            IEnumerable<string> names = list.AnimationChains
-                .SelectMany(c => c.Frames)
-                .Select(f => f.TextureName)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => name!)
-                .Distinct(StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> names = AnimationChainTextureNames.Get(list);
             foreach (string name in names)
             {
                 string? resolved;
@@ -618,27 +607,6 @@ public class GumxImportService : IGumxImportService
         return Path.Combine(projectDir, relative
             .Replace('/', Path.DirectorySeparatorChar)
             .Replace('\\', Path.DirectorySeparatorChar));
-    }
-
-    /// <summary>The texture names and FileRelativeTextures of a chain file on disk, or null when it cannot be read.</summary>
-    private static (List<string> Names, bool FileRelative)? ReadChainTextureNames(string chainFullPath)
-    {
-        try
-        {
-            AnimationChainListSave list = AnimationChainListSave.FromFile(chainFullPath);
-            List<string> names = list.AnimationChains
-                .SelectMany(c => c.Frames)
-                .Select(f => f.TextureName)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => name!)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            return (names, list.FileRelativeTextures);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 
     private static bool IsFontCachePath(string relativePath) =>
