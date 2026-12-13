@@ -1,5 +1,6 @@
 Third-party packages whose DLLs ship in Plugins/, with the license each declares.
 
+AmberIndex 0.4.0 : MIT
 BrotliSharpLib 0.3.3 : https://github.com/master131/BrotliSharpLib/blob/master/LICENSE
 CsvHelper 33.1.0 : MS-PL OR Apache-2.0
 ExCSS 4.3.1 : MIT
@@ -8,7 +9,7 @@ HarfBuzzSharp.NativeAssets.Linux 14.2.1.301 : MIT
 HarfBuzzSharp.NativeAssets.macOS 14.2.1.301 : MIT
 HarfBuzzSharp.NativeAssets.Win32 14.2.1.301 : MIT
 HarfBuzzSharp 14.2.1.301 : MIT
-Microsoft.Bcl.AsyncInterfaces 8.0.0 : MIT
+Microsoft.Bcl.AsyncInterfaces 10.0.16 : MIT
 Microsoft.CSharp 4.7.0 : MIT
 SharpCompress 0.48.0 : MIT
 ShimSkiaSharp 5.2.3 : MIT
@@ -26,13 +27,14 @@ Svg.Custom 5.2.3 : MS-PL
 Svg.Model 5.2.3 : MIT
 Svg.SceneGraph 5.2.3 : MIT
 Svg.Skia 5.2.3 : MIT
-System.Buffers 4.5.1 : https://github.com/dotnet/corefx/blob/master/LICENSE.TXT
+System.Buffers 4.6.1 : MIT
 System.Data.DataSetExtensions 4.5.0 : https://github.com/dotnet/corefx/blob/master/LICENSE.TXT
+System.IO.Pipelines 10.0.16 : MIT
 System.Memory 4.6.3 : MIT
 System.Numerics.Vectors 4.5.0 : https://github.com/dotnet/corefx/blob/master/LICENSE.TXT
 System.Runtime.CompilerServices.Unsafe 6.1.2 : MIT
 System.Text.Encoding.CodePages 8.0.0 : MIT
-System.Text.Encodings.Web 8.0.0 : MIT
-System.Text.Json 8.0.5 : MIT
-System.Threading.Tasks.Extensions 4.5.4 : https://github.com/dotnet/corefx/blob/master/LICENSE.TXT
+System.Text.Encodings.Web 10.0.16 : MIT
+System.Text.Json 10.0.16 : MIT
+System.Threading.Tasks.Extensions 4.6.3 : MIT
 Topten.RichTextKit 0.6.174 : Apache-2.0
