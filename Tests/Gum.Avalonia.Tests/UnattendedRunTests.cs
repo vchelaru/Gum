@@ -108,10 +108,11 @@ public class UnattendedRunTests
     {
         Probe probe = new Probe();
 
-        Task<int?> run = probe.Run(captureDelay: () => new TaskCompletionSource().Task);
+        Task<int?> run = probe.Run(captureDelay: () => { probe.Events.Add("delay"); return new TaskCompletionSource().Task; });
         probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
         await WaitUntil(() => probe.FrameRequests.Count == 1);
         probe.PresentFrame();
+        await WaitUntil(() => probe.Events.Contains("delay"));
         probe.Deadline.SetResult();
 
         (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(1);
