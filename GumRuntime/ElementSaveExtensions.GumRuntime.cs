@@ -3052,20 +3052,28 @@ namespace GumRuntime
         // instances, hot reload and binding paths all report through it.
         internal static void ReportDiagnostic(string message)
         {
+            if (ReportPropertyAssignmentError != null)
+            {
+                ReportPropertyAssignmentError(message);
+            }
+            else
+            {
+                RaisePropertyAssignmentError(null, message);
+            }
+        }
+
+        // Every platform's CustomSetPropertyOnRenderable.RaisePropertyAssignmentError raises its event through this, so
+        // a project that never subscribes still sees the [Gum] line, and a subscriber that throws never breaks the
+        // caller that is reporting.
+        internal static void RaisePropertyAssignmentError(Action<string>? subscribers, string message)
+        {
+            Console.Error.WriteLine($"[Gum] {message}");
             try
             {
-                if (ReportPropertyAssignmentError != null)
-                {
-                    ReportPropertyAssignmentError(message);
-                }
-                else
-                {
-                    Console.Error.WriteLine($"[Gum] {message}");
-                }
+                subscribers?.Invoke(message);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                // A subscriber that throws must not break the caller that is reporting.
                 Console.Error.WriteLine($"[Gum] A PropertyAssignmentError subscriber threw while reporting '{message}': {exception}");
             }
         }

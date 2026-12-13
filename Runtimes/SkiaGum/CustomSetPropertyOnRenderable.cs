@@ -117,13 +117,11 @@ public partial class CustomSetPropertyOnRenderable
 
     /// <summary>
     /// Raises <see cref="PropertyAssignmentError"/>, after writing the message to <see cref="Console.Error"/> so a project
-    /// that never subscribes still sees it. Same choke point as the MonoGame/raylib dispatcher.
+    /// that never subscribes still sees it, and catching a subscriber that throws. Same choke point as the MonoGame/raylib
+    /// dispatcher.
     /// </summary>
-    internal static void RaisePropertyAssignmentError(string message)
-    {
-        Console.Error.WriteLine($"[Gum] {message}");
-        PropertyAssignmentError?.Invoke(message);
-    }
+    internal static void RaisePropertyAssignmentError(string message) =>
+        GumRuntime.ElementSaveExtensions.RaisePropertyAssignmentError(PropertyAssignmentError, message);
 
 #if SKIA
     // Skia-only: the GumShapes projects link this file but have no GumFontMapper and no GumCommon internals.
@@ -1594,7 +1592,7 @@ public partial class CustomSetPropertyOnRenderable
                     throw new System.IO.FileNotFoundException(compileMessage, resolveException);
                 }
                 effectOwner.RenderTargetEffect = null;
-                PropertyAssignmentError?.Invoke(compileMessage);
+                RaisePropertyAssignmentError(compileMessage);
                 return;
             }
 
@@ -1617,7 +1615,7 @@ public partial class CustomSetPropertyOnRenderable
                 throw new System.IO.FileNotFoundException(message, resolveException);
             }
             effectOwner.RenderTargetEffect = null;
-            PropertyAssignmentError?.Invoke(resolveException != null ? message + "\n" + resolveException : message);
+            RaisePropertyAssignmentError(resolveException != null ? message + "\n" + resolveException : message);
             return;
         }
 
@@ -1823,7 +1821,7 @@ public partial class CustomSetPropertyOnRenderable
                 throw new System.IO.FileNotFoundException(message, ex);
             }
             animationLogic.AnimationChains = null;
-            PropertyAssignmentError?.Invoke(message + "\n" + ex);
+            RaisePropertyAssignmentError(message + "\n" + ex);
         }
         animationLogic.RefreshCurrentChainToDesiredName();
         animationLogic.UpdateToCurrentAnimationFrame();

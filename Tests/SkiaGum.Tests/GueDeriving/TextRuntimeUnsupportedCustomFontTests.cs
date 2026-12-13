@@ -90,6 +90,33 @@ public class TextRuntimeUnsupportedCustomFontTests : BaseTestClass
     }
 
     [Fact]
+    public void CustomFontFile_Fnt_WithThrowingSubscriber_CompletesAndWritesTheFailureToConsoleError()
+    {
+        Action<string> throwing = _ => throw new InvalidOperationException("the subscriber failed");
+        TextWriter originalError = Console.Error;
+        StringWriter captured = new StringWriter();
+        Console.SetError(captured);
+        CustomSetPropertyOnRenderable.PropertyAssignmentError += throwing;
+        TextRuntime sut = new() { Name = "TitleText" };
+        try
+        {
+            Should.NotThrow(() =>
+            {
+                sut.UseCustomFont = true;
+                sut.CustomFontFile = "Fonts/MyFont.fnt";
+            });
+        }
+        finally
+        {
+            CustomSetPropertyOnRenderable.PropertyAssignmentError -= throwing;
+            Console.SetError(originalError);
+        }
+
+        sut.RenderableComponent.ShouldBeOfType<Text>().FontName.ShouldBe(sut.Font);
+        captured.ToString().ShouldContain("the subscriber failed");
+    }
+
+    [Fact]
     public void CustomFontFile_Fnt_SetInCode_KeepsDefaultFontRendering()
     {
         TextRuntime sut = new() { Name = "TitleText" };
