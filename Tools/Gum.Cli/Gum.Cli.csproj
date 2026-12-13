@@ -18,6 +18,9 @@
 		     every other platform and carries every platform's natives, like the single package did before. The musl RIDs
 		     are listed because NuGet's RID graph would otherwise send Alpine to the glibc linux-* package. -->
 		<RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;osx-x64;osx-arm64;any</RuntimeIdentifiers>
+		<!-- Packing a per-RID tool builds every RID, which the release workflow's solution pack cannot do because it
+		     runs without building. The workflow packs this csproj in its own step instead, so the solution pack skips it. -->
+		<IsPackable Condition="'$(SolutionFileName)' == 'AllLibraries.sln'">false</IsPackable>
 	</PropertyGroup>
 
 	<ItemGroup>
