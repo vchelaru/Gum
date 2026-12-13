@@ -14,7 +14,7 @@ As of April 2025 animation support at runtime is considered a preview feature an
 
 Animations defined in the Gum tool can be loaded at runtime. To load and play an animation, the following calls are needed:
 
-1. Call `GumService.LoadAnimations` . This loads all animation files for all screens and components in the current Gum project.
+1. [Load the Gum project](getting-started/setup/loading-a-gum-project-.gumx.md). Loading the project also loads the animation files of all its screens, components and standard elements.
 2. Obtain an `AnimationRuntime` instance from your `GraphicalUiElement` . This could be a screen or component.
 3. Call `PlayAnimation` to begin the animation.
 
@@ -22,8 +22,8 @@ Animations defined in the Gum tool can be loaded at runtime. To load and play an
 The `PlayAnimation(string)` and `PlayAnimation(int)` overloads are extension methods in the `Gum.Wireframe` namespace. If a call such as `PlayAnimation("SlideOnAndOff")` will not compile (for example "no overload for method `PlayAnimation` takes 1 argument"), add `using Gum.Wireframe;` at the top of your file.
 {% endhint %}
 
-{% hint style="warning" %}
-Call `LoadAnimations` before creating any screen or component that uses animations. Gum assigns animations to each element as it is created, so an element created earlier has no animations. This includes the generated animation fields (such as `ShowAnim`) and `CustomInitialize`, which both run during creation. Calling `PlayAnimation` with an animation that was not found throws an `ArgumentNullException` that mentions this.
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source. Before that, and for projects older than version 11, animations load only through `LoadAnimations`. See [Projects Older Than Version 11](#projects-older-than-version-11).
 {% endhint %}
 
 Animations can be played on an entire screen, entire component, or an individual instance within a screen or component.
@@ -36,7 +36,7 @@ AnimatedScreen also contains an instance of a component named PleaseWaitPopup wh
 
 <figure><img src="../.gitbook/assets/23_04 53 37.png" alt=""><figcaption></figcaption></figure>
 
-After [loading the Gum project](getting-started/setup/loading-a-gum-project-.gumx.md), the following code shows how to load all animations, create the AnimatedScreen, and play animations according to keyboard commands.
+After [loading the Gum project](getting-started/setup/loading-a-gum-project-.gumx.md), the following code shows how to create the AnimatedScreen and play animations according to keyboard commands.
 
 {% tabs %}
 {% tab title="Using Generated Code" %}
@@ -47,8 +47,6 @@ using Gum.Wireframe; // for PlayAnimation extension method
 AnimatedScreen _animatedScreen;
 
 // Initialize
-GumUI.LoadAnimations();
-
 _animatedScreen = new AnimatedScreen();
 _animatedScreen.AddToRoot();
 
@@ -91,8 +89,6 @@ using Gum; // for GumService and the ToGraphicalUiElement() extension method
 GraphicalUiElement _animatedScreen;
 
 // Initialize
-GumUI.LoadAnimations();
-
 _animatedScreen = Gum.Managers.ObjectFinder.Self
     .GetScreen("AnimatedScreen")
     .ToGraphicalUiElement();
@@ -130,6 +126,19 @@ GumUI.Draw();
 {% endtabs %}
 
 <figure><img src="../.gitbook/assets/23_05 20 06.gif" alt=""><figcaption></figcaption></figure>
+
+### Projects Older Than Version 11
+
+A project older than version 11 does not list its animation files, so loading it loads no animations. Call `LoadAnimations` after loading the project and before creating any screen or component that uses animations:
+
+```csharp
+// Initialize
+GumUI.LoadAnimations();
+```
+
+Gum assigns animations to each element as it is created, so an element created before `LoadAnimations` has no animations. This includes the generated animation fields (such as `ShowAnim`) and `CustomInitialize`, which both run during creation.
+
+To stop needing this call, [upgrade the project to version 11](../gum-tool/upgrading/upgrading-file-gumx-version.md#version-11). `LoadAnimations` does nothing for a project at version 11 or newer.
 
 ## AnimationController
 
@@ -193,7 +202,7 @@ button.Visual.RollOff += (_, _) =>
 
 When the cursor moves directly from one control to another, the first control's `RollOff` is raised before the second control's `RollOn`, so its `Unhighlight` starts before the other control's `Highlight`.
 
-The animations named above must exist on the control — either authored in the Gum tool and loaded with `LoadAnimations`, or created in code as shown in the next section. The control still applies its built-in **Highlighted** state on `RollOn`, so use animations for additional effects on top of that state rather than as a replacement for it.
+The animations named above must exist on the control — either authored in the Gum tool and loaded with the project, or created in code as shown in the next section. The control still applies its built-in **Highlighted** state on `RollOn`, so use animations for additional effects on top of that state rather than as a replacement for it.
 
 ## Code Example - Animations in Code-Only Projects
 

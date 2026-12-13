@@ -236,6 +236,49 @@ public class GumServiceTests : BaseTestClass
         }
     }
 
+    // A version 11+ project lists its animation files, so Initialize loads them and LoadAnimations adds nothing.
+    [Fact]
+    public void Initialize_ExplicitAnimationReferencesProject_LoadsListedAnimationsAndLoadAnimationsIsNoOp()
+    {
+        string sourceDirectory = Path.Combine(Path.GetTempPath(), "SkiaAutoLoadAnimationsTests_" + Path.GetRandomFileName());
+        Directory.CreateDirectory(sourceDirectory);
+        try
+        {
+            GumProjectSave projectToSave = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+            StandardElementSave container = new StandardElementSave { Name = "Container" };
+            container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+            container.AnimationFiles.Add("Standards/ContainerAnimations.ganx");
+            projectToSave.StandardElements.Add(container);
+            projectToSave.StandardElementReferences.Add(new ElementReference { Name = "Container", ElementType = ElementType.Standard });
+            string gumxPath = Path.Combine(sourceDirectory, "Proj.gumx");
+            projectToSave.Save(gumxPath, saveElements: true);
+
+            var animations = new Gum.StateAnimation.SaveClasses.ElementAnimationsSave();
+            animations.Animations.Add(new Gum.StateAnimation.SaveClasses.AnimationSave { Name = "Pulse" });
+            var serializer = ToolsUtilities.FileManager.GetXmlSerializer(typeof(Gum.StateAnimation.SaveClasses.ElementAnimationsSave));
+            using (var writer = new StreamWriter(Path.Combine(sourceDirectory, ElementReference.StandardSubfolder, "ContainerAnimations.ganx")))
+            {
+                serializer.Serialize(writer, animations);
+            }
+
+            using SKSurface surface = SKSurface.Create(new SKImageInfo(200, 100));
+            GumService.Default.Initialize(surface.Canvas, 200, 100, gumxPath);
+
+            GumProjectSave project = Gum.Managers.ObjectFinder.Self.GumProjectSave!;
+            project.ElementAnimations.ShouldHaveSingleItem().ElementName.ShouldBe("Container");
+
+#pragma warning disable CS0618 // Type or member is obsolete
+            GumService.Default.LoadAnimations();
+#pragma warning restore CS0618
+
+            project.ElementAnimations.Count.ShouldBe(1);
+        }
+        finally
+        {
+            try { Directory.Delete(sourceDirectory, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
     // #6881: a project loaded from a file applies its variable references before the first visual is built, so a
     // file edited by hand (only the last box of a chain changed) shows the end of the chain.
     [Fact]

@@ -61,6 +61,42 @@ public class HotReloadAnimationReloadTests : BaseTestClass
         }
     }
 
+    [Fact]
+    public void PerformReload_loads_listed_animations_for_explicit_references_project()
+    {
+        string sourceDirectory = Path.Combine(
+            Path.GetTempPath(), "HotReloadAnimationReloadTests_" + Path.GetRandomFileName());
+        Directory.CreateDirectory(sourceDirectory);
+
+        try
+        {
+            GumProjectSave project = new GumProjectSave { Version = (int)GumProjectSave.GumxVersions.ExplicitAnimationFileReferences };
+            ScreenSave screen = new ScreenSave { Name = "MainScreen" };
+            screen.States.Add(new Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = screen });
+            screen.AnimationFiles.Add("Screens/Listed.ganx");
+            project.Screens.Add(screen);
+            project.ScreenReferences.Add(new ElementReference { Name = "MainScreen", ElementType = ElementType.Screen });
+            string gumxPath = Path.Combine(sourceDirectory, "Proj.gumx");
+            project.Save(gumxPath, saveElements: true);
+            File.WriteAllBytes(Path.Combine(sourceDirectory, "Screens", "Listed.ganx"), Ganx());
+            File.WriteAllBytes(Path.Combine(sourceDirectory, "Screens", "MainScreenAnimations.ganx"), Ganx());
+
+            GumHotReloadManager manager = new GumHotReloadManager(
+                Gum.GumService.ApplyProjectTextureFilter, GumAnimationLoader.LoadAnimationsFromProvider,
+                path => RenderingLibrary.Content.LoaderManager.Self.Dispose(path));
+            manager.Start(gumxPath);
+            manager.Stop();
+
+            manager.PerformReload(Array.Empty<GraphicalUiElement>());
+
+            ObjectFinder.Self.GumProjectSave!.ElementAnimations.ShouldHaveSingleItem().ElementName.ShouldBe("MainScreen");
+        }
+        finally
+        {
+            try { Directory.Delete(sourceDirectory, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
     private static byte[] Ganx()
     {
         ElementAnimationsSave save = new ElementAnimationsSave();
