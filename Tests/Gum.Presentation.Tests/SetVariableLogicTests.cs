@@ -1272,13 +1272,15 @@ public class SetVariableLogicTests : BaseTestClass
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(external, "Sub", "Other.png"), new byte[] { 2 });
 
             var (container, instance) = CreateSpriteWithSourceFileInProject(chainPath, project);
+            // Picks "Copy" in the copy-or-reference dialog.
+            _fakeDialogService.ChoiceDialogStub = choice =>
+                choice.SelectedValue = choice.OptionValues.Single(option => option.StartsWith("Copy"));
 
-            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: true);
             _setVariableLogic.ReactToPropertyValueChanged(
                 "SourceFile", null, container, instance, container.DefaultState, refresh: false,
                 recordUndo: false, trySave: false);
-            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: null);
 
+            _fakeDialogService.ShowChoiceCallCount.ShouldBe(1);
             container.DefaultState.GetValue("SpriteInstance.SourceFile").ShouldBe(chainName);
             System.IO.File.Exists(System.IO.Path.Combine(project, chainName)).ShouldBeTrue();
             System.IO.File.Exists(System.IO.Path.Combine(project, "Sheet.png")).ShouldBeTrue();
