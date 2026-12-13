@@ -23,6 +23,14 @@ public class HeadOptionsTests
     }
 
     [Fact]
+    public void Parse_ReadsCaptureDelay_InSeconds()
+    {
+        HeadOptions.Parse(new[] { "project.gumx", "--capture-delay", "1.5", "--exit-after", "30" }).CaptureDelaySeconds.ShouldBe(1.5);
+        HeadOptions.Parse(new[] { "project.gumx", "--capture-delay", "1.5" }).StartupFileError.ShouldBe("The file does not exist: project.gumx");
+        HeadOptions.Parse(new[] { "project.gumx" }).CaptureDelaySeconds.ShouldBeNull();
+    }
+
+    [Fact]
     public void Parse_ReadsZoomToFit_AsASwitch()
     {
         HeadOptions.Parse(new[] { "project.gumx", "--zoom-to-fit", "--exit-after", "3" }).ZoomToFit.ShouldBeTrue();

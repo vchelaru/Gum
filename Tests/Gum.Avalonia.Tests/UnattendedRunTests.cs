@@ -19,7 +19,7 @@ public class UnattendedRunTests
         public StringWriter Error { get; } = new();
 
         public Task<int?> Run(bool zoomToFit = false, bool screenshot = true, Func<string?>? describeCanvas = null, Func<Task>? settle = null,
-            Func<bool>? hasShownNotice = null) =>
+            Func<bool>? hasShownNotice = null, Func<Task>? captureDelay = null) =>
             UnattendedRun.RunAsync(
                 Startup.Task,
                 Deadline.Task,
@@ -37,7 +37,8 @@ public class UnattendedRunTests
                 Error,
                 describeCanvas,
                 settle,
-                hasShownNotice);
+                hasShownNotice,
+                captureDelay);
 
         public void PresentFrame() => FrameRequests[^1].SetResult();
     }
@@ -77,6 +78,46 @@ public class UnattendedRunTests
 
         (await run.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe(0);
         probe.Events.ShouldBe(new[] { "frame requested", "settle", "capture" });
+    }
+
+    // Time-driven canvas content (an .achx, an animation preview) needs the run to keep going before the capture.
+    [Fact]
+    public async Task CaptureDelay_WaitsAfterSettling_ThenDrawsAFreshFrame_BeforeCapturing()
+    {
+        Probe probe = new Probe();
+        TaskCompletionSource delay = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task<int?> run = probe.Run(settle: () => { probe.Events.Add("settle"); return Task.CompletedTask; },
+            captureDelay: () => { probe.Events.Add("delay"); return delay.Task; });
+        probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
+        await WaitUntil(() => probe.FrameRequests.Count == 1);
+        probe.PresentFrame();
+        await WaitUntil(() => probe.Events.Contains("delay"));
+        probe.Events.ShouldNotContain("capture", "the delay has not run out");
+        delay.SetResult();
+        await WaitUntil(() => probe.FrameRequests.Count == 2);
+        probe.Events.ShouldNotContain("capture", "the frame after the delay has not been drawn");
+        probe.PresentFrame();
+
+        (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(0);
+        probe.Events.ShouldBe(new[] { "frame requested", "settle", "delay", "frame requested", "capture" });
+    }
+
+    [Fact]
+    public async Task DeadlineDuringTheCaptureDelay_FailsWithoutCapturing()
+    {
+        Probe probe = new Probe();
+
+        Task<int?> run = probe.Run(captureDelay: () => { probe.Events.Add("delay"); return new TaskCompletionSource().Task; });
+        probe.Startup.SetResult(UnattendedStartupOutcome.Ready);
+        await WaitUntil(() => probe.FrameRequests.Count == 1);
+        probe.PresentFrame();
+        await WaitUntil(() => probe.Events.Contains("delay"));
+        probe.Deadline.SetResult();
+
+        (await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(1);
+        probe.Error.ToString().ShouldContain("--capture-delay");
+        probe.Events.ShouldNotContain("capture");
     }
 
     // A dismissed OK-only message may be an error report, so the run must not look like a success (#8451).
