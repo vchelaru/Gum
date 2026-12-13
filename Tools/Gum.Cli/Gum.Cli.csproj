@@ -13,6 +13,10 @@
 		<ToolCommandName>gumcli</ToolCommandName>
 		<PackageId>GumCli</PackageId>
 		<Description>CLI for Gum UI projects — create projects, check errors, generate C# code</Description>
+		<!-- dotnet pack writes a small GumCli pointer package plus one GumCli.<rid> package per RID, so `dotnet tool install`
+		     downloads only the current platform's natives (#9190). The `any` package is the framework-dependent fallback for
+		     every other platform and carries every platform's natives, like the single package did before. -->
+		<RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64;any</RuntimeIdentifiers>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -20,12 +24,24 @@
 		<None Include="gumcli.md" Pack="true" PackagePath="\" />
 		<!-- The tool package redistributes third-party binaries (bmfont.exe inside Gum.ProjectServices.dll, raylib, ...) (#7961). -->
 		<None Include="..\..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false" />
-		<!-- `gumcli new` with a theme finds themes in Content/FormsThemes beside gumcli.dll (FormsThemeLocator). Pack-only, so the
-		     release zip, whose Content/FormsThemes sits a level above GumCli/, does not get a second copy. Themes link their
-		     shared behaviors as ../../FormsBehaviors, so that folder is packed at the same relative spot (#8379). -->
-		<None Include="..\Gum.ProjectServices\Templates\FormsThemes\**\*" Pack="true" PackagePath="tools\net10.0\any\Content\FormsThemes\%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
-		<None Include="..\Gum.ProjectServices\Templates\FormsBehaviors\*.behx" Pack="true" PackagePath="tools\net10.0\any\Content\FormsBehaviors\%(Filename)%(Extension)" Visible="false" />
 	</ItemGroup>
+
+	<!-- `gumcli new` with a theme finds themes in Content/FormsThemes beside gumcli.dll (FormsThemeLocator). Pack-only, so the
+	     release zip, whose Content/FormsThemes sits a level above GumCli/, does not get a second copy. Themes link their
+	     shared behaviors as ../../FormsBehaviors, so that folder is packed at the same relative spot (#8379). Only the per-RID
+	     packages (including `any`) hold the tool, so the pointer package gets none. -->
+	<ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+		<None Include="..\Gum.ProjectServices\Templates\FormsThemes\**\*" Exclude="..\Gum.ProjectServices\Templates\FormsThemes\**\.*" Pack="true" PackagePath="tools\net10.0\$(RuntimeIdentifier)\Content\FormsThemes\%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
+		<None Include="..\Gum.ProjectServices\Templates\FormsBehaviors\*.behx" Pack="true" PackagePath="tools\net10.0\$(RuntimeIdentifier)\Content\FormsBehaviors\%(Filename)%(Extension)" Visible="false" />
+	</ItemGroup>
+
+	<!-- SkiaSharp's and HarfBuzzSharp's Windows native packages ship debug symbols for their native libraries, about 30 MB
+	     per architecture. Nothing reads them at run time, so they stay out of the publish output the tool package is made from (#9189). -->
+	<Target Name="RemoveNativeDebugSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+		<ItemGroup>
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' and '%(ResolvedFileToPublish.AssetType)' == 'native'" />
+		</ItemGroup>
+	</Target>
 
 	<ItemGroup>
 		<PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
