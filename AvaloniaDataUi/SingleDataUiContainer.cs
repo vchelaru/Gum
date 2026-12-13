@@ -94,6 +94,22 @@ public class SingleDataUiContainer : ContentControl
         _grid?.UnregisterContainer(this);
     }
 
+    /// <summary>
+    /// Replaces the displayer when the member now asks for a different control, as a row whose
+    /// options come from another variable does once that variable gives it some (Current Chain Name
+    /// after Source File names a chain file). Returns whether it was replaced.
+    /// </summary>
+    internal bool RefreshDisplayerType()
+    {
+        if (_member == null || Displayer == null || _registry.SelectControlType(_member) == Displayer.GetType())
+        {
+            return false;
+        }
+        Displayer = CreateDisplayer(_member);
+        Content = Displayer;
+        return true;
+    }
+
     private Control CreateDisplayer(InstanceMember member)
     {
         Type controlType = _registry.SelectControlType(member);
@@ -139,6 +155,9 @@ public class SingleDataUiContainer : ContentControl
                 break;
             case nameof(InstanceMember.ToolTipText):
                 RefreshToolTip();
+                break;
+            case nameof(InstanceMember.PreferredDisplayer):
+                RefreshDisplayerType();
                 break;
         }
     }

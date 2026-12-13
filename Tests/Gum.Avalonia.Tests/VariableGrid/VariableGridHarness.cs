@@ -287,6 +287,9 @@ internal sealed class VariableGridHarness : IDisposable
         MultiLineTextBoxDisplay multi => multi.EditorTextBox,
         SliderDisplay slider => slider.TextBox,
         AngleSelectorDisplay angle => angle.TextBox,
+        // A file row with a drop-down shows the drop-down's typed-text field instead of its own.
+        FileSelectionDisplay file when file.FileChoices != null =>
+            file.ChoiceBox.GetVisualDescendants().OfType<TextBox>().First(),
         FileSelectionDisplay file => file.TextBox,
         ColorDisplay color => color.HexTextBox,
         _ => Editor<TextBoxDisplay>(memberName).TextBox,

@@ -100,6 +100,8 @@ public class StateReferencingInstanceMember : InstanceMember
         OnPropertyChanged(nameof(DetailText));
         OnPropertyChanged(nameof(ToolTipText));
         OnPropertyChanged(nameof(IsReadOnly));
+        // A displayer chosen from live options (Current Chain Name's chains) can differ on the new target.
+        OnPropertyChanged(nameof(PreferredDisplayer));
     }
 
     #region Properties
