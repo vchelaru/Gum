@@ -482,8 +482,7 @@ public class Text : IVisible, IRenderableIpso,
 
     /// <summary>
     /// The scale this text draws at without <see cref="OversampleCompensationScale"/>:
-    /// <see cref="FontScale"/> composed with <see cref="SystemManagers.GlobalFontScale"/>. Oversampling
-    /// rasterizes at FontSize times this times the zoom so each atlas pixel lands on one screen pixel.
+    /// <see cref="FontScale"/> composed with <see cref="SystemManagers.GlobalFontScale"/>.
     /// </summary>
     internal float NominalFontScale => ComposeFontScale(FontScale);
 

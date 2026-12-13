@@ -149,6 +149,32 @@ container.Alpha = 255;
 
 This lets a Container fade a whole group without the cost of a render target. See [Alpha and Children](../gum-elements/general-properties/alpha.md#alpha-and-children).
 
+## Text
+
+### Font Oversampling Ignores FontScale
+
+With `TextRuntime.UseFontOversampling` on, Gum now builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom without `FontScale`, so text with a `FontScale` other than 1 draws its glyphs slightly magnified.
+
+For text that keeps a fixed `FontScale`, multiply it into `FontSize` and set `FontScale` back to 1.
+
+❌ Old:
+
+```csharp
+// Initialize
+text.FontSize = 20;
+text.FontScale = 1.5f;
+```
+
+✅ New:
+
+```csharp
+// Initialize
+text.FontSize = 30;
+text.FontScale = 1;
+```
+
+Animating `FontScale` no longer rebuilds the font every frame. See [FontSize and FontScale](../../code/files-and-fonts/font-oversampling.md#fontsize-and-fontscale).
+
 ## States
 
 ### Empty Nullable Variables Set Null
