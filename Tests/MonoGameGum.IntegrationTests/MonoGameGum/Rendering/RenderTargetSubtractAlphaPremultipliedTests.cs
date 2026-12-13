@@ -50,10 +50,8 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
         }
     }
 
-    // #8847: failed once on the Mesa CI job with hole.R at 0 or 200 and never reproduced. The
-    // message tells the cases apart: a fill-only pixel at 0 means the fill or the whole target is
-    // missing, fill intact with the hole at 200 means the mask was dropped, and the hole at 0 means
-    // the mask hit at full alpha. It also names the baked target per frame and at the read.
+    // #8847: fails rarely on the Mesa CI job with hole.R at 0 or 200 and has not reproduced locally.
+    // The message names the baked target per frame and logs every read of it (see below).
     private static XnaColor[] Render(XnaColor premultipliedMaskColor, out string diagnostics)
     {
         System.Text.StringBuilder log = new();
@@ -99,20 +97,38 @@ public class RenderTargetSubtractAlphaPremultipliedTests : BaseTestClass
         }
         gd.SetRenderTarget(null);
 
-        XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
+        // #8847 recurred with the hole at 0 while the fill-only pixel read 200 and the capture showed a
+        // correctly baked hole composited, so the target was neither discarded nor wrongly baked when
+        // drawn. Each read below is logged to tell the remaining causes apart: two reads in a row that
+        // differ mean the first read raced pending rendering (a driver sync bug); a wrong read that
+        // heals after the device round trip or the capture read points at pending state on the device;
+        // every read wrong means the bake itself differs from what the composite sampled.
+        RenderTarget2D baked = renderer.TryGetBakedRenderTargetFor(renderTarget)!;
+        XnaColor[] pixels = ReadBaked(gd, baked, "read 1", log);
+        ReadBaked(gd, baked, "read 2 (again, no draw between)", log);
+        gd.SetRenderTarget(capture);
+        gd.SetRenderTarget(null);
+        ReadBaked(gd, baked, "read 3 (after a SetRenderTarget round trip)", log);
+
         // The composite-back blit is not asserted: this harness has no FRB shader, so it can't model the
         // premultiplied blit. The baked target is what the blend under test writes.
-        RenderTarget2D baked = renderer.TryGetBakedRenderTargetFor(renderTarget)!;
-        baked.GetData(pixels);
-
         XnaColor[] composite = new XnaColor[CaptureSize * CaptureSize];
         capture.GetData(composite);
-        log.Append($"read: baked target {Describe(baked)}, targets bound {gd.GetRenderTargets().Length}").AppendLine()
-            .Append($"baked hole {pixels[(50 * CaptureSize) + 50]}, baked fill-only {pixels[(5 * CaptureSize) + 5]}").AppendLine()
-            .Append($"capture hole {composite[(50 * CaptureSize) + 50]}, capture fill-only {composite[(5 * CaptureSize) + 5]}");
+        log.Append($"capture hole {composite[(50 * CaptureSize) + 50]}, capture fill-only {composite[(5 * CaptureSize) + 5]}").AppendLine();
+        ReadBaked(gd, baked, "read 4 (after reading the capture)", log);
         diagnostics = log.ToString();
 
         root.RemoveFromManagers();
+        return pixels;
+    }
+
+    private static XnaColor[] ReadBaked(GraphicsDevice gd, RenderTarget2D baked, string label, System.Text.StringBuilder log)
+    {
+        int boundBefore = gd.GetRenderTargets().Length;
+        XnaColor[] pixels = new XnaColor[CaptureSize * CaptureSize];
+        baked.GetData(pixels);
+        log.Append($"{label}: baked target {Describe(baked)}, targets bound {boundBefore}, ")
+            .Append($"hole {pixels[(50 * CaptureSize) + 50]}, fill-only {pixels[(5 * CaptureSize) + 5]}").AppendLine();
         return pixels;
     }
 
