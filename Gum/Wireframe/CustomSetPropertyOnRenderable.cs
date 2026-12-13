@@ -2550,6 +2550,9 @@ public partial class CustomSetPropertyOnRenderable
     // default font is a .fnt bitmap font, not the far more common SpriteFont/"hudFont" default).
     private static readonly HashSet<string> _knownUnresolvableFontKeys = new();
 
+    // Tests clear it between cases, so whether a font error is reported doesn't depend on which test asked first.
+    internal static void ClearKnownUnresolvableFonts() => _knownUnresolvableFontKeys.Clear();
+
     // Disk probes GetOrCreateBakedFont makes for a font file. Tests and benchmarks read it to see what a font
     // request costs in file checks.
     internal static int FontFileExistsProbeCount;
