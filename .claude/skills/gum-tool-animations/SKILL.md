@@ -34,10 +34,11 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
 - Keyframes are **cumulative** — each combines with prior ones; preview rebuilds via
   `RefreshCumulativeStates`.
 
-## Named events — FRB-only
-"Add Named Event" authors a `NamedEventSave` (name + time). It round-trips to `.ganx`, but
-**Gum's own runtime never dispatches it** — only FlatRedBall consumes named events. Skip in
-non-FRB docs.
+## Named events
+"Add Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises
+`AnimationController.NamedEventOccurred` when playback crosses an event's time, once per loop for
+looping animations (`RaiseNamedEvents` in `GumCommon/Runtime/AnimationController.cs`). FlatRedBall
+consumes them too. User docs: the Named Events section of `docs/code/animationruntime.md`.
 
 ## Runtime relationship (do NOT conflate)
 - **State animations (this skill)** — `.ganx`, interpolate between states. Runtime driver:
@@ -92,6 +93,6 @@ plugin manager would otherwise swallow by disabling the plugin. The plugin must 
 stands in for the head's own plugin instance while it runs, so events are not handled twice.
 
 ## Docs
-User-facing content today is a 4-part tutorial under
-`docs/gum-tool/tutorials-and-examples/animation-tutorials/`. Issue #480 wants a *reference*
-section on the Animations tab itself (data model, named events, the tab UI), not tutorial-style.
+- Tab reference: `docs/gum-tool/animations/README.md`.
+- Tutorials: `docs/gum-tool/tutorials-and-examples/animation-tutorials/`.
+- Runtime playback and named events: `docs/code/animationruntime.md`.
