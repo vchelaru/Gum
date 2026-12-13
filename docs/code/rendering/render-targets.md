@@ -19,7 +19,7 @@ If your game draws anything before `GumUI.Draw()` and a visible container has `I
 {% endhint %}
 
 ```csharp
-// Initialize
+// Game constructor, right after creating the GraphicsDeviceManager
 graphics.PreparingDeviceSettings += (_, args) =>
     args.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
 ```
