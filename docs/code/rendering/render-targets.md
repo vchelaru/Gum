@@ -19,7 +19,10 @@ If your game draws anything before `GumUI.Draw()` and a visible container has `I
 {% endhint %}
 
 ```csharp
-// Initialize
+// Game constructor
+graphics = new GraphicsDeviceManager(this);
+// This must be in the constructor, not Initialize. The graphics device
+// is created before Initialize runs, so a handler added there misses it.
 graphics.PreparingDeviceSettings += (_, args) =>
     args.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
 ```
