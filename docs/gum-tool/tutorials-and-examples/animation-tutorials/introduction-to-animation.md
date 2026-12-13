@@ -7,7 +7,7 @@ Gum supports creating and previewing animations in the editor through the use of
 1. Create states representing the keyframes in the animation (usually one category per animation)
 2. Add an animation to the component or screen
 3. Add states to the animation and adjust their time
-4. Set interpolation values for each keyframe to control "easing"
+4. Set **Interpolation Type** and **In/Out** on each keyframe to control easing
 
 ## Examples of animations
 

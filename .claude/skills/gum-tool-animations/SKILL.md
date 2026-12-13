@@ -35,7 +35,7 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
   `RefreshCumulativeStates`.
 
 ## Named events
-"Add Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises
+The keyframe **+** menu's "Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises
 `AnimationController.NamedEventOccurred` when playback crosses an event's time, once per loop for
 looping animations (`RaiseNamedEvents` in `GumCommon/Runtime/AnimationController.cs`). FlatRedBall
 consumes them too. User docs: the Named Events section of `docs/code/animationruntime.md`.
