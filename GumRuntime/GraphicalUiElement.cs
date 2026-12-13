@@ -923,8 +923,8 @@ public static class GraphicalUiElementExtensions
         if (graphicalUiElement.Animations == null)
         {
             return $"The animation to play is null. No animations have been loaded{elementSuffix}. " +
-                   "Was GumService.LoadAnimations() called before this element was created, " +
-                   $"and is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present?";
+                   "Projects older than version 11 need GumService.LoadAnimations() before this element is created. " +
+                   $"Is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present?";
         }
 
         return $"The animation to play is null. GetAnimation did not find it{elementSuffix}; check the animation name.";
@@ -938,8 +938,8 @@ public static class GraphicalUiElementExtensions
 
         if (graphicalUiElement.Animations == null)
         {
-            return $"No animations have been loaded{elementSuffix}. Did you call GumService.LoadAnimations(), " +
-                   $"and is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present? " +
+            return $"No animations have been loaded{elementSuffix}. Projects older than version 11 need GumService.LoadAnimations(). " +
+                   $"Is the animation file (e.g. '{elementName ?? "<elementName>"}Animations.ganx') present? " +
                    $"Searched for {searchedFor}.";
         }
 

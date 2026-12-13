@@ -43,6 +43,9 @@ consumes them too. User docs: the Named Events section of `docs/code/animationru
 ## Runtime relationship (do NOT conflate)
 - **State animations (this skill)** — `.ganx`, interpolate between states. Runtime driver:
   `GumCommon/Runtime/AnimationController.cs` + `AnimationRuntime.cs` (undocumented elsewhere).
+  Runtime loading is `GumCommon/HostServices/GumAnimationLoader.cs`: a v11+ project's listed
+  `AnimationFiles` load during every host's project load (`LoadProjectReferencedAnimations`);
+  `GumService.LoadAnimations` only enumerates for older projects and is a no-op on v11+.
 - **AnimationChains** — `.achx`, sprite-sheet flipbook on Sprite/NineSlice; see
   [[gum-runtime-animation-chains]]. **Different concept, different file, different runtime.**
 

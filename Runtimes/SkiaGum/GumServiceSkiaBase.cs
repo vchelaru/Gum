@@ -431,16 +431,18 @@ public abstract class GumServiceSkiaBase : IGumService
         Gum.Forms.AriaSnapshot.ToYaml(Root, PopupRoot, ModalRoot);
 
     /// <summary>
-    /// Loads animations for all elements in the project by enumerating the project's
+    /// Loads animations for a project older than version 11 by enumerating the project's
     /// <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files through
     /// <see cref="CurrentProjectResolution"/>'s file provider: the loaded project's directory, or its
-    /// <c>.gumpkg</c> bundle.
+    /// <c>.gumpkg</c> bundle. A project at version 11 or newer lists its animation files, and
+    /// <see cref="Initialize(SKCanvas, int, int, string)"/> loads them, so this call does nothing for it.
+    /// Calling it twice replaces the animations the first call loaded.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Thrown if a Gum project hasn't been loaded first (via the <c>gumProjectFile</c> overload of
     /// <see cref="Initialize(SKCanvas, int, int, string)"/>).
     /// </exception>
-    [Obsolete("Experimental - this API may change in future versions")]
+    [Obsolete(GumAnimationLoader.LoadAnimationsObsoleteMessage)]
     public void LoadAnimations() =>
         GumAnimationLoader.LoadAnimations(CurrentProjectResolution?.FileProvider, CurrentProjectResolution?.UsedBundle ?? false);
 
@@ -626,6 +628,7 @@ public abstract class GumServiceSkiaBase : IGumService
             }
             gumProject.Initialize();
             gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
+            GumAnimationLoader.LoadProjectReferencedAnimations(gumProject, projectResolution.FileProvider, loadResult.Warnings);
             ApplyProjectTextureFilter(gumProject);
             // Overrides the code-only defaults registered above with the project's own
             // Forms-behavior visuals, where the project defines one.

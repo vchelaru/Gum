@@ -700,24 +700,21 @@ public partial class GumService : IGumService
     // live in the per-platform partials (issue #3608).
 
     /// <summary>
-    /// Loads animations for all elements in the project by enumerating the project's
+    /// Loads animations for a project older than version 11 by enumerating the project's
     /// <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files through the loaded project's
-    /// <see cref="IGumFileProvider"/>.
+    /// <see cref="IGumFileProvider"/>. A project at version 11 or newer lists its animation files, and
+    /// <c>Initialize(...gumProjectFile...)</c> loads them, so this call does nothing for it.
     /// </summary>
     /// <remarks>
-    /// This enumerates once instead of probing <see cref="FileManager.FileExists(string)"/> per element.
-    /// In bundle mode the enumeration is an in-memory dictionary scan — zero I/O, and crucially
-    /// zero cosmetic 404s on browser/streaming platforms (Blazor WASM), where every per-element
-    /// probe was previously a guaranteed-miss HTTP request. In loose mode on a real filesystem it
-    /// is a single directory walk; loose mode on a streaming platform cannot enumerate a directory
-    /// over HTTP, so no animations load there — package the project as a <c>.gumpkg</c> to ship
-    /// animations to those platforms.
+    /// Calling it twice replaces the animations the first call loaded. In loose mode on a streaming
+    /// platform (Blazor WASM) the project directory cannot be enumerated, so no animations load there;
+    /// package the project as a <c>.gumpkg</c> or upgrade it to version 11.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// Thrown if a Gum project hasn't been loaded first, or if no project file provider is available
     /// (e.g. the project was injected directly rather than loaded via <c>Initialize(...gumProjectFile...)</c>).
     /// </exception>
-    [Obsolete("Experimental - this API may change in future versions")]
+    [Obsolete(GumAnimationLoader.LoadAnimationsObsoleteMessage)]
     public void LoadAnimations() =>
         GumAnimationLoader.LoadAnimations(CurrentProjectResolution?.FileProvider, CurrentProjectResolution?.UsedBundle ?? false);
 
@@ -787,6 +784,7 @@ public partial class GumService : IGumService
             }
             gumProject.Initialize();
             gumProject.ApplyAllVariableReferencesBeforeFirstBuild();
+            GumAnimationLoader.LoadProjectReferencedAnimations(gumProject, projectResolution.FileProvider, loadResult.Warnings);
             ApplyProjectTextureFilter(gumProject);
             Gum.Forms.FormsUtilities.RegisterFromFileFormRuntimeDefaults();
 

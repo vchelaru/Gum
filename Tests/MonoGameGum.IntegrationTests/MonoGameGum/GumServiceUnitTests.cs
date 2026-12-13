@@ -110,7 +110,75 @@ public class GumServiceUnitTests : BaseTestClass
         exception.Message.ShouldContain("Did you call GumUI.Initialize with a valid .gumx first?");
     }
 
+    // A version 11+ project lists its animation files, so Initialize loads them and LoadAnimations adds nothing.
+    [Fact]
+    public void Initialize_ExplicitAnimationReferencesProject_LoadsListedAnimationsAndLoadAnimationsIsNoOp()
+    {
+        string sourceDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "AutoLoadAnimations_" + System.IO.Path.GetRandomFileName());
+        System.IO.Directory.CreateDirectory(sourceDirectory);
+        try
+        {
+            global::Gum.DataTypes.GumProjectSave projectToSave = new global::Gum.DataTypes.GumProjectSave
+            {
+                Version = (int)global::Gum.DataTypes.GumProjectSave.GumxVersions.ExplicitAnimationFileReferences
+            };
+            global::Gum.DataTypes.ScreenSave screen = new global::Gum.DataTypes.ScreenSave { Name = "MainScreen" };
+            screen.States.Add(new global::Gum.DataTypes.Variables.StateSave { Name = "Default", ParentContainer = screen });
+            screen.AnimationFiles.Add("Screens/MainScreenAnimations.ganx");
+            projectToSave.Screens.Add(screen);
+            projectToSave.ScreenReferences.Add(new global::Gum.DataTypes.ElementReference { Name = "MainScreen", ElementType = global::Gum.DataTypes.ElementType.Screen });
+            string gumxPath = System.IO.Path.Combine(sourceDirectory, "Proj.gumx");
+            projectToSave.Save(gumxPath, saveElements: true);
+
+            var animations = new global::Gum.StateAnimation.SaveClasses.ElementAnimationsSave();
+            var serializer = ToolsUtilities.FileManager.GetXmlSerializer(typeof(global::Gum.StateAnimation.SaveClasses.ElementAnimationsSave));
+            using (var writer = new System.IO.StreamWriter(System.IO.Path.Combine(sourceDirectory, "Screens", "MainScreenAnimations.ganx")))
+            {
+                serializer.Serialize(writer, animations);
+            }
+
+            using ProjectGame game = new ProjectGame(gumxPath);
+            game.RunOneFrame();
+
+            global::Gum.DataTypes.GumProjectSave project = global::Gum.Managers.ObjectFinder.Self.GumProjectSave!;
+            project.ElementAnimations.ShouldHaveSingleItem().ElementName.ShouldBe("MainScreen");
+
+#pragma warning disable CS0618 // Type or member is obsolete
+            GumService.Default.LoadAnimations();
+#pragma warning restore CS0618
+
+            project.ElementAnimations.Count.ShouldBe(1);
+        }
+        finally
+        {
+            try { System.IO.Directory.Delete(sourceDirectory, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
     #region Test Classes
+
+    public class ProjectGame : SharedGameLease
+    {
+        private readonly string _gumxPath;
+
+        public ProjectGame(string gumxPath)
+        {
+            _gumxPath = gumxPath;
+        }
+
+        protected override void OnInitialize()
+        {
+            GumService.Default.Initialize(Game, _gumxPath);
+        }
+
+        protected override void OnDispose()
+        {
+            if (GumService.Default.IsInitialized)
+            {
+                GumService.Default.Uninitialize();
+            }
+        }
+    }
 
     public class Game1 : SharedGameLease
     {

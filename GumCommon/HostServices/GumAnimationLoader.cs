@@ -19,8 +19,19 @@ namespace Gum;
 public static class GumAnimationLoader
 {
     /// <summary>
+    /// The <c>Obsolete</c> message on every host's <c>GumService.LoadAnimations</c>.
+    /// </summary>
+    public const string LoadAnimationsObsoleteMessage =
+        "LoadAnimations is only needed for projects older than version 11. Version 11 and newer projects load their " +
+        "animations in Initialize, so delete this call. To upgrade an older project, see " +
+        "https://docs.flatredball.com/gum/gum-tool/upgrading/upgrading-file-gumx-version";
+
+    /// <summary>
     /// Loads animations for all elements in the currently-loaded project (<see cref="ObjectFinder.GumProjectSave"/>)
     /// by enumerating <c>*Animations.ganx</c> and <c>*Animations.ganj</c> files through <paramref name="fileProvider"/>.
+    /// Does nothing for a project at <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/> or newer,
+    /// whose animations <see cref="LoadProjectReferencedAnimations"/> loaded with the project. Calling it again
+    /// replaces the animations it loaded before instead of adding them twice.
     /// </summary>
     /// <param name="fileProvider">
     /// The file provider produced when the project was loaded (e.g. <c>ProjectResolution.FileProvider</c>),
@@ -62,19 +73,13 @@ public static class GumAnimationLoader
                 "Initialize(...gumProjectFile...) before calling LoadAnimations.");
         }
 
-        List<string> missingFiles = new List<string>();
-        int loaded = LoadAnimationsFromProvider(project, fileProvider, missingFiles);
-
-        foreach (string missingFile in missingFiles)
-        {
-            Console.WriteLine($"[Gum] Animation file '{missingFile}' is referenced by the project but could not be found.");
-        }
-
         if (project.UsesExplicitAnimationFileReferences)
         {
-            // Referenced files are opened by path, so the enumeration warning below does not apply.
+            // The project load already ran LoadProjectReferencedAnimations.
             return;
         }
+
+        int loaded = LoadAnimationsFromProvider(project, fileProvider);
 
         // Loose mode relies on directory enumeration, which streaming platforms (Blazor WASM)
         // can't do over HTTP — there the enumeration silently returns nothing. Surface that once
@@ -89,6 +94,33 @@ public static class GumAnimationLoader
                 "loading needs directory enumeration, which is unavailable on browser/streaming platforms " +
                 "(e.g. Blazor WASM) — package the project as a .gumpkg to load animations on those platforms.");
         }
+    }
+
+    /// <summary>
+    /// Loads the animation files that the elements of a project at
+    /// <see cref="GumProjectSave.GumxVersions.ExplicitAnimationFileReferences"/> or newer list in
+    /// <see cref="ElementSave.AnimationFiles"/>, and returns the number loaded. Every host calls this when it loads
+    /// a project. Older projects load nothing here; their animations load through <c>LoadAnimations</c>.
+    /// </summary>
+    /// <param name="project">The loaded project.</param>
+    /// <param name="provider">The provider the project was loaded through.</param>
+    /// <param name="warnings">Receives one message per listed file the provider does not have, or null.</param>
+    public static int LoadProjectReferencedAnimations(GumProjectSave project, IGumFileProvider provider, ICollection<string>? warnings)
+    {
+        if (!project.UsesExplicitAnimationFileReferences)
+        {
+            return 0;
+        }
+
+        List<string> missingFiles = new List<string>();
+        int loaded = LoadReferencedAnimations(project, provider, missingFiles);
+        foreach (string missingFile in missingFiles)
+        {
+            string message = $"Animation file '{missingFile}' is referenced by the project but could not be found.";
+            Console.WriteLine("[Gum] " + message);
+            warnings?.Add(message);
+        }
+        return loaded;
     }
 
     internal static bool ShouldWarnEnumerationUnavailable(IGumFileProvider fileProvider, bool usedBundle, int loaded)
@@ -119,18 +151,26 @@ public static class GumAnimationLoader
         // directory depth, so nested component folders (Components/Buttons/MyButtonAnimations.ganx)
         // are found. A "**/*Animations.ganx" pattern would NOT work — GlobMatcher has no recursive
         // '**' support and would only match files exactly one folder deep.
-        int loaded = 0;
+        List<ElementAnimationsSave> found = new List<ElementAnimationsSave>();
         foreach (string pattern in new[] { "*Animations.ganx", "*Animations.ganj" })
         {
             foreach (string path in provider.EnumerateFiles(pattern))
             {
                 ElementAnimationsSave animation = ReadAnimationFile(provider, path);
                 animation.ElementName = ElementNameFromPath(path);
-                project.ElementAnimations.Add(animation);
-                loaded++;
+                found.Add(animation);
             }
         }
-        return loaded;
+
+        // A second load replaces what the first one added for the same element instead of adding it again.
+        HashSet<string> foundNames = new HashSet<string>();
+        foreach (ElementAnimationsSave animation in found)
+        {
+            foundNames.Add(animation.ElementName);
+        }
+        project.ElementAnimations.RemoveAll(existing => foundNames.Contains(existing.ElementName));
+        project.ElementAnimations.AddRange(found);
+        return found.Count;
     }
 
     private static int LoadReferencedAnimations(GumProjectSave project, IGumFileProvider provider, ICollection<string>? missingFiles)
