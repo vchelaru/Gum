@@ -40,13 +40,11 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
     {
     }
 
-    ScrollBarCategory? _scrollBarCategoryState;
     public ScrollBarCategory? ScrollBarCategoryState
     {
-        get => _scrollBarCategoryState;
+        get => null;
         set
         {
-            _scrollBarCategoryState = value;
         }
     }
     public ButtonIcon UpButtonInstance { get; protected set; }

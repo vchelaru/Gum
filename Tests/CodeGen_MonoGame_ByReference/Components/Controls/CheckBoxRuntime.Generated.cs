@@ -50,13 +50,38 @@ partial class CheckBoxRuntime : ContainerRuntime
         DisabledFocusedIndeterminate,
     }
 
-    CheckBoxCategory? _checkBoxCategoryState;
     public CheckBoxCategory? CheckBoxCategoryState
     {
-        get => _checkBoxCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("CheckBoxCategory"))
+            {
+                case @"EnabledOn": return CheckBoxCategory.EnabledOn;
+                case @"EnabledOff": return CheckBoxCategory.EnabledOff;
+                case @"EnabledIndeterminate": return CheckBoxCategory.EnabledIndeterminate;
+                case @"DisabledOn": return CheckBoxCategory.DisabledOn;
+                case @"DisabledOff": return CheckBoxCategory.DisabledOff;
+                case @"DisabledIndeterminate": return CheckBoxCategory.DisabledIndeterminate;
+                case @"HighlightedOn": return CheckBoxCategory.HighlightedOn;
+                case @"HighlightedOff": return CheckBoxCategory.HighlightedOff;
+                case @"HighlightedIndeterminate": return CheckBoxCategory.HighlightedIndeterminate;
+                case @"PushedOn": return CheckBoxCategory.PushedOn;
+                case @"PushedOff": return CheckBoxCategory.PushedOff;
+                case @"PushedIndeterminate": return CheckBoxCategory.PushedIndeterminate;
+                case @"FocusedOn": return CheckBoxCategory.FocusedOn;
+                case @"FocusedOff": return CheckBoxCategory.FocusedOff;
+                case @"FocusedIndeterminate": return CheckBoxCategory.FocusedIndeterminate;
+                case @"HighlightedFocusedOn": return CheckBoxCategory.HighlightedFocusedOn;
+                case @"HighlightedFocusedOff": return CheckBoxCategory.HighlightedFocusedOff;
+                case @"HighlightedFocusedIndeterminate": return CheckBoxCategory.HighlightedFocusedIndeterminate;
+                case @"DisabledFocusedOn": return CheckBoxCategory.DisabledFocusedOn;
+                case @"DisabledFocusedOff": return CheckBoxCategory.DisabledFocusedOff;
+                case @"DisabledFocusedIndeterminate": return CheckBoxCategory.DisabledFocusedIndeterminate;
+                default: return null;
+            }
+        }
         set
         {
-            _checkBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -97,6 +122,7 @@ partial class CheckBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("CheckBoxCategory", stateName);
                             break;
                         }
                     }

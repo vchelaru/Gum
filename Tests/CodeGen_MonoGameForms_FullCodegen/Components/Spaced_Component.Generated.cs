@@ -39,16 +39,22 @@ partial class Spaced_Component : global::Gum.Forms.Controls.FrameworkElement
         Spaced_State,
     }
 
-    private Category? _categoryState;
     public Category? CategoryState
     {
-        get => _categoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("Category"))
+            {
+                case @"Spaced State": return Category.Spaced_State;
+                default: return null;
+            }
+        }
         set
         {
-            _categoryState = value;
             switch (value)
             {
                 case Category.Spaced_State:
+                    this.Visual.RecordAppliedState("Category", @"Spaced State");
                     break;
             }
         }

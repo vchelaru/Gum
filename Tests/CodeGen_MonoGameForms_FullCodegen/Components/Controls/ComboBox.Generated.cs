@@ -48,49 +48,67 @@ partial class ComboBox : global::Gum.Forms.Controls.ComboBox
         DisabledFocused,
     }
 
-    private ComboBoxCategory? _comboBoxCategoryState;
     public ComboBoxCategory? ComboBoxCategoryState
     {
-        get => _comboBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ComboBoxCategory"))
+            {
+                case @"Enabled": return ComboBoxCategory.Enabled;
+                case @"Disabled": return ComboBoxCategory.Disabled;
+                case @"Highlighted": return ComboBoxCategory.Highlighted;
+                case @"Pushed": return ComboBoxCategory.Pushed;
+                case @"HighlightedFocused": return ComboBoxCategory.HighlightedFocused;
+                case @"Focused": return ComboBoxCategory.Focused;
+                case @"DisabledFocused": return ComboBoxCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _comboBoxCategoryState = value;
             switch (value)
             {
                 case ComboBoxCategory.Enabled:
                     this.FocusedIndicator.Visible = false;
                     this.IconInstance.Visual.SetProperty("IconColor", "Primary");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"Enabled");
                     break;
                 case ComboBoxCategory.Disabled:
                     this.FocusedIndicator.Visible = false;
                     this.IconInstance.Visual.SetProperty("IconColor", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"Disabled");
                     break;
                 case ComboBoxCategory.Highlighted:
                     this.FocusedIndicator.Visible = false;
                     this.IconInstance.Visual.SetProperty("IconColor", "PrimaryLight");
                     this.TextInstance.SetProperty("ColorCategoryState", "PrimaryLight");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"Highlighted");
                     break;
                 case ComboBoxCategory.Pushed:
                     this.FocusedIndicator.Visible = false;
                     this.IconInstance.Visual.SetProperty("IconColor", "PrimaryDark");
                     this.TextInstance.SetProperty("ColorCategoryState", "PrimaryDark");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"Pushed");
                     break;
                 case ComboBoxCategory.HighlightedFocused:
                     this.FocusedIndicator.Visible = true;
                     this.IconInstance.Visual.SetProperty("IconColor", "Primary");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"HighlightedFocused");
                     break;
                 case ComboBoxCategory.Focused:
                     this.FocusedIndicator.Visible = true;
                     this.IconInstance.Visual.SetProperty("IconColor", "Primary");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"Focused");
                     break;
                 case ComboBoxCategory.DisabledFocused:
                     this.FocusedIndicator.Visible = true;
                     this.IconInstance.Visual.SetProperty("IconColor", "Primary");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("ComboBoxCategory", @"DisabledFocused");
                     break;
             }
         }

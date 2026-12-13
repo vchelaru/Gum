@@ -47,39 +47,55 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
         Focused,
     }
 
-    private ScrollBarVisibility? _scrollBarVisibilityState;
     public ScrollBarVisibility? ScrollBarVisibilityState
     {
-        get => _scrollBarVisibilityState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ScrollBarVisibility"))
+            {
+                case @"NoScrollBar": return ScrollBarVisibility.NoScrollBar;
+                case @"VerticalScrollVisible": return ScrollBarVisibility.VerticalScrollVisible;
+                default: return null;
+            }
+        }
         set
         {
-            _scrollBarVisibilityState = value;
             switch (value)
             {
                 case ScrollBarVisibility.NoScrollBar:
                     this.VerticalScrollBarInstance.Visual.Visible = false;
+                    this.Visual.RecordAppliedState("ScrollBarVisibility", @"NoScrollBar");
                     break;
                 case ScrollBarVisibility.VerticalScrollVisible:
                     this.VerticalScrollBarInstance.Visual.Visible = true;
+                    this.Visual.RecordAppliedState("ScrollBarVisibility", @"VerticalScrollVisible");
                     break;
             }
         }
     }
 
-    private ScrollViewerCategory? _scrollViewerCategoryState;
     public ScrollViewerCategory? ScrollViewerCategoryState
     {
-        get => _scrollViewerCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ScrollViewerCategory"))
+            {
+                case @"Enabled": return ScrollViewerCategory.Enabled;
+                case @"Focused": return ScrollViewerCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _scrollViewerCategoryState = value;
             switch (value)
             {
                 case ScrollViewerCategory.Enabled:
                     this.FocusedIndicator.Visible = false;
+                    this.Visual.RecordAppliedState("ScrollViewerCategory", @"Enabled");
                     break;
                 case ScrollViewerCategory.Focused:
                     this.FocusedIndicator.Visible = true;
+                    this.Visual.RecordAppliedState("ScrollViewerCategory", @"Focused");
                     break;
             }
         }

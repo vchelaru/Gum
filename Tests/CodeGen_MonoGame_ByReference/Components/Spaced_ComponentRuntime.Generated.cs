@@ -26,13 +26,18 @@ partial class Spaced_ComponentRuntime : ContainerRuntime
         Spaced_State,
     }
 
-    Spaced_State_Category? _spaced_State_CategoryState;
     public Spaced_State_Category? Spaced_State_CategoryState
     {
-        get => _spaced_State_CategoryState;
+        get
+        {
+            switch (this.GetAppliedState("Spaced State Category"))
+            {
+                case @"Spaced State": return Spaced_State_Category.Spaced_State;
+                default: return null;
+            }
+        }
         set
         {
-            _spaced_State_CategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -53,6 +58,7 @@ partial class Spaced_ComponentRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("Spaced State Category", stateName);
                             break;
                         }
                     }

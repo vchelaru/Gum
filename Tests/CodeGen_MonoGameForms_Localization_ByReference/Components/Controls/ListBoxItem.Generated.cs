@@ -43,13 +43,21 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
         Focused,
     }
 
-    ListBoxItemCategory? _listBoxItemCategoryState;
     public ListBoxItemCategory? ListBoxItemCategoryState
     {
-        get => _listBoxItemCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ListBoxItemCategory"))
+            {
+                case @"Enabled": return ListBoxItemCategory.Enabled;
+                case @"Highlighted": return ListBoxItemCategory.Highlighted;
+                case @"Selected": return ListBoxItemCategory.Selected;
+                case @"Focused": return ListBoxItemCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _listBoxItemCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -73,6 +81,7 @@ partial class ListBoxItem : global::Gum.Forms.Controls.ListBoxItem
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ListBoxItemCategory", stateName);
                             break;
                         }
                     }

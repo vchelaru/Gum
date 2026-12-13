@@ -44,13 +44,22 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
         Disabled,
     }
 
-    MenuItemCategory? _menuItemCategoryState;
     public new MenuItemCategory? MenuItemCategoryState
     {
-        get => _menuItemCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("MenuItemCategory"))
+            {
+                case @"Enabled": return MenuItemCategory.Enabled;
+                case @"Highlighted": return MenuItemCategory.Highlighted;
+                case @"Selected": return MenuItemCategory.Selected;
+                case @"Focused": return MenuItemCategory.Focused;
+                case @"Disabled": return MenuItemCategory.Disabled;
+                default: return null;
+            }
+        }
         set
         {
-            _menuItemCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -75,6 +84,7 @@ partial class MenuItem : global::Gum.Forms.Controls.MenuItem
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("MenuItemCategory", stateName);
                             break;
                         }
                     }

@@ -29,13 +29,11 @@ partial class ScrollBarRuntime : ContainerRuntime
     {
     }
 
-    ScrollBarCategory? _scrollBarCategoryState;
     public ScrollBarCategory? ScrollBarCategoryState
     {
-        get => _scrollBarCategoryState;
+        get => null;
         set
         {
-            _scrollBarCategoryState = value;
         }
     }
     public ButtonIconRuntime UpButtonInstance { get; protected set; }

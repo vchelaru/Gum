@@ -35,13 +35,24 @@ partial class KeyboardKeyRuntime : ContainerRuntime
         DisabledFocused,
     }
 
-    ButtonCategory? _buttonCategoryState;
     public ButtonCategory? ButtonCategoryState
     {
-        get => _buttonCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("ButtonCategory"))
+            {
+                case @"Enabled": return ButtonCategory.Enabled;
+                case @"Disabled": return ButtonCategory.Disabled;
+                case @"Highlighted": return ButtonCategory.Highlighted;
+                case @"Pushed": return ButtonCategory.Pushed;
+                case @"Focused": return ButtonCategory.Focused;
+                case @"HighlightedFocused": return ButtonCategory.HighlightedFocused;
+                case @"DisabledFocused": return ButtonCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _buttonCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -68,6 +79,7 @@ partial class KeyboardKeyRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("ButtonCategory", stateName);
                             break;
                         }
                     }

@@ -49,13 +49,21 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
         Multi,
     }
 
-    private TextBoxCategory? _textBoxCategoryState;
     public TextBoxCategory? TextBoxCategoryState
     {
-        get => _textBoxCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("TextBoxCategory"))
+            {
+                case @"Enabled": return TextBoxCategory.Enabled;
+                case @"Disabled": return TextBoxCategory.Disabled;
+                case @"Highlighted": return TextBoxCategory.Highlighted;
+                case @"Focused": return TextBoxCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _textBoxCategoryState = value;
             switch (value)
             {
                 case TextBoxCategory.Enabled:
@@ -63,36 +71,46 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Enabled");
                     break;
                 case TextBoxCategory.Disabled:
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "Gray");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Disabled");
                     break;
                 case TextBoxCategory.Highlighted:
                     this.Background.SetProperty("ColorCategoryState", "Gray");
                     this.FocusedIndicator.Visible = false;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "DarkGray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Highlighted");
                     break;
                 case TextBoxCategory.Focused:
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.PlaceholderTextInstance.SetProperty("ColorCategoryState", "Gray");
                     this.TextInstance.SetProperty("ColorCategoryState", "White");
+                    this.Visual.RecordAppliedState("TextBoxCategory", @"Focused");
                     break;
             }
         }
     }
 
-    private LineModeCategory? _lineModeCategoryState;
     public LineModeCategory? LineModeCategoryState
     {
-        get => _lineModeCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("LineModeCategory"))
+            {
+                case @"Single": return LineModeCategory.Single;
+                case @"Multi": return LineModeCategory.Multi;
+                default: return null;
+            }
+        }
         set
         {
-            _lineModeCategoryState = value;
             switch (value)
             {
                 case LineModeCategory.Single:
@@ -102,6 +120,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                     ((TextRuntime)this.TextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Center;
                     this.TextInstance.Width = 0f;
                     this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToChildren;
+                    this.Visual.RecordAppliedState("LineModeCategory", @"Single");
                     break;
                 case LineModeCategory.Multi:
                     ((TextRuntime)this.PlaceholderTextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
@@ -110,6 +129,7 @@ partial class TextBox : global::Gum.Forms.Controls.TextBox
                     ((TextRuntime)this.TextInstance).VerticalAlignment = global::RenderingLibrary.Graphics.VerticalAlignment.Top;
                     this.TextInstance.Width = -8f;
                     this.TextInstance.WidthUnits = global::Gum.DataTypes.DimensionUnitType.RelativeToParent;
+                    this.Visual.RecordAppliedState("LineModeCategory", @"Multi");
                     break;
             }
         }

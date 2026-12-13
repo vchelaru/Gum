@@ -16,7 +16,7 @@ namespace Gum.ProjectServices.Tests;
 /// </summary>
 public class CodeGeneratorStatePropertyTests : BaseTestClass
 {
-    private static CodeGenerator CreateCodeGenerator()
+    private static CodeGenerator CreateCodeGenerator(int syntaxVersion)
     {
         Mock<INameVerifier> mockNameVerifier = new Mock<INameVerifier>();
         string? whyNotValid;
@@ -29,7 +29,7 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         Mock<ISyntaxVersionDetectionService> detection = new Mock<ISyntaxVersionDetectionService>();
         detection
             .Setup(d => d.Detect(It.IsAny<CodeOutputProjectSettings>(), It.IsAny<string?>()))
-            .Returns(new SyntaxVersionResult { Version = 4 });
+            .Returns(new SyntaxVersionResult { Version = syntaxVersion });
 
         return new CodeGenerator(
             new CodeGenerationNameVerifier(mockNameVerifier.Object),
@@ -45,7 +45,8 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         string[] stateNames,
         ObjectInstantiationType instantiationType,
         string? categoryColorName = null,
-        OutputLibrary outputLibrary = OutputLibrary.GumForms)
+        OutputLibrary outputLibrary = OutputLibrary.GumForms,
+        int syntaxVersion = 4)
     {
         ComponentSave component = new ComponentSave { Name = "Controls/Thing", BaseType = "Container" };
         component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
@@ -66,7 +67,7 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
             RootNamespace = "MyGame",
         };
 
-        return CreateCodeGenerator().GetGeneratedCodeForElement(component, new CodeOutputElementSettings(), settings);
+        return CreateCodeGenerator(syntaxVersion).GetGeneratedCodeForElement(component, new CodeOutputElementSettings(), settings);
     }
 
     [Theory]
@@ -129,6 +130,82 @@ public class CodeGeneratorStatePropertyTests : BaseTestClass
         code.ShouldContain(expectedApply);
         code.ShouldNotContain("value.ToString()");
         code.ShouldNotContain("States.Find(");
+    }
+
+    // #9188: from syntax version 11 the by-name getter reads the state the visual last applied, so a state
+    // set through ApplyState or SetProperty (as Forms does) reads back too. Older runtimes lack
+    // GetAppliedState, so below 11 the getter returns a backing field the setter writes.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "this.Visual")]
+    [InlineData(OutputLibrary.MonoGame, "this")]
+    public void GetGeneratedCodeForElement_FindByNameStateGetterAtSyntaxVersion11_ReadsTheAppliedState(OutputLibrary outputLibrary, string target)
+    {
+        string code = Generate("ButtonBehavior", "Size", new[] { "Small", "Very Large" }, ObjectInstantiationType.FindByName,
+            outputLibrary: outputLibrary, syntaxVersion: 11);
+
+        code.ShouldContain($"switch ({target}.GetAppliedState(\"Size\"))");
+        code.ShouldContain("case @\"Small\": return Size.Small;");
+        code.ShouldContain("case @\"Very Large\": return Size.Very_Large;");
+        code.ShouldContain("default: return null;");
+        code.ShouldNotContain("_sizeState");
+        code.ShouldContain("case Size.Small: stateName = @\"Small\"; break;");
+        // The fallback for a visual without the category applies the StateSave directly, so it records the name.
+        code.ShouldContain($"{target}.RecordAppliedState(\"Size\", stateName);");
+    }
+
+    [Theory]
+    [InlineData(OutputLibrary.GumForms)]
+    [InlineData(OutputLibrary.MonoGame)]
+    public void GetGeneratedCodeForElement_FindByNameStateGetterAtSyntaxVersion10_ReturnsTheBackingField(OutputLibrary outputLibrary)
+    {
+        string code = Generate("ButtonBehavior", "Size", new[] { "Small" }, ObjectInstantiationType.FindByName,
+            outputLibrary: outputLibrary, syntaxVersion: 10);
+
+        code.ShouldContain("Size? _sizeState;");
+        code.ShouldContain("get => _sizeState;");
+        code.ShouldContain("_sizeState = value;");
+        code.ShouldNotContain("GetAppliedState");
+    }
+
+    // #9188: a Fully In Code setter sets the state's values in code, so it records the state by name for the
+    // getter (and for Forms and hot reload, which apply and read states by name).
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "this.Visual")]
+    [InlineData(OutputLibrary.MonoGame, "this")]
+    public void GetGeneratedCodeForElement_FullyInCodeStatePropertyAtSyntaxVersion11_RecordsAndReadsTheAppliedState(OutputLibrary outputLibrary, string target)
+    {
+        string code = Generate("ButtonBehavior", "Size", new[] { "Small", "Very Large" }, ObjectInstantiationType.FullyInCode,
+            outputLibrary: outputLibrary, syntaxVersion: 11);
+
+        code.ShouldContain($"switch ({target}.GetAppliedState(\"Size\"))");
+        code.ShouldContain("case @\"Very Large\": return Size.Very_Large;");
+        code.ShouldContain($"{target}.RecordAppliedState(\"Size\", @\"Small\");");
+        code.ShouldContain($"{target}.RecordAppliedState(\"Size\", @\"Very Large\");");
+        code.ShouldNotContain("_sizeState");
+    }
+
+    [Fact]
+    public void GetGeneratedCodeForElement_FullyInCodeStatePropertyAtSyntaxVersion10_ReturnsTheBackingField()
+    {
+        string code = Generate("ButtonBehavior", "Size", new[] { "Small" }, ObjectInstantiationType.FullyInCode,
+            syntaxVersion: 10);
+
+        code.ShouldContain("get => _sizeState;");
+        code.ShouldContain("_sizeState = value;");
+        code.ShouldNotContain("GetAppliedState");
+        code.ShouldNotContain("RecordAppliedState");
+    }
+
+    [Theory]
+    [InlineData(ObjectInstantiationType.FullyInCode)]
+    [InlineData(ObjectInstantiationType.FindByName)]
+    public void GetGeneratedCodeForElement_EmptyCategoryAtSyntaxVersion11_GetterReturnsNull(ObjectInstantiationType instantiationType)
+    {
+        string code = Generate("ButtonBehavior", "EmptyCategory", System.Array.Empty<string>(), instantiationType,
+            syntaxVersion: 11);
+
+        code.ShouldContain("get => null;");
+        code.ShouldNotContain("_emptyCategoryState");
     }
 
     [Theory]

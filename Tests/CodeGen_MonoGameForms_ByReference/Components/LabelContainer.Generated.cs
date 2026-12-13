@@ -40,13 +40,18 @@ partial class LabelContainer : global::Gum.Forms.Controls.FrameworkElement
         SetState1,
     }
 
-    Category1? _category1State;
     public Category1? Category1State
     {
-        get => _category1State;
+        get
+        {
+            switch (this.Visual.GetAppliedState("Category1"))
+            {
+                case @"SetState1": return Category1.SetState1;
+                default: return null;
+            }
+        }
         set
         {
-            _category1State = value;
             if(value != null)
             {
                 string stateName;
@@ -67,6 +72,7 @@ partial class LabelContainer : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("Category1", stateName);
                             break;
                         }
                     }

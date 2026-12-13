@@ -32,13 +32,21 @@ partial class ListBoxItemRuntime : ContainerRuntime
         Focused,
     }
 
-    ListBoxItemCategory? _listBoxItemCategoryState;
     public ListBoxItemCategory? ListBoxItemCategoryState
     {
-        get => _listBoxItemCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("ListBoxItemCategory"))
+            {
+                case @"Enabled": return ListBoxItemCategory.Enabled;
+                case @"Highlighted": return ListBoxItemCategory.Highlighted;
+                case @"Selected": return ListBoxItemCategory.Selected;
+                case @"Focused": return ListBoxItemCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _listBoxItemCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -62,6 +70,7 @@ partial class ListBoxItemRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("ListBoxItemCategory", stateName);
                             break;
                         }
                     }

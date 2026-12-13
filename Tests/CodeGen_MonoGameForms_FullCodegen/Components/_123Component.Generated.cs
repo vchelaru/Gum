@@ -39,16 +39,22 @@ partial class _123Component : global::Gum.Forms.Controls.FrameworkElement
         _123State,
     }
 
-    private _123Category? __123CategoryState;
     public _123Category? _123CategoryState
     {
-        get => __123CategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("123Category"))
+            {
+                case @"123State": return _123Category._123State;
+                default: return null;
+            }
+        }
         set
         {
-            __123CategoryState = value;
             switch (value)
             {
                 case _123Category._123State:
+                    this.Visual.RecordAppliedState("123Category", @"123State");
                     break;
             }
         }

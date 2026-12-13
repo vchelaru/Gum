@@ -73,6 +73,56 @@ public class GeneratedFormsConstructorTests : GeneratedFormsConstructionHarness
         applied["ButtonCategory"].ShouldBe("Highlighted");
     }
 
+    // #9188: the by-name getter reads the state the visual last applied, whichever way it was set.
+    [Theory]
+    [InlineData(OutputLibrary.GumForms, "ButtonStandard")]
+    [InlineData(OutputLibrary.MonoGame, "ButtonStandardRuntime")]
+    public void StateProperty_FindByName_GetterReadsTheAppliedState(OutputLibrary outputLibrary, string typeName)
+    {
+        Assembly generated = GenerateAndCompile(outputLibrary, ObjectInstantiationType.FindByName);
+        LoadProjectForFindByName();
+        Type type = generated.GetTypes().Single(item => item.Name == typeName);
+        object built = outputLibrary == OutputLibrary.GumForms
+            ? Activator.CreateInstance(type)!
+            : Activator.CreateInstance(type, true, true)!;
+        Gum.Wireframe.GraphicalUiElement visual = RootVisual(built);
+        PropertyInfo property = type.GetProperty("ButtonCategoryState")!;
+        // Built visuals start with no recorded state; a Forms Button applies one as it attaches.
+        string? initial = visual.GetAppliedState("ButtonCategory");
+        property.GetValue(built)?.ToString().ShouldBe(initial);
+
+        SetGeneratedState(built, "ButtonCategory", "Highlighted").ShouldBeNull();
+        property.GetValue(built)!.ToString().ShouldBe("Highlighted");
+
+        visual.ApplyState("ButtonCategory", "Pushed");
+        property.GetValue(built)!.ToString().ShouldBe("Pushed");
+
+        visual.SetProperty("ButtonCategoryState", "Disabled");
+        property.GetValue(built)!.ToString().ShouldBe("Disabled");
+    }
+
+    // #9188: Forms sets the visual's state through SetProperty("<Category>State"), which a FullyInCode
+    // visual applies from the categories it got from the element; the generated getter reads that too.
+    [Fact]
+    public void StateProperty_FullyInCode_GetterReadsTheAppliedState()
+    {
+        Assembly generated = GenerateAndCompile();
+        LoadProjectForFindByName();
+        object button = Construct(generated, "ButtonClose");
+        Gum.Wireframe.GraphicalUiElement visual = RootVisual(button);
+        PropertyInfo property = button.GetType().GetProperty("ButtonCategoryState")!;
+
+        SetGeneratedState(button, "ButtonCategory", "Highlighted").ShouldBeNull();
+        property.GetValue(button)!.ToString().ShouldBe("Highlighted");
+        visual.GetAppliedState("ButtonCategory").ShouldBe("Highlighted");
+
+        visual.SetProperty("ButtonCategoryState", "Pushed");
+        property.GetValue(button)!.ToString().ShouldBe("Pushed");
+
+        visual.ApplyState("ButtonCategory", "Disabled");
+        property.GetValue(button)!.ToString().ShouldBe("Disabled");
+    }
+
     // #6594: generated code uses no obsolete runtime member, so a game building it sees no CS0618.
     [Fact]
     public void Compile_GumForms_UsesNoObsoleteMember()

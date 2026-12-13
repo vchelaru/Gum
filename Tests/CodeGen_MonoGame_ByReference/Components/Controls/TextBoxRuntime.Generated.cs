@@ -38,13 +38,21 @@ partial class TextBoxRuntime : ContainerRuntime
         Multi,
     }
 
-    TextBoxCategory? _textBoxCategoryState;
     public TextBoxCategory? TextBoxCategoryState
     {
-        get => _textBoxCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("TextBoxCategory"))
+            {
+                case @"Enabled": return TextBoxCategory.Enabled;
+                case @"Disabled": return TextBoxCategory.Disabled;
+                case @"Highlighted": return TextBoxCategory.Highlighted;
+                case @"Focused": return TextBoxCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _textBoxCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -68,6 +76,7 @@ partial class TextBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("TextBoxCategory", stateName);
                             break;
                         }
                     }
@@ -76,13 +85,19 @@ partial class TextBoxRuntime : ContainerRuntime
         }
     }
 
-    LineModeCategory? _lineModeCategoryState;
     public LineModeCategory? LineModeCategoryState
     {
-        get => _lineModeCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("LineModeCategory"))
+            {
+                case @"Single": return LineModeCategory.Single;
+                case @"Multi": return LineModeCategory.Multi;
+                default: return null;
+            }
+        }
         set
         {
-            _lineModeCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -104,6 +119,7 @@ partial class TextBoxRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("LineModeCategory", stateName);
                             break;
                         }
                     }

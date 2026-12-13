@@ -47,13 +47,19 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
         Focused,
     }
 
-    ScrollBarVisibility? _scrollBarVisibilityState;
     public ScrollBarVisibility? ScrollBarVisibilityState
     {
-        get => _scrollBarVisibilityState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ScrollBarVisibility"))
+            {
+                case @"NoScrollBar": return ScrollBarVisibility.NoScrollBar;
+                case @"VerticalScrollVisible": return ScrollBarVisibility.VerticalScrollVisible;
+                default: return null;
+            }
+        }
         set
         {
-            _scrollBarVisibilityState = value;
             if(value != null)
             {
                 string stateName;
@@ -75,6 +81,7 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ScrollBarVisibility", stateName);
                             break;
                         }
                     }
@@ -83,13 +90,19 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
         }
     }
 
-    ScrollViewerCategory? _scrollViewerCategoryState;
     public ScrollViewerCategory? ScrollViewerCategoryState
     {
-        get => _scrollViewerCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ScrollViewerCategory"))
+            {
+                case @"Enabled": return ScrollViewerCategory.Enabled;
+                case @"Focused": return ScrollViewerCategory.Focused;
+                default: return null;
+            }
+        }
         set
         {
-            _scrollViewerCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -111,6 +124,7 @@ partial class ScrollViewer : global::Gum.Forms.Controls.ScrollViewer
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("ScrollViewerCategory", stateName);
                             break;
                         }
                     }

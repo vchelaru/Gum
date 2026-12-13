@@ -5431,25 +5431,42 @@ public class CodeGenerator
                     // Otherwise the property and the field name will both have the same name.
                     categoryFieldName = "_" + categoryFieldName;
                 }
-                stringBuilder.AppendLine(ToTabs(tabCount) + $"private {enumDeclarator} _{categoryFieldName}State;");
+                // The setter sets the state's values in code and records the state by name, so the getter, Forms
+                // and hot reload, which apply and read states by name, all see it. Older runtimes lack both calls.
+                bool readsAppliedState = resolvedSyntaxVersion >= AppliedStateGetterMinimumSyntaxVersion;
+                string visualTarget = codeProjectSettings.OutputLibrary == OutputLibrary.GumForms ? "this.Visual" : "this";
 
+                if (!readsAppliedState)
+                {
+                    stringBuilder.AppendLine(ToTabs(tabCount) + $"private {enumDeclarator} _{categoryFieldName}State;");
+                }
 
                 stringBuilder.AppendLine(ToTabs(tabCount) + $"public {possibleNew}{enumDeclarator} {categoryName}State");
 
                 stringBuilder.AppendLine(ToTabs(tabCount) + "{");
                 tabCount++;
-                stringBuilder.AppendLine(ToTabs(tabCount) + $"get => _{categoryFieldName}State;");
+                if (!readsAppliedState)
+                {
+                    stringBuilder.AppendLine(ToTabs(tabCount) + $"get => _{categoryFieldName}State;");
+                }
+                else
+                {
+                    AppendAppliedStateGetter(stringBuilder, tabCount, visualTarget, category, categoryName);
+                }
                 stringBuilder.AppendLine(ToTabs(tabCount) + $"set");
 
                 stringBuilder.AppendLine(ToTabs(tabCount) + "{");
                 tabCount++;
-                stringBuilder.AppendLine(ToTabs(tabCount) + $"_{categoryFieldName}State = value;");
+                if (!readsAppliedState)
+                {
+                    stringBuilder.AppendLine(ToTabs(tabCount) + $"_{categoryFieldName}State = value;");
+                }
                 CodeGenerationContext context = new CodeGenerationContext(_codeGenerationNameVerifier, element) { BehaviorsDisabled = AreBehaviorsDisabledByEngineProfile };
                 context.TabCount = tabCount;
                 context.CodeOutputProjectSettings = codeProjectSettings;
                 context.ResolvedSyntaxVersion = resolvedSyntaxVersion;
 
-                AddStateApplication(context, stringBuilder, category);
+                AddStateApplication(context, stringBuilder, category, readsAppliedState ? visualTarget : null);
 
 
                 context.TabCount--;
@@ -5472,30 +5489,45 @@ public class CodeGenerator
 
             fieldName = "_" + fieldName;
 
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"{categoryName}? {fieldName};");
-
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"public {possibleNew}{categoryName}? {propertyName}");
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
-            tabCount++;
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"get => {fieldName};");
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"set");
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
-            tabCount++;
-
-            stringBuilder.AppendLine(ToTabs(tabCount) + $"{fieldName} = value;");
-
-
             var categories = "Categories";
             var thisOptionalVisual = "this";
             if (codeProjectSettings.OutputLibrary == OutputLibrary.GumForms)
             {
                 categories = "Visual.Categories";
                 thisOptionalVisual = "this.Visual";
+            }
+
+            // The getter reads the state the visual last applied, so a state set through ApplyState or
+            // SetProperty (as Forms does) reads back too. Older runtimes lack GetAppliedState.
+            bool getterReadsAppliedState = resolvedSyntaxVersion >= AppliedStateGetterMinimumSyntaxVersion;
+
+            if (!getterReadsAppliedState)
+            {
+                stringBuilder.AppendLine(ToTabs(tabCount) + $"{categoryName}? {fieldName};");
+            }
+
+            stringBuilder.AppendLine(ToTabs(tabCount) + $"public {possibleNew}{categoryName}? {propertyName}");
+
+            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+            tabCount++;
+
+            if (!getterReadsAppliedState)
+            {
+                stringBuilder.AppendLine(ToTabs(tabCount) + $"get => {fieldName};");
+            }
+            else
+            {
+                AppendAppliedStateGetter(stringBuilder, tabCount, thisOptionalVisual, category, categoryName);
+            }
+
+            stringBuilder.AppendLine(ToTabs(tabCount) + $"set");
+
+            stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+            tabCount++;
+
+            if (!getterReadsAppliedState)
+            {
+                stringBuilder.AppendLine(ToTabs(tabCount) + $"{fieldName} = value;");
             }
 
             // A category without states has no name to apply (and a switch with only a throwing default
@@ -5553,6 +5585,11 @@ public class CodeGenerator
             stringBuilder.AppendLine(ToTabs(tabCount) + "{");
             tabCount++;
             stringBuilder.AppendLine(ToTabs(tabCount) + $"{thisOptionalVisual}.ApplyState(state);");
+            if (getterReadsAppliedState)
+            {
+                // ApplyState(StateSave) records nothing, so record the name for the getter.
+                stringBuilder.AppendLine(ToTabs(tabCount) + $"{thisOptionalVisual}.RecordAppliedState(\"{category.Name}\", stateName);");
+            }
             stringBuilder.AppendLine(ToTabs(tabCount) + "break;");
             tabCount--;
             stringBuilder.AppendLine(ToTabs(tabCount) + "}");
@@ -5580,15 +5617,46 @@ public class CodeGenerator
     /// Writes the body of a state property setter that applies the state's variables. A category
     /// without states has nothing to switch on (an empty switch is CS1522), so it writes nothing.
     /// </summary>
-    private void AddStateApplication(CodeGenerationContext context, StringBuilder stringBuilder, StateSaveCategory category)
+    private void AddStateApplication(CodeGenerationContext context, StringBuilder stringBuilder, StateSaveCategory category,
+        string? recordAppliedStateOn = null)
     {
         if (category.States.Count > 0)
         {
-            CreateStateVariableAssignmentSwitch(stringBuilder, category, context);
+            CreateStateVariableAssignmentSwitch(stringBuilder, category, context, recordAppliedStateOn);
         }
     }
 
-    private void CreateStateVariableAssignmentSwitch(StringBuilder stringBuilder, StateSaveCategory category, CodeGenerationContext context)
+    /// <summary>
+    /// Writes a getter that maps the state <paramref name="target"/> last applied in the category to the enum,
+    /// or null when none is applied or the name matches no state.
+    /// </summary>
+    private void AppendAppliedStateGetter(StringBuilder stringBuilder, int tabCount, string target, StateSaveCategory category, string categoryName)
+    {
+        if (category.States.Count == 0)
+        {
+            stringBuilder.AppendLine(ToTabs(tabCount) + "get => null;");
+            return;
+        }
+        stringBuilder.AppendLine(ToTabs(tabCount) + "get");
+        stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+        tabCount++;
+        stringBuilder.AppendLine(ToTabs(tabCount) + $"switch ({target}.GetAppliedState(\"{category.Name}\"))");
+        stringBuilder.AppendLine(ToTabs(tabCount) + "{");
+        tabCount++;
+        foreach (var state in category.States)
+        {
+            stringBuilder.AppendLine(ToTabs(tabCount) +
+                $"case {ToStringLiteral(state.Name)}: return {categoryName}.{_codeGenerationNameVerifier.ToCSharpName(state.Name)};");
+        }
+        stringBuilder.AppendLine(ToTabs(tabCount) + "default: return null;");
+        tabCount--;
+        stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+        tabCount--;
+        stringBuilder.AppendLine(ToTabs(tabCount) + "}");
+    }
+
+    private void CreateStateVariableAssignmentSwitch(StringBuilder stringBuilder, StateSaveCategory category, CodeGenerationContext context,
+        string? recordAppliedStateOn = null)
     {
         stringBuilder.AppendLine(ToTabs(context.TabCount) + "switch (value)");
         stringBuilder.AppendLine(ToTabs(context.TabCount) + "{");
@@ -5602,6 +5670,11 @@ public class CodeGenerator
             context.TabCount++;
 
             FillWithVariablesInState(state, stringBuilder, context.TabCount, context);
+            if (recordAppliedStateOn != null)
+            {
+                stringBuilder.AppendLine(ToTabs(context.TabCount) +
+                    $"{recordAppliedStateOn}.RecordAppliedState(\"{category.Name}\", {ToStringLiteral(state.Name)});");
+            }
 
             stringBuilder.AppendLine(ToTabs(context.TabCount) + "break;");
             context.TabCount--;
@@ -5651,6 +5724,7 @@ public class CodeGenerator
     // #8605: PolygonRuntime gained the fill channels at syntax version 10; Circle and Rectangle had them before,
     // so this gate is keyed by the owner's standard type, not only the name.
     private const int PolygonFillMinimumSyntaxVersion = 10;
+    private const int AppliedStateGetterMinimumSyntaxVersion = 11;
 
     private static readonly HashSet<string> PolygonFillVariableNames = new HashSet<string>
     {

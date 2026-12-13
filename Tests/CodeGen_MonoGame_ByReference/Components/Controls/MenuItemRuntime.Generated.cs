@@ -33,13 +33,22 @@ partial class MenuItemRuntime : ContainerRuntime
         Disabled,
     }
 
-    MenuItemCategory? _menuItemCategoryState;
     public MenuItemCategory? MenuItemCategoryState
     {
-        get => _menuItemCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("MenuItemCategory"))
+            {
+                case @"Enabled": return MenuItemCategory.Enabled;
+                case @"Highlighted": return MenuItemCategory.Highlighted;
+                case @"Selected": return MenuItemCategory.Selected;
+                case @"Focused": return MenuItemCategory.Focused;
+                case @"Disabled": return MenuItemCategory.Disabled;
+                default: return null;
+            }
+        }
         set
         {
-            _menuItemCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -64,6 +73,7 @@ partial class MenuItemRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("MenuItemCategory", stateName);
                             break;
                         }
                     }

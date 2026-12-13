@@ -46,49 +46,67 @@ partial class ButtonIcon : global::Gum.Forms.Controls.Button
         DisabledFocused,
     }
 
-    private ButtonCategory? _buttonCategoryState;
     public ButtonCategory? ButtonCategoryState
     {
-        get => _buttonCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("ButtonCategory"))
+            {
+                case @"Enabled": return ButtonCategory.Enabled;
+                case @"Disabled": return ButtonCategory.Disabled;
+                case @"Highlighted": return ButtonCategory.Highlighted;
+                case @"Pushed": return ButtonCategory.Pushed;
+                case @"HighlightedFocused": return ButtonCategory.HighlightedFocused;
+                case @"Focused": return ButtonCategory.Focused;
+                case @"DisabledFocused": return ButtonCategory.DisabledFocused;
+                default: return null;
+            }
+        }
         set
         {
-            _buttonCategoryState = value;
             switch (value)
             {
                 case ButtonCategory.Enabled:
                     this.Background.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = false;
                     this.Icon.Visual.SetProperty("IconColor", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Enabled");
                     break;
                 case ButtonCategory.Disabled:
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = false;
                     this.Icon.Visual.SetProperty("IconColor", "Gray");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Disabled");
                     break;
                 case ButtonCategory.Highlighted:
                     this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = false;
                     this.Icon.Visual.SetProperty("IconColor", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Highlighted");
                     break;
                 case ButtonCategory.Pushed:
                     this.Background.SetProperty("ColorCategoryState", "PrimaryDark");
                     this.FocusedIndicator.Visible = false;
                     this.Icon.Visual.SetProperty("IconColor", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Pushed");
                     break;
                 case ButtonCategory.HighlightedFocused:
                     this.Background.SetProperty("ColorCategoryState", "PrimaryLight");
                     this.FocusedIndicator.Visible = true;
                     this.Icon.Visual.SetProperty("IconColor", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"HighlightedFocused");
                     break;
                 case ButtonCategory.Focused:
                     this.Background.SetProperty("ColorCategoryState", "Primary");
                     this.FocusedIndicator.Visible = true;
                     this.Icon.Visual.SetProperty("IconColor", "White");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"Focused");
                     break;
                 case ButtonCategory.DisabledFocused:
                     this.Background.SetProperty("ColorCategoryState", "DarkGray");
                     this.FocusedIndicator.Visible = true;
                     this.Icon.Visual.SetProperty("IconColor", "Gray");
+                    this.Visual.RecordAppliedState("ButtonCategory", @"DisabledFocused");
                     break;
             }
         }

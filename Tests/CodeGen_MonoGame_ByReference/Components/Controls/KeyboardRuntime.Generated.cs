@@ -30,13 +30,19 @@ partial class KeyboardRuntime : ContainerRuntime
         NoMovement,
     }
 
-    CursorMoveCategory? _cursorMoveCategoryState;
     public CursorMoveCategory? CursorMoveCategoryState
     {
-        get => _cursorMoveCategoryState;
+        get
+        {
+            switch (this.GetAppliedState("CursorMoveCategory"))
+            {
+                case @"LeftRightMoveSupported": return CursorMoveCategory.LeftRightMoveSupported;
+                case @"NoMovement": return CursorMoveCategory.NoMovement;
+                default: return null;
+            }
+        }
         set
         {
-            _cursorMoveCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -58,6 +64,7 @@ partial class KeyboardRuntime : ContainerRuntime
                         if (state.Name == stateName)
                         {
                             this.ApplyState(state);
+                            this.RecordAppliedState("CursorMoveCategory", stateName);
                             break;
                         }
                     }

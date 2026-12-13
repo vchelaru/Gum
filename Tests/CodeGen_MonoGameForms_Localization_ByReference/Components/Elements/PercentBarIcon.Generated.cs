@@ -42,13 +42,20 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
         VerticalLines,
     }
 
-    BarDecorCategory? _barDecorCategoryState;
     public BarDecorCategory? BarDecorCategoryState
     {
-        get => _barDecorCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("BarDecorCategory"))
+            {
+                case @"None": return BarDecorCategory.None;
+                case @"CautionLines": return BarDecorCategory.CautionLines;
+                case @"VerticalLines": return BarDecorCategory.VerticalLines;
+                default: return null;
+            }
+        }
         set
         {
-            _barDecorCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -71,6 +78,7 @@ partial class PercentBarIcon : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("BarDecorCategory", stateName);
                             break;
                         }
                     }

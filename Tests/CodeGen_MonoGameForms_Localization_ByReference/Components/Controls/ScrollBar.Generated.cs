@@ -45,23 +45,27 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
         Horizontal,
     }
 
-    ScrollBarCategory? _scrollBarCategoryState;
     public ScrollBarCategory? ScrollBarCategoryState
     {
-        get => _scrollBarCategoryState;
+        get => null;
         set
         {
-            _scrollBarCategoryState = value;
         }
     }
 
-    OrientationCategory? _orientationCategoryState;
     public OrientationCategory? OrientationCategoryState
     {
-        get => _orientationCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("OrientationCategory"))
+            {
+                case @"Vertical": return OrientationCategory.Vertical;
+                case @"Horizontal": return OrientationCategory.Horizontal;
+                default: return null;
+            }
+        }
         set
         {
-            _orientationCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -83,6 +87,7 @@ partial class ScrollBar : global::Gum.Forms.Controls.ScrollBar
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("OrientationCategory", stateName);
                             break;
                         }
                     }

@@ -41,13 +41,19 @@ partial class AnimatedComponent : global::Gum.Forms.Controls.FrameworkElement
         State2,
     }
 
-    AnimationCategory? _animationCategoryState;
     public AnimationCategory? AnimationCategoryState
     {
-        get => _animationCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("AnimationCategory"))
+            {
+                case @"State1": return AnimationCategory.State1;
+                case @"State2": return AnimationCategory.State2;
+                default: return null;
+            }
+        }
         set
         {
-            _animationCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -69,6 +75,7 @@ partial class AnimatedComponent : global::Gum.Forms.Controls.FrameworkElement
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("AnimationCategory", stateName);
                             break;
                         }
                     }

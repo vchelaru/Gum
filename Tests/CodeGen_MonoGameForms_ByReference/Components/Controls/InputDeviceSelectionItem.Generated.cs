@@ -42,13 +42,19 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
         HasInputDevice,
     }
 
-    JoinedCategory? _joinedCategoryState;
     public JoinedCategory? JoinedCategoryState
     {
-        get => _joinedCategoryState;
+        get
+        {
+            switch (this.Visual.GetAppliedState("JoinedCategory"))
+            {
+                case @"NoInputDevice": return JoinedCategory.NoInputDevice;
+                case @"HasInputDevice": return JoinedCategory.HasInputDevice;
+                default: return null;
+            }
+        }
         set
         {
-            _joinedCategoryState = value;
             if(value != null)
             {
                 string stateName;
@@ -70,6 +76,7 @@ partial class InputDeviceSelectionItem : global::Gum.Forms.Controls.FrameworkEle
                         if (state.Name == stateName)
                         {
                             this.Visual.ApplyState(state);
+                            this.Visual.RecordAppliedState("JoinedCategory", stateName);
                             break;
                         }
                     }
