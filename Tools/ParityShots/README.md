@@ -42,12 +42,14 @@ side panels (Variables, States) can still be empty in it: it shows the canvas, n
 the Variables tab, use the headless grid harness (`Tests/Gum.Avalonia.Tests/VariableGrid/README.md`,
 `PrScreenshot`; it can type into the filter box), which has no real graphics device on macOS, so a
 check that needs a compiled `Effect` (shader parameter rows) needs the real head, and `--screenshot`
-has no flag yet to wait for the panels (a temporary delay before `capture` in `UnattendedRun` works). Open a project at the current `.gumx` version (copy
+has no flag that waits for the panels (a temporary delay before `capture` in `UnattendedRun` works). Open a project at the current `.gumx` version (copy
 `Tools/Gum.ProjectServices/Templates/Default`): a version 1 project, which most of `Samples/` and the
 CodeGen fixtures are, lacks the newer standard variables (`ShaderParameters`), so those rows never
 appear. The window opens off-screen at 1280x720 without taking focus,
 so don't use `--exit-after` for a run the driver needs to see or click. `--zoom-to-fit` frames the
-selected element before the screenshot and prints the applied camera to stdout, and
+selected element before the screenshot and prints the applied camera to stdout, `--capture-delay <seconds>`
+keeps the run going that long once it is ready and captures a fresh canvas frame (for time-driven canvas
+content such as an .achx playing on a Sprite; two runs at different delays show whether it moves), and
 `--user-data <folder>` keeps that run's settings (last project, recent list) out of the user's own.
 `GUM_ECHO_OUTPUT=1` in the environment also writes every Output tab line to stderr, which is how an
 unattended run's log shows what the tool saw (plugin failures, font generation, and so on).

@@ -10,7 +10,7 @@ namespace Gum.Avalonia;
 /// <summary>
 /// Options the Avalonia head reads from its own command line for unattended verification runs:
 /// <c>--exit-after seconds</c>, <c>--screenshot path.png</c>, <c>--select Element[#Instance]</c>,
-/// <c>--theme light|dark</c>, <c>--user-data folder</c>, <c>--zoom-to-fit</c>, <c>--no-handoff</c> and
+/// <c>--theme light|dark</c>, <c>--user-data folder</c>, <c>--zoom-to-fit</c>, <c>--capture-delay seconds</c>, <c>--no-handoff</c> and
 /// <c>--await-open-requests count</c>. Everything else is left for
 /// <see cref="Gum.CommandLine.CommandLineManager"/>, which reads the process command line itself.
 /// </summary>
@@ -19,8 +19,9 @@ public sealed class HeadOptions
     /// <summary>Creates the options.</summary>
     public HeadOptions(double? exitAfterSeconds, string? screenshotPath, string? selectPath = null, string? theme = null, string? userDataFolder = null,
         bool zoomToFit = false, string? startupFileError = null, OpenRequest? handoffRequest = null, bool noHandoff = false,
-        int? awaitOpenRequests = null)
+        int? awaitOpenRequests = null, double? captureDelaySeconds = null)
     {
+        CaptureDelaySeconds = captureDelaySeconds;
         HandoffRequest = handoffRequest;
         NoHandoff = noHandoff;
         AwaitOpenRequests = awaitOpenRequests;
@@ -54,6 +55,14 @@ public sealed class HeadOptions
     /// than 100%, before the screenshot. The applied camera is reported on stdout.
     /// </summary>
     public bool ZoomToFit { get; }
+
+    /// <summary>
+    /// When set with <see cref="ExitAfterSeconds"/>, the run waits this many seconds after it is
+    /// ready, then draws a fresh canvas frame, before the screenshot, so time-driven canvas content
+    /// (an .achx playing on a Sprite, an animation preview) has moved on. Counts toward
+    /// <see cref="ExitAfterSeconds"/>.
+    /// </summary>
+    public double? CaptureDelaySeconds { get; }
 
     /// <summary>
     /// When set, the element (and optionally the instance, after a <c>#</c>) selected once the
@@ -117,6 +126,7 @@ public sealed class HeadOptions
         string? theme = null;
         string? userData = null;
         bool zoomToFit = false;
+        double? captureDelay = null;
         bool noHandoff = false;
         int? awaitOpenRequests = null;
         List<string> positionals = new List<string>();
@@ -140,6 +150,10 @@ public sealed class HeadOptions
             else if (args[i] == "--theme" && i + 1 < args.Count)
             {
                 theme = args[++i];
+            }
+            else if (args[i] == "--capture-delay" && i + 1 < args.Count)
+            {
+                captureDelay = double.Parse(args[++i], CultureInfo.InvariantCulture);
             }
             else if (args[i] == "--zoom-to-fit")
             {
@@ -169,7 +183,7 @@ public sealed class HeadOptions
         }
         string? startupFileError = FindStartupFileError(positionals);
         return new HeadOptions(exitAfter, screenshot, select, theme, userData, zoomToFit, startupFileError,
-            startupFileError == null ? FindHandoffRequest(positionals) : null, noHandoff, awaitOpenRequests);
+            startupFileError == null ? FindHandoffRequest(positionals) : null, noHandoff, awaitOpenRequests, captureDelay);
     }
 
     // The last explicit project file names the project; otherwise the project beside the last element

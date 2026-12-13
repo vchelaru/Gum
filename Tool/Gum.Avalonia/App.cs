@@ -258,7 +258,8 @@ public sealed class App : Application
                 Console.Error,
                 describeCanvas: () => messenger.Send(new EditorCanvasStateRequestMessage()).Response,
                 settle: () => UiSettle.SettleAsync(window),
-                hasShownNotice: () => _services.GetService<UnattendedDialogService>()?.HasShownNotice == true);
+                hasShownNotice: () => _services.GetService<UnattendedDialogService>()?.HasShownNotice == true,
+                captureDelay: _options.CaptureDelaySeconds is double delay ? () => Task.Delay(TimeSpan.FromSeconds(delay)) : null);
         }
         catch (Exception exception)
         {

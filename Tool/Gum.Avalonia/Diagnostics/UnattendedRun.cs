@@ -41,6 +41,7 @@ public static class UnattendedRun
     /// <param name="describeCanvas">Describes the canvas's frame state; appended to a failure that waited on a frame (#5680).</param>
     /// <param name="settle">Completes once the window's UI has stopped changing (loaded-event work such as icon glyphs done and drawn); awaited just before the capture (#8091).</param>
     /// <param name="hasShownNotice">True when the tool showed a message nobody confirmed; the run still captures, then exits 1 (#8451).</param>
+    /// <param name="captureDelay">Completes when <c>--capture-delay</c> runs out; awaited after settling, followed by a fresh canvas frame. Null unless <c>--capture-delay</c>.</param>
     public static async Task<int?> RunAsync(
         Task<UnattendedStartupOutcome> startup,
         Task deadline,
@@ -52,7 +53,8 @@ public static class UnattendedRun
         TextWriter error,
         Func<string?>? describeCanvas = null,
         Func<Task>? settle = null,
-        Func<bool>? hasShownNotice = null)
+        Func<bool>? hasShownNotice = null,
+        Func<Task>? captureDelay = null)
     {
         if (!await CompletesBefore(startup, deadline))
         {
@@ -90,6 +92,18 @@ public static class UnattendedRun
             return Fail(error, exitAfterSeconds, "the window's UI had not settled (icons and other loaded content were still changing)", describeCanvas);
         }
         StartupTiming.Mark("unattended: UI settled");
+
+        if (captureDelay != null)
+        {
+            if (!await CompletesBefore(captureDelay(), deadline))
+            {
+                return Fail(error, exitAfterSeconds, "--capture-delay had not run out");
+            }
+            if (!await CompletesBefore(nextCanvasFrame(), deadline))
+            {
+                return Fail(error, exitAfterSeconds, "the canvas had not drawn a frame after --capture-delay", describeCanvas);
+            }
+        }
 
         capture?.Invoke();
 
