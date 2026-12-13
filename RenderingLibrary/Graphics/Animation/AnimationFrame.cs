@@ -469,7 +469,7 @@ namespace Gum.Graphics.Animation
                     }
                     frame.Texture = null;
                     failedTextures?.Add(failureKey);
-                    GumRuntime.ElementSaveExtensions.ReportPropertyAssignmentError?.Invoke(
+                    GumRuntime.ElementSaveExtensions.ReportDiagnostic(
                         loadFailure != null ? message + "\n" + loadFailure.ToString() : message);
                 }
             }

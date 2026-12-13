@@ -238,13 +238,11 @@ public partial class CustomSetPropertyOnRenderable
     /// call site in this class routes through, so the console write covers all of them without each
     /// site needing its own logging call. <c>Console.Error</c> (not <see cref="System.Diagnostics.Debug"/>,
     /// which no-ops in a Release-configuration NuGet package) because it works in every build
-    /// configuration and is forwarded to the browser console on Blazor WASM.
+    /// configuration and is forwarded to the browser console on Blazor WASM. A subscriber that throws is caught and
+    /// written there too, so it never breaks the assignment that reported (#9205).
     /// </remarks>
-    internal static void RaisePropertyAssignmentError(string message)
-    {
-        Console.Error.WriteLine($"[Gum] {message}");
-        PropertyAssignmentError?.Invoke(message);
-    }
+    internal static void RaisePropertyAssignmentError(string message) =>
+        GumRuntime.ElementSaveExtensions.RaisePropertyAssignmentError(PropertyAssignmentError, message);
 
     // GumRuntime reports a variable reference it cannot apply through this class, but sits below it, so it holds only a hook.
     // SystemManagers sets it again when it wires the dispatcher; this covers a host that never gets that far (unit tests, hosts
