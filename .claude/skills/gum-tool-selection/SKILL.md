@@ -102,7 +102,7 @@ When the user selects an instance (via tree view or wireframe), `SelectedState` 
 User selects instance
   → SelectedState.HandleSelectedInstances()
     → PerformAfterSelectInstanceLogic()
-      → SelectedStateSave = element.States[0]  (forced default state)
+      → SelectedStateSave = element.States[0]  (only when the current state is not in this element)
         → PluginManager.ReactToStateSaveSelected()  ← fires FIRST
     → PluginManager.InstanceSelected()               ← fires SECOND
 ```
