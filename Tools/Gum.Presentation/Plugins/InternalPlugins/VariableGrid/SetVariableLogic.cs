@@ -55,6 +55,9 @@ public class SetVariableLogic : ISetVariableLogic
         {"ClipsChildren",                                          VariableRefreshType.FullGridRefresh   },
         // The shader's parameters are listed as rows, so choosing a different shader changes the rows.
         {"SourceShaderFile",                                       VariableRefreshType.FullGridRefresh   },
+        // Current Chain Name offers the chains of the file in Source File, so its row turns into a
+        // drop-down, or back into a text box, when Source File changes.
+        {"SourceFile",                                             VariableRefreshType.FullGridValueRefresh },
         {"TextOverflowVerticalMode",                               VariableRefreshType.FullGridRefresh   },
         // These four gate which gradient / dropshadow / stroke channels are visible on
         // shape elements (Circle/Rectangle/ColoredCircle/RoundedRectangle/Arc/Line/etc.).

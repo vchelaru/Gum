@@ -264,7 +264,14 @@ public class DataUiGrid : UserControl, IDataUiGrid
         HashSet<InstanceMember> refreshed = new HashSet<InstanceMember>();
         foreach (SingleDataUiContainer container in _liveContainers.ToList())
         {
-            if (container.Displayer is IDataUi dataUi && container.Member != null)
+            // A row whose options come from another variable can need another editor now; a new
+            // editor reads its value as it is created.
+            if (container.RefreshDisplayerType())
+            {
+                container.Member!.NotifyIsDefaultChanged();
+                refreshed.Add(container.Member);
+            }
+            else if (container.Displayer is IDataUi dataUi && container.Member != null)
             {
                 dataUi.Refresh();
                 // The displayer's own Refresh() already re-read the value, but a row-frame decoration
