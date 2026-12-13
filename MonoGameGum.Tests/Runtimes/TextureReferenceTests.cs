@@ -8,6 +8,8 @@ using GumRuntime;
 using Microsoft.Xna.Framework.Graphics;
 using Moq;
 using RenderingLibrary.Content;
+using RenderingLibrary.Graphics;
+using RenderingLibrary.Graphics.Fonts;
 using Shouldly;
 using Xunit;
 
@@ -33,6 +35,10 @@ public class TextureReferenceTests : BaseTestClass
         loader.Setup(x => x.LoadContent<Texture2D>(It.IsAny<string>()))
             .Returns((string name) => name.EndsWith("b.png") ? MakeTexture(25, 10, name) : MakeTexture(30, 20, name));
         LoaderManager.Self.ContentLoader = loader.Object;
+        // BaseTestClass.Dispose clears the cache, embedded fonts included, so register Lbl's Arial 18 again.
+        string arialName = System.IO.Path.GetFileName(BmfcSave.GetFontCacheFileNameFor(18, "Arial", 0, true));
+        LoaderManager.Self.AddDisposable($"EmbeddedResource.MonoGameGum.Content.{arialName}", Text.DefaultBitmapFont!,
+            LoaderManager.ExistingContentBehavior.Replace);
         CustomSetPropertyOnRenderable.PropertyAssignmentError += Record;
     }
 
@@ -88,6 +94,9 @@ public class TextureReferenceTests : BaseTestClass
         Add(state, "Spr.Width", "float", 1f);
         Add(state, "Spr.WidthUnits", "DimensionUnitType", DimensionUnitType.Absolute);
         Add(state, "Lbl.Text", "string", "orig");
+        // Lbl's font must resolve, or the first test to build it records a font error in _errors and later ones
+        // don't (the unresolvable-font cache is static), so a result depends on test order (#9201).
+        Add(state, "Lbl.Font", "string", "Arial");
 
         VariableListSave<string> list = new VariableListSave<string> { Type = "string", Name = owner + ".VariableReferences" };
         list.Value.Add(row);

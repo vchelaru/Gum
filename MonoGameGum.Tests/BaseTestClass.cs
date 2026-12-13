@@ -35,6 +35,9 @@ public class BaseTestClass : IDisposable
         // before it.
         GraphicalUiElement.IsAllLayoutSuspended = false;
         GraphicalUiElement.SuppressFontRegeneration = false;
+        // A font every tier failed to resolve is remembered process-wide and later requests for it report
+        // nothing, so without this only the first test to ask sees the error (#9201).
+        CustomSetPropertyOnRenderable.ClearKnownUnresolvableFonts();
         // Same reasoning: a test outside this hierarchy that builds a GumProjectSave in memory and
         // never clears it changes how the next test resolves fonts and elements (see Dispose).
         ObjectFinder.Self.GumProjectSave = null;
