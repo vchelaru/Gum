@@ -6,10 +6,6 @@
 
 AnimationRuntime instances can be created from animations defined in the Gum tool or by hand in code. For information on how to create an animation in the Gum Tool, see the [Animation Tutorials](../gum-tool/tutorials-and-examples/animation-tutorials/) section.
 
-{% hint style="warning" %}
-As of April 2025 animation support at runtime is considered a preview feature and the syntax for working with animations is likely to change in response to community feedback.
-{% endhint %}
-
 ## Code Example - Loading Animations from Gum Project
 
 Animations defined in the Gum tool can be loaded at runtime. To load and play an animation, the following calls are needed:
