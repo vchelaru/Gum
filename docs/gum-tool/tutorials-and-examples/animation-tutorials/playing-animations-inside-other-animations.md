@@ -36,10 +36,10 @@ Now we have all of the states and animations that we'll use as keyframes in our 
 
 1. Select AnimatedScreen
 2. Select "View" -> "View Animations"
-3. Click "Add Animation"
+3. Click the **+** button next to **Animations** (**Add Animation**)
 4. Name the animation "ShowAll"
 5. Select the ShowAll animation
-6. Click "Add State"
+6. Click the **+** button above the keyframe list and select **State**
 7. Select "ScreenCategory/AllInvisible" and click OK
 
 The animation now sets all TextComponents to their Hidden state initially.
@@ -52,7 +52,7 @@ Next we'll be adding animations to animate the TextComponent instances to visibl
 
 1. Bring up the animation window for AnimatedScreen if it is not already showing
 2. Select "ShowAll"
-3. Click "Add Sub-animation"
+3. Click the keyframe **+** button and select **Sub-Animation**
 4. Select the first TextComponentInstance
 5. Select the **Show** animation and click **OK**
 6. Select the newly-created animation and set its Time to 0.5

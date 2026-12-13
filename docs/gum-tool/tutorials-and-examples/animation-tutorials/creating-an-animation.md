@@ -51,11 +51,11 @@ The two states we created above will be used as the keyframes for our animation.
 1. Verify that **TextComponent** or any objects under it are selected
 2. Select **View** -> **View Animations**
 3. The **Animations tab** appears in the bottom right
-4. Click the **Add Animation** button
+4. Click the **+** button next to **Animations** (**Add Animation**)
 5. Name the animation **Show** and click **OK**
-6. Select the Show animation and click **Add State**
-7. Select the **Hidden** state and click **OK** - this is the first keyframe in our animation
-8. Click **Add State** again
+6. With the Show animation selected, click the **+** button above the keyframe list and select **State**
+7. Select the **Hidden** state and click **OK**. This is the first keyframe in our animation
+8. Click the keyframe **+** button again and select **State**
 9. Select **Shown** and click **OK**
 
 <figure><img src="../../../.gitbook/assets/animation_tutorial_hide_show.gif" alt=""><figcaption></figcaption></figure>
@@ -66,7 +66,7 @@ The animation can now be played or previewed:
 
 ## Adjusting Interpolation Type
 
-The **Interpolation Type** value sets how one keyframe blends to another. By default keyframes use **Linear** interpolation, which is a constant change from one state to another. When interpolating from one keyframe to another, the first keframe defines the interpolation type. In our case the **Hidden** frame defines the interpolation type. We can change the Interpolation Type and preview the animation:
+The **Interpolation Type** value sets how one keyframe blends to another. By default keyframes use **Linear** interpolation, which is a constant change from one state to another. When interpolating from one keyframe to another, the first keyframe defines the interpolation type. In our case the **Hidden** frame defines the interpolation type. **In/Out** below it sets whether the easing applies at the start, the end, or both. We can change the Interpolation Type and preview the animation:
 
 1. Select the **Hidden** keyframe
 2. Change **Interpolation Type** to **Elastic**

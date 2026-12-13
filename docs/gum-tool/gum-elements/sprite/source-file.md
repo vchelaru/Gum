@@ -39,7 +39,7 @@ Once you have created an .achx file, you can reference it the same as a .png by 
 
 <figure><img src="../../../.gitbook/assets/30_18 48 51.gif" alt=""><figcaption><p>Animated sprite referencing an .achx file</p></figcaption></figure>
 
-When referencing an .achx file, be sure to also check the **Animate** checkbox and to select the **Current Chain Name**.
+To play the animation, check **Animate**. The Sprite plays the first chain in the file unless **Current Chain Name** selects a different one. **Current Chain Name** alone does not start playback.
 
 {% hint style="info" %}
 .achx files are XML files which reference one or more other PNG files. If you are moving an .achx file be sure to also move the referenced PNG files.
