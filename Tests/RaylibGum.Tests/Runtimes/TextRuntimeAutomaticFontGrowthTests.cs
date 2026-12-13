@@ -272,9 +272,9 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
     }
 
     // Issue #6816: a character grown into the oversampled display font must be baked at that font's
-    // own raster size, which includes FontScale.
+    // own raster size. Since #9195 that size leaves FontScale out, so FontScale 2 does not double it.
     [Fact]
-    public void Text_WhenOversampledWithFontScale_GrowsTheDisplayFontAtItsScaledRasterSize()
+    public void Text_WhenOversampledWithFontScale_GrowsTheDisplayFontAtItsRasterSize()
     {
         bool savedOversampling = TextRuntime.UseFontOversampling;
         bool savedGrowth = TextRuntime.UseAutomaticFontGrowth;
@@ -290,14 +290,14 @@ public class TextRuntimeAutomaticFontGrowthTests : BaseTestClass
             textRuntime.Font = FixtureFontPath;
             textRuntime.FontSize = 20;
             textRuntime.FontScale = 2f;
-            textRuntime.UpdateAutomaticFontOversampling(1.5f).ShouldBeTrue(); // raster = 20 * 2 * 1.5 = 60px
+            textRuntime.UpdateAutomaticFontOversampling(1.5f).ShouldBeTrue(); // raster = 20 * 1.5 = 30px, FontScale left out
 
             // U+2026 is in Orbitron-Black.ttf but outside the default Ranges, so it forces growth.
             textRuntime.Text = "…";
 
             // The display font grows after the measurement font, so it is the last call.
             creator.LastBmfcSave.ShouldNotBeNull();
-            creator.LastBmfcSave!.FontSize.ShouldBe(60f, tolerance: 0.0001f);
+            creator.LastBmfcSave!.FontSize.ShouldBe(30f, tolerance: 0.0001f);
         }
         finally
         {

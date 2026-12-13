@@ -20,4 +20,6 @@ Similarly, `Font Scale` can be set to a value smaller than 1, resulting in a shr
 
 ![](../../../.gitbook/assets/FontPoint7.png)
 
+`Font Size` keeps text sharp, because Gum builds the font at that size. `Font Scale` stretches the font Gum already built, so it suits animation. An animated text, such as a popup or a bounce, keeps `Font Size` at the largest size the animation reaches and animates `Font Scale` at or below 1.
+
 `Font Scale` is also multiplied by the global Font Scale value, which can be assigned at runtime or [previewed in the editor](../../editor-tab.md#font-scale).

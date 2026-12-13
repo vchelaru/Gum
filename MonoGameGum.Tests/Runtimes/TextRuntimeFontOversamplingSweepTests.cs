@@ -11,7 +11,8 @@ using Xunit;
 namespace MonoGameGum.Tests.Runtimes;
 
 // Issue #6816: across GlobalFontScale, FontScale and zoom, oversampling must keep drawn and measured size
-// unchanged, draw 1:1 when it regenerates, and revert fully when turned off.
+// unchanged, draw each atlas pixel at FontScale screen pixels when it regenerates (#9195: the raster is
+// FontSize * GlobalFontScale * zoom, below FontSize too), and revert fully when turned off.
 public class TextRuntimeFontOversamplingSweepTests : BaseTestClass
 {
     sealed class RoundingCreator : IInMemoryFontCreator
@@ -70,7 +71,7 @@ char id=66 x=0 y=0 width={s} height=13 xoffset=0 yoffset=4 xadvance={s} page=0 c
                 creator.Calls = 0;
 
                 bool regen = t.UpdateAutomaticFontOversampling(zoom);
-                float expectedRaster = 20 * System.MathF.Max(1f, fontScale * global * zoom);
+                float expectedRaster = System.MathF.Max(1f, 20 * global * zoom);
                 bool shouldRegen = System.MathF.Abs(expectedRaster - 20) >= 1;
                 string id = $"g{global} s{fontScale} z{zoom}";
                 if (regen != shouldRegen) failures.Add($"{id}: regen={regen}");
@@ -78,7 +79,7 @@ char id=66 x=0 y=0 width={s} height=13 xoffset=0 yoffset=4 xadvance={s} page=0 c
                 // drawn size in world units: atlas line height times composed scale (rounding of int lineHeight allowed)
                 float drawn = ((IText)text).FontScale * text.BitmapFont!.LineHeightInPixels;
                 if (System.MathF.Abs(drawn - drawn0) > 0.5f * fontScale * global + 0.01f) failures.Add($"{id}: drawn {drawn} vs {drawn0}");
-                if (regen && System.MathF.Abs(((IText)text).FontScale * zoom - 1f) > 0.0001f)
+                if (regen && System.MathF.Abs(((IText)text).FontScale * zoom - fontScale) > 0.0001f)
                     failures.Add($"{id}: IText.FontScale {((IText)text).FontScale}");
                 if (t.AbsoluteWidth != w0 || t.AbsoluteHeight != h0) failures.Add($"{id}: layout {t.AbsoluteWidth}x{t.AbsoluteHeight} vs {w0}x{h0}");
 

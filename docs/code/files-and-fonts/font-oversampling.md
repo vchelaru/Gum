@@ -2,7 +2,7 @@
 
 ## Introduction
 
-When the camera or a layer zooms in, text is scaled up along with everything else. The font was drawn at its normal `FontSize`, so the letters end up soft or blocky next to art that is drawn at full size. Font oversampling fixes this. While the view is zoomed in, Gum builds the font again at a larger size, then draws the letters smaller so they fit. The text takes up the same space in your layout, but it is made of more pixels, so the edges stay sharp.
+When the camera or a layer zooms in, text is scaled up along with everything else. The font was drawn at its normal `FontSize`, so the letters end up soft or blocky next to art that is drawn at full size. Font oversampling fixes this. While the view is zoomed in, Gum builds the font again at a larger size, then draws the letters smaller so they fit. The text takes up the same space in your layout, but it is made of more pixels, so the edges stay sharp. While the view is zoomed out, Gum builds a smaller font the same way, so the letters are drawn at their real size instead of shrunk from a bigger font.
 
 {% hint style="info" %}
 Font oversampling is a preview feature. It first shipped in the `2026.8.18.1-preview.1` packages. You can also use it by building Gum from source.
@@ -34,7 +34,7 @@ GumUI.UseKernSmith();
 TextRuntime.UseFontOversampling = true;
 ```
 
-If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. Nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `FontScale` times zoom), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
+If a size is not in `FontCache`, that text keeps its normal font and is drawn larger, as if oversampling were off. Nothing is reported. Because only the sizes you built are used, oversample from a camera with a few known zoom levels. Gum asks for an exact size (`FontSize` times `GlobalFontScale` times zoom, smaller than `FontSize` when the zoom is below 1), so a zoom that lands between your sizes is not served; the font at the nearest size is not substituted. [gumcli fonts](../../cli/fonts.md) builds the larger sizes with its `--font` and `--size` options. To put these sizes in a `.gumpkg` bundle, see [Fonts No Element Uses](../../cli/pack.md#fonts-no-element-uses). Raylib does not read the `FontCache` for oversampling and needs `IRaylibFontCreator`.
 
 {% hint style="info" %}
 Bundling these sizes with `gumcli pack` is available in January 2027, or now if building Gum from source.
@@ -44,9 +44,17 @@ After that it runs on its own. Each frame, every text you can see checks the zoo
 
 The layer matters here. A layer with `LayerCameraSettings.IsInScreenSpace = true`, which is how most HUDs are set up, keeps its own `Zoom` (1 by default) no matter where the camera goes. Text on that layer never builds a new font, which is right, because it never looks zoomed. Only text on a layer that follows the camera zoom is oversampled. See [Layer, LayerCameraSettings](../gum-code-reference/layer.md#layercamerasettings).
 
+## FontSize and FontScale
+
+Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom. `FontScale` is not part of that size, so changing `FontScale` never builds a new font, and the text draws its font `FontScale` times larger. Text that should stay sharp sets `FontSize`. Animated text (popups, bounces, scale-ins) sets `FontSize` to the largest size the animation reaches and animates `FontScale` at or below 1.
+
+{% hint style="info" %}
+**As of January 2027:** oversampling leaves out `FontScale` and builds fonts smaller than `FontSize` when zoomed out. Before this, the size included `FontScale` and never went below `FontSize`. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## Manual Control
 
-`RegenerateOversampledFont(oversampleRatio)` builds the font again at a size you pick, such as during a cut scene that zooms without touching `Camera.Zoom`. The ratio is relative to the drawn size of the text (`FontSize` times `FontScale`), so passing the zoom keeps each pixel of the font on one pixel of the screen. Inline `[FontScale]` runs still look enlarged, because a text has only one font size. It returns `false` and does nothing if `UseFontOversampling` is off, if `oversampleRatio` is zero or less, or if nothing can supply that size: no creator is set (Raylib), or the creator returned nothing and `FontCache` has no font of that size (MonoGame/KNI/FNA).
+`RegenerateOversampledFont(oversampleRatio)` builds the font again at a size you pick, such as during a cut scene that zooms without touching `Camera.Zoom`. Gum builds the font at `FontSize` times `GlobalFontScale` times the ratio, so passing the zoom keeps each pixel of the font on one pixel of the screen when `FontScale` is 1. Inline `[FontScale]` runs still look enlarged, because a text has only one font size. It returns `false` and does nothing if `UseFontOversampling` is off, if `oversampleRatio` is zero or less, or if nothing can supply that size: no creator is set (Raylib), or the creator returned nothing and `FontCache` has no font of that size (MonoGame/KNI/FNA).
 
 The automatic path debounces continuous zooming: it only rebuilds a font's atlas once the requested size has moved `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) from what was last rasterized. That 1px absolute threshold is a bigger fraction of a small `FontSize` than a large one, so small text can stay noticeably blurry for longer while zooming. Lower the threshold (down to `0` to regenerate on any change) if you want small text to re-crisp sooner, at the cost of rebuilding the atlas more often.
 

@@ -133,8 +133,8 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
 
             var text = (Text)textRuntime.RenderableComponent;
             text.FontScale.ShouldBe(2f, "because the caller's own FontScale must not be stomped by oversampling");
-            // The raster includes FontScale (#6816): 20 * 2 * 2.5 = 100, so compensation is 20 / 100 (#6814).
-            ((IText)text).FontScale.ShouldBe(2f * (20f / 100f),
+            // The raster leaves FontScale out (#9195): 20 * 2.5 = 50, so compensation is 20 / 50 (#6814).
+            ((IText)text).FontScale.ShouldBe(2f * (20f / 50f),
                 "because the effective on-screen scale is the caller's FontScale composed with the " +
                 "internal compensation, not just the compensation alone");
         }
@@ -358,39 +358,6 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
             creator.CapturedFontSize.ShouldBe(50f);
             var text = (Text)textRuntime.RenderableComponent;
             text.OversampleCompensationScale.ShouldBe(20f / 50f);
-        }
-        finally
-        {
-            TextRuntime.UseFontOversampling = savedUseFontOversampling;
-            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
-        }
-    }
-
-    [Fact]
-    public void UpdateAutomaticFontOversampling_WhenZoomBelowOne_ClampsToNativeResolution_NeverUndersamples()
-    {
-        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
-        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
-        try
-        {
-            var stubFont = new BitmapFont((Texture2D)null!, StubFontData);
-            stubFont.SetFontPattern(256, 256);
-            var creator = new CapturingInMemoryFontCreator(stubFont);
-
-            TextRuntime.UseFontOversampling = true;
-            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
-
-            TextRuntime textRuntime = new();
-            textRuntime.FontSize = 20;
-            textRuntime.UpdateAutomaticFontOversampling(2.5f).ShouldBeTrue(); // raster = 50px, establishes a baseline to zoom back out from
-            creator.ResetCallTracking();
-
-            // Zoomed OUT (0.5x) -- oversampling only ever increases raster resolution, it must not
-            // also rasterize below native size when zoomed out.
-            bool result = textRuntime.UpdateAutomaticFontOversampling(0.5f);
-
-            result.ShouldBeTrue();
-            creator.CapturedFontSize.ShouldBe(20f, "because a zoom below 1 must clamp to native resolution (raster = FontSize), not undersample below it");
         }
         finally
         {
@@ -938,15 +905,16 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
         }
     }
 
-    // Issue #6816: the raster must include the text's own scale (FontScale * GlobalFontScale), or scaled
-    // text draws each atlas pixel larger than one screen pixel. The drawn scale times the zoom is the
-    // screen pixels per atlas pixel, so it must come out at exactly 1.
+    // Issue #9195 reverses #6816 / #6828: the raster is FontSize * GlobalFontScale * zoom, and FontScale
+    // is left out. FontSize decides how big glyphs are rasterized; FontScale is a cheap multiplier on top,
+    // so it magnifies (or shrinks) the atlas instead of rebuilding it. The drawn scale times the zoom is the
+    // screen pixels per atlas pixel, so it comes out at exactly FontScale.
     [Theory]
-    [InlineData(1.5f, 1f, 2f, 60f)]
-    [InlineData(2f, 1f, 1f, 40f)]
-    [InlineData(0.5f, 1f, 4f, 40f)]
+    [InlineData(1.5f, 1f, 2f, 40f)]
+    [InlineData(0.5f, 1f, 4f, 80f)]
     [InlineData(1f, 2f, 1.5f, 60f)]
-    public void UpdateAutomaticFontOversampling_WithFontScale_RasterizesAtScaledSizeSoEachAtlasPixelIsOneScreenPixel(
+    [InlineData(2f, 1f, 0.625f, 12.5f)]
+    public void RegenerateOversampledFont_IgnoresFontScale_RasterizesAtFontSizeTimesGlobalFontScaleTimesZoom(
         float fontScale, float globalFontScale, float zoom, float expectedRasterSize)
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
@@ -966,12 +934,12 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
             textRuntime.FontSize = 20;
             textRuntime.FontScale = fontScale;
 
-            bool result = textRuntime.UpdateAutomaticFontOversampling(zoom);
+            bool result = textRuntime.RegenerateOversampledFont(zoom);
 
             result.ShouldBeTrue();
             creator.CapturedFontSize.ShouldBe(expectedRasterSize, tolerance: 0.0001f);
             Text text = (Text)textRuntime.RenderableComponent!;
-            (((IText)text).FontScale * zoom).ShouldBe(1f, tolerance: 0.0001f);
+            (((IText)text).FontScale * zoom).ShouldBe(fontScale, tolerance: 0.0001f);
             text.FontScale.ShouldBe(fontScale);
         }
         finally
@@ -982,8 +950,11 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
         }
     }
 
+    // Issue #9195: animating FontScale must never rebuild the font. Before, FontScale was part of the raster
+    // size (#6816 / #6828), so a scale-in popup regenerated almost every frame; FRB2's IGB4 sample on KNI
+    // web stalled 15-20 ms per frame. Set FontSize to the animation's end size and animate FontScale.
     [Fact]
-    public void UpdateAutomaticFontOversampling_WithFontScaleBelowOneAtNativeZoom_DoesNotUndersample()
+    public void UpdateAutomaticFontOversampling_WhenFontScaleAnimates_NeverRegenerates()
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -998,13 +969,17 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
 
             TextRuntime textRuntime = new();
             textRuntime.FontSize = 20;
-            textRuntime.FontScale = 0.5f;
+            textRuntime.FontScale = 0.1f;
+            textRuntime.UpdateAutomaticFontOversampling(2f).ShouldBeTrue(); // raster = 40px, from the zoom only
             creator.ResetCallTracking();
 
-            bool result = textRuntime.UpdateAutomaticFontOversampling(1f);
+            for (float fontScale = 0.1f; fontScale <= 1.5f; fontScale += 0.05f)
+            {
+                textRuntime.FontScale = fontScale;
+                textRuntime.UpdateAutomaticFontOversampling(2f).ShouldBeFalse();
+            }
 
-            result.ShouldBeFalse();
-            creator.WasCalled.ShouldBeFalse();
+            creator.WasCalled.ShouldBeFalse("because FontScale is a cheap multiplier that must not rebuild the font (issue #9195)");
         }
         finally
         {
@@ -1013,8 +988,11 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
         }
     }
 
+    // Issue #9195: the raster has no floor at FontSize. Text drawn below design size (a 720x1280 design in a
+    // 450x800 window is zoom 0.625) rasterizes at its real pixel size and draws 1:1, instead of building at
+    // full FontSize and letting the camera shrink ragged glyphs. Reverses the max(1, ...) floor of #6828.
     [Fact]
-    public void RegenerateOversampledFont_WithFontScaleBelowOne_NeverRasterizesBelowFontSize()
+    public void UpdateAutomaticFontOversampling_WhenZoomBelowOne_RasterizesBelowFontSize()
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -1028,12 +1006,15 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
             CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
 
             TextRuntime textRuntime = new();
-            textRuntime.FontSize = 20;
-            textRuntime.FontScale = 0.5f;
+            textRuntime.FontSize = 32;
+            creator.ResetCallTracking();
 
-            textRuntime.RegenerateOversampledFont(1f).ShouldBeTrue();
+            bool result = textRuntime.UpdateAutomaticFontOversampling(0.625f);
 
+            result.ShouldBeTrue();
             creator.CapturedFontSize.ShouldBe(20f, tolerance: 0.0001f);
+            Text text = (Text)textRuntime.RenderableComponent!;
+            (((IText)text).FontScale * 0.625f).ShouldBe(1f, tolerance: 0.0001f);
         }
         finally
         {
@@ -1042,8 +1023,10 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
         }
     }
 
+    // Issue #9195: with no floor, a near-zero zoom would ask for a 0 px font, so the raster is clamped to
+    // 1 px. The per-frame threshold compares the clamped size, so staying near zero does not rebuild.
     [Fact]
-    public void UpdateAutomaticFontOversampling_WhenFontScaleChanges_RegeneratesOnTheSameOnePixelRuleAsZoom()
+    public void UpdateAutomaticFontOversampling_WhenZoomNearZero_ClampsRasterToOnePixel()
     {
         bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
         IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
@@ -1058,19 +1041,12 @@ char id=66 x=0 y=0 width={xadvance} height=13 xoffset=0 yoffset=4 xadvance={xadv
 
             TextRuntime textRuntime = new();
             textRuntime.FontSize = 20;
-            textRuntime.FontScale = 2f;
-            textRuntime.UpdateAutomaticFontOversampling(1f).ShouldBeTrue(); // raster = 40px
+            textRuntime.UpdateAutomaticFontOversampling(0.001f).ShouldBeTrue();
+            creator.CapturedFontSize.ShouldBe(1f);
             creator.ResetCallTracking();
 
-            // 20 * 2.02 = 40.4, under 1px from the 40px raster.
-            textRuntime.FontScale = 2.02f;
-            textRuntime.UpdateAutomaticFontOversampling(1f).ShouldBeFalse();
+            textRuntime.UpdateAutomaticFontOversampling(0.0001f).ShouldBeFalse();
             creator.WasCalled.ShouldBeFalse();
-
-            // 20 * 2.5 = 50, 10px past it.
-            textRuntime.FontScale = 2.5f;
-            textRuntime.UpdateAutomaticFontOversampling(1f).ShouldBeTrue();
-            creator.CapturedFontSize.ShouldBe(50f, tolerance: 0.0001f);
         }
         finally
         {

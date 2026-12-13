@@ -765,8 +765,8 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     }
 
     /// <summary>
-    /// Regenerates this text's font at <paramref name="oversampleRatio"/> times its drawn size
-    /// (<see cref="FontSize"/> times <see cref="FontScale"/>, and GlobalFontScale on XNALIKE) via
+    /// Regenerates this text's font at <paramref name="oversampleRatio"/> times <see cref="FontSize"/>
+    /// times GlobalFontScale (never <see cref="FontScale"/>, issue #9195) via
     /// <see cref="CustomSetPropertyOnRenderableType.InMemoryFontCreator"/>, then compensates with
     /// the contained Text's internal-only <see cref="Text.OversampleCompensationScale"/> so the
     /// on-screen size is unchanged -- the glyphs are just rasterized at a higher pixel density
@@ -775,10 +775,10 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// (including inline [FontScale] BBCode runs, XNALIKE only -- see the Raylib-side gap noted on
     /// <see cref="Text.OversampleCompensationScale"/>) keeps working while oversampling is active.
     /// </summary>
-    /// <param name="oversampleRatio">How many times larger than its drawn size to rasterize
+    /// <param name="oversampleRatio">How many times FontSize times GlobalFontScale to rasterize
     /// the font, e.g. the current effective camera/layer zoom. Requested as an exact fraction --
-    /// KernSmith's rasterizer has fractional precision (see issue #4304), so this is not rounded. The
-    /// raster never goes below <see cref="FontSize"/>.</param>
+    /// KernSmith's rasterizer has fractional precision (see issue #4304), so this is not rounded. Below 1
+    /// rasterizes below FontSize; the raster is clamped to 1 px.</param>
     /// <returns>
     /// True if the font was regenerated. False if <see cref="UseFontOversampling"/> is off,
     /// <paramref name="oversampleRatio"/> is not positive, or nothing could supply the raster size:
@@ -839,8 +839,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         {
             return false;
         }
-
-        rasterFontSize = System.MathF.Max(1f, rasterFontSize);
 
         // ReplayGrownCharacters below also reuses this as the growth ceiling for this same font.
         BmfcSave bmfcSave = CreateInMemoryBmfcSave(rasterFontSize);
@@ -1048,12 +1046,13 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     float? _oversampledRasterFontSize;
 
     /// <summary>
-    /// The raster size that draws this text's glyphs one atlas pixel per screen pixel at
-    /// <paramref name="oversampleRatio"/> (the zoom): its drawn size times the ratio (issue #6816).
-    /// Never below <see cref="FontSize"/>, since oversampling only raises resolution.
+    /// The raster size for <paramref name="oversampleRatio"/> (the zoom): <see cref="FontSize"/> times
+    /// GlobalFontScale times the ratio, below FontSize too, clamped to 1 px so a near-zero zoom never
+    /// asks for a 0 px font. <see cref="FontScale"/> is left out so animating it never rebuilds the font
+    /// (issue #9195, reversing #6816 / #6828).
     /// </summary>
     float GetOversampleRasterFontSize(float oversampleRatio) =>
-        FontSize * System.Math.Max(1f, ContainedText.NominalFontScale * oversampleRatio);
+        System.MathF.Max(1f, FontSize * SystemManagers.GlobalFontScale * oversampleRatio);
 
     /// <summary>
     /// Wired to <see cref="Text.OnPreRender"/> so it runs once per frame for every visible Text on
@@ -1098,8 +1097,6 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
             return false;
         }
 
-        // The full scaled raster size is compared, so a FontScale change regenerates on the same
-        // threshold a zoom change does.
         float rasterFontSize = GetOversampleRasterFontSize(effectiveZoom);
         float currentRasterFontSize = _oversampledRasterFontSize ?? FontSize;
 
