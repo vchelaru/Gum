@@ -14,8 +14,4 @@ Animations are defined per element (Screen, Component, or Standard element) and 
 
 ## Named Events
 
-The **Add Named Event** option places a named marker at a point in time on an animation.
-
-{% hint style="info" %}
-**Named Events** are not used by Gum's own runtimes — they are saved and loaded but never raised. They exist for integration with FlatRedBall (FRB1). Unless you are using Gum with FlatRedBall (FRB1), you can ignore the **Add Named Event** option.
-{% endhint %}
+The **Add Named Event** option places a named marker at a point in time on an animation. When the animation plays in your game, Gum raises an event each time playback passes the marker, so your code can react by playing a sound or enabling a hitbox. See [Named Events](../../code/animationruntime.md#named-events) for handling it in code.
