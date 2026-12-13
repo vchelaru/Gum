@@ -1253,4 +1253,110 @@ public class SetVariableLogicTests : BaseTestClass
             System.IO.File.Delete(path);
         }
     }
+
+    [Theory]
+    [InlineData("Anim.achx")]
+    [InlineData("Anim.achj")]
+    public void ReactToPropertyValueChanged_ShouldCopyChainTexturesKeepingRelativePaths_WhenCopyingAnimationChain(string chainName)
+    {
+        string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string external = System.IO.Path.Combine(root, "External");
+        string project = System.IO.Path.Combine(root, "Project");
+        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(external, "Sub"));
+        System.IO.Directory.CreateDirectory(project);
+        try
+        {
+            string chainPath = System.IO.Path.Combine(external, chainName);
+            WriteChainFile(chainPath, fileRelativeTextures: true, "Sheet.png", "Sub/Other.png");
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(external, "Sheet.png"), new byte[] { 1 });
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(external, "Sub", "Other.png"), new byte[] { 2 });
+
+            var (container, instance) = CreateSpriteWithSourceFileInProject(chainPath, project);
+
+            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: true);
+            _setVariableLogic.ReactToPropertyValueChanged(
+                "SourceFile", null, container, instance, container.DefaultState, refresh: false,
+                recordUndo: false, trySave: false);
+            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: null);
+
+            container.DefaultState.GetValue("SpriteInstance.SourceFile").ShouldBe(chainName);
+            System.IO.File.Exists(System.IO.Path.Combine(project, chainName)).ShouldBeTrue();
+            System.IO.File.Exists(System.IO.Path.Combine(project, "Sheet.png")).ShouldBeTrue();
+            System.IO.File.Exists(System.IO.Path.Combine(project, "Sub", "Other.png")).ShouldBeTrue();
+        }
+        finally
+        {
+            System.IO.Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReactToPropertyValueChanged_ShouldNotCopyChainTextures_WhenTexturesAreProjectRelative()
+    {
+        // Without FileRelativeTextures the textures resolve against the project folder before and after the
+        // copy, so copying them would only duplicate files.
+        string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string external = System.IO.Path.Combine(root, "External");
+        string project = System.IO.Path.Combine(root, "Project");
+        System.IO.Directory.CreateDirectory(external);
+        System.IO.Directory.CreateDirectory(project);
+        try
+        {
+            string chainPath = System.IO.Path.Combine(external, "Anim.achx");
+            WriteChainFile(chainPath, fileRelativeTextures: false, "Sheet.png");
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(external, "Sheet.png"), new byte[] { 1 });
+
+            var (container, instance) = CreateSpriteWithSourceFileInProject(chainPath, project);
+
+            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: true);
+            _setVariableLogic.ReactToPropertyValueChanged(
+                "SourceFile", null, container, instance, container.DefaultState, refresh: false,
+                recordUndo: false, trySave: false);
+            _setVariableLogic.SetBatchFileCopyDecision(shouldCopy: null);
+
+            System.IO.File.Exists(System.IO.Path.Combine(project, "Anim.achx")).ShouldBeTrue();
+            System.IO.File.Exists(System.IO.Path.Combine(project, "Sheet.png")).ShouldBeFalse();
+        }
+        finally
+        {
+            System.IO.Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private (ComponentSave container, InstanceSave instance) CreateSpriteWithSourceFileInProject(string sourceFile, string projectDirectory)
+    {
+        mocker.GetMock<IProjectState>()
+            .Setup(x => x.ProjectDirectory)
+            .Returns(projectDirectory.Replace('\\', '/') + "/");
+
+        ComponentSave container = new ComponentSave();
+        container.States.Add(new StateSave());
+        container.DefaultState.ParentContainer = container;
+        InstanceSave instance = new InstanceSave { Name = "SpriteInstance", BaseType = "Sprite" };
+        container.DefaultState.SetValue("SpriteInstance.SourceFile", sourceFile);
+
+        mocker.GetMock<ISelectedState>()
+            .Setup(x => x.SelectedStateSave)
+            .Returns(container.DefaultState);
+        return (container, instance);
+    }
+
+    private static void WriteChainFile(string path, bool fileRelativeTextures, params string[] textures)
+    {
+        string relative = fileRelativeTextures ? "true" : "false";
+        string contents;
+        if (path.EndsWith(".achj", StringComparison.OrdinalIgnoreCase))
+        {
+            string frames = string.Join(",", textures.Select(t => $"{{\"textureName\":\"{t}\",\"frameLength\":0.1}}"));
+            contents = $"{{\"fileRelativeTextures\":{relative},\"animationChains\":[{{\"name\":\"Idle\",\"frames\":[{frames}]}}]}}";
+        }
+        else
+        {
+            string frames = string.Concat(textures.Select(t => $"<Frame><TextureName>{t}</TextureName><FrameLength>0.1</FrameLength></Frame>"));
+            contents = "<?xml version=\"1.0\" encoding=\"utf-8\"?><AnimationChainArraySave>" +
+                $"<FileRelativeTextures>{relative}</FileRelativeTextures>" +
+                $"<AnimationChain><Name>Idle</Name>{frames}</AnimationChain></AnimationChainArraySave>";
+        }
+        System.IO.File.WriteAllText(path, contents);
+    }
 }
