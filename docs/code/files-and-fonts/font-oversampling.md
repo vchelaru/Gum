@@ -58,6 +58,12 @@ Gum builds the oversampled font from `FontSize`, `GlobalFontScale` and the zoom.
 
 The automatic path debounces continuous zooming: it only rebuilds a font's atlas once the requested size has moved `TextRuntime.OversamplingRegenerateThresholdPixels` (1 pixel by default) from what was last rasterized. That 1px absolute threshold is a bigger fraction of a small `FontSize` than a large one, so small text can stay noticeably blurry for longer while zooming. Lower the threshold (down to `0` to regenerate on any change) if you want small text to re-crisp sooner, at the cost of rebuilding the atlas more often.
 
+With a creator that can add glyphs to a font, such as KernSmith's, oversampled text bakes only the characters it shows, at `FontSize` (used to measure) and at the zoomed size (used to draw). Other characters in the font's ranges are added the first time a text shows them. This keeps startup from rasterizing every character in the ranges twice. Characters outside the ranges are still missing.
+
+{% hint style="info" %}
+**As of January 2027:** oversampled fonts bake only the characters their texts show. Before this, both fonts baked every character in the ranges. Available in January 2027, or now if building Gum from source.
+{% endhint %}
+
 ## System Fonts vs. Registered `.ttf`
 
 On MonoGame, KNI, and FNA, text keeps the same size while its font is built again at other sizes, whether `Font` is a font name like `"Arial"` or a `.ttf` file. On Raylib, `Font` (or `CustomFontFile`) has to point at a real `.ttf` file for that; with a font name, the width and the line breaks may shift a little each time the font is built. See [Font Strategies, System Fonts vs Registered Fonts](font-strategies.md#system-fonts-vs-registered-fonts) to learn how to register a `.ttf`.

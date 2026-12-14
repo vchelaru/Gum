@@ -2649,8 +2649,14 @@ public partial class CustomSetPropertyOnRenderable
             try
             {
                 BmfcSave bmfcSave = BuildFontSyncBmfcSave(textRuntime, fontFilePath);
-
+#if XNALIKE && !FRB
+                // While oversampling, this font mostly only measures; see TextRuntime.BakesNativeFontOnDemand.
+                font = Gum.GueDeriving.TextRuntime.BakesNativeFontOnDemand
+                    ? textRuntime.TryCreateOnDemandFont(InMemoryFontCreator, bmfcSave, new HashSet<int>(BmfcSave.ParseCharRanges(bmfcSave.Ranges)))
+                    : InMemoryFontCreator.TryCreateFont(bmfcSave);
+#else
                 font = InMemoryFontCreator.TryCreateFont(bmfcSave);
+#endif
                 if (font != null)
                 {
                     loaderManager.AddDisposable(fullFileName, font);
