@@ -250,7 +250,9 @@ public class FormsThemesTemplateTests
             new[]
             {
                 "EnabledOff", "DisabledOff", "HighlightedOff", "PushedOff",
-                "EnabledOn", "DisabledOn", "HighlightedOn", "PushedOn"
+                "EnabledOn", "DisabledOn", "HighlightedOn", "PushedOn",
+                "FocusedOff", "HighlightedFocusedOff", "DisabledFocusedOff",
+                "FocusedOn", "HighlightedFocusedOn", "DisabledFocusedOn"
             },
             ignoreOrder: true);
         project.Behaviors.Single(b => b.Name == "ToggleBehavior").DefaultImplementation.ShouldBe(toggleName);
