@@ -4,7 +4,7 @@ fileVersion=1
 # font settings
 fontName=
 fontFile=..\Fonts\DejaVuSansMono.ttf
-fontSize=-12
+fontSize=-11
 isBold=0
 isItalic=0
 useSmoothing=1
@@ -45,7 +45,7 @@ outlineThickness=0
 chars=32-126,160-255,9632-9727,10003-10007
 
 # output path
-outputPath=Font12DejaVuSansMono_ttf
+outputPath=Font11DejaVuSansMono_ttf_48866d71
 
 # kernsmith extensions
 autofit=1

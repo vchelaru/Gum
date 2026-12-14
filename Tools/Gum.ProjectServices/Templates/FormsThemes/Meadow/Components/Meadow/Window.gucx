@@ -5,7 +5,7 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="Background.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">14</Value>
+      <Value xsi:type="xsd:float">16</Value>
     </Variable>
     <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
       <Value xsi:type="xsd:int">80</Value>
@@ -165,7 +165,7 @@
       <Value xsi:type="xsd:int">5</Value>
     </Variable>
     <Variable Type="float" Name="BorderInstance.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">14</Value>
+      <Value xsi:type="xsd:float">16</Value>
     </Variable>
     <Variable Type="float" Name="BorderInstance.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -186,7 +186,7 @@
       <Value xsi:type="xsd:int">239</Value>
     </Variable>
     <Variable Type="float" Name="BorderInstance.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">2.5</Value>
     </Variable>
     <Variable Type="float" Name="BorderInstance.Width" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>

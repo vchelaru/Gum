@@ -5,10 +5,10 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="BoxBorder.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">6</Value>
+      <Value xsi:type="xsd:float">7</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="BoxBorder.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -27,10 +27,10 @@
       <Value xsi:type="xsd:int">239</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">2.5</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="BoxBorder.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -54,7 +54,7 @@
       <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="CheckBoxBackground.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">6</Value>
+      <Value xsi:type="xsd:float">7</Value>
     </Variable>
     <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">230</Value>
@@ -66,7 +66,7 @@
       <Value xsi:type="xsd:int">252</Value>
     </Variable>
     <Variable Type="float" Name="CheckBoxBackground.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="CheckBoxBackground.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -78,7 +78,7 @@
       <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="float" Name="CheckBoxBackground.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="CheckBoxBackground.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -97,7 +97,7 @@
     </Variable>
     <Variable Type="CheckBoxCategory" Name="CheckBoxCategoryState" SetsValue="false" />
     <Variable Type="float" Name="DashIndicator.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">1</Value>
+      <Value xsi:type="xsd:float">1.5</Value>
     </Variable>
     <Variable Type="int" Name="DashIndicator.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">230</Value>
@@ -109,7 +109,7 @@
       <Value xsi:type="xsd:int">70</Value>
     </Variable>
     <Variable Type="float" Name="DashIndicator.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">3</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="DashIndicator.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -127,7 +127,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="DashIndicator.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">10</Value>
+      <Value xsi:type="xsd:float">11</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="DashIndicator.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -151,10 +151,10 @@
       <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="FocusedIndicator.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">8</Value>
+      <Value xsi:type="xsd:float">9</Value>
     </Variable>
     <Variable Type="float" Name="FocusedIndicator.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="FocusedIndicator.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -182,7 +182,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="FocusedIndicator.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="FocusedIndicator.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -218,7 +218,7 @@
       <Value xsi:type="xsd:string">Fonts/DejaVuSansMono.ttf</Value>
     </Variable>
     <Variable Type="int" Name="InnerCheck.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">18</Value>
+      <Value xsi:type="xsd:int">19</Value>
     </Variable>
     <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
       <Value xsi:type="xsd:int">255</Value>
@@ -227,7 +227,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="InnerCheck.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="InnerCheck.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -251,7 +251,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="InnerCheck.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="InnerCheck.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -309,13 +309,13 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">-28</Value>
+      <Value xsi:type="xsd:float">-32</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TextInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.X" SetsValue="true">
-      <Value xsi:type="xsd:float">28</Value>
+      <Value xsi:type="xsd:float">32</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="TextInstance.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
