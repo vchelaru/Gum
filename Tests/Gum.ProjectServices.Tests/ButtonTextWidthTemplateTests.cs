@@ -14,7 +14,8 @@ namespace Gum.ProjectServices.Tests;
 /// #7639: every button's text instance is RelativeToParent with a width of 0, or slightly
 /// negative where the button reserves margins, so text wider than the button wraps instead of
 /// overflowing. An unset width falls back to the Text default of 100, which makes the text 100
-/// wider than its button.
+/// wider than its button. A button whose root is RelativeToChildren sizes to its text and cannot
+/// overflow, so its text instance is RelativeToChildren instead.
 /// </summary>
 public class ButtonTextWidthTemplateTests
 {
@@ -57,8 +58,15 @@ public class ButtonTextWidthTemplateTests
         VariableSave? width = component.DefaultState.Variables.FirstOrDefault(v => v.Name == "TextInstance.Width");
         VariableSave? widthUnits = component.DefaultState.Variables.FirstOrDefault(v => v.Name == "TextInstance.WidthUnits");
 
+        VariableSave? rootWidthUnits = component.DefaultState.Variables.FirstOrDefault(v => v.Name == "WidthUnits");
+        bool sizesToText = rootWidthUnits != null
+            && Convert.ToInt32(rootWidthUnits.Value) == (int)DimensionUnitType.RelativeToChildren;
+        DimensionUnitType expectedTextUnits = sizesToText
+            ? DimensionUnitType.RelativeToChildren
+            : DimensionUnitType.RelativeToParent;
+
         widthUnits.ShouldNotBeNull($"{componentName} must set TextInstance.WidthUnits");
-        Convert.ToInt32(widthUnits!.Value).ShouldBe((int)DimensionUnitType.RelativeToParent, componentName);
+        Convert.ToInt32(widthUnits!.Value).ShouldBe((int)expectedTextUnits, componentName);
 
         width.ShouldNotBeNull($"{componentName} must set TextInstance.Width; unset falls back to 100");
         float widthValue = Convert.ToSingle(width!.Value);
