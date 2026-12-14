@@ -851,7 +851,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         }
         try
         {
-            font ??= CustomSetPropertyOnRenderableType.InMemoryFontCreator?.TryCreateFont(bmfcSave);
+            if (font == null)
+            {
+                // A native font baked on demand makes a display font baked on demand from the same ranges.
+                HashSet<int>? onDemandRanges = NativeOnDemandRanges;
+                IInMemoryFontCreator? creator = CustomSetPropertyOnRenderableType.InMemoryFontCreator;
+                font = onDemandRanges != null && creator != null
+                    ? TryCreateOnDemandFont(creator, bmfcSave, onDemandRanges)
+                    : creator?.TryCreateFont(bmfcSave);
+            }
         }
         catch (Exception ex)
         {
@@ -1331,13 +1339,17 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
     /// </summary>
     void CheckAndGrowFont()
     {
-        if (!UseAutomaticFontGrowth && MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
+        string? text = ContainedText.RawText;
+        if (string.IsNullOrEmpty(text))
         {
             return;
         }
 
-        string? text = ContainedText.RawText;
-        if (string.IsNullOrEmpty(text))
+#if XNALIKE
+        GrowOnDemandFonts(text);
+#endif
+
+        if (!UseAutomaticFontGrowth && MissingCharacterBehavior == MissingCharacterBehavior.ConsumeSilently)
         {
             return;
         }
@@ -1446,6 +1458,122 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
         if (measurementFont != null && displayFont != null && displayFont != measurementFont)
         {
             GrowIfNeeded(growCreator, displayFont, _oversampledRasterFontSize ?? FontSize, text);
+        }
+    }
+
+    // Fonts baked on demand, mapped to the code points of the ranges they stand for. While oversampling,
+    // the font at FontSize only measures and the display font is rasterized at the zoomed size, so both
+    // are baked with just the glyphs their texts show and grown from these ranges as texts need more,
+    // instead of rasterizing every glyph in the ranges twice. A glyph's metrics do not depend on which
+    // other glyphs are baked, so a text measures and draws as with fully baked fonts.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapFont, HashSet<int>> _onDemandFontRanges = new();
+
+    /// <summary>
+    /// Whether a native font created now is baked on demand: oversampling is on and the creator can grow it.
+    /// </summary>
+    internal static bool BakesNativeFontOnDemand =>
+        UseFontOversampling && CustomSetPropertyOnRenderableType.InMemoryFontCreator is IGrowableFontCreator;
+
+    /// <summary>
+    /// Creates a font baked on demand: <paramref name="bmfcSave"/> with only this Text's characters that are
+    /// in <paramref name="fullRanges"/>, plus space (a font without it reads as failed to load) and '?' (what
+    /// a missing character measures and draws as). Characters are grown from <paramref name="fullRanges"/> as
+    /// texts need them.
+    /// </summary>
+    internal BitmapFont? TryCreateOnDemandFont(IInMemoryFontCreator creator, BmfcSave bmfcSave, HashSet<int> fullRanges)
+    {
+        SortedSet<int> toBake = new() { ' ' };
+        if (fullRanges.Contains('?'))
+        {
+            toBake.Add('?');
+        }
+        foreach (int codepoint in TextCodepoints.Enumerate(ContainedText.RawText ?? string.Empty))
+        {
+            if (fullRanges.Contains(codepoint))
+            {
+                toBake.Add(codepoint);
+            }
+        }
+        bmfcSave.Ranges = string.Join(",", toBake);
+
+        BitmapFont? font = creator.TryCreateFont(bmfcSave);
+        if (font != null && font.LineHeightInPixels <= 0)
+        {
+            // None of those characters is in the font file (a subset font without space or '?'). The creator
+            // takes line metrics from the first glyph it rasterizes, so an empty font has none and glyphs grown
+            // into it would measure wrong. Add the first glyph of the ranges the file has; with no character
+            // map to read, bake the full ranges.
+            int? present = creator is IGlyphQueryFontCreator<BitmapFont> glyphQuery
+                ? fullRanges.OrderBy(codepoint => codepoint).Cast<int?>()
+                    .FirstOrDefault(codepoint => glyphQuery.ContainsGlyph(font, codepoint!.Value) == true)
+                : null;
+            if (present == null)
+            {
+                bmfcSave.Ranges = string.Join(",", fullRanges.OrderBy(codepoint => codepoint));
+                return creator.TryCreateFont(bmfcSave);
+            }
+            toBake.Add(present.Value);
+            bmfcSave.Ranges = string.Join(",", toBake);
+            font = creator.TryCreateFont(bmfcSave);
+        }
+        if (font != null)
+        {
+            _onDemandFontRanges.AddOrUpdate(font, fullRanges);
+        }
+        return font;
+    }
+
+    // The full ranges of this Text's native font when it is baked on demand, else null. An oversampled
+    // display font made from it is baked on demand from the same ranges.
+    HashSet<int>? NativeOnDemandRanges
+    {
+        get
+        {
+            BitmapFont? native = ContainedText.MeasurementFont ?? ContainedText.BitmapFont;
+            return native != null && _onDemandFontRanges.TryGetValue(native, out HashSet<int>? ranges) ? ranges : null;
+        }
+    }
+
+    // Grows this Text's on-demand fonts (native, and the oversampled display font) with the characters
+    // text needs that their ranges hold. Runs whether or not UseAutomaticFontGrowth is on, because to the
+    // game these fonts have their full ranges already.
+    void GrowOnDemandFonts(string text)
+    {
+        if (CustomSetPropertyOnRenderableType.InMemoryFontCreator is not IGrowableFontCreator growCreator)
+        {
+            return;
+        }
+
+        BitmapFont? measurementFont = ContainedText.MeasurementFont;
+        BitmapFont? displayFont = ContainedText.BitmapFont;
+        GrowOnDemandFont(growCreator, measurementFont ?? displayFont, FontSize, text);
+        if (measurementFont != null && displayFont != null && displayFont != measurementFont)
+        {
+            GrowOnDemandFont(growCreator, displayFont, _oversampledRasterFontSize ?? FontSize, text);
+        }
+    }
+
+    void GrowOnDemandFont(IGrowableFontCreator growCreator, BitmapFont? font, float fontSize, string text)
+    {
+        if (font == null || !_onDemandFontRanges.TryGetValue(font, out HashSet<int>? ranges))
+        {
+            return;
+        }
+
+        string missing = TextCodepoints.ToText(TextCodepoints.Enumerate(font.GetMissingCharacters(text))
+            .Where(codepoint => ranges.Contains(codepoint) && !_failedGrowthCharacters.Contains(codepoint)));
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            growCreator.TryAddGlyphs(font, CreateInMemoryBmfcSave(fontSize), missing);
+        }
+        catch (Exception ex)
+        {
+            RecordGrowthException(missing, growCreator, ex);
         }
     }
 #else
