@@ -30,17 +30,29 @@ public class GumBrowserFixture : IAsyncLifetime
             Args = new[] { "--enable-unsafe-swiftshader" },
         });
 
-        Page = await _browser.NewPageAsync(new BrowserNewPageOptions
+        Page = await OpenPageAsync(hasTouch: false);
+    }
+
+    /// <summary>
+    /// Opens the sample in a new page of its own, in a context that has touch when <paramref name="hasTouch"/>
+    /// is true (needed for page.Touchscreen). Dispose the page's context when done.
+    /// </summary>
+    public async Task<IPage> OpenPageAsync(bool hasTouch)
+    {
+        IBrowserContext context = await _browser!.NewContextAsync(new BrowserNewContextOptions
         {
             ViewportSize = new ViewportSize { Width = 1024, Height = 768 },
+            HasTouch = hasTouch,
         });
-        await Page.GotoAsync(Url);
+        IPage page = await context.NewPageAsync();
+        await page.GotoAsync(Url);
 
         // The Blazor runtime downloads, then the first frame creates the game, then the bridge installs.
-        await Page.WaitForFunctionAsync(
+        await page.WaitForFunctionAsync(
             "() => { try { return window.gumAutomation && window.gumAutomation.ready(); } catch { return false; } }",
             null,
             new PageWaitForFunctionOptions { Timeout = 120_000 });
+        return page;
     }
 
     public async Task DisposeAsync()

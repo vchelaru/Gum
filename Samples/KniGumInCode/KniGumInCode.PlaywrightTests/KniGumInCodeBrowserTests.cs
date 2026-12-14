@@ -1,3 +1,4 @@
+using Microsoft.Playwright;
 using Xunit;
 
 namespace KniGumInCode.PlaywrightTests;
@@ -100,6 +101,35 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         // Toggle back so the other tests on this page start from the same state.
         await TapAsync();
         await WaitForVisibleAsync("ListBoxInstance", wasOpen);
+    }
+
+    // The browser's own tap: touchstart and touchend in one task, then its compatibility mouse events.
+    [Fact]
+    public async Task TouchscreenTap_ClicksOnce()
+    {
+        IPage page = await _browser.OpenPageAsync(hasTouch: true);
+        try
+        {
+            GumBounds bounds = await page.GumBoundsAsync("OptionsComboBox");
+            Assert.False(await page.GumVisibleAsync("ListBoxInstance"));
+
+            await page.Touchscreen.TapAsync((float)bounds.CenterX, (float)bounds.CenterY);
+
+            bool isOpen = false;
+            for (int i = 0; i < 50 && !isOpen; i++)
+            {
+                await Task.Delay(100);
+                isOpen = await page.GumVisibleAsync("ListBoxInstance");
+            }
+            Assert.True(isOpen, "The tap did not open the combo box drop-down within 5 seconds.");
+            // A second click would close it again.
+            await Task.Delay(500);
+            Assert.True(await page.GumVisibleAsync("ListBoxInstance"), "The tap clicked twice.");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
     }
 
     [Fact]
