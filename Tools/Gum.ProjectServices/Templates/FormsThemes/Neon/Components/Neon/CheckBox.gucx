@@ -27,7 +27,7 @@
       <Value xsi:type="xsd:int">30</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">1</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.Width" SetsValue="true">
       <Value xsi:type="xsd:float">20</Value>
@@ -97,7 +97,7 @@
     </Variable>
     <Variable Type="CheckBoxCategory" Name="CheckBoxCategoryState" SetsValue="false" />
     <Variable Type="float" Name="DashIndicator.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
+      <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="int" Name="DashIndicator.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">255</Value>

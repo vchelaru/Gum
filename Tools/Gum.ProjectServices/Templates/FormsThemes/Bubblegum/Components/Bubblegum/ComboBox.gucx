@@ -174,7 +174,7 @@
       <Value xsi:type="xsd:string">Fonts/DejaVuSansMono.ttf</Value>
     </Variable>
     <Variable Type="int" Name="IconInstance.FontSize" SetsValue="true">
-      <Value xsi:type="xsd:int">12</Value>
+      <Value xsi:type="xsd:int">11</Value>
     </Variable>
     <Variable Type="int" Name="IconInstance.Green" SetsValue="true">
       <Value xsi:type="xsd:int">107</Value>
