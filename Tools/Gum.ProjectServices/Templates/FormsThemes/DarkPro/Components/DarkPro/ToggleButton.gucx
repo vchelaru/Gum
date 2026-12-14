@@ -195,16 +195,6 @@
         <string>IsBold = Components/DarkPro/Styles.Normal.IsBold</string>
       </Value>
     </VariableList>
-    <VariableList xsi:type="VariableListSaveOfString">
-      <Type>string</Type>
-      <Name>FocusedIndicator.VariableReferences</Name>
-      <Category>References</Category>
-      <IsFile>false</IsFile>
-      <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-      <Value>
-        <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
-      </Value>
-    </VariableList>
   </State>
   <Category>
     <Name>ToggleCategory</Name>
@@ -228,6 +218,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">60</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -249,6 +248,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -282,6 +291,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -302,6 +320,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -336,6 +364,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -357,6 +394,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -390,6 +437,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -411,6 +467,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -444,6 +510,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -464,6 +539,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -498,6 +583,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -518,6 +612,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -552,6 +656,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -572,6 +685,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -606,6 +729,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -626,6 +758,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -660,6 +802,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">60</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -681,6 +832,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -714,6 +875,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -735,6 +905,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Text.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -768,6 +948,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -788,6 +977,16 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -822,6 +1021,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -843,6 +1051,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Text.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -876,6 +1094,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -897,6 +1124,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -930,6 +1167,15 @@
       <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
       </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="FocusedIndicator.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -951,6 +1197,16 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>FocusedIndicator.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/DarkPro/Styles.Text.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
