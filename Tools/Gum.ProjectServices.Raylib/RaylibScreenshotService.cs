@@ -77,61 +77,52 @@ public class RaylibScreenshotService : IScreenshotService
             RenderTexture2D renderTexture = Raylib_cs.Raylib.LoadRenderTexture(width, height);
             try
             {
-                Raylib_cs.Raylib.BeginTextureMode(renderTexture);
-                Raylib_cs.Raylib.ClearBackground(clearColor);
-                // Draw in the render-target premultiply pass so translucent content keeps its alpha
-                // over a transparent clear (#7992); the pixels are un-premultiplied for the PNG below.
-                SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = true;
-                try
+                return ScreenshotFrameWriter.Write(request, element, width, height, () =>
                 {
-                    gumService.Draw();
-                }
-                finally
-                {
-                    SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = false;
-                }
-                Raylib_cs.Raylib.EndTextureMode();
-
-                Image image = Raylib_cs.Raylib.LoadImageFromTexture(renderTexture.Texture);
-                try
-                {
-                    // Render textures are stored bottom-up in GL; flip so the exported PNG reads
-                    // right-side-up like any other screenshot.
-                    Raylib_cs.Raylib.ImageFlipVertical(ref image);
-
-                    // PNG stores straight alpha; the texture holds premultiplied pixels.
-                    unsafe
+                    Raylib_cs.Raylib.BeginTextureMode(renderTexture);
+                    Raylib_cs.Raylib.ClearBackground(clearColor);
+                    // Draw in the render-target premultiply pass so translucent content keeps its alpha
+                    // over a transparent clear (#7992); the pixels are un-premultiplied below.
+                    SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = true;
+                    try
                     {
-                        RgbaPixels.Unpremultiply(new Span<byte>((void*)image.Data, image.Width * image.Height * 4));
+                        gumService.Draw();
                     }
-
-                    if (request.BackgroundColor.HasValue)
+                    finally
                     {
-                        // Translucent content blended onto the opaque clear color above does not
-                        // itself flatten the render target's own alpha channel back to 255 - force
-                        // it so the exported PNG is genuinely opaque, not just visually opaque
-                        // against the background it happened to be rendered with.
+                        SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = false;
+                    }
+                    Raylib_cs.Raylib.EndTextureMode();
+
+                    Image image = Raylib_cs.Raylib.LoadImageFromTexture(renderTexture.Texture);
+                    try
+                    {
+                        // Render textures are stored bottom-up in GL; flip so the frame reads
+                        // right-side-up like any other screenshot.
+                        Raylib_cs.Raylib.ImageFlipVertical(ref image);
+
                         unsafe
                         {
-                            var pixelBytes = new Span<byte>((void*)image.Data, image.Width * image.Height * 4);
-                            ScreenshotAlphaFlattener.FlattenToOpaque(pixelBytes);
+                            Span<byte> pixelBytes = new Span<byte>((void*)image.Data, image.Width * image.Height * 4);
+                            // The image stores straight alpha; the texture holds premultiplied pixels.
+                            RgbaPixels.Unpremultiply(pixelBytes);
+
+                            if (request.BackgroundColor.HasValue)
+                            {
+                                // Translucent content blended onto the opaque clear color above does not
+                                // itself flatten the render target's own alpha channel back to 255 - force
+                                // it so the exported image is genuinely opaque, not just visually opaque
+                                // against the background it happened to be rendered with.
+                                ScreenshotAlphaFlattener.FlattenToOpaque(pixelBytes);
+                            }
+                            return pixelBytes.ToArray();
                         }
                     }
-
-                    string outputPath = request.PrepareOutputPath();
-
-                    bool exported = Raylib_cs.Raylib.ExportImage(image, outputPath);
-                    if (!exported)
+                    finally
                     {
-                        return ScreenshotResult.Failed($"Failed to export image to '{outputPath}'.");
+                        Raylib_cs.Raylib.UnloadImage(image);
                     }
-
-                    return ScreenshotResult.Succeeded(outputPath);
-                }
-                finally
-                {
-                    Raylib_cs.Raylib.UnloadImage(image);
-                }
+                });
             }
             finally
             {

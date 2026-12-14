@@ -1,10 +1,10 @@
 # screenshot
 
 ```
-gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--backend <name>] [--background <hex>] [--scale <n>] [--set <Name=Value>]...
+gumcli screenshot <project.gumj> <element> [--output <path>] [--width <px>] [--height <px>] [--backend <name>] [--background <hex>] [--scale <n>] [--set <Name=Value>]... [--animation <name> [--fps <n>]]
 ```
 
-Renders a Gum Screen or Component to a PNG file. The element is laid out and drawn using the same backend a shipped game would use, so the output is pixel-accurate and suitable for visual regression testing, documentation screenshots, or asset pipelines.
+Renders a Gum Screen or Component to a PNG file, or one of its animations to an animated GIF. The element is laid out and drawn using the same backend a shipped game would use, so the output is pixel-accurate and suitable for visual regression testing, documentation screenshots, or asset pipelines.
 
 ## Arguments
 
@@ -20,6 +20,12 @@ Renders a Gum Screen or Component to a PNG file. The element is laid out and dra
 - `--background`: Background color to clear to before rendering, as 6-digit (`RRGGBB`) or 8-digit (`RRGGBBAA`) hex, with or without a leading `#`. Defaults to fully transparent.
 - `--scale`: Whole number of 1 or more that enlarges the finished image with nearest-neighbor sampling, so pixel art stays sharp. The element lays out at the canvas size (or `--width` and `--height`) first, so `--width 256 --scale 3` writes a 768-pixel-wide image. Defaults to `1`.
 - `--set`: Sets a variable for this render only, as `Name=Value`. Repeat it to set several. Use `Instance.Variable` for an instance's variable and the bare name for the rendered element's own (`Width=300`). A longer path reaches an instance inside a component instance: `Hud.Bar.Visible=false` hides `Bar` inside `Hud`. States work the same way: `Hud.BossState=Visible` sets the `Boss` category's state on `Hud`. Values convert like [`edit`](edit.md)'s `setVariable`. Variable references that read an overridden variable update. Nothing is saved to the project.
+- `--animation`: Renders this animation of the element frame by frame. `--output` must be a `.gif` file, which gets an animated GIF that loops, or a folder (a path with no extension), which gets numbered PNGs such as `FadeIn_000.png`. Without `--output`, it writes `<element>.gif`. `--scale`, `--background` and `--set` apply to every frame.
+- `--fps`: Frames per second for `--animation`, from 1 to 50. Defaults to `20`. A looping animation gets its length times this many frames; a non-looping one gets one more, showing where it ends.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 ## Examples
 
@@ -31,12 +37,20 @@ gumcli screenshot MyProject/MyProject.gumj MainMenu --backend raylib
 gumcli screenshot MyProject/MyProject.gumj MainMenu --background 1E2A38
 gumcli screenshot MyProject/MyProject.gumj GameScreen --scale 3
 gumcli screenshot MyProject/MyProject.gumj GameScreen --set Hud.Score=99999 --set Hud.BossState=Visible --set Hud.Bar.Visible=false
+gumcli screenshot MyProject/MyProject.gumj Popup --animation FadeIn --output fadein.gif --background 1E2A38
+gumcli screenshot MyProject/MyProject.gumj Popup --animation FadeIn --output fadein-frames --fps 10
 ```
 
 Output on success:
 
 ```
 Screenshot written to: /full/path/to/MainMenu.png
+```
+
+With `--animation`:
+
+```
+Animation written to: /full/path/to/fadein.gif
 ```
 
 ## Notes
@@ -46,11 +60,12 @@ Screenshot written to: /full/path/to/MainMenu.png
 - Bitmap content (sprites, nine-slices, text) is rasterized into the PNG at the requested resolution.
 - To compare the two backends' output for every element in a project at once, see [`diff-screenshots`](diff-screenshots.md).
 - Rendering against the default transparent background can make some visual differences (a semi-transparent panel or border, for example) hard to see once the image is opened in isolation. Use `--background` to composite against an opaque color, ideally the same clear color your game actually uses, for a more representative comparison.
+- GIF has no partial transparency: a pixel under half alpha is transparent and every other pixel is opaque. Use `--background` for a faithful GIF, or a folder output for exact PNG frames. A frame with more than 256 colors is reduced to 256.
 
 ## Exit Codes
 
 | Code | Meaning |
 |------|---------|
-| 0 | Screenshot written successfully |
-| 1 | Rendering failed (for example, the named element does not exist, or a `--set` names an unknown instance, variable or state, or has a value that does not convert) |
-| 2 | Project file not found, `--backend` is not `monogame`, `raylib`, or `skia`, `--background` is not a valid hex color, `--scale` is not a whole number of 1 or more, or a `--set` value has no `=` |
+| 0 | Screenshot or animation written successfully |
+| 1 | Rendering failed (for example, the named element does not exist, or a `--set` names an unknown instance, variable or state, or has a value that does not convert, or the element has no animation named by `--animation`) |
+| 2 | Project file not found, `--backend` is not `monogame`, `raylib`, or `skia`, `--background` is not a valid hex color, `--scale` is not a whole number of 1 or more, a `--set` value has no `=`, `--fps` is not a whole number from 1 to 50, or `--animation` is given with an `--output` that is neither a `.gif` file nor a folder |

@@ -155,10 +155,12 @@ gumcli screenshot MyProject.gumj MainMenu
 gumcli screenshot MyProject.gumj MainMenu --output screenshots/MainMenu.png
 gumcli screenshot MyProject.gumj MainMenu --width 1280 --height 720
 gumcli screenshot MyProject.gumj MainMenu --backend raylib
+gumcli screenshot MyProject.gumj Popup --animation FadeIn --output fadein.gif --fps 20
 ```
 
 - `<element>` is the Screen or Component name (without folder prefix or extension, e.g. `MainMenu` not `Screens/MainMenu.gusx`)
 - `--output` path for the PNG file; defaults to `<element>.png` in the current directory
+- `--animation <name>` renders that animation of the element frame by frame, to an animated `.gif` or, when `--output` has no extension, a folder of numbered PNGs; `--fps` (1-50, default 20) sets the frame rate
 - `--width` / `--height` override the render dimensions; default to the project canvas size (800×600 if canvas size is not set)
 - `--backend` selects the rendering backend: `monogame` (default, DesktopGL) or `raylib`. Fonts, textures, and anti-aliasing match a live game using that same backend
 - Exit code `0` = success, `1` = render error, `2` = project file not found or unknown `--backend` value

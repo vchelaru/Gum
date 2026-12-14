@@ -49,6 +49,23 @@ public class ScreenshotRequest
     public IReadOnlyList<ScreenshotVariableOverride> VariableOverrides { get; init; } = Array.Empty<ScreenshotVariableOverride>();
 
     /// <summary>
+    /// Whole number (1 or more) to enlarge the finished image by, with nearest-neighbor sampling. The element still
+    /// lays out at <see cref="ResolveSize"/>.
+    /// </summary>
+    public int Scale { get; init; } = 1;
+
+    /// <summary>
+    /// Name of one of the element's animations to render frame by frame, or null to render one still image. With an
+    /// animation, <see cref="OutputPath"/> is a .gif file or a folder that receives numbered PNGs.
+    /// </summary>
+    public string? AnimationName { get; init; }
+
+    /// <summary>
+    /// How many frames to render per second of <see cref="AnimationName"/>.
+    /// </summary>
+    public int FramesPerSecond { get; init; } = ScreenshotFrameWriter.DefaultFramesPerSecond;
+
+    /// <summary>
     /// Applies <see cref="VariableOverrides"/> to <paramref name="element"/>, built from <paramref name="elementSave"/>.
     /// Returns why one could not apply, or null when all applied.
     /// </summary>

@@ -6,7 +6,7 @@ using GumRuntime;
 using RenderingLibrary;
 using SkiaSharp;
 using System;
-using System.IO;
+using System.Runtime.InteropServices;
 using ToolsUtilities;
 
 namespace Gum.ProjectServices.SkiaGum;
@@ -64,26 +64,37 @@ public class SkiaGumScreenshotService : IScreenshotService
 
             SKImageInfo info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
             using SKBitmap bitmap = new SKBitmap(info);
-            using (SKCanvas canvas = new SKCanvas(bitmap))
+            SKImageInfo straightInfo = info.WithAlphaType(SKAlphaType.Unpremul);
+            return ScreenshotFrameWriter.Write(request, element, width, height, () =>
             {
-                canvas.Clear(request.BackgroundColor is { } background
-                    ? new SKColor(background.R, background.G, background.B, background.A)
-                    : SKColors.Transparent);
+                using (SKCanvas canvas = new SKCanvas(bitmap))
+                {
+                    canvas.Clear(request.BackgroundColor is { } background
+                        ? new SKColor(background.R, background.G, background.B, background.A)
+                        : SKColors.Transparent);
 
-                gumService.Draw(canvas);
-            }
+                    gumService.Draw(canvas);
+                }
 
-            if (request.BackgroundColor.HasValue)
-            {
-                ScreenshotAlphaFlattener.FlattenToOpaque(bitmap.GetPixelSpan());
-            }
+                if (request.BackgroundColor.HasValue)
+                {
+                    ScreenshotAlphaFlattener.FlattenToOpaque(bitmap.GetPixelSpan());
+                }
 
-            string outputPath = request.PrepareOutputPath();
-            using SKData png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-            using FileStream stream = File.Create(outputPath);
-            png.SaveTo(stream);
-
-            return ScreenshotResult.Succeeded(outputPath);
+                // Skia's own conversion to straight alpha, the one its PNG encoder applied before frames were shared.
+                byte[] pixels = new byte[width * height * 4];
+                GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+                try
+                {
+                    using SKPixmap pixmap = bitmap.PeekPixels();
+                    pixmap.ReadPixels(straightInfo, handle.AddrOfPinnedObject(), width * 4);
+                }
+                finally
+                {
+                    handle.Free();
+                }
+                return pixels;
+            });
         }
         catch (Exception ex)
         {
