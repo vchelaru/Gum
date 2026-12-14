@@ -48,9 +48,9 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         CheckBoxBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // Match the CSS spec: 16px box + 8px gap = 24px from left to text origin.
-        // Base sets Width=-28 assuming a 24px box + 4px gap; adjust to our spec.
-        TextInstance.Width = -(BoxSize + BoxToLabelGap);
+        // Match the CSS spec: 16px box + 8px gap before the label. The box sits FocusRingInset in
+        // so the focus ring stays inside the control (#7459). Base sets Width=-28 for a 24px box + 4px gap.
+        TextInstance.Width = -(FocusRingInset + BoxSize + BoxToLabelGap);
 
         _focusRing = CreateFocusRing();
 
@@ -85,7 +85,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
     {
         RectangleRuntime fill = new RectangleRuntime();
         fill.Name = "DarkProBoxFill";
-        fill.X = 0;
+        fill.X = FocusRingInset;
         fill.Y = 0;
         fill.XUnits = GeneralUnitType.PixelsFromSmall;
         fill.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -106,7 +106,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
     {
         RectangleRuntime border = new RectangleRuntime();
         border.Name = "DarkProBoxBorder";
-        border.X = 0;
+        border.X = FocusRingInset;
         border.Y = 0;
         border.XUnits = GeneralUnitType.PixelsFromSmall;
         border.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -130,7 +130,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         // starts one pixel outside the box border (see FocusRingStrokeWidth).
         RectangleRuntime ring = new RectangleRuntime();
         ring.Name = "DarkProBoxFocusRing";
-        ring.X = -FocusRingInset;
+        ring.X = 0;
         ring.Y = 0;
         ring.XUnits = GeneralUnitType.PixelsFromSmall;
         ring.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -160,7 +160,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         const float overhang = (GlyphContainerSize - BoxSize) / 2f;
         TextRuntime glyph = new TextRuntime();
         glyph.Name = "DarkProCheckGlyph";
-        glyph.X = -overhang;
+        glyph.X = FocusRingInset - overhang;
         glyph.Y = 0;
         glyph.XUnits = GeneralUnitType.PixelsFromSmall;
         glyph.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -181,7 +181,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         // centered inside the box.
         RectangleRuntime dash = new RectangleRuntime();
         dash.Name = "DarkProDashIndicator";
-        dash.X = BoxSize / 2f;
+        dash.X = FocusRingInset + (BoxSize / 2f);
         dash.Y = 0;
         dash.XUnits = GeneralUnitType.PixelsFromSmall;
         dash.YUnits = GeneralUnitType.PixelsFromMiddle;
