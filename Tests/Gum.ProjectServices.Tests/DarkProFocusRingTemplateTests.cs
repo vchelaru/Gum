@@ -119,11 +119,12 @@ public class DarkProFocusRingTemplateTests
         result.Success.ShouldBeTrue();
 
         ComponentSave toggle = result.Project!.Components.Single(c => c.Name == "DarkPro/ToggleButton");
+        StateSave defaults = toggle.DefaultState.ShouldNotBeNull();
         StateSave state = toggle.Categories.Single(c => c.Name == "ToggleCategory").States.Single(s => s.Name == stateName);
 
-        string ring = Rgb(toggle.DefaultState, state, "FocusedIndicator.Stroke");
-        ring.ShouldNotBe(Rgb(toggle.DefaultState, state, "Background.Fill"));
-        ring.ShouldNotBe(Rgb(toggle.DefaultState, state, "Background.Stroke"));
+        string ring = Rgb(defaults, state, "FocusedIndicator.Stroke");
+        ring.ShouldNotBe(Rgb(defaults, state, "Background.Fill"));
+        ring.ShouldNotBe(Rgb(defaults, state, "Background.Stroke"));
 
         List<string> references = ((List<string>?)state.GetValue("FocusedIndicator.VariableReferences")) ?? new List<string>();
         references.ShouldContain("StrokeColor = Components/DarkPro/Styles.Text.FillColor");
