@@ -70,18 +70,6 @@
     <Variable Type="float" Name="FocusRing.CornerRadius" SetsValue="true">
       <Value xsi:type="xsd:float">7</Value>
     </Variable>
-    <Variable Type="float" Name="FocusRing.CustomRadiusBottomLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">21</Value>
-    </Variable>
-    <Variable Type="float" Name="FocusRing.CustomRadiusBottomRight" SetsValue="true">
-      <Value xsi:type="xsd:float">7</Value>
-    </Variable>
-    <Variable Type="float" Name="FocusRing.CustomRadiusTopLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">7</Value>
-    </Variable>
-    <Variable Type="float" Name="FocusRing.CustomRadiusTopRight" SetsValue="true">
-      <Value xsi:type="xsd:float">21</Value>
-    </Variable>
     <Variable Type="float" Name="FocusRing.Height" SetsValue="true">
       <Value xsi:type="xsd:float">6</Value>
     </Variable>

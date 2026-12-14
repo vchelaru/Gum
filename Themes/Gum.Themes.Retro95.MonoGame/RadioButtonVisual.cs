@@ -63,7 +63,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         _focusRect.Container.X = OuterSize + BoxToLabelGap - 2f;
         _focusRect.Container.XUnits = GeneralUnitType.PixelsFromSmall;
         _focusRect.Container.XOrigin = HorizontalAlignment.Left;
-        _focusRect.Container.Width = -(OuterSize + BoxToLabelGap - 4f);
+        _focusRect.Container.Width = -(OuterSize + BoxToLabelGap - 2f);
         _focusRect.Container.WidthUnits = DimensionUnitType.RelativeToParent;
         _focusRect.Container.Height = 0f;
         _focusRect.Container.HeightUnits = DimensionUnitType.RelativeToParent;

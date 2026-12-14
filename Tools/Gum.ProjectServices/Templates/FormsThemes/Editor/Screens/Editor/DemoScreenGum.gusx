@@ -330,6 +330,9 @@
     <Variable Type="float" Name="DetectResolutionsButton.Width" SetsValue="true">
       <Value xsi:type="xsd:float">156</Value>
     </Variable>
+    <Variable Type="DimensionUnitType" Name="DetectResolutionsButton.WidthUnits" SetsValue="true">
+      <Value xsi:type="xsd:int">0</Value>
+    </Variable>
     <Variable Type="float" Name="DetectResolutionsButton.X" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
     </Variable>

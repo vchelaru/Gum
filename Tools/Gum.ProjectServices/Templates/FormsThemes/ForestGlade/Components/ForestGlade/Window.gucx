@@ -5,7 +5,19 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="Background.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="float" Name="Background.CustomRadiusBottomLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">24</Value>
+    </Variable>
+    <Variable Type="float" Name="Background.CustomRadiusBottomRight" SetsValue="true">
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="float" Name="Background.CustomRadiusTopLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="float" Name="Background.CustomRadiusTopRight" SetsValue="true">
+      <Value xsi:type="xsd:float">24</Value>
     </Variable>
     <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
       <Value xsi:type="xsd:int">80</Value>
@@ -364,6 +376,21 @@
     <Variable Type="State" Name="State" Category="States and Visibility" SetsValue="false">
       <Value xsi:type="xsd:string">Default</Value>
     </Variable>
+    <Variable Type="float" Name="TitleBarFill.CornerRadius" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="float" Name="TitleBarFill.CustomRadiusBottomLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="float" Name="TitleBarFill.CustomRadiusBottomRight" SetsValue="true">
+      <Value xsi:type="xsd:float">0</Value>
+    </Variable>
+    <Variable Type="float" Name="TitleBarFill.CustomRadiusTopLeft" SetsValue="true">
+      <Value xsi:type="xsd:float">6</Value>
+    </Variable>
+    <Variable Type="float" Name="TitleBarFill.CustomRadiusTopRight" SetsValue="true">
+      <Value xsi:type="xsd:float">24</Value>
+    </Variable>
     <Variable Type="int" Name="TitleBarFill.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">65</Value>
     </Variable>
@@ -449,7 +476,7 @@
       <Value xsi:type="xsd:int">70</Value>
     </Variable>
     <Variable Type="float" Name="TitleBarSeparator.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TitleBarSeparator.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>

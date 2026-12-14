@@ -108,7 +108,7 @@
       <Value xsi:type="xsd:boolean">true</Value>
     </Variable>
     <Variable Type="float" Name="HeaderContainer.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">32</Value>
+      <Value xsi:type="xsd:float">28</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="HeaderContainer.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
