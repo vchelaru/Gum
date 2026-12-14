@@ -46,4 +46,33 @@ public class ElementDescriptionServiceTests : BaseTestClass
         description.Variables.ShouldNotContain(item => item.Name == "Label.SizeState");
         description.Categories.Single().Name.ShouldBe("Size");
     }
+
+    [Fact]
+    public void Describe_VariableTheProjectVersionHides_IsListedWithTheVersionItNeeds()
+    {
+        Project.Version = (int)GumProjectSave.GumxVersions.LocalizeTextExpansion;
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave image = EditingTestProject.AddInstance(hud, "Image", "Sprite");
+
+        ElementDescription description = _service.Describe(hud, image);
+
+        description.ProjectVersion.ShouldBe(4);
+        description.Variables.ShouldNotContain(item => item.Name == "Image.ColorOperation");
+        description.HiddenByVersion.ShouldContain(new HiddenVariable("Image.ColorOperation", 5));
+        description.HiddenByVersion.Select(item => item.Name)
+            .ShouldBe(description.HiddenByVersion.Select(item => item.Name).OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Describe_ProjectAtTheCurrentVersion_HidesNothing()
+    {
+        Project.Version = GumProjectSave.NativeVersion;
+        ComponentSave hud = EditingTestProject.AddComponent(Project, "Hud");
+        InstanceSave image = EditingTestProject.AddInstance(hud, "Image", "Sprite");
+
+        ElementDescription description = _service.Describe(hud, image);
+
+        description.HiddenByVersion.ShouldBeEmpty();
+        description.Variables.ShouldContain(item => item.Name == "Image.ColorOperation");
+    }
 }

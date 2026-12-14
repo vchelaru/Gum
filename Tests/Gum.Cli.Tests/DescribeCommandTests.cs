@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using System.Text.Json;
 using Gum.Cli.Commands;
 using Gum.DataTypes;
@@ -102,6 +103,46 @@ public class DescribeCommandTests : BaseTestClass
         result.StandardOutput.ShouldContain("Label.Text");
         result.StandardOutput.ShouldContain("Left, Center, Right");
         result.StandardOutput.ShouldContain("Size: Big");
+    }
+
+    [Fact]
+    public void Describe_OlderProject_NamesTheVariablesItsVersionHides()
+    {
+        string projectPath = Path.Combine(TempDirectory, "Old", "Old.gumx");
+        CliTestHelper.Run("new", projectPath, "--template", "empty").ExitCode.ShouldBe(0);
+        // A version 4 project saved before ColorOperation existed: the load's back-fill leaves it out.
+        XDocument gumx = XDocument.Load(projectPath);
+        gumx.Root!.Element("Version")!.Value = "4";
+        gumx.Save(projectPath);
+        string spritePath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Standards", "Sprite.gutx");
+        XDocument sprite = XDocument.Load(spritePath);
+        sprite.Descendants("Variable").Where(item => (string?)item.Attribute("Name") == "ColorOperation").Remove();
+        sprite.Save(spritePath);
+
+        CliTestHelper text = CliTestHelper.Run("describe", projectPath, "Sprite");
+        CliTestHelper json = CliTestHelper.Run("describe", projectPath, "Sprite", "--json");
+
+        text.ExitCode.ShouldBe(0, text.StandardError);
+        text.StandardOutput.ShouldContain("Not available at project version 4:");
+        text.StandardOutput.ShouldMatch(@"\n  ColorOperation +needs version 5\r?\n");
+        using JsonDocument document = JsonDocument.Parse(json.StandardOutput);
+        document.RootElement.GetProperty("projectVersion").GetInt32().ShouldBe(4);
+        JsonElement hidden = document.RootElement.GetProperty("hiddenByVersion").EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == "ColorOperation");
+        hidden.GetProperty("versionNeeded").GetInt32().ShouldBe(5);
+    }
+
+    [Fact]
+    public void Describe_CurrentProject_PrintsNoVersionNote()
+    {
+        string projectPath = CreateHudProject();
+
+        CliTestHelper text = CliTestHelper.Run("describe", projectPath, "Sprite");
+        CliTestHelper json = CliTestHelper.Run("describe", projectPath, "Sprite", "--json");
+
+        text.StandardOutput.ShouldNotContain("Not available");
+        using JsonDocument document = JsonDocument.Parse(json.StandardOutput);
+        document.RootElement.TryGetProperty("hiddenByVersion", out _).ShouldBeFalse();
     }
 
     [Theory]

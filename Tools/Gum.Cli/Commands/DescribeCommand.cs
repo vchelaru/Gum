@@ -184,6 +184,20 @@ public static class DescribeCommand
             }
             writer.WriteEndArray();
 
+            if (description.HiddenByVersion.Count > 0)
+            {
+                writer.WriteNumber("projectVersion", description.ProjectVersion);
+                writer.WriteStartArray("hiddenByVersion");
+                foreach (HiddenVariable variable in description.HiddenByVersion)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("name", variable.Name);
+                    writer.WriteNumber("versionNeeded", variable.VersionNeeded);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
+
             WriteStrings(writer, "states", description.States);
 
             writer.WriteStartArray("categories");
@@ -310,6 +324,15 @@ public static class DescribeCommand
         {
             string values = variable.Values == null ? "" : $" ({string.Join(", ", variable.Values)})";
             text.AppendLine($"  {variable.Name.PadRight(width)}  {variable.Type}{values}");
+        }
+        if (description.HiddenByVersion.Count > 0)
+        {
+            text.AppendLine($"Not available at project version {description.ProjectVersion}:");
+            int hiddenWidth = description.HiddenByVersion.Max(variable => variable.Name.Length);
+            foreach (HiddenVariable variable in description.HiddenByVersion)
+            {
+                text.AppendLine($"  {variable.Name.PadRight(hiddenWidth)}  needs version {variable.VersionNeeded}");
+            }
         }
 
         text.AppendLine($"States: {string.Join(", ", description.States)}");

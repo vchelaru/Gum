@@ -15,7 +15,14 @@ Lists the variables a Screen, Component or standard element can set with [edit](
 
 ## Output
 
-Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept. A standard variable that needs a newer project version is left out until the version is raised with `setProjectProperty` `Version`.
+Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept. A standard variable that needs a newer project version than the project's is left out of the list and named after it, with the version it needs:
+
+```
+Not available at project version 4:
+  ColorOperation  needs version 5
+```
+
+This section appears only when the project's version hides a variable.
 
 ```
 Hud
@@ -100,6 +107,7 @@ Behaviors:
 - `instance` is the `--instance` name, or `null`.
 - `type` is the element whose variables are listed: the element itself, or the instance's type.
 - `variables` is sorted by name. `values` appears only on a variable that accepts a fixed set of values.
+- `projectVersion` and `hiddenByVersion` appear only when the project's version hides a variable. Each `hiddenByVersion` entry has the variable's `name` and the `versionNeeded`, such as `{ "name": "ColorOperation", "versionNeeded": 5 }`.
 
 ## Examples
 
