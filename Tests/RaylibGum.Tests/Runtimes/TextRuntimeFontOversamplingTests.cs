@@ -66,6 +66,64 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         }
     }
 
+    // Issue #9215: the oversampled font must bake the project's ranges, as the native font does, or a
+    // character outside the default ranges draws as '?' once zoom triggers oversampling.
+    [Fact]
+    public void RegenerateOversampledFont_WithProjectFontRanges_BakesTheProjectRanges()
+    {
+        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
+        IRaylibFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        GumProjectSave? savedProject = Gum.Managers.ObjectFinder.Self.GumProjectSave;
+        try
+        {
+            GumProjectSave project = new GumProjectSave();
+            project.FontRanges = "32-126";
+            project.FontRangeEntries.Add(new FontRangeEntry { FontFamily = "Arial", Ranges = "32-126,256-383" });
+            Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
+
+            var creator = new CapturingRaylibFontCreator(new KernSmithRaylibFontCreator());
+            TextRuntime.UseFontOversampling = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = "Arial";
+            textRuntime.FontSize = 20;
+            creator.Captured.Clear();
+
+            textRuntime.RegenerateOversampledFont(2.5f).ShouldBeTrue();
+
+            BmfcSave oversampled = creator.Captured.ShouldHaveSingleItem();
+            oversampled.FontSize.ShouldBe(50f);
+            oversampled.Ranges.ShouldBe("32-126,256-383");
+            oversampled.RangesAreFontSpecific.ShouldBeTrue();
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+            Gum.Managers.ObjectFinder.Self.GumProjectSave = savedProject;
+        }
+    }
+
+    // Records every BmfcSave it is asked to bake, then delegates to the real creator.
+    private sealed class CapturingRaylibFontCreator : IRaylibFontCreator
+    {
+        private readonly IRaylibFontCreator _inner;
+
+        public CapturingRaylibFontCreator(IRaylibFontCreator inner)
+        {
+            _inner = inner;
+        }
+
+        public List<BmfcSave> Captured { get; } = new();
+
+        public Raylib_cs.Font? TryCreateFont(BmfcSave bmfcSave)
+        {
+            Captured.Add(bmfcSave);
+            return _inner.TryCreateFont(bmfcSave);
+        }
+    }
+
     [Fact]
     public void RegenerateOversampledFont_WhenOversamplingDisabled_DoesNotRegenerateFont()
     {

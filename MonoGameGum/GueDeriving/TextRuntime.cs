@@ -749,15 +749,15 @@ public class TextRuntime : InteractiveGue, ILocalizedTextTarget
 #if XNALIKE || RAYLIB
     /// <summary>
     /// Builds the <see cref="BmfcSave"/> for an in-memory bake or growth of this text's font at
-    /// <paramref name="fontSize"/>. BmfcSave's own 512x256 output default is sized for a small disk
+    /// <paramref name="fontSize"/>, from the same settings as the native font (project ranges and
+    /// spacing included, issue #9215). BmfcSave's own 512x256 output default is sized for a small disk
     /// cache file and would cap an in-memory font at a handful of glyphs; see
     /// <see cref="MaxInMemoryFontAtlasSize"/>.
     /// </summary>
     BmfcSave CreateInMemoryBmfcSave(float fontSize)
     {
         string? fontFilePath = BmfcSave.ResolveTtfSourcePath(UseCustomFont, CustomFontFile, Font);
-        BmfcSave bmfcSave = new BmfcSave();
-        CopyFontGenerationFieldsTo(bmfcSave, fontFilePath);
+        BmfcSave bmfcSave = CustomSetPropertyOnRenderableType.BuildFontSyncBmfcSave(this, fontFilePath);
         bmfcSave.FontSize = fontSize;
         bmfcSave.OutputWidth = MaxInMemoryFontAtlasSize;
         bmfcSave.OutputHeight = MaxInMemoryFontAtlasSize;
