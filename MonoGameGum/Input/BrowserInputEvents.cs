@@ -26,6 +26,8 @@ public sealed partial class BrowserInputEvents
     /// <summary>The instance the browser window feeds; GumService attaches its cursor and keyboard here.</summary>
     public static BrowserInputEvents Default { get; } = new BrowserInputEvents();
 
+    internal BrowserInputEvents() { }
+
     // One cursor and one keyboard at a time, so those from an earlier Initialize stop receiving events.
     Cursor? _cursor;
     Keyboard? _keyboard;
@@ -72,9 +74,9 @@ public sealed partial class BrowserInputEvents
     /// <summary>
     /// Raised for each mouse button press and release the browser reports, as it happens rather than at
     /// the next frame, so code with its own polled cursor can also see presses and releases that land
-    /// between two frames. Raised only in web builds, while a Gum cursor is attached (after
-    /// <c>GumService.Initialize</c>), including for the mouse events a browser synthesizes after a touch
-    /// (see <see cref="BrowserMouseButtonChange.Device"/>).
+    /// between two frames. Raised only in web builds, from the first <c>GumService.Initialize</c> on, and
+    /// still raised after <c>GumService.Uninitialize</c>, including for the mouse events a browser
+    /// synthesizes after a touch (see <see cref="BrowserMouseButtonChange.Device"/>).
     /// </summary>
     public event Action<BrowserMouseButtonChange>? MouseButtonChanged;
 
