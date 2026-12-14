@@ -18,6 +18,13 @@ public interface IWireframeObjectManager
     GraphicalUiElement? RootGue { get; }
 
     void RefreshAll(bool forceLayout, bool forceReloadTextures = false);
+
+    /// <summary>
+    /// Applies again what a rebuild layers on the default state (the selected state, the forced category
+    /// states, the Forms-derived values), so a value pushed straight onto the canvas ends up as reselecting shows it.
+    /// </summary>
+    void ReapplySelectedStateLayers();
+
     GraphicalUiElement? GetSelectedRepresentation();
 
     GraphicalUiElement?[]? GetSelectedRepresentations();
