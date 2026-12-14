@@ -30,12 +30,13 @@ public class TabItemVisual : BaseTabItemVisual
         TextInstance.Parent = null;
         FocusedIndicator.Parent = null;
 
-        _focusRing = CreateFocusRing("DarkProTabFocusRing", DarkProStyling.ActiveStyle.Colors.Accent, inset: 1f, thickness: 1f);
-        AddChild(_focusRing);
+        _focusRing = CreateFocusRing("DarkProTabFocusRing", DarkProStyling.ActiveStyle.Colors.Accent, inset: 1f, thickness: DarkProStyling.FocusRingStrokeWidth);
 
         _fill = CreateFill("DarkProTabFill", DarkProStyling.ActiveStyle.Colors.Surface2);
         AddChild(_fill);
         AddChild(CreateBorder("DarkProTabBorder"));
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
         AddChild(TextInstance);
 
         // The base visual's states derive every look (hover, pressed, disabled) from these colors.

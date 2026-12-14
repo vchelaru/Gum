@@ -43,13 +43,14 @@ internal sealed class DarkProTextInputDecoration
         host.ClipContainer.Parent = null;
 
         _focusRing = CreateFocusRing();
-        host.AddChild(_focusRing);
 
         _fill = CreateFill();
         host.AddChild(_fill);
 
         _border = CreateBorder();
         host.AddChild(_border);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        host.AddChild(_focusRing);
 
         // Re-attach the ClipContainer last so text / placeholder / caret /
         // selection render on top of the shape stack.
@@ -103,7 +104,7 @@ internal sealed class DarkProTextInputDecoration
 
     private static RectangleRuntime CreateFocusRing()
     {
-        // 1px stroke sitting one pixel outside the border, matching the CSS
+        // Stroke starting one pixel outside the border, matching the CSS
         // `box-shadow: 0 0 0 1px var(--acc)` from the mockup.
         RectangleRuntime ring = new RectangleRuntime();
         ring.Name = "DarkProTextInputFocusRing";
@@ -119,7 +120,7 @@ internal sealed class DarkProTextInputDecoration
         ring.HeightUnits = DimensionUnitType.RelativeToParent;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;

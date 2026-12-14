@@ -26,6 +26,13 @@ public class DarkProStyling
 
     public DarkProColors Colors { get; } = new();
     public DarkProText Text { get; } = new();
+
+    /// <summary>
+    /// Stroke width of a focus ring that sits 1px outside a 1px border. A 1px ring leaves a seam along the
+    /// corner arcs, where both strokes half-cover the same pixels. 1.5px covers the arc and ends inside the
+    /// border's solid stroke; 2px would stack its anti-aliased inner edge on the border's.
+    /// </summary>
+    internal const float FocusRingStrokeWidth = 1.5f;
 }
 
 /// <summary>

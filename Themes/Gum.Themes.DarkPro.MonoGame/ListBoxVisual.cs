@@ -42,13 +42,14 @@ public class ListBoxVisual : BaseListBoxVisual
         ClipAndScrollContainer.Parent = null;
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _fill = CreateFill();
         AddChild(_fill);
 
         _border = CreateBorder();
         AddChild(_border);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         // Reattach the scroll/clip container last so list items render above
         // the new background shapes. The scroll bar's own thumb insets (baked
@@ -124,7 +125,7 @@ public class ListBoxVisual : BaseListBoxVisual
         ring.HeightUnits = DimensionUnitType.RelativeToParent;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;
