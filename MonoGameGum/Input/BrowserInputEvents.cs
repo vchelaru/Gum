@@ -113,8 +113,9 @@ internal sealed partial class BrowserInputEvents
     [SupportedOSPlatform("browser")]
     static bool IsGameFocused()
     {
-        using JSObject? document = JSHost.GlobalThis.GetPropertyAsJSObject("document");
-        using JSObject? activeElement = document?.GetPropertyAsJSObject("activeElement");
+        // Not disposed: see SharedProxyNote.
+        JSObject? document = JSHost.GlobalThis.GetPropertyAsJSObject("document");
+        JSObject? activeElement = document?.GetPropertyAsJSObject("activeElement");
         // No focused element at all means the page itself, which counts as the game.
         return activeElement == null || IsGameKeyboardTarget(activeElement.GetPropertyAsString("tagName"));
     }
@@ -200,19 +201,18 @@ internal sealed partial class BrowserInputEvents
         // next frame pumps its events, so the engine still reports where the pointer was before this
         // event. Over the game's canvas (Module.canvas, the one SDL reads), convert the event's own
         // position the same way SDL does: from the canvas's border edge, over its border-box size.
-        using (JSObject? element = mouseEvent.GetPropertyAsJSObject("target"))
-        using (JSObject? module = JSHost.GlobalThis.GetPropertyAsJSObject("Module"))
-        using (JSObject? gameCanvas = module?.GetPropertyAsJSObject("canvas"))
+        // Not disposed: see SharedProxyNote.
+        JSObject? element = mouseEvent.GetPropertyAsJSObject("target");
+        JSObject? module = JSHost.GlobalThis.GetPropertyAsJSObject("Module");
+        JSObject? gameCanvas = module?.GetPropertyAsJSObject("canvas");
+        if (element != null && gameCanvas != null && IsSameObject(element, gameCanvas))
         {
-            if (element != null && gameCanvas != null && IsSameObject(element, gameCanvas))
-            {
-                // offsetX is from the padding edge; clientLeft is the left border's width.
-                x = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetX") + element.GetPropertyAsDouble("clientLeft"),
-                    element.GetPropertyAsDouble("offsetWidth"), element.GetPropertyAsInt32("width"));
-                y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY") + element.GetPropertyAsDouble("clientTop"),
-                    element.GetPropertyAsDouble("offsetHeight"), element.GetPropertyAsInt32("height"));
-                return true;
-            }
+            // offsetX is from the padding edge; clientLeft is the left border's width.
+            x = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetX") + element.GetPropertyAsDouble("clientLeft"),
+                element.GetPropertyAsDouble("offsetWidth"), element.GetPropertyAsInt32("width"));
+            y = ToCanvasPixels(mouseEvent.GetPropertyAsDouble("offsetY") + element.GetPropertyAsDouble("clientTop"),
+                element.GetPropertyAsDouble("offsetHeight"), element.GetPropertyAsInt32("height"));
+            return true;
         }
         // SDL takes presses only from its canvas, but releases from the whole page.
         if (isDown)
@@ -248,7 +248,8 @@ internal sealed partial class BrowserInputEvents
             if (isDown && ShouldBlockBrowserDefault(keyCode, targetTagName,
                     keyEvent.GetPropertyAsBoolean("ctrlKey") || keyEvent.GetPropertyAsBoolean("altKey") || keyEvent.GetPropertyAsBoolean("metaKey")))
             {
-                using JSObject preventDefault = keyEvent.GetPropertyAsJSObject("preventDefault")!;
+                // Not disposed: Event.prototype.preventDefault is one function shared by all events.
+                JSObject preventDefault = keyEvent.GetPropertyAsJSObject("preventDefault")!;
                 ReflectApply(preventDefault, keyEvent, Array.Empty<object>());
             }
         }
@@ -269,9 +270,14 @@ internal sealed partial class BrowserInputEvents
     [SupportedOSPlatform("browser")]
     static string? ReadTargetTagName(JSObject keyEvent)
     {
-        using JSObject? target = keyEvent.GetPropertyAsJSObject("target");
+        // Not disposed: the target is usually the game canvas. See SharedProxyNote.
+        JSObject? target = keyEvent.GetPropertyAsJSObject("target");
         return target?.GetPropertyAsString("tagName");
     }
+
+    // SharedProxyNote: every reference to one JS object is the same JSObject proxy, so disposing
+    // the canvas, document or Module here disposes it for the engine and game code that hold it too
+    // (#9217). Only the event objects, which are new for each event, are disposed.
 
     // JSObject has no way to call a method, so the event's preventDefault is called through Reflect.apply.
     [SupportedOSPlatform("browser")]
