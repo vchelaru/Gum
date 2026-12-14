@@ -37,9 +37,7 @@ namespace Gum.Themes.Tests;
 /// every scrolling template, so changing it is its own layout pass.</item>
 /// <item>Retro95 Window: the code draws a bevel plus a 1px outline and no title bar separator; the template draws one
 /// stroked rectangle and a 2px separator. Retro95 ToggleButton: the template has a focus rect the code visual lacks.</item>
-/// <item>Editor Button: the code button sizes to its text (RelativeToChildren); the template keeps Standard's 128px
-/// Absolute width because instances across the template set Width without WidthUnits, which switching units would
-/// reinterpret. Editor outlines are unnamed in the code visuals, so they are not compared here.</item>
+/// <item>Editor outlines are unnamed rectangles in the code visuals, so they are not compared here.</item>
 /// <item>Text inside a TextBox/PasswordBox clip container: the two sides offset the clip container differently,
 /// so the text X values are not comparable one to one.</item>
 /// </list>
@@ -321,6 +319,7 @@ public class ThemeTemplateGeometryParityTests
         yield return new object[] { "Retro95", typeof(Retro95.MenuVisual), "Retro95MenuDivider", "Menu", "BottomSeparator", "W,H" };
         yield return new object[] { "Retro95", typeof(Retro95.MenuItemVisual), "Retro95MenuItemFill", "MenuItem", "Background", "W,H" };
         yield return new object[] { "Retro95", typeof(Retro95.SplitterVisual), "Retro95SplitterFill", "Splitter", "LineInstance", "W,H" };
+        yield return new object[] { "Editor", typeof(Editor.ButtonVisual), "", "Button", "", "W" };
         yield return new object[] { "Editor", typeof(Editor.ButtonVisual), "TextInstance", "Button", "TextInstance", "W" };
         yield return new object[] { "Editor", typeof(Editor.CheckBoxVisual), "CheckBoxBackground", "CheckBox", "CheckBoxBackground", "W,H" };
         yield return new object[] { "Editor", typeof(Editor.ComboBoxVisual), "TextInstance", "ComboBox", "TextInstance", "W" };
@@ -336,13 +335,18 @@ public class ThemeTemplateGeometryParityTests
     public void TemplateShape_ShouldMatchCodeVisualGeometry(string theme, Type visualType, string codeShape, string templateFile, string templateInstance, string properties)
     {
         GraphicalUiElement visual = (GraphicalUiElement)CreateWithDefaults(visualType);
-        GraphicalUiElement shape = Descendants(visual).FirstOrDefault(c => c.Name == codeShape)
+        // An empty codeShape and templateInstance compare the control's own root.
+        GraphicalUiElement shape = codeShape == "" ? visual : Descendants(visual).FirstOrDefault(c => c.Name == codeShape)
             ?? throw new InvalidOperationException($"{visualType.Name} has no {codeShape}");
         Dictionary<string, string> template = ReadDefaultState(theme, templateFile, out List<string> instanceOrder);
-        instanceOrder.ShouldContain(templateInstance, $"{theme}/{templateFile}.gucx has no {templateInstance}");
+        if (templateInstance != "")
+        {
+            instanceOrder.ShouldContain(templateInstance, $"{theme}/{templateFile}.gucx has no {templateInstance}");
+        }
+        string prefix = templateInstance == "" ? "" : templateInstance + ".";
         // An unset CornerRadius is the Rectangle default, 0. Adding 0 turns a stored -0 into 0.
         string Raw(string name) =>
-            !template.TryGetValue(templateInstance + "." + name, out string? value) ? (name == "CornerRadius" ? "0" : "unset")
+            !template.TryGetValue(prefix + name, out string? value) ? (name == "CornerRadius" ? "0" : "unset")
             : float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) ? (number + 0f).ToString(CultureInfo.InvariantCulture)
             : value;
 
