@@ -53,6 +53,23 @@ public class ScreenshotAnimationTests : BaseTestClass
     }
 
     [Fact]
+    public void Screenshot_WithAnimationAndSet_AppliesTheOverrideToEveryFrame()
+    {
+        string projectPath = CreateGrowProject(loops: true);
+        string outputFolder = Path.Combine(TempDirectory, "frames");
+
+        GumCliProcess result = Render(projectPath, outputFolder, "--fps", "4", "--set", "Fill.Height=8");
+
+        result.ExitCode.ShouldBe(0, result.Transcript);
+        foreach (string name in new[] { "Grow_001.png", "Grow_002.png", "Grow_003.png" })
+        {
+            using SKBitmap frame = SKBitmap.Decode(Path.Combine(outputFolder, name));
+            frame.GetPixel(2, 4).ShouldBe(SKColors.White, name);
+            frame.GetPixel(2, 12).ShouldBe(SKColors.Black, name);
+        }
+    }
+
+    [Fact]
     public void Screenshot_WithUnknownAnimation_NamesTheAnimationsTheElementHas()
     {
         string projectPath = CreateGrowProject(loops: true);

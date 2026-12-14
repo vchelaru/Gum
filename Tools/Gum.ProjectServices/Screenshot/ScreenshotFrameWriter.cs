@@ -79,12 +79,6 @@ public static class ScreenshotFrameWriter
             return ScreenshotResult.Succeeded(outputPath);
         }
 
-        if (!IsAnimationOutput(request.OutputPath))
-        {
-            return ScreenshotResult.Failed(
-                $"--animation writes a .gif file or a folder of PNGs, not '{request.OutputPath}'.");
-        }
-
         Gum.StateAnimation.Runtime.AnimationRuntime? animation = element.GetAnimation(request.AnimationName);
         if (animation == null)
         {
