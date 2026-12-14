@@ -1,3 +1,4 @@
+using Microsoft.Playwright;
 using Xunit;
 
 namespace KniGumInCode.PlaywrightTests;
@@ -73,6 +74,62 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
         // Toggle back so the other tests on this page start from the same state.
         await ClickAndMoveAwayAsync();
         await WaitForVisibleAsync("ListBoxInstance", wasOpen);
+    }
+
+    [Fact]
+    public async Task TouchTap_WithinOneFrame_ClicksOnce()
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("OptionsComboBox");
+        bool wasOpen = await _browser.Page.GumVisibleAsync("ListBoxInstance");
+
+        // touchstart and touchend in one task, so no frame runs in between (#9240).
+        async Task TapAsync() => await _browser.Page.EvaluateAsync(@"([x, y]) => {
+            const canvas = document.querySelector('canvas');
+            const touch = new Touch({ identifier: 1, target: canvas, clientX: x, clientY: y });
+            canvas.dispatchEvent(new TouchEvent('touchstart',
+                { bubbles: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] }));
+            canvas.dispatchEvent(new TouchEvent('touchend',
+                { bubbles: true, touches: [], targetTouches: [], changedTouches: [touch] }));
+        }", new[] { bounds.CenterX, bounds.CenterY });
+
+        await TapAsync();
+        await WaitForVisibleAsync("ListBoxInstance", !wasOpen);
+        // A second click would toggle it back.
+        await Task.Delay(500);
+        Assert.Equal(!wasOpen, await _browser.Page.GumVisibleAsync("ListBoxInstance"));
+
+        // Toggle back so the other tests on this page start from the same state.
+        await TapAsync();
+        await WaitForVisibleAsync("ListBoxInstance", wasOpen);
+    }
+
+    // The browser's own tap: touchstart and touchend in one task, then its compatibility mouse events.
+    [Fact]
+    public async Task TouchscreenTap_ClicksOnce()
+    {
+        IPage page = await _browser.OpenPageAsync(hasTouch: true);
+        try
+        {
+            GumBounds bounds = await page.GumBoundsAsync("OptionsComboBox");
+            Assert.False(await page.GumVisibleAsync("ListBoxInstance"));
+
+            await page.Touchscreen.TapAsync((float)bounds.CenterX, (float)bounds.CenterY);
+
+            bool isOpen = false;
+            for (int i = 0; i < 50 && !isOpen; i++)
+            {
+                await Task.Delay(100);
+                isOpen = await page.GumVisibleAsync("ListBoxInstance");
+            }
+            Assert.True(isOpen, "The tap did not open the combo box drop-down within 5 seconds.");
+            // A second click would close it again.
+            await Task.Delay(500);
+            Assert.True(await page.GumVisibleAsync("ListBoxInstance"), "The tap clicked twice.");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
     }
 
     [Fact]

@@ -648,9 +648,79 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
         return (stillQueued & button) != 0 ? lastFrame : polled;
     }
 
+#if XNALIKE
+    // The touch counterpart of the button transitions (#9240): whether the first touch went down or up,
+    // and where, as a browser reported it. Activity plays these one per frame, so a tap that starts and
+    // ends between two frames, which the polled touch panel never sees, still pushes and clicks.
+    readonly struct TouchTransition
+    {
+        public TouchTransition(bool isDown, Vector2 position)
+        {
+            IsDown = isDown;
+            Position = position;
+        }
+
+        public bool IsDown { get; }
+        public Vector2 Position { get; }
+    }
+
+    readonly System.Collections.Generic.Queue<TouchTransition> _touchTransitions =
+        new System.Collections.Generic.Queue<TouchTransition>();
+    // Whether a touch is down once every queued transition has played. Meaningful only while the queue is not empty.
+    bool _isTouchDownAfterQueue;
+
+    /// <summary>
+    /// Records that a touch went down at a position in touch-panel units, from a platform that raises
+    /// touch events. Ignored while a touch is already down. See <see cref="RecordMouseButtonsDown"/>.
+    /// </summary>
+    internal void RecordTouchDown(int x, int y)
+    {
+        if (!IsTouchDownAfterQueue())
+        {
+            _touchTransitions.Enqueue(new TouchTransition(isDown: true, new Vector2(x, y)));
+            _isTouchDownAfterQueue = true;
+        }
+    }
+
+    /// <summary>Records that the last touch went up. Ignored while no touch is down. See <see cref="RecordTouchDown"/>.</summary>
+    internal void RecordTouchUp(int x, int y)
+    {
+        if (IsTouchDownAfterQueue())
+        {
+            _touchTransitions.Enqueue(new TouchTransition(isDown: false, new Vector2(x, y)));
+            _isTouchDownAfterQueue = false;
+        }
+    }
+
+    bool IsTouchDownAfterQueue() =>
+        _touchTransitions.Count > 0 ? _isTouchDownAfterQueue : _touchCollection.Count > 0;
+
+    // Plays the oldest queued touch transition. A down keeps the polled touches when the panel has
+    // them, and otherwise is one touch where the event happened; an up is no touches.
+    TouchCollection ApplyTouchTransitions(TouchCollection polled)
+    {
+        if (_touchTransitions.Count == 0)
+        {
+            return polled;
+        }
+
+        TouchTransition transition = _touchTransitions.Dequeue();
+        if (!transition.IsDown)
+        {
+            return new TouchCollection();
+        }
+        return polled.Count > 0
+            ? polled
+            : new TouchCollection(new[] { new TouchLocation(0, TouchLocationState.Pressed, transition.Position) });
+    }
+#endif
+
     public void ClearInputValues()
     {
         _buttonTransitions.Clear();
+#if XNALIKE
+        _touchTransitions.Clear();
+#endif
 
         _lastFrameTouchCollection = new TouchCollection();
         _touchCollection = new TouchCollection();
@@ -706,7 +776,11 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
             LastInputDevice = InputDevice.TouchScreen;
         }
 
+#if XNALIKE
+        _touchCollection = ApplyTouchTransitions(touchCollection);
+#else
         _touchCollection = touchCollection;
+#endif
 
         var lastFrameTouchCollectionCount = 0;
         try

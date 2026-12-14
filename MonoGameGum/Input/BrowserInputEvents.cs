@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework.Input;
 namespace Gum.Input;
 
 /// <summary>
-/// Feeds the browser's mouse button and key events to a <see cref="Cursor"/> and a <see cref="Keyboard"/>
+/// Feeds the browser's mouse button, touch and key events to a <see cref="Cursor"/> and a <see cref="Keyboard"/>
 /// in web builds (KNI and MonoGame, #9129, #9134). Their browser input keeps only the latest state, so a
 /// press and release that both land between two frames (such as Playwright's click or key press) never
 /// show up in <c>Mouse.GetState</c> or <c>Keyboard.GetState</c>. Code outside Gum receives the button events
@@ -113,6 +113,15 @@ public sealed partial class BrowserInputEvents
     }
 
     /// <summary>
+    /// The first touch on the game went down, at a position in touch-panel units. Like a mouse press, a
+    /// tap that starts and ends between two frames never shows up in the polled touch panel (#9240).
+    /// </summary>
+    internal void RaiseTouchDown(int x, int y) => _cursor?.RecordTouchDown(x, y);
+
+    /// <summary>The last touch went up. See <see cref="RaiseTouchDown"/>.</summary>
+    internal void RaiseTouchUp(int x, int y) => _cursor?.RecordTouchUp(x, y);
+
+    /// <summary>
     /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
     /// event's target. Recorded only while the game has keyboard focus (see <see cref="IsGameKeyboardTarget"/>).
     /// A repeat is never a new press: a key held in another page element keeps repeating after the canvas
@@ -192,6 +201,9 @@ public sealed partial class BrowserInputEvents
         AddWindowEventListener("pointerdown", pointerEvent => OnPointerDown(pointerEvent), useCapture: true);
         AddWindowEventListener("mousedown", mouseEvent => OnMouseEvent(mouseEvent, isDown: true), useCapture: false);
         AddWindowEventListener("mouseup", mouseEvent => OnMouseEvent(mouseEvent, isDown: false), useCapture: false);
+        AddWindowEventListener("touchstart", touchEvent => OnTouchEvent(touchEvent, isStart: true), useCapture: false);
+        AddWindowEventListener("touchend", touchEvent => OnTouchEvent(touchEvent, isStart: false), useCapture: false);
+        AddWindowEventListener("touchcancel", touchEvent => OnTouchEvent(touchEvent, isStart: false), useCapture: false);
         AddWindowEventListener("keydown", keyEvent => OnKeyEvent(keyEvent, isDown: true), useCapture: false);
         AddWindowEventListener("keyup", keyEvent => OnKeyEvent(keyEvent, isDown: false), useCapture: false);
     }
@@ -274,6 +286,77 @@ public sealed partial class BrowserInputEvents
         return true;
     }
 
+    // Only the first touch down and the last touch up matter: the cursor follows a single touch.
+    [SupportedOSPlatform("browser")]
+    void OnTouchEvent(JSObject touchEvent, bool isStart)
+    {
+        int remainingTouches;
+        int x;
+        int y;
+        bool reachesGame;
+        using (touchEvent)
+        using (JSObject touches = touchEvent.GetPropertyAsJSObject("touches")!)
+        using (JSObject changedTouches = touchEvent.GetPropertyAsJSObject("changedTouches")!)
+        using (JSObject touch = changedTouches.GetPropertyAsJSObject("0")!)
+        {
+            remainingTouches = touches.GetPropertyAsInt32("length");
+            reachesGame = ReadTouchPosition(touch, out x, out y);
+        }
+        if (isStart)
+        {
+            if (reachesGame)
+            {
+                RaiseTouchDown(x, y);
+            }
+        }
+        else if (remainingTouches == 0)
+        {
+            RaiseTouchUp(x, y);
+        }
+    }
+
+    // Where a touch is, in the units of the engine's polled touch panel. False when it is not on the
+    // game's canvas, so the engine never sees it.
+    [SupportedOSPlatform("browser")]
+    static bool ReadTouchPosition(JSObject touch, out int x, out int y)
+    {
+        x = 0;
+        y = 0;
+        // Not disposed: the target is usually the game canvas. See SharedProxyNote.
+        JSObject? element = touch.GetPropertyAsJSObject("target");
+        if (element == null)
+        {
+            return false;
+        }
+#if KNI
+        if (element.GetPropertyAsString("tagName") != "CANVAS")
+        {
+            return false;
+        }
+#else
+        JSObject? module = JSHost.GlobalThis.GetPropertyAsJSObject("Module");
+        JSObject? gameCanvas = module?.GetPropertyAsJSObject("canvas");
+        if (gameCanvas == null || !IsSameObject(element, gameCanvas))
+        {
+            return false;
+        }
+#endif
+        // Not disposed: getBoundingClientRect is one function shared by all elements.
+        JSObject getBoundingClientRect = element.GetPropertyAsJSObject("getBoundingClientRect")!;
+        using JSObject rect = ReflectApplyForObject(getBoundingClientRect, element, Array.Empty<object>());
+        double offsetX = touch.GetPropertyAsDouble("clientX") - rect.GetPropertyAsDouble("left");
+        double offsetY = touch.GetPropertyAsDouble("clientY") - rect.GetPropertyAsDouble("top");
+#if KNI
+        // KNI's touch panel, like its mouse, is in CSS pixels.
+        x = (int)offsetX;
+        y = (int)offsetY;
+#else
+        x = ToCanvasPixels(offsetX, rect.GetPropertyAsDouble("width"), element.GetPropertyAsInt32("width"));
+        y = ToCanvasPixels(offsetY, rect.GetPropertyAsDouble("height"), element.GetPropertyAsInt32("height"));
+#endif
+        return true;
+    }
+
     [SupportedOSPlatform("browser")]
     void OnKeyEvent(JSObject keyEvent, bool isDown)
     {
@@ -327,6 +410,11 @@ public sealed partial class BrowserInputEvents
     [SupportedOSPlatform("browser")]
     [JSImport("globalThis.Reflect.apply")]
     private static partial void ReflectApply(JSObject function, JSObject thisArgument,
+        [JSMarshalAs<JSType.Array<JSType.Any>>] object[] arguments);
+
+    [SupportedOSPlatform("browser")]
+    [JSImport("globalThis.Reflect.apply")]
+    private static partial JSObject ReflectApplyForObject(JSObject function, JSObject thisArgument,
         [JSMarshalAs<JSType.Array<JSType.Any>>] object[] arguments);
 
     [SupportedOSPlatform("browser")]
