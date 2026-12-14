@@ -212,49 +212,26 @@ public class ToggleButton : ButtonBase
     /// <inheritdoc/>
     public override void UpdateState()
     {
-        var cursor = MainCursor;
+        if (Visual == null)
+        {
+            return;
+        }
 
-        if (IsEnabled == false)
-        {
-            SetPropertyConsideringOn(DisabledStateName);
-        }
-        //else if (HasFocus)
-        //{
-        //}
-        else if (GetIfIsOnThisOrChildVisual(cursor))
-        {
-            if (cursor.WindowPushed == Visual && cursor.PrimaryDown)
-            {
-                SetPropertyConsideringOn(PushedStateName);
-            }
-            else if (cursor.LastInputDevice != InputDevice.TouchScreen)
-            {
-                SetPropertyConsideringOn(HighlightedStateName);
-            }
-            else
-            {
-                SetPropertyConsideringOn(EnabledStateName);
-            }
-        }
-        else
-        {
-            SetPropertyConsideringOn(EnabledStateName);
-        }
+        // Toggle visuals have no Indeterminate states, so an indeterminate toggle shows Off.
+        bool? checkedForState = IsChecked == null && !HasIndeterminateStates ? false : IsChecked;
+
+        ApplyInteractionState(StateCategoryName, GetDesiredStateWithChecked(checkedForState));
     }
 
-    private void SetPropertyConsideringOn(string stateName)
-    {
-        if (isChecked == true)
-        {
-            stateName += "On";
-        }
-        else
-        {
-            stateName += "Off";
-        }
-        Visual.SetProperty("ToggleCategoryState", stateName);
+    /// <summary>
+    /// The visual's category that receives the interaction state, without the "State" suffix.
+    /// </summary>
+    private protected virtual string StateCategoryName => "ToggleCategory";
 
-    }
+    /// <summary>
+    /// Whether the visual's category defines Indeterminate states for a null <see cref="IsChecked"/>.
+    /// </summary>
+    private protected virtual bool HasIndeterminateStates => false;
 
     #endregion
 

@@ -24,17 +24,9 @@ public class CheckBox : ToggleButton
 
     #region UpdateTo Methods
 
-    public override void UpdateState()
-    {
-        if (Visual == null) //don't try to update the UI when the UI is not set yet, mmmmkay?
-            return;
+    private protected override string StateCategoryName => "CheckBoxCategory";
 
-        const string category = "CheckBoxCategoryState";
-
-        var state = GetDesiredStateWithChecked(IsChecked);
-
-        Visual.SetProperty(category, state);
-    }
+    private protected override bool HasIndeterminateStates => true;
 
     #endregion
 }

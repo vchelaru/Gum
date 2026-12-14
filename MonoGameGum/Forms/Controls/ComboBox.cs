@@ -1433,11 +1433,9 @@ public class ComboBox :
 
     public override void UpdateState()
     {
-        const string category = "ComboBoxCategoryState";
-
         var state = base.GetDesiredState();
 
-        Visual.SetProperty(category, state);
+        ApplyInteractionState("ComboBoxCategory", state);
     }
 
     #endregion
