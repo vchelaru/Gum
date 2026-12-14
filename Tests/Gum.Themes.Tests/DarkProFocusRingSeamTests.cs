@@ -66,10 +66,11 @@ public class DarkProFocusRingSeamTests
     }
 
     // Code visual, its ring's body shape, the Add Forms template file and that template's body instance.
-    // ButtonIcon has no code visual. The ToggleButton template has no focus ring at all, so it can't be compared yet.
+    // ButtonIcon has no code visual.
     public static IEnumerable<object[]> TemplatePairs()
     {
         yield return new object[] { typeof(DarkPro.ButtonVisual), "DarkProBorder", "Button", "Background" };
+        yield return new object[] { typeof(DarkPro.ToggleButtonVisual), "DarkProToggleBorder", "ToggleButton", "Background" };
         yield return new object[] { typeof(DarkPro.CheckBoxVisual), "DarkProBoxBorder", "CheckBox", "BoxBorder" };
         yield return new object[] { typeof(DarkPro.ComboBoxVisual), "DarkProComboBorder", "ComboBox", "BorderInstance" };
         yield return new object[] { typeof(DarkPro.ListBoxVisual), "DarkProListBoxBorder", "ListBox", "BorderInstance" };
@@ -107,6 +108,95 @@ public class DarkProFocusRingSeamTests
             Get(templateBody + ".StrokeWidth"));
 
         fromTemplate.ShouldBe(code, $"DarkPro/{templateFile}.gucx's FocusedIndicator must match {visualType.Name}'s focus ring");
+    }
+
+    // Code visual, a shape in it, the Add Forms template file, that template's matching instance, and the
+    // properties compared: W/H = size with units, R = corner radius, S = stroke width, X = left offset,
+    // F = font size.
+    public static IEnumerable<object[]> ShapePairs()
+    {
+        yield return new object[] { typeof(DarkPro.ButtonVisual), "DarkProBorder", "Button", "Background", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.ToggleButtonVisual), "DarkProToggleBorder", "ToggleButton", "Background", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.CheckBoxVisual), "DarkProBoxBorder", "CheckBox", "BoxBorder", "W,H,R,S,X" };
+        yield return new object[] { typeof(DarkPro.CheckBoxVisual), "DarkProBoxFill", "CheckBox", "CheckBoxBackground", "W,H,R,X" };
+        yield return new object[] { typeof(DarkPro.CheckBoxVisual), "DarkProDashIndicator", "CheckBox", "DashIndicator", "W,H,R" };
+        yield return new object[] { typeof(DarkPro.CheckBoxVisual), "DarkProCheckGlyph", "CheckBox", "InnerCheck", "F" };
+        yield return new object[] { typeof(DarkPro.CheckBoxVisual), "TextInstance", "CheckBox", "TextInstance", "W" };
+        yield return new object[] { typeof(DarkPro.RadioButtonVisual), "DarkProRadioOuterFill", "RadioButton", "RadioBackground", "W,H,S,X" };
+        yield return new object[] { typeof(DarkPro.RadioButtonVisual), "DarkProRadioInnerDot", "RadioButton", "Radio", "W,H" };
+        yield return new object[] { typeof(DarkPro.RadioButtonVisual), "TextInstance", "RadioButton", "TextInstance", "W" };
+        yield return new object[] { typeof(DarkPro.ComboBoxVisual), "DarkProComboBorder", "ComboBox", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.ListBoxVisual), "DarkProListBoxBorder", "ListBox", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.ScrollViewerVisual), "DarkProScrollViewerBorder", "ScrollViewer", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.TextBoxVisual), "DarkProTextInputBorder", "TextBox", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.PasswordBoxVisual), "DarkProTextInputBorder", "PasswordBox", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.TabItemVisual), "DarkProTabBorder", "TabItem", "BorderInstance", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.SliderThumbVisual), "DarkProSliderThumbBody", "SliderThumb", "Body", "W,H,S" };
+        yield return new object[] { typeof(DarkPro.ScrollBarThumbVisual), "DarkProScrollThumbBody", "ScrollBarThumb", "Body", "W,H,R,S" };
+        yield return new object[] { typeof(DarkPro.ListBoxItemVisual), "DarkProListItemFill", "ListBoxItem", "Background", "W,H,R" };
+        yield return new object[] { typeof(DarkPro.MenuItemVisual), "DarkProMenuItemFill", "MenuItem", "Background", "W,H,R" };
+        yield return new object[] { typeof(DarkPro.MenuVisual), "DarkProMenuBottomSeparator", "Menu", "BottomSeparator", "W,H" };
+        yield return new object[] { typeof(DarkPro.SplitterVisual), "DarkProSplitterFill", "Splitter", "LineInstance", "W,H,R" };
+        yield return new object[] { typeof(DarkPro.WindowVisual), "DarkProWindowTitleBarSeparator", "Window", "TitleBarSeparator", "W,H" };
+        yield return new object[] { typeof(DarkPro.ProgressBarVisual), "ProgressBarBorder", "ProgressBar", "BorderInstance", "W,H,R,S" };
+    }
+
+    [Theory]
+    [MemberData(nameof(ShapePairs))]
+    public void TemplateShape_ShouldMatchCodeVisualGeometry(Type visualType, string codeShape, string templateFile, string templateInstance, string properties)
+    {
+        GraphicalUiElement visual = (GraphicalUiElement)CreateWithDefaults(visualType);
+        GraphicalUiElement shape = Descendants(visual).FirstOrDefault(c => c.Name == codeShape)
+            ?? throw new InvalidOperationException($"{visualType.Name} has no {codeShape}");
+        Dictionary<string, string> template = ReadDefaultState(templateFile, out List<string> instanceOrder);
+        instanceOrder.ShouldContain(templateInstance, $"DarkPro/{templateFile}.gucx has no {templateInstance}");
+        // An unset CornerRadius is the Rectangle default, 0. Adding 0 turns a stored -0 into 0.
+        string Raw(string name) =>
+            !template.TryGetValue(templateInstance + "." + name, out string? value) ? (name == "CornerRadius" ? "0" : "unset")
+            : float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float number) ? (number + 0f).ToString(CultureInfo.InvariantCulture)
+            : value;
+
+        List<string> code = new();
+        List<string> fromTemplate = new();
+        void Add(string name, object codeValue, string templateValue)
+        {
+            code.Add($"{name} {Convert.ToString(codeValue, CultureInfo.InvariantCulture)}");
+            fromTemplate.Add($"{name} {templateValue}");
+        }
+        foreach (string property in properties.Split(','))
+        {
+            switch (property)
+            {
+                case "W":
+                    Add("Width", shape.Width, Raw("Width"));
+                    Add("WidthUnits", (int)shape.WidthUnits, Raw("WidthUnits"));
+                    break;
+                case "H":
+                    Add("Height", shape.Height, Raw("Height"));
+                    Add("HeightUnits", (int)shape.HeightUnits, Raw("HeightUnits"));
+                    break;
+                case "R": Add("CornerRadius", CornerRadius(shape), Raw("CornerRadius")); break;
+                case "S": Add("StrokeWidth", StrokeWidth(shape), Raw("StrokeWidth")); break;
+                case "X": Add("X", shape.X, Raw("X")); break;
+                case "F": Add("FontSize", ((TextRuntime)shape).FontSize, Raw("FontSize")); break;
+                default: throw new ArgumentException(property);
+            }
+        }
+
+        string.Join(", ", fromTemplate).ShouldBe(string.Join(", ", code),
+            $"DarkPro/{templateFile}.gucx's {templateInstance} must match {visualType.Name}'s {codeShape}");
+    }
+
+    private static IEnumerable<GraphicalUiElement> Descendants(GraphicalUiElement parent)
+    {
+        foreach (GraphicalUiElement child in parent.Children.OfType<GraphicalUiElement>())
+        {
+            yield return child;
+            foreach (GraphicalUiElement grandchild in Descendants(child))
+            {
+                yield return grandchild;
+            }
+        }
     }
 
     // Draw order only matters when the ring touches the body's stroke; a ring with a gap can sit either side.
