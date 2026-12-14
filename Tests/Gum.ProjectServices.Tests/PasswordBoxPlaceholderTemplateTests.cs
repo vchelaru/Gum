@@ -36,7 +36,7 @@ public class PasswordBoxPlaceholderTemplateTests
         result.Success.ShouldBeTrue();
 
         ComponentSave passwordBox = result.Project!.Components.Single(c => c.Name == $"{themeName}/PasswordBox");
-        StateSave state = passwordBox.DefaultState;
+        StateSave state = passwordBox.DefaultState!;
 
         object? overflow = state.GetValue($"{Placeholder}.TextOverflowVerticalMode");
         if (overflow == null || Convert.ToInt32(overflow) != (int)TextOverflowVerticalMode.TruncateLine)
