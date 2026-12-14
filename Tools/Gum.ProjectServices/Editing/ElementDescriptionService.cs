@@ -45,7 +45,23 @@ public class ElementDescription
 
     /// <summary>The element's variable reference lines, or null for an instance description.</summary>
     public IReadOnlyList<DescribedVariableReferences>? VariableReferences { get; init; }
+
+    /// <summary>The project's version (<see cref="GumProjectSave.Version"/>).</summary>
+    public int ProjectVersion { get; init; }
+
+    /// <summary>
+    /// The standard variables the type has in newer project versions but not at <see cref="ProjectVersion"/>, left out of
+    /// <see cref="Variables"/> because <c>setVariable</c> refuses them. Named like <see cref="Variables"/> and sorted by name.
+    /// </summary>
+    public IReadOnlyList<HiddenVariable> HiddenByVersion { get; init; } = Array.Empty<HiddenVariable>();
 }
+
+/// <summary>
+/// A standard variable the project's version is too old for.
+/// </summary>
+/// <param name="Name">The name, prefixed with the instance name for an instance's variable.</param>
+/// <param name="VersionNeeded">The lowest project version that has the variable.</param>
+public record HiddenVariable(string Name, int VersionNeeded);
 
 /// <summary>
 /// An instance in an element.
@@ -120,12 +136,20 @@ public class ElementDescriptionService : IElementDescriptionService
                 ?? throw new InvalidOperationException($"{instance.Name}'s type {instance.BaseType} is not in the project.");
         string prefix = instance == null ? "" : instance.Name + ".";
 
-        // A variable the project's version hides is left out: setVariable refuses it until the version is raised.
-        List<DescribedVariable> variables = _variableDefinedByType.GetVariablesDefinedByType(typeElement)
-            .Where(variable => StandardVariableVersionGate.GetVersionNeeded(typeElement, variable.Name) == null)
-            .Select(variable => new DescribedVariable(prefix + variable.Name, variable.Type, GetValues(variable, typeElement)))
-            .OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        // A variable the project's version hides is listed apart, with the version it needs: setVariable refuses it.
+        List<DescribedVariable> variables = new List<DescribedVariable>();
+        List<HiddenVariable> hiddenByVersion = new List<HiddenVariable>();
+        foreach (DefinedVariable variable in _variableDefinedByType.GetVariablesDefinedByType(typeElement))
+        {
+            if (StandardVariableVersionGate.GetVersionNeeded(typeElement, variable.Name) is int versionNeeded)
+            {
+                hiddenByVersion.Add(new HiddenVariable(prefix + variable.Name, versionNeeded));
+            }
+            else
+            {
+                variables.Add(new DescribedVariable(prefix + variable.Name, variable.Type, GetValues(variable, typeElement)));
+            }
+        }
 
         bool isElement = instance == null;
         return new ElementDescription
@@ -133,7 +157,9 @@ public class ElementDescriptionService : IElementDescriptionService
             Element = element.Name,
             Instance = instance?.Name,
             Type = typeElement.Name,
-            Variables = variables,
+            Variables = variables.OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            ProjectVersion = ObjectFinder.Self.GumProjectSave?.Version ?? 0,
+            HiddenByVersion = hiddenByVersion.OrderBy(variable => variable.Name, StringComparer.OrdinalIgnoreCase).ToList(),
             States = element.States.Select(state => state.Name).ToList(),
             Categories = element.Categories
                 .Select(category => new DescribedCategory(category.Name, category.States.Select(state => state.Name).ToList()))
