@@ -2116,7 +2116,7 @@ public partial class GraphicalUiElement
     /// Finds the category with the given name. Unlike reading <see cref="Categories"/>, this does not copy
     /// categories shared with other instances, so it allocates nothing.
     /// </summary>
-    public bool TryGetCategory(string categoryName, [NotNullWhen(true)] out StateSaveCategory? category)
+    internal bool TryGetCategory(string categoryName, [NotNullWhen(true)] out StateSaveCategory? category)
     {
         category = null;
         return mCategories != null && mCategories.TryGetValue(categoryName, out category);
