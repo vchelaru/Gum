@@ -105,6 +105,36 @@ public class DarkProFocusRingTemplateTests
         failures.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("FocusedOn")]
+    [InlineData("HighlightedFocusedOn")]
+    [InlineData("DisabledFocusedOn")]
+    public void ToggleButtonFocusedIndicator_InAFocusedOnState_ShouldDifferFromTheBody(string stateName)
+    {
+        // A checked toggle's Accent body hides an Accent ring, so the focused On states use Styles.Text.
+        StandardElementsManager.Self.Initialize();
+        string darkProDir = Path.Combine(FindRepoRoot(),
+            "Tools", "Gum.ProjectServices", "Templates", "FormsThemes", "DarkPro");
+        ProjectLoadResult result = new ProjectLoader().Load(Path.Combine(darkProDir, "GumProject.gumx"));
+        result.Success.ShouldBeTrue();
+
+        ComponentSave toggle = result.Project!.Components.Single(c => c.Name == "DarkPro/ToggleButton");
+        StateSave state = toggle.Categories.Single(c => c.Name == "ToggleCategory").States.Single(s => s.Name == stateName);
+
+        string ring = Rgb(toggle.DefaultState, state, "FocusedIndicator.Stroke");
+        ring.ShouldNotBe(Rgb(toggle.DefaultState, state, "Background.Fill"));
+        ring.ShouldNotBe(Rgb(toggle.DefaultState, state, "Background.Stroke"));
+
+        List<string> references = ((List<string>?)state.GetValue("FocusedIndicator.VariableReferences")) ?? new List<string>();
+        references.ShouldContain("StrokeColor = Components/DarkPro/Styles.Text.FillColor");
+    }
+
+    private static string Rgb(StateSave defaults, StateSave state, string prefix)
+    {
+        string Channel(string name) => (state.GetValue(prefix + name) ?? defaults.GetValue(prefix + name))?.ToString() ?? "unset";
+        return $"{Channel("Red")},{Channel("Green")},{Channel("Blue")}";
+    }
+
     // Outset per side of FocusedIndicator relative to the body, when both size from the same parent
     // and center on it (RelativeToParent + PixelsFromMiddle) or both are absolute and left-anchored.
     private static bool TryGetOutset(StateSave state, string body, out float outset)

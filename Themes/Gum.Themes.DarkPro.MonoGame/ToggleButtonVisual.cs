@@ -177,11 +177,13 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
 
         States.FocusedOn.Apply = () => ApplyPalette(
             fill: DarkProStyling.ActiveStyle.Colors.Accent, border: DarkProStyling.ActiveStyle.Colors.Accent,
-            text: DarkProStyling.ActiveStyle.Colors.PressedText, showFocusRing: true);
+            text: DarkProStyling.ActiveStyle.Colors.PressedText, showFocusRing: true,
+            focusRing: DarkProStyling.ActiveStyle.Colors.Text);
 
         States.HighlightedFocusedOn.Apply = () => ApplyPalette(
             fill: DarkProStyling.ActiveStyle.Colors.HoverAccent, border: DarkProStyling.ActiveStyle.Colors.HoverAccent,
-            text: DarkProStyling.ActiveStyle.Colors.PressedText, showFocusRing: true);
+            text: DarkProStyling.ActiveStyle.Colors.PressedText, showFocusRing: true,
+            focusRing: DarkProStyling.ActiveStyle.Colors.Text);
 
         States.DisabledOn.Apply = () => ApplyPalette(
             fill: DarkProStyling.ActiveStyle.Colors.DisabledFill, border: DarkProStyling.ActiveStyle.Colors.DisabledBorder,
@@ -189,14 +191,18 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
 
         States.DisabledFocusedOn.Apply = () => ApplyPalette(
             fill: DarkProStyling.ActiveStyle.Colors.DisabledFill, border: DarkProStyling.ActiveStyle.Colors.DisabledBorder,
-            text: DarkProStyling.ActiveStyle.Colors.DisabledText, showFocusRing: true);
+            text: DarkProStyling.ActiveStyle.Colors.DisabledText, showFocusRing: true,
+            focusRing: DarkProStyling.ActiveStyle.Colors.Text);
     }
 
-    private void ApplyPalette(Color fill, Color border, Color text, bool showFocusRing)
+    // An On toggle is Accent-filled, so its focus ring passes the light Text color to stay visible;
+    // every other state keeps the Accent ring.
+    private void ApplyPalette(Color fill, Color border, Color text, bool showFocusRing, Color? focusRing = null)
     {
         _fill.FillColor = fill;
         _border.StrokeColor = border;
         TextInstance.Color = text;
         _focusRing.Visible = showFocusRing;
+        _focusRing.StrokeColor = focusRing ?? DarkProStyling.ActiveStyle.Colors.Accent;
     }
 }
