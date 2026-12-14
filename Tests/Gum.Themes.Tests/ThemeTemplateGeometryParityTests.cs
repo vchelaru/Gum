@@ -17,7 +17,10 @@ namespace Gum.Themes.Tests;
 /// <list type="bullet">
 /// <item>Meadow ToggleButton: the code visual has a 2.5px border and a focus ring; the template has neither
 /// instance, so adding them means new state wiring.</item>
-/// <item>Meadow ListBox and ScrollViewer: the template has a FocusedIndicator ring; the code visuals have none.</item>
+/// <item>Meadow ListBox and ScrollViewer: the template has a FocusedIndicator ring; the code visuals have none.
+/// TemplateOnlyFocusRing_ShouldFollowBodyRadius keeps that ring's corners in step with the body.</item>
+/// <item>Meadow ListBoxItem: the code visual draws a 2px inset outline on a selected row; the template has no
+/// such instance.</item>
 /// <item>Meadow ScrollBarThumb: the template has a FocusedIndicator ring; the code thumb has none.</item>
 /// <item>Meadow SliderThumb: the template body has a 2px teal border; the code body is a plain filled circle.
 /// Both read as a deliberate look, so the body stroke is not compared.</item>
@@ -122,6 +125,21 @@ public class ThemeTemplateGeometryParityTests
 
         string.Join(", ", fromTemplate).ShouldBe(string.Join(", ", code),
             $"{theme}/{templateFile}.gucx's {templateInstance} must match {visualType.Name}'s {codeShape}");
+    }
+
+    // A focus ring the code visual doesn't have still has to hug the template's body: its corner radius is the
+    // body's plus the inset, as every code ring is built.
+    [Theory]
+    [InlineData("Meadow", "ListBox", "BorderInstance")]
+    [InlineData("Meadow", "ScrollViewer", "BorderInstance")]
+    public void TemplateOnlyFocusRing_ShouldFollowBodyRadius(string theme, string templateFile, string body)
+    {
+        Dictionary<string, string> template = ReadDefaultState(theme, templateFile, out _);
+        float Get(string name) => float.Parse(template[name], CultureInfo.InvariantCulture);
+        float inset = (Get("FocusedIndicator.Width") - Get(body + ".Width")) / 2f;
+
+        Get("FocusedIndicator.CornerRadius").ShouldBe(Get(body + ".CornerRadius") + inset,
+            $"{theme}/{templateFile}.gucx's FocusedIndicator must round like its {body} plus the {inset}px inset");
     }
 
     private static IEnumerable<GraphicalUiElement> Descendants(GraphicalUiElement parent)
