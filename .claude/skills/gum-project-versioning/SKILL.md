@@ -63,6 +63,8 @@ This means **most schema changes don't require a version bump.**
 - **Removing a field with no shim, or making a breaking semantic change** → **bump.** Accept the forward-compat barrier (old tools refuse the file).
 - **Bundle multiple schema changes into one bump** when possible.
 
+**Only the tool refuses a newer file. The runtime has no version check.** A game whose `Gum.*` NuGet is older than the tool that saved the project loads it with no warning. A bump that changes what the runtime reads, such as the `FontCachePathHash` font cache file names, therefore breaks that game without a word: the old runtime looks up the old names, misses, and falls back to the default font. Before bumping, check what an older runtime does with the new file, state it in the PR, and prefer a change the old runtime still reads (for example, also writing the files under the old names).
+
 The `LocalizationFile → LocalizationFiles` change in issue #2512 used the no-bump route: new `List<string>` property plus the legacy `string` property kept as a shim reading/writing index 0.
 
 ## Writing backward-compat shims — XmlSerializer gotchas
