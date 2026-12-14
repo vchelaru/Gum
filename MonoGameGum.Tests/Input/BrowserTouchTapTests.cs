@@ -74,4 +74,37 @@ public class BrowserTouchTapTests
         _pushes.ShouldBe(1);
         _clicks.ShouldBe(1);
     }
+
+    [Fact]
+    public void HeldTouchDrag_StaysDownAndFollowsTheTouchWithOnePush()
+    {
+        _events.RaiseTouchDown(30, 40);
+        Frame(Touch(TouchLocationState.Pressed));
+        for (int i = 1; i <= 4; i++)
+        {
+            Frame(new TouchCollection(new[] { new TouchLocation(1, TouchLocationState.Moved, new Vector2(30 + i * 10, 40)) }));
+            _cursor.PrimaryDown.ShouldBeTrue();
+            _cursor.X.ShouldBe(30 + i * 10);
+        }
+        _events.RaiseTouchUp(70, 40);
+        Frame(Touch(TouchLocationState.Released));
+        _cursor.PrimaryDown.ShouldBeFalse();
+        Frame(new TouchCollection());
+
+        _pushes.ShouldBe(1);
+        _clicks.ShouldBe(1);
+    }
+
+    [Fact]
+    public void TouchWithoutBrowserEvents_IsThePolledTouchPanel()
+    {
+        _events.Detach();
+        Frame(Touch(TouchLocationState.Pressed));
+        _cursor.PrimaryDown.ShouldBeTrue();
+        Frame(new TouchCollection());
+        Frame(new TouchCollection());
+
+        _pushes.ShouldBe(1);
+        _clicks.ShouldBe(1);
+    }
 }
