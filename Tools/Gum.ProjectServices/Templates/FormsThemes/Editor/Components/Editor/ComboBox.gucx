@@ -343,9 +343,6 @@
     <Name>ComboBoxCategory</Name>
     <State>
       <Name>Enabled</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimary</Value>
       </Variable>
@@ -393,9 +390,6 @@
     </State>
     <State>
       <Name>Disabled</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimaryDisabled</Value>
       </Variable>
@@ -443,9 +437,6 @@
     </State>
     <State>
       <Name>Highlighted</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimaryHighlighted</Value>
       </Variable>
@@ -493,9 +484,6 @@
     </State>
     <State>
       <Name>Pushed</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimaryPushed</Value>
       </Variable>
@@ -543,9 +531,6 @@
     </State>
     <State>
       <Name>HighlightedFocused</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimaryHighlighted</Value>
       </Variable>
@@ -593,9 +578,6 @@
     </State>
     <State>
       <Name>Focused</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimary</Value>
       </Variable>
@@ -643,9 +625,6 @@
     </State>
     <State>
       <Name>DisabledFocused</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="ColorCategory" Name="IconInstance.ColorCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">TextPrimaryDisabled</Value>
       </Variable>

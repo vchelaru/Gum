@@ -244,9 +244,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -290,9 +287,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">30</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -338,9 +332,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">245</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -384,9 +375,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">201</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -432,9 +420,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">245</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -479,9 +464,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">244</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -525,9 +507,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">30</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>

@@ -90,18 +90,6 @@
       <Variable Type="DimensionUnitType" Name="ThumbInstance.WidthUnits" SetsValue="true">
         <Value xsi:type="xsd:int">2</Value>
       </Variable>
-      <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.HeightUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
-      <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.WidthUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
       <Variable Type="float" Name="Width" SetsValue="true">
         <Value xsi:type="xsd:float">18</Value>
       </Variable>
@@ -128,18 +116,6 @@
       </Variable>
       <Variable Type="DimensionUnitType" Name="ThumbInstance.WidthUnits" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.HeightUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
-      <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.WidthUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="float" Name="Width" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
