@@ -112,17 +112,11 @@ public class RadioButton : ToggleButton
         IsChecked = true;
     }
 
-    public override void UpdateState()
-    {
-        if (Visual == null) //don't try to update the UI when the UI is not set yet, mmmmkay?
-            return;
+    private protected override string StateCategoryName => "RadioButtonCategory";
 
-        const string category = "RadioButtonCategoryState";
+    private protected override string StatePropertyName => "RadioButtonCategoryState";
 
-        var state = GetDesiredStateWithChecked(IsChecked);
-
-        Visual.SetProperty(category, state);
-    }
+    private protected override bool HasIndeterminateStates => true;
 
 
     #endregion

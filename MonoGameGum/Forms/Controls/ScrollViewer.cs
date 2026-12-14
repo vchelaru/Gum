@@ -1821,7 +1821,7 @@ public class ScrollViewer :
     {
         var state = base.GetDesiredState();
 
-        Visual.SetProperty(ScrollViewerCategoryName + "State", state);
+        ApplyInteractionState(ScrollViewerCategoryName, ScrollViewerCategoryName + "State", state);
     }
 
     /// <inheritdoc/>

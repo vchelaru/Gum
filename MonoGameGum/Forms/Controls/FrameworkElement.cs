@@ -3270,6 +3270,42 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
         return isPushInputHeldDown;
     }
 
+    /// <summary>
+    /// Applies a state from <see cref="GetDesiredState"/> (optionally with a suffix such as On) to the
+    /// category. Visuals made before the Focused states lack them, so when the category has no such state
+    /// the matching non-focused one is applied instead (FocusedOn becomes EnabledOn, HighlightedFocused
+    /// becomes Highlighted, DisabledFocused becomes Disabled). <paramref name="statePropertyName"/> is
+    /// the category name plus "State", passed in so the call allocates nothing.
+    /// </summary>
+    private protected void ApplyInteractionState(string categoryName, string statePropertyName, string stateName)
+    {
+        if (Visual.TryGetCategory(categoryName, out StateSaveCategory? category) &&
+            !ContainsState(category, stateName))
+        {
+            if (stateName.StartsWith(FocusedStateName))
+            {
+                stateName = EnabledStateName + stateName.Substring(FocusedStateName.Length);
+            }
+            else
+            {
+                stateName = stateName.Replace(FocusedStateName, string.Empty);
+            }
+        }
+        Visual.SetProperty(statePropertyName, stateName);
+    }
+
+    private static bool ContainsState(StateSaveCategory category, string stateName)
+    {
+        foreach (StateSave state in category.States)
+        {
+            if (state.Name == stateName)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected string GetDesiredStateWithChecked(bool? isChecked)
     {
         var baseState = GetDesiredState();

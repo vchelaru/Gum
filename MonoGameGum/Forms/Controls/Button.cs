@@ -105,7 +105,7 @@ public class Button : ButtonBase
     {
         var state = base.GetDesiredState();
 
-        Visual.SetProperty(ButtonCategoryName + "State", state);
+        ApplyInteractionState(ButtonCategoryName, ButtonCategoryName + "State", state);
     }
 
     // Manual restore rather than RegisterRuntimeProperty because

@@ -1829,25 +1829,26 @@ public class ListBox : ItemsControl, IInputReceiver
 
     public override void UpdateState()
     {
-        var category = "ListBoxCategoryState";
+        const string category = "ListBoxCategory";
+        const string categoryState = category + "State";
         if (IsEnabled == false)
         {
             if (IsFocused)
             {
-                Visual.SetProperty(category, DisabledFocusedStateName);
+                ApplyInteractionState(category, categoryState, DisabledFocusedStateName);
             }
             else
             {
-                Visual.SetProperty(category, DisabledStateName);
+                ApplyInteractionState(category, categoryState, DisabledStateName);
             }
         }
         else if (IsFocused)
         {
-            Visual.SetProperty(category, FocusedStateName);
+            ApplyInteractionState(category, categoryState, FocusedStateName);
         }
         else
         {
-            Visual.SetProperty(category, EnabledStateName);
+            ApplyInteractionState(category, categoryState, EnabledStateName);
         }
 
         // The default state may update the visibility of the scroll bar. Whenever setting the state
