@@ -77,7 +77,17 @@ public static class ScreenshotCommand
             AllowMultipleArgumentsPerToken = false,
         };
 
-        Command command = new Command("screenshot", "Render a Gum Screen or Component to a PNG file.")
+        Option<string?> animationOption = new Option<string?>(
+            "--animation",
+            "Render this animation of the element frame by frame instead of one still image. --output must then be "
+                + "a .gif file (an animated GIF) or a folder (numbered PNGs). Defaults to <element>.gif.");
+
+        Option<string?> fpsOption = new Option<string?>(
+            "--fps",
+            $"Frames per second for --animation, from 1 to {ScreenshotFrameWriter.MaxFramesPerSecond}. "
+                + $"Defaults to {ScreenshotFrameWriter.DefaultFramesPerSecond}.");
+
+        Command command = new Command("screenshot", "Render a Gum Screen or Component to a PNG file, or one of its animations to a GIF.")
         {
             projectArgument,
             elementArgument,
@@ -88,6 +98,8 @@ public static class ScreenshotCommand
             backgroundOption,
             scaleOption,
             setOption,
+            animationOption,
+            fpsOption,
         };
 
         command.SetHandler((InvocationContext context) =>
@@ -101,10 +113,13 @@ public static class ScreenshotCommand
             string? background = context.ParseResult.GetValueForOption(backgroundOption);
             string? scale = context.ParseResult.GetValueForOption(scaleOption);
             string[] sets = context.ParseResult.GetValueForOption(setOption) ?? Array.Empty<string>();
+            string? animation = context.ParseResult.GetValueForOption(animationOption);
+            string? fps = context.ParseResult.GetValueForOption(fpsOption);
 
-            string outputPath = output ?? $"{elementName}.png";
+            string outputPath = output ?? (animation != null ? $"{elementName}.gif" : $"{elementName}.png");
 
-            context.ExitCode = Execute(projectPath, elementName, outputPath, width, height, backend, background, scale, sets);
+            context.ExitCode = Execute(
+                projectPath, elementName, outputPath, width, height, backend, background, scale, sets, animation, fps);
         });
 
         return command;
@@ -112,12 +127,28 @@ public static class ScreenshotCommand
 
     private static int Execute(
         string projectPath, string elementName, string outputPath, int? width, int? height, string backend,
-        string? background, string? scaleText, string[] sets)
+        string? background, string? scaleText, string[] sets, string? animation, string? fpsText)
     {
         int scale = 1;
         if (scaleText != null && (!int.TryParse(scaleText, out scale) || scale < 1))
         {
             Console.Error.WriteLine($"error: Invalid --scale value '{scaleText}'. Expected a whole number of 1 or more.");
+            return 2;
+        }
+
+        int fps = ScreenshotFrameWriter.DefaultFramesPerSecond;
+        if (fpsText != null
+            && (!int.TryParse(fpsText, out fps) || fps < 1 || fps > ScreenshotFrameWriter.MaxFramesPerSecond))
+        {
+            Console.Error.WriteLine(
+                $"error: Invalid --fps value '{fpsText}'. Expected a whole number from 1 to {ScreenshotFrameWriter.MaxFramesPerSecond}.");
+            return 2;
+        }
+
+        if (animation != null && !ScreenshotFrameWriter.IsAnimationOutput(outputPath))
+        {
+            Console.Error.WriteLine(
+                $"error: --animation writes a .gif file or a folder of PNGs, so --output '{outputPath}' cannot receive it.");
             return 2;
         }
 
@@ -181,6 +212,9 @@ public static class ScreenshotCommand
             Height = height,
             BackgroundColor = backgroundColor,
             VariableOverrides = overrides,
+            Scale = scale,
+            AnimationName = animation,
+            FramesPerSecond = fps,
         };
 
         // MonoGame/KNI/FNA and raylib each compile their own copy of the runtime's property-assignment
@@ -211,10 +245,9 @@ public static class ScreenshotCommand
             return 1;
         }
 
-        // Scaling the finished PNG works the same for every backend.
-        PngUpscaler.ScaleFile(result.OutputPath!, scale);
-
-        Console.WriteLine($"Screenshot written to: {result.OutputPath}");
+        Console.WriteLine(animation != null
+            ? $"Animation written to: {result.OutputPath}"
+            : $"Screenshot written to: {result.OutputPath}");
         return 0;
     }
 }

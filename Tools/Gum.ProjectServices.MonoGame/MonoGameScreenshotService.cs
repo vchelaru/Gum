@@ -7,7 +7,6 @@ using MonoGameGum;
 using RenderingLibrary;
 using RenderingLibrary.Content;
 using System;
-using System.IO;
 using System.Runtime.InteropServices;
 
 namespace Gum.ProjectServices.MonoGame;
@@ -117,48 +116,44 @@ public class MonoGameScreenshotService : IScreenshotService
                 using var renderTarget = new RenderTarget2D(
                     GraphicsDevice, width, height, mipMap: false, SurfaceFormat.Color, DepthFormat.None,
                     preferredMultiSampleCount: 0, RenderTargetUsage.PreserveContents);
-                GraphicsDevice.SetRenderTarget(renderTarget);
-                GraphicsDevice.Clear(clearColor);
 
-                // Draw with render-target bake blends so translucent content keeps its alpha over a
-                // transparent clear (#7992); the target then holds premultiplied pixels, which are
-                // un-premultiplied for the straight-alpha PNG below.
-                SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = true;
-                try
+                Result = ScreenshotFrameWriter.Write(_request, element, width, height, () =>
                 {
-                    gumService.Draw();
-                }
-                finally
-                {
-                    SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = false;
-                }
+                    GraphicsDevice.SetRenderTarget(renderTarget);
+                    GraphicsDevice.Clear(clearColor);
 
-                GraphicsDevice.SetRenderTarget(null);
+                    // Draw with render-target bake blends so translucent content keeps its alpha over a
+                    // transparent clear (#7992); the target then holds premultiplied pixels, which are
+                    // un-premultiplied for the straight-alpha frame below.
+                    SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = true;
+                    try
+                    {
+                        gumService.Draw();
+                    }
+                    finally
+                    {
+                        SystemManagers.Default.Renderer.IsDrawingToTransparentTarget = false;
+                    }
 
-                string outputPath = _request.PrepareOutputPath();
+                    GraphicsDevice.SetRenderTarget(null);
 
-                using var stream = File.Create(outputPath);
-
-                if (_request.BackgroundColor.HasValue)
-                {
-                    // Translucent content blended onto the opaque clear color above does not
-                    // itself flatten the render target's own alpha channel back to 255 - force it
-                    // so the exported PNG is genuinely opaque, not just visually opaque against
-                    // the background it happened to be rendered with.
                     Color[] pixels = new Color[width * height];
                     renderTarget.GetData(pixels);
-                    ScreenshotAlphaFlattener.FlattenToOpaque(MemoryMarshal.AsBytes(pixels.AsSpan()));
-
-                    using var flattenedTexture = new Texture2D(GraphicsDevice, width, height);
-                    flattenedTexture.SetData(pixels);
-                    flattenedTexture.SaveAsPng(stream, width, height);
-                }
-                else
-                {
-                    TexturePremultiply.SaveAsUnpremultipliedPng(renderTarget, stream);
-                }
-
-                Result = ScreenshotResult.Succeeded(outputPath);
+                    Span<byte> bytes = MemoryMarshal.AsBytes(pixels.AsSpan());
+                    if (_request.BackgroundColor.HasValue)
+                    {
+                        // Translucent content blended onto the opaque clear color above does not
+                        // itself flatten the render target's own alpha channel back to 255 - force it
+                        // so the exported image is genuinely opaque, not just visually opaque against
+                        // the background it happened to be rendered with.
+                        ScreenshotAlphaFlattener.FlattenToOpaque(bytes);
+                    }
+                    else
+                    {
+                        RgbaPixels.Unpremultiply(bytes);
+                    }
+                    return bytes.ToArray();
+                });
             }
             catch (Exception ex)
             {

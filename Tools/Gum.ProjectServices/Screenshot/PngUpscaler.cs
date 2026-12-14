@@ -1,20 +1,20 @@
-using SkiaSharp;
 using System;
-using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Gum.ProjectServices.Screenshot;
 
 /// <summary>
-/// Enlarges a PNG file in place by a whole-number factor with nearest-neighbor sampling, so each source pixel
+/// Enlarges RGBA pixels by a whole-number factor with nearest-neighbor sampling, so each source pixel
 /// becomes a square block of identical pixels.
 /// </summary>
 public static class PngUpscaler
 {
     /// <summary>
-    /// Replaces the PNG at <paramref name="path"/> with a copy <paramref name="scale"/> times as wide and tall.
-    /// A scale of 1 leaves the file untouched.
+    /// Returns a copy of the <paramref name="width"/> by <paramref name="height"/> RGBA pixels in
+    /// <paramref name="rgba"/> that is <paramref name="scale"/> times as wide and tall. A scale of 1 returns
+    /// <paramref name="rgba"/> itself.
     /// </summary>
-    public static void ScaleFile(string path, int scale)
+    public static byte[] Scale(byte[] rgba, int width, int height, int scale)
     {
         if (scale < 1)
         {
@@ -22,39 +22,23 @@ public static class PngUpscaler
         }
         if (scale == 1)
         {
-            return;
+            return rgba;
         }
 
-        SKBitmap source;
-        using (SKCodec codec = SKCodec.Create(path) ?? throw new InvalidOperationException($"Could not read {path} as an image."))
+        int scaledWidth = width * scale;
+        int scaledHeight = height * scale;
+        byte[] scaled = new byte[scaledWidth * scaledHeight * 4];
+        ReadOnlySpan<uint> from = MemoryMarshal.Cast<byte, uint>(rgba.AsSpan());
+        Span<uint> to = MemoryMarshal.Cast<byte, uint>(scaled.AsSpan());
+        for (int y = 0; y < scaledHeight; y++)
         {
-            // Unpremultiplied, so pixels round-trip exactly; a premultiplied decode would round translucent colors.
-            SKImageInfo info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-            source = new SKBitmap(info);
-            codec.GetPixels(info, source.GetPixels());
-        }
-
-        using (source)
-        using (SKBitmap scaled = new SKBitmap(new SKImageInfo(
-            source.Width * scale, source.Height * scale, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
-        {
-            ReadOnlySpan<uint> from = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(source.GetPixelSpan());
-            Span<uint> to = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(scaled.GetPixelSpan());
-            int sourceWidth = source.Width;
-            int scaledWidth = scaled.Width;
-            for (int y = 0; y < scaled.Height; y++)
+            ReadOnlySpan<uint> sourceRow = from.Slice(y / scale * width, width);
+            Span<uint> scaledRow = to.Slice(y * scaledWidth, scaledWidth);
+            for (int x = 0; x < scaledWidth; x++)
             {
-                ReadOnlySpan<uint> sourceRow = from.Slice(y / scale * sourceWidth, sourceWidth);
-                Span<uint> scaledRow = to.Slice(y * scaledWidth, scaledWidth);
-                for (int x = 0; x < scaledWidth; x++)
-                {
-                    scaledRow[x] = sourceRow[x / scale];
-                }
+                scaledRow[x] = sourceRow[x / scale];
             }
-
-            using SKData png = scaled.Encode(SKEncodedImageFormat.Png, 100);
-            using FileStream stream = File.Create(path);
-            png.SaveTo(stream);
         }
+        return scaled;
     }
 }
