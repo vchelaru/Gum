@@ -190,9 +190,6 @@
       <Variable Type="float" Name="DownButtonInstance.X" Category="Position" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
       </Variable>
-      <Variable Type="HorizontalAlignment" Name="DownButtonInstance.XOrigin" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
       <Variable Type="PositionUnitType" Name="DownButtonInstance.XUnits" Category="Position" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
@@ -226,23 +223,14 @@
       <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
         <Value xsi:type="xsd:float">-48</Value>
       </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.HeightUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
       <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.WidthUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="float" Name="UpButtonInstance.Rotation" SetsValue="true">
         <Value xsi:type="xsd:float">90</Value>
       </Variable>
       <Variable Type="float" Name="UpButtonInstance.X" Category="Position" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="HorizontalAlignment" Name="UpButtonInstance.XOrigin" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="PositionUnitType" Name="UpButtonInstance.XUnits" Category="Position" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
@@ -270,9 +258,6 @@
       </Variable>
       <Variable Type="float" Name="DownButtonInstance.X" SetsValue="true">
         <Value xsi:type="xsd:float">-0</Value>
-      </Variable>
-      <Variable Type="HorizontalAlignment" Name="DownButtonInstance.XOrigin" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="PositionUnitType" Name="DownButtonInstance.XUnits" SetsValue="true">
         <Value xsi:type="xsd:int">4</Value>
@@ -307,23 +292,14 @@
       <Variable Type="float" Name="TrackInstance.Height" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
       </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.HeightUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
-      </Variable>
       <Variable Type="float" Name="TrackInstance.Width" SetsValue="true">
         <Value xsi:type="xsd:float">-48</Value>
-      </Variable>
-      <Variable Type="DimensionUnitType" Name="TrackInstance.WidthUnits" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="float" Name="UpButtonInstance.Rotation" SetsValue="true">
         <Value xsi:type="xsd:float">-180</Value>
       </Variable>
       <Variable Type="float" Name="UpButtonInstance.X" SetsValue="true">
         <Value xsi:type="xsd:float">0</Value>
-      </Variable>
-      <Variable Type="HorizontalAlignment" Name="UpButtonInstance.XOrigin" SetsValue="true">
-        <Value xsi:type="xsd:int">2</Value>
       </Variable>
       <Variable Type="PositionUnitType" Name="UpButtonInstance.XUnits" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>

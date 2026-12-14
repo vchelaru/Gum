@@ -18,11 +18,20 @@ namespace Gum.ProjectServices.Tests;
 /// </summary>
 public class RedundantCategoryVariableTemplateTests
 {
-    // A template joins once its removals are proven pixel-identical in every state of the categories they touch.
     public static IEnumerable<object[]> TemplateDirectories()
     {
-        yield return new object[] { Path.Combine("FormsThemes", "DarkPro") };
+        yield return new object[] { "FormsTemplate" };
+        foreach (string theme in new[] { "Bubblegum", "DarkPro", "Editor", "ForestGlade", "Hazard", "Meadow", "Neon", "Retro95" })
+        {
+            yield return new object[] { Path.Combine("FormsThemes", theme) };
+        }
     }
+
+    // The code theme sets these per state (ForestGladeButtonChrome.Apply's ring argument), so the template keeps them.
+    private static readonly HashSet<string> KeptByDesign = new()
+    {
+        "ForestGlade/ToggleButton ToggleCategory: FocusRing.Visible",
+    };
 
     [Theory]
     [MemberData(nameof(TemplateDirectories))]
@@ -32,6 +41,7 @@ public class RedundantCategoryVariableTemplateTests
 
         List<string> redundant = GetRedundantCategoryVariables(project)
             .Select(item => $"{item.Element} {item.Category}: {item.Variable}")
+            .Where(entry => !KeptByDesign.Contains(entry))
             .ToList();
 
         redundant.ShouldBeEmpty(string.Join(Environment.NewLine, redundant));

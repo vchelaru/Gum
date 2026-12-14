@@ -575,9 +575,6 @@
       <Variable Type="int" Name="Background.Red" SetsValue="true">
         <Value xsi:type="xsd:int">10</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Outline.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">150</Value>
       </Variable>
@@ -659,9 +656,6 @@
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
         <Value xsi:type="xsd:int">6</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="Outline.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">150</Value>
@@ -745,9 +739,6 @@
       <Variable Type="int" Name="Background.Red" SetsValue="true">
         <Value xsi:type="xsd:int">59</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Outline.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">150</Value>
       </Variable>
@@ -829,9 +820,6 @@
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
         <Value xsi:type="xsd:int">10</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="Outline.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>

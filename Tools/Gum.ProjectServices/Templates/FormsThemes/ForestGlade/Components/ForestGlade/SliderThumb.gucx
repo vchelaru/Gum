@@ -212,20 +212,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -260,20 +248,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -308,20 +284,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -356,20 +320,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -404,20 +356,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -452,20 +392,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -500,20 +428,8 @@
       <Variable Type="bool" Name="BevelInstance.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
-      <Variable Type="int" Name="BevelInstance.Red2" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
       <Variable Type="int" Name="BevelInstance.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="BevelInstance.UseGradient" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>

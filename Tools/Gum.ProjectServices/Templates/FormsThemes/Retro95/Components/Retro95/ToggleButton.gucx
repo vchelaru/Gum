@@ -176,9 +176,6 @@
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
@@ -222,9 +219,6 @@
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
@@ -270,9 +264,6 @@
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
       </Variable>
@@ -316,9 +307,6 @@
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
@@ -364,9 +352,6 @@
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">202</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
@@ -410,9 +395,6 @@
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
@@ -458,9 +440,6 @@
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
@@ -504,9 +483,6 @@
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRectInstance.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>

@@ -649,9 +649,6 @@
     <Name>SizingCategory</Name>
     <State>
       <Name>Fixed</Name>
-      <Variable Type="float" Name="ClipAndScrollContainer.Height" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
       <Variable Type="DimensionUnitType" Name="ClipAndScrollContainer.HeightUnits" SetsValue="true">
         <Value xsi:type="xsd:int">2</Value>
       </Variable>
@@ -677,9 +674,6 @@
     </State>
     <State>
       <Name>FitChildren</Name>
-      <Variable Type="float" Name="ClipAndScrollContainer.Height" SetsValue="true">
-        <Value xsi:type="xsd:float">0</Value>
-      </Variable>
       <Variable Type="DimensionUnitType" Name="ClipAndScrollContainer.HeightUnits" SetsValue="true">
         <Value xsi:type="xsd:int">4</Value>
       </Variable>
