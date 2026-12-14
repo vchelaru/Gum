@@ -17,7 +17,7 @@ namespace Gum.Themes.DarkPro;
 /// <summary>
 /// Dark Pro styled Button visual. Replaces the V3 ButtonVisual's NineSlice
 /// background and underline focus indicator with a stack of Apos.Shapes
-/// rounded rectangles: a filled body, a 1px stroked border, and a 1px
+/// rounded rectangles: a filled body, a 1px stroked border, and a
 /// stroked focus ring that sits one pixel outside the control and is only
 /// visible while focused.
 /// </summary>
@@ -49,13 +49,14 @@ public class ButtonVisual : BaseButtonVisual
         TextInstance.Height = 0;
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _fill = CreateFill();
         AddChild(_fill);
 
         _border = CreateBorder();
         AddChild(_border);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         // Re-attach the base TextInstance on top of the new shape stack.
         AddChild(TextInstance);
@@ -109,8 +110,8 @@ public class ButtonVisual : BaseButtonVisual
 
     private static RectangleRuntime CreateFocusRing()
     {
-        // Sized to (parent + 2px) per axis and centered, so the 1px stroke
-        // sits exactly one pixel outside the border. Matches the
+        // Sized to (parent + 2px) per axis and centered, so the stroke
+        // starts one pixel outside the border (see FocusRingStrokeWidth). Matches the
         // `box-shadow: 0 0 0 1px var(--acc)` effect from the mockup CSS.
         RectangleRuntime ring = new RectangleRuntime();
         ring.Name = "DarkProFocusRing";
@@ -126,7 +127,7 @@ public class ButtonVisual : BaseButtonVisual
         ring.HeightUnits = DimensionUnitType.RelativeToParent;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;

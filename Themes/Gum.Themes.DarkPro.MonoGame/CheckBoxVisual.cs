@@ -53,13 +53,14 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         TextInstance.Width = -(BoxSize + BoxToLabelGap);
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _boxFill = CreateBoxFill();
         AddChild(_boxFill);
 
         _boxBorder = CreateBoxBorder();
         AddChild(_boxBorder);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         _checkGlyph = CreateCheckGlyph();
         AddChild(_checkGlyph);
@@ -125,8 +126,8 @@ public class CheckBoxVisual : BaseCheckBoxVisual
 
     private static RectangleRuntime CreateFocusRing()
     {
-        // (BoxSize + 2px) per axis, centered on the box, so the 1px stroke
-        // sits exactly one pixel outside the box border.
+        // (BoxSize + 2px) per axis, centered on the box, so the stroke
+        // starts one pixel outside the box border (see FocusRingStrokeWidth).
         RectangleRuntime ring = new RectangleRuntime();
         ring.Name = "DarkProBoxFocusRing";
         ring.X = -FocusRingInset;
@@ -141,7 +142,7 @@ public class CheckBoxVisual : BaseCheckBoxVisual
         ring.HeightUnits = DimensionUnitType.Absolute;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;

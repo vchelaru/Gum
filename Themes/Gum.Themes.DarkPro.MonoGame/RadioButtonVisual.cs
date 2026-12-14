@@ -19,7 +19,7 @@ namespace Gum.Themes.DarkPro;
 /// NineSlice circular background, sprite-based inner dot, and underline focus
 /// indicator with an Apos.Shapes CircleRuntime stack: filled outer
 /// circle, 1px stroked outer ring, filled inner dot (visible when selected),
-/// and a 1px focus ring sized one pixel outside the outer ring.
+/// and a focus ring sized one pixel outside the outer ring.
 /// </summary>
 public class RadioButtonVisual : BaseRadioButtonVisual
 {
@@ -46,10 +46,11 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         TextInstance.Width = -(OuterSize + BoxToLabelGap);
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _outerFill = CreateOuterFill();
         AddChild(_outerFill);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         _innerDot = CreateInnerDot();
         AddChild(_innerDot);
@@ -101,7 +102,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         ring.WidthUnits = DimensionUnitType.Absolute;
         ring.HeightUnits = DimensionUnitType.Absolute;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;

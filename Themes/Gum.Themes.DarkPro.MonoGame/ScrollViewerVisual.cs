@@ -45,13 +45,14 @@ public class ScrollViewerVisual : BaseScrollViewerVisual
         ScrollAndClipContainer.Parent = null;
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _fill = CreateFill();
         AddChild(_fill);
 
         _border = CreateBorder();
         AddChild(_border);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         AddChild(ScrollAndClipContainer);
 
@@ -122,7 +123,7 @@ public class ScrollViewerVisual : BaseScrollViewerVisual
         ring.HeightUnits = DimensionUnitType.RelativeToParent;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;

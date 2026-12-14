@@ -48,13 +48,14 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         TextInstance.Height = 0;
 
         _focusRing = CreateFocusRing();
-        AddChild(_focusRing);
 
         _fill = CreateFill();
         AddChild(_fill);
 
         _border = CreateBorder();
         AddChild(_border);
+        // Above the body so its anti-aliased edges cannot cover the ring at the corners.
+        AddChild(_focusRing);
 
         AddChild(TextInstance);
         TextInstance.ApplyState(Gum.Forms.DefaultVisuals.V3.Styling.ActiveStyle.Text.Normal);
@@ -121,7 +122,7 @@ public class ToggleButtonVisual : BaseToggleButtonVisual
         ring.HeightUnits = DimensionUnitType.RelativeToParent;
         ring.CornerRadius = CornerRadius + FocusRingInset;
         ring.IsFilled = false;
-        ring.StrokeWidth = BorderThickness;
+        ring.StrokeWidth = DarkProStyling.FocusRingStrokeWidth;
         ring.StrokeWidthUnits = DimensionUnitType.Absolute;
         ring.StrokeColor = DarkProStyling.ActiveStyle.Colors.Accent;
         ring.Visible = false;
