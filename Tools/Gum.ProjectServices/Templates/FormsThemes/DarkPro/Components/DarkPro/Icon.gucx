@@ -103,9 +103,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -120,9 +117,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -139,9 +133,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -156,9 +147,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -175,9 +163,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -192,9 +177,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -211,9 +193,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -228,9 +207,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -247,9 +223,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -264,9 +237,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -283,9 +253,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -300,9 +267,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -319,9 +283,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -337,9 +298,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -353,9 +311,6 @@
         <Value xsi:type="xsd:int">384</Value>
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
@@ -373,9 +328,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -390,9 +342,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -409,9 +358,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -426,9 +372,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -445,9 +388,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -462,9 +402,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -481,9 +418,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -498,9 +432,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -517,9 +448,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">352</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -534,9 +462,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">352</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -553,9 +478,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -570,9 +492,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">320</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -589,9 +508,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">352</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -606,9 +522,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">352</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -625,9 +538,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -642,9 +552,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -661,9 +568,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -678,9 +582,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -697,9 +598,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -714,9 +612,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -733,9 +628,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -751,9 +643,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -767,9 +656,6 @@
         <Value xsi:type="xsd:int">320</Value>
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
@@ -787,9 +673,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -804,9 +687,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -823,9 +703,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -841,9 +718,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -857,9 +731,6 @@
         <Value xsi:type="xsd:int">448</Value>
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
@@ -877,9 +748,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -894,9 +762,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -913,9 +778,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -930,9 +792,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -949,9 +808,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -966,9 +822,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -985,9 +838,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1002,9 +852,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1021,9 +868,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1038,9 +882,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1057,9 +898,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">288</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1074,9 +912,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1093,9 +928,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1110,9 +942,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">224</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1129,9 +958,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1146,9 +972,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1165,9 +988,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1183,9 +1003,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">64</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1199,9 +1016,6 @@
         <Value xsi:type="xsd:int">352</Value>
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
@@ -1219,9 +1033,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1236,9 +1047,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1255,9 +1063,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1272,9 +1077,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1291,9 +1093,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1308,9 +1107,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1327,9 +1123,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1344,9 +1137,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -1363,9 +1153,6 @@
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">256</Value>
       </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1380,9 +1167,6 @@
       </Variable>
       <Variable Type="int" Name="IconSprite.TextureTop" SetsValue="true">
         <Value xsi:type="xsd:int">96</Value>
-      </Variable>
-      <Variable Type="int" Name="IconSprite.TextureWidth" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="bool" Name="IconSprite.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>

@@ -219,9 +219,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">37</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">60</Value>
       </Variable>
@@ -275,9 +272,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
@@ -333,9 +327,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">45</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
       </Variable>
@@ -389,9 +380,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">29</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
@@ -447,9 +435,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">45</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
       </Variable>
@@ -504,9 +489,6 @@
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">37</Value>
       </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
       </Variable>
@@ -560,9 +542,6 @@
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
         <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">41</Value>
