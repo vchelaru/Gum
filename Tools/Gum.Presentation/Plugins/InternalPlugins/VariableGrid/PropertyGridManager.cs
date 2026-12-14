@@ -1756,8 +1756,15 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             }
         }
 
-        // Create the toggle member
-        var toggleMember = new InstanceMember("Font Source", stateSave);
+        // Font Source only shows how Font is set, so its set marker and Make Default are Font's.
+        var toggleMember = new SyntheticInstanceMember(
+            isDefault: () => fontMember.IsDefault,
+            resetToDefault: () => fontMember.IsDefault = true)
+        {
+            Name = "Font Source",
+            Instance = stateSave,
+            SupportsMakeDefault = fontMember.SupportsMakeDefault
+        };
         toggleMember.PreferredDisplayer = typeof(StandardDisplayers.ComboBox);
         toggleMember.CustomOptions = new List<object> { "System Font", "From File" };
         toggleMember.CustomGetTypeEvent += (_) => typeof(string);
