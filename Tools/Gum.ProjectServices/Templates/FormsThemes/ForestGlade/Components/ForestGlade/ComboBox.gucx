@@ -342,7 +342,7 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">-32</Value>
+      <Value xsi:type="xsd:float">-44</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TextInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>

@@ -440,7 +440,7 @@
       <Value xsi:type="xsd:int">74</Value>
     </Variable>
     <Variable Type="float" Name="TitleBarSeparator.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TitleBarSeparator.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>

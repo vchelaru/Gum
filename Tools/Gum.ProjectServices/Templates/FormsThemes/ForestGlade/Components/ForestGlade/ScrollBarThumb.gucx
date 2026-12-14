@@ -5,19 +5,19 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="Border.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Border.CustomRadiusBottomLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">18</Value>
+      <Value xsi:type="xsd:float">8</Value>
     </Variable>
     <Variable Type="float" Name="Border.CustomRadiusBottomRight" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Border.CustomRadiusTopLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Border.CustomRadiusTopRight" SetsValue="true">
-      <Value xsi:type="xsd:float">18</Value>
+      <Value xsi:type="xsd:float">8</Value>
     </Variable>
     <Variable Type="float" Name="Border.Height" SetsValue="true">
       <Value xsi:type="xsd:float">0</Value>
@@ -72,19 +72,19 @@
       <Value xsi:type="xsd:int">46</Value>
     </Variable>
     <Variable Type="float" Name="Fill.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Fill.CustomRadiusBottomLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">18</Value>
+      <Value xsi:type="xsd:float">8</Value>
     </Variable>
     <Variable Type="float" Name="Fill.CustomRadiusBottomRight" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Fill.CustomRadiusTopLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">4</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="Fill.CustomRadiusTopRight" SetsValue="true">
-      <Value xsi:type="xsd:float">18</Value>
+      <Value xsi:type="xsd:float">8</Value>
     </Variable>
     <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
       <Value xsi:type="xsd:int">200</Value>
@@ -195,19 +195,19 @@
       <Value xsi:type="xsd:int">7</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">7</Value>
+      <Value xsi:type="xsd:float">5</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.CustomRadiusBottomLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">21</Value>
+      <Value xsi:type="xsd:float">11</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.CustomRadiusBottomRight" SetsValue="true">
-      <Value xsi:type="xsd:float">7</Value>
+      <Value xsi:type="xsd:float">5</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.CustomRadiusTopLeft" SetsValue="true">
-      <Value xsi:type="xsd:float">7</Value>
+      <Value xsi:type="xsd:float">5</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.CustomRadiusTopRight" SetsValue="true">
-      <Value xsi:type="xsd:float">21</Value>
+      <Value xsi:type="xsd:float">11</Value>
     </Variable>
     <Variable Type="float" Name="FocusRing.Height" SetsValue="true">
       <Value xsi:type="xsd:float">6</Value>
