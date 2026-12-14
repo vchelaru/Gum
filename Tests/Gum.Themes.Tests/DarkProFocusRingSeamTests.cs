@@ -65,6 +65,24 @@ public class DarkProFocusRingSeamTests
         ringIndex.ShouldBeGreaterThan(lastBodyShape, $"{visualType.Name}'s focus ring must be added after its fill and border");
     }
 
+    // The template side is checked by ThemeFocusIndicatorTests (#7459): the ring stays inside the control.
+    [Theory]
+    [InlineData(typeof(DarkPro.CheckBoxVisual))]
+    [InlineData(typeof(DarkPro.RadioButtonVisual))]
+    public void FocusRing_BesideALabel_ShouldStayInsideTheControl(Type visualType)
+    {
+        GraphicalUiElement visual = (GraphicalUiElement)CreateWithDefaults(visualType);
+        visual.UpdateLayout();
+        GraphicalUiElement ring = visual.Children.OfType<GraphicalUiElement>().Single(c => c.Name != null && c.Name.EndsWith("FocusRing"));
+
+        string bounds = $"ring x {ring.AbsoluteLeft}..{ring.AbsoluteLeft + ring.GetAbsoluteWidth()} y {ring.AbsoluteTop}..{ring.AbsoluteTop + ring.GetAbsoluteHeight()}, " +
+            $"control x {visual.AbsoluteLeft}..{visual.AbsoluteLeft + visual.GetAbsoluteWidth()} y {visual.AbsoluteTop}..{visual.AbsoluteTop + visual.GetAbsoluteHeight()}";
+        bool inside = ring.AbsoluteLeft >= visual.AbsoluteLeft && ring.AbsoluteTop >= visual.AbsoluteTop
+            && ring.AbsoluteLeft + ring.GetAbsoluteWidth() <= visual.AbsoluteLeft + visual.GetAbsoluteWidth()
+            && ring.AbsoluteTop + ring.GetAbsoluteHeight() <= visual.AbsoluteTop + visual.GetAbsoluteHeight();
+        inside.ShouldBeTrue($"{visualType.Name}: {bounds}");
+    }
+
     // Code visual, its ring's body shape, the Add Forms template file and that template's body instance.
     // ButtonIcon has no code visual.
     public static IEnumerable<object[]> TemplatePairs()

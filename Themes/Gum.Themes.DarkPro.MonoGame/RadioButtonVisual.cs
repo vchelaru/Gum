@@ -41,9 +41,10 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         RadioBackground.Parent = null;
         FocusedIndicator.Parent = null;
 
-        // Spec is 16-px circle + 8-px gap before the label; base assumed 24+4.
-        TextInstance.X = OuterSize + BoxToLabelGap;
-        TextInstance.Width = -(OuterSize + BoxToLabelGap);
+        // Spec is 16-px circle + 8-px gap before the label; base assumed 24+4. The circle sits
+        // FocusRingInset in so the focus ring stays inside the control (#7459).
+        TextInstance.X = FocusRingInset + OuterSize + BoxToLabelGap;
+        TextInstance.Width = -(FocusRingInset + OuterSize + BoxToLabelGap);
 
         _focusRing = CreateFocusRing();
 
@@ -66,7 +67,7 @@ public class RadioButtonVisual : BaseRadioButtonVisual
         // circles at identical bounds would produce.
         CircleRuntime circle = new CircleRuntime();
         circle.Name = "DarkProRadioOuterFill";
-        circle.X = 0;
+        circle.X = FocusRingInset;
         circle.Y = 0;
         circle.XUnits = GeneralUnitType.PixelsFromSmall;
         circle.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -87,11 +88,11 @@ public class RadioButtonVisual : BaseRadioButtonVisual
     private static CircleRuntime CreateFocusRing()
     {
         // 18-px outer (16 + 2 for the 1-px ring overhang on each side).
-        // The outer rings sit on parent.Left; offset the focus ring by -1 so
-        // it's centered horizontally on the outer ring.
+        // The outer circle sits FocusRingInset from parent.Left, so the ring at
+        // parent.Left is centered on it and stays inside the control.
         CircleRuntime ring = new CircleRuntime();
         ring.Name = "DarkProRadioFocusRing";
-        ring.X = -FocusRingInset;
+        ring.X = 0;
         ring.Y = 0;
         ring.XUnits = GeneralUnitType.PixelsFromSmall;
         ring.YUnits = GeneralUnitType.PixelsFromMiddle;
@@ -111,13 +112,13 @@ public class RadioButtonVisual : BaseRadioButtonVisual
 
     private static CircleRuntime CreateInnerDot()
     {
-        // 8-px filled circle centered on the 16-px outer circle. Outer is at
-        // parent.Left (Left origin), so the inner is offset by (Outer-Inner)/2
-        // = 4 from the left.
+        // 8-px filled circle centered on the 16-px outer circle, which sits
+        // FocusRingInset from parent.Left, so the inner is offset by
+        // FocusRingInset + (Outer-Inner)/2.
         const float inset = (OuterSize - InnerSize) / 2f;
         CircleRuntime dot = new CircleRuntime();
         dot.Name = "DarkProRadioInnerDot";
-        dot.X = inset;
+        dot.X = FocusRingInset + inset;
         dot.Y = 0;
         dot.XUnits = GeneralUnitType.PixelsFromSmall;
         dot.YUnits = GeneralUnitType.PixelsFromMiddle;

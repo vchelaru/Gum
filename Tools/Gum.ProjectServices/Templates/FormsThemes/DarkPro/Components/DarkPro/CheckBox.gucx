@@ -36,7 +36,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="BoxBorder.X" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
+      <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="BoxBorder.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -84,7 +84,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="CheckBoxBackground.X" SetsValue="true">
-      <Value xsi:type="xsd:float">0</Value>
+      <Value xsi:type="xsd:float">1</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="CheckBoxBackground.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -191,7 +191,7 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="float" Name="FocusedIndicator.X" SetsValue="true">
-      <Value xsi:type="xsd:float">-1</Value>
+      <Value xsi:type="xsd:float">0</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="FocusedIndicator.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -312,13 +312,13 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">-24</Value>
+      <Value xsi:type="xsd:float">-25</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TextInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.X" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">25</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="TextInstance.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
