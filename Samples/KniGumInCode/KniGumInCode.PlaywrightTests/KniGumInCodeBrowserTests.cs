@@ -76,6 +76,33 @@ public class KniGumInCodeBrowserTests : IClassFixture<GumBrowserFixture>
     }
 
     [Fact]
+    public async Task TouchTap_WithinOneFrame_ClicksOnce()
+    {
+        GumBounds bounds = await _browser.Page.GumBoundsAsync("OptionsComboBox");
+        bool wasOpen = await _browser.Page.GumVisibleAsync("ListBoxInstance");
+
+        // touchstart and touchend in one task, so no frame runs in between (#9240).
+        async Task TapAsync() => await _browser.Page.EvaluateAsync(@"([x, y]) => {
+            const canvas = document.querySelector('canvas');
+            const touch = new Touch({ identifier: 1, target: canvas, clientX: x, clientY: y });
+            canvas.dispatchEvent(new TouchEvent('touchstart',
+                { bubbles: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] }));
+            canvas.dispatchEvent(new TouchEvent('touchend',
+                { bubbles: true, touches: [], targetTouches: [], changedTouches: [touch] }));
+        }", new[] { bounds.CenterX, bounds.CenterY });
+
+        await TapAsync();
+        await WaitForVisibleAsync("ListBoxInstance", !wasOpen);
+        // A second click would toggle it back.
+        await Task.Delay(500);
+        Assert.Equal(!wasOpen, await _browser.Page.GumVisibleAsync("ListBoxInstance"));
+
+        // Toggle back so the other tests on this page start from the same state.
+        await TapAsync();
+        await WaitForVisibleAsync("ListBoxInstance", wasOpen);
+    }
+
+    [Fact]
     public async Task DoubleClick_SelectsAllTextInATextBox()
     {
         await ClickAsync("TextBox2");
