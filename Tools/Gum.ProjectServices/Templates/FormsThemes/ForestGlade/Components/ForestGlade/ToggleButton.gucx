@@ -916,6 +916,420 @@
         <Value xsi:type="xsd:int">214</Value>
       </Variable>
     </State>
+    <State>
+      <Name>FocusedOff</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">14</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">14</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">4</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">72</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">196</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">15</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">140</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">40</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">140</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">112</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">176</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">245</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">214</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">107</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">59</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">170</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">24</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">24</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">92</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">219</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">178</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">8</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOn</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">40</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">46</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">140</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">112</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">176</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">245</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">214</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledFocusedOff</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">26</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">56</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">68</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">58</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">36</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">26</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Blue2" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurX" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowBlurY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="float" Name="Fill.DropshadowOffsetY" SetsValue="true">
+        <Value xsi:type="xsd:float">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">56</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">68</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">44</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Green2" SetsValue="true">
+        <Value xsi:type="xsd:int">58</Value>
+      </Variable>
+      <Variable Type="bool" Name="Fill.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.Red2" SetsValue="true">
+        <Value xsi:type="xsd:int">36</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
   </Category>
   <Instance Name="Fill" BaseType="Rectangle" />
   <Instance Name="Border" BaseType="Rectangle" />
