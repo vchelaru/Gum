@@ -5,7 +5,7 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="FocusedIndicator.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="FocusedIndicator.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -33,7 +33,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="FocusedIndicator.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">24</Value>
+      <Value xsi:type="xsd:float">26</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="FocusedIndicator.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -75,7 +75,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="Radio.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">8</Value>
+      <Value xsi:type="xsd:float">10</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="Radio.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -93,7 +93,7 @@
       <Value xsi:type="xsd:boolean">false</Value>
     </Variable>
     <Variable Type="float" Name="Radio.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">8</Value>
+      <Value xsi:type="xsd:float">10</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="Radio.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -126,7 +126,7 @@
       <Value xsi:type="xsd:int">252</Value>
     </Variable>
     <Variable Type="float" Name="RadioBackground.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="RadioBackground.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -144,10 +144,10 @@
       <Value xsi:type="xsd:int">239</Value>
     </Variable>
     <Variable Type="float" Name="RadioBackground.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">2</Value>
+      <Value xsi:type="xsd:float">2.5</Value>
     </Variable>
     <Variable Type="float" Name="RadioBackground.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">20</Value>
+      <Value xsi:type="xsd:float">22</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="RadioBackground.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
@@ -194,13 +194,13 @@
       <Value xsi:type="xsd:int">1</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.Width" SetsValue="true">
-      <Value xsi:type="xsd:float">-28</Value>
+      <Value xsi:type="xsd:float">-32</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TextInstance.WidthUnits" SetsValue="true">
       <Value xsi:type="xsd:int">2</Value>
     </Variable>
     <Variable Type="float" Name="TextInstance.X" SetsValue="true">
-      <Value xsi:type="xsd:float">28</Value>
+      <Value xsi:type="xsd:float">32</Value>
     </Variable>
     <Variable Type="HorizontalAlignment" Name="TextInstance.XOrigin" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>

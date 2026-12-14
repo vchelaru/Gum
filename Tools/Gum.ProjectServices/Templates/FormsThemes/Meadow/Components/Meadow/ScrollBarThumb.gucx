@@ -5,7 +5,7 @@
   <State>
     <Name>Default</Name>
     <Variable Type="float" Name="Background.CornerRadius" SetsValue="true">
-      <Value xsi:type="xsd:float">18</Value>
+      <Value xsi:type="xsd:float">9</Value>
     </Variable>
     <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
       <Value xsi:type="xsd:int">160</Value>

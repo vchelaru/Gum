@@ -7,6 +7,9 @@
     <Variable Type="float" Name="Height" SetsValue="true">
       <Value xsi:type="xsd:float">5</Value>
     </Variable>
+    <Variable Type="float" Name="LineInstance.CornerRadius" SetsValue="true">
+      <Value xsi:type="xsd:float">3</Value>
+    </Variable>
     <Variable Type="int" Name="LineInstance.FillBlue" SetsValue="true">
       <Value xsi:type="xsd:int">160</Value>
     </Variable>

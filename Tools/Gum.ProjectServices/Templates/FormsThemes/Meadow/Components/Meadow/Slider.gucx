@@ -50,7 +50,7 @@
       <Value xsi:type="xsd:int">94</Value>
     </Variable>
     <Variable Type="float" Name="TrackBackground.Height" SetsValue="true">
-      <Value xsi:type="xsd:float">8</Value>
+      <Value xsi:type="xsd:float">14</Value>
     </Variable>
     <Variable Type="DimensionUnitType" Name="TrackBackground.HeightUnits" SetsValue="true">
       <Value xsi:type="xsd:int">0</Value>
