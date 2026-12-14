@@ -1023,9 +1023,13 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                         }
                     }
 
+                    // A state layered on the edited one (a forced category state, #9222) may set the same variable.
+                    if (didPush)
+                    {
+                        _wireframeObjectManager.ReapplySelectedStateLayers();
+                    }
                     _wireframeObjectManager.RootGue?.ApplyVariableReferences(state);
                     _wireframeObjectManager.ResetRestrictedVariables();
-                    //gue.ApplyVariableReferences(_selectedState.SelectedStateSave);
 
                     handledByDirectSet = didPush && !disposedFile;
 

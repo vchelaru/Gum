@@ -359,6 +359,14 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         return BehaviorToolOnlyReferencesApplier.GetActiveCategoryStates(elementSave);
     }
 
+    public void ReapplySelectedStateLayers()
+    {
+        if (RootGue != null && ElementShowing != null)
+        {
+            ApplySelectedStateAfterCreation(RootGue, ElementShowing);
+        }
+    }
+
     /// <summary>
     /// Applies the selected state to a freshly created wireframe root. The default state was already applied
     /// by <c>ToGraphicalUiElement</c> (SetInitialState) inside CreateGraphicalUiElement, so it must not be
