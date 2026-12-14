@@ -1878,9 +1878,9 @@ public partial class CustomSetPropertyOnRenderable
     /// the parameter must stay typed as TextRuntime there or overload resolution fails to find it.
     /// </remarks>
 #if FRB
-    static BmfcSave BuildFontSyncBmfcSave(GraphicalUiElement textRuntime, string? fontFilePath)
+    internal static BmfcSave BuildFontSyncBmfcSave(GraphicalUiElement textRuntime, string? fontFilePath)
 #else
-    static BmfcSave BuildFontSyncBmfcSave(Gum.GueDeriving.TextRuntime textRuntime, string? fontFilePath)
+    internal static BmfcSave BuildFontSyncBmfcSave(Gum.GueDeriving.TextRuntime textRuntime, string? fontFilePath)
 #endif
     {
         BmfcSave bmfcSave = new BmfcSave();

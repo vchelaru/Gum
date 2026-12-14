@@ -81,6 +81,45 @@ public class TextRuntimeFontOversamplingTests : BaseTestClass
         }
     }
 
+    // Issue #9215: the oversampled font must bake the project's ranges, as the native font does, or a
+    // character outside the default ranges (a CJK subset) draws as '?' once zoom triggers oversampling.
+    [Fact]
+    public void RegenerateOversampledFont_WithProjectFontRanges_BakesTheProjectRanges()
+    {
+        bool savedUseFontOversampling = TextRuntime.UseFontOversampling;
+        IInMemoryFontCreator? savedCreator = CustomSetPropertyOnRenderable.InMemoryFontCreator;
+        try
+        {
+            var stubFont = new BitmapFont((Texture2D)null!, StubFontData);
+            stubFont.SetFontPattern(256, 256);
+            var creator = new CapturingInMemoryFontCreator(stubFont);
+
+            GumProjectSave project = new GumProjectSave();
+            project.FontRanges = "32-126";
+            project.FontRangeEntries.Add(new FontRangeEntry { FontFamily = "NotoSansSC", Ranges = "32-126,19968-19970" });
+            Gum.Managers.ObjectFinder.Self.GumProjectSave = project;
+
+            TextRuntime.UseFontOversampling = true;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = creator;
+
+            TextRuntime textRuntime = new();
+            textRuntime.Font = "NotoSansSC";
+            textRuntime.FontSize = 20;
+
+            textRuntime.RegenerateOversampledFont(2.5f).ShouldBeTrue();
+
+            creator.CapturedBmfcSave.ShouldNotBeNull();
+            creator.CapturedBmfcSave!.FontSize.ShouldBe(50f);
+            creator.CapturedBmfcSave.Ranges.ShouldBe("32-126,19968-19970");
+            creator.CapturedBmfcSave.RangesAreFontSpecific.ShouldBeTrue();
+        }
+        finally
+        {
+            TextRuntime.UseFontOversampling = savedUseFontOversampling;
+            CustomSetPropertyOnRenderable.InMemoryFontCreator = savedCreator;
+        }
+    }
+
     [Fact]
     public void RegenerateOversampledFont_RequestsExactFractionalRasterSize_WithoutRounding()
     {
@@ -1107,6 +1146,7 @@ char id=32 x=0 y=0 width=9 height=13 xoffset=0 yoffset=4 xadvance=9 page=0 chnl=
 
         public bool WasCalled { get; private set; }
         public float CapturedFontSize { get; private set; }
+        public BmfcSave? CapturedBmfcSave { get; private set; }
 
         public void ResetCallTracking() => WasCalled = false;
 
@@ -1114,6 +1154,7 @@ char id=32 x=0 y=0 width=9 height=13 xoffset=0 yoffset=4 xadvance=9 page=0 chnl=
         {
             WasCalled = true;
             CapturedFontSize = bmfcSave.FontSize;
+            CapturedBmfcSave = bmfcSave;
             return _fontToReturn;
         }
     }
