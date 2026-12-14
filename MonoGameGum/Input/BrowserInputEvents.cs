@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using Gum.Wireframe;
 using Microsoft.Xna.Framework.Input;
 
 namespace Gum.Input;
@@ -10,9 +11,10 @@ namespace Gum.Input;
 /// Feeds the browser's mouse button and key events to a <see cref="Cursor"/> and a <see cref="Keyboard"/>
 /// in web builds (KNI and MonoGame, #9129, #9134). Their browser input keeps only the latest state, so a
 /// press and release that both land between two frames (such as Playwright's click or key press) never
-/// show up in <c>Mouse.GetState</c> or <c>Keyboard.GetState</c>.
+/// show up in <c>Mouse.GetState</c> or <c>Keyboard.GetState</c>. Code outside Gum receives the button events
+/// through <see cref="MouseButtonChanged"/>.
 /// </summary>
-internal sealed partial class BrowserInputEvents
+public sealed partial class BrowserInputEvents
 {
     const int KnownButtons = (int)(Cursor.MouseButtonFlags.Left | Cursor.MouseButtonFlags.Right | Cursor.MouseButtonFlags.Middle);
 
@@ -24,20 +26,22 @@ internal sealed partial class BrowserInputEvents
     /// <summary>The instance the browser window feeds; GumService attaches its cursor and keyboard here.</summary>
     public static BrowserInputEvents Default { get; } = new BrowserInputEvents();
 
+    internal BrowserInputEvents() { }
+
     // One cursor and one keyboard at a time, so those from an earlier Initialize stop receiving events.
     Cursor? _cursor;
     Keyboard? _keyboard;
     bool _isListeningToBrowser;
 
     /// <summary>Makes the cursor the one that receives the browser's button events, replacing any earlier one.</summary>
-    public void Attach(Cursor cursor)
+    internal void Attach(Cursor cursor)
     {
         _cursor = cursor;
         ListenToBrowserOnce();
     }
 
     /// <summary>Makes the keyboard the one that receives the browser's key events, replacing any earlier one.</summary>
-    public void Attach(Keyboard keyboard)
+    internal void Attach(Keyboard keyboard)
     {
         _keyboard = keyboard;
         ListenToBrowserOnce();
@@ -52,7 +56,7 @@ internal sealed partial class BrowserInputEvents
     }
 
     /// <summary>Stops delivering events to any cursor or keyboard.</summary>
-    public void Detach()
+    internal void Detach()
     {
         _cursor = null;
         _keyboard = null;
@@ -67,17 +71,46 @@ internal sealed partial class BrowserInputEvents
         }
     }
 
+    /// <summary>
+    /// Raised for each mouse button press and release the browser reports, as it happens rather than at
+    /// the next frame, so code with its own polled cursor can also see presses and releases that land
+    /// between two frames. Raised only in web builds, from the first <c>GumService.Initialize</c> on, and
+    /// still raised after <c>GumService.Uninitialize</c>, including for the mouse events a browser
+    /// synthesizes after a touch (see <see cref="BrowserMouseButtonChange.Device"/>).
+    /// </summary>
+    public event Action<BrowserMouseButtonChange>? MouseButtonChanged;
+
+    // The pointerType of the latest pointerdown. A browser fires mousedown and mouseup after a touch
+    // too, always after that touch's pointerdown, so this tells those apart from a real mouse.
+    string? _lastPointerType;
+
+    static InputDevice? ToDevice(string? pointerType) => pointerType switch
+    {
+        "touch" => InputDevice.TouchScreen,
+        "mouse" or "pen" => InputDevice.Mouse,
+        _ => null
+    };
+
     // The DOM reports the buttons held after the event, not the one that changed. The cursor
     // keeps only the buttons whose state this changes. x and y are where the pointer was, in the
-    // same units as the cursor's polled mouse, or null if unknown.
+    // same units as the cursor's polled mouse, or null if unknown. pointerType is the DOM
+    // PointerEvent.pointerType of the pointer that caused it, or null if unknown.
 
     /// <summary>A mousedown, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseDown(int buttons, int? x = null, int? y = null) =>
-        _cursor?.RecordMouseButtonsDown((Cursor.MouseButtonFlags)(buttons & KnownButtons), x, y);
+    internal void RaiseMouseDown(int buttons, int? x = null, int? y = null, string? pointerType = null)
+    {
+        Cursor.MouseButtonFlags held = (Cursor.MouseButtonFlags)(buttons & KnownButtons);
+        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(held, isDown: true, x, y, ToDevice(pointerType)));
+        _cursor?.RecordMouseButtonsDown(held, x, y);
+    }
 
     /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
-    internal void RaiseMouseUp(int buttons, int? x = null, int? y = null) =>
-        _cursor?.RecordMouseButtonsUp((Cursor.MouseButtonFlags)(~buttons & KnownButtons), x, y);
+    internal void RaiseMouseUp(int buttons, int? x = null, int? y = null, string? pointerType = null)
+    {
+        Cursor.MouseButtonFlags released = (Cursor.MouseButtonFlags)(~buttons & KnownButtons);
+        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(released, isDown: false, x, y, ToDevice(pointerType)));
+        _cursor?.RecordMouseButtonsUp(released, x, y);
+    }
 
     /// <summary>
     /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
@@ -155,10 +188,21 @@ internal sealed partial class BrowserInputEvents
     [MethodImpl(MethodImplOptions.NoInlining)]
     void ListenToBrowser()
     {
+        // Capture phase, so the pointer type is known before any mousedown listener runs.
+        AddWindowEventListener("pointerdown", pointerEvent => OnPointerDown(pointerEvent), useCapture: true);
         AddWindowEventListener("mousedown", mouseEvent => OnMouseEvent(mouseEvent, isDown: true), useCapture: false);
         AddWindowEventListener("mouseup", mouseEvent => OnMouseEvent(mouseEvent, isDown: false), useCapture: false);
         AddWindowEventListener("keydown", keyEvent => OnKeyEvent(keyEvent, isDown: true), useCapture: false);
         AddWindowEventListener("keyup", keyEvent => OnKeyEvent(keyEvent, isDown: false), useCapture: false);
+    }
+
+    [SupportedOSPlatform("browser")]
+    void OnPointerDown(JSObject pointerEvent)
+    {
+        using (pointerEvent)
+        {
+            _lastPointerType = pointerEvent.GetPropertyAsString("pointerType");
+        }
     }
 
     [SupportedOSPlatform("browser")]
@@ -183,11 +227,11 @@ internal sealed partial class BrowserInputEvents
         }
         if (isDown)
         {
-            RaiseMouseDown(buttons, x, y);
+            RaiseMouseDown(buttons, x, y, _lastPointerType);
         }
         else
         {
-            RaiseMouseUp(buttons, x, y);
+            RaiseMouseUp(buttons, x, y, _lastPointerType);
         }
     }
 
@@ -289,4 +333,43 @@ internal sealed partial class BrowserInputEvents
     [JSImport("globalThis.addEventListener")]
     private static partial void AddWindowEventListener(string type,
         [JSMarshalAs<JSType.Function<JSType.Object>>] Action<JSObject> listener, bool useCapture);
+}
+
+/// <summary>A mouse button press or release reported by the browser (<see cref="BrowserInputEvents.MouseButtonChanged"/>).</summary>
+public readonly struct BrowserMouseButtonChange
+{
+    internal BrowserMouseButtonChange(Cursor.MouseButtonFlags buttons, bool isDown, int? x, int? y, InputDevice? device)
+    {
+        Buttons = buttons;
+        IsDown = isDown;
+        X = x;
+        Y = y;
+        Device = device;
+    }
+
+    /// <summary>
+    /// The buttons this may have changed. The DOM reports which buttons are held after the event, not the
+    /// one that changed, so for a press this is every button held after it, and for a release every button
+    /// up after it; a button already in that state did not change.
+    /// </summary>
+    public Cursor.MouseButtonFlags Buttons { get; }
+
+    /// <summary>True for a press, false for a release.</summary>
+    public bool IsDown { get; }
+
+    /// <summary>
+    /// Where the pointer was when it happened, in the same units as <c>Mouse.GetState</c> (CSS pixels on
+    /// KNI), or null if unknown.
+    /// </summary>
+    public int? X { get; }
+
+    /// <inheritdoc cref="X"/>
+    public int? Y { get; }
+
+    /// <summary>
+    /// The device that caused it, from the DOM <c>PointerEvent.pointerType</c>: <see cref="InputDevice.Mouse"/>
+    /// for a mouse or pen, <see cref="InputDevice.TouchScreen"/> for the mouse events a browser fires after a
+    /// touch, or null if unknown.
+    /// </summary>
+    public InputDevice? Device { get; }
 }

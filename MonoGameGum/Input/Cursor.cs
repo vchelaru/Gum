@@ -513,7 +513,7 @@ public Cursor(Microsoft.Xna.Framework.GameWindow? gameWindow)
 
     /// <summary>Mouse buttons as bits, with the values of the DOM <c>MouseEvent.buttons</c> mask.</summary>
     [Flags]
-    internal enum MouseButtonFlags
+    public enum MouseButtonFlags
     {
         None = 0,
         Left = 1,
