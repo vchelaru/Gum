@@ -144,7 +144,7 @@
       <Value xsi:type="xsd:int">30</Value>
     </Variable>
     <Variable Type="float" Name="RadioBackground.StrokeWidth" SetsValue="true">
-      <Value xsi:type="xsd:float">1</Value>
+      <Value xsi:type="xsd:float">2</Value>
     </Variable>
     <Variable Type="float" Name="RadioBackground.Width" SetsValue="true">
       <Value xsi:type="xsd:float">20</Value>
