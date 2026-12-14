@@ -22,8 +22,6 @@ namespace Gum.Themes.Tests;
 /// <item>Meadow ListBoxItem: the code visual draws a 2px inset outline on a selected row; the template has no
 /// such instance.</item>
 /// <item>Meadow ScrollBarThumb: the template has a FocusedIndicator ring; the code thumb has none.</item>
-/// <item>Meadow SliderThumb: the template body has a 2px teal border; the code body is a plain filled circle.
-/// Both read as a deliberate look, so the body stroke is not compared.</item>
 /// <item>Text inside a TextBox/PasswordBox clip container: the two sides offset the clip container differently,
 /// so the text X values are not comparable one to one.</item>
 /// </list>
@@ -69,7 +67,7 @@ public class ThemeTemplateGeometryParityTests
         yield return new object[] { "Meadow", typeof(Meadow.TabControlVisual), "MeadowTabControlFill", "TabControl", "ContentBackground", "W,H,R" };
         yield return new object[] { "Meadow", typeof(Meadow.TabControlVisual), "MeadowTabControlBorder", "TabControl", "BorderInstance", "W,H,R,S" };
         yield return new object[] { "Meadow", typeof(Meadow.SliderVisual), "MeadowSliderTrack", "Slider", "TrackBackground", "W,H,R" };
-        yield return new object[] { "Meadow", typeof(Meadow.SliderThumbVisual), "MeadowSliderThumbBody", "SliderThumb", "Body", "W,H" };
+        yield return new object[] { "Meadow", typeof(Meadow.SliderThumbVisual), "MeadowSliderThumbBody", "SliderThumb", "Body", "W,H,S" };
         yield return new object[] { "Meadow", typeof(Meadow.SliderThumbVisual), "MeadowSliderThumbFocusRing", "SliderThumb", "FocusedIndicator", "W,H,S" };
         yield return new object[] { "Meadow", typeof(Meadow.ScrollBarThumbVisual), "MeadowScrollThumbBody", "ScrollBarThumb", "Background", "W,H,R,S" };
         yield return new object[] { "Meadow", typeof(Meadow.ProgressBarVisual), "IndicatorInstance", "ProgressBar", "IndicatorInstance", "W,H,R" };
