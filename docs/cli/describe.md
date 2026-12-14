@@ -15,14 +15,7 @@ Lists the variables a Screen, Component or standard element can set with [edit](
 
 ## Output
 
-Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept. A standard variable that needs a newer project version than the project's is left out of the list and named after it, with the version it needs:
-
-```
-Not available at project version 4:
-  ColorOperation  needs version 5
-```
-
-This section appears only when the project's version hides a variable.
+Each variable shows its name and type. A Forms control also lists its behavior properties, such as `Minimum` and `Value` on a Slider. An enum variable, such as `ChildrenLayout`, and a state variable, such as `SizeState`, also list the values they accept.
 
 ```
 Hud
@@ -36,6 +29,19 @@ States: Default
 Categories:
   Size: Big, Normal
 ```
+
+Some standard variables need a higher project version than the project has. `describe` leaves these out of the list and names them after the variables, with the version each one needs:
+
+```
+Not available at project version 4:
+  ColorOperation  needs version 5
+```
+
+This section appears only when the project's version hides a variable.
+
+{% hint style="info" %}
+Available in January 2027, or now if building Gum from source.
+{% endhint %}
 
 The states and categories are the element's own, which `setVariable` and `clearVariable` name with `state` and `category`. With `--instance` they are still the element's, since the instance's values are set in the element's states.
 
