@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
+using Gum.Wireframe;
 using Microsoft.Xna.Framework.Input;
 
 namespace Gum.Input;
@@ -73,13 +74,20 @@ public sealed partial class BrowserInputEvents
     /// the next frame, so code with its own polled cursor can also see presses and releases that land
     /// between two frames. Raised only in web builds, while a Gum cursor is attached (after
     /// <c>GumService.Initialize</c>), including for the mouse events a browser synthesizes after a touch
-    /// (see <see cref="BrowserMouseButtonChange.PointerType"/>).
+    /// (see <see cref="BrowserMouseButtonChange.Device"/>).
     /// </summary>
     public event Action<BrowserMouseButtonChange>? MouseButtonChanged;
 
     // The pointerType of the latest pointerdown. A browser fires mousedown and mouseup after a touch
     // too, always after that touch's pointerdown, so this tells those apart from a real mouse.
     string? _lastPointerType;
+
+    static InputDevice? ToDevice(string? pointerType) => pointerType switch
+    {
+        "touch" => InputDevice.TouchScreen,
+        "mouse" or "pen" => InputDevice.Mouse,
+        _ => null
+    };
 
     // The DOM reports the buttons held after the event, not the one that changed. The cursor
     // keeps only the buttons whose state this changes. x and y are where the pointer was, in the
@@ -90,26 +98,17 @@ public sealed partial class BrowserInputEvents
     internal void RaiseMouseDown(int buttons, int? x = null, int? y = null, string? pointerType = null)
     {
         Cursor.MouseButtonFlags held = (Cursor.MouseButtonFlags)(buttons & KnownButtons);
-        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(held, isDown: true, x, y, pointerType));
-        // Gum's cursor reads touches from the touch panel, so a touch's mouse events would push it twice.
-        if (pointerType != TouchPointerType)
-        {
-            _cursor?.RecordMouseButtonsDown(held, x, y);
-        }
+        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(held, isDown: true, x, y, ToDevice(pointerType)));
+        _cursor?.RecordMouseButtonsDown(held, x, y);
     }
 
     /// <summary>A mouseup, with the DOM <c>MouseEvent.buttons</c> mask held after it.</summary>
     internal void RaiseMouseUp(int buttons, int? x = null, int? y = null, string? pointerType = null)
     {
         Cursor.MouseButtonFlags released = (Cursor.MouseButtonFlags)(~buttons & KnownButtons);
-        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(released, isDown: false, x, y, pointerType));
-        if (pointerType != TouchPointerType)
-        {
-            _cursor?.RecordMouseButtonsUp(released, x, y);
-        }
+        MouseButtonChanged?.Invoke(new BrowserMouseButtonChange(released, isDown: false, x, y, ToDevice(pointerType)));
+        _cursor?.RecordMouseButtonsUp(released, x, y);
     }
-
-    const string TouchPointerType = "touch";
 
     /// <summary>
     /// A keydown, with the DOM <c>KeyboardEvent.keyCode</c>, <c>location</c> and the <c>tagName</c> of the
@@ -337,13 +336,13 @@ public sealed partial class BrowserInputEvents
 /// <summary>A mouse button press or release reported by the browser (<see cref="BrowserInputEvents.MouseButtonChanged"/>).</summary>
 public readonly struct BrowserMouseButtonChange
 {
-    internal BrowserMouseButtonChange(Cursor.MouseButtonFlags buttons, bool isDown, int? x, int? y, string? pointerType)
+    internal BrowserMouseButtonChange(Cursor.MouseButtonFlags buttons, bool isDown, int? x, int? y, InputDevice? device)
     {
         Buttons = buttons;
         IsDown = isDown;
         X = x;
         Y = y;
-        PointerType = pointerType;
+        Device = device;
     }
 
     /// <summary>
@@ -366,9 +365,9 @@ public readonly struct BrowserMouseButtonChange
     public int? Y { get; }
 
     /// <summary>
-    /// The DOM <c>PointerEvent.pointerType</c> of the pointer that caused it: "mouse", "pen" or "touch",
-    /// or null if unknown. A browser also fires mouse events after a touch; skip "touch" when touches
-    /// already reach you through the touch panel, or the tap counts twice.
+    /// The device that caused it, from the DOM <c>PointerEvent.pointerType</c>: <see cref="InputDevice.Mouse"/>
+    /// for a mouse or pen, <see cref="InputDevice.TouchScreen"/> for the mouse events a browser fires after a
+    /// touch, or null if unknown.
     /// </summary>
-    public string? PointerType { get; }
+    public InputDevice? Device { get; }
 }
