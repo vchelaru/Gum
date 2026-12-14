@@ -220,13 +220,18 @@ public class ToggleButton : ButtonBase
         // Toggle visuals have no Indeterminate states, so an indeterminate toggle shows Off.
         bool? checkedForState = IsChecked == null && !HasIndeterminateStates ? false : IsChecked;
 
-        ApplyInteractionState(StateCategoryName, GetDesiredStateWithChecked(checkedForState));
+        ApplyInteractionState(StateCategoryName, StatePropertyName, GetDesiredStateWithChecked(checkedForState));
     }
 
     /// <summary>
     /// The visual's category that receives the interaction state, without the "State" suffix.
     /// </summary>
     private protected virtual string StateCategoryName => "ToggleCategory";
+
+    /// <summary>
+    /// <see cref="StateCategoryName"/> plus "State", the property the state is set through.
+    /// </summary>
+    private protected virtual string StatePropertyName => "ToggleCategoryState";
 
     /// <summary>
     /// Whether the visual's category defines Indeterminate states for a null <see cref="IsChecked"/>.

@@ -26,6 +26,8 @@ public class CheckBox : ToggleButton
 
     private protected override string StateCategoryName => "CheckBoxCategory";
 
+    private protected override string StatePropertyName => "CheckBoxCategoryState";
+
     private protected override bool HasIndeterminateStates => true;
 
     #endregion

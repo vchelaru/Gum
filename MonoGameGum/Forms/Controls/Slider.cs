@@ -389,7 +389,7 @@ public class Slider : ThumbRangeBase, IInputReceiver
             return;
 
         var state = GetDesiredState();
-        ApplyInteractionState(SliderCategoryName, state);
+        ApplyInteractionState(SliderCategoryName, SliderCategoryName + "State", state);
     }
 
     /// <inheritdoc/>

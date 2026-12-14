@@ -3274,11 +3274,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     /// Applies a state from <see cref="GetDesiredState"/> (optionally with a suffix such as On) to the
     /// category. Visuals made before the Focused states lack them, so when the category has no such state
     /// the matching non-focused one is applied instead (FocusedOn becomes EnabledOn, HighlightedFocused
-    /// becomes Highlighted, DisabledFocused becomes Disabled).
+    /// becomes Highlighted, DisabledFocused becomes Disabled). <paramref name="statePropertyName"/> is
+    /// the category name plus "State", passed in so the call allocates nothing.
     /// </summary>
-    private protected void ApplyInteractionState(string categoryName, string stateName)
+    private protected void ApplyInteractionState(string categoryName, string statePropertyName, string stateName)
     {
-        if (Visual.Categories.TryGetValue(categoryName, out StateSaveCategory? category) &&
+        if (Visual.TryGetCategory(categoryName, out StateSaveCategory? category) &&
             !ContainsState(category, stateName))
         {
             if (stateName.StartsWith(FocusedStateName))
@@ -3290,7 +3291,7 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                 stateName = stateName.Replace(FocusedStateName, string.Empty);
             }
         }
-        Visual.SetProperty(categoryName + "State", stateName);
+        Visual.SetProperty(statePropertyName, stateName);
     }
 
     private static bool ContainsState(StateSaveCategory category, string stateName)

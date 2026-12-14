@@ -1435,7 +1435,7 @@ public class ComboBox :
     {
         var state = base.GetDesiredState();
 
-        ApplyInteractionState("ComboBoxCategory", state);
+        ApplyInteractionState("ComboBoxCategory", "ComboBoxCategoryState", state);
     }
 
     #endregion

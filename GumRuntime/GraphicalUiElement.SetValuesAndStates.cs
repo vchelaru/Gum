@@ -2113,6 +2113,16 @@ public partial class GraphicalUiElement
     }
 
     /// <summary>
+    /// Finds the category with the given name. Unlike reading <see cref="Categories"/>, this does not copy
+    /// categories shared with other instances, so it allocates nothing.
+    /// </summary>
+    public bool TryGetCategory(string categoryName, [NotNullWhen(true)] out StateSaveCategory? category)
+    {
+        category = null;
+        return mCategories != null && mCategories.TryGetValue(categoryName, out category);
+    }
+
+    /// <summary>
     /// Records the state as applied in the category without applying it, so <see cref="GetAppliedState"/>
     /// returns it. Generated Fully In Code <c>&lt;Category&gt;State</c> setters call it after setting the
     /// state's values in code; other code should call <see cref="ApplyState(string, string)"/>.

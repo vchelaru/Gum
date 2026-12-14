@@ -1255,7 +1255,7 @@ public class ItemsControl : ScrollViewer
     public override void UpdateState()
     {
         base.UpdateState();
-        ApplyInteractionState(ItemsControlCategoryName, GetDesiredState());
+        ApplyInteractionState(ItemsControlCategoryName, ItemsControlCategoryName + "State", GetDesiredState());
     }
 
     public const string ItemsControlCategoryName = "ItemsControlCategory";

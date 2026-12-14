@@ -114,6 +114,8 @@ public class RadioButton : ToggleButton
 
     private protected override string StateCategoryName => "RadioButtonCategory";
 
+    private protected override string StatePropertyName => "RadioButtonCategoryState";
+
     private protected override bool HasIndeterminateStates => true;
 
 
