@@ -116,6 +116,11 @@ public class CompositeInstanceMember : InstanceMember
         {
             ContextMenuEvents[item.Key] = item.Value;
         }
+        ContextMenuIcons.Clear();
+        foreach (KeyValuePair<string, string> item in other.ContextMenuIcons)
+        {
+            ContextMenuIcons[item.Key] = item.Value;
+        }
         SimulateValueChanged();
         OnPropertyChanged(nameof(DisplayName));
     }

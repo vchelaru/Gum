@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.ViewModels;
 using Gum.Plugins;
 using Gum.Menus;
 using Gum.Plugins.BaseClasses;
@@ -32,7 +33,7 @@ public class MainGumFormsPlugin : PluginBase
 
     public override void StartUp()
     {
-        _addFormsMenuItem = AddMenuEntry(HandleAddFormsComponents, "Content", "Add Forms Components");
+        _addFormsMenuItem = AddMenuEntry(new[] { "Content", "Add Forms Components" }, HandleAddFormsComponents, ContextMenuIconKeys.FormsComponents);
 
         this.ProjectLoad += HandleProjectLoaded;
         this.AfterProjectSave += HandleProjectSave;
@@ -61,7 +62,7 @@ public class MainGumFormsPlugin : PluginBase
         }
         else if (shouldShow && !isShown)
         {
-            _addFormsMenuItem = AddMenuEntry(HandleAddFormsComponents, "Content", "Add Forms Components");
+            _addFormsMenuItem = AddMenuEntry(new[] { "Content", "Add Forms Components" }, HandleAddFormsComponents, ContextMenuIconKeys.FormsComponents);
         }
     }
 

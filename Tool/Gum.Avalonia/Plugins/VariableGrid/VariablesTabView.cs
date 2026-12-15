@@ -246,26 +246,8 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
         }
     }
 
-    private void AttachBehaviorVariablesMenu()
-    {
-        ContextMenu menu = new ContextMenu();
-        menu.Opening += (_, e) =>
-        {
-            menu.Items.Clear();
-            if (_viewModel != null)
-            {
-                foreach (ContextMenuItemViewModel item in _viewModel.BehaviorVariablesContextMenuItems)
-                {
-                    MenuItem menuItem = new MenuItem { Header = item.Text };
-                    ContextMenuItemViewModel captured = item;
-                    menuItem.Click += (_, _) => MenuItemActions.InvokeAfterClose(() => captured.Action?.Invoke());
-                    menu.Items.Add(menuItem);
-                }
-            }
-            e.Cancel = menu.Items.Count == 0;
-        };
-        _behaviorVariables.ContextMenu = menu;
-    }
+    private void AttachBehaviorVariablesMenu() =>
+        _behaviorVariables.ContextMenu = AvaloniaContextMenus.CreateRebuildingMenu(() => _viewModel?.BehaviorVariablesContextMenuItems);
 }
 
 /// <summary>A <see cref="System.Drawing.Color"/> as an Avalonia brush.</summary>

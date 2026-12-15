@@ -308,6 +308,7 @@ public partial class ElementAnimationsViewModel : ViewModel
         AnimationRightClickItems.Add(new ContextMenuItemViewModel
         {
             Text = "Add Animation",
+            IconKey = ContextMenuIconKeys.Add,
             Action = AddAnimation
         });
 
@@ -316,30 +317,35 @@ public partial class ElementAnimationsViewModel : ViewModel
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Rename Animation",
+                IconKey = ContextMenuIconKeys.Rename,
                 Action = HandleRenameAnimation
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Squash/Stretch Frame Times",
+                IconKey = ContextMenuIconKeys.FrameTimes,
                 Action = HandleSquashStretchTimes
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Delete Animation",
+                IconKey = ContextMenuIconKeys.Delete,
                 Action = HandleDeleteAnimation
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Duplicate Animation",
+                IconKey = ContextMenuIconKeys.Duplicate,
                 Action = HandleDuplicateAnimation
             });
 
             AnimationRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = SelectedAnimation.Loops ? "Set to Single Play" : "Set to Looping",
+                IconKey = SelectedAnimation.Loops ? ContextMenuIconKeys.PlayOnce : ContextMenuIconKeys.Loop,
                 Action = () =>
                 {
                     SelectedAnimation.ToggleLoop();
@@ -355,23 +361,26 @@ public partial class ElementAnimationsViewModel : ViewModel
 
         if (SelectedAnimation != null)
         {
-            var addKeyframe = new ContextMenuItemViewModel { Text = "Add Keyframe" };
+            var addKeyframe = new ContextMenuItemViewModel { Text = "Add Keyframe", IconKey = ContextMenuIconKeys.Add };
 
             addKeyframe.Children.Add(new ContextMenuItemViewModel
             {
                 Text = "State",
+                IconKey = ContextMenuIconKeys.State,
                 Action = () => AddStateKeyframeRequested?.Invoke(this, EventArgs.Empty)
             });
 
             addKeyframe.Children.Add(new ContextMenuItemViewModel
             {
                 Text = "Sub-Animation",
+                IconKey = ContextMenuIconKeys.Animations,
                 Action = AddSubAnimation
             });
 
             addKeyframe.Children.Add(new ContextMenuItemViewModel
             {
                 Text = "Named Event",
+                IconKey = ContextMenuIconKeys.NamedEvent,
                 Action = AddNamedEvent
             });
 
@@ -383,6 +392,7 @@ public partial class ElementAnimationsViewModel : ViewModel
             AnimationStateRightClickItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Delete Keyframe",
+                IconKey = ContextMenuIconKeys.Delete,
                 // Routes through the same method as the Delete hotkey so both get the confirmation
                 // prompt and clear the selection identically.
                 Action = DeleteSelectedKeyframe

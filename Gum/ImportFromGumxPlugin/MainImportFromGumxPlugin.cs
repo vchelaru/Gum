@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.ViewModels;
 using Gum.Logic.FileWatch;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
@@ -39,7 +40,7 @@ public class MainImportFromGumxPlugin : PluginBase
 
     public override void StartUp()
     {
-        AddMenuEntry(HandleImportFromGumx, "Content", "Import", ".gumx…");
+        AddMenuEntry(new[] { "Content", "Import", ".gumx…" }, HandleImportFromGumx, ContextMenuIconKeys.ImportFile);
     }
 
     private void HandleImportFromGumx()

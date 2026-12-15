@@ -1,4 +1,5 @@
 ﻿using System;
+using Gum.ViewModels;
 using Gum.Commands;
 using Gum.Managers;
 using Gum.DataTypes;
@@ -42,10 +43,10 @@ public class MainFontPlugin : CorePriorityPlugin
 
     public override void StartUp()
     {
-        AddMenuEntry(HandleClearFontCache, "Content", "Clear Font Cache");
-        AddMenuEntry(async () => await HandleRefreshFontCache(forceRecreate: false), "Content", "Re-create missing font files");
-        AddMenuEntry(async () => await HandleRefreshFontCache(forceRecreate: true), "Content", "Force re-create all font files");
-        AddMenuEntry(HandleViewFontCache, "Content", "View Font Cache");
+        AddMenuEntry(new[] { "Content", "Clear Font Cache" }, HandleClearFontCache, ContextMenuIconKeys.ClearCache);
+        AddMenuEntry(new[] { "Content", "Re-create missing font files" }, async () => await HandleRefreshFontCache(forceRecreate: false), ContextMenuIconKeys.Regenerate);
+        AddMenuEntry(new[] { "Content", "Force re-create all font files" }, async () => await HandleRefreshFontCache(forceRecreate: true), ContextMenuIconKeys.ForceRegenerate);
+        AddMenuEntry(new[] { "Content", "View Font Cache" }, HandleViewFontCache, ContextMenuIconKeys.Fonts);
 
 
 

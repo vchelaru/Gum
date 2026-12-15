@@ -1,4 +1,5 @@
 using Gum.Menus;
+using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.Logic.FileWatch;
 using Gum.Plugins.BaseClasses;
@@ -53,7 +54,7 @@ public class MainFileWatchPlugin : CorePriorityPlugin
         pluginTab.TabShown += HandleTabShown;
         pluginTab.CanClose = true;
 
-        showFileWatchMenuItem = AddMenuEntry(HandleShowFileWatch, "View", "Show File Watch");
+        showFileWatchMenuItem = AddMenuEntry(new[] { "View", "Show File Watch" }, HandleShowFileWatch, ContextMenuIconKeys.Show);
 
         // The timer only feeds the tab's own display, so it runs while the tab is shown (see
         // HandleTabShown) and not otherwise: it is a thread-pool timer that hops to the UI thread

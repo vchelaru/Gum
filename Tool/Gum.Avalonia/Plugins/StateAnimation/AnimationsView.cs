@@ -15,6 +15,7 @@ using Avalonia.VisualTree;
 using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
+using Gum.ViewModels;
 using StateAnimationPlugin;
 using StateAnimationPlugin.ViewModels;
 using Gum.Avalonia.Themes;
@@ -226,9 +227,9 @@ public sealed class AnimationsView : Grid
         Button add = new Button { Content = "+", Padding = new Thickness(6, 0) };
         ToolTip.SetTip(add, "Add a keyframe");
         MenuFlyout addMenu = new MenuFlyout();
-        addMenu.Items.Add(CreateMenuItem("State", () => AddStateKeyframeRequested?.Invoke()));
-        addMenu.Items.Add(CreateMenuItem("Sub-Animation", () => ViewModel?.AddSubAnimation()));
-        addMenu.Items.Add(CreateMenuItem("Named Event", () => ViewModel?.AddNamedEvent()));
+        addMenu.Items.Add(CreateMenuItem("State", ContextMenuIconKeys.State, () => AddStateKeyframeRequested?.Invoke()));
+        addMenu.Items.Add(CreateMenuItem("Sub-Animation", ContextMenuIconKeys.Animations, () => ViewModel?.AddSubAnimation()));
+        addMenu.Items.Add(CreateMenuItem("Named Event", ContextMenuIconKeys.NamedEvent, () => ViewModel?.AddNamedEvent()));
         add.Flyout = addMenu;
 
         ListBox keyframes = new ListBox
@@ -391,9 +392,9 @@ public sealed class AnimationsView : Grid
         return button;
     }
 
-    private static MenuItem CreateMenuItem(string header, Action action)
+    private static MenuItem CreateMenuItem(string header, string iconKey, Action action)
     {
-        MenuItem item = new MenuItem { Header = header };
+        MenuItem item = new MenuItem { Header = header, Icon = AvaloniaContextMenus.CreateIcon(iconKey, AvaloniaContextMenus.DefaultIconSize) };
         item.Click += (_, _) => MenuItemActions.InvokeAfterClose(action);
         return item;
     }

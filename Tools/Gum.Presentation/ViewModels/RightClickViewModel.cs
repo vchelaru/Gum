@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.ViewModels;
 using Gum.Dialogs;
 using Gum.Logic;
 using Gum.Managers;
@@ -59,23 +60,26 @@ public class RightClickViewModel
         items.Add(new ContextMenuItemViewModel
         {
             Text = "Bring to Front",
+            IconKey = ContextMenuIconKeys.BringToFront,
             Action = () => _reorderLogic.MoveSelectedInstanceToFront()
         });
 
         items.Add(new ContextMenuItemViewModel
         {
             Text = "Move Forward",
+            IconKey = ContextMenuIconKeys.MoveUp,
             Action = () => _reorderLogic.MoveSelectedInstanceForward(),
             Shortcut = _hotkeyManager.ReorderDown
         });
 
-        var moveInFrontOf = new ContextMenuItemViewModel { Text = "Move In Front Of" };
+        var moveInFrontOf = new ContextMenuItemViewModel { Text = "Move In Front Of", IconKey = ContextMenuIconKeys.MoveInFrontOf };
         PopulateMoveInFrontOfChildren(moveInFrontOf);
         items.Add(moveInFrontOf);
 
         items.Add(new ContextMenuItemViewModel
         {
             Text = "Move Backward",
+            IconKey = ContextMenuIconKeys.MoveDown,
             Action = () => _reorderLogic.MoveSelectedInstanceBackward(),
             Shortcut = _hotkeyManager.ReorderUp
         });
@@ -83,6 +87,7 @@ public class RightClickViewModel
         items.Add(new ContextMenuItemViewModel
         {
             Text = "Send to Back",
+            IconKey = ContextMenuIconKeys.SendToBack,
             Action = () => _reorderLogic.MoveSelectedInstanceToBack()
         });
 
@@ -104,6 +109,7 @@ public class RightClickViewModel
         items.Add(new ContextMenuItemViewModel
         {
             Text = instance.Locked ? $"Unlock {instance.Name}" : $"Lock {instance.Name}",
+            IconKey = instance.Locked ? ContextMenuIconKeys.Unlock : ContextMenuIconKeys.Lock,
             Action = () =>
             {
                 var element = _selectedState.SelectedElement;
@@ -122,6 +128,7 @@ public class RightClickViewModel
     {
         var parentMenuItem = new ContextMenuItemViewModel();
         parentMenuItem.Text = itemText;
+        parentMenuItem.IconKey = ContextMenuIconKeys.Add;
 
         // Add favorited components submenu. A behavior's instance has no owning element to filter
         // circular references against, so it gets no favorites.
@@ -133,12 +140,14 @@ public class RightClickViewModel
         {
             var favoritesParent = new ContextMenuItemViewModel();
             favoritesParent.Text = "Favorited Components";
+            favoritesParent.IconKey = ContextMenuIconKeys.Favorite;
             parentMenuItem.Children.Add(favoritesParent);
 
             foreach (var component in favoritedComponents)
             {
                 var menuItem = new ContextMenuItemViewModel();
                 menuItem.Text = component.Name;
+                menuItem.IconKey = "Component.png";
                 favoritesParent.Children.Add(menuItem);
 
                 menuItem.Action = () => _addInstanceLogic.AddInstanceAtDestination(component);
@@ -174,6 +183,8 @@ public class RightClickViewModel
 
             var menuItem = new ContextMenuItemViewModel();
             menuItem.Text = type;
+            // The element tree's icon for the type, as in its own add menu.
+            menuItem.IconKey = $"{type}_Instance.png";
             parentMenuItem.Children.Add(menuItem);
 
             menuItem.Action = () =>

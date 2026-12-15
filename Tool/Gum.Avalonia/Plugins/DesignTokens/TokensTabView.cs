@@ -1,4 +1,6 @@
 using System;
+using Gum.Avalonia.Shell;
+using Gum.ViewModels;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -87,7 +89,7 @@ public sealed class TokensTabView : Grid
             PlacementTarget = addToken,
             ItemsSource = TokensTabViewModel.AddableTypes.Select(item =>
             {
-                MenuItem menuItem = new MenuItem { Header = item.Header };
+                MenuItem menuItem = new MenuItem { Header = item.Header, Icon = Icon(item.IconKey) };
                 menuItem.Click += (_, _) => ViewModel?.AddToken(item.Type);
                 return menuItem;
             }).ToList(),
@@ -343,18 +345,20 @@ public sealed class TokensTabView : Grid
         return filter;
     }
 
+    private static Control? Icon(string key) => AvaloniaContextMenus.CreateIcon(key, AvaloniaContextMenus.DefaultIconSize);
+
     private ContextMenu CreateRowMenu(DesignTokenTableRow row)
     {
-        MenuItem setAlias = new MenuItem { Header = "Set alias" };
-        MenuItem useValue = new MenuItem { Header = "Use a value instead", IsVisible = row.IsAlias };
+        MenuItem setAlias = new MenuItem { Header = "Set alias", Icon = Icon(ContextMenuIconKeys.SetAlias) };
+        MenuItem useValue = new MenuItem { Header = "Use a value instead", IsVisible = row.IsAlias, Icon = Icon(ContextMenuIconKeys.RemoveAlias) };
         useValue.Click += (_, _) => ViewModel?.ClearAlias(row);
-        MenuItem rename = new MenuItem { Header = "Rename" };
+        MenuItem rename = new MenuItem { Header = "Rename", Icon = Icon(ContextMenuIconKeys.Rename) };
         rename.Click += (_, _) => ViewModel?.RenameToken(row);
-        MenuItem duplicate = new MenuItem { Header = "Duplicate" };
+        MenuItem duplicate = new MenuItem { Header = "Duplicate", Icon = Icon(ContextMenuIconKeys.Duplicate) };
         duplicate.Click += (_, _) => ViewModel?.DuplicateToken(row);
-        MenuItem move = new MenuItem { Header = "Move to group" };
-        MenuItem usages = new MenuItem { Header = "Show usages" };
-        MenuItem delete = new MenuItem { Header = "Delete" };
+        MenuItem move = new MenuItem { Header = "Move to group", Icon = Icon(ContextMenuIconKeys.MoveToGroup) };
+        MenuItem usages = new MenuItem { Header = "Show usages", Icon = Icon(ContextMenuIconKeys.ShowUsages) };
+        MenuItem delete = new MenuItem { Header = "Delete", Icon = Icon(ContextMenuIconKeys.Delete) };
         delete.Click += (_, _) => ViewModel?.DeleteToken(row);
         ContextMenu menu = new ContextMenu
         {
@@ -366,7 +370,7 @@ public sealed class TokensTabView : Grid
             System.Collections.Generic.List<MenuItem> groups = (ViewModel?.MoveTargets(row) ?? Array.Empty<string>())
                 .Select(path =>
                 {
-                    MenuItem group = new MenuItem { Header = path };
+                    MenuItem group = new MenuItem { Header = path, Icon = Icon(ContextMenuIconKeys.MoveToGroup) };
                     group.Click += (_, _) => ViewModel?.TryMove(row, path);
                     return group;
                 })

@@ -1,4 +1,5 @@
 using System;
+using Gum.ViewModels;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -142,6 +143,9 @@ public class DesignTokenMenuItem
 
     /// <summary>Whether this token is the row's binding.</summary>
     public bool IsChecked { get; init; }
+
+    /// <summary>A command's icon (see <see cref="Gum.ViewModels.ContextMenuIconKeys"/>), or null for none.</summary>
+    public string? IconKey { get; init; }
 
     /// <summary>What a click does; null for a section heading or a separator.</summary>
     public Action? Execute { get; }
@@ -307,21 +311,21 @@ public class DesignTokenPicker : IDesignTokenPicker
         }
         if (bound != null)
         {
-            items.Add(new DesignTokenMenuItem(ShowInTokensTabHeader, () => _tokensTab.ShowToken(bound)));
+            items.Add(new DesignTokenMenuItem(ShowInTokensTabHeader, () => _tokensTab.ShowToken(bound)) { IconKey = ContextMenuIconKeys.GoToDefinition });
         }
         if (canSave)
         {
-            items.Add(new DesignTokenMenuItem(SaveAsTokenHeader, () => SaveAsToken(row)));
+            items.Add(new DesignTokenMenuItem(SaveAsTokenHeader, () => SaveAsToken(row)) { IconKey = ContextMenuIconKeys.SaveAsToken });
         }
         if (canSaveTextStyle)
         {
-            items.Add(new DesignTokenMenuItem(SaveTextStyleAsTokenHeader, () => SaveTextStyleAsToken(row)));
+            items.Add(new DesignTokenMenuItem(SaveTextStyleAsTokenHeader, () => SaveTextStyleAsToken(row)) { IconKey = ContextMenuIconKeys.SaveAsToken });
         }
         if (files.Count > 0)
         {
             foreach ((string _, string fullPath) in files)
             {
-                items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)));
+                items.Add(new DesignTokenMenuItem($"Open {Path.GetFileName(fullPath)} in Editor", () => _revealService.OpenFile(fullPath)) { IconKey = ContextMenuIconKeys.ImportCode });
             }
         }
         return items;

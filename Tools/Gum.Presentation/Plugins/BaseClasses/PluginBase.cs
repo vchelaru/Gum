@@ -78,12 +78,20 @@ public abstract class PluginBase : IPlugin
     private Dictionary<Gum.Menus.MenuItemModel, bool>? _menuEntryStateWhileSuspended;
     private Dictionary<IPluginTab, bool>? _tabVisibilityWhileSuspended;
 
-    /// <summary>Adds a menu item at the given path (top menu, submenus, item) and returns its model.</summary>
-    public Gum.Menus.MenuItemModel AddMenuEntry(IEnumerable<string> menuAndSubmenus, Action? click = null)
+    /// <summary>
+    /// Adds a menu item at the given path (top menu, submenus, item) and returns its model.
+    /// <paramref name="iconKey"/> is the item's icon, a GumIcon key such as one in
+    /// <see cref="Gum.ViewModels.ContextMenuIconKeys"/>; the returned model's <c>IconKey</c> can also be set later.
+    /// </summary>
+    public Gum.Menus.MenuItemModel AddMenuEntry(IEnumerable<string> menuAndSubmenus, Action? click = null, string? iconKey = null)
     {
         Gum.Menus.MenuModel menu = _menu ?? throw new InvalidOperationException("This head does not export a MenuModel for plugins.");
         List<string> path = menuAndSubmenus.ToList();
         Gum.Menus.MenuItemModel item = menu.AddMenuItem(path, click);
+        if (iconKey != null)
+        {
+            item.IconKey = iconKey;
+        }
         if (path.Count > 1)
         {
             DropMenuEntriesNoLongerInTheMenu();

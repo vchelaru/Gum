@@ -9,11 +9,12 @@ namespace WpfDataUi;
 public sealed class DataUiContextMenuEntry
 {
     /// <summary>Creates an entry.</summary>
-    public DataUiContextMenuEntry(string header, Action execute, bool isEnabled = true)
+    public DataUiContextMenuEntry(string header, Action execute, bool isEnabled = true, string? iconKey = null)
     {
         Header = header;
         Execute = execute;
         IsEnabled = isEnabled;
+        IconKey = iconKey;
     }
 
     /// <summary>The menu text.</summary>
@@ -24,10 +25,16 @@ public sealed class DataUiContextMenuEntry
 
     /// <summary>Whether the entry should render as clickable.</summary>
     public bool IsEnabled { get; }
+
+    /// <summary>The entry's icon key, or null for none. Each head decides what a key draws.</summary>
+    public string? IconKey { get; }
 }
 
 public static class IDataUiExtensionMethods
 {
+    /// <summary>The icon key of every displayer's "Make Default" entry, or null for none. Set once by the host app.</summary>
+    public static string? MakeDefaultIconKey { get; set; }
+
     // The editor whose commit is running. A commit can rebuild the grid (a rejected value refreshes
     // it), and the editor torn down by that rebuild loses focus and would commit again from inside
     // its own commit (#5580), so that editor's nested commit is skipped. Another editor's still commits.
@@ -281,7 +288,7 @@ public static class IDataUiExtensionMethods
         if (shouldAddMakeDefault)
         {
             bool isEnabled = member == null || !member.IsDefault;
-            entries.Add(new DataUiContextMenuEntry(GetMakeDefaultHeader(member), dataUi.MakeDefault, isEnabled));
+            entries.Add(new DataUiContextMenuEntry(GetMakeDefaultHeader(member), dataUi.MakeDefault, isEnabled, MakeDefaultIconKey));
         }
 
         if (member != null)
@@ -289,7 +296,8 @@ public static class IDataUiExtensionMethods
             foreach (KeyValuePair<string, EventHandler> kvp in member.ContextMenuEvents)
             {
                 EventHandler handler = kvp.Value;
-                entries.Add(new DataUiContextMenuEntry(kvp.Key, () => handler(member, EventArgs.Empty)));
+                member.ContextMenuIcons.TryGetValue(kvp.Key, out string? iconKey);
+                entries.Add(new DataUiContextMenuEntry(kvp.Key, () => handler(member, EventArgs.Empty), iconKey: iconKey));
             }
         }
 

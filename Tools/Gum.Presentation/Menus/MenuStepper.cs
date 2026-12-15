@@ -49,4 +49,13 @@ public sealed class MenuStepper : ViewModel
 
     /// <summary>Puts the value back to its default.</summary>
     public Action Reset { get; }
+
+    /// <summary>Icon key of the plain item that raises the value, or null for none.</summary>
+    public string? IncreaseIconKey { get; init; }
+
+    /// <summary>Icon key of the plain item that lowers the value, or null for none.</summary>
+    public string? DecreaseIconKey { get; init; }
+
+    /// <summary>Icon key of the plain item that resets the value, or null for none.</summary>
+    public string? ResetIconKey { get; init; }
 }

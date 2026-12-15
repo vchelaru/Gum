@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging;
+using Gum.ViewModels;
 using Gum;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -206,7 +207,7 @@ public abstract class StateAnimationPluginBase : PluginBase, IAnimationUndoProvi
         // before any plugin existed, so it holds a relay that this call now points at us.
         _animationUndoProviderRegistrar.Register(this);
 
-        _menuItem = AddMenuEntry(HandleToggleTabVisibility, "View", "View Animations");
+        _menuItem = AddMenuEntry(new[] { "View", "View Animations" }, HandleToggleTabVisibility, ContextMenuIconKeys.Animations);
         CreateAnimationTab();
         AssignEvents();
     }

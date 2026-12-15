@@ -1,4 +1,5 @@
 using Gum.Menus;
+using Gum.ViewModels;
 using Gum.Plugins.BaseClasses;
 using System.ComponentModel.Composition;
 
@@ -21,7 +22,7 @@ internal class MainHideShowToolsPlugin : CorePriorityPlugin
 
     public override void StartUp()
     {
-        _hideShowMenuItem = AddMenuEntry(HandleMenuItemClick, "View", "Hide Tools");
+        _hideShowMenuItem = AddMenuEntry(new[] { "View", "Hide Tools" }, HandleMenuItemClick, ContextMenuIconKeys.Panels);
     }
 
     private void HandleMenuItemClick()

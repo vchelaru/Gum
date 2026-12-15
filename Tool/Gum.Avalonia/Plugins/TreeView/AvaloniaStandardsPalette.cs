@@ -1,4 +1,5 @@
 using Gum.Avalonia.Shell;
+using Gum.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -236,9 +237,9 @@ public sealed class AvaloniaStandardsPalette : Border
 
     private ContextMenu CreateChipContextMenu(string typeName)
     {
-        MenuItem addToCurrent = new MenuItem();
+        MenuItem addToCurrent = new MenuItem { Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.Add, AvaloniaContextMenus.DefaultIconSize) };
         addToCurrent.Click += (_, _) => MenuItemActions.InvokeAfterClose(() => AddToCurrentRequested?.Invoke(typeName));
-        MenuItem editDefaults = new MenuItem { Header = "Edit defaults..." };
+        MenuItem editDefaults = new MenuItem { Header = "Edit defaults...", Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.EditDefaults, AvaloniaContextMenus.DefaultIconSize) };
         editDefaults.Click += (_, _) => MenuItemActions.InvokeAfterClose(() => EditDefaultsRequested?.Invoke(typeName));
 
         ContextMenu menu = new ContextMenu();

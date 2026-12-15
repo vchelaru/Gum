@@ -21,6 +21,9 @@ public class MemberCategoryContextMenuItem : ICommand
     /// <summary>The text shown in the menu.</summary>
     public string Header { get; }
 
+    /// <summary>The item's icon key, or null for none. Each head decides what a key draws.</summary>
+    public string? IconKey { get; init; }
+
     /// <inheritdoc/>
     public event EventHandler? CanExecuteChanged;
 

@@ -1,4 +1,5 @@
 using Gum.DataTypes;
+using Gum.ViewModels;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Managers;
@@ -70,7 +71,7 @@ public class ShaderVectorRow
         // Like an ordinary row a reference sets, a row with any reference-set component has no Make Default.
         if (!components.OfType<StateReferencingInstanceMember>().Any(component => component.IsAssignedByReference))
         {
-            row.ContextMenuEvents.Add("Make Default", (_, _) => MakeDefault(components));
+            row.AddContextMenuItem("Make Default", (_, _) => MakeDefault(components), ContextMenuIconKeys.ResetToDefault);
         }
 
         ElementSave? element = _selectedState.SelectedElement;
@@ -97,11 +98,11 @@ public class ShaderVectorRow
                     exposedBase = exposedBase.Substring(0, exposedBase.Length - suffix.Length);
                 }
             }
-            row.ContextMenuEvents.Add($"Un-expose {exposedBase}", (_, _) => Unexpose(exposed));
+            row.AddContextMenuItem($"Un-expose {exposedBase}", (_, _) => Unexpose(exposed), ContextMenuIconKeys.Unexpose);
         }
         else if (element != null)
         {
-            row.ContextMenuEvents.Add("Expose Variable", (_, _) => Expose(parameterName, bindings, rootNames, instance));
+            row.AddContextMenuItem("Expose Variable", (_, _) => Expose(parameterName, bindings, rootNames, instance), ContextMenuIconKeys.Expose);
         }
         return row;
     }

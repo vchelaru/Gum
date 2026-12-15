@@ -9,6 +9,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Gum.Avalonia.Plugins.TreeView;
+using Gum.Avalonia.Shell;
+using Gum.ViewModels;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using AvaloniaDataUi;
@@ -43,9 +45,9 @@ public sealed class ErrorsView : ListBox
         this.Bind(SelectedItemProperty, new Binding(nameof(AllErrorsViewModel.SelectedItem)) { Mode = BindingMode.TwoWay });
         ItemTemplate = new FuncDataTemplate<ErrorViewModel>((_, _) => CreateRow());
 
-        MenuItem copy = new MenuItem { Header = "_Copy", InputGesture = new KeyGesture(Key.C, PlatformKeyModifiers.Command) };
+        MenuItem copy = new MenuItem { Header = "_Copy", InputGesture = new KeyGesture(Key.C, PlatformKeyModifiers.Command), Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.Copy, AvaloniaContextMenus.DefaultIconSize) };
         copy.Bind(MenuItem.CommandProperty, new Binding(nameof(AllErrorsViewModel.CopySelectedErrorCommand)));
-        MenuItem copyAll = new MenuItem { Header = "Copy _All Errors", InputGesture = new KeyGesture(Key.C, PlatformKeyModifiers.Command | KeyModifiers.Shift) };
+        MenuItem copyAll = new MenuItem { Header = "Copy _All Errors", InputGesture = new KeyGesture(Key.C, PlatformKeyModifiers.Command | KeyModifiers.Shift), Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.CopyAll, AvaloniaContextMenus.DefaultIconSize) };
         copyAll.Bind(MenuItem.CommandProperty, new Binding(nameof(AllErrorsViewModel.CopyAllErrorsCommand)));
         ContextMenu menu = new ContextMenu();
         menu.Items.Add(copy);

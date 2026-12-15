@@ -3,12 +3,15 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Input;
 using Avalonia.Reactive;
 using AvaloniaDataUi;
 using Gum.Avalonia.Services;
 using Gum.Menus;
+using Gum.ViewModels;
 
 namespace Gum.Avalonia.Shell;
 
@@ -44,6 +47,7 @@ public static class AvaloniaNativeMenuBuilder
     {
         NativeMenu menu = new NativeMenu();
         GestureBinding binding = new GestureBinding(commandModifiers, isBound: isOwnerActive == null, invokeAfterClick ?? DefaultInvokeAfterClick);
+        FollowAppearance(menu, binding);
         // Lives as long as the menu, like the model it follows.
         _ = new MenuItemsSync((IList)menu.Items, model.TopLevelItems, item => Build(item, binding));
         isOwnerActive?.Subscribe(new AnonymousObserver<bool>(isActive =>
@@ -64,7 +68,8 @@ public static class AvaloniaNativeMenuBuilder
     {
         NativeMenu menu = new NativeMenu();
         GestureBinding binding = new GestureBinding(KeyModifiers.None, isBound: false, invokeAfterClick ?? DefaultInvokeAfterClick);
-        menu.Items.Add(Create(new MenuItemModel("About Gum", showAbout), binding, out _));
+        FollowAppearance(menu, binding);
+        menu.Items.Add(Create(new MenuItemModel("About Gum", showAbout) { IconKey = ContextMenuIconKeys.About }, binding, out _));
         return menu;
     }
 
@@ -76,9 +81,9 @@ public static class AvaloniaNativeMenuBuilder
             // models exist only here, so there is nothing to detach.
             return new BuiltMenuItem(new object[]
             {
-                Create(new MenuItemModel(stepper.IncreaseHeader, stepper.Increase), binding, out _),
-                Create(new MenuItemModel(stepper.DecreaseHeader, stepper.Decrease), binding, out _),
-                Create(new MenuItemModel(stepper.ResetHeader, stepper.Reset), binding, out _),
+                Create(new MenuItemModel(stepper.IncreaseHeader, stepper.Increase) { IconKey = stepper.IncreaseIconKey }, binding, out _),
+                Create(new MenuItemModel(stepper.DecreaseHeader, stepper.Decrease) { IconKey = stepper.DecreaseIconKey }, binding, out _),
+                Create(new MenuItemModel(stepper.ResetHeader, stepper.Reset) { IconKey = stepper.ResetIconKey }, binding, out _),
             }, Detach: null);
         }
         if (model.IsSeparator)
@@ -99,6 +104,7 @@ public static class AvaloniaNativeMenuBuilder
             IsChecked = model.IsChecked,
             ToolTip = model.ToolTip,
         };
+        binding.SetIcon(menuItem, model.IconKey);
         if (model.Gesture?.ToKeyGesture(binding.CommandModifiers) is { } gesture)
         {
             binding.Gestures.Add(menuItem, gesture);
@@ -130,7 +136,7 @@ public static class AvaloniaNativeMenuBuilder
             model.Items.CollectionChanged += HandleFirstChildren;
         }
 
-        void HandlePropertyChanged(object? sender, PropertyChangedEventArgs e) => Apply(menuItem, model, e);
+        void HandlePropertyChanged(object? sender, PropertyChangedEventArgs e) => Apply(menuItem, model, binding, e);
         model.PropertyChanged += HandlePropertyChanged;
         detach = () =>
         {
@@ -141,7 +147,7 @@ public static class AvaloniaNativeMenuBuilder
         return menuItem;
     }
 
-    private static void Apply(NativeMenuItem menuItem, MenuItemModel model, PropertyChangedEventArgs e)
+    private static void Apply(NativeMenuItem menuItem, MenuItemModel model, GestureBinding binding, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
@@ -153,6 +159,9 @@ public static class AvaloniaNativeMenuBuilder
                 break;
             case nameof(MenuItemModel.IsChecked):
                 menuItem.IsChecked = model.IsChecked;
+                break;
+            case nameof(MenuItemModel.IconKey):
+                binding.SetIcon(menuItem, model.IconKey);
                 break;
         }
     }
@@ -176,10 +185,46 @@ public static class AvaloniaNativeMenuBuilder
         }
     }
 
+    // Redraws every item's icon when the system switches between light and dark menus. The menu lives as
+    // long as the app, so the subscription is never removed.
+    private static void FollowAppearance(NativeMenu menu, GestureBinding binding)
+    {
+        if (Application.Current?.PlatformSettings is not { } platformSettings)
+        {
+            return;
+        }
+        binding.IsDarkAppearance = platformSettings.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark;
+        platformSettings.ColorValuesChanged += (_, colors) =>
+        {
+            binding.IsDarkAppearance = colors.ThemeVariant == PlatformThemeVariant.Dark;
+            ApplyIcons(menu, binding);
+        };
+    }
+
+    private static void ApplyIcons(NativeMenu menu, GestureBinding binding)
+    {
+        foreach (NativeMenuItemBase item in menu.Items)
+        {
+            if (item is not NativeMenuItem menuItem)
+            {
+                continue;
+            }
+            if (binding.IconKeys.TryGetValue(menuItem, out string? key))
+            {
+                binding.SetIcon(menuItem, key);
+            }
+            if (menuItem.Menu != null)
+            {
+                ApplyIcons(menuItem.Menu, binding);
+            }
+        }
+    }
+
     /// <summary>
     /// Whether the menu's key equivalents are currently bound, plus each item's full gesture so it
     /// can be put back. Items are rebuilt when a model collection changes, so the table is weak.
-    /// Also carries how a leaf's action is deferred, since every item is built through it.
+    /// Also carries how a leaf's action is deferred and each item's icon key with the system appearance it
+    /// is drawn for, since every item is built through it.
     /// </summary>
     private sealed class GestureBinding
     {
@@ -187,6 +232,8 @@ public static class AvaloniaNativeMenuBuilder
         public bool IsBound { get; set; }
         public ConditionalWeakTable<NativeMenuItem, KeyGesture> Gestures { get; }
         public Action<Action> InvokeAfterClick { get; }
+        public ConditionalWeakTable<NativeMenuItem, string> IconKeys { get; }
+        public bool IsDarkAppearance { get; set; }
 
         public GestureBinding(KeyModifiers commandModifiers, bool isBound, Action<Action> invokeAfterClick)
         {
@@ -194,6 +241,18 @@ public static class AvaloniaNativeMenuBuilder
             IsBound = isBound;
             Gestures = new ConditionalWeakTable<NativeMenuItem, KeyGesture>();
             InvokeAfterClick = invokeAfterClick;
+            IconKeys = new ConditionalWeakTable<NativeMenuItem, string>();
+        }
+
+        // Draws the icon for <paramref name="key"/> in the current appearance's color, remembering the key for a redraw.
+        public void SetIcon(NativeMenuItem menuItem, string? key)
+        {
+            IconKeys.Remove(menuItem);
+            if (key != null)
+            {
+                IconKeys.Add(menuItem, key);
+            }
+            menuItem.Icon = key == null ? null : MenuIconBitmaps.Render(key, IsDarkAppearance);
         }
     }
 }

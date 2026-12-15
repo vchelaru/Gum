@@ -62,6 +62,22 @@ namespace WpfDataUi.DataTypes
             private set;
         }
 
+        /// <summary>
+        /// Icon keys for <see cref="ContextMenuEvents"/> entries, keyed by the same header. An entry with no key
+        /// here shows no icon; each head decides what a key draws.
+        /// </summary>
+        public Dictionary<string, string> ContextMenuIcons { get; } = new Dictionary<string, string>();
+
+        /// <summary>Adds a right-click entry to <see cref="ContextMenuEvents"/>, with an optional icon key.</summary>
+        public void AddContextMenuItem(string header, EventHandler handler, string? iconKey = null)
+        {
+            ContextMenuEvents.Add(header, handler);
+            if (iconKey != null)
+            {
+                ContextMenuIcons[header] = iconKey;
+            }
+        }
+
         public Dictionary<string, object> PropertiesToSetOnDisplayer { get; private set; } = new Dictionary<string, object>();
 
         /// <summary>
