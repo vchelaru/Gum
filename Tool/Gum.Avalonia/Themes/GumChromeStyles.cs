@@ -525,6 +525,9 @@ public static class GumChromeStyles
                     }),
                 },
             });
+            // An icon inside any disabled control is itself :disabled (IsEffectivelyEnabled), and dims like
+            // the label beside it. Last, so it beats every rule above.
+            styles.Add(IconInk(selector => icon(selector).Class(":disabled"), "Frb.Brushes.Foreground.Disabled"));
         }
         return styles;
     }

@@ -53,6 +53,33 @@ public class ChromeIconInkTests
         Ink(icon).ShouldBe(Resource(icon, "Frb.Brushes.Foreground"));
     }
 
+    [AvaloniaTheory]
+    [InlineData("primary")]
+    [InlineData(GumChromeStyles.IconButtonClass)]
+    [InlineData(GumChromeStyles.FlatButtonClass)]
+    [InlineData("toggle")]
+    [InlineData("menu")]
+    public void GumIcon_InDisabledControl_TakesTheDisabledForeground(string kind)
+    {
+        GumIcon icon = GumIcon.Create("AnchorTopLeft", 16)!;
+        Control host = kind switch
+        {
+            "primary" => new Button { Content = icon, IsEnabled = false },
+            "toggle" => new ToggleButton { Content = icon, IsChecked = true, IsEnabled = false },
+            "menu" => new Menu { Items = { new MenuItem { Header = "Top", Items = { new MenuItem { Header = "Item", Icon = icon, IsEnabled = false } } } } },
+            _ => new Button { Content = icon, IsEnabled = false, Classes = { kind } },
+        };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = host, Width = 200, Height = 100 }, ThemeVariant.Dark);
+        if (host is Menu menu)
+        {
+            ((MenuItem)menu.Items[0]!).IsSubMenuOpen = true;
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        icon.TryFindResource("Frb.Brushes.Foreground.Disabled", icon.ActualThemeVariant, out object? disabled).ShouldBeTrue();
+        TextElement.GetForeground(icon).ShouldBeSameAs(disabled);
+    }
+
     [AvaloniaFact]
     public void GumIcon_InPrimaryButton_TakesTheButtonForeground()
     {
