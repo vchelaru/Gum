@@ -26,6 +26,7 @@ public class CameraController
     IAnimatedZoomController? _animatedZoomController;
     IZoomAnimator? _zoomAnimator;
     (float X, float Y, float Zoom) _animatedCamera;
+    (float X, float Y) _zoomAnchor;
 
     int _lastMouseX;
     int _lastMouseY;
@@ -107,8 +108,17 @@ public class CameraController
             float target = _animatedZoomController.CommittedZoom;
             if (target != shownZoom)
             {
+                if (_zoomAnimator.IsAnimating)
+                {
+                    MoveZoomPivot(e.X, e.Y);
+                }
+                else
+                {
+                    Camera.ScreenToWorld(e.X, e.Y, out float anchorX, out float anchorY);
+                    _zoomAnchor = (anchorX, anchorY);
+                    _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
+                }
                 _zoomAnimator.Retarget(target, e.X, e.Y);
-                _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
                 return;
             }
             RaiseCameraChanged();
@@ -130,8 +140,29 @@ public class CameraController
         }
     }
 
-    private void ApplyAnimatedZoom(float pivotX, float pivotY, float zoom) =>
-        ZoomAbout(pivotX, pivotY, () => _animatedZoomController!.ApplyCameraZoom(zoom));
+    // Holds the anchor world point at the pivot. The anchor is tracked exactly rather than read back
+    // from the screen each frame: the camera rounds its position to whole pixels, so reading it back
+    // would let the held point drift a pixel at a time.
+    private void ApplyAnimatedZoom(float pivotX, float pivotY, float zoom)
+    {
+        float oldZoom = Camera.Zoom;
+        _animatedZoomController!.ApplyCameraZoom(zoom);
+        Camera.X = _zoomAnchor.X + (Camera.X - _zoomAnchor.X) * oldZoom / zoom;
+        Camera.Y = _zoomAnchor.Y + (Camera.Y - _zoomAnchor.Y) * oldZoom / zoom;
+        _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
+        CameraChanged?.Invoke();
+    }
+
+    // The world point under the pivot moves by the pivot's screen move at the shown zoom.
+    private void MoveZoomPivot(float pivotX, float pivotY)
+    {
+        if (_zoomAnimator?.IsAnimating == true)
+        {
+            _zoomAnchor = (_zoomAnchor.X + (pivotX - _zoomAnimator.PivotX) / Camera.Zoom,
+                _zoomAnchor.Y + (pivotY - _zoomAnimator.PivotY) / Camera.Zoom);
+            _zoomAnimator.MovePivot(pivotX, pivotY);
+        }
+    }
 
     // Changes the zoom while keeping the world point under the screen point where it is.
     private void ZoomAbout(float screenX, float screenY, Action changeZoom)
@@ -149,10 +180,12 @@ public class CameraController
         RaiseCameraChanged();
     }
 
-    // Raised for every camera change this controller makes. While a zoom animates, it also records
-    // the camera, so the next frame can tell a change made elsewhere from its own.
+    // Raised for every other camera change this controller makes. It records the camera, so the next
+    // animation frame can tell a change made elsewhere from its own, and moves the zoom anchor with a
+    // pan, which shifts the world under the pivot by exactly the camera's move.
     private void RaiseCameraChanged()
     {
+        _zoomAnchor = (_zoomAnchor.X + Camera.X - _animatedCamera.X, _zoomAnchor.Y + Camera.Y - _animatedCamera.Y);
         _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
         CameraChanged?.Invoke();
     }
@@ -197,7 +230,7 @@ public class CameraController
 
     public void HandleMouseMove(GumMouseEventArgs e)
     {
-        _zoomAnimator?.MovePivot(e.X, e.Y);
+        MoveZoomPivot(e.X, e.Y);
 
         // _isPanning (set/cleared only by HandleMouseDown/HandleMouseUp) is the source of truth for
         // whether a drag is in progress, rather than e.Button alone: a move event can report the

@@ -147,6 +147,25 @@ public class CameraControllerAnimatedZoomTests
     }
 
     [Fact]
+    public void Wheel_EndsOnTheSameCameraAnInstantZoomGives_SoPixelSnappingNeverDriftsTheAnchor()
+    {
+        // A fractional start makes the camera's whole-pixel rounding bite on every frame.
+        Sut animated = new Sut(new[] { 1f, 1.25f }, startIndex: 0);
+        animated.Camera.X = 13.37f;
+        animated.Camera.Y = 7.77f;
+        Camera instant = new Camera { ClientWidth = 800, ClientHeight = 600, X = 13.37f, Y = 7.77f, Zoom = 1f };
+        instant.ScreenToWorld(333, 211, out float worldX, out float worldY);
+        float expectedX = worldX + (instant.X - worldX) * 1f / 1.25f;
+        float expectedY = worldY + (instant.Y - worldY) * 1f / 1.25f;
+
+        animated.Wheel(333, 211, 120);
+        animated.FramesUntilSettled();
+
+        animated.Camera.X.ShouldBe(expectedX, tolerance: 0.001);
+        animated.Camera.Y.ShouldBe(expectedY, tolerance: 0.001);
+    }
+
+    [Fact]
     public void Wheel_RapidNotchesBeforeAnyFrame_AccumulateIntoTheTarget()
     {
         Sut sut = new Sut(new[] { 0.5f, 1f, 2f, 4f }, startIndex: 1);
