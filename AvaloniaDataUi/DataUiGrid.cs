@@ -36,6 +36,8 @@ public class DataUiGrid : UserControl, IDataUiGrid
     private readonly ScrollViewer _scrollViewer;
     private SingleDataUiContainer? _anchorRow;
     private double _anchorViewportTop;
+    private InstanceMember? _anchorMember;
+    private double _anchorMemberViewportTop;
 
     /// <summary>Creates a grid that uses the standard editors.</summary>
     public DataUiGrid() : this(CreateStandardRegistry())
@@ -322,6 +324,18 @@ public class DataUiGrid : UserControl, IDataUiGrid
 
     private void CaptureAnchor()
     {
+        (SingleDataUiContainer? best, double bestTop) = FindTopRow();
+        _anchorRow = best;
+        _anchorViewportTop = bestTop - _scrollViewer.Offset.Y;
+        if (best?.Member != null)
+        {
+            _anchorMember = best.Member;
+            _anchorMemberViewportTop = _anchorViewportTop;
+        }
+    }
+
+    private (SingleDataUiContainer? Row, double Top) FindTopRow()
+    {
         double offsetY = _scrollViewer.Offset.Y;
         SingleDataUiContainer? best = null;
         double bestTop = double.MaxValue;
@@ -338,8 +352,47 @@ public class DataUiGrid : UserControl, IDataUiGrid
                 bestTop = point.Y;
             }
         }
-        _anchorRow = best;
-        _anchorViewportTop = bestTop - offsetY;
+        return (best, bestTop);
+    }
+
+    /// <summary>
+    /// The topmost row at least partly in view and how far the viewport's top sits below that row's top;
+    /// null when the grid is scrolled to the top. Rows replaced since the last layout are not shown yet,
+    /// so the answer is then the row that was on top when they last were.
+    /// </summary>
+    public (InstanceMember Member, double OffsetWithinRow)? GetTopVisibleRow()
+    {
+        if (_scrollViewer.Offset.Y < 0.5)
+        {
+            return null;
+        }
+        if (FindTopRow().Row != null)
+        {
+            CaptureAnchor();
+        }
+        if (_anchorMember == null)
+        {
+            return null;
+        }
+        return (_anchorMember, -_anchorMemberViewportTop);
+    }
+
+    /// <summary>
+    /// Scrolls so the viewport's top sits <paramref name="offsetWithinRow"/> below the top of
+    /// <paramref name="member"/>'s row; to the top when <paramref name="member"/> is null or has no live row.
+    /// </summary>
+    public void ScrollToRow(InstanceMember? member, double offsetWithinRow)
+    {
+        SingleDataUiContainer? row = member == null
+            ? null
+            : _liveContainers.FirstOrDefault(container => container.Member == member && container.IsVisible);
+        double offsetY = 0;
+        if (row != null && row.TranslatePoint(new Point(0, 0), _categories) is Point rowTop)
+        {
+            double maxOffset = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
+            offsetY = Math.Clamp(rowTop.Y + offsetWithinRow, 0, maxOffset);
+        }
+        _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, offsetY);
     }
 
     /// <summary>

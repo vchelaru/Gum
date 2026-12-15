@@ -110,6 +110,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private BehaviorShowingLogic _behaviorShowingLogic;
     private readonly IVariableCategoryCopyPasteService _variableCategoryCopyPasteService;
     private readonly IVariableCategoryRowAdapter _variableCategoryRowAdapter;
+    private readonly IVariableGridScrollMemory _scrollMemory;
 
     #endregion
 
@@ -197,6 +198,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _behaviorShowingLogic = new BehaviorShowingLogic(fileCommands, projectState);
         _variableCategoryCopyPasteService = new VariableCategoryCopyPasteService(_undoManager);
         _variableCategoryRowAdapter = new VariableCategoryRowAdapter();
+        _scrollMemory = new VariableGridScrollMemory();
         _multiSelectCommitLogic = new MultiSelectCommitLogic(_undoManager, _setVariableLogic, _pluginManager, _fileCommands, variableReferenceLogic);
         _shaderVectorRow = new ShaderVectorRow(_undoManager, _selectedState, _exposeVariableService, _dialogService, _nameVerifier);
         _referenceLinkLogic = new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic, FocusVariableRow);
@@ -493,6 +495,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
             mLastBehaviorSave = behaviorSave;
 
+            KeepScrollPositionPerSelection(element, state, stateCategory, newInstances, behaviorSave);
+
             if (isSameTargetShowing && !hasCustomState)
             {
                 mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
@@ -589,6 +593,21 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             ObjectFinder.Self.DisableCache();
             StartupTiming.MarkOnce("First RefreshDataGrid - end");
         }
+    }
+
+    // Runs before the rows change: the position is read from the rows of the selection being left.
+    // The restore is posted by the view, so it lands after the new rows are laid out.
+    private void KeepScrollPositionPerSelection(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
+        List<InstanceSave> instances, BehaviorSave? behaviorSave)
+    {
+        string? key = _scrollMemory.KeyFor(element, state, stateCategory, instances, behaviorSave);
+        if (key == _scrollMemory.CurrentKey)
+        {
+            return;
+        }
+
+        _scrollMemory.Remember(mainControl.CaptureScrollPosition());
+        mainControl.RestoreScrollPosition(_scrollMemory.SwitchTo(key));
     }
 
     private void RemoveMembersNotAllowedInMultiEdit(List<MemberCategory> categories)
