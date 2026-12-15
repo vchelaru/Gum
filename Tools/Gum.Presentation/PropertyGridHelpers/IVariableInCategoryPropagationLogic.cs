@@ -22,4 +22,11 @@ public interface IVariableInCategoryPropagationLogic
 
     void AskRemoveVariableFromAllStatesInCategory(string variableName, StateSaveCategory stateCategory);
 
+    /// <summary>
+    /// Asks whether to remove <paramref name="variableNames"/> from every state in
+    /// <paramref name="stateCategory"/> and, if confirmed, removes them all as one undo step.
+    /// </summary>
+    /// <param name="displayName">The name the confirmation shows, such as <c>Inner.Color</c> for its three channels.</param>
+    void AskRemoveVariablesFromAllStatesInCategory(string displayName, IReadOnlyList<string> variableNames, StateSaveCategory stateCategory);
+
 }

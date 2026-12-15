@@ -105,50 +105,14 @@ public class CompositeMemberLogic
     }
 
     /// <summary>
-    /// Pure grouping of channel members into complete triples. Each root name containing the first channel
-    /// token (e.g. "Red") defines a candidate triple keyed by the affix surrounding the token (prefix
-    /// "Stroke" from "StrokeRed", suffix "1" from "Red1"); the remaining channels must share that exact
-    /// affix. Incomplete sets (a missing channel) produce no triple. Exposed in internal scope for testing.
+    /// Groups channel members into complete triples by <see cref="CompositeMemberDescriptor.GroupChannels{T}"/>.
+    /// Exposed in internal scope for testing.
     /// </summary>
     internal List<CompositeTriple> GroupTriples(CompositeMemberDescriptor descriptor,
-        IReadOnlyDictionary<string, InstanceMember> membersByRootName)
-    {
-        string firstToken = descriptor.ChannelRootNames[0];
-
-        List<CompositeTriple> triples = new();
-        foreach (KeyValuePair<string, InstanceMember> kvp in membersByRootName)
-        {
-            if (!TrySplitAroundToken(kvp.Key, firstToken, out string prefix, out string suffix))
-            {
-                continue;
-            }
-
-            List<InstanceMember> channelMembers = new();
-            List<string> channelRootNames = new();
-            bool allChannelsPresent = true;
-            foreach (string token in descriptor.ChannelRootNames)
-            {
-                string siblingRootName = prefix + token + suffix;
-                if (membersByRootName.TryGetValue(siblingRootName, out InstanceMember? siblingMember))
-                {
-                    channelMembers.Add(siblingMember);
-                    channelRootNames.Add(siblingRootName);
-                }
-                else
-                {
-                    allChannelsPresent = false;
-                    break;
-                }
-            }
-
-            if (allChannelsPresent)
-            {
-                triples.Add(new CompositeTriple(prefix, suffix, channelMembers, channelRootNames));
-            }
-        }
-
-        return triples;
-    }
+        IReadOnlyDictionary<string, InstanceMember> membersByRootName) =>
+        descriptor.GroupChannels(membersByRootName)
+            .Select(group => new CompositeTriple(group.Prefix, group.Suffix, group.Members, group.ChannelRootNames))
+            .ToList();
 
     private void BuildAndInsertComposite(CompositeMemberDescriptor descriptor, MemberCategory category,
         CompositeTriple triple, ElementSave element, InstanceSave? instance)

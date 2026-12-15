@@ -78,14 +78,17 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
     }
 
 
-    public void AskRemoveVariableFromAllStatesInCategory(string variableName, StateSaveCategory stateCategory)
+    public void AskRemoveVariableFromAllStatesInCategory(string variableName, StateSaveCategory stateCategory) =>
+        AskRemoveVariablesFromAllStatesInCategory(variableName, new[] { variableName }, stateCategory);
+
+    public void AskRemoveVariablesFromAllStatesInCategory(string displayName, IReadOnlyList<string> variableNames, StateSaveCategory stateCategory)
     {
         string message =
-            $"Are you sure you want to remove {variableName} from all states in {stateCategory.Name}? The following states will be impacted:\n";
+            $"Are you sure you want to remove {displayName} from all states in {stateCategory.Name}? The following states will be impacted:\n";
 
         foreach (var state in stateCategory.States.Where(item =>
-            item.Variables.Any(variable => variable.Name == variableName) ||
-            item.VariableLists.Any(variableList => variableList.Name == variableName)))
+            item.Variables.Any(variable => variableNames.Contains(variable.Name)) ||
+            item.VariableLists.Any(variableList => variableNames.Contains(variableList.Name))))
         {
             message += $"\n{state.Name}";
         }
@@ -94,7 +97,10 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
         {
             using(_undoManager.RequestLock())
             {
-                _propagator.RemoveVariableFromCategory(variableName, stateCategory);
+                foreach (string variableName in variableNames)
+                {
+                    _propagator.RemoveVariableFromCategory(variableName, stateCategory);
+                }
 
                 // save everything
                 _fileCommands.TryAutoSaveCurrentElement();
@@ -103,7 +109,10 @@ public class VariableInCategoryPropagationLogic : IVariableInCategoryPropagation
                 // we really need a refresh - something was removed.
                 _guiCommands.RefreshVariables(force:true);
 
-                _pluginManager.VariableRemovedFromCategory(variableName, stateCategory);
+                foreach (string variableName in variableNames)
+                {
+                    _pluginManager.VariableRemovedFromCategory(variableName, stateCategory);
+                }
             }
         }
     }
