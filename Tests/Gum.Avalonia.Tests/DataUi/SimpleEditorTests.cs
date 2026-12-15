@@ -267,6 +267,28 @@ public class SimpleEditorTests
     }
 
     [AvaloniaFact]
+    public void ComboBoxDisplay_NullOption_ShowsAsNone_SelectsAndWritesNull()
+    {
+        EditorFixture fixture = new EditorFixture { Text = "start" };
+        InstanceMember member = fixture.Member(nameof(EditorFixture.Text));
+        // A behavior's Default Implementation offers null ("no default") ahead of the components.
+        member.CustomOptions = new List<object?> { null, "start", "other" }!;
+        ComboBoxDisplay display = new ComboBoxDisplay { InstanceMember = member };
+
+        // A second refresh (here from a member change) compared items against a null option and threw.
+        member.DetailText = "changed";
+
+        display.ComboBox.Items.Cast<object>().ShouldBe(new object[] { ComboBoxDisplayLogic.NullSentinel, "start", "other" });
+        display.ComboBox.SelectedItem.ShouldBe("start");
+
+        display.ComboBox.SelectedItem = ComboBoxDisplayLogic.NullSentinel;
+        Dispatcher.UIThread.RunJobs();
+
+        fixture.Text.ShouldBeNull();
+        display.ComboBox.SelectedItem.ShouldBe(ComboBoxDisplayLogic.NullSentinel);
+    }
+
+    [AvaloniaFact]
     public void ComboBoxDisplay_Editable_CommitsTypedText()
     {
         EditorFixture fixture = new EditorFixture { Text = "start" };
