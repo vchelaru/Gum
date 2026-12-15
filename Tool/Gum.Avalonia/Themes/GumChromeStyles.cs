@@ -13,6 +13,8 @@ using Avalonia.Styling;
 using AvaloniaDataUi;
 using AvaloniaDataUi.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Documents;
+using FluentIcons.Avalonia;
 using Gum.Avalonia.Plugins.TreeView;
 
 namespace Gum.Avalonia.Themes;
@@ -483,7 +485,55 @@ public static class GumChromeStyles
         ButtonPart<ComboBoxItem>(null, new[] { ":pointerover" }, Resource("Frb.Brushes.Primary"), Resource("Frb.Brushes.Primary")),
         ButtonPart<ComboBoxItem>(null, new[] { ":selected" }, Brushes.Transparent, Resource("Frb.Brushes.Primary")),
         ButtonPart<ComboBoxItem>(null, new[] { ":selected", ":pointerover" }, Resource("Frb.Brushes.Primary"), Resource("Frb.Brushes.Primary")),
+        ChromeIconInkStyles(),
     };
+
+    // Chrome icons draw in the muted ink and go up to the text color on a highlighted menu item or
+    // button. An icon with its own color (a warning, a tree icon's tint) sets it locally, which a
+    // style does not override. A menu item's icon is its logical child; a descendant selector would
+    // also light up every icon in the item's open submenu.
+    private static Styles ChromeIconInkStyles()
+    {
+        Styles styles = new Styles();
+        foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[] { s => s.Is<GumIcon>(), s => s.Is<FluentIcon>() })
+        {
+            styles.Add(IconInk(selector => icon(selector), ChromeIconInk.MutedKey));
+            styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Class(":selected").Child()), ChromeIconInk.Key));
+            foreach (string state in new[] { ":pointerover", ":pressed" })
+            {
+                styles.Add(IconInk(selector => icon(selector.Is<Button>().Class(state).Descendant()), ChromeIconInk.Key));
+            }
+            styles.Add(IconInk(selector => icon(selector.Is<ToggleButton>().Class(":checked").Descendant()), ChromeIconInk.Key));
+            styles.Add(IconInk(selector => icon(selector.Is<ListBoxItem>().Class(":selected").Descendant()), ChromeIconInk.Key));
+            styles.Add(IconInk(selector => icon(selector.Is<TreeViewItem>().Class(":selected").Descendant()), ChromeIconInk.Key));
+            // A selected row's child rows are its logical descendants too; they stay muted.
+            styles.Add(IconInk(selector => icon(selector.Is<TreeViewItem>().Class(":selected").Descendant()
+                .Is<TreeViewItem>().Not(item => item.Class(":selected")).Descendant()), ChromeIconInk.MutedKey));
+            // A Primary-filled button (the default Button style; the icon, flat and alignment classes are
+            // transparent) draws its icon in the button's own foreground, in every state. Last, so it wins.
+            styles.Add(new Style(selector => icon(selector.OfType<Button>()
+                .Not(button => button.Class(IconButtonClass))
+                .Not(button => button.Class(FlatButtonClass))
+                .Not(button => button.Class(AlignmentButtonClass))
+                .Descendant()))
+            {
+                Setters =
+                {
+                    new Setter(TextElement.ForegroundProperty, new Binding(nameof(TemplatedControl.Foreground))
+                    {
+                        RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(Button) },
+                    }),
+                },
+            });
+            // An icon inside any disabled control is itself :disabled (IsEffectivelyEnabled), and dims like
+            // the label beside it. Last, so it beats every rule above.
+            styles.Add(IconInk(selector => icon(selector).Class(":disabled"), "Frb.Brushes.Foreground.Disabled"));
+        }
+        return styles;
+    }
+
+    private static Style IconInk(Func<Selector?, Selector> selector, string brushKey) =>
+        new Style(selector) { Setters = { new Setter(TextElement.ForegroundProperty, Resource(brushKey)) } };
 
     // A menu item's row background and outline in the given states (the Fluent template's
     // PART_LayoutRoot, which Fluent's own state styles color).
