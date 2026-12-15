@@ -193,7 +193,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         // Created here, not in InitializeEarly, so SelectedBehaviorVariable works before the view exists.
         VariableViewModel = new MainControlViewModel(_deleteVariableService, _editVariableService);
         VariableViewModel.IsAddVariableButtonVisible = false;
-        _stateSaveCategoryDisplayer = new StateSaveCategoryDisplayer(variableInCategoryPropagationLogic);
+        _stateSaveCategoryDisplayer = new StateSaveCategoryDisplayer(variableInCategoryPropagationLogic, compositeMemberRegistry, _objectFinder);
         _behaviorShowingLogic = new BehaviorShowingLogic(fileCommands, projectState);
         _variableCategoryCopyPasteService = new VariableCategoryCopyPasteService(_undoManager);
         _variableCategoryRowAdapter = new VariableCategoryRowAdapter();
@@ -1189,7 +1189,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
         else if(stateCategory != null)
         {
-            var descriptor = _stateSaveCategoryDisplayer.BuildCommonMembersCategory(instance, stateCategory);
+            var descriptor = _stateSaveCategoryDisplayer.BuildCommonMembersCategory(instanceOwner, instance, stateCategory);
             if (descriptor != null)
             {
                 categories = ToWpfSynthetic(new List<SyntheticCategoryDescriptor> { descriptor });
