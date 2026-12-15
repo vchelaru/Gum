@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -14,43 +13,49 @@ namespace Gum.Plugins.InternalPlugins.VariableGrid;
 public sealed record VariableGridScrollPosition(string MemberName, double OffsetWithinRow);
 
 /// <summary>
-/// Remembers the Variables grid's scroll position for recently shown selections, so returning to one
-/// shows the grid where the user left it.
+/// Remembers where the user last scrolled the Variables grid for each kind of selection (any instance,
+/// an element's state, a state category, a behavior), so moving between two instances, even of
+/// different types, keeps showing the same variable.
 /// </summary>
 public interface IVariableGridScrollMemory
 {
     /// <summary>The key of the selection the grid shows; null when it shows nothing worth remembering.</summary>
     string? CurrentKey { get; }
 
-    /// <summary>
-    /// The key for a selection: element and instance, element and state, a state category (with its
-    /// element and instance), or a behavior (and its instance). Null for a multi-selection or nothing selected.
-    /// </summary>
+    /// <summary>The key for a selection's kind; null for a multi-selection or nothing selected.</summary>
     string? KeyFor(ElementSave? element, StateSave? state, StateSaveCategory? category,
         IReadOnlyList<InstanceSave> instances, BehaviorSave? behavior);
 
     /// <summary>
-    /// Stores <paramref name="position"/> for <see cref="CurrentKey"/>; null (the grid is at the top)
-    /// forgets it.
+    /// Stores <paramref name="position"/> for <see cref="CurrentKey"/>, called when the user scrolls; null
+    /// (scrolled back to the top) forgets it. An instance's row names lose the
+    /// <paramref name="instance"/> prefix so they match any other instance.
     /// </summary>
-    void Remember(VariableGridScrollPosition? position);
+    void Remember(VariableGridScrollPosition? position, InstanceSave? instance);
 
-    /// <summary>Makes <paramref name="key"/> current and returns its stored position, or null for the top.</summary>
-    VariableGridScrollPosition? SwitchTo(string? key);
+    /// <summary>
+    /// Makes <paramref name="key"/> current and returns its stored position, with row names qualified by
+    /// <paramref name="instance"/>; null when none is stored.
+    /// </summary>
+    VariableGridScrollPosition? SwitchTo(string? key, InstanceSave? instance);
+
+    /// <summary>Forgets every stored position.</summary>
+    void Clear();
 }
 
 /// <inheritdoc/>
 public sealed class VariableGridScrollMemory : IVariableGridScrollMemory
 {
-    /// <summary>How many selections are remembered; the least recently used is dropped past it.</summary>
-    public const int Capacity = 20;
+    private const string InstanceKey = "Instance";
+    private const string StateKey = "State";
+    private const string CategoryKey = "Category";
+    private const string BehaviorKey = "Behavior";
 
-    // Most recently used last.
-    private readonly List<KeyValuePair<string, VariableGridScrollPosition>> _entries;
+    private readonly Dictionary<string, VariableGridScrollPosition> _positions;
 
     public VariableGridScrollMemory()
     {
-        _entries = new List<KeyValuePair<string, VariableGridScrollPosition>>();
+        _positions = new Dictionary<string, VariableGridScrollPosition>();
     }
 
     /// <inheritdoc/>
@@ -64,87 +69,57 @@ public sealed class VariableGridScrollMemory : IVariableGridScrollMemory
         {
             return null;
         }
-        InstanceSave? instance = instances.FirstOrDefault();
-
+        // A category with no state shows the variables its states set, even with an instance selected.
+        if (element != null && state == null && category != null)
+        {
+            return CategoryKey;
+        }
+        if (instances.Count == 1)
+        {
+            return InstanceKey;
+        }
         if (behavior != null)
         {
-            return "Behaviors/" + behavior.Name + (instance != null ? "#" + instance.Name : "");
+            return BehaviorKey;
         }
-        if (element == null)
-        {
-            return null;
-        }
-
-        string elementKey = element switch
-        {
-            ScreenSave => "Screens/",
-            ComponentSave => "Components/",
-            _ => "Standards/",
-        } + element.Name;
-
-        string selectionKey = instance != null ? elementKey + "#" + instance.Name : elementKey;
-
-        // A category with no state shows the variables its states set, even with an instance selected.
-        if (state == null && category != null)
-        {
-            return selectionKey + "@category:" + category.Name;
-        }
-        // An instance shows the same rows in every state, so its state is not part of its key.
-        if (instance == null && state != null)
-        {
-            return selectionKey + "@state:" + (category != null ? category.Name + "/" : "") + state.Name;
-        }
-        return selectionKey;
+        return element != null ? StateKey : null;
     }
 
     /// <inheritdoc/>
-    public void Remember(VariableGridScrollPosition? position)
+    public void Remember(VariableGridScrollPosition? position, InstanceSave? instance)
     {
         if (CurrentKey == null)
         {
             return;
         }
-
-        RemoveEntry(CurrentKey);
         if (position == null)
         {
+            _positions.Remove(CurrentKey);
             return;
         }
 
-        _entries.Add(new KeyValuePair<string, VariableGridScrollPosition>(CurrentKey, position));
-        if (_entries.Count > Capacity)
-        {
-            _entries.RemoveAt(0);
-        }
+        string prefix = instance != null ? instance.Name + "." : "";
+        string name = prefix.Length > 0 && position.MemberName.StartsWith(prefix)
+            ? position.MemberName.Substring(prefix.Length)
+            : position.MemberName;
+        _positions[CurrentKey] = position with { MemberName = name };
     }
 
     /// <inheritdoc/>
-    public VariableGridScrollPosition? SwitchTo(string? key)
+    public void Clear()
     {
-        CurrentKey = key;
-        if (key == null)
-        {
-            return null;
-        }
-
-        int index = _entries.FindIndex(entry => entry.Key == key);
-        if (index < 0)
-        {
-            return null;
-        }
-
-        KeyValuePair<string, VariableGridScrollPosition> entry = _entries[index];
-        _entries.RemoveAt(index);
-        _entries.Add(entry);
-        return entry.Value;
+        _positions.Clear();
+        CurrentKey = null;
     }
 
-    private void RemoveEntry(string key)
+    /// <inheritdoc/>
+    public VariableGridScrollPosition? SwitchTo(string? key, InstanceSave? instance)
     {
-        int index = _entries.FindIndex(entry => entry.Key == key);
-        if (index >= 0)
+        CurrentKey = key;
+        if (key == null || !_positions.TryGetValue(key, out VariableGridScrollPosition? position))
         {
-            _entries.RemoveAt(index);
+            return null;
         }
+        return instance != null ? position with { MemberName = instance.Name + "." + position.MemberName } : position;
     }
 }

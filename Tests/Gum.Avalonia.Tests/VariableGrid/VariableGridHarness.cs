@@ -57,6 +57,9 @@ internal sealed class VariableGridHarness : IDisposable
         try
         {
             _driver = new HeadlessWindowDriver(View, width: 520, height: height, framesFolderName: "GumVariableGrid");
+            // The grid is the tool's singleton, so an earlier test can leave it scrolled.
+            ((ScrollViewer)Grid.Content!).Offset = default;
+            _driver.Layout();
         }
         catch
         {
@@ -474,6 +477,7 @@ internal sealed class VariableGridHarness : IDisposable
             }
             // Leave the singleton grid empty for the next test, as the tool is with nothing selected.
             GridManager.RefreshEntireGrid(force: true);
+            GridManager.ForgetScrollPositions();
         }
     }
 }

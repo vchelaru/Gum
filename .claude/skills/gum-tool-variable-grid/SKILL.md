@@ -75,9 +75,9 @@ Numeric drag-scrub reports every intermediate tick as `VariablePropertyCommitTyp
 
 Landmine: the backing `_expansionStates` dictionary is **static** and keyed only by category name, so every `DataUiGrid` in the tool shares one expansion memory and same-named categories in different grids overwrite each other. Anything that expands a category programmatically must keep that out of the dictionary, or it persists as the user's preference for every later selection.
 
-### Scroll Position per Selection
+### Scroll Position per Kind of Selection
 
-`VariableGridScrollMemory` (`Tools/Gum.Presentation/.../VariableGrid/`) keeps the topmost visible row's name and offset for the last 20 selections; `PropertyGridManager.KeepScrollPositionPerSelection` captures and restores through `IVariablesTabView` when its key changes. Landmine: a selection change can empty the rows before the refresh that switches the key (picking a category first clears the state), so `DataUiGrid.GetTopVisibleRow` answers from the last laid-out top row when no row is live.
+`VariableGridScrollMemory` (`Tools/Gum.Presentation/.../VariableGrid/`) keeps one topmost-row name and offset per kind of selection (any instance, an element's state, a category, a behavior), with the instance prefix stripped so a Rectangle and a Circle land on the same variable. It is written only from `DataUiGrid.UserScrolled` (wheel or scroll bar input) and read by `PropertyGridManager.KeepScrollPositionPerSelection` when the shown selection changes; with nothing stored, or the row missing, the grid keeps its offset. Landmine: scrolls from code (restores, `FocusMember`, content resizing) also raise `ScrollChanged`, so anything that should follow only the user must key off input, not that event.
 
 ### Detail Text Links
 
