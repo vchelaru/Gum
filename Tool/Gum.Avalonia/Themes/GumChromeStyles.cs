@@ -488,14 +488,20 @@ public static class GumChromeStyles
         ChromeIconInkStyles(),
     };
 
-    // Chrome icons draw in the muted ink and go up to the text color on a highlighted menu item or
-    // button. An icon with its own color (a warning, a tree icon's tint) sets it locally, which a
+    // Chrome icons (GumIcons, Fluent glyphs and menu icons drawn with tree artwork) draw in the muted ink
+    // and go up to the text color on a highlighted menu item or button. An icon with its own color (a
+    // warning, a tree row icon's tint) sets it locally, which a
     // style does not override. A menu item's icon is its logical child; a descendant selector would
     // also light up every icon in the item's open submenu.
     private static Styles ChromeIconInkStyles()
     {
         Styles styles = new Styles();
-        foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[] { s => s.Is<GumIcon>(), s => s.Is<FluentIcon>() })
+        foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[]
+        {
+            s => s.Is<GumIcon>(),
+            s => s.Is<FluentIcon>(),
+            s => s.OfType<Rectangle>().Class(Shell.AvaloniaContextMenus.TreeArtworkIconClass),
+        })
         {
             styles.Add(IconInk(selector => icon(selector), ChromeIconInk.MutedKey));
             styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Class(":selected").Child()), ChromeIconInk.Key));
@@ -607,15 +613,24 @@ public static class GumChromeStyles
         },
         // WPF's SubmenuItemTemplate keeps its 16px icon column whether or not the item has an icon,
         // so every header starts 28px in; Fluent collapses the presenter when there is no icon.
-        // The template sets IsVisible itself, which outranks a plain style; the :not(:icon)
-        // condition makes this a triggered style, which outranks the template.
+        // The template sets IsVisible and a fixed 16px size itself, which outrank a plain style; the
+        // :icon and :not(:icon) conditions make these triggered styles, which outrank the template.
+        // The column follows the base font size, so icons grow with the menu text.
         new Style(selector => kind(selector).Not(item => item.Class(":icon")).Template().Is<Control>().Name("PART_IconPresenter"))
         {
             Setters =
             {
                 new Setter(Visual.IsVisibleProperty, true),
-                new Setter(Layoutable.WidthProperty, 16d),
-                new Setter(Layoutable.HeightProperty, 16d),
+                new Setter(Layoutable.WidthProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+                new Setter(Layoutable.HeightProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+            },
+        },
+        new Style(selector => kind(selector).Class(":icon").Template().Is<Control>().Name("PART_IconPresenter"))
+        {
+            Setters =
+            {
+                new Setter(Layoutable.WidthProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+                new Setter(Layoutable.HeightProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
             },
         },
         MenuItemRoot(kind, new[] { ":selected" }, Resource("Frb.Brushes.Primary.Transparent"), Brushes.Transparent, new Thickness(0)),

@@ -147,7 +147,7 @@ public class RightClickViewModel
             {
                 var menuItem = new ContextMenuItemViewModel();
                 menuItem.Text = component.Name;
-                menuItem.IconKey = "Component.png";
+                menuItem.IconKey = ContextMenuIconKeys.Component;
                 favoritesParent.Children.Add(menuItem);
 
                 menuItem.Action = () => _addInstanceLogic.AddInstanceAtDestination(component);

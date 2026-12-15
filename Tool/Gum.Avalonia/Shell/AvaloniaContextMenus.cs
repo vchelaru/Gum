@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Input;
@@ -11,6 +13,7 @@ using Gum.Avalonia.Services;
 using Gum.ViewModels;
 using FluentIcons.Avalonia;
 using Gum.Avalonia.Themes;
+using Gum.Managers;
 
 namespace Gum.Avalonia.Shell;
 
@@ -122,16 +125,37 @@ public static class AvaloniaContextMenus
     /// <summary>
     /// The menu icon for <paramref name="key"/>, or null when nothing matches. The States tree's category
     /// and state glyphs are Fluent System Icons, as in the WPF head; a GumIcon geometry key draws that
-    /// icon in the menu's text color; any other key is a tree icon file name. <paramref name="size"/> is
-    /// for the default zoom and the icon follows the base font size, like the menu text.
+    /// icon; any other key is a tree icon file name, drawn with the tree's artwork. All of them take the
+    /// chrome icon ink, not the tree's type tint: in a menu the label already names the type.
+    /// <paramref name="size"/> is for the default zoom and the icon follows the base font size, like the menu text.
     /// </summary>
     public static Control? CreateIcon(string key, double size) => key switch
     {
         ContextMenuIconKeys.Category => FollowZoom(GumFluentIcons.Create(FluentIcons.Common.Icon.DatabaseMultiple, size), size),
         ContextMenuIconKeys.State => FollowZoom(GumFluentIcons.Create(FluentIcons.Common.Icon.Database, size), size),
         _ when GumIcon.Create(key, size) is { } gumIcon => FollowZoom(gumIcon, size),
-        _ => AvaloniaTreeIcons.CreateIcon(key, size),
+        _ => CreateTreeArtworkIcon(key, size),
     };
+
+    /// <summary>The style class of a menu icon drawn with tree artwork, which the chrome icon ink styles target.</summary>
+    public const string TreeArtworkIconClass = "tree-artwork-icon";
+
+    // The tree artwork as a mask over the inherited text foreground, so the chrome ink styles (and the
+    // macOS menu-bar bitmaps, which set the foreground) color it like any other menu icon.
+    private static Control? CreateTreeArtworkIcon(string key, double size)
+    {
+        if (!TreeIconCatalog.TryGetIndex(key, out int index) || AvaloniaTreeIcons.GetBitmap(index) is not { } bitmap)
+        {
+            return null;
+        }
+
+        Rectangle icon = new Rectangle { OpacityMask = new ImageBrush(bitmap) };
+        icon.Classes.Add(TreeArtworkIconClass);
+        // The artwork is 512 pixels square; the default sampling drops its thin lines at menu size.
+        RenderOptions.SetBitmapInterpolationMode(icon, global::Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+        icon.Bind(Shape.FillProperty, icon.GetObservable(TextElement.ForegroundProperty));
+        return FollowZoom(icon, size);
+    }
 
     private static Control FollowZoom(Control icon, double size)
     {

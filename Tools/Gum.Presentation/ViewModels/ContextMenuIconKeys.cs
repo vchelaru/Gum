@@ -3,7 +3,9 @@ namespace Gum.ViewModels;
 /// <summary>
 /// Well-known icon keys for menu items (<see cref="ContextMenuItemViewModel.IconKey"/> and
 /// <see cref="Gum.Menus.MenuItemModel.IconKey"/>), shared between the headless code that sets them and
-/// each head's renderer. Apart from <see cref="State"/> and <see cref="Category"/>, each value is a
+/// each head's renderer. <see cref="State"/> and <see cref="Category"/> are the States tree's glyphs, and
+/// the values ending in <c>.png</c> are element tree icon keys (<c>TreeIconCatalog</c>), so a menu item
+/// that names a kind of project content shows the tree's artwork for it. Every other value is a
 /// GumIcon geometry key: the name of an SVG in <c>Gum/Content/Svg</c>, converted from the Lucide icon
 /// of the same name in <c>Gum/Content/Svg/Lucide</c>. A plugin may pass any other GumIcon key the same way.
 /// </summary>
@@ -43,7 +45,7 @@ public static class ContextMenuIconKeys
     public const string ImportFile = "FileInput";
     public const string ConvertToJson = "FileBraces";
     public const string ShowInFolder = "FolderSearch";
-    public const string AddFolder = "FolderPlus";
+    public const string AddFolder = "Folder.png";
     public const string SettingsFolder = "FolderCog";
     public const string FindReferences = "FileSearch";
     public const string FindOrphans = "FileQuestionMark";
@@ -51,12 +53,12 @@ public static class ContextMenuIconKeys
     public const string RestoreMigration = "UndoDot";
 
     // Project content
-    public const string Screen = "Monitor";
-    public const string Component = "Component";
-    public const string Instance = "Box";
-    public const string Behavior = "Puzzle";
+    public const string Screen = "Screen.png";
+    public const string Component = "Component.png";
+    public const string Instance = "Instance.png";
+    public const string Behavior = "behavior.png";
     public const string FormsComponents = "AppWindow";
-    public const string StandardElements = "Shapes";
+    public const string StandardElements = "StandardElement.png";
     public const string GoToDefinition = "SquareArrowOutUpRight";
     public const string References = "Link";
     public const string Lock = "Lock";
