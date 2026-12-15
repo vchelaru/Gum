@@ -31,6 +31,29 @@ public class ForcedCategoryStateCanvasScenarioTests
     }
 
     [Fact]
+    public void EditInDefault_OfAVariableTheForcedStateDoesNotSet_KeepsTheForcedValues_AsReselectShows()
+    {
+        OnCanvas(enabledRingX: 50, (canvas, button) =>
+        {
+            ProjectTreeHarness tree = canvas.Tree;
+            InstanceSave ring = button.Instances.Single();
+            tree.Click(tree.NodeFor(ring));
+
+            tree.Grid.TypeAndEnter("Y", "30");
+            canvas.Frame();
+
+            ShownGue(canvas).Y.ShouldBe(30f);
+            ShownX(canvas).ShouldBe(50f, "the edit re-applies Enabled, which sets Ring.X");
+
+            tree.Click(tree.NodeFor(button));
+            tree.Click(tree.NodeFor(ring));
+            canvas.Frame();
+            ShownX(canvas).ShouldBe(50f);
+            ShownGue(canvas).Y.ShouldBe(30f);
+        });
+    }
+
+    [Fact]
     public void EditInDefault_OfAVariableTheForcedStateDoesNotSet_AndEditInTheForcedState_ShowOnTheCanvas()
     {
         OnCanvas(enabledRingX: 50, (canvas, button) =>
