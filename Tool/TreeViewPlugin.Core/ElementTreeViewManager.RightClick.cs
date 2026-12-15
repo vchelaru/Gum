@@ -495,7 +495,7 @@ public partial class ElementTreeViewManager
                 var menuItem = new ContextMenuItemViewModel
                 {
                     Text = component.Name,
-                    IconKey = "Component.png",
+                    IconKey = ContextMenuIconKeys.Component,
                 };
                 parentMenuItem.Children.Add(menuItem);
 

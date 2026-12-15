@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -17,7 +16,8 @@ namespace Gum.Avalonia.Tests;
 
 /// <summary>
 /// Chrome icons draw in the muted icon ink, a step dimmer than the text, and go up to the text color
-/// when their menu item or button is highlighted; tree icons keep their tint.
+/// when their menu item or button is highlighted. Menu icons drawn with tree artwork are covered by
+/// ProjectContentMenuIconTests.
 /// </summary>
 public class ChromeIconInkTests
 {
@@ -148,21 +148,5 @@ public class ChromeIconInkTests
         Ink((Control)copy.Icon!).ShouldBe(Resource(copy, "Frb.Brushes.Foreground"));
         Ink((Control)cut.Icon!).ShouldBe(Resource(cut, ChromeIconInk.MutedKey));
         menu.Close();
-    }
-
-    [AvaloniaFact]
-    public void TreeIcon_InAMenu_KeepsItsTint()
-    {
-        Shape icon = (Shape)AvaloniaContextMenus.CreateIcon("Sprite_Instance.png", AvaloniaContextMenus.DefaultIconSize)!;
-        IBrush? tint = icon.Fill;
-        MenuItem item = new MenuItem { Header = "Sprite", Icon = icon };
-        Menu menu = new Menu { Items = { new MenuItem { Header = "Add", Items = { item } } } };
-        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = menu, Width = 300, Height = 300 }, ThemeVariant.Dark);
-        ((MenuItem)menu.Items[0]!).IsSubMenuOpen = true;
-        item.IsSelected = true;
-        Dispatcher.UIThread.RunJobs();
-
-        icon.Fill.ShouldBeSameAs(tint);
-        icon.Fill.ShouldNotBeNull();
     }
 }

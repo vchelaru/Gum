@@ -488,14 +488,20 @@ public static class GumChromeStyles
         ChromeIconInkStyles(),
     };
 
-    // Chrome icons draw in the muted ink and go up to the text color on a highlighted menu item or
-    // button. An icon with its own color (a warning, a tree icon's tint) sets it locally, which a
+    // Chrome icons (GumIcons, Fluent glyphs and menu icons drawn with tree artwork) draw in the muted ink
+    // and go up to the text color on a highlighted menu item or button. An icon with its own color (a
+    // warning, a tree row icon's tint) sets it locally, which a
     // style does not override. A menu item's icon is its logical child; a descendant selector would
     // also light up every icon in the item's open submenu.
     private static Styles ChromeIconInkStyles()
     {
         Styles styles = new Styles();
-        foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[] { s => s.Is<GumIcon>(), s => s.Is<FluentIcon>() })
+        foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[]
+        {
+            s => s.Is<GumIcon>(),
+            s => s.Is<FluentIcon>(),
+            s => s.OfType<Rectangle>().Class(Shell.AvaloniaContextMenus.TreeArtworkIconClass),
+        })
         {
             styles.Add(IconInk(selector => icon(selector), ChromeIconInk.MutedKey));
             styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Class(":selected").Child()), ChromeIconInk.Key));
