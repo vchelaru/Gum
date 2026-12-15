@@ -102,6 +102,14 @@ public static class FrbThemeResources
     public const string BaseFontSizeKey = "ControlContentThemeFontSize";
 
     /// <summary>
+    /// The resource that holds the size of a menu item's icon column, 16 at the default base font size
+    /// and in proportion to it after, so menu icons grow with the menu text.
+    /// </summary>
+    public const string MenuIconSizeKey = "Gum.MenuIconSize";
+
+    private const double MenuIconSizeAtDefault = 16;
+
+    /// <summary>
     /// The font the controls render in: the OS default, as the WPF head (Segoe UI on Windows), with
     /// Fluent's Inter as the fallback for a machine without a usable default.
     /// </summary>
@@ -114,6 +122,7 @@ public static class FrbThemeResources
     public static void SetBaseFontSize(IResourceDictionary resources, double size)
     {
         resources[BaseFontSizeKey] = size;
+        resources[MenuIconSizeKey] = size / DefaultBaseFontSize * MenuIconSizeAtDefault;
         // The WPF AppScale's Caption size: dialog validation text and other fine print.
         resources[CaptionFontSizeKey] = size * CaptionScale;
         ApplyFieldMetrics(resources, size);

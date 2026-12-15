@@ -613,15 +613,24 @@ public static class GumChromeStyles
         },
         // WPF's SubmenuItemTemplate keeps its 16px icon column whether or not the item has an icon,
         // so every header starts 28px in; Fluent collapses the presenter when there is no icon.
-        // The template sets IsVisible itself, which outranks a plain style; the :not(:icon)
-        // condition makes this a triggered style, which outranks the template.
+        // The template sets IsVisible and a fixed 16px size itself, which outrank a plain style; the
+        // :icon and :not(:icon) conditions make these triggered styles, which outrank the template.
+        // The column follows the base font size, so icons grow with the menu text.
         new Style(selector => kind(selector).Not(item => item.Class(":icon")).Template().Is<Control>().Name("PART_IconPresenter"))
         {
             Setters =
             {
                 new Setter(Visual.IsVisibleProperty, true),
-                new Setter(Layoutable.WidthProperty, 16d),
-                new Setter(Layoutable.HeightProperty, 16d),
+                new Setter(Layoutable.WidthProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+                new Setter(Layoutable.HeightProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+            },
+        },
+        new Style(selector => kind(selector).Class(":icon").Template().Is<Control>().Name("PART_IconPresenter"))
+        {
+            Setters =
+            {
+                new Setter(Layoutable.WidthProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
+                new Setter(Layoutable.HeightProperty, Resource(FrbThemeResources.MenuIconSizeKey)),
             },
         },
         MenuItemRoot(kind, new[] { ":selected" }, Resource("Frb.Brushes.Primary.Transparent"), Brushes.Transparent, new Thickness(0)),
