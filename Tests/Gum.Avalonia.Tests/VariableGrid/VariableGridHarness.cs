@@ -10,6 +10,7 @@ using AvaloniaDataUi.Controls;
 using Gum.Avalonia.Plugins.VariableGrid;
 using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
+using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
 using Gum.Plugins;
@@ -113,6 +114,13 @@ internal sealed class VariableGridHarness : IDisposable
     public void Select(params InstanceSave[] instances)
     {
         SelectedState.SelectedInstances = instances;
+        Settle();
+    }
+
+    /// <summary>Selects <paramref name="behavior"/>, as a click on it in the tree does.</summary>
+    public void Select(BehaviorSave behavior)
+    {
+        SelectedState.SelectedBehavior = behavior;
         Settle();
     }
 
