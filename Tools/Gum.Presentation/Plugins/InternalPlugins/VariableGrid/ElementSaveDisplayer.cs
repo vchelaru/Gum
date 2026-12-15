@@ -7,6 +7,7 @@ using Gum.DataTypes;
 using Gum.ToolStates;
 using Gum.Managers;
 using Gum.ProjectServices;
+using Gum.ProjectServices.Editing;
 using Gum.PropertyGridHelpers.Converters;
 using Gum.Plugins;
 using Gum.Logic;
@@ -357,6 +358,38 @@ public class ElementSaveDisplayer
         }
 
         #endregion
+
+        DisableRowsSetByForcedCategories(propertyList, instanceOwner ?? effectiveElementSave, instanceSave, currentState);
+    }
+
+    /// <summary>
+    /// Makes read-only each row whose variable a category state the canvas always layers on top sets (Enabled,
+    /// picked by a Forms behavior's <c>ButtonCategoryState = IsEnabled ? ...</c>), since a value set here never shows.
+    /// </summary>
+    private static void DisableRowsSetByForcedCategories(List<PropertyData> propertyList, ElementSave element,
+        InstanceSave? instanceSave, StateSave? currentState)
+    {
+        IReadOnlyDictionary<string, StateSaveCategory> forced =
+            BehaviorToolOnlyReferencesApplier.GetVariablesSetByForcedCategories(element, currentState);
+        if (forced.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < propertyList.Count; i++)
+        {
+            PropertyData property = propertyList[i];
+            string qualifiedName = instanceSave != null ? $"{instanceSave.Name}.{property.OriginalName}" : property.OriginalName;
+            if (!property.IsReadOnly && forced.TryGetValue(qualifiedName, out StateSaveCategory? category))
+            {
+                propertyList[i] = property with
+                {
+                    IsReadOnly = true,
+                    ToolTipText = $"A {category.Name} state is always applied on top of this state and sets this variable, " +
+                        $"so a value here never shows. Edit it in the {category.Name} states."
+                };
+            }
+        }
     }
 
     /// <summary>

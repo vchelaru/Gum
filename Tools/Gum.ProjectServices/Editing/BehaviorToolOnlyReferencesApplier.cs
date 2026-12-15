@@ -450,10 +450,16 @@ public static class BehaviorToolOnlyReferencesApplier
     }
 
     /// <summary>The states of the category whose state variable <paramref name="left"/> names; empty when it names no category.</summary>
-    private static IEnumerable<StateSave> GetCategoryStatesWrittenBy(ComponentSave component, string left, StateSave componentDefault)
+    private static IEnumerable<StateSave> GetCategoryStatesWrittenBy(ComponentSave component, string left, StateSave componentDefault) =>
+        GetCategoryWrittenBy(component, left, componentDefault)?.States ?? Enumerable.Empty<StateSave>();
+
+    /// <summary>The category whose state variable <paramref name="left"/> names, or null when it names none.</summary>
+    private static StateSaveCategory? GetCategoryWrittenBy(ComponentSave component, string left, StateSave componentDefault)
     {
         string? categoryName = ResolveLeftSideType(left, instance: null, componentDefault);
-        return categoryName == null ? Enumerable.Empty<StateSave>() : GetCategoryStates(component, categoryName);
+        return categoryName == null
+            ? null
+            : InheritedCategories.GetCategories(component).FirstOrDefault(category => category.Name == categoryName);
     }
 
 
@@ -463,9 +469,81 @@ public static class BehaviorToolOnlyReferencesApplier
     /// evaluated against the Default state, with unset Forms values at their declared defaults. The
     /// canvas layers these on a Default selection (#6857); the project data is not touched.
     /// </summary>
-    public static IReadOnlyList<StateSave> GetActiveCategoryStates(ElementSave element)
+    public static IReadOnlyList<StateSave> GetActiveCategoryStates(ElementSave element) =>
+        GetActiveCategories(element).Select(item => item.State).ToList();
+
+    /// <summary>
+    /// For each variable a forced category state sets over the values shown for <paramref name="selectedState"/>,
+    /// the category that sets it, keyed by the variable's name in <paramref name="element"/> (<c>Ring.Visible</c>,
+    /// or <c>ButtonInstance.FocusVisible</c> for an instance's exposed variable). These are the states the canvas
+    /// layers on top: <see cref="GetActiveCategoryStates"/> on a Default selection, and the state
+    /// <see cref="GetFormsDefaultCategoryStates"/> picks for each Forms control instance. A value set in
+    /// <paramref name="selectedState"/> for one of these names never shows.
+    /// </summary>
+    public static IReadOnlyDictionary<string, StateSaveCategory> GetVariablesSetByForcedCategories(ElementSave element, StateSave? selectedState)
     {
-        List<StateSave> active = new List<StateSave>();
+        Dictionary<string, StateSaveCategory> result = new Dictionary<string, StateSaveCategory>();
+        if (element.DefaultState == null)
+        {
+            return result;
+        }
+
+        if (selectedState == null || selectedState == element.DefaultState)
+        {
+            foreach ((StateSaveCategory category, StateSave state) in GetActiveCategories(element))
+            {
+                foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue))
+                {
+                    result.TryAdd(variable.Name, category);
+                }
+            }
+        }
+
+        foreach (VariableSave picked in GetFormsDefaultCategoryStates(element, selectedState).Variables)
+        {
+            int dot = picked.Name.IndexOf('.');
+            // A nested instance's state (Row1.Play.ButtonCategoryState) sets nothing the grid shows for this element.
+            if (dot < 0 || picked.Name.IndexOf('.', dot + 1) >= 0 || picked.Value is not string stateName)
+            {
+                continue;
+            }
+
+            string instanceName = picked.Name.Substring(0, dot);
+            if (element.GetInstance(instanceName) is not { } instance ||
+                ObjectFinder.Self.GetElementSave(instance.BaseType) is not ComponentSave component ||
+                component.DefaultState == null ||
+                GetCategoryWrittenBy(component, picked.Name.Substring(dot + 1), component.DefaultState) is not { } category ||
+                category.States.FirstOrDefault(item => item.Name == stateName) is not { } state)
+            {
+                continue;
+            }
+
+            foreach (VariableSave variable in state.Variables.Where(item => item.SetsValue))
+            {
+                // An instance row shows the component's own variables and the ones it exposes.
+                string? shownName = variable.Name.Contains('.')
+                    ? GetExposedName(component, variable.Name)
+                    : variable.Name;
+                if (shownName != null)
+                {
+                    result.TryAdd($"{instanceName}.{shownName}", category);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The name <paramref name="component"/> or a base of it exposes <paramref name="variableName"/> as, or null.</summary>
+    private static string? GetExposedName(ComponentSave component, string variableName) =>
+        new ElementSave[] { component }.Concat(ObjectFinder.Self.GetBaseElements(component))
+            .SelectMany(element => element.DefaultState?.Variables ?? Enumerable.Empty<VariableSave>())
+            .FirstOrDefault(item => item.Name == variableName && !string.IsNullOrEmpty(item.ExposedAsName))
+            ?.ExposedAsName;
+
+    private static List<(StateSaveCategory Category, StateSave State)> GetActiveCategories(ElementSave element)
+    {
+        List<(StateSaveCategory Category, StateSave State)> active = new List<(StateSaveCategory, StateSave)>();
         StateSave? defaultState = element.DefaultState;
         if (element is not ComponentSave component || defaultState == null)
         {
@@ -478,42 +556,29 @@ public static class BehaviorToolOnlyReferencesApplier
         Func<string, object?> fallback = FormsBehaviorChain.BuildFormsPropertyDefaultsFallback(component, instance: null);
         foreach ((string left, string right) in GetReferenceLines(component))
         {
-            IEnumerable<StateSave> categoryStates = GetCategoryStatesWrittenBy(component, left, defaultState);
-            if (!categoryStates.Any())
+            StateSaveCategory? category = GetCategoryWrittenBy(component, left, defaultState);
+            if (category == null || category.States.Count == 0)
             {
                 formsAssigned.Add(left);
                 continue;
             }
 
             if (EvaluateLine(left, right, instance: null, defaultState, fallback)?.Value is string stateName &&
-                categoryStates.FirstOrDefault(item => item.Name == stateName) is { } state)
+                category.States.FirstOrDefault(item => item.Name == stateName) is { } state)
             {
-                active.Add(state);
+                active.Add((category, state));
             }
         }
 
         for (int i = 0; i < active.Count; i++)
         {
-            StateSave withoutFormsValues = active[i].Clone();
+            StateSave withoutFormsValues = active[i].State.Clone();
             withoutFormsValues.ParentContainer = element;
             SelectedStateReferenceMerger.RemoveSettersOf(withoutFormsValues, formsAssigned);
-            active[i] = withoutFormsValues;
+            active[i] = (active[i].Category, withoutFormsValues);
         }
 
         return active;
-    }
-
-    private static IEnumerable<StateSave> GetCategoryStates(ElementSave element, string categoryName)
-    {
-        foreach (StateSaveCategory category in InheritedCategories.GetCategories(element))
-        {
-            if (category.Name == categoryName)
-            {
-                return category.States;
-            }
-        }
-
-        return Enumerable.Empty<StateSave>();
     }
 
     /// <summary>

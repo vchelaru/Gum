@@ -1,9 +1,11 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
 using Gum.Expressions;
 using Shouldly;
+using WpfDataUi.DataTypes;
 
 namespace Gum.Avalonia.Tests.VariableGrid;
 
@@ -16,7 +18,7 @@ public class ForcedCategoryRowScenarioTests
     private const string ButtonLine = "ButtonCategoryState = IsEnabled ? \"Enabled\" : \"Disabled\"";
 
     [AvaloniaFact]
-    public void DefaultSelected_VariableTheForcedCategorySets_RowIsEditable()
+    public void DefaultSelected_VariableTheForcedCategorySets_RowIsReadOnly_WithATooltipNamingTheCategory()
     {
         using VariableGridHarness grid = new VariableGridHarness();
         (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
@@ -24,7 +26,60 @@ public class ForcedCategoryRowScenarioTests
         grid.Select(button);
         grid.Select(ring);
 
-        grid.Member("Visible").IsReadOnly.ShouldBeFalse();
+        InstanceMember visible = grid.Member("Visible");
+        visible.IsReadOnly.ShouldBeTrue();
+        visible.ToolTipText.ShouldNotBeNull().ShouldContain("Edit it in the ButtonCategory states");
+        ToolTip.GetTip(grid.Row("Visible")).ShouldBe(visible.ToolTipText);
+    }
+
+    [AvaloniaFact]
+    public void DefaultSelected_ColorTheForcedCategorySets_SwatchIsReadOnly_WithTheTooltip()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+
+        grid.Select(button);
+        grid.Select(ring);
+
+        InstanceMember color = grid.Member("StrokeColor");
+        color.IsReadOnly.ShouldBeTrue();
+        color.ToolTipText.ShouldNotBeNull().ShouldContain("ButtonCategory");
+    }
+
+    [AvaloniaFact]
+    public void ButtonInstanceInAScreen_ExposedVariableTheForcedCategorySets_RowIsReadOnly()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, _) = AddButton(grid, ButtonLine);
+        button.GetDefaultStateOrThrow().SetValue("Ring.Visible", true, "bool");
+        button.GetDefaultStateOrThrow().GetVariableSave("Ring.Visible").ExposedAsName = "RingVisible";
+        ScreenSave screen = grid.Project.AddScreen("MenuScreen");
+        InstanceSave instance = grid.Project.AddInstance(screen, "ButtonInstance", "Button");
+
+        grid.Select(screen);
+        grid.Select(instance);
+
+        grid.Member("RingVisible").IsReadOnly.ShouldBeTrue();
+        grid.Member("X").IsReadOnly.ShouldBeFalse();
+    }
+
+    [AvaloniaFact]
+    public void VariableAddedToTheCategory_ShowsReadOnlyInDefault_AndUndoMakesItEditableAgain()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        (ComponentSave button, InstanceSave ring) = AddButton(grid, ButtonLine);
+        grid.Select(button);
+        grid.Select(ring);
+        grid.Select(button.Categories.Single().States.First());
+        grid.TypeAndEnter("X", "70");
+
+        grid.Select(grid.SelectedState.SelectedElement!.DefaultState!);
+        grid.Member("X").IsReadOnly.ShouldBeTrue();
+
+        // Undo selects the state it changed (Enabled); back in Default the row reads the restored category.
+        grid.Undo();
+        grid.Select(grid.SelectedState.SelectedElement!.DefaultState!);
+        grid.Member("X").IsReadOnly.ShouldBeFalse();
     }
 
     [AvaloniaFact]
@@ -66,7 +121,7 @@ public class ForcedCategoryRowScenarioTests
 
     /// <summary>
     /// A Button component with a Rectangle instance named Ring and a ButtonCategory whose Enabled and Disabled
-    /// states both set Ring.Visible and Ring.Red/Green/Blue. With <paramref name="behaviorLine"/>, a ButtonBehavior
+    /// states both set Ring.Visible and Ring.StrokeRed/Green/Blue. With <paramref name="behaviorLine"/>, a ButtonBehavior
     /// (IsEnabled declared true) carries that line.
     /// </summary>
     internal static (ComponentSave Button, InstanceSave Ring) AddButton(VariableGridHarness grid, string? behaviorLine)
@@ -87,9 +142,9 @@ public class ForcedCategoryRowScenarioTests
         {
             StateSave state = grid.Project.AddState(button, category, name);
             state.SetValue("Ring.Visible", visible, "bool");
-            state.SetValue("Ring.Red", red, "int");
-            state.SetValue("Ring.Green", red, "int");
-            state.SetValue("Ring.Blue", red, "int");
+            state.SetValue("Ring.StrokeRed", red, "int");
+            state.SetValue("Ring.StrokeGreen", red, "int");
+            state.SetValue("Ring.StrokeBlue", red, "int");
         }
         return (button, ring);
     }

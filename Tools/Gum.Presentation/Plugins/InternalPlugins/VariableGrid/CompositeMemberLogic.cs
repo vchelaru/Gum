@@ -168,6 +168,11 @@ public class CompositeMemberLogic
         composite.SupportsMakeDefault = false;
         composite.DisplayName = ToolsUtilities.StringFunctions.InsertSpacesInCamelCaseString(compositeName);
         composite.MarkerColorName = GetMarkerColorName(triple.ChannelMembers, element);
+        // The swatch is read-only when a channel is; it says why the way that channel does.
+        composite.ToolTipText = triple.ChannelMembers
+            .Where(channel => channel.IsReadOnly)
+            .Select(channel => channel.ToolTipText)
+            .FirstOrDefault(text => !string.IsNullOrEmpty(text));
 
         // Collapsing the triple removes the per-channel rows, taking their subtext with them. A channel is
         // disabled (read-only) when it's driven by a variable reference, so surface each disabled channel's
