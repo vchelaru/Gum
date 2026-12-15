@@ -1,6 +1,7 @@
 using Gum.Avalonia.Controls;
 using Gum.Avalonia.Shell;
 using System;
+using System.Linq;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.ComponentModel.Composition;
@@ -222,6 +223,35 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
             if (findMember() is { } member)
             {
                 _variablesGrid.FocusMember(member);
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    /// <inheritdoc/>
+    public event EventHandler? UserScrolled
+    {
+        add => _variablesGrid.UserScrolled += value;
+        remove => _variablesGrid.UserScrolled -= value;
+    }
+
+    /// <inheritdoc/>
+    public VariableGridScrollPosition? CaptureScrollPosition() =>
+        _variablesGrid.GetTopVisibleRow() is (WpfDataUi.DataTypes.InstanceMember member, double offset)
+            ? new VariableGridScrollPosition(member.Name, offset)
+            : null;
+
+    /// <inheritdoc/>
+    public void RestoreScrollPosition(VariableGridScrollPosition position)
+    {
+        // Posted: the selection change replaces the rows after this call, and they exist only after layout.
+        Dispatcher.UIThread.Post(() =>
+        {
+            WpfDataUi.DataTypes.InstanceMember? member = _variablesGrid.Categories
+                .SelectMany(category => category.Members)
+                .FirstOrDefault(candidate => candidate.Name == position.MemberName);
+            if (member != null)
+            {
+                _variablesGrid.ScrollToRow(member, position.OffsetWithinRow);
             }
         }, DispatcherPriority.Loaded);
     }

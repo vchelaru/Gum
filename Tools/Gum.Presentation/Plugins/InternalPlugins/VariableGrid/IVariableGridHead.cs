@@ -35,6 +35,30 @@ public interface IVariablesTabView
     /// so the row and its variable on the canvas are highlighted. Does nothing when it returns null.
     /// </summary>
     void FocusVariableRow(Func<WpfDataUi.DataTypes.InstanceMember?> findMember);
+
+    /// <summary>
+    /// Raised when the user scrolls the variables grid (wheel or scroll bar); never
+    /// for a scroll made in code. A head that does not track scrolling never raises it.
+    /// </summary>
+    event EventHandler? UserScrolled
+    {
+        add { }
+        remove { }
+    }
+
+    /// <summary>
+    /// The variables grid's topmost visible row and how far it is scrolled past; null at the top. A
+    /// head that does not track scrolling returns null.
+    /// </summary>
+    VariableGridScrollPosition? CaptureScrollPosition() => null;
+
+    /// <summary>
+    /// Once the grid has been laid out, scrolls so <paramref name="position"/>'s row sits where it was
+    /// captured; leaves the scroll alone when the grid does not show that row.
+    /// </summary>
+    void RestoreScrollPosition(VariableGridScrollPosition position)
+    {
+    }
 }
 
 /// <summary>

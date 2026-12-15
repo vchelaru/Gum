@@ -110,6 +110,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     private BehaviorShowingLogic _behaviorShowingLogic;
     private readonly IVariableCategoryCopyPasteService _variableCategoryCopyPasteService;
     private readonly IVariableCategoryRowAdapter _variableCategoryRowAdapter;
+    private readonly IVariableGridScrollMemory _scrollMemory;
+    private string? _scrollTarget;
 
     #endregion
 
@@ -197,6 +199,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _behaviorShowingLogic = new BehaviorShowingLogic(fileCommands, projectState);
         _variableCategoryCopyPasteService = new VariableCategoryCopyPasteService(_undoManager);
         _variableCategoryRowAdapter = new VariableCategoryRowAdapter();
+        _scrollMemory = new VariableGridScrollMemory();
         _multiSelectCommitLogic = new MultiSelectCommitLogic(_undoManager, _setVariableLogic, _pluginManager, _fileCommands, variableReferenceLogic);
         _shaderVectorRow = new ShaderVectorRow(_undoManager, _selectedState, _exposeVariableService, _dialogService, _nameVerifier);
         _referenceLinkLogic = new VariableReferenceLinkLogic(_selectedState, _objectFinder, _setVariableLogic, FocusVariableRow);
@@ -247,6 +250,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
         mainControl.SelectedBehaviorVariableChanged += HandleBehaviorVariableSelected;
         mainControl.AddVariableClicked += HandleAddVariable;
+        mainControl.UserScrolled += HandleUserScrolled;
         VariableViewModel.PropertyChanged += HandleVariableViewModelPropertyChanged;
         RefreshVariableFilter();
     }
@@ -493,6 +497,8 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
             mLastBehaviorSave = behaviorSave;
 
+            KeepScrollPositionPerSelection(element, state, stateCategory, newInstances, behaviorSave);
+
             if (isSameTargetShowing && !hasCustomState)
             {
                 mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
@@ -589,6 +595,42 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             ObjectFinder.Self.DisableCache();
             StartupTiming.MarkOnce("First RefreshDataGrid - end");
         }
+    }
+
+    // A kind of selection the user scrolled before goes back to the same row by name, so any two
+    // instances show the same variables; when the new selection lacks that row, or nothing is stored,
+    // the grid keeps the offset it already has. The restore is posted by the view, so it lands after
+    // the new rows are laid out.
+    private void KeepScrollPositionPerSelection(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
+        List<InstanceSave> instances, BehaviorSave? behaviorSave)
+    {
+        string target = string.Join("|", element?.Name, state?.Name, stateCategory?.Name, behaviorSave?.Name,
+            string.Join(",", instances.Select(item => item.Name)));
+        if (target == _scrollTarget)
+        {
+            return;
+        }
+        _scrollTarget = target;
+
+        string? key = _scrollMemory.KeyFor(element, state, stateCategory, instances, behaviorSave);
+        InstanceSave? instance = instances.Count == 1 ? instances[0] : null;
+        if (_scrollMemory.SwitchTo(key, instance) is VariableGridScrollPosition position)
+        {
+            mainControl.RestoreScrollPosition(position);
+        }
+    }
+
+    /// <summary>Forgets every remembered scroll position, for tests that share this singleton.</summary>
+    internal void ForgetScrollPositions()
+    {
+        _scrollMemory.Clear();
+        _scrollTarget = null;
+    }
+
+    private void HandleUserScrolled(object? sender, EventArgs e)
+    {
+        InstanceSave? instance = mLastInstanceSaves.Count == 1 ? mLastInstanceSaves[0] : null;
+        _scrollMemory.Remember(mainControl.CaptureScrollPosition(), instance);
     }
 
     private void RemoveMembersNotAllowedInMultiEdit(List<MemberCategory> categories)

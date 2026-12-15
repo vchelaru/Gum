@@ -36,6 +36,7 @@ public class DataUiGrid : UserControl, IDataUiGrid
     private readonly ScrollViewer _scrollViewer;
     private SingleDataUiContainer? _anchorRow;
     private double _anchorViewportTop;
+    private bool _hasUserScrollInput;
 
     /// <summary>Creates a grid that uses the standard editors.</summary>
     public DataUiGrid() : this(CreateStandardRegistry())
@@ -64,6 +65,7 @@ public class DataUiGrid : UserControl, IDataUiGrid
             VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         };
         _scrollViewer.ScrollChanged += HandleScrollChanged;
+        AttachUserScrollInput();
         Content = _scrollViewer;
 
         // Rows alternate a faint dark stripe, as in the WPF grid: 10% black, then 5%.
@@ -300,6 +302,13 @@ public class DataUiGrid : UserControl, IDataUiGrid
     // extent changes without a scroll the offset is shifted so that row stays where it was.
     private void HandleScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
+        if (e.OffsetDelta.Y != 0 && _hasUserScrollInput)
+        {
+            CaptureAnchor();
+            UserScrolled?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         bool extentChangedWithoutScroll = e.ExtentDelta.Y != 0 && e.OffsetDelta.Y == 0;
         if (extentChangedWithoutScroll
             && _anchorRow != null
@@ -340,6 +349,69 @@ public class DataUiGrid : UserControl, IDataUiGrid
         }
         _anchorRow = best;
         _anchorViewportTop = bestTop - offsetY;
+    }
+
+    /// <summary>
+    /// Raised when the user moves the scroll offset: the wheel or the scroll bar.
+    /// Scrolls made in code (a restore, a row brought into view, content changing size) do not raise it.
+    /// </summary>
+    public event EventHandler? UserScrolled;
+
+    private void AttachUserScrollInput()
+    {
+        _scrollViewer.AddHandler(PointerWheelChangedEvent, (_, _) => NoteUserScrollInput(),
+            global::Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        // A scroll bar raises Scroll only for the user's thumb drags, track clicks and arrow presses.
+        _scrollViewer.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<global::Avalonia.Controls.Primitives.ScrollBar>("PART_VerticalScrollBar") is { } bar)
+            {
+                bar.Scroll += (_, _) => NoteUserScrollInput();
+            }
+        };
+    }
+
+    // The wheel or scroll bar scrolls in the layout pass that follows it, which runs before
+    // background work; input at the end of the range scrolls nothing and must not make a later
+    // scroll from code look like the user's.
+    private void NoteUserScrollInput()
+    {
+        _hasUserScrollInput = true;
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() => _hasUserScrollInput = false,
+            global::Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// The topmost row at least partly in view and how far the viewport's top sits below that row's top;
+    /// null when the grid is scrolled to the top or shows no row.
+    /// </summary>
+    public (InstanceMember Member, double OffsetWithinRow)? GetTopVisibleRow()
+    {
+        if (_scrollViewer.Offset.Y < 0.5)
+        {
+            return null;
+        }
+        CaptureAnchor();
+        if (_anchorRow?.Member is not InstanceMember member)
+        {
+            return null;
+        }
+        return (member, -_anchorViewportTop);
+    }
+
+    /// <summary>
+    /// Scrolls so the viewport's top sits <paramref name="offsetWithinRow"/> below the top of
+    /// <paramref name="member"/>'s row; does nothing when it has no live row (a collapsed category).
+    /// </summary>
+    public void ScrollToRow(InstanceMember member, double offsetWithinRow)
+    {
+        SingleDataUiContainer? row = _liveContainers.FirstOrDefault(container => container.Member == member && container.IsVisible);
+        if (row?.TranslatePoint(new Point(0, 0), _categories) is not Point rowTop)
+        {
+            return;
+        }
+        double maxOffset = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
+        _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, Math.Clamp(rowTop.Y + offsetWithinRow, 0, maxOffset));
     }
 
     /// <summary>
