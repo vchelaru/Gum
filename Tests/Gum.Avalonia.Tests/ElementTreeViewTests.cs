@@ -224,6 +224,31 @@ public class ElementTreeViewTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(MouseButton.Left)]
+    [InlineData(MouseButton.Right)]
+    public void ClickingEmptySpaceBelowTheRows_KeepsTheSelection_AndOpensNoMenu(MouseButton button)
+    {
+        (Window window, AvaloniaGumTreeView tree, GumTreeNode screens, GumTreeNode first, _) = CreateTree();
+        screens.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, tree, first, RawInputModifiers.None);
+        int requests = 0;
+        tree.ContextMenuRequested += () => requests++;
+        Point belowRows = new Point(150, 380);
+        // The tree fills the window, so window and tree coordinates match.
+        tree.NodeAt(belowRows).ShouldBeNull();
+
+        window.MouseDown(belowRows, button, RawInputModifiers.None);
+        window.MouseUp(belowRows, button, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        tree.Selection.SelectedNode.ShouldBe(first);
+        first.IsSelected.ShouldBeTrue();
+        requests.ShouldBe(0);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void SelectedRow_HighlightsFromItsIndent_ToTheRowsEdge()
     {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.Managers;
@@ -185,32 +185,33 @@ public class TreeSelectionModel
 
     /// <summary>
     /// Reacts to a pointer press over <paramref name="node"/>, or over empty space when it is null.
-    /// Presses on an expander toggle should not be passed here: they change expansion only.
+    /// A press on empty space leaves the selection alone, so clicking the tree just to focus the
+    /// window keeps what was selected. Presses on an expander toggle should not be passed here:
+    /// they change expansion only.
     /// </summary>
     public void HandlePointerPressed(GumTreeNode? node, TreePointerButton button)
     {
+        if (node == null)
+        {
+            _selectedNodeChangedOnPush = false;
+            return;
+        }
+
         try
         {
             GumTreeNode? previousSelectedNode = _selectedNode;
 
-            if (node != null)
-            {
-                bool shouldReact = _mouseDownSelectionLogic.ShouldReactToClick(
-                    _selectedNodes.Contains(node), button, _currentModifiers(),
-                    MultiSelectBehavior, IsSelectingOnPush);
+            bool shouldReact = _mouseDownSelectionLogic.ShouldReactToClick(
+                _selectedNodes.Contains(node), button, _currentModifiers(),
+                MultiSelectBehavior, IsSelectingOnPush);
 
-                if (shouldReact)
-                {
-                    ReactToClickedNode(node);
-                }
-
-                // Otherwise this is either a context-menu click on an already-selected row or the
-                // start of a drag - the release decides.
-            }
-            else
+            if (shouldReact)
             {
-                ReactToClickedNode(null);
+                ReactToClickedNode(node);
             }
+
+            // Otherwise this is either a context-menu click on an already-selected row or the
+            // start of a drag - the release decides.
 
             _selectedNodeChangedOnPush = previousSelectedNode != _selectedNode;
 
