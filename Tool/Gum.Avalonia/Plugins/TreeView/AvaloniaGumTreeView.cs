@@ -443,7 +443,8 @@ public sealed class AvaloniaGumTreeView : UserControl
 
         Selection.HandlePointerReleased(node, button);
 
-        if (button == TreePointerButton.Right)
+        // Empty space keeps the selection, so a menu there would act on rows the user did not click.
+        if (button == TreePointerButton.Right && node != null)
         {
             ContextMenuRequested?.Invoke();
         }

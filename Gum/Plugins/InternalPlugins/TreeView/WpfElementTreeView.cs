@@ -57,7 +57,6 @@ internal class WpfElementTreeView : IElementTreeView
             Name = "ObjectTreeView",
             IsSelectingOnPush = false,
             AllowDrop = true,
-            AlwaysHaveOneNodeSelected = false,
             MultiSelectBehavior = MultiSelectBehavior.CtrlDown,
         };
         ContextMenu = new ContextMenu();

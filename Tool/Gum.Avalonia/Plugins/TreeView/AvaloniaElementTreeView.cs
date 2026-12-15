@@ -68,7 +68,6 @@ public sealed class AvaloniaElementTreeView : IElementTreeView
             Margin = new Thickness(0, 4, 0, 0),
         };
         _tree.Selection.IsSelectingOnPush = false;
-        _tree.Selection.AlwaysHaveOneNodeSelected = false;
         _tree.Selection.MultiSelectBehavior = MultiSelectBehavior.CtrlDown;
         _contextMenu = new ContextMenu();
         _resultItems = new ObservableCollection<SearchItemViewModel>();
