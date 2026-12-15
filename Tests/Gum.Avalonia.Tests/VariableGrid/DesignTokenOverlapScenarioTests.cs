@@ -87,7 +87,8 @@ public class DesignTokenOverlapScenarioTests
     private static List<string?> Checked(VariableGridHarness grid, string memberName)
     {
         MenuFlyout menu = OpenMenu(grid, memberName);
-        List<string?> result = AllItems(menu).Where(item => item.Icon != null).Select(HeaderOf).Distinct().ToList();
+        // The check mark is the only Fluent icon; command items carry GumIcons.
+        List<string?> result = AllItems(menu).Where(item => item.Icon is FluentIcons.Avalonia.FluentIcon).Select(HeaderOf).Distinct().ToList();
         menu.Hide();
         grid.Settle();
         return result;
