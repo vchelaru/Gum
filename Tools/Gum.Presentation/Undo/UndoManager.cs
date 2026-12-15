@@ -173,6 +173,12 @@ public class UndoManager : IUndoManager
     }
 
     /// <inheritdoc/>
+    public void DiscardHistory(ElementSave element) => _elementStrategy.DiscardHistory(element);
+
+    /// <inheritdoc/>
+    public void DiscardHistory(BehaviorSave behavior) => _behaviorStrategy.DiscardHistory(behavior);
+
+    /// <inheritdoc/>
     public void HandleProjectLoaded(GumProjectSave project)
     {
         if (_loadedProject != null && IsSameFile(_loadedProject.FullFileName, project.FullFileName))

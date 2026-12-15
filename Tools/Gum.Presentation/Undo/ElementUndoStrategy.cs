@@ -203,7 +203,7 @@ public class ElementUndoStrategy : IUndoStrategy
 
         UndoSnapshot? redoSnapshot = TryGetUndoSnapshotToAdd(oldState, baseline.Element, newState, element,
             baseline.CategoryName, baseline.StateName, currentAnimations, baselineAnimations);
-        AppendAction(history, undoSnapshot, redoSnapshot);
+        AppendAction(element, history, undoSnapshot, redoSnapshot);
 
         // The History tab and the Undo menu follow the selected element's history only.
         if (element == _selectedState.SelectedElement)
@@ -212,8 +212,9 @@ public class ElementUndoStrategy : IUndoStrategy
         }
     }
 
-    // Appends an action after the current position, dropping any redo tail past it.
-    private static void AppendAction(ElementHistory history, UndoSnapshot undoSnapshot, UndoSnapshot? redoSnapshot)
+    // Appends an action after the current position, dropping any redo tail past it and, past
+    // ElementHistory.MaxActions, the oldest action. element is the live element the action changed.
+    private void AppendAction(ElementSave element, ElementHistory history, UndoSnapshot undoSnapshot, UndoSnapshot? redoSnapshot)
     {
         while (history.Actions.Count > history.UndoIndex + 1)
         {
@@ -225,8 +226,97 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             action.RedoState = redoSnapshot;
         }
+        action.Description = DescribeAction(action, CloneWithFixedEnumerations(element));
         history.Actions.Add(action);
+        if (history.Actions.Count > ElementHistory.MaxActions)
+        {
+            history.Actions.RemoveRange(0, history.Actions.Count - ElementHistory.MaxActions);
+        }
         history.UndoIndex = history.Actions.Count - 1;
+    }
+
+    // The History tab's text for action: its element diff against the element as the action left it,
+    // plus its animation change.
+    private static string DescribeAction(HistoryAction action, ElementSave elementAfter)
+    {
+        string elementDisplay = UndoSnapshot.CompareAgainst(action.UndoState.Element, elementAfter).ToString();
+
+        // The element diff ignores animations (they live in the .ganx, not the element). UndoState.Animations
+        // is the pre-change state, RedoState.Animations the post-change state.
+        string animationDisplay = DescribeAnimationChange(action.UndoState.Animations, action.RedoState?.Animations);
+
+        List<string> parts = new List<string>();
+        if (!string.IsNullOrEmpty(elementDisplay)) parts.Add(elementDisplay);
+        if (!string.IsNullOrEmpty(animationDisplay)) parts.Add(animationDisplay);
+
+        return parts.Count > 0 ? string.Join("\n    ", parts) : "Unknown Undo";
+    }
+
+    /// <summary>
+    /// Describes how an action changed an element's animations, for the History tab. Compares the
+    /// snapshot's pre-change animations (<see cref="UndoSnapshot.Animations"/> on the undo state)
+    /// against the post-change animations (on the redo state). Returns an empty string when the
+    /// action did not touch animations.
+    /// </summary>
+    internal static string DescribeAnimationChange(ElementAnimationsSave? before, ElementAnimationsSave? after)
+    {
+        if (before == null && after == null)
+        {
+            return string.Empty;
+        }
+
+        var beforeAnimations = before?.Animations ?? new List<AnimationSave>();
+        var afterAnimations = after?.Animations ?? new List<AnimationSave>();
+
+        var beforeNames = beforeAnimations.Select(item => item.Name).ToHashSet();
+        var afterNames = afterAnimations.Select(item => item.Name).ToHashSet();
+
+        var added = afterAnimations.Where(item => !beforeNames.Contains(item.Name)).Select(item => item.Name).ToList();
+        var removed = beforeAnimations.Where(item => !afterNames.Contains(item.Name)).Select(item => item.Name).ToList();
+        var modified = afterAnimations
+            .Where(item => beforeNames.Contains(item.Name)
+                && !FileManager.AreSaveObjectsEqual(item, beforeAnimations.First(other => other.Name == item.Name)))
+            .Select(item => item.Name)
+            .ToList();
+
+        var lines = new List<string>();
+        if (added.Count > 0) lines.Add($"Add animation: {string.Join(", ", added)}");
+        if (removed.Count > 0) lines.Add($"Remove animation: {string.Join(", ", removed)}");
+        if (modified.Count > 0) lines.Add($"Modify animation: {string.Join(", ", modified)}");
+
+        return string.Join("\n    ", lines);
+    }
+
+    // Recomputes every action's description after the history's snapshots were rewritten: walks back
+    // from the element as it is (or, partway through the history, as it was at the end), diffing each
+    // action against the element it left and then undoing it on a clone.
+    private void RefreshDescriptions(ElementSave element, ElementHistory history)
+    {
+        ElementSave? start = history.UndoIndex < history.Actions.Count - 1 ? history.FinalState : element;
+        if (start == null)
+        {
+            return;
+        }
+
+        ElementSave clone = CloneWithFixedEnumerations(start);
+        for (int i = history.Actions.Count - 1; i > -1; i--)
+        {
+            HistoryAction action = history.Actions[i];
+            action.Description = DescribeAction(action, clone);
+            ApplyUndoSnapshotToElement(action.UndoState, clone, false);
+        }
+    }
+
+    /// <summary>Forgets <paramref name="element"/>'s history and baselines, as when the element is deleted.</summary>
+    public void DiscardHistory(ElementSave element)
+    {
+        mUndos.Remove(element);
+        _targetedBaselines.Remove(element);
+        if (_baselineElement == element)
+        {
+            recordedSnapshot = null;
+            _baselineElement = null;
+        }
     }
 
     /// <summary>
@@ -302,7 +392,7 @@ public class ElementUndoStrategy : IUndoStrategy
                 var redoSnapshot = TryGetUndoSnapshotToAdd(oldState, baseline.Element, newStateSave, newElement, baseline.CategoryName, baseline.StateName,
                     currentAnimations, baselineAnimations, force: hasCrossElementChanges);
 
-                AppendAction(history, undoSnapshot, redoSnapshot);
+                AppendAction(newElement, history, undoSnapshot, redoSnapshot);
 
                 if (_pendingCrossElementChanges.Count > 0)
                 {
@@ -1272,6 +1362,7 @@ public class ElementUndoStrategy : IUndoStrategy
     /// </summary>
     public void RebaseStoredValues(IReadOnlyList<StoredValueChange> changes)
     {
+        HashSet<ElementSave> rebased = new HashSet<ElementSave>();
         foreach (StoredValueChange change in changes)
         {
             if (recordedSnapshot != null && _baselineElement == change.Element)
@@ -1292,7 +1383,13 @@ public class ElementUndoStrategy : IUndoStrategy
                         Rebase(action.RedoState.Element, change);
                     }
                 }
+                rebased.Add(change.Element);
             }
+        }
+        // The cached descriptions can show a rebased value.
+        foreach (ElementSave element in rebased)
+        {
+            RefreshDescriptions(element, mUndos[element]);
         }
     }
 
@@ -1315,14 +1412,16 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             Rewrite(targeted.Element);
         }
-        foreach (ElementHistory history in mUndos.Values)
+        foreach (KeyValuePair<ElementSave, ElementHistory> pair in mUndos)
         {
+            ElementHistory history = pair.Value;
             Rewrite(history.FinalState);
             foreach (HistoryAction action in history.Actions)
             {
                 Rewrite(action.UndoState.Element);
                 Rewrite(action.RedoState?.Element);
             }
+            RefreshDescriptions(pair.Key, history);
         }
     }
 
@@ -1334,16 +1433,19 @@ public class ElementUndoStrategy : IUndoStrategy
     /// </summary>
     public void RenameBehaviorInSnapshots(string oldName, string newName)
     {
-        void Rename(ElementSave? snapshotElement)
+        bool Rename(ElementSave? snapshotElement)
         {
+            bool renamed = false;
             // A snapshot's Behaviors is null when its action did not change them.
             foreach (ElementBehaviorReference reference in snapshotElement?.Behaviors ?? new List<ElementBehaviorReference>())
             {
                 if (reference.BehaviorName == oldName)
                 {
                     reference.BehaviorName = newName;
+                    renamed = true;
                 }
             }
+            return renamed;
         }
 
         Rename(recordedSnapshot?.Element);
@@ -1351,13 +1453,19 @@ public class ElementUndoStrategy : IUndoStrategy
         {
             Rename(targeted.Element);
         }
-        foreach (ElementHistory history in mUndos.Values)
+        foreach (KeyValuePair<ElementSave, ElementHistory> pair in mUndos)
         {
-            Rename(history.FinalState);
+            ElementHistory history = pair.Value;
+            bool renamed = Rename(history.FinalState);
             foreach (HistoryAction action in history.Actions)
             {
-                Rename(action.UndoState.Element);
-                Rename(action.RedoState?.Element);
+                renamed |= Rename(action.UndoState.Element);
+                renamed |= Rename(action.RedoState?.Element);
+            }
+            // The cached descriptions name the old behavior.
+            if (renamed)
+            {
+                RefreshDescriptions(pair.Key, history);
             }
         }
     }

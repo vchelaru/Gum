@@ -30,6 +30,12 @@ public interface IUndoManager
 
     void ClearAll();
 
+    /// <summary>Frees a deleted element's history.</summary>
+    void DiscardHistory(ElementSave element);
+
+    /// <summary>Frees a deleted behavior's history.</summary>
+    void DiscardHistory(BehaviorSave behavior);
+
     /// <summary>
     /// Reacts to a project load. Reopening the file that was already open (an import or Add Forms
     /// saves and reopens the project) keeps the history of every element and behavior the reload

@@ -82,19 +82,15 @@ namespace Gum.Plugins.Undos
 
             // Always the same collection: a view bound to it before the refresh keeps showing it.
             _historyItems.Clear();
-            if (elementHistory == null || elementHistory.Actions.Count() == 0)
+            if (elementHistory == null || elementHistory.Actions.Count == 0)
             {
                 _historyItems.Add(new UndoItemViewModel { Display = "No history" });
             }
             else
             {
-                List<string> undoStringList = GetUndoStringList(elementHistory);
-                List<UndoItemViewModel> toReturn = new List<UndoItemViewModel>();
-                for (int i = 0; i < undoStringList.Count; i++)
+                foreach (HistoryAction action in elementHistory.Actions)
                 {
-                    var item = undoStringList[i];
-                    var undoItem = new UndoItemViewModel { Display = item };
-                    _historyItems.Add(undoItem);
+                    _historyItems.Add(new UndoItemViewModel { Display = action.Description });
                 }
             }
         }
@@ -118,50 +114,38 @@ namespace Gum.Plugins.Undos
             }
         }
 
-        void TrimAtIndex()
-        {
-            // a new item has been added, and the new index is the one that should
-            // be highlighted. If there's any items past this index, we need to remove them
-            while(_historyItems.Count > UndoIndex)
-            {
-                _historyItems.RemoveAt(_historyItems.Count - 1);
-            }
-        }
-
         void AppendOneHistoryItem()
         {
             var elementHistory = _undoManager.CurrentElementHistory;
 
-            if (elementHistory == null || elementHistory.Actions.Count() == 0)
+            if (elementHistory == null || elementHistory.Actions.Count == 0)
             {
                 _historyItems.Clear();
-
-                _historyItems.Add(new UndoItemViewModel { Display = "No history" } );
+                _historyItems.Add(new UndoItemViewModel { Display = "No history" });
+            }
+            else if (elementHistory.Actions.Count == 1 || elementHistory.Actions.Count >= ElementHistory.MaxActions)
+            {
+                // The first action replaces "No history"; at the cap the oldest row may have been dropped too.
+                RefreshHistoryItems();
             }
             else
             {
-                if(elementHistory.Actions.Count == 1)
+                // The rows before the new action stay; the redo rows it replaced go.
+                int rowsToKeep = elementHistory.Actions.Count - 1;
+                while (_historyItems.Count > rowsToKeep)
                 {
-                    // clear it so we can get rid of "no history'
-                    _historyItems.Clear();
+                    _historyItems.RemoveAt(_historyItems.Count - 1);
                 }
-                List<string> undoStringList = GetUndoStringList(elementHistory, 1);
-                for (int i = 0; i < undoStringList.Count; i++)
-                {
-                    var item = undoStringList[i];
-                    var undoItem = new UndoItemViewModel { Display = item };
-                    _historyItems.Add(undoItem);
-                }
-
+                _historyItems.Add(new UndoItemViewModel { Display = elementHistory.Actions[^1].Description });
             }
         }
 
         void RefreshIndexes()
         {
+            int undoIndex = UndoIndex;
             for (int i = 0; i < _historyItems.Count; i++)
             {
-                var item = _historyItems[i];
-                item.UndoOrRedo = i <= this.UndoIndex
+                _historyItems[i].UndoOrRedo = i <= undoIndex
                     ? UndoOrRedo.Undo : UndoOrRedo.Redo;
             }
         }
@@ -191,107 +175,6 @@ namespace Gum.Plugins.Undos
                     return elementHistory.UndoIndex;
                 }
             }
-        }
-
-        private List<string> GetUndoStringList(ElementHistory elementHistory, int? numberOfItemsFromEnd = null)
-        {
-
-            var elementToClone =
-                //elementHistory.InitialState;
-                _selectedState.SelectedElement;
-
-            if (this.UndoIndex < elementHistory.Actions.Count - 1)
-            {
-                // we're viewing something before the end, so use the final state as the starting point:
-                elementToClone = elementHistory.FinalState;
-            }
-
-            // A history only exists for a selected element, and FinalState is set by the first undo.
-            if (elementToClone == null)
-            {
-                return new List<string>();
-            }
-
-            ElementSave selectedElementClone = ElementUndoStrategy.CloneWithFixedEnumerations(elementToClone);
-
-            List<string> undoStringList = new List<string>();
-
-            var undos = elementHistory.Actions;
-            var count = undos.Count;
-
-            for (int i = undos.Count - 1; i > -1; i--)
-            {
-                var undo = undos[i];
-                var comparisonInformation = UndoSnapshot.CompareAgainst(undo.UndoState.Element, selectedElementClone);
-
-                var comparisonInformationDisplay = comparisonInformation.ToString();
-
-                // The element diff above ignores animations (they live in the .ganx, not the element).
-                // Describe the action's animation change directly from its snapshot: UndoState.Animations
-                // is the pre-change state, RedoState.Animations the post-change state.
-                var animationDisplay = DescribeAnimationChange(undo.UndoState.Animations, undo.RedoState?.Animations);
-
-                var parts = new List<string>();
-                if (!string.IsNullOrEmpty(comparisonInformationDisplay)) parts.Add(comparisonInformationDisplay);
-                if (!string.IsNullOrEmpty(animationDisplay)) parts.Add(animationDisplay);
-
-                undoStringList.Insert(0, parts.Count > 0 ? string.Join("\n    ", parts) : "Unknown Undo");
-
-                _undoManager.ApplyUndoSnapshotToElement(undo.UndoState, selectedElementClone, false);
-
-                if (undoStringList.Count >= numberOfItemsFromEnd)
-                {
-                    break;
-                }
-            }
-
-
-            return undoStringList;
-        }
-
-        /// <summary>
-        /// Describes how an action changed an element's animations, for the History tab. Compares the
-        /// snapshot's pre-change animations (<see cref="UndoSnapshot.Animations"/> on the undo state)
-        /// against the post-change animations (on the redo state). Returns an empty string when the
-        /// action did not touch animations.
-        /// </summary>
-        internal static string DescribeAnimationChange(ElementAnimationsSave? before, ElementAnimationsSave? after)
-        {
-            if (before == null && after == null)
-            {
-                return string.Empty;
-            }
-
-            var beforeAnimations = before?.Animations ?? new List<AnimationSave>();
-            var afterAnimations = after?.Animations ?? new List<AnimationSave>();
-
-            var beforeNames = beforeAnimations.Select(item => item.Name).ToHashSet();
-            var afterNames = afterAnimations.Select(item => item.Name).ToHashSet();
-
-            var added = afterAnimations.Where(item => !beforeNames.Contains(item.Name)).Select(item => item.Name).ToList();
-            var removed = beforeAnimations.Where(item => !afterNames.Contains(item.Name)).Select(item => item.Name).ToList();
-            var modified = afterAnimations
-                .Where(item => beforeNames.Contains(item.Name)
-                    && !FileManager.AreSaveObjectsEqual(item, beforeAnimations.First(other => other.Name == item.Name)))
-                .Select(item => item.Name)
-                .ToList();
-
-            var lines = new List<string>();
-            if (added.Count > 0) lines.Add($"Add animation: {string.Join(", ", added)}");
-            if (removed.Count > 0) lines.Add($"Remove animation: {string.Join(", ", removed)}");
-            if (modified.Count > 0) lines.Add($"Modify animation: {string.Join(", ", modified)}");
-
-            return string.Join("\n    ", lines);
-        }
-
-        private ElementSave? GetSelectedElementClone()
-        {
-            if (_selectedState.SelectedElement != null)
-            {
-                return ElementUndoStrategy.CloneWithFixedEnumerations(_selectedState.SelectedElement);
-            }
-
-            return null;
         }
 
         public UndosViewModel(ISelectedState selectedState, IUndoManager undoManager, IUndoContext undoContext)
@@ -331,7 +214,6 @@ namespace Gum.Plugins.Undos
             }
             else if (e.Operation == UndoOperation.HistoryAppended)
             {
-                TrimAtIndex();
                 AppendOneHistoryItem();
             }
             RefreshIndexes();

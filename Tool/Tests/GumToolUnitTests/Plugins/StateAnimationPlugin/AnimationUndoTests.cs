@@ -18,7 +18,7 @@ namespace GumToolUnitTests.Plugins.StateAnimationPlugin;
 /// <summary>
 /// Covers the user-facing halves of animation undo (#3406): the keyframe-delete confirmation prompt
 /// on <see cref="ElementAnimationsViewModel.DeleteSelectedKeyframe"/> (the issue's minimum bar) and the
-/// History-tab wording for an animation change (<see cref="UndosViewModel.DescribeAnimationChange"/>).
+/// History-tab wording for an animation change (<see cref="ElementUndoStrategy.DescribeAnimationChange"/>).
 /// The headless capture/diff/apply and the desync guard live in Gum.Presentation.Tests' UndoManagerTests.
 /// </summary>
 public class AnimationUndoTests : BaseTestClass
@@ -69,7 +69,7 @@ public class AnimationUndoTests : BaseTestClass
         after.Animations.Add(new AnimationSave { Name = "Idle", States = { new AnimatedStateSave { StateName = "Default", Time = 0 }, new AnimatedStateSave { StateName = "Highlighted", Time = 1 } } });
         after.Animations.Add(new AnimationSave { Name = "Run" });
 
-        string description = UndosViewModel.DescribeAnimationChange(before, after);
+        string description = ElementUndoStrategy.DescribeAnimationChange(before, after);
 
         description.ShouldContain("Add animation: Run");
         description.ShouldContain("Remove animation: Walk");
@@ -79,7 +79,7 @@ public class AnimationUndoTests : BaseTestClass
     [Fact]
     public void DescribeAnimationChange_ReturnsEmpty_WhenNeitherSnapshotHasAnimations()
     {
-        UndosViewModel.DescribeAnimationChange(null, null).ShouldBeEmpty();
+        ElementUndoStrategy.DescribeAnimationChange(null, null).ShouldBeEmpty();
     }
 
     [Fact]

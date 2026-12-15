@@ -142,6 +142,10 @@ public class BehaviorUndoStrategy : IUndoStrategy
             };
 
             history.Actions.Add(action);
+            if (history.Actions.Count > ElementHistory.MaxActions)
+            {
+                history.Actions.RemoveRange(0, history.Actions.Count - ElementHistory.MaxActions);
+            }
             history.UndoIndex = history.Actions.Count - 1;
 
             // The rename already rewrote the elements' references; their stored history must follow.
@@ -284,6 +288,9 @@ public class BehaviorUndoStrategy : IUndoStrategy
         _behaviorUndos.Clear();
         _recordedBehaviorSnapshot = null;
     }
+
+    /// <summary>Forgets <paramref name="behavior"/>'s history, as when the behavior is deleted.</summary>
+    public void DiscardHistory(BehaviorSave behavior) => _behaviorUndos.Remove(behavior);
 
     /// <summary>
     /// Moves each behavior's history onto the behavior of the same name in <paramref name="reloaded"/>,
