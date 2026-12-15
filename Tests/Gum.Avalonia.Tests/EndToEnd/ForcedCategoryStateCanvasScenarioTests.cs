@@ -8,31 +8,25 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>
 /// A Forms component whose behavior forces a category state on top of Default (Enabled, from IsEnabled):
-/// a Variables-tab edit leaves the canvas showing what reselecting shows (#9222). Runs where
+/// a Variables-tab edit leaves the canvas showing what reselecting shows (#9222), and a row the forced state sets is read-only in Default. Runs where
 /// <see cref="CanvasHarness"/> can.
 /// </summary>
 [Trait("Category", "EndToEnd")]
 public class ForcedCategoryStateCanvasScenarioTests
 {
     [Fact]
-    public void EditInDefault_OfAVariableTheForcedStateSets_KeepsTheForcedValue_AsReselectShows()
+    public void DefaultSelected_VariableTheForcedStateSets_IsReadOnly_AndTheCanvasShowsTheForcedValue()
     {
         OnCanvas(enabledRingX: 50, (canvas, button) =>
         {
             ProjectTreeHarness tree = canvas.Tree;
             InstanceSave ring = button.Instances.Single();
             tree.Click(tree.NodeFor(ring));
-
-            tree.Grid.TypeAndEnter("X", "10");
             canvas.Frame();
 
-            button.DefaultState!.GetValue("Ring.X").ShouldBe(10f);
+            // An edit here could never show, so the row is disabled.
+            tree.Grid.Member("X").IsReadOnly.ShouldBeTrue();
             ShownX(canvas).ShouldBe(50f, "Enabled sits on top of Default and sets Ring.X");
-
-            tree.Click(tree.NodeFor(button));
-            tree.Click(tree.NodeFor(ring));
-            canvas.Frame();
-            ShownX(canvas).ShouldBe(50f);
         });
     }
 
