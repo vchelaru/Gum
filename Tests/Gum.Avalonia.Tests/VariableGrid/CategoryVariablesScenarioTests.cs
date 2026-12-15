@@ -104,6 +104,86 @@ public class CategoryVariablesScenarioTests
     }
 
     [AvaloniaFact]
+    public void SelectingACategory_ListsPlainVariablesSetAcrossStates()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave slider = grid.Project.AddComponent("Slider");
+        grid.Project.AddInstance(slider, "Thumb", "Text");
+        StateSaveCategory category = grid.Project.AddCategory(slider, "SliderCategory");
+        StateSave small = grid.Project.AddState(slider, category, "Small");
+        StateSave large = grid.Project.AddState(slider, category, "Large");
+        small.SetValue("Width", 10f, "float");
+        small.SetValue("Thumb.X", 1f, "float");
+        large.SetValue("Width", 30f, "float");
+        large.SetValue("Height", 40f, "float");
+
+        SelectCategory(grid, slider, category);
+
+        grid.ShownMemberNames().ShouldBe(new[] { "Height", "Thumb.X", "Width" });
+    }
+
+    [AvaloniaFact]
+    public void SelectingACategory_ListsEveryColorChannel_AsItsOwnRow()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave slider = grid.Project.AddComponent("Slider");
+        grid.Project.AddInstance(slider, "Thumb", "Text");
+        StateSaveCategory category = grid.Project.AddCategory(slider, "SliderCategory");
+        StateSave enabled = grid.Project.AddState(slider, category, "Enabled");
+        enabled.SetValue("Thumb.Red", 1, "int");
+        enabled.SetValue("Thumb.Green", 2, "int");
+        enabled.SetValue("Thumb.Blue", 3, "int");
+
+        SelectCategory(grid, slider, category);
+
+        grid.ShownMemberNames().ShouldBe(new[] { "Thumb.Blue", "Thumb.Green", "Thumb.Red" });
+    }
+
+    [AvaloniaFact]
+    public void TrashCan_OnAPlainVariable_RemovesItsRow_AndUndoBringsTheRowBack()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave slider = grid.Project.AddComponent("Slider");
+        StateSaveCategory category = grid.Project.AddCategory(slider, "SliderCategory");
+        StateSave small = grid.Project.AddState(slider, category, "Small");
+        StateSave large = grid.Project.AddState(slider, category, "Large");
+        small.SetValue("Width", 10f, "float");
+        small.SetValue("Height", 20f, "float");
+        large.SetValue("Width", 30f, "float");
+        SelectCategory(grid, slider, category);
+
+        grid.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+        ClickTrash(grid, "Width");
+        grid.Settle();
+
+        grid.ShownMemberNames().ShouldBe(new[] { "Height" });
+        Category(grid).States.SelectMany(state => state.Variables).Select(v => v.Name).ShouldBe(new[] { "Height" });
+
+        grid.Undo();
+        SelectCategory(grid, slider, Category(grid));
+        grid.ShownMemberNames().ShouldBe(new[] { "Height", "Width" });
+        Category(grid).States.SelectMany(state => state.Variables).Count(v => v.Name == "Width").ShouldBe(2);
+    }
+
+    [AvaloniaFact]
+    public void TrashCan_Declined_KeepsTheVariable()
+    {
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave slider = grid.Project.AddComponent("Slider");
+        StateSaveCategory category = grid.Project.AddCategory(slider, "SliderCategory");
+        StateSave small = grid.Project.AddState(slider, category, "Small");
+        small.SetValue("Width", 10f, "float");
+        SelectCategory(grid, slider, category);
+
+        grid.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
+        ClickTrash(grid, "Width");
+        grid.Settle();
+
+        grid.ShownMemberNames().ShouldBe(new[] { "Width" });
+        small.GetValue("Width").ShouldBe(10f);
+    }
+
+    [AvaloniaFact]
     public void NoVariablesNotice_IsHidden_WhenOnlyALaterStateSetsVariables_AndShownWhenNoStateDoes()
     {
         using VariableGridHarness grid = new VariableGridHarness();
