@@ -66,6 +66,19 @@ public class ProjectContentMenuIconTests
         menu.Close();
     }
 
+    [AvaloniaFact]
+    public void TreeArtworkMenuIcon_OnADisabledItem_TakesTheDisabledForeground()
+    {
+        Shape icon = (Shape)AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.Component, AvaloniaContextMenus.DefaultIconSize)!;
+        Menu menu = new Menu { Items = { new MenuItem { Header = "Top", Items = { new MenuItem { Header = "Component", Icon = icon, IsEnabled = false } } } } };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = menu, Width = 200, Height = 100 }, ThemeVariant.Dark);
+        ((MenuItem)menu.Items[0]!).IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        icon.TryFindResource("Frb.Brushes.Foreground.Disabled", icon.ActualThemeVariant, out object? disabled).ShouldBeTrue();
+        icon.Fill.ShouldBeSameAs(disabled);
+    }
+
     private static Color Fill(MenuItem item) => ((ISolidColorBrush)((Shape)item.Icon!).Fill!).Color;
 
     private static Color Resource(Control control, string key) =>
