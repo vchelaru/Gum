@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Dialogs;
@@ -225,15 +226,15 @@ public class CompositeMemberLogic
         // Folding the composite into that batching is a possible future optimization; today the extra
         // refreshes are an accepted, harmless cost.
 
-        composite.ContextMenuEvents.Add("Make Default", (_, _) => HandleMakeDefault(triple.ChannelMembers));
+        composite.AddContextMenuItem("Make Default", (_, _) => HandleMakeDefault(triple.ChannelMembers), ContextMenuIconKeys.ResetToDefault);
 
         // "Copy Qualified Variable Name" copies the swatch's qualified name (e.g.
         // Components/MyComp.MyInstance.Color, or ...StrokeColor for an affixed color) so it can be pasted as the
         // right-hand side of a variable reference. VariableReferenceLogic expands any composite reference back
         // into its channels via the same registry that built this swatch, so every composite color - plain,
         // affixed (StrokeColor/FillColor), or gradient (Color2) - is a valid copy target (issue #3061).
-        composite.ContextMenuEvents.Add("Copy Qualified Variable Name",
-            (_, _) => _clipboardService.SetText(GetCompositeQualifiedName(element, instance, compositeName)));
+        composite.AddContextMenuItem("Copy Qualified Variable Name",
+            (_, _) => _clipboardService.SetText(GetCompositeQualifiedName(element, instance, compositeName)), ContextMenuIconKeys.Copy);
 
         TryAddExposeMenu(composite, descriptor, triple, element, instance, exposedChannelVariables);
 
@@ -241,7 +242,7 @@ public class CompositeMemberLogic
         IDesignTokenPicker? picker = _designTokenPicker?.Value;
         if (picker != null && picker.GetRow(composite) is DesignTokenRow tokenRow && picker.CanSaveAsToken(tokenRow))
         {
-            composite.ContextMenuEvents.Add(DesignTokenPicker.SaveAsTokenHeader, (_, _) => picker.SaveAsToken(tokenRow));
+            composite.AddContextMenuItem(DesignTokenPicker.SaveAsTokenHeader, (_, _) => picker.SaveAsToken(tokenRow), ContextMenuIconKeys.SaveAsToken);
         }
 
         int insertIndex = triple.ChannelMembers.Min((member) => category.Members.IndexOf(member));
@@ -306,15 +307,15 @@ public class CompositeMemberLogic
         if (exposedChannelVariables.Count > 0)
         {
             // Already exposed: offer to un-expose. The raw channel rows used to carry this action.
-            composite.ContextMenuEvents.Add($"Un-expose {compositeBaseName}",
-                (_, _) => HandleUnexpose(exposedChannelVariables, element));
+            composite.AddContextMenuItem($"Un-expose {compositeBaseName}",
+                (_, _) => HandleUnexpose(exposedChannelVariables, element), ContextMenuIconKeys.Unexpose);
         }
         else
         {
             string channelList = string.Join(", ", descriptor.ChannelRootNames);
             List<string> channelRootNames = triple.ChannelRootNames.ToList();
-            composite.ContextMenuEvents.Add($"Expose {compositeBaseName} ({channelList})",
-                (_, _) => HandleExpose(channelRootNames, instance));
+            composite.AddContextMenuItem($"Expose {compositeBaseName} ({channelList})",
+                (_, _) => HandleExpose(channelRootNames, instance), ContextMenuIconKeys.Expose);
         }
     }
 

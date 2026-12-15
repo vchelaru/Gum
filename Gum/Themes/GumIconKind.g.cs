@@ -21,6 +21,18 @@ public enum GumIconKind
     AnchorTopCenter, // AnchorTopCenter
     AnchorTopLeft, // AnchorTopLeft
     AnchorTopRight, // AnchorTopRight
+    AppWindow, // AppWindow
+    ArrowDown, // ArrowDown
+    ArrowDownAZ, // ArrowDownAZ
+    ArrowDownToLine, // ArrowDownToLine
+    ArrowUp, // ArrowUp
+    ArrowUpDown, // ArrowUpDown
+    ArrowUpFromLine, // ArrowUpFromLine
+    BookmarkPlus, // BookmarkPlus
+    BookOpen, // BookOpen
+    Box, // Box
+    BringToFront, // BringToFront
+    Bug, // Bug
     ChainLinked, // ChainLinked
     ChainUnlinked, // ChainUnlinked
     ChildrenLayoutAutoGridHorizontal, // ChildrenLayoutAutoGridHorizontal
@@ -28,11 +40,18 @@ public enum GumIconKind
     ChildrenLayoutLeftToRightStack, // ChildrenLayoutLeftToRightStack
     ChildrenLayoutRegular, // ChildrenLayoutRegular
     ChildrenLayoutTopToBottomStack, // ChildrenLayoutTopToBottomStack
+    CircleMinus, // CircleMinus
+    ClipboardCopy, // ClipboardCopy
+    ClipboardList, // ClipboardList
+    ClipboardPaste, // ClipboardPaste
     ClipModeBounds, // ClipModeBounds
     ClipModeScissor, // ClipModeScissor
     ColorOperationAdd, // ColorOperationAdd
     ColorOperationColorTextureAlpha, // ColorOperationColorTextureAlpha
     ColorOperationModulate, // ColorOperationModulate
+    Component, // Component
+    Copy, // Copy
+    CopyPlus, // CopyPlus
     DockBottom, // DockBottom
     DockFill, // DockFill
     DockLeft, // DockLeft
@@ -40,6 +59,28 @@ public enum GumIconKind
     DockRight, // DockRight
     DockTop, // DockTop
     DockTopBottom, // DockTopBottom
+    Eraser, // Eraser
+    Eye, // Eye
+    EyeOff, // EyeOff
+    File, // File
+    FileBraces, // FileBraces
+    FileCode, // FileCode
+    FileImage, // FileImage
+    FileInput, // FileInput
+    FileOutput, // FileOutput
+    FilePlus, // FilePlus
+    FileQuestionMark, // FileQuestionMark
+    FileSearch, // FileSearch
+    FileSymlink, // FileSymlink
+    Film, // Film
+    Flag, // Flag
+    FolderCog, // FolderCog
+    FolderInput, // FolderInput
+    FolderOpen, // FolderOpen
+    FolderPlus, // FolderPlus
+    FolderSearch, // FolderSearch
+    FolderX, // FolderX
+    Hash, // Hash
     HeightRelativeToMaxChildrenOrParent, // HeightRelativeToMaxChildrenOrParent
     HeightUnitsAbsolute, // HeightUnitsAbsolute
     HeightUnitsAbsoluteMultipliedByFontScale, // HeightUnitsAbsoluteMultipliedByFontScale
@@ -50,10 +91,51 @@ public enum GumIconKind
     HeightUnitsRatioOfParent, // HeightUnitsRatioOfParent
     HeightUnitsRelativeToChildren, // HeightUnitsRelativeToChildren
     HeightUnitsRelativeToParent, // HeightUnitsRelativeToParent
+    History, // History
+    Import, // Import
+    Info, // Info
+    Layers, // Layers
+    LayersPlus, // LayersPlus
+    Link, // Link
+    Link2Off, // Link2Off
+    Lock, // Lock
+    LockOpen, // LockOpen
+    Maximize, // Maximize
+    Monitor, // Monitor
+    MoveHorizontal, // MoveHorizontal
+    Palette, // Palette
+    PanelLeft, // PanelLeft
+    Pencil, // Pencil
+    Plus, // Plus
+    Puzzle, // Puzzle
+    Redo2, // Redo2
+    RefreshCcw, // RefreshCcw
+    RefreshCw, // RefreshCw
+    Repeat, // Repeat
+    Repeat1, // Repeat1
+    RotateCcw, // RotateCcw
+    Save, // Save
+    SaveAll, // SaveAll
+    ScanSearch, // ScanSearch
+    Scissors, // Scissors
+    ScrollText, // ScrollText
+    Search, // Search
+    SendToBack, // SendToBack
+    Settings, // Settings
+    Settings2, // Settings2
+    Shapes, // Shapes
+    SquareArrowOutUpRight, // SquareArrowOutUpRight
+    Star, // Star
+    StarOff, // StarOff
     TextOverflowHorizontalEllipsisLetter, // TextOverflowHorizontalEllipsisLetter
     TextOverflowHorizontalTruncateWord, // TextOverflowHorizontalTruncateWord
     TextOverflowVerticalSpill, // TextOverflowVerticalSpill
     TextOverflowVerticalTruncateLine, // TextOverflowVerticalTruncateLine
+    ToggleLeft, // ToggleLeft
+    Trash2, // Trash2
+    Type, // Type
+    Undo2, // Undo2
+    UndoDot, // UndoDot
     WidthRelativeToMaxChildrenOrParent, // WidthRelativeToMaxChildrenOrParent
     WidthUnitsAbsolute, // WidthUnitsAbsolute
     WidthUnitsAbsoluteMultipliedByFontScale, // WidthUnitsAbsoluteMultipliedByFontScale
@@ -80,6 +162,8 @@ public enum GumIconKind
     YUnitsCenter, // YUnitsCenter
     YUnitsPercentageParent, // YUnitsPercentageParent
     YUnitsTop, // YUnitsTop
+    ZoomIn, // ZoomIn
+    ZoomOut, // ZoomOut
 }
 
 public static class GumIconKindMap
@@ -97,6 +181,18 @@ public static class GumIconKindMap
         "AnchorTopCenter",
         "AnchorTopLeft",
         "AnchorTopRight",
+        "AppWindow",
+        "ArrowDown",
+        "ArrowDownAZ",
+        "ArrowDownToLine",
+        "ArrowUp",
+        "ArrowUpDown",
+        "ArrowUpFromLine",
+        "BookmarkPlus",
+        "BookOpen",
+        "Box",
+        "BringToFront",
+        "Bug",
         "ChainLinked",
         "ChainUnlinked",
         "ChildrenLayoutAutoGridHorizontal",
@@ -104,11 +200,18 @@ public static class GumIconKindMap
         "ChildrenLayoutLeftToRightStack",
         "ChildrenLayoutRegular",
         "ChildrenLayoutTopToBottomStack",
+        "CircleMinus",
+        "ClipboardCopy",
+        "ClipboardList",
+        "ClipboardPaste",
         "ClipModeBounds",
         "ClipModeScissor",
         "ColorOperationAdd",
         "ColorOperationColorTextureAlpha",
         "ColorOperationModulate",
+        "Component",
+        "Copy",
+        "CopyPlus",
         "DockBottom",
         "DockFill",
         "DockLeft",
@@ -116,6 +219,28 @@ public static class GumIconKindMap
         "DockRight",
         "DockTop",
         "DockTopBottom",
+        "Eraser",
+        "Eye",
+        "EyeOff",
+        "File",
+        "FileBraces",
+        "FileCode",
+        "FileImage",
+        "FileInput",
+        "FileOutput",
+        "FilePlus",
+        "FileQuestionMark",
+        "FileSearch",
+        "FileSymlink",
+        "Film",
+        "Flag",
+        "FolderCog",
+        "FolderInput",
+        "FolderOpen",
+        "FolderPlus",
+        "FolderSearch",
+        "FolderX",
+        "Hash",
         "HeightRelativeToMaxChildrenOrParent",
         "HeightUnitsAbsolute",
         "HeightUnitsAbsoluteMultipliedByFontScale",
@@ -126,10 +251,51 @@ public static class GumIconKindMap
         "HeightUnitsRatioOfParent",
         "HeightUnitsRelativeToChildren",
         "HeightUnitsRelativeToParent",
+        "History",
+        "Import",
+        "Info",
+        "Layers",
+        "LayersPlus",
+        "Link",
+        "Link2Off",
+        "Lock",
+        "LockOpen",
+        "Maximize",
+        "Monitor",
+        "MoveHorizontal",
+        "Palette",
+        "PanelLeft",
+        "Pencil",
+        "Plus",
+        "Puzzle",
+        "Redo2",
+        "RefreshCcw",
+        "RefreshCw",
+        "Repeat",
+        "Repeat1",
+        "RotateCcw",
+        "Save",
+        "SaveAll",
+        "ScanSearch",
+        "Scissors",
+        "ScrollText",
+        "Search",
+        "SendToBack",
+        "Settings",
+        "Settings2",
+        "Shapes",
+        "SquareArrowOutUpRight",
+        "Star",
+        "StarOff",
         "TextOverflowHorizontalEllipsisLetter",
         "TextOverflowHorizontalTruncateWord",
         "TextOverflowVerticalSpill",
         "TextOverflowVerticalTruncateLine",
+        "ToggleLeft",
+        "Trash2",
+        "Type",
+        "Undo2",
+        "UndoDot",
         "WidthRelativeToMaxChildrenOrParent",
         "WidthUnitsAbsolute",
         "WidthUnitsAbsoluteMultipliedByFontScale",
@@ -156,6 +322,8 @@ public static class GumIconKindMap
         "YUnitsCenter",
         "YUnitsPercentageParent",
         "YUnitsTop",
+        "ZoomIn",
+        "ZoomOut",
     };
 
     public static string? GetResourceKey(GumIconKind kind) =>

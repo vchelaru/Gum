@@ -429,7 +429,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
         AssignPreviewEvents();
         this.XnaInitialized += HandleXnaInitialized;
 
-        AddMenuEntry(_screenshotService.ExportAsImage, "File", "Export", "Export as Image");
+        AddMenuEntry(new[] { "File", "Export", "Export as Image" }, _screenshotService.ExportAsImage, ContextMenuIconKeys.ExportImage);
         BeforeRender += _screenshotService.HandleBeforeRender;
         AfterRender += _screenshotService.HandleAfterRender;
 

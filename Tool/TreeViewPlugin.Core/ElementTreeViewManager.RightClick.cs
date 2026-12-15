@@ -53,8 +53,8 @@ public partial class ElementTreeViewManager
     // The menu being built by BuildContextMenuItems.
     private List<ContextMenuItemViewModel> _contextMenuItems;
 
-    private void AddMenuItem(string text, Action clickAction, KeyCombination? shortcut = null) =>
-        _contextMenuItems.Add(new ContextMenuItemViewModel { Text = text, Action = clickAction, Shortcut = shortcut });
+    private void AddMenuItem(string text, Action clickAction, KeyCombination? shortcut = null, string? iconKey = null) =>
+        _contextMenuItems.Add(new ContextMenuItemViewModel { Text = text, Action = clickAction, Shortcut = shortcut, IconKey = iconKey });
 
     private void AddSeparator() => _contextMenuItems.Add(new ContextMenuItemViewModel { IsSeparator = true });
 
@@ -63,10 +63,10 @@ public partial class ElementTreeViewManager
         var folderCount = _selectedState.SelectedTreeNodes
             .Count(n => n.IsScreensFolderTreeNode() || n.IsComponentsFolderTreeNode());
         var deleteText = folderCount > 1 ? $"Delete {folderCount} Folders" : "Delete Folder";
-        AddMenuItem(deleteText, HandleDeleteFolder, _hotkeyManager.Delete);
+        AddMenuItem(deleteText, HandleDeleteFolder, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
         if (folderCount == 1)
         {
-            AddMenuItem("Rename Folder", HandleRenameFolder, _hotkeyManager.Rename);
+            AddMenuItem("Rename Folder", HandleRenameFolder, _hotkeyManager.Rename, ContextMenuIconKeys.Rename);
         }
     }
 
@@ -248,7 +248,7 @@ public partial class ElementTreeViewManager
             if (typesPresent > 1)
             {
                 int totalCount = elementsFromTree.Count + behaviorsFromTree.Count + instancesFromTree.Count;
-                AddMenuItem($"Delete {totalCount} items", HandleDeleteObject, _hotkeyManager.Delete);
+                AddMenuItem($"Delete {totalCount} items", HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
             }
 
             #region InstanceSave
@@ -256,7 +256,7 @@ public partial class ElementTreeViewManager
             else if (_selectedState.SelectedInstance != null)
             {
                 var containerElement = _selectedState.SelectedElement;
-                AddMenuItem("Go to definition", HandleGoToDefinition, _hotkeyManager.GoToDefinition);
+                AddMenuItem("Go to definition", HandleGoToDefinition, _hotkeyManager.GoToDefinition, ContextMenuIconKeys.GoToDefinition);
 
                 // "Create Component" promotes a single instance into a new component (the instance's
                 // children become the component's children). Multi-instance promotion isn't supported
@@ -266,7 +266,7 @@ public partial class ElementTreeViewManager
                 {
                     AddSeparator();
 
-                    AddMenuItem("Create Component", HandleCreateComponent);
+                    AddMenuItem("Create Component", HandleCreateComponent, iconKey: ContextMenuIconKeys.Component);
                 }
 
                 AddSeparator();
@@ -276,17 +276,17 @@ public partial class ElementTreeViewManager
                 var lockText = instances.Count > 1
                     ? (allLocked ? $"Unlock {instances.Count} instances" : $"Lock {instances.Count} instances")
                     : (allLocked ? $"Unlock {_selectedState.SelectedInstance.Name}" : $"Lock {_selectedState.SelectedInstance.Name}");
-                AddMenuItem(lockText, HandleToggleLock);
+                AddMenuItem(lockText, HandleToggleLock, iconKey: allLocked ? ContextMenuIconKeys.Unlock : ContextMenuIconKeys.Lock);
 
                 var duplicateText = instances.Count > 1
                     ? $"Duplicate {instances.Count} instances"
                     : $"Duplicate {_selectedState.SelectedInstance.Name}";
-                AddMenuItem(duplicateText, HandleDuplicateInstance, _hotkeyManager.Duplicate);
+                AddMenuItem(duplicateText, HandleDuplicateInstance, _hotkeyManager.Duplicate, ContextMenuIconKeys.Duplicate);
 
                 var deleteText = instances.Count > 1
                     ? $"Delete {instances.Count} instances"
                     : $"Delete {_selectedState.SelectedInstance.Name}";
-                AddMenuItem(deleteText, () => _editCommands.DeleteSelection(), _hotkeyManager.Delete);
+                AddMenuItem(deleteText, () => _editCommands.DeleteSelection(), _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
 
                 if (containerElement != null)
                 {
@@ -297,7 +297,7 @@ public partial class ElementTreeViewManager
                         AddCreateInstanceMenuItems($"Add child object to '{_selectedState.SelectedInstance.Name}'", containerElement);
 
                         AddMenuItem($"Add parent object to '{_selectedState.SelectedInstance.Name}'",
-                            () => _dialogService.Show<AddInstanceDialogViewModel>(x => x.IsAddingAsParentToSelectedInstance = true));
+                            () => _dialogService.Show<AddInstanceDialogViewModel>(x => x.IsAddingAsParentToSelectedInstance = true), iconKey: ContextMenuIconKeys.AddParent);
                     }
 
                     if (!string.IsNullOrEmpty(containerElement?.BaseType))
@@ -308,7 +308,7 @@ public partial class ElementTreeViewManager
                             CanMoveToBase(_selectedState.SelectedInstances, containerElement!))
                         {
                             AddMenuItem($"Add {_selectedState.SelectedInstance.Name} to base {containerBase}",
-                                () => HandleMoveToBase(_selectedState.SelectedInstances, containerElement, containerBase));
+                                () => HandleMoveToBase(_selectedState.SelectedInstances, containerElement, containerBase), iconKey: ContextMenuIconKeys.MoveToBase);
                         }
                     }
 
@@ -324,18 +324,18 @@ public partial class ElementTreeViewManager
             // ScreenSave or ComponentSave
             else if (((ElementSave?)_selectedState.SelectedScreen ?? _selectedState.SelectedComponent) is { } selectedElement)
             {
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
 
-                AddMenuItem("View References", HandleViewReferences);
+                AddMenuItem("View References", HandleViewReferences, iconKey: ContextMenuIconKeys.References);
 
-                AddMenuItem("Copy Full Path", HandleCopyFullPath);
+                AddMenuItem("Copy Full Path", HandleCopyFullPath, iconKey: ContextMenuIconKeys.CopyPath);
 
                 AddSeparator();
 
                 AddCreateInstanceMenuItems("Add object to " + selectedElement.Name, selectedElement);
 
                 var duplicateText = $"Duplicate {selectedElement.Name}";
-                AddMenuItem(duplicateText, HandleDuplicateElement, _hotkeyManager.Duplicate);
+                AddMenuItem(duplicateText, HandleDuplicateElement, _hotkeyManager.Duplicate, ContextMenuIconKeys.Duplicate);
 
                 AddSeparator();
 
@@ -356,7 +356,7 @@ public partial class ElementTreeViewManager
                 {
                     elementDeleteText = "Delete " + selectedElement.ToString();
                 }
-                AddMenuItem(elementDeleteText, HandleDeleteObject, _hotkeyManager.Delete);
+                AddMenuItem(elementDeleteText, HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
 
                 AddSeparator();
 
@@ -366,14 +366,14 @@ public partial class ElementTreeViewManager
 
                 AddSeparator();
 
-                AddMenuItem("Force Save Object", HandleForceSaveObject);
+                AddMenuItem("Force Save Object", HandleForceSaveObject, iconKey: ContextMenuIconKeys.Save);
 
                 // Add favorite toggle for components only
                 if (_selectedState.SelectedComponent != null)
                 {
                     var isFavorite = _favoriteComponentManager.IsFavorite(_selectedState.SelectedComponent);
                     var favoriteText = isFavorite ? "Remove from Favorites" : "Add to Favorites";
-                    AddMenuItem(favoriteText, HandleToggleFavorite);
+                    AddMenuItem(favoriteText, HandleToggleFavorite, iconKey: isFavorite ? ContextMenuIconKeys.Unfavorite : ContextMenuIconKeys.Favorite);
                 }
 
             }
@@ -383,11 +383,11 @@ public partial class ElementTreeViewManager
 
             else if (_selectedState.SelectedBehavior != null)
             {
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
                 var selectedBehaviors = _selectedState.SelectedBehaviors.ToList();
                 if (selectedBehaviors.Count == 1)
                 {
-                    AddMenuItem("Rename", () => _editCommands.AskToRenameBehavior(_selectedState.SelectedBehavior), _hotkeyManager.Rename);
+                    AddMenuItem("Rename", () => _editCommands.AskToRenameBehavior(_selectedState.SelectedBehavior), _hotkeyManager.Rename, ContextMenuIconKeys.Rename);
                     AddSeparator();
                     AddCreateBehaviorInstanceMenuItems("Add object to " + _selectedState.SelectedBehavior.Name);
                 }
@@ -395,7 +395,7 @@ public partial class ElementTreeViewManager
                 var behaviorDeleteText = selectedBehaviors.Count > 1
                     ? $"Delete {selectedBehaviors.Count} Behaviors"
                     : "Delete " + _selectedState.SelectedBehavior.ToString();
-                AddMenuItem(behaviorDeleteText, HandleDeleteObject, _hotkeyManager.Delete);
+                AddMenuItem(behaviorDeleteText, HandleDeleteObject, _hotkeyManager.Delete, ContextMenuIconKeys.Delete);
             }
 
             #endregion
@@ -404,11 +404,11 @@ public partial class ElementTreeViewManager
 
             else if (_selectedState.SelectedStandardElement != null)
             {
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
 
                 AddSeparator();
 
-                AddMenuItem("Force Save Object", HandleForceSaveObject);
+                AddMenuItem("Force Save Object", HandleForceSaveObject, iconKey: ContextMenuIconKeys.Save);
             }
 
             #endregion
@@ -417,10 +417,10 @@ public partial class ElementTreeViewManager
 
             else if (SelectedNode.IsTopScreenContainerTreeNode() || SelectedNode.IsScreensFolderTreeNode())
             {
-                AddMenuItem("Add Screen", _editCommands.ShowAddScreenDialog);
-                AddMenuItem("Import Screen", HandleImportScreen);
-                AddMenuItem("Add Folder", HandleAddFolder);
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("Add Screen", _editCommands.ShowAddScreenDialog, iconKey: ContextMenuIconKeys.Screen);
+                AddMenuItem("Import Screen", HandleImportScreen, iconKey: ContextMenuIconKeys.Import);
+                AddMenuItem("Add Folder", HandleAddFolder, iconKey: ContextMenuIconKeys.AddFolder);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
 
                 if (SelectedNode.IsScreensFolderTreeNode())
                 {
@@ -434,13 +434,13 @@ public partial class ElementTreeViewManager
 
             else if (SelectedNode.IsTopComponentContainerTreeNode() || SelectedNode.IsComponentsFolderTreeNode())
             {
-                AddMenuItem("Add Component", _editCommands.ShowAddComponentDialog);
+                AddMenuItem("Add Component", _editCommands.ShowAddComponentDialog, iconKey: ContextMenuIconKeys.Component);
                 if (!_projectRestrictions.AreComponentsDisabled)
                 {
-                    AddMenuItem("Import Components", HandleImportComponents);
+                    AddMenuItem("Import Components", HandleImportComponents, iconKey: ContextMenuIconKeys.Import);
                 }
-                AddMenuItem("Add Folder", HandleAddFolder);
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("Add Folder", HandleAddFolder, iconKey: ContextMenuIconKeys.AddFolder);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
 
                 if (SelectedNode.IsComponentsFolderTreeNode())
                 {
@@ -454,7 +454,7 @@ public partial class ElementTreeViewManager
 
             else if (SelectedNode.IsTopStandardElementTreeNode())
             {
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
             }
 
             #endregion
@@ -463,12 +463,12 @@ public partial class ElementTreeViewManager
 
             else if (SelectedNode.IsTopBehaviorTreeNode())
             {
-                AddMenuItem("Add Behavior", HandleAddBehavior);
+                AddMenuItem("Add Behavior", HandleAddBehavior, iconKey: ContextMenuIconKeys.Behavior);
                 if (!_projectRestrictions.AreBehaviorsDisabled)
                 {
-                    AddMenuItem("Import Behavior", HandleImportBehavior);
+                    AddMenuItem("Import Behavior", HandleImportBehavior, iconKey: ContextMenuIconKeys.Import);
                 }
-                AddMenuItem("View in explorer", HandleViewInExplorer);
+                AddMenuItem("View in explorer", HandleViewInExplorer, iconKey: ContextMenuIconKeys.ShowInFolder);
 
             }
 
@@ -480,7 +480,7 @@ public partial class ElementTreeViewManager
 
     private void AddCreateInstanceMenuItems(string itemText, ElementSave parent)
     {
-        var parentMenuItem = new ContextMenuItemViewModel { Text = itemText };
+        var parentMenuItem = new ContextMenuItemViewModel { Text = itemText, IconKey = ContextMenuIconKeys.Add };
         _contextMenuItems.Add(parentMenuItem);
 
         // Add favorited components first
@@ -527,7 +527,7 @@ public partial class ElementTreeViewManager
 
     private void AddCreateBehaviorInstanceMenuItems(string itemText)
     {
-        var parentMenuItem = new ContextMenuItemViewModel { Text = itemText };
+        var parentMenuItem = new ContextMenuItemViewModel { Text = itemText, IconKey = ContextMenuIconKeys.Add };
         _contextMenuItems.Add(parentMenuItem);
 
         foreach (var type in GetAvailableStandardInstanceTypes(_projectState.GumProjectSave, _projectRestrictions))
@@ -551,12 +551,12 @@ public partial class ElementTreeViewManager
 
     private void AddCopyMenuItems()
     {
-        AddMenuItem("Copy", () => _copyPasteLogic.OnCopy(CopyType.InstanceOrElement), _hotkeyManager.Copy);
+        AddMenuItem("Copy", () => _copyPasteLogic.OnCopy(CopyType.InstanceOrElement), _hotkeyManager.Copy, ContextMenuIconKeys.Copy);
     }
 
     private void AddCutMenuItems()
     {
-        AddMenuItem("Cut", () => _copyPasteLogic.OnCut(CopyType.InstanceOrElement), _hotkeyManager.Cut);
+        AddMenuItem("Cut", () => _copyPasteLogic.OnCut(CopyType.InstanceOrElement), _hotkeyManager.Cut, ContextMenuIconKeys.Cut);
     }
 
     private void AddPasteMenuItems()
@@ -565,7 +565,7 @@ public partial class ElementTreeViewManager
         {
             // Ctrl+V pastes Recursive (see HotkeyManager.HandleCopyCutPaste), so only this variant -
             // not "Paste Top Level Instance(s)" below - gets the shortcut label.
-            AddMenuItem("Paste", () => _copyPasteLogic.OnPaste(CopyType.InstanceOrElement, TopOrRecursive.Recursive), _hotkeyManager.Paste);
+            AddMenuItem("Paste", () => _copyPasteLogic.OnPaste(CopyType.InstanceOrElement, TopOrRecursive.Recursive), _hotkeyManager.Paste, ContextMenuIconKeys.Paste);
         }
         if (_copyPasteLogic.CopiedData.CopiedInstancesSelected.Count > 0)
         {
@@ -575,7 +575,7 @@ public partial class ElementTreeViewManager
             else
                 text = "Paste Top Level Instances";
 
-            AddMenuItem(text, () => _copyPasteLogic.OnPaste(CopyType.InstanceOrElement, TopOrRecursive.Top));
+            AddMenuItem(text, () => _copyPasteLogic.OnPaste(CopyType.InstanceOrElement, TopOrRecursive.Top), iconKey: ContextMenuIconKeys.Paste);
         }
     }
 

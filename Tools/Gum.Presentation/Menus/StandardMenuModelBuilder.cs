@@ -7,6 +7,7 @@ using Gum.Commands;
 using Gum.Dialogs;
 using Gum.Managers;
 using Gum.Messages;
+using Gum.ViewModels;
 using Gum.Plugins.InternalPlugins.EditorTab.Services;
 using Gum.Services;
 using Gum.Services.Dialogs;
@@ -105,7 +106,7 @@ public class StandardMenuModelBuilder
             {
                 _dialogService.ShowMessage($"Error creating new project:\n{ex.Message}");
             }
-        }));
+        }) { IconKey = ContextMenuIconKeys.NewProject });
         file.Items.Add(new MenuItemModel("Load Project...", async () =>
         {
             try
@@ -116,7 +117,7 @@ public class StandardMenuModelBuilder
             {
                 _dialogService.ShowMessage($"Error loading project:\n{ex.Message}");
             }
-        }));
+        }) { IconKey = ContextMenuIconKeys.OpenProject });
         file.Items.Add(new MenuItemModel("Close Project", async () =>
         {
             try
@@ -127,16 +128,16 @@ public class StandardMenuModelBuilder
             {
                 _dialogService.ShowMessage($"Error closing project:\n{ex.Message}");
             }
-        }));
+        }) { IconKey = ContextMenuIconKeys.CloseProject });
         file.Items.Add(MenuItemModel.Separator());
-        file.Items.Add(new MenuItemModel("Save Project", () => SaveProject(saveAll: false)));
-        file.Items.Add(new MenuItemModel("Save All", () => SaveProject(saveAll: true)));
+        file.Items.Add(new MenuItemModel("Save Project", () => SaveProject(saveAll: false)) { IconKey = ContextMenuIconKeys.Save });
+        file.Items.Add(new MenuItemModel("Save All", () => SaveProject(saveAll: true)) { IconKey = ContextMenuIconKeys.SaveAll });
         file.Items.Add(MenuItemModel.Separator());
-        file.Items.Add(new MenuItemModel("Export"));
+        file.Items.Add(new MenuItemModel("Export") { IconKey = ContextMenuIconKeys.Export });
 
         MenuItemModel edit = new MenuItemModel("Edit");
-        _undoMenuItem = new MenuItemModel("Undo", _undoContext.PerformUndo) { Gesture = _hotkeyManager.Undo, IsEnabled = false };
-        _redoMenuItem = new MenuItemModel("Redo", _undoContext.PerformRedo) { Gesture = _hotkeyManager.Redo, IsEnabled = false };
+        _undoMenuItem = new MenuItemModel("Undo", _undoContext.PerformUndo) { Gesture = _hotkeyManager.Undo, IsEnabled = false, IconKey = ContextMenuIconKeys.Undo };
+        _redoMenuItem = new MenuItemModel("Redo", _undoContext.PerformRedo) { Gesture = _hotkeyManager.Redo, IsEnabled = false, IconKey = ContextMenuIconKeys.Redo };
         edit.Items.Add(_undoMenuItem);
         edit.Items.Add(_redoMenuItem);
         _undoManager.UndosChanged += (_, _) => _dispatcher.Post(UpdateUndoRedoEnabled);
@@ -144,23 +145,23 @@ public class StandardMenuModelBuilder
         _undoContext.Changed += () => _dispatcher.Post(UpdateUndoRedoEnabled);
         edit.Items.Add(MenuItemModel.Separator());
 
-        MenuItemModel add = new MenuItemModel("Add");
-        add.Items.Add(new MenuItemModel("Screen", _editCommands.ShowAddScreenDialog));
-        add.Items.Add(new MenuItemModel("Component", _editCommands.ShowAddComponentDialog));
-        add.Items.Add(new MenuItemModel("Instance", () => _dialogService.Show<AddInstanceDialogViewModel>()));
-        add.Items.Add(new MenuItemModel("State", () => _dialogService.Show<AddStateDialogViewModel>()));
+        MenuItemModel add = new MenuItemModel("Add") { IconKey = ContextMenuIconKeys.Add };
+        add.Items.Add(new MenuItemModel("Screen", _editCommands.ShowAddScreenDialog) { IconKey = ContextMenuIconKeys.Screen });
+        add.Items.Add(new MenuItemModel("Component", _editCommands.ShowAddComponentDialog) { IconKey = ContextMenuIconKeys.Component });
+        add.Items.Add(new MenuItemModel("Instance", () => _dialogService.Show<AddInstanceDialogViewModel>()) { IconKey = ContextMenuIconKeys.Instance });
+        add.Items.Add(new MenuItemModel("State", () => _dialogService.Show<AddStateDialogViewModel>()) { IconKey = ContextMenuIconKeys.State });
         edit.Items.Add(add);
 
-        MenuItemModel remove = new MenuItemModel("Remove");
-        _removeElementMenuItem = new MenuItemModel("Element", () => _editCommands.DeleteSelection());
-        _removeStateMenuItem = new MenuItemModel("State", RemoveStateOrCategory);
-        _removeVariableMenuItem = new MenuItemModel("Variable", RemoveBehaviorVariable);
+        MenuItemModel remove = new MenuItemModel("Remove") { IconKey = ContextMenuIconKeys.Remove };
+        _removeElementMenuItem = new MenuItemModel("Element", () => _editCommands.DeleteSelection()) { IconKey = ContextMenuIconKeys.Delete };
+        _removeStateMenuItem = new MenuItemModel("State", RemoveStateOrCategory) { IconKey = ContextMenuIconKeys.Delete };
+        _removeVariableMenuItem = new MenuItemModel("Variable", RemoveBehaviorVariable) { IconKey = ContextMenuIconKeys.Delete };
         remove.Items.Add(_removeElementMenuItem);
         remove.Items.Add(_removeStateMenuItem);
         remove.Items.Add(_removeVariableMenuItem);
         edit.Items.Add(remove);
         edit.Items.Add(MenuItemModel.Separator());
-        edit.Items.Add(new MenuItemModel("Settings...", () => _dialogService.Show<SettingsDialogViewModel>()));
+        edit.Items.Add(new MenuItemModel("Settings...", () => _dialogService.Show<SettingsDialogViewModel>()) { IconKey = ContextMenuIconKeys.Settings });
 
         MenuItemModel view = new MenuItemModel("View");
         // Zooms the whole app (the UI font size), not the canvas, which has its own zoom controls.
@@ -168,20 +169,28 @@ public class StandardMenuModelBuilder
             "Zoom", "Zoom In", "Zoom Out", "Actual Size",
             increase: () => _uiSettingsService.BaseFontSize += 1,
             decrease: () => _uiSettingsService.BaseFontSize -= 1,
-            reset: () => _uiSettingsService.BaseFontSize = UiSettingsService.DefaultBaseFontSize);
+            reset: () => _uiSettingsService.BaseFontSize = UiSettingsService.DefaultBaseFontSize)
+        {
+            IncreaseIconKey = ContextMenuIconKeys.ZoomIn,
+            DecreaseIconKey = ContextMenuIconKeys.ZoomOut,
+            ResetIconKey = ContextMenuIconKeys.ActualSize,
+        };
         RefreshZoomText();
-        view.Items.Add(new MenuItemModel("Zoom") { Stepper = _zoomStepper });
+        view.Items.Add(new MenuItemModel("Zoom") { Stepper = _zoomStepper, IconKey = ContextMenuIconKeys.ZoomIn });
         view.Items.Add(new MenuItemModel("Focus on Selection",
             () => _messenger.Send(ZoomCanvasToFitSelectionMessage.FocusOnSelection()))
         {
             Gesture = _hotkeyManager.FocusSelection,
+            IconKey = ContextMenuIconKeys.FocusSelection,
         });
 
         MenuItemModel content = new MenuItemModel("Content");
-        content.Items.Add(new MenuItemModel("Find file references...", FindFileReferences));
+        content.Items.Add(new MenuItemModel("Find file references...", FindFileReferences) { IconKey = ContextMenuIconKeys.FindReferences });
+        // Filled by import plugins (Content > Import > ...).
+        content.Items.Add(new MenuItemModel("Import") { IconKey = ContextMenuIconKeys.Import });
 
         MenuItemModel help = new MenuItemModel("Help");
-        help.Items.Add(new MenuItemModel("About...", ShowAbout));
+        help.Items.Add(new MenuItemModel("About...", ShowAbout) { IconKey = ContextMenuIconKeys.About });
         const string thirdPartyNoticesUrl = "https://github.com/vchelaru/Gum/blob/main/THIRD-PARTY-NOTICES.txt";
         help.Items.Add(new MenuItemModel("Third-Party Licenses...", () =>
         {
@@ -196,20 +205,23 @@ public class StandardMenuModelBuilder
                 _fileSystemRevealService.OpenUrl(thirdPartyNoticesUrl);
             }
         })
-        { ToolTip = "Licenses and attributions for third-party components Gum redistributes" });
+        { ToolTip = "Licenses and attributions for third-party components Gum redistributes", IconKey = ContextMenuIconKeys.Licenses });
         const string documentationLink = "https://docs.flatredball.com/gum";
         help.Items.Add(new MenuItemModel($"View Docs ({documentationLink})", () => _fileSystemRevealService.OpenUrl(documentationLink))
         {
             ToolTip = "External link to Gum documentation",
+            IconKey = ContextMenuIconKeys.Documentation,
         });
         help.Items.Add(new MenuItemModel("Open Settings Folder...", () =>
             _fileSystemRevealService.OpenFolder(FileManager.UserApplicationDataForThisApplication))
         {
             ToolTip = "Open the folder containing Gum's global settings files",
+            IconKey = ContextMenuIconKeys.SettingsFolder,
         });
         help.Items.Add(new MenuItemModel("Create diagnostics file...", () => _dialogService.Show<Gum.Diagnostics.CreateDiagnosticsViewModel>())
         {
             ToolTip = "Save a zip with version, system info, logs and errors to attach to a bug report. Nothing is sent.",
+            IconKey = ContextMenuIconKeys.Diagnostics,
         });
 
         Model.TopLevelItems.Add(file);

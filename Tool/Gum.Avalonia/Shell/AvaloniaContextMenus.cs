@@ -119,13 +119,17 @@ public static class AvaloniaContextMenus
         return header;
     }
 
-    // The States tree's category and state glyphs are Fluent System Icons, as in the WPF head; every
-    // other key is a tree icon file name.
-    // Each icon's size is for the default zoom and follows the base font size, like the menu text.
-    private static object? CreateIcon(string key, double size) => key switch
+    /// <summary>
+    /// The menu icon for <paramref name="key"/>, or null when nothing matches. The States tree's category
+    /// and state glyphs are Fluent System Icons, as in the WPF head; a GumIcon geometry key draws that
+    /// icon in the menu's text color; any other key is a tree icon file name. <paramref name="size"/> is
+    /// for the default zoom and the icon follows the base font size, like the menu text.
+    /// </summary>
+    public static Control? CreateIcon(string key, double size) => key switch
     {
         ContextMenuIconKeys.Category => FollowZoom(GumFluentIcons.Create(FluentIcons.Common.Icon.DatabaseMultiple, size), size),
         ContextMenuIconKeys.State => FollowZoom(GumFluentIcons.Create(FluentIcons.Common.Icon.Database, size), size),
+        _ when GumIcon.Create(key, size) is { } gumIcon => FollowZoom(gumIcon, size),
         _ => AvaloniaTreeIcons.CreateIcon(key, size),
     };
 

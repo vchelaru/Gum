@@ -44,6 +44,9 @@ public class AvaloniaVariableGridHead : IVariableGridHead
         // The same icon the category remove button uses.
         DataUiDisplayBase.DetailIconFactory = name =>
             name == "Delete" ? GumFluentIcons.Create(FluentIcons.Common.Icon.Delete, 12) : null;
+        // Row and category right-click menus draw the tool's menu icons.
+        DataUiContextMenus.IconFactory = key => Gum.Avalonia.Shell.AvaloniaContextMenus.CreateIcon(key, Gum.Avalonia.Shell.AvaloniaContextMenus.DefaultIconSize);
+        WpfDataUi.IDataUiExtensionMethods.MakeDefaultIconKey = Gum.ViewModels.ContextMenuIconKeys.ResetToDefault;
     }
 
     /// <summary>The displayers the Variables tab's grids use.</summary>

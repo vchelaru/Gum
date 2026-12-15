@@ -1,4 +1,5 @@
 using Gum.Menus;
+using Gum.ViewModels;
 using Gum.Commands;
 using Gum.DataTypes;
 using Gum.Plugins.BaseClasses;
@@ -34,7 +35,7 @@ internal class MainSvgExportPlugin : CorePriorityPlugin
 
     public override void StartUp()
     {
-        _exportSvgMenuItem = AddMenuEntry(HandleExportSvgClicked, "File", "Export", "Export to SVG");
+        _exportSvgMenuItem = AddMenuEntry(new[] { "File", "Export", "Export to SVG" }, HandleExportSvgClicked, ContextMenuIconKeys.ExportImage);
         _exportSvgMenuItem.IsEnabled = false;
 
         this.ElementSelected += HandleElementSelected;

@@ -166,12 +166,14 @@ public class MainControlViewModel : ViewModel
             BehaviorVariablesContextMenuItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Edit Variable",
+                IconKey = ContextMenuIconKeys.Rename,
                 Action = HandleEditVariableClicked
             });
 
             BehaviorVariablesContextMenuItems.Add(new ContextMenuItemViewModel
             {
                 Text = "Delete Variable",
+                IconKey = ContextMenuIconKeys.Delete,
                 Action = HandleDeleteVariableClicked
             });
         }

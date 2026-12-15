@@ -1,4 +1,5 @@
 using System;
+using Gum.ViewModels;
 using System.ComponentModel.Composition;
 using System.IO;
 using System.Linq;
@@ -86,7 +87,7 @@ public class MainHtmlToGumPlugin : PluginBase
     {
         if (_importMenuEntry == null && FindConverterDir() != null)
         {
-            _importMenuEntry = AddMenuEntry(HandleImportHtml, "Content", "Import", "HTML…");
+            _importMenuEntry = AddMenuEntry(new[] { "Content", "Import", "HTML…" }, HandleImportHtml, ContextMenuIconKeys.ImportCode);
         }
     }
 

@@ -591,6 +591,12 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
 public static class DataUiContextMenus
 {
     /// <summary>
+    /// Makes the icon for an entry's icon key, or null for none. Set once by the host app; with none set,
+    /// menus show no icons.
+    /// </summary>
+    public static Func<string, Control?>? IconFactory { get; set; }
+
+    /// <summary>
     /// Gives <paramref name="target"/> a menu of <paramref name="dataUi"/>'s entries, rebuilt when it
     /// opens so it always reflects the current member.
     /// </summary>
@@ -603,7 +609,7 @@ public static class DataUiContextMenus
             List<DataUiContextMenuEntry> entries = dataUi.GetContextMenuEntries();
             foreach (DataUiContextMenuEntry entry in entries)
             {
-                MenuItem item = new MenuItem { Header = entry.Header, IsEnabled = entry.IsEnabled };
+                MenuItem item = new MenuItem { Header = entry.Header, IsEnabled = entry.IsEnabled, Icon = CreateIcon(entry.IconKey) };
                 item.Click += (_, _) => entry.Execute();
                 menu.Items.Add(item);
             }
@@ -628,6 +634,7 @@ public static class DataUiContextMenus
                 {
                     Header = categoryItem.Header,
                     IsEnabled = categoryItem.CanExecute(null),
+                    Icon = CreateIcon(categoryItem.IconKey),
                 };
                 item.Click += (_, _) => categoryItem.Execute(null);
                 menu.Items.Add(item);
@@ -636,6 +643,8 @@ public static class DataUiContextMenus
         };
         target.ContextMenu = menu;
     }
+
+    private static Control? CreateIcon(string? key) => key == null ? null : IconFactory?.Invoke(key);
 }
 
 /// <summary>Tints displayer fields by <see cref="DataUiValueState"/>.</summary>

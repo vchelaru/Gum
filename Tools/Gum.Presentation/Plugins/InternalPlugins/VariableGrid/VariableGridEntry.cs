@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.DataTypes.Behaviors;
 using Gum.DataTypes.Variables;
@@ -1171,7 +1172,7 @@ public class VariableGridEntry
             _editVariableService.GetEditVariableMenuLabel(variableToEdit, container) is { } label)
         {
             actions.Add(new VariableContextMenuAction(label, () =>
-                _editVariableService.ShowEditVariableWindow(variableToEdit, container)));
+                _editVariableService.ShowEditVariableWindow(variableToEdit, container), ContextMenuIconKeys.Rename));
         }
 
         return actions;
@@ -1193,14 +1194,14 @@ public class VariableGridEntry
                 var qualifiedName = ObjectFinder.Self.GetQualifiedElementName(ElementSave) + "." + _variableName;
 
                 _clipboardService.SetText(qualifiedName);
-            }));
+            }, ContextMenuIconKeys.Copy));
         }
 
         if (VariableSave != null && _deleteVariableService.CanDeleteVariable(VariableSave))
         {
             var variableToDelete = VariableSave;
             actions.Add(new VariableContextMenuAction($"Delete Variable [{variableToDelete.Name}]", () =>
-                _deleteVariableService.DeleteVariable(variableToDelete, ElementSave!)));
+                _deleteVariableService.DeleteVariable(variableToDelete, ElementSave!), ContextMenuIconKeys.Delete));
         }
     }
 
@@ -1278,13 +1279,13 @@ public class VariableGridEntry
         if (canExpose)
         {
             // Variable doesn't exist, so they can only expose it, not unexpose it.
-            actions.Add(new VariableContextMenuAction("Expose Variable", ExposeVariable));
+            actions.Add(new VariableContextMenuAction("Expose Variable", ExposeVariable, ContextMenuIconKeys.Expose));
         }
         if (canUnExpose)
         {
             var variableToUnexpose = VariableSave!;
             actions.Add(new VariableContextMenuAction($"Un-expose Variable {variableToUnexpose.ExposedAsName} ({variableToUnexpose.Name})", () =>
-                _exposeVariableService.HandleUnexposeVariableClick(variableToUnexpose, ElementSave!)));
+                _exposeVariableService.HandleUnexposeVariableClick(variableToUnexpose, ElementSave!), ContextMenuIconKeys.Unexpose));
         }
     }
 
@@ -1320,7 +1321,7 @@ public class VariableGridEntry
                 element.VariablesHiddenFromInstances.Remove(rootVariableName);
                 _fileCommands.TryAutoSaveCurrentElement();
                 _guiCommands.RefreshVariables(force: true);
-            }));
+            }, ContextMenuIconKeys.Show));
         }
         else
         {
@@ -1330,7 +1331,7 @@ public class VariableGridEntry
                 element.VariablesHiddenFromInstances.Add(rootVariableName);
                 _fileCommands.TryAutoSaveCurrentElement();
                 _guiCommands.RefreshVariables(force: true);
-            }));
+            }, ContextMenuIconKeys.Hide));
         }
     }
 

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="$(MSBuildThisFileDirectory)../../Runtimes/SkiaVersions.props" />
+
+  <!-- Turns the SVGs in Gum/Content/Svg (and the Lucide stroke icons in its Lucide folder) into
+       Gum/Themes/GumIcons.xaml and GumIconKind.g.cs. Cross-platform. Run from the repo root: dotnet run, project Gum/GumIconGenerator. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="$(GumSkiaSharpVersion)" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(GumSkiaSharpVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Per-user folders go through FileManager.UserApplicationDataForThisApplication (#5362). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="..\..\BannedSymbols.ToolUserData.txt" Link="BannedSymbols.ToolUserData.txt" />
+  </ItemGroup>
+</Project>

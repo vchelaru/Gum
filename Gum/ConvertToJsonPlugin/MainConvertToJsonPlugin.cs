@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.ViewModels;
 using Gum.Logic.FileWatch;
 using Gum.Plugins;
 using Gum.Plugins.BaseClasses;
@@ -53,6 +54,6 @@ internal class MainConvertToJsonPlugin : PluginBase
             {
                 _dialogService.ShowMessage($"Error converting project to JSON:\n{ex.Message}");
             }
-        }, "Content", "Convert to JSON…");
+        }, "Content", "Convert to JSON…").IconKey = ContextMenuIconKeys.ConvertToJson;
     }
 }

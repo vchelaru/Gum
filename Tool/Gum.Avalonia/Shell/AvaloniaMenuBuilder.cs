@@ -39,7 +39,9 @@ public static class AvaloniaMenuBuilder
         {
             // A row with buttons, like Chrome's zoom row. It stays open so the buttons can be pressed again.
             MenuStepperRow row = new MenuStepperRow(stepper);
-            return new BuiltMenuItem(new object[] { new MenuItem { Header = row, StaysOpenOnClick = true } }, row.Dispose);
+            MenuItem stepperItem = new MenuItem { Header = row, StaysOpenOnClick = true };
+            SetIcon(stepperItem, model.IconKey);
+            return new BuiltMenuItem(new object[] { stepperItem }, row.Dispose);
         }
 
         MenuItem menuItem = new MenuItem
@@ -54,6 +56,7 @@ public static class AvaloniaMenuBuilder
         {
             ToolTip.SetTip(menuItem, model.ToolTip);
         }
+        SetIcon(menuItem, model.IconKey);
 
         menuItem.Click += (_, e) =>
         {
@@ -75,6 +78,12 @@ public static class AvaloniaMenuBuilder
         });
     }
 
+    // A checkable item shows its check box in the icon column instead.
+    private static void SetIcon(MenuItem menuItem, string? key) =>
+        menuItem.Icon = key == null || menuItem.ToggleType != MenuItemToggleType.None
+            ? null
+            : AvaloniaContextMenus.CreateIcon(key, AvaloniaContextMenus.DefaultIconSize);
+
     private static void Apply(MenuItem menuItem, MenuItemModel model, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -87,6 +96,9 @@ public static class AvaloniaMenuBuilder
                 break;
             case nameof(MenuItemModel.IsChecked):
                 menuItem.IsChecked = model.IsChecked;
+                break;
+            case nameof(MenuItemModel.IconKey):
+                SetIcon(menuItem, model.IconKey);
                 break;
         }
     }

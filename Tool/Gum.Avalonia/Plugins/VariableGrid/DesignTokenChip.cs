@@ -277,7 +277,9 @@ internal static class DesignTokenChip
         {
             Header = CreateTokenHeader(item.Header, null, item.Value, item.SwatchColor),
             // A check icon, as the tool's other context menus draw one.
-            Icon = item.IsChecked ? GumFluentIcons.Create(FluentIcons.Common.Icon.Checkmark, 14) : null,
+            Icon = item.IconKey != null
+                ? Gum.Avalonia.Shell.AvaloniaContextMenus.CreateIcon(item.IconKey, Gum.Avalonia.Shell.AvaloniaContextMenus.DefaultIconSize)
+                : item.IsChecked ? GumFluentIcons.Create(FluentIcons.Common.Icon.Checkmark, 14) : null,
             // A section heading ("Brand · color") is a label, not a choice.
             IsEnabled = item.Execute != null,
         };

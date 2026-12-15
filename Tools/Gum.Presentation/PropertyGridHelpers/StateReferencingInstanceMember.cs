@@ -93,6 +93,7 @@ public class StateReferencingInstanceMember : InstanceMember
         }
 
         ContextMenuEvents.Clear();
+        ContextMenuIcons.Clear();
         PopulateContextMenu();
 
         SimulateValueChanged();
@@ -356,6 +357,10 @@ public class StateReferencingInstanceMember : InstanceMember
         foreach (var action in actions)
         {
             ContextMenuEvents.Add(action.Label, (sender, e) => action.Execute());
+            if (action.IconKey != null)
+            {
+                ContextMenuIcons[action.Label] = action.IconKey;
+            }
         }
     }
 

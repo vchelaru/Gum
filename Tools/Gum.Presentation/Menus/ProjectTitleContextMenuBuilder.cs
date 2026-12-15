@@ -28,12 +28,14 @@ public static class ProjectTitleContextMenuBuilder
             new ContextMenuItemViewModel
             {
                 Text = "View in explorer",
+                IconKey = ContextMenuIconKeys.ShowInFolder,
                 IsEnabled = canReveal,
                 Action = canReveal ? () => revealService.RevealFile(fullPath!) : null,
             },
             new ContextMenuItemViewModel
             {
                 Text = "Copy full path",
+                IconKey = ContextMenuIconKeys.CopyPath,
                 IsEnabled = hasPath,
                 Action = hasPath ? () => clipboardService.SetText(fullPath!) : null,
             },

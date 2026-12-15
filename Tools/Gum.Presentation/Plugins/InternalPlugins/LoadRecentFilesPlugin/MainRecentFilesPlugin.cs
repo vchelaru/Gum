@@ -1,4 +1,5 @@
 using Gum.Commands;
+using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.Managers;
 using Gum.Menus;
@@ -31,7 +32,7 @@ namespace Gum.Plugins.InternalPlugins.LoadRecentFilesPlugin
         {
             // Just after "Load Project...", before the first separator.
             // Added through AddMenuEntry so it is disabled while the plugin is off.
-            _recentFilesMenuItem = AddMenuEntry(null, "File", "Load Recent");
+            _recentFilesMenuItem = AddMenuEntry(new[] { "File", "Load Recent" }, null, ContextMenuIconKeys.RecentFiles);
             MenuItemModel fileMenu = Menu!.GetItem("File")!;
             fileMenu.Items.Move(fileMenu.Items.IndexOf(_recentFilesMenuItem), System.Math.Min(2, fileMenu.Items.Count - 1));
 
@@ -52,7 +53,7 @@ namespace Gum.Plugins.InternalPlugins.LoadRecentFilesPlugin
             var favorites = _recentFilesLogic.GetFavoriteProjects().ToList();
             foreach (var item in favorites)
             {
-                AddMenuItemFor(item);
+                AddMenuItemFor(item, ContextMenuIconKeys.Favorite);
             }
 
             var nonFavorites = _recentFilesLogic.GetNonFavoriteProjectsForMenu().ToList();
@@ -64,15 +65,15 @@ namespace Gum.Plugins.InternalPlugins.LoadRecentFilesPlugin
                 }
                 foreach (var item in nonFavorites)
                 {
-                    AddMenuItemFor(item);
+                    AddMenuItemFor(item, ContextMenuIconKeys.RecentFile);
                 }
             }
 
             _recentFilesMenuItem.Items.Add(MenuItemModel.Separator());
-            _recentFilesMenuItem.Items.Add(new MenuItemModel("More...", HandleLoadRecentClicked));
+            _recentFilesMenuItem.Items.Add(new MenuItemModel("More...", HandleLoadRecentClicked) { IconKey = ContextMenuIconKeys.OpenProject });
         }
 
-        private void AddMenuItemFor(RecentProjectReference item)
+        private void AddMenuItemFor(RecentProjectReference item, string iconKey)
         {
             var filePath = item.FilePath;
             string name = RecentFilesLogic.GetDisplayedNameForGumxFilePath(filePath);
@@ -86,7 +87,7 @@ namespace Gum.Plugins.InternalPlugins.LoadRecentFilesPlugin
                 {
                     _dialogService.ShowMessage($"Error loading project:\n{ex.Message}");
                 }
-            }));
+            }) { IconKey = iconKey });
         }
 
         private async void HandleLoadRecentClicked()

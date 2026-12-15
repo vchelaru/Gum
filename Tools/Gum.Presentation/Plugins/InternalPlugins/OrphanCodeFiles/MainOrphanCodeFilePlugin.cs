@@ -1,4 +1,5 @@
 using CodeOutputPlugin.Manager;
+using Gum.ViewModels;
 using CommunityToolkit.Mvvm.Messaging;
 using Gum.Commands;
 using Gum.DataTypes;
@@ -112,9 +113,9 @@ internal class MainOrphanCodeFilePlugin : PluginBase
 
     public override void StartUp()
     {
-        AddMenuEntry(HandleScanRequested, "Content", "Scan for Orphaned Code Files…");
-        AddMenuEntry(HandleMigrateRequested, "Content", "Migrate Code Files…");
-        AddMenuEntry(HandleRestoreRequested, "Content", "Restore Last Code File Migration…");
+        AddMenuEntry(new[] { "Content", "Scan for Orphaned Code Files…" }, HandleScanRequested, ContextMenuIconKeys.FindOrphans);
+        AddMenuEntry(new[] { "Content", "Migrate Code Files…" }, HandleMigrateRequested, ContextMenuIconKeys.MigrateFiles);
+        AddMenuEntry(new[] { "Content", "Restore Last Code File Migration…" }, HandleRestoreRequested, ContextMenuIconKeys.RestoreMigration);
 
         this.ProjectLoad += HandleProjectLoad;
         this.GetAllErrors += HandleGetAllErrors;

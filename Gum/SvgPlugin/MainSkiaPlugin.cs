@@ -1,4 +1,5 @@
 using Gum;
+using Gum.ViewModels;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Managers;
@@ -120,7 +121,7 @@ namespace SkiaPlugin
                     Locator.GetRequiredService<ISkiaShapeStandardsLogic>().AddAllStandards();
                     _guiCommands.RefreshElementTreeView();
                 }
-            }, "Plugins", "Add Skia Standard Elements");
+            }, "Plugins", "Add Skia Standard Elements").IconKey = ContextMenuIconKeys.StandardElements;
         }
 
         private void AssignEvents()

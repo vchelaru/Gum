@@ -387,7 +387,7 @@ public class DesignTokenChipScenarioTests
             Border pill = (Border)host.Child!;
             grid.Input.ClickAt(pill.TranslatePoint(new Point(8, pill.Bounds.Height / 2), grid.Input.Window)!.Value);
             MenuFlyout menu = (MenuFlyout)FlyoutBase.GetAttachedFlyout(host)!;
-            menu.Items.OfType<MenuItem>().ShouldAllBe(item => item.Icon == null);
+            menu.Items.OfType<MenuItem>().Where(item => item.Icon is FluentIcons.Avalonia.FluentIcon).ShouldBeEmpty("no check mark");
             menu.Hide();
 
             host.GetVisualDescendants().OfType<Button>().Single(item => item.Classes.Contains(DesignTokenChip.DetachClass))

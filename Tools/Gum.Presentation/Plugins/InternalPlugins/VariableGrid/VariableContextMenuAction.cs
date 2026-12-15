@@ -10,4 +10,5 @@ namespace Gum.Plugins.InternalPlugins.VariableGrid;
 /// </summary>
 /// <param name="Label">The text shown in the context menu.</param>
 /// <param name="Execute">Invoked when the user clicks the menu item.</param>
-public record VariableContextMenuAction(string Label, Action Execute);
+/// <param name="IconKey">The item's icon (see <see cref="Gum.ViewModels.ContextMenuIconKeys"/>), or null for none.</param>
+public record VariableContextMenuAction(string Label, Action Execute, string? IconKey = null);

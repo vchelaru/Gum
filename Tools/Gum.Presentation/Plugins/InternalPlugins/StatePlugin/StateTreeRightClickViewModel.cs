@@ -99,6 +99,7 @@ public class StateTreeRightClickViewModel
             items.Add(new ContextMenuItemViewModel
             {
                 Text = "Paste Category",
+                IconKey = ContextMenuIconKeys.Paste,
                 Action = () => _copyPasteLogic.OnPaste(CopyType.Category)
             });
         }
@@ -114,21 +115,25 @@ public class StateTreeRightClickViewModel
                 items.Add(new ContextMenuItemViewModel
                 {
                     Text = "Rename [" + _selectedState.SelectedStateSave.Name + "]",
+                    IconKey = ContextMenuIconKeys.Rename,
                     Action = RenameStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
                     Text = "Delete [" + _selectedState.SelectedStateSave.Name + "]",
+                    IconKey = ContextMenuIconKeys.Delete,
                     Action = DeleteStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
                     Text = "Duplicate [" + _selectedState.SelectedStateSave.Name + "]",
+                    IconKey = ContextMenuIconKeys.Duplicate,
                     Action = DuplicateStateClick
                 });
                 items.Add(new ContextMenuItemViewModel
                 {
                     Text = "Set [" + _selectedState.SelectedStateSave.Name + "] variables to default",
+                    IconKey = ContextMenuIconKeys.ResetToDefault,
                     Action = AssignToDefault
                 });
 
@@ -141,6 +146,7 @@ public class StateTreeRightClickViewModel
                     items.Add(new ContextMenuItemViewModel
                     {
                         Text = "^ Move Up",
+                        IconKey = ContextMenuIconKeys.MoveUp,
                         Action = moveUpClick ?? MoveUpClick,
                         Shortcut = KeyCombination.Alt(GumKey.Up)
                     });
@@ -150,6 +156,7 @@ public class StateTreeRightClickViewModel
                     items.Add(new ContextMenuItemViewModel
                     {
                         Text = "v Move Down",
+                        IconKey = ContextMenuIconKeys.MoveDown,
                         Action = moveDownClick ?? MoveDownClick,
                         Shortcut = KeyCombination.Alt(GumKey.Down)
                     });
@@ -166,22 +173,26 @@ public class StateTreeRightClickViewModel
             items.Add(new ContextMenuItemViewModel
             {
                 Text = "Rename Category",
+                IconKey = ContextMenuIconKeys.Rename,
                 Action = RenameCategoryClick
             });
             items.Add(CreateColorMenuItem(_selectedState.SelectedStateCategorySave));
             items.Add(new ContextMenuItemViewModel
             {
                 Text = "Sort Alphabetically",
+                IconKey = ContextMenuIconKeys.SortAlphabetically,
                 Action = SortStatesAlphabeticallyClick
             });
             items.Add(new ContextMenuItemViewModel
             {
                 Text = "Copy [" + _selectedState.SelectedStateCategorySave.Name + "]",
+                IconKey = ContextMenuIconKeys.Copy,
                 Action = () => _copyPasteLogic.OnCopy(CopyType.Category)
             });
             items.Add(new ContextMenuItemViewModel
             {
                 Text = "Delete [" + _selectedState.SelectedStateCategorySave.Name + "]",
+                IconKey = ContextMenuIconKeys.Delete,
                 Action = DeleteCategoryClick
             });
         }
@@ -201,6 +212,8 @@ public class StateTreeRightClickViewModel
         {
             Text = "Color",
             IconColorName = current,
+            // A colored category shows its color dot instead.
+            IconKey = current == null ? ContextMenuIconKeys.Color : null,
         };
         foreach (string name in CategoryColors.Names)
         {
@@ -238,7 +251,7 @@ public class StateTreeRightClickViewModel
         {
             items.Add(new ContextMenuItemViewModel { IsSeparator = true });
 
-            var moveToCategory = new ContextMenuItemViewModel { Text = "Move to category" };
+            var moveToCategory = new ContextMenuItemViewModel { Text = "Move to category", IconKey = ContextMenuIconKeys.MoveToGroup };
             items.Add(moveToCategory);
 
             foreach (var categoryName in categoryNames)
@@ -246,7 +259,8 @@ public class StateTreeRightClickViewModel
                 moveToCategory.Children.Add(new ContextMenuItemViewModel
                 {
                     Text = categoryName,
-                    Action = () => MoveToCategory(categoryName)
+                    IconKey = ContextMenuIconKeys.Category,
+                Action = () => MoveToCategory(categoryName)
                 });
             }
         }

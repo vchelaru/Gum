@@ -1,4 +1,5 @@
 using System;
+using Gum.ViewModels;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -729,10 +730,13 @@ public partial class TokensTabViewModel : ViewModel, IDesignTokensTab, IUndoTarg
     /// <summary>Raised when a token file's history changes.</summary>
     public event Action? HistoryChanged;
 
-    /// <summary>The types + Token offers, in menu order, with their menu text.</summary>
-    public static IReadOnlyList<(string Type, string Header)> AddableTypes { get; } = new[]
+    /// <summary>The types + Token offers, in menu order, with their menu text and icon.</summary>
+    public static IReadOnlyList<(string Type, string Header, string IconKey)> AddableTypes { get; } = new[]
     {
-        ("color", "Color"), ("number", "Number"), ("string", "String"), ("boolean", "Boolean"),
+        ("color", "Color", ContextMenuIconKeys.Color),
+        ("number", "Number", ContextMenuIconKeys.NumberToken),
+        ("string", "String", ContextMenuIconKeys.Fonts),
+        ("boolean", "Boolean", ContextMenuIconKeys.BooleanToken),
     };
 
     /// <summary>

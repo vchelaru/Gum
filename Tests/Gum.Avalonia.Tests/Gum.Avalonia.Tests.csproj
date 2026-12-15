@@ -25,6 +25,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Tool\Gum.Avalonia\Gum.Avalonia.csproj" />
+    <!-- GumIconGeneratorTests check the committed icon geometry is what the generator makes. -->
+    <ProjectReference Include="..\..\Gum\GumIconGenerator\GumIconGenerator.csproj" />
     <!-- The plugin projects that build without WPF; the host tests compose them, and
          StageHeadPlugins gives the test output the Plugins/ folder the head loads them from. -->
     <ProjectReference Include="..\..\Gum\ConvertToJsonPlugin\ConvertToJsonPlugin.csproj" HeadPlugin="true" />

@@ -1,4 +1,5 @@
 using System;
+using Gum.ViewModels;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -661,14 +662,14 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
 
             category.ContextMenuItems.Add(new MemberCategoryContextMenuItem(
                 "Copy Values",
-                () => CopyCategoryValues(category)));
+                () => CopyCategoryValues(category)) { IconKey = ContextMenuIconKeys.Copy });
 
             // Enabled only on the category the values came from - Font values only paste onto Font, even
             // where variable names happen to overlap with another category.
             category.ContextMenuItems.Add(new MemberCategoryContextMenuItem(
                 "Paste Values",
                 () => PasteCategoryValues(category),
-                () => _variableCategoryCopyPasteService.CopiedCategory?.CategoryName == category.Name));
+                () => _variableCategoryCopyPasteService.CopiedCategory?.CategoryName == category.Name) { IconKey = ContextMenuIconKeys.Paste });
         }
     }
 
@@ -1285,12 +1286,12 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
         if (picker.CanSaveAsToken(row))
         {
-            yield return new VariableContextMenuAction(DesignTokenPicker.SaveAsTokenHeader, () => picker.SaveAsToken(row));
+            yield return new VariableContextMenuAction(DesignTokenPicker.SaveAsTokenHeader, () => picker.SaveAsToken(row), ContextMenuIconKeys.SaveAsToken);
         }
         // The Font row, where typography tokens are picked, also saves the whole text style (#9019).
         if (picker.CanSaveTextStyleAsToken(row))
         {
-            yield return new VariableContextMenuAction(DesignTokenPicker.SaveTextStyleAsTokenHeader, () => picker.SaveTextStyleAsToken(row));
+            yield return new VariableContextMenuAction(DesignTokenPicker.SaveTextStyleAsTokenHeader, () => picker.SaveTextStyleAsToken(row), ContextMenuIconKeys.SaveAsToken);
         }
     }
 

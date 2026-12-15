@@ -46,6 +46,12 @@ public class MenuItemModel : ViewModel
     /// </summary>
     public KeyCombination? Gesture { get => Get<KeyCombination?>(); set => Set(value); }
 
+    /// <summary>
+    /// The icon shown beside the item, as a GumIcon geometry key (see <see cref="Gum.ViewModels.ContextMenuIconKeys"/>),
+    /// or null for none.
+    /// </summary>
+    public string? IconKey { get => Get<string?>(); set => Set(value); }
+
     /// <summary>Optional hover text.</summary>
     public string? ToolTip { get => Get<string?>(); set => Set(value); }
 

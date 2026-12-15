@@ -421,7 +421,7 @@
 		<Compile Remove="ConvertToJsonPlugin\**" />
 		<Compile Remove="CsvLibrary\**" />
 		<Compile Remove="EventOutputPlugin\**" />
-		<Compile Remove="GumFigmaIconRipper\**" />
+		<Compile Remove="GumIconGenerator\**" />
 		<Compile Remove="GumFormsPlugin\**" />
 		<Compile Remove="ImportFromGumxPlugin\**" />
 		<Compile Remove="objNetFramework\**" />
@@ -434,7 +434,7 @@
 		<EmbeddedResource Remove="ConvertToJsonPlugin\**" />
 		<EmbeddedResource Remove="CsvLibrary\**" />
 		<EmbeddedResource Remove="EventOutputPlugin\**" />
-		<EmbeddedResource Remove="GumFigmaIconRipper\**" />
+		<EmbeddedResource Remove="GumIconGenerator\**" />
 		<EmbeddedResource Remove="GumFormsPlugin\**" />
 		<EmbeddedResource Remove="ImportFromGumxPlugin\**" />
 		<EmbeddedResource Remove="PerformanceMeasurementPlugin\**" />
@@ -446,7 +446,7 @@
 		<None Remove="ConvertToJsonPlugin\**" />
 		<None Remove="CsvLibrary\**" />
 		<None Remove="EventOutputPlugin\**" />
-		<None Remove="GumFigmaIconRipper\**" />
+		<None Remove="GumIconGenerator\**" />
 		<None Remove="GumFormsPlugin\**" />
 		<None Remove="ImportFromGumxPlugin\**" />
 		<None Remove="PerformanceMeasurementPlugin\**" />
@@ -458,7 +458,7 @@
 		<Page Remove="ConvertToJsonPlugin\**" />
 		<Page Remove="CsvLibrary\**" />
 		<Page Remove="EventOutputPlugin\**" />
-		<Page Remove="GumFigmaIconRipper\**" />
+		<Page Remove="GumIconGenerator\**" />
 		<Page Remove="GumFormsPlugin\**" />
 		<Page Remove="ImportFromGumxPlugin\**" />
 		<Page Remove="PerformanceMeasurementPlugin\**" />

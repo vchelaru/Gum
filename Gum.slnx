@@ -13,6 +13,7 @@
     <Project Path="Gum/ConvertToJsonPlugin/ConvertToJsonPlugin.csproj" />
     <Project Path="Gum/EventOutputPlugin/EventOutputPlugin.csproj" />
     <Project Path="Gum/GumFormsPlugin/GumFormsPlugin.csproj" />
+    <Project Path="Gum/GumIconGenerator/GumIconGenerator.csproj" />
     <Project Path="Gum/ImportFromGumxPlugin/ImportFromGumxPlugin.csproj" />
     <Project Path="Gum/PerformanceMeasurementPlugin/PerformanceMeasurementPlugin.csproj" />
     <Project Path="Gum/SvgPlugin/SkiaPlugin.csproj" />
