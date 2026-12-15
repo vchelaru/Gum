@@ -43,6 +43,8 @@ public class UndoPlugin : CorePriorityPlugin
         this.CategoryAdd += HandleCategoryAddForUndo;
         this.CategoryDelete += HandleCategoryDeleteForUndo;
         this.InstanceRename += HandleInstanceRenameForBehaviorUndo;
+        this.ElementDelete += _undoManager.DiscardHistory;
+        this.BehaviorDeleted += _undoManager.DiscardHistory;
     }
 
     ElementSave? lastSelectedElement;

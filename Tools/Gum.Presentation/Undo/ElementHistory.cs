@@ -29,6 +29,12 @@ public class HistoryAction
     /// </summary>
     public List<ProjectUndoChange>? ProjectChanges { get; set; }
 
+    /// <summary>
+    /// The History tab's text for this action, set when the action is recorded and refreshed when its
+    /// history's snapshots are rewritten, so listing the history does not re-diff every action.
+    /// </summary>
+    public string Description { get; set; } = string.Empty;
+
     public override string ToString()
     {
         return $"Undo:{UndoState}";
@@ -42,6 +48,9 @@ public record ProjectUndoChange(System.Action Undo, System.Action Redo);
 
 public class ElementHistory
 {
+    /// <summary>The most actions an element or behavior history keeps; recording past it drops the oldest.</summary>
+    public const int MaxActions = 300;
+
     /// <summary>The element as it was before the first undo from the end of the history; null until then.</summary>
     public ElementSave? FinalState { get; set; }
 

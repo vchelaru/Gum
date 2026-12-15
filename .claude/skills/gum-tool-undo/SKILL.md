@@ -25,7 +25,10 @@ Undos do not record or restore the user's selection state. After undoing or redo
 Undo history is entirely in-memory and is lost when Gum closes. Loading a different project clears it. Reloading the same project file (Import .gumx, Add Forms, an on-disk `.gumx` change) keeps the history of each element and behavior whose file and animations the reload left unchanged, and drops the rest (`HandleProjectLoaded` → `CarryOverTo`).
 
 ### Element Deletion Is Not Undoable
-When an element (Screen, Component, or StandardElement) is deleted, its entire undo history is discarded along with it. Deleting an element cannot be undone.
+When an element (Screen, Component, or StandardElement) or a behavior is deleted, `UndoPlugin` calls `IUndoManager.DiscardHistory`, which removes its history from the manager so the snapshots are freed. Deleting an element cannot be undone.
+
+### Bounded History
+Each element and behavior history keeps at most `ElementHistory.MaxActions` (300) actions; recording past it drops the oldest and moves `UndoIndex` with it. Every action holds full element clones, so an unbounded history grows by hundreds of KB per edit on a large component.
 
 ### Behaviors Have Their Own Strategy
 A behavior's own changes (required instances, categories, states, required variables) undo through `BehaviorUndoStrategy`: whole-behavior clone snapshots applied in place to the same `BehaviorSave`, with one history per behavior. Behavior-instance and category/state changes record through the `UndoPlugin` handlers; a baseline for a behavior that is not selected needs `RecordBehaviorState(behavior)`. Adding or removing a behavior *reference* on an element is an element change and goes through `ElementUndoStrategy`.
@@ -42,7 +45,7 @@ The **History tab** in the Gum UI tool displays a human-readable list of all rec
 - `Add behaviors: MyBehavior`
 - `Exposed variables: MyVar`
 
-The list is built by working backwards through undo snapshots and diffing consecutive states, so descriptions reflect the actual change rather than raw data.
+Each element action's text is computed once when it is recorded (`HistoryAction.Description`, from `ElementUndoStrategy.DescribeAction`) and the tab only reads it. Code that rewrites stored snapshots (`RenameBehaviorInSnapshots`, `RewriteTokenReferenceInSnapshots`, `RebaseStoredValues`) must call `RefreshDescriptions` for the histories it touched, or the tab keeps showing the old names or values. Behavior rows are still described on each refresh by `BehaviorUndoStrategy.GetBehaviorActionDescription`.
 
 ## What Is Tracked
 
