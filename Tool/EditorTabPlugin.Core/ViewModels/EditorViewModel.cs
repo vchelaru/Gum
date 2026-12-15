@@ -20,10 +20,10 @@ using System.Threading.Tasks;
 namespace EditorTabPlugin_XNA.ViewModels;
 
 /// <summary>
-/// Implements <see cref="IZoomController"/> so <c>CameraController</c> (headless, Gum.Presentation)
-/// can drive zoom without depending on this concrete, still-WPF/WinForms-side ViewModel.
+/// Implements <see cref="IAnimatedZoomController"/> so <c>CameraController</c> (headless, Gum.Presentation)
+/// can drive and animate zoom without depending on this concrete ViewModel.
 /// </summary>
-public partial class EditorViewModel : ViewModel, IZoomController
+public partial class EditorViewModel : ViewModel, IAnimatedZoomController
 {
     private readonly IPluginManager _pluginManager;
     private readonly IFileCommands _fileCommands;
@@ -320,14 +320,19 @@ public partial class EditorViewModel : ViewModel, IZoomController
         SetZoomOnCamera();
     }
 
-    private void SetZoomOnCamera()
+    private void SetZoomOnCamera() => ApplyCameraZoom(CommittedZoom);
+
+    /// <inheritdoc/>
+    public float CommittedZoom => PercentZoomLevel.Value / 100.0f;
+
+    /// <inheritdoc/>
+    public void ApplyCameraZoom(float zoom)
     {
-        var zoomRatio = PercentZoomLevel.Value / 100.0f;
         if (SystemManagers != null)
         {
-            SystemManagers.Renderer.Camera.Zoom = zoomRatio;
-            LeftRuler!.ZoomValue = zoomRatio;
-            TopRuler!.ZoomValue = zoomRatio;
+            SystemManagers.Renderer.Camera.Zoom = zoom;
+            LeftRuler!.ZoomValue = zoom;
+            TopRuler!.ZoomValue = zoom;
         }
     }
 

@@ -23,6 +23,9 @@ public class CameraController
 
     IZoomController _zoomController = null!;
     readonly WheelZoomAccumulator _wheelZoomAccumulator = new();
+    IAnimatedZoomController? _animatedZoomController;
+    IZoomAnimator? _zoomAnimator;
+    (float X, float Y, float Zoom) _animatedCamera;
 
     int _lastMouseX;
     int _lastMouseY;
@@ -44,6 +47,38 @@ public class CameraController
         Camera = camera;
     }
 
+    /// <summary>Whether a wheel zoom is still easing toward its committed level.</summary>
+    public bool IsZoomAnimating => _zoomAnimator?.IsAnimating == true;
+
+    /// <summary>
+    /// Makes wheel zoom ease toward each committed level over a few frames instead of jumping to it.
+    /// The canvas then calls <see cref="AdvanceZoomAnimation"/> once per frame. Without this call the
+    /// wheel snaps, as the texture-coordinate canvas still does.
+    /// </summary>
+    public void EnableWheelZoomAnimation(IAnimatedZoomController zoomController, TimeProvider timeProvider)
+    {
+        _zoomController = zoomController;
+        _animatedZoomController = zoomController;
+        _zoomAnimator = new ZoomAnimator(() => Camera.Zoom, ApplyAnimatedZoom, timeProvider);
+    }
+
+    /// <summary>
+    /// Moves a wheel zoom one frame closer to its committed level. The canvas calls this once per
+    /// frame, before reading input, so selection and drags see this frame's camera. A camera moved or
+    /// zoomed by anything else since the last frame ends the animation on the committed zoom.
+    /// </summary>
+    public void AdvanceZoomAnimation()
+    {
+        if (StopZoomAnimationIfCameraMovedElsewhere())
+        {
+            return;
+        }
+        _zoomAnimator?.Tick();
+    }
+
+    /// <summary>Jumps an animating wheel zoom straight to its committed level, holding the point under the cursor.</summary>
+    public void FinishZoomAnimation() => _zoomAnimator?.Finish();
+
     public void HandleMouseWheel(GumMouseEventArgs e)
     {
         e.Handled = true;
@@ -52,7 +87,7 @@ public class CameraController
         {
             Camera.X -= e.PanX / Camera.Zoom;
             Camera.Y -= e.PanY / Camera.Zoom;
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
             return;
         }
 
@@ -62,13 +97,29 @@ public class CameraController
             return;
         }
 
-        float worldX, worldY;
-        Camera.ScreenToWorld(e.X, e.Y, out worldX, out worldY);
-        float differenceX = Camera.X - worldX;
-        float differenceY = Camera.Y - worldY;
+        if (_zoomAnimator != null && _animatedZoomController != null)
+        {
+            StopZoomAnimationIfCameraMovedElsewhere();
+            float shownZoom = Camera.Zoom;
+            StepZoom(step);
+            // The step committed a level and showed it; put back what is shown and ease there.
+            _animatedZoomController.ApplyCameraZoom(shownZoom);
+            float target = _animatedZoomController.CommittedZoom;
+            if (target != shownZoom)
+            {
+                _zoomAnimator.Retarget(target, e.X, e.Y);
+                _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
+                return;
+            }
+            RaiseCameraChanged();
+            return;
+        }
 
-        float oldZoom = Camera.Zoom;
+        ZoomAbout(e.X, e.Y, () => StepZoom(step));
+    }
 
+    private void StepZoom(int step)
+    {
         if (step < 0)
         {
             _zoomController.ZoomOut();
@@ -77,14 +128,51 @@ public class CameraController
         {
             _zoomController.ZoomIn();
         }
+    }
 
-        float newDifferenceX = differenceX * oldZoom / Camera.Zoom;
-        float newDifferenceY = differenceY * oldZoom / Camera.Zoom;
+    private void ApplyAnimatedZoom(float pivotX, float pivotY, float zoom) =>
+        ZoomAbout(pivotX, pivotY, () => _animatedZoomController!.ApplyCameraZoom(zoom));
 
-        Camera.X = worldX + newDifferenceX;
-        Camera.Y = worldY + newDifferenceY;
+    // Changes the zoom while keeping the world point under the screen point where it is.
+    private void ZoomAbout(float screenX, float screenY, Action changeZoom)
+    {
+        Camera.ScreenToWorld(screenX, screenY, out float worldX, out float worldY);
+        float differenceX = Camera.X - worldX;
+        float differenceY = Camera.Y - worldY;
+        float oldZoom = Camera.Zoom;
 
+        changeZoom();
+
+        Camera.X = worldX + differenceX * oldZoom / Camera.Zoom;
+        Camera.Y = worldY + differenceY * oldZoom / Camera.Zoom;
+
+        RaiseCameraChanged();
+    }
+
+    // Raised for every camera change this controller makes. While a zoom animates, it also records
+    // the camera, so the next frame can tell a change made elsewhere from its own.
+    private void RaiseCameraChanged()
+    {
+        _animatedCamera = (Camera.X, Camera.Y, Camera.Zoom);
         CameraChanged?.Invoke();
+    }
+
+    private bool StopZoomAnimationIfCameraMovedElsewhere()
+    {
+        if (_zoomAnimator?.IsAnimating != true || (Camera.X, Camera.Y, Camera.Zoom) == _animatedCamera)
+        {
+            return false;
+        }
+
+        _zoomAnimator.Cancel();
+        // A committed level change already shows its zoom; a position change alone (an element's
+        // remembered camera, a scroll bar) still shows the in-between zoom, so show the committed one.
+        if (Camera.Zoom == _animatedCamera.Zoom)
+        {
+            _animatedZoomController!.ApplyCameraZoom(_zoomAnimator.Target);
+            RaiseCameraChanged();
+        }
+        return true;
     }
 
     public void HandleMouseDown(GumMouseEventArgs e)
@@ -109,6 +197,8 @@ public class CameraController
 
     public void HandleMouseMove(GumMouseEventArgs e)
     {
+        _zoomAnimator?.MovePivot(e.X, e.Y);
+
         // _isPanning (set/cleared only by HandleMouseDown/HandleMouseUp) is the source of truth for
         // whether a drag is in progress, rather than e.Button alone: a move event can report the
         // middle button as currently held without HandleMouseDown having run first for this press
@@ -126,7 +216,7 @@ public class CameraController
 
             if (xChange != 0 || yChange != 0)
             {
-                CameraChanged?.Invoke();
+                RaiseCameraChanged();
             }
 
             _lastMouseX = e.X;
@@ -179,34 +269,36 @@ public class CameraController
         if (_hotkeyManager.MoveCameraLeft.IsPressed(e))
         {
             Camera.X -= 10 / Camera.Zoom;
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
         if (_hotkeyManager.MoveCameraRight.IsPressed(e))
         {
             Camera.X += 10 / Camera.Zoom;
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
         if (_hotkeyManager.MoveCameraUp.IsPressed(e))
         {
             Camera.Y -= 10 / Camera.Zoom;
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
         if (_hotkeyManager.MoveCameraDown.IsPressed(e))
         {
             Camera.Y += 10 / Camera.Zoom;
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
 
         if (_hotkeyManager.ZoomCameraIn.IsPressed(e) || _hotkeyManager.ZoomCameraInAlternative.IsPressed(e))
         {
+            _zoomAnimator?.Cancel();
             _zoomController.ZoomIn();
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
 
         if (_hotkeyManager.ZoomCameraOut.IsPressed(e) || _hotkeyManager.ZoomCameraOutAlternative.IsPressed(e))
         {
+            _zoomAnimator?.Cancel();
             _zoomController.ZoomOut();
-            CameraChanged?.Invoke();
+            RaiseCameraChanged();
         }
     }
 }

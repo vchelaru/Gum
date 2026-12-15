@@ -62,6 +62,16 @@ public class EditorViewModelTests
     }
 
     [Fact]
+    public void CommittedZoom_IsTheSelectedLevelAsARatio()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+
+        viewModel.PercentZoom = 175;
+
+        ((IAnimatedZoomController)viewModel).CommittedZoom.ShouldBe(1.75f);
+    }
+
+    [Fact]
     public void PercentZoom_ValueThatIsNotAPreset_IsIgnored()
     {
         (EditorViewModel viewModel, _) = CreateSut();

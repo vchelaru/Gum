@@ -847,6 +847,8 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             return;
         }
 
+        // The view the user is leaving is the one a wheel zoom in progress ends on.
+        _canvas.FinishZoomAnimation();
         Camera camera = _canvas.SystemManagers.Renderer.Camera;
         CameraView current = new CameraView(camera.X, camera.Y, _editorViewModel.PercentZoomLevel.Value);
         if (_elementCameraMemory.Show(element, current) is not { } remembered)

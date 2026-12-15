@@ -3,9 +3,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using Gum.Avalonia.Canvas;
 using Gum.Avalonia.Services;
+using Gum.Avalonia.Tests.Harness;
 using Gum.DataTypes;
 using Gum.Services.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using RenderingLibrary.Graphics;
 using Shouldly;
@@ -567,6 +570,61 @@ public class CanvasScenarioTests
             canvas.ReleaseButton();
             canvas.SavedValue(button, "Box.X").ShouldBe(160f, canvas.Describe());
             canvas.SavedValue(button, "Box.Y").ShouldBe(100f);
+
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
+    [Trait("Feature", "CANV-021")]
+    [Trait("Feature", "CANV-043")]
+    public void WheelZoom_EasesOverSeveralFrames_HoldingThePointUnderTheCursor_AndSwitchingElementsMidwayKeepsWhereItEnds()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            ComponentSave icon = canvas.Project.AddComponent("Icon");
+            canvas.AddInstance(button, "Box", "Rectangle", x: 100, y: 100, width: 60, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.ResetCamera();
+            canvas.Frame();
+
+            Point cursor = canvas.WindowPointOf(130, 120);
+            canvas.Wheel(cursor, 1, settle: false);
+            canvas.Editor.PercentZoomLevel.Value.ShouldBe(125, "the toolbar shows where the zoom is going");
+            canvas.Camera.Zoom.ShouldBeInRange(1f, 1.25f);
+
+            int frames = 0;
+            while (canvas.Canvas.Core.IsZoomAnimating)
+            {
+                frames.ShouldBeLessThan(300, "the zoom never settled");
+                Thread.Sleep(10);
+                canvas.Frame();
+                frames++;
+                Point held = canvas.WindowPointOf(130, 120);
+                held.X.ShouldBe(cursor.X, tolerance: 1, canvas.Describe());
+                held.Y.ShouldBe(cursor.Y, tolerance: 1, canvas.Describe());
+                canvas.TopRuler.ZoomValue.ShouldBe(canvas.Camera.Zoom);
+            }
+            canvas.Camera.Zoom.ShouldBe(1.25f);
+            canvas.LeftRuler.ZoomValue.ShouldBe(1.25f);
+
+            // The canvas keeps drawing while the zoom animates, past the settle period that input buys.
+            canvas.Wheel(cursor, 1, settle: false);
+            Thread.Sleep(CanvasRedrawScheduler.SettleDuration + TimeSpan.FromMilliseconds(200));
+            canvas.Canvas.Core.IsZoomAnimating.ShouldBeTrue();
+            TestAppBuilder.Services.GetRequiredService<ICanvasRedrawScheduler>().IsRedrawNeeded.ShouldBeTrue();
+
+            // Leaving mid-zoom remembers the view the zoom ends on.
+            canvas.Tree.Click(canvas.Tree.NodeFor(icon));
+            canvas.Canvas.Core.IsZoomAnimating.ShouldBeFalse();
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Frame();
+            canvas.Editor.PercentZoomLevel.Value.ShouldBe(150);
+            canvas.Camera.Zoom.ShouldBe(1.5f);
+            Point restored = canvas.WindowPointOf(130, 120);
+            restored.X.ShouldBe(cursor.X, tolerance: 1, canvas.Describe());
+            restored.Y.ShouldBe(cursor.Y, tolerance: 1, canvas.Describe());
 
             canvas.AssertOracles();
         });

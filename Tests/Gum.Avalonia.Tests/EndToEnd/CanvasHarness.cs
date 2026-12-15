@@ -325,11 +325,19 @@ internal sealed class CanvasHarness : IDisposable
         Frame();
     }
 
-    /// <summary>Turns the mouse wheel over <paramref name="point"/>; a positive <paramref name="delta"/> scrolls up.</summary>
-    public void Wheel(Point point, double delta, RawInputModifiers modifiers = RawInputModifiers.None)
+    /// <summary>
+    /// Turns the mouse wheel over <paramref name="point"/>; a positive <paramref name="delta"/> scrolls up.
+    /// The zoom eases over several frames; unless <paramref name="settle"/> is false it is jumped to
+    /// its end, so the camera shows the committed zoom when this returns.
+    /// </summary>
+    public void Wheel(Point point, double delta, RawInputModifiers modifiers = RawInputModifiers.None, bool settle = true)
     {
         MoveTo(point, modifiers);
         _driver.Window.MouseWheel(point, new Vector(0, delta), modifiers);
+        if (settle)
+        {
+            Canvas.Core.FinishZoomAnimation();
+        }
         Frame();
     }
 
