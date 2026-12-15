@@ -7,13 +7,16 @@ namespace WpfDataUi.Controls;
 /// <summary>
 /// Which entries a combo-box displayer offers: the member's custom options when it has any (a
 /// converter may have reduced an enum), otherwise every value of an enum type, and for a nullable
-/// enum a "no value" sentinel followed by the values.
+/// enum a "no value" sentinel followed by the values. A null custom option (a "none" choice such as
+/// a behavior's default implementation) shows as the sentinel too.
 /// </summary>
 public class ComboBoxDisplayLogic
 {
     /// <summary>
-    /// The "no value" entry for nullable-enum drop-downs. <c>StateReferencingInstanceMember</c> turns
-    /// it back into null when writing the variable; a literal null item does not select cleanly.
+    /// The "no value" entry for nullable-enum drop-downs and for a null custom option.
+    /// <c>StateReferencingInstanceMember</c> turns it back into null when writing a nullable-enum
+    /// variable, and <see cref="ToMemberValue"/> for a null custom option; a literal null item does
+    /// not select cleanly.
     /// </summary>
     public const string NullSentinel = "<None>";
 
@@ -22,9 +25,9 @@ public class ComboBoxDisplayLogic
     {
         if (member?.CustomOptions != null)
         {
-            foreach (object item in member.CustomOptions)
+            foreach (object? item in member.CustomOptions)
             {
-                yield return item;
+                yield return item ?? NullSentinel;
             }
         }
         // Multi-select can leave the type null.
@@ -63,14 +66,23 @@ public class ComboBoxDisplayLogic
     }
 
     /// <summary>
-    /// The item to select for <paramref name="value"/>: the sentinel for a null nullable-enum value,
-    /// otherwise the value itself.
+    /// The item to select for <paramref name="value"/>: the sentinel for a null nullable-enum value or
+    /// a null value of a <paramref name="member"/> that offers null as an option, otherwise the value itself.
     /// </summary>
-    public object? GetItemToSelect(object? value, Type? propertyType)
+    public object? GetItemToSelect(object? value, Type? propertyType, InstanceMember? member = null)
     {
         bool isNullableEnum = propertyType != null && Nullable.GetUnderlyingType(propertyType)?.IsEnum == true;
-        return value == null && isNullableEnum ? NullSentinel : value;
+        return value == null && (isNullableEnum || HasNullOption(member)) ? NullSentinel : value;
     }
+
+    /// <summary>
+    /// The value to write for the picked <paramref name="item"/>: null for the sentinel when
+    /// <paramref name="member"/> offers null as an option, otherwise the item itself.
+    /// </summary>
+    public object? ToMemberValue(object? item, InstanceMember? member) =>
+        HasNullOption(member) && Equals(item, NullSentinel) ? null : item;
+
+    private static bool HasNullOption(InstanceMember? member) => member?.CustomOptions?.Contains(null!) == true;
 }
 
 /// <summary>

@@ -433,7 +433,7 @@ public class ComboBoxDisplay : DataUiDisplayBase
     /// <inheritdoc/>
     public override ApplyValueResult TrySetValueOnUi(object? valueOnInstance)
     {
-        object? itemToSelect = _logic.GetItemToSelect(valueOnInstance, _propertyType);
+        object? itemToSelect = _logic.GetItemToSelect(valueOnInstance, _propertyType, InstanceMember);
         // An editable combo shows any value as its text; a fixed one can only show an item.
         PopulateItems(IsEditable ? null : itemToSelect);
         SuppressSettingProperty = true;
@@ -452,7 +452,7 @@ public class ComboBoxDisplay : DataUiDisplayBase
     /// <inheritdoc/>
     public override ApplyValueResult TryGetValueOnUi(out object? value)
     {
-        value = IsEditable ? _comboBox.Text : _comboBox.SelectedItem;
+        value = IsEditable ? _comboBox.Text : _logic.ToMemberValue(_comboBox.SelectedItem, InstanceMember);
         return ApplyValueResult.Success;
     }
 
