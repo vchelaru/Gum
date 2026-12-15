@@ -33,6 +33,69 @@ public class EditorViewModelTests
     }
 
     [Fact]
+    public void Zoom_StartsAt100Percent_AndShowsItAsAPercentage()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+
+        viewModel.PercentZoomLevel.Value.ShouldBe(100);
+        viewModel.PercentZoomLevel.ZoomDisplay.ShouldBe("100%");
+    }
+
+    [Fact]
+    public void ZoomInAndZoomOut_StepToTheNeighboringPreset_AndStopAtTheEnds()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(125);
+        viewModel.ZoomOut();
+        viewModel.ZoomOut();
+        viewModel.PercentZoomLevel.Value.ShouldBe(87);
+
+        viewModel.PercentZoom = 1600;
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(1600);
+
+        viewModel.PercentZoom = 5;
+        viewModel.ZoomOut();
+        viewModel.PercentZoomLevel.Value.ShouldBe(5);
+    }
+
+    [Fact]
+    public void CommittedZoom_IsTheSelectedLevelAsARatio()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+
+        viewModel.PercentZoom = 175;
+
+        ((IAnimatedZoomController)viewModel).CommittedZoom.ShouldBe(1.75f);
+    }
+
+    [Fact]
+    public void PercentZoom_ValueThatIsNotAPreset_IsIgnored()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+        viewModel.PercentZoom = 200;
+
+        viewModel.PercentZoom = 190;
+
+        viewModel.PercentZoomLevel.Value.ShouldBe(200);
+    }
+
+    [Fact]
+    public void PercentZoomLevel_Change_NotifiesItAndTheZoomIndex()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+        List<string?> changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.ZoomIn();
+
+        changed.ShouldContain(nameof(EditorViewModel.PercentZoomLevel));
+        changed.ShouldContain(nameof(EditorViewModel.CurrentZoomIndex));
+    }
+
+    [Fact]
     public void HandleProjectLoad_TakesTheProjectGridSettings_AndNotifiesWithoutWritingBack()
     {
         (EditorViewModel viewModel, Mock<IPluginManager> pluginManager) = CreateSut();

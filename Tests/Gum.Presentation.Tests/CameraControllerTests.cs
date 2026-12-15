@@ -370,4 +370,89 @@ public class CameraControllerTests
         raised.ShouldBe(0);
         mouseArgs.Handled.ShouldBeTrue();
     }
+
+    [Fact]
+    public void HandleMouseWheel_AtTheZoomLimit_LeavesTheCameraWhereItIsAndStillRaisesCameraChanged()
+    {
+        (CameraController controller, Camera camera, _, Mock<IZoomController> zoomController) = CreateSut();
+        camera.Zoom = 16f;
+        camera.X = 100;
+        camera.Y = 50;
+        int raised = 0;
+        controller.CameraChanged += () => raised++;
+
+        // ZoomIn at the largest level changes nothing, so the zoom stays put.
+        controller.HandleMouseWheel(new GumMouseEventArgs { X = 300, Y = 200, Delta = 120 });
+
+        zoomController.Verify(z => z.ZoomIn(), Times.Once);
+        camera.Zoom.ShouldBe(16f);
+        camera.X.ShouldBe(100);
+        camera.Y.ShouldBe(50);
+        raised.ShouldBe(1);
+    }
+
+    [Fact]
+    public void HandleMouseWheel_ThreeNotchesInOneEvent_StepsOnce_AndTheCarriedNotchesStepOnLaterEvents()
+    {
+        (CameraController controller, _, _, Mock<IZoomController> zoomController) = CreateSut();
+
+        controller.HandleMouseWheel(new GumMouseEventArgs { X = 300, Y = 200, Delta = 360 });
+        zoomController.Verify(z => z.ZoomIn(), Times.Once);
+
+        controller.HandleMouseWheel(new GumMouseEventArgs { X = 300, Y = 200, Delta = 1 });
+        zoomController.Verify(z => z.ZoomIn(), Times.Exactly(2));
+    }
+
+    [Fact]
+    public void HandleMouseWheel_ZoomOut_KeepsWorldPointUnderCursorFixed()
+    {
+        (CameraController controller, Camera camera, _, Mock<IZoomController> zoomController) = CreateSut();
+        camera.Zoom = 2f;
+        camera.X = 40;
+        camera.Y = 30;
+        zoomController.Setup(z => z.ZoomOut()).Callback(() => camera.Zoom = 1.5f);
+        GumMouseEventArgs mouseArgs = new GumMouseEventArgs { X = 500, Y = 100, Delta = -120 };
+        camera.ScreenToWorld(mouseArgs.X, mouseArgs.Y, out float worldXBefore, out float worldYBefore);
+
+        controller.HandleMouseWheel(mouseArgs);
+
+        camera.ScreenToWorld(mouseArgs.X, mouseArgs.Y, out float worldXAfter, out float worldYAfter);
+        worldXAfter.ShouldBe(worldXBefore, tolerance: 0.001);
+        worldYAfter.ShouldBe(worldYBefore, tolerance: 0.001);
+    }
+
+    [Fact]
+    public void HandleKeyPress_ZoomCameraOut_CallsZoomOutWithoutMovingTheCamera()
+    {
+        // Hotkey zoom has no cursor to hold still: it changes the zoom about the camera's own origin.
+        (CameraController controller, Camera camera, _, Mock<IZoomController> zoomController) = CreateSut();
+        zoomController.Setup(z => z.ZoomOut()).Callback(() => camera.Zoom = 0.5f);
+        camera.X = 100;
+        camera.Y = 50;
+        int raised = 0;
+        controller.CameraChanged += () => raised++;
+
+        controller.HandleKeyPress(new GumKeyEventArgs { Key = GumKey.Subtract });
+
+        zoomController.Verify(z => z.ZoomOut(), Times.Once);
+        zoomController.Verify(z => z.ZoomIn(), Times.Never);
+        camera.X.ShouldBe(100);
+        camera.Y.ShouldBe(50);
+        raised.ShouldBe(1);
+    }
+
+    [Fact]
+    public void HandleMouseWheel_DuringAMiddleButtonPan_ZoomsAndThePanContinuesFromTheZoomedCamera()
+    {
+        (CameraController controller, Camera camera, _, Mock<IZoomController> zoomController) = CreateSut();
+        zoomController.Setup(z => z.ZoomIn()).Callback(() => camera.Zoom = 2f);
+        controller.HandleMouseDown(new GumMouseEventArgs { X = 100, Y = 100, Button = GumMouseButton.Middle });
+
+        controller.HandleMouseWheel(new GumMouseEventArgs { X = 100, Y = 100, Delta = 120 });
+        float zoomedX = camera.X;
+        controller.HandleMouseMove(new GumMouseEventArgs { X = 140, Y = 100, Button = GumMouseButton.Middle });
+
+        controller.IsPanning.ShouldBeTrue();
+        camera.X.ShouldBe(zoomedX - 40 / 2f);
+    }
 }

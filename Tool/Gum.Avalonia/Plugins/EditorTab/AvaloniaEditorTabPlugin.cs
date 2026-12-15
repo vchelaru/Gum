@@ -115,6 +115,7 @@ public class AvaloniaEditorTabPlugin : EditorTabPluginBase, IRecipient<EditorCan
         // reload. All of them end in a wireframe refresh.
         WireframeRefreshed += _canvasRedrawScheduler.RequestRedraw;
         _canvasRedrawScheduler.AddContinuousRedrawSource(() => CanvasAnimationActivity.IsAnimating(_wireframeObjectManager.RootGue));
+        _canvasRedrawScheduler.AddContinuousRedrawSource(() => _canvasControl.Core.IsZoomAnimating);
         _canvasControl.SizeChanged += (_, _) => OnCanvasResized();
         _canvasControl.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {

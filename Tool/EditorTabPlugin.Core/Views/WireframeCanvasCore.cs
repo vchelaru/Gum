@@ -201,6 +201,12 @@ public sealed class WireframeCanvasCore
     /// </summary>
     public void HandleMouseWheel(GumMouseEventArgs e) => _cameraController?.HandleMouseWheel(e);
 
+    /// <summary>Whether a wheel zoom is still easing, so the host keeps drawing frames.</summary>
+    public bool IsZoomAnimating => _cameraController?.IsZoomAnimating == true;
+
+    /// <summary>Jumps a wheel zoom in progress straight to its committed level.</summary>
+    public void FinishZoomAnimation() => _cameraController?.FinishZoomAnimation();
+
     #endregion
 
     #region Initialize Methods
@@ -290,6 +296,7 @@ public sealed class WireframeCanvasCore
             }
 
             _cameraController.Initialize(Camera, editorViewModel, hotkeyManager);
+            _cameraController.EnableWheelZoomAnimation(editorViewModel, TimeProvider.System);
             // Start with a small margin so the canvas bounds' top-left edge is visible.
             Camera.X = -30;
             Camera.Y = -30;
@@ -424,6 +431,8 @@ public sealed class WireframeCanvasCore
             {
                 InputLibrary.Cursor.Self.StartCursorSettingFrameStart();
                 TimeManager.Self.Activity();
+                // Before the grid, rulers and selection read the camera this frame.
+                _cameraController!.AdvanceZoomAnimation();
 
                 // Read every frame so the overlay follows the window to a monitor with a different scale.
                 _displayScale!.DisplayScale = (float)_host.DisplayScale;
