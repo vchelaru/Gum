@@ -42,7 +42,8 @@ internal sealed class VariableGridHarness : IDisposable
     /// A project another harness owns and disposes (an end-to-end scenario's tree harness); a new
     /// one when null.
     /// </param>
-    public VariableGridHarness(ToolProjectFixture? project = null)
+    /// <param name="height">The window's height; a short window makes the grid scroll.</param>
+    public VariableGridHarness(ToolProjectFixture? project = null, double height = 1600)
     {
         _pluginManager = Services.GetRequiredService<PluginManager>();
         GridManager = Services.GetRequiredService<PropertyGridManager>();
@@ -55,7 +56,7 @@ internal sealed class VariableGridHarness : IDisposable
         Project = project ?? new ToolProjectFixture("GumVariableGrid");
         try
         {
-            _driver = new HeadlessWindowDriver(View, width: 520, height: 1600, framesFolderName: "GumVariableGrid");
+            _driver = new HeadlessWindowDriver(View, width: 520, height: height, framesFolderName: "GumVariableGrid");
         }
         catch
         {
