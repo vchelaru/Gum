@@ -128,8 +128,6 @@ public class ButtonBase :
         Visual.Push += this.HandlePush;
         Visual.LosePush += this.HandleLosePush;
         Visual.RemovedAsPushed += this.HandleRemovedAsPushed;
-        Visual.RollOn += this.HandleRollOn;
-        Visual.RollOff += this.HandleRollOff;
 #endif
 
         base.ReactToVisualChanged();
@@ -149,8 +147,6 @@ public class ButtonBase :
         Visual.Push -= this.HandlePush;
         Visual.LosePush -= this.HandleLosePush;
         Visual.RemovedAsPushed -= this.HandleRemovedAsPushed;
-        Visual.RollOn -= this.HandleRollOn;
-        Visual.RollOff -= this.HandleRollOff;
 #endif
     }
 
@@ -189,6 +185,7 @@ public class ButtonBase :
         UpdateState();
     }
 
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         UpdateState();
@@ -198,6 +195,7 @@ public class ButtonBase :
     {
         UpdateState();
     }
+#endif
 
     #endregion
 

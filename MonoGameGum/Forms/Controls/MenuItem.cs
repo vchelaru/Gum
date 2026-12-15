@@ -270,8 +270,6 @@ public class MenuItem : ItemsControl
 #else
         Visual.Push += this.HandlePush;
         Visual.Click += this.HandleClick;
-        Visual.RollOn += this.HandleRollOn;
-        Visual.RollOff += this.HandleRollOff;
         Visual.RollOver += this.HandleRollOver;
 #endif
         RefreshInternalVisualReferences();
@@ -299,8 +297,6 @@ public class MenuItem : ItemsControl
 #if !FRB
         Visual.Push -= this.HandlePush;
         Visual.Click -= this.HandleClick;
-        Visual.RollOn -= this.HandleRollOn;
-        Visual.RollOff -= this.HandleRollOff;
         Visual.RollOver -= this.HandleRollOver;
 #endif
         Visual.Children.CollectionChanged -= HandleVisualChildrenChanged;
@@ -462,6 +458,7 @@ public class MenuItem : ItemsControl
 #endregion
 
     #region Event Handlers
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         var cursor = MainCursor;
@@ -473,6 +470,24 @@ public class MenuItem : ItemsControl
 
         UpdateState();
     }
+#else
+    private protected override void OnCursorEntered()
+    {
+        var cursor = MainCursor;
+        bool wasHighlighted = IsHighlighted;
+
+        if (cursor.XChange != 0 || cursor.YChange != 0)
+        {
+            UpdateIsHighlightedFromCursor(cursor);
+        }
+
+        // IsHighlighted applies the state itself when it changes.
+        if (IsHighlighted == wasHighlighted)
+        {
+            UpdateState();
+        }
+    }
+#endif
 
 
     private void HandleRollOver(object? sender, EventArgs args)
@@ -497,6 +512,7 @@ public class MenuItem : ItemsControl
             GetIfIsOnThisOrChildVisual(cursor) && IsEnabled;
     }
 
+#if FRB
     private void HandleRollOff(object? sender, EventArgs args)
     {
         IsHighlighted = false;
@@ -507,6 +523,23 @@ public class MenuItem : ItemsControl
 
         UpdateState();
     }
+#else
+    private protected override void OnCursorLeft()
+    {
+        bool wasHighlighted = IsHighlighted;
+        IsHighlighted = false;
+
+        // The cursor left this item, so the current hold is over as far as this
+        // item is concerned - allow the next push to raise Clicked again.
+        _clickRaisedDuringPush = false;
+
+        // IsHighlighted applies the state itself when it changes.
+        if (!wasHighlighted)
+        {
+            UpdateState();
+        }
+    }
+#endif
 
     private void HandlePush(object? sender, EventArgs args)
     {

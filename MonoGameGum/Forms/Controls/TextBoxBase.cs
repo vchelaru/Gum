@@ -574,10 +574,8 @@ public abstract class TextBoxBase :
 #else
         Visual.Click += this.HandleClick;
         Visual.Push += this.HandlePush;
-        Visual.RollOn += this.HandleRollOn;
         Visual.RollOver += this.HandleRollOver;
         Visual.Dragging += this.HandleDrag;
-        Visual.RollOff += this.HandleRollOff;
 #endif
         Visual.SizeChanged += HandleVisualSizeChanged;
 
@@ -647,10 +645,8 @@ public abstract class TextBoxBase :
 #if !FRB
         Visual.Click -= this.HandleClick;
         Visual.Push -= this.HandlePush;
-        Visual.RollOn -= this.HandleRollOn;
         Visual.RollOver -= this.HandleRollOver;
         Visual.Dragging -= this.HandleDrag;
-        Visual.RollOff -= this.HandleRollOff;
 #endif
         Visual.SizeChanged -= HandleVisualSizeChanged;
 
@@ -814,10 +810,12 @@ public abstract class TextBoxBase :
         }
     }
 
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         UpdateState();
     }
+#endif
 
     private void HandleRollOver(object? sender, EventArgs args)
     {
@@ -866,10 +864,12 @@ public abstract class TextBoxBase :
         }
     }
 
+#if FRB
     private void HandleRollOff(object? sender, EventArgs args)
     {
         UpdateState();
     }
+#endif
 
     private void UpdateCaretIndexFromCursor()
     {

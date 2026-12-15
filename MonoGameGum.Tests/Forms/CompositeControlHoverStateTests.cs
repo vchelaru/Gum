@@ -143,6 +143,21 @@ public class CompositeControlHoverStateTests : BaseTestClass
     }
 
     [Fact]
+    public void Slider_ShouldApplyEachStateOnce_WhenCursorMovesOntoThumbThenLeaves()
+    {
+        InstallCursor();
+        Slider slider = PlaceSlider();
+        List<string> states = RecordStates(slider);
+        MoveCursorOutside();
+        states.Clear();
+
+        MoveCursorOver(SliderThumb(slider));
+        MoveCursorOutside();
+
+        states.ShouldBe(new[] { FrameworkElement.HighlightedStateName, FrameworkElement.EnabledStateName });
+    }
+
+    [Fact]
     public void Slider_ShouldStayHighlighted_WhenCursorMovesBetweenThumbAndTrack()
     {
         InstallCursor();

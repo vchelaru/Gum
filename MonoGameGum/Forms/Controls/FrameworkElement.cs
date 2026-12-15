@@ -852,8 +852,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                     visual.EnabledChange -= HandleEnabledChanged;
                     visual.ParentChanged -= HandleParentChanged;
 #if !FRB
-                    visual.RollOnIncludingChildren -= HandleRollOnOrOffIncludingChildren;
-                    visual.RollOffIncludingChildren -= HandleRollOnOrOffIncludingChildren;
+                    visual.RollOnIncludingChildren -= HandleRollOnIncludingChildren;
+                    visual.RollOffIncludingChildren -= HandleRollOffIncludingChildren;
                     StopWatchingVisibility();
                     ((IBindingTarget)visual).SetIsBindingContextBound(false);
 #endif
@@ -905,8 +905,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                     // a subscriber becomes a hit target, and a stateless panel must not start taking clicks.
                     if (HasInteractionStates)
                     {
-                        visual.RollOnIncludingChildren += HandleRollOnOrOffIncludingChildren;
-                        visual.RollOffIncludingChildren += HandleRollOnOrOffIncludingChildren;
+                        visual.RollOnIncludingChildren += HandleRollOnIncludingChildren;
+                        visual.RollOffIncludingChildren += HandleRollOffIncludingChildren;
                     }
                     if (isFocused) { WatchVisibilityWhileFocused(); }
 #endif
@@ -1551,7 +1551,21 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     protected virtual void ReactToVisualChanged() { }
 
 #if !FRB
-    private void HandleRollOnOrOffIncludingChildren(object? sender, EventArgs args) => UpdateState();
+    private void HandleRollOnIncludingChildren(object? sender, EventArgs args) => OnCursorEntered();
+
+    private void HandleRollOffIncludingChildren(object? sender, EventArgs args) => OnCursorLeft();
+
+    /// <summary>
+    /// Called once when the cursor moves onto this control's visual or any of its children after being
+    /// outside all of them. Applies the hover state; overrides that change state themselves must make sure
+    /// it is applied exactly once.
+    /// </summary>
+    private protected virtual void OnCursorEntered() => UpdateState();
+
+    /// <summary>
+    /// Called once when the cursor leaves this control's visual and all of its children.
+    /// </summary>
+    private protected virtual void OnCursorLeft() => UpdateState();
 
     private bool HasInteractionStates => ((Action)UpdateState).Method.DeclaringType != typeof(FrameworkElement);
 #endif

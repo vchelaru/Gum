@@ -117,8 +117,6 @@ public class ListBoxItem :
 #else
         Visual.Push += this.HandlePush;
         Visual.Click += this.HandleClick;
-        Visual.RollOn += this.HandleRollOn;
-        Visual.RollOff += this.HandleRollOff;
         Visual.RollOver += this.HandleRollOver;
 #endif
         RefreshInternalVisualReferences();
@@ -143,8 +141,6 @@ public class ListBoxItem :
 #if !FRB
         Visual.Push -= this.HandlePush;
         Visual.Click -= this.HandleClick;
-        Visual.RollOn -= this.HandleRollOn;
-        Visual.RollOff -= this.HandleRollOff;
         Visual.RollOver -= this.HandleRollOver;
         if (_listBoxDraggingHandler != null)
         {
@@ -203,6 +199,7 @@ public class ListBoxItem :
         }
     }
 
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         var cursor = MainCursor;
@@ -214,6 +211,24 @@ public class ListBoxItem :
 
         UpdateState();
     }
+#else
+    private protected override void OnCursorEntered()
+    {
+        var cursor = MainCursor;
+        bool wasHighlighted = IsHighlighted;
+
+        if (cursor.XChange != 0 || cursor.YChange != 0)
+        {
+            UpdateIsHighlightedFromCursor(cursor);
+        }
+
+        // IsHighlighted applies the state itself when it changes.
+        if (IsHighlighted == wasHighlighted)
+        {
+            UpdateState();
+        }
+    }
+#endif
 
 
     private void HandleRollOver(object? sender, EventArgs args)
@@ -238,12 +253,26 @@ public class ListBoxItem :
             GetIfIsOnThisOrChildVisual(cursor) && IsEnabled;
     }
 
+#if FRB
     private void HandleRollOff(object? sender, EventArgs args)
     {
         IsHighlighted = false;
 
         UpdateState();
     }
+#else
+    private protected override void OnCursorLeft()
+    {
+        bool wasHighlighted = IsHighlighted;
+        IsHighlighted = false;
+
+        // IsHighlighted applies the state itself when it changes.
+        if (!wasHighlighted)
+        {
+            UpdateState();
+        }
+    }
+#endif
 
     private void HandlePush(object? sender, EventArgs args)
     {
