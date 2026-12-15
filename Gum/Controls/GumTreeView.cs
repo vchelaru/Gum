@@ -82,13 +82,6 @@ public partial class GumTreeView : TreeView
     /// <summary>The selection this control feeds with pointer and key input.</summary>
     public TreeSelectionModel Selection { get; }
 
-    /// <inheritdoc cref="TreeSelectionModel.AlwaysHaveOneNodeSelected"/>
-    public bool AlwaysHaveOneNodeSelected
-    {
-        get => Selection.AlwaysHaveOneNodeSelected;
-        set => Selection.AlwaysHaveOneNodeSelected = value;
-    }
-
     /// <inheritdoc cref="TreeSelectionModel.IsSelectingOnPush"/>
     public bool IsSelectingOnPush
     {

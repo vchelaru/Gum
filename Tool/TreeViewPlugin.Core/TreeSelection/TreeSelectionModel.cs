@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Gum.Managers;
@@ -58,9 +58,6 @@ public class TreeSelectionModel
 
     /// <summary>The tree's root nodes.</summary>
     public GumTreeNodeCollection Nodes { get; }
-
-    /// <summary>Whether the tree refuses to end up with an empty selection.</summary>
-    public bool AlwaysHaveOneNodeSelected { get; set; }
 
     /// <summary>
     /// Whether pressing the pointer selects, or whether selection waits for the release. Gum selects
@@ -403,40 +400,27 @@ public class TreeSelectionModel
         AfterClickSelect?.Invoke(node);
     }
 
-    private void ReactToClickedNode(GumTreeNode? node)
+    private void ReactToClickedNode(GumTreeNode node)
     {
-        bool shouldRaiseEvents = true;
-
         TreeNodeClickReaction reaction = _clickDispatchLogic.GetReaction(
-            hasClickedNode: node != null,
             hasExistingSelection: _selectedNode != null,
-            AlwaysHaveOneNodeSelected,
             _currentModifiers(),
             MultiSelectBehavior);
 
         switch (reaction)
         {
-            case TreeNodeClickReaction.DeselectAll:
-                ClearSelectedNodes();
-                break;
-            case TreeNodeClickReaction.None:
-                shouldRaiseEvents = false;
-                break;
             case TreeNodeClickReaction.ToggleSelection:
-                SetNodeSelected(node!, !_selectedNodes.Contains(node!));
+                SetNodeSelected(node, !_selectedNodes.Contains(node));
                 break;
             case TreeNodeClickReaction.RangeSelect:
-                _rangeSelectionLogic.SelectRange(_selectedNode!, node!, n => SetNodeSelected(n, true));
+                _rangeSelectionLogic.SelectRange(_selectedNode!, node, n => SetNodeSelected(n, true));
                 break;
             case TreeNodeClickReaction.SingleSelect:
-                SelectSingleNode(node!);
+                SelectSingleNode(node);
                 break;
         }
 
-        if (shouldRaiseEvents)
-        {
-            OnAfterSelect(node);
-        }
+        OnAfterSelect(node);
     }
 
     private void SelectSingleNode(GumTreeNode? node)
