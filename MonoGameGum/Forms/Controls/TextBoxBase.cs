@@ -1552,9 +1552,7 @@ public abstract class TextBoxBase :
         }
         // A render-only host (SkiaGum) has no cursor, so nothing can hover the text box there.
         else if (cursor != null && cursor.LastInputDevice != InputDevice.TouchScreen && Visual.EffectiveManagers != null
-            //&& Visual.HasCursorOver(cursor)
-            && cursor.VisualOver == Visual
-            )
+            && GetIfIsOnThisOrChildVisual(cursor))
         {
             Visual.SetProperty(CategoryName, HighlightedStateName);
         }

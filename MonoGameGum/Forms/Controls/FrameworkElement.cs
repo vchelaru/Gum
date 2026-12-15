@@ -852,6 +852,8 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                     visual.EnabledChange -= HandleEnabledChanged;
                     visual.ParentChanged -= HandleParentChanged;
 #if !FRB
+                    visual.RollOnIncludingChildren -= HandleRollOnOrOffIncludingChildren;
+                    visual.RollOffIncludingChildren -= HandleRollOnOrOffIncludingChildren;
                     StopWatchingVisibility();
                     ((IBindingTarget)visual).SetIsBindingContextBound(false);
 #endif
@@ -897,6 +899,15 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
                     visual.EnabledChange += HandleEnabledChanged;
                     visual.ParentChanged += HandleParentChanged;
 #if !FRB
+                    // The cursor can enter or leave this control through an interactive child (a slider's
+                    // thumb, a list box's item), which the visual's own RollOn and RollOff never see.
+                    // Only controls with states subscribe: under VisualOverBehavior.OnlyIfEventsAreNotNull
+                    // a subscriber becomes a hit target, and a stateless panel must not start taking clicks.
+                    if (HasInteractionStates)
+                    {
+                        visual.RollOnIncludingChildren += HandleRollOnOrOffIncludingChildren;
+                        visual.RollOffIncludingChildren += HandleRollOnOrOffIncludingChildren;
+                    }
                     if (isFocused) { WatchVisibilityWhileFocused(); }
 #endif
 
@@ -1538,6 +1549,12 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     /// Method raised after a new, non-null visual is assigned. Overrides typically look up named children here.
     /// </summary>
     protected virtual void ReactToVisualChanged() { }
+
+#if !FRB
+    private void HandleRollOnOrOffIncludingChildren(object? sender, EventArgs args) => UpdateState();
+
+    private bool HasInteractionStates => ((Action)UpdateState).Method.DeclaringType != typeof(FrameworkElement);
+#endif
 
     protected virtual void RefreshInternalVisualReferences() { }
 
