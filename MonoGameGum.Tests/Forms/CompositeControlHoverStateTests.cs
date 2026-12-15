@@ -357,6 +357,49 @@ public class CompositeControlHoverStateTests : BaseTestClass
 
     #endregion
 
+    #region Stateful controls when VisualOver requires event subscribers
+
+    [Fact]
+    public void ListBox_ShouldHighlightOnBodyAndStillSelectClickedItem_WhenVisualOverRequiresEventSubscribers()
+    {
+        VisualOverBehavior before = ICursor.VisualOverBehavior;
+        try
+        {
+            ICursor.VisualOverBehavior = VisualOverBehavior.OnlyIfEventsAreNotNullAndHasEventsIsTrue;
+            InstallCursor();
+            ListBox listBox = Place(new ListBox(), width: 200, height: 150);
+            listBox.Items!.Add("Zero");
+            listBox.Items.Add("One");
+            listBox.Visual.UpdateLayout();
+            List<string> states = RecordStates(listBox);
+            MoveCursorOutside();
+
+            // Below the two items: only the list box's own visual is under the cursor.
+            MoveCursorTo(100, 140);
+            Last(states).ShouldBe(FrameworkElement.HighlightedStateName);
+
+            ListBoxItem second = listBox.ListBoxItems[1];
+            _cursor.Setup(c => c.LastPrimaryPushTime).Returns(1);
+            _cursor.Setup(c => c.PrimaryPush).Returns(true);
+            _cursor.Setup(c => c.PrimaryDown).Returns(true);
+            MoveCursorOver(second.Visual);
+            _cursor.Setup(c => c.PrimaryPush).Returns(false);
+            _cursor.Setup(c => c.PrimaryDown).Returns(false);
+            _cursor.Setup(c => c.PrimaryClick).Returns(true);
+            MoveCursorOver(second.Visual);
+            _cursor.Setup(c => c.PrimaryClick).Returns(false);
+
+            _cursor.Object.VisualOver.ShouldBe(second.Visual);
+            listBox.SelectedIndex.ShouldBe(1);
+        }
+        finally
+        {
+            ICursor.VisualOverBehavior = before;
+        }
+    }
+
+    #endregion
+
     #region Stateless controls
 
     [Fact]
