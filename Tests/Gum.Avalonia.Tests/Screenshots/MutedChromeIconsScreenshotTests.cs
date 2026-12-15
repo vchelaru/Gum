@@ -115,6 +115,21 @@ public class MutedChromeIconsScreenshotTests
                 ScreenshotWindow.Pump(window);
             }));
 
+        // States tab with a selected state row.
+        Gum.DataTypes.Variables.StateSaveCategory look = tree.Project.AddCategory(button, "Look");
+        tree.Project.AddState(button, look, "Big");
+        Gum.DataTypes.Variables.StateSave small = tree.Project.AddState(button, look, "Small");
+        tree.SelectedState.SelectedElement = null;
+        ScreenshotWindow.Pump(window);
+        tree.SelectedState.SelectedElement = button;
+        ScreenshotWindow.Pump(window);
+        var statesVm = (Gum.Plugins.InternalPlugins.StatePlugin.ViewModels.StateTreeViewModel)window.GetVisualDescendants()
+            .OfType<Gum.Avalonia.Plugins.States.AvaloniaStateTreeView>().Single().DataContext!;
+        statesVm.Categories.Single(c => c.Title == "Look").IsExpanded = true;
+        tree.SelectedState.SelectedStateSave = small;
+        ScreenshotWindow.Pump(window);
+        ForEachTheme(themeName => PrScreenshot.SaveContactSheet(window, $"muted-icons-states-{themeName}"));
+
         // Animations tab.
         tree.SelectedState.SelectedElement = null;
         ScreenshotWindow.Pump(window);

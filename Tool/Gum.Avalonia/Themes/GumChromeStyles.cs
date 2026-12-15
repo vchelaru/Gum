@@ -504,6 +504,27 @@ public static class GumChromeStyles
                 styles.Add(IconInk(selector => icon(selector.Is<Button>().Class(state).Descendant()), ChromeIconInk.Key));
             }
             styles.Add(IconInk(selector => icon(selector.Is<ToggleButton>().Class(":checked").Descendant()), ChromeIconInk.Key));
+            styles.Add(IconInk(selector => icon(selector.Is<ListBoxItem>().Class(":selected").Descendant()), ChromeIconInk.Key));
+            styles.Add(IconInk(selector => icon(selector.Is<TreeViewItem>().Class(":selected").Descendant()), ChromeIconInk.Key));
+            // A selected row's child rows are its logical descendants too; they stay muted.
+            styles.Add(IconInk(selector => icon(selector.Is<TreeViewItem>().Class(":selected").Descendant()
+                .Is<TreeViewItem>().Not(item => item.Class(":selected")).Descendant()), ChromeIconInk.MutedKey));
+            // A Primary-filled button (the default Button style; the icon, flat and alignment classes are
+            // transparent) draws its icon in the button's own foreground, in every state. Last, so it wins.
+            styles.Add(new Style(selector => icon(selector.OfType<Button>()
+                .Not(button => button.Class(IconButtonClass))
+                .Not(button => button.Class(FlatButtonClass))
+                .Not(button => button.Class(AlignmentButtonClass))
+                .Descendant()))
+            {
+                Setters =
+                {
+                    new Setter(TextElement.ForegroundProperty, new Binding(nameof(TemplatedControl.Foreground))
+                    {
+                        RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(Button) },
+                    }),
+                },
+            });
         }
         return styles;
     }

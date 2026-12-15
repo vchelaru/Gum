@@ -54,6 +54,51 @@ public class ChromeIconInkTests
     }
 
     [AvaloniaFact]
+    public void GumIcon_InPrimaryButton_TakesTheButtonForeground()
+    {
+        GumIcon icon = GumIcon.Create("ChainLinked", 16)!;
+        Button button = new Button { Content = icon };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = button, Width = 100, Height = 100 }, ThemeVariant.Dark);
+        Dispatcher.UIThread.RunJobs();
+
+        Ink(icon).ShouldBe(Resource(icon, "Frb.Brushes.Primary.Contrast"));
+    }
+
+    [AvaloniaFact]
+    public void GumIcon_InSelectedTreeRow_IsTextColor_AndItsUnselectedChildStaysMuted()
+    {
+        GumIcon parentIcon = GumIcon.Create("AnchorTopLeft", 16)!;
+        GumIcon childIcon = GumIcon.Create("AnchorTopLeft", 16)!;
+        TreeViewItem child = new TreeViewItem { Header = childIcon };
+        TreeViewItem parent = new TreeViewItem { Header = parentIcon, IsExpanded = true, Items = { child } };
+        TreeView tree = new TreeView { Items = { parent } };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = tree, Width = 200, Height = 200 }, ThemeVariant.Dark);
+        Dispatcher.UIThread.RunJobs();
+
+        tree.SelectedItem = parent;
+        Dispatcher.UIThread.RunJobs();
+
+        Ink(parentIcon).ShouldBe(Resource(parentIcon, "Frb.Brushes.Foreground"));
+        Ink(childIcon).ShouldBe(Resource(childIcon, ChromeIconInk.MutedKey));
+    }
+
+    [AvaloniaFact]
+    public void FluentIcon_InSelectedListRow_IsTextColor()
+    {
+        FluentIcons.Avalonia.FluentIcon icon = GumFluentIcons.Create(FluentIcons.Common.Icon.Database, 16);
+        ListBoxItem item = new ListBoxItem { Content = icon };
+        ListBox list = new ListBox { Items = { item, new ListBoxItem { Content = "other" } } };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = list, Width = 200, Height = 200 }, ThemeVariant.Dark);
+        Dispatcher.UIThread.RunJobs();
+        Ink(icon).ShouldBe(Resource(icon, ChromeIconInk.MutedKey));
+
+        list.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+
+        Ink(icon).ShouldBe(Resource(icon, "Frb.Brushes.Foreground"));
+    }
+
+    [AvaloniaFact]
     public void MenuIcon_IsMuted_AndTextColorWhenItsItemIsHighlighted()
     {
         Border target = new Border { Width = 100, Height = 100 };
