@@ -195,7 +195,7 @@ public class SelectionManagerAddDestinationTests : BaseTestClass
     }
 
     [Fact]
-    public void PressingTheAlreadySelectedInstanceAndDraggingIt_MakesItTheDestination()
+    public void PressingTheAlreadySelectedInstanceAndDraggingIt_KeepsTheDestination()
     {
         SelectAsAnAddWould(_first, destination: _screen);
 
@@ -204,7 +204,32 @@ public class SelectionManagerAddDestinationTests : BaseTestClass
         Frame(_second, down: true);
         Frame(_second, click: true);
 
+        AssertDestinationKept();
+    }
+
+    [Fact]
+    public void ReleasingTheAlreadySelectedInstanceInsideTheDragDeadZone_MakesItTheDestination()
+    {
+        SelectAsAnAddWould(_first, destination: _screen);
+        float centerX = GueFor(_first).X + CellSize / 2;
+
+        Frame(centerX, CellSize / 2);
+        Frame(centerX, CellSize / 2, push: true, down: true);
+        Frame(centerX + GrabbedState.PixelsToMoveBeforeDrag - 1, CellSize / 2, down: true);
+        Frame(centerX + GrabbedState.PixelsToMoveBeforeDrag - 1, CellSize / 2, click: true);
+
         AssertDestinationForgotten();
+    }
+
+    [Fact]
+    public void PressingTheAlreadySelectedInstance_DoesNotPickBeforeTheRelease()
+    {
+        SelectAsAnAddWould(_first, destination: _screen);
+
+        Hover(_first);
+        Frame(_first, push: true, down: true);
+
+        AssertDestinationKept();
     }
 
     #endregion
@@ -319,6 +344,20 @@ public class SelectionManagerAddDestinationTests : BaseTestClass
     }
 
     [Fact]
+    public void DraggingAHandleOfTheSelectedInstance_KeepsTheDestination()
+    {
+        SelectAsAnAddWould(_first, destination: _screen);
+        _editor!.IsOverHandle = true;
+
+        Hover(_first);
+        Frame(_first, push: true, down: true);
+        Frame(_second, down: true);
+        Frame(_second, click: true);
+
+        AssertDestinationKept();
+    }
+
+    [Fact]
     public void ClickingALockedSelectedInstance_MakesItTheDestination()
     {
         _first.Locked = true;
@@ -387,6 +426,12 @@ public class SelectionManagerAddDestinationTests : BaseTestClass
     {
         _tracker.Destination.ShouldBeNull();
         _tracker.HasSelectionChangedSinceAnchor.ShouldBeTrue();
+    }
+
+    private void AssertDestinationKept()
+    {
+        _tracker.Destination.ShouldBeSameAs(_screen);
+        _tracker.HasSelectionChangedSinceAnchor.ShouldBeFalse();
     }
 
     private void SetCursorAt(float worldX, float worldY, bool push, bool down, bool click, bool doubleClick, bool secondaryPush)

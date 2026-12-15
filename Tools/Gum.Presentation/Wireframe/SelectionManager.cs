@@ -38,6 +38,13 @@ public class SelectionManager : ISelectionManager
     /// </summary>
     private bool _lastPushWasOnLockedBody;
 
+    /// <summary>
+    /// Set when a primary press picked what it landed on. The pick is announced on release, and
+    /// dropped if the press turned into a drag, so moving the selection does not name it as the
+    /// add destination.
+    /// </summary>
+    private bool _isPickPendingOnRelease;
+
     private RectangleSelector? _rectangleSelector;
 
     List<GraphicalUiElement> mSelectedIpsos = new List<GraphicalUiElement>();
@@ -977,6 +984,8 @@ public class SelectionManager : ISelectionManager
             WireframeEditor?.ProcessHandleInput(cursor, worldX, worldY);
         }
 
+        ResolvePendingPick(cursor);
+
         // Handle off-canvas drag/release while a rectangle selection is in progress.
         // cursor.PrimaryDown and PrimaryClick both require IsInWindow, so neither fires
         // once the cursor leaves the canvas. Detect that state here and either continue
@@ -991,6 +1000,33 @@ public class SelectionManager : ISelectionManager
             {
                 _rectangleSelector.HandleRelease();
             }
+        }
+    }
+
+    /// <summary>
+    /// Announces a press's pick once the button is released without the press having become a
+    /// drag. A drag, or a release the canvas never saw, drops it.
+    /// </summary>
+    private void ResolvePendingPick(IGumCursorState cursor)
+    {
+        if (!_isPickPendingOnRelease)
+        {
+            return;
+        }
+
+        if (cursor.PrimaryDownIgnoringIsInWindow)
+        {
+            if (WireframeEditor?.HasCursorMovedEnoughToDrag == true)
+            {
+                _isPickPendingOnRelease = false;
+            }
+            return;
+        }
+
+        _isPickPendingOnRelease = false;
+        if (cursor.PrimaryClick)
+        {
+            NotifySelectionPicked();
         }
     }
 
@@ -1303,8 +1339,16 @@ public class SelectionManager : ISelectionManager
                 }
 
                 // A click picks what it lands on even when that is already selected, which raises
-                // no selection change (#7007).
-                NotifySelectionPicked();
+                // no selection change (#7007). A primary press waits for the release, because a
+                // press that becomes a drag only moves the selection.
+                if (_cursor.PrimaryPush || _cursor.PrimaryDoubleClick)
+                {
+                    _isPickPendingOnRelease = true;
+                }
+                else
+                {
+                    NotifySelectionPicked();
+                }
             }
         }
         catch (Exception e)

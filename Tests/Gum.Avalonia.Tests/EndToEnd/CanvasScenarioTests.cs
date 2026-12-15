@@ -270,6 +270,57 @@ public class CanvasScenarioTests
         });
     }
 
+    [Fact]
+    public void PasteDragPaste_PastesTheThirdCopyAsASibling()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave box = canvas.AddInstance(button, "Box", "Container", x: 40, y: 40, width: 60, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Click(canvas.WindowPointOf(70, 60));
+            canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());
+
+            canvas.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            canvas.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+            InstanceSave second = canvas.Project.SelectedState.SelectedInstance!;
+            second.ShouldNotBeSameAs(box);
+
+            // The pasted copy lies on top of the original, so this drags the copy.
+            canvas.Drag(canvas.WindowPointOf(70, 60), canvas.WindowPointOf(170, 60));
+            canvas.SavedValue(button, $"{second.Name}.X").ShouldBe(140f, canvas.Describe());
+            canvas.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+
+            InstanceSave third = button.Instances.Single(instance => instance != box && instance != second);
+            button.DefaultState!.GetValue($"{third.Name}.Parent").ShouldBeNull();
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
+    public void PasteNudgePaste_PastesTheThirdCopyAsASibling()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave box = canvas.AddInstance(button, "Box", "Container", x: 40, y: 40, width: 60, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(button));
+            canvas.Click(canvas.WindowPointOf(70, 60));
+            canvas.Project.SelectedState.SelectedInstance.ShouldBeSameAs(box, canvas.Describe());
+
+            canvas.Press(Key.C, PhysicalKey.C, RawInputModifiers.Control);
+            canvas.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+            InstanceSave second = canvas.Project.SelectedState.SelectedInstance!;
+            canvas.Press(Key.Right, PhysicalKey.ArrowRight);
+            canvas.SavedValue(button, $"{second.Name}.X").ShouldBe(41f, canvas.Describe());
+            canvas.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
+
+            InstanceSave third = button.Instances.Single(instance => instance != box && instance != second);
+            button.DefaultState!.GetValue($"{third.Name}.Parent").ShouldBeNull();
+            canvas.AssertOracles();
+        });
+    }
+
     #endregion
 
     #region Resizing and rotating

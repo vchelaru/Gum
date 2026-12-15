@@ -126,6 +126,11 @@ public abstract class WireframeEditor
     /// </summary>
     public bool IsAnyHandlerActive => _inputHandlers.Any(h => h.IsActive);
 
+    /// <summary>
+    /// Whether the held button has moved past the drag dead zone since the last press.
+    /// </summary>
+    public bool HasCursorMovedEnoughToDrag => _context.GrabbedState.HasMovedEnough;
+
     public void UpdateAspectRatioForGrabbedIpso()
     {
         _context.UpdateAspectRatioForGrabbedIpso();
