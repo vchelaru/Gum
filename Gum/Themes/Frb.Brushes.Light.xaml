@@ -56,6 +56,9 @@
     <SolidColorBrush x:Key="{x:Static wpfdataui:Keys.DetailTextForegroundKey}" Color="{StaticResource Frb.Colors.Foreground}" />
     <SolidColorBrush x:Key="Frb.Brushes.Foreground.Subtle" Color="{StaticResource Frb.Colors.Foreground.Subtle}" />
     <SolidColorBrush x:Key="Frb.Brushes.Foreground.Muted" Color="{StaticResource Frb.Colors.Foreground.Muted}" />
+    <!-- Chrome icon ink (Avalonia head): menu, toolbar and Variables-tab icons draw Muted, a step dimmer than the text, and IconInk when highlighted. -->
+    <SolidColorBrush x:Key="Frb.Brushes.IconInk" Color="{StaticResource Frb.Colors.Foreground}" />
+    <SolidColorBrush x:Key="Frb.Brushes.IconInk.Muted" Color="{StaticResource Frb.Colors.Foreground.Muted}" />
     <SolidColorBrush
         x:Key="Frb.Brushes.Foreground.Disabled"
         Opacity="0.5"
