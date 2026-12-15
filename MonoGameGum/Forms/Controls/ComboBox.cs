@@ -638,8 +638,6 @@ public class ComboBox :
         Visual.Click += this.HandleClick;
         Visual.Push += this.HandlePush;
         Visual.LosePush += this.HandleLosePush;
-        Visual.RollOn += this.HandleRollOn;
-        Visual.RollOff += this.HandleRollOff;
 #endif
 
         SubscribeToListBox();
@@ -666,8 +664,6 @@ public class ComboBox :
         Visual.Click -= this.HandleClick;
         Visual.Push -= this.HandlePush;
         Visual.LosePush -= this.HandleLosePush;
-        Visual.RollOn -= this.HandleRollOn;
-        Visual.RollOff -= this.HandleRollOff;
 #endif
 
         UnsubscribeFromListBox();
@@ -753,6 +749,7 @@ public class ComboBox :
         UpdateState();
     }
 
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         UpdateState();
@@ -762,6 +759,7 @@ public class ComboBox :
     {
         UpdateState();
     }
+#endif
 
     private void HandlePush(object? sender, EventArgs args)
     {

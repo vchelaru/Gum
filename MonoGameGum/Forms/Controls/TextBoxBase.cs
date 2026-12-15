@@ -574,10 +574,8 @@ public abstract class TextBoxBase :
 #else
         Visual.Click += this.HandleClick;
         Visual.Push += this.HandlePush;
-        Visual.RollOn += this.HandleRollOn;
         Visual.RollOver += this.HandleRollOver;
         Visual.Dragging += this.HandleDrag;
-        Visual.RollOff += this.HandleRollOff;
 #endif
         Visual.SizeChanged += HandleVisualSizeChanged;
 
@@ -647,10 +645,8 @@ public abstract class TextBoxBase :
 #if !FRB
         Visual.Click -= this.HandleClick;
         Visual.Push -= this.HandlePush;
-        Visual.RollOn -= this.HandleRollOn;
         Visual.RollOver -= this.HandleRollOver;
         Visual.Dragging -= this.HandleDrag;
-        Visual.RollOff -= this.HandleRollOff;
 #endif
         Visual.SizeChanged -= HandleVisualSizeChanged;
 
@@ -814,10 +810,12 @@ public abstract class TextBoxBase :
         }
     }
 
+#if FRB
     private void HandleRollOn(object? sender, EventArgs args)
     {
         UpdateState();
     }
+#endif
 
     private void HandleRollOver(object? sender, EventArgs args)
     {
@@ -866,10 +864,12 @@ public abstract class TextBoxBase :
         }
     }
 
+#if FRB
     private void HandleRollOff(object? sender, EventArgs args)
     {
         UpdateState();
     }
+#endif
 
     private void UpdateCaretIndexFromCursor()
     {
@@ -1552,9 +1552,7 @@ public abstract class TextBoxBase :
         }
         // A render-only host (SkiaGum) has no cursor, so nothing can hover the text box there.
         else if (cursor != null && cursor.LastInputDevice != InputDevice.TouchScreen && Visual.EffectiveManagers != null
-            //&& Visual.HasCursorOver(cursor)
-            && cursor.VisualOver == Visual
-            )
+            && GetIfIsOnThisOrChildVisual(cursor))
         {
             Visual.SetProperty(CategoryName, HighlightedStateName);
         }

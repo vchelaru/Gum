@@ -1830,26 +1830,7 @@ public class ListBox : ItemsControl, IInputReceiver
     public override void UpdateState()
     {
         const string category = "ListBoxCategory";
-        const string categoryState = category + "State";
-        if (IsEnabled == false)
-        {
-            if (IsFocused)
-            {
-                ApplyInteractionState(category, categoryState, DisabledFocusedStateName);
-            }
-            else
-            {
-                ApplyInteractionState(category, categoryState, DisabledStateName);
-            }
-        }
-        else if (IsFocused)
-        {
-            ApplyInteractionState(category, categoryState, FocusedStateName);
-        }
-        else
-        {
-            ApplyInteractionState(category, categoryState, EnabledStateName);
-        }
+        ApplyInteractionState(category, category + "State", GetDesiredState());
 
         // The default state may update the visibility of the scroll bar. Whenever setting the state
         // we should forcefully apply the list box visibility:

@@ -167,8 +167,6 @@ public class TabItem : FrameworkElement, ISelectableRow
         Visual.Push += HandlePush;
         Visual.LosePush += HandleInteractionChanged;
         Visual.RemovedAsPushed += HandleInteractionChanged;
-        Visual.RollOn += HandleInteractionChanged;
-        Visual.RollOff += HandleInteractionChanged;
         RefreshInternalVisualReferences();
         _codeText.Restore(_text);
         UpdateState();
@@ -182,8 +180,6 @@ public class TabItem : FrameworkElement, ISelectableRow
         Visual.Push -= HandlePush;
         Visual.LosePush -= HandleInteractionChanged;
         Visual.RemovedAsPushed -= HandleInteractionChanged;
-        Visual.RollOn -= HandleInteractionChanged;
-        Visual.RollOff -= HandleInteractionChanged;
     }
 
     protected override void RefreshInternalVisualReferences()
