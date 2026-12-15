@@ -87,6 +87,7 @@ public class Ruler
 
     public float ZoomValue
     {
+        get => mZoomValue;
         set
         {
             float oldValue = mZoomValue;

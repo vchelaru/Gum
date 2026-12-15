@@ -533,6 +533,46 @@ public class CanvasScenarioTests
     }
 
     [Fact]
+    [Trait("Feature", "CANV-021")]
+    public void WheelZoom_HoldsThePointUnderTheCursor_ScalesTheRulers_AndMidDragKeepsTheDragInStep()
+    {
+        OnCanvas(canvas =>
+        {
+            ComponentSave button = canvas.Project.AddComponent("Button");
+            InstanceSave box = canvas.AddInstance(button, "Box", "Rectangle", x: 100, y: 100, width: 60, height: 40);
+            canvas.Tree.Click(canvas.Tree.NodeFor(box));
+            canvas.ResetCamera();
+            canvas.Frame();
+
+            Point cursor = canvas.WindowPointOf(130, 120);
+            canvas.Wheel(cursor, 1);
+            canvas.Editor.PercentZoomLevel.Value.ShouldBe(125);
+            canvas.Camera.Zoom.ShouldBe(1.25f);
+            canvas.TopRuler.ZoomValue.ShouldBe(1.25f);
+            canvas.LeftRuler.ZoomValue.ShouldBe(1.25f);
+            Point stillUnderCursor = canvas.WindowPointOf(130, 120);
+            stillUnderCursor.X.ShouldBe(cursor.X, tolerance: 0.5);
+            stillUnderCursor.Y.ShouldBe(cursor.Y, tolerance: 0.5);
+
+            canvas.Wheel(cursor, -1);
+            canvas.Editor.PercentZoomLevel.Value.ShouldBe(100);
+            canvas.Camera.Zoom.ShouldBe(1f);
+
+            // 40 pixels at 100%, then a wheel notch in mid-drag, then 25 pixels at 125%: 20 more units.
+            canvas.PressButton(cursor);
+            canvas.DragTo(cursor + new Point(40, 0));
+            canvas.Wheel(cursor + new Point(40, 0), 1, RawInputModifiers.LeftMouseButton);
+            canvas.Editor.PercentZoomLevel.Value.ShouldBe(125);
+            canvas.DragTo(cursor + new Point(65, 0));
+            canvas.ReleaseButton();
+            canvas.SavedValue(button, "Box.X").ShouldBe(160f, canvas.Describe());
+            canvas.SavedValue(button, "Box.Y").ShouldBe(100f);
+
+            canvas.AssertOracles();
+        });
+    }
+
+    [Fact]
     [Trait("Feature", "CANV-043")]
     public void SwitchingElements_RestoresTheCameraTheUserLeftEachMovedElementAt()
     {
