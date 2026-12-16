@@ -58,7 +58,7 @@ public class ProjectRenamer : IProjectRenamer
         List<string> names = behaviorsNeedingCategory.Select(item => item.Name).ToList();
         return names.Count == 0
             ? null
-            : $"The category {category.Name} cannot be renamed because it is needed by the following behavior(s):\n" + string.Join("\n", names);
+            : BehaviorNeedsMessage.Build($"category {category.Name}", "renamed", names);
     }
 
     /// <inheritdoc/>

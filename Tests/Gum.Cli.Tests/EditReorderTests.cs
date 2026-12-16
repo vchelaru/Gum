@@ -379,8 +379,7 @@ public class EditReorderTests : BaseTestClass
 
         result.ExitCode.ShouldNotBe(0);
         string output = result.StandardOutput + result.StandardError;
-        output.ShouldContain("needed by the following behavior(s)");
-        output.ShouldContain("ButtonBehavior");
+        output.ShouldContain("needed by the behavior \"ButtonBehavior\"");
     }
 
     [Fact]

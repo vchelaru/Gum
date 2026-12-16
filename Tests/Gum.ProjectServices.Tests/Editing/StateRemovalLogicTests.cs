@@ -67,11 +67,29 @@ public class StateRemovalLogicTests : BaseTestClass
         logic.GetWhyCannotRemoveState(button.GetDefaultStateOrThrow(), button)
             .ShouldBe("This state cannot be removed because it is the default state.");
         logic.GetWhyCannotRemoveState(buttonCategory.States[0], button)
-            .ShouldBe("The state Pushed cannot be removed because it is needed by the following behavior(s):\nButtonBehavior");
+            .ShouldBe("The state Pushed cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
         logic.GetWhyCannotRemoveState(buttonCategory.States[1], button).ShouldBeNull();
         logic.GetWhyCannotRemoveCategory(buttonCategory, button)
-            .ShouldBe("The category ButtonCategory cannot be removed because it is needed by the following behavior(s):\nButtonBehavior");
+            .ShouldBe("The category ButtonCategory cannot be removed because it is needed by the behavior \"ButtonBehavior\"");
         logic.GetWhyCannotRemoveCategory(looks, button).ShouldBeNull();
+    }
+
+    [Fact]
+    public void GetWhyCannotRemoveState_TwoBehaviorsNeedIt_ListsBoth()
+    {
+        foreach (string behaviorName in new[] { "ButtonBehavior", "ToggleBehavior" })
+        {
+            BehaviorSave behavior = new BehaviorSave { Name = behaviorName };
+            behavior.Categories.Add(new StateSaveCategory { Name = "ButtonCategory", States = { new StateSave { Name = "Pushed" } } });
+            Project.Behaviors.Add(behavior);
+        }
+        ComponentSave button = EditingTestProject.AddComponent(Project, "Button");
+        button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ButtonBehavior" });
+        button.Behaviors.Add(new ElementBehaviorReference { BehaviorName = "ToggleBehavior" });
+        StateSaveCategory buttonCategory = EditingTestProject.AddCategory(button, "ButtonCategory", "Pushed");
+
+        CreateLogic().GetWhyCannotRemoveState(buttonCategory.States[0], button)
+            .ShouldBe("The state Pushed cannot be removed because it is needed by the following behavior(s):\nButtonBehavior\nToggleBehavior");
     }
 
 }
