@@ -9,7 +9,9 @@ using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Reactive;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using AvaloniaDataUi;
 using AvaloniaDataUi.Controls;
 using Avalonia.Controls.Shapes;
@@ -83,7 +85,43 @@ public static class GumChromeStyles
     {
         RegisterComboBoxColumnFollowsZoom();
         RegisterRadioButtonFollowsZoom();
+        RegisterTreeViewItemFollowsZoom();
         return CreateStyles();
+    }
+
+    private static bool _treeViewItemRegistered;
+
+    // Fluent writes the per-level indent (16, through a converter built from a StaticResource), the chevron's 12px
+    // size and its margin into the template, so each tree item binds them to the scaled resources once its template
+    // is applied. A compact tree keeps the WPF 19px expander column rather than Fluent's 36px (#4694).
+    private static void RegisterTreeViewItemFollowsZoom()
+    {
+        if (_treeViewItemRegistered)
+        {
+            return;
+        }
+        _treeViewItemRegistered = true;
+        TemplatedControl.TemplateAppliedEvent.AddClassHandler<TreeViewItem>((item, e) =>
+        {
+            if (e.NameScope.Find<Control>("PART_Header") is { } header)
+            {
+                double indent = 16;
+                void ApplyIndent() => header.Margin = new Thickness(item.Level * indent, 0, 0, 0);
+                header.GetResourceObservable(FrbThemeResources.TreeIndentKey).Subscribe(new AnonymousObserver<object?>(value =>
+                {
+                    indent = value is double size ? size : 16;
+                    ApplyIndent();
+                }));
+                item.GetObservable(TreeViewItem.LevelProperty).Subscribe(new AnonymousObserver<int>(_ => ApplyIndent()));
+            }
+            if (e.NameScope.Find<Control>("PART_ExpandCollapseChevronContainer") is { } container)
+            {
+                bool isCompact = item.FindAncestorOfType<TreeView>()?.Classes.Contains(CompactTreeClass) == true;
+                container.Bind(Layoutable.MarginProperty, container.GetResourceObservable(
+                    isCompact ? FrbThemeResources.CompactTreeChevronMarginKey : FrbThemeResources.TreeChevronMarginKey));
+            }
+            BindSize(e.NameScope.Find<Control>("PART_ExpandCollapseChevron"), FrbThemeResources.TreeChevronSizeKey);
+        });
     }
 
     private static bool _radioButtonRegistered;
@@ -339,15 +377,6 @@ public static class GumChromeStyles
         ButtonPart<Button>(AlignmentButtonClass, new[] { ":pointerover" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent),
         ButtonPart<Button>(AlignmentButtonClass, new[] { ":pressed" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent),
         ButtonPart<Button>(AlignmentButtonClass, new[] { ":disabled" }, Resource("Frb.Brushes.Contrast.Subtle"), Brushes.Transparent, Resource("Frb.Brushes.Foreground.Disabled")),
-
-        // The WPF TreeViewItem's 19px expander column (Fluent pads its 12px chevron to 36px, so a
-        // root row such as the states tree's "Default" sits far from the edge; #4694). The template
-        // sets the margin from a StaticResource, so only a triggered style (the class) outranks it.
-        new Style(selector => selector.OfType<TreeView>().Class(CompactTreeClass).Descendant().OfType<TreeViewItem>()
-            .Template().OfType<Panel>().Name("PART_ExpandCollapseChevronContainer"))
-        {
-            Setters = { new Setter(Layoutable.MarginProperty, new Thickness(2, 0, 4, 0)) },
-        },
 
         // The main panel's tab content sits flush with its region, as in the WPF MainPanelControl,
         // on Surface01 while the strip around the headers shows the window background.

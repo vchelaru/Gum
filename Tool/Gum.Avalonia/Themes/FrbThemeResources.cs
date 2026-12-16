@@ -148,7 +148,20 @@ public static class FrbThemeResources
         resources[RadioRowHeightKey] = 24 * scale;
         resources[RadioGlyphColumnKey] = new GridLength(20 * scale);
         resources[RadioContentMarginKey] = new Thickness(8 * scale, 0, 0, 0);
+        resources[TreeIndentKey] = 16 * scale;
+        resources[TreeChevronSizeKey] = 12 * scale;
+        resources[TreeChevronMarginKey] = new Thickness(12 * scale, 0, 12 * scale, 0);
+        resources[CompactTreeChevronMarginKey] = new Thickness(2 * scale, 0, 4 * scale, 0);
     }
+
+    /// <summary>
+    /// Resource keys of a tree view item's per-level indent, expander chevron size and chevron margin, which Fluent
+    /// fixes at 16, 12 and 12 each side; the compact tree's margin is the WPF 2 and 4 (<see cref="GumChromeStyles.CompactTreeClass"/>).
+    /// </summary>
+    public const string TreeIndentKey = "Frb.TreeView.Indent";
+    public const string TreeChevronSizeKey = "Frb.TreeView.ChevronSize";
+    public const string TreeChevronMarginKey = "Frb.TreeView.ChevronMargin";
+    public const string CompactTreeChevronMarginKey = "Frb.TreeView.CompactChevronMargin";
 
     /// <summary>Resource keys of the combo box drop-down chevron's size, margin and column width, which Fluent fixes at 12, 10 and 32.</summary>
     public const string ComboBoxGlyphSizeKey = "Frb.ComboBox.GlyphSize";

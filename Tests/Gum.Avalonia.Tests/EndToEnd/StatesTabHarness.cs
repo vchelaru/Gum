@@ -223,11 +223,14 @@ internal sealed class StatesTabHarness : IDisposable
     }
 
     /// <summary>The bounds of <paramref name="item"/>'s row (expander, icon, title and markers), in window coordinates.</summary>
-    public Rect RowBounds(StateTreeViewItem item)
+    public Rect RowBounds(StateTreeViewItem item) =>
+        AvaloniaStateTreeView.RowBounds(RowItemFor(item), _driver.Window) ?? throw new InvalidOperationException($"{item.Title}'s row is not laid out.");
+
+    /// <summary>The tree item showing <paramref name="item"/>, expanding its category first.</summary>
+    public TreeViewItem RowItemFor(StateTreeViewItem item)
     {
         HeaderOf(item);
-        TreeViewItem row = Tree.GetVisualDescendants().OfType<TreeViewItem>().Single(candidate => candidate.DataContext == item);
-        return AvaloniaStateTreeView.RowBounds(row, _driver.Window) ?? throw new InvalidOperationException($"{item.Title}'s row is not laid out.");
+        return Tree.GetVisualDescendants().OfType<TreeViewItem>().Single(candidate => candidate.DataContext == item);
     }
 
     private Point PointOnRow(StateTreeViewItem target, double fraction)
