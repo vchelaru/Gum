@@ -60,6 +60,8 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
         // The WPF Variables grid's rows: separators and the set-value marker, no stripes.
         _variablesGrid.RowDecorator = editor => VariableGridRows.Frame(editor, tokenPicker, rowHighlight);
         _variablesGrid.RowPairs = VariableGridRows.Pairs;
+        // A state category's view replaces the state's rows; they come back with their editors.
+        _variablesGrid.KeepsReplacedCategories = true;
         _variablesGrid.AlternatesRowBackgrounds = false;
 
         StateEditingIndicatorBar stateBanner = new StateEditingIndicatorBar();

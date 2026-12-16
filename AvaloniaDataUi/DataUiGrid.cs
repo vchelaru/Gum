@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
@@ -30,6 +31,10 @@ public class DataUiGrid : UserControl, IDataUiGrid
 {
     private readonly DataUiGridModel _model;
     private readonly HashSet<SingleDataUiContainer> _liveContainers;
+    private readonly ObservableCollection<MemberCategory> _shownCategories = new ObservableCollection<MemberCategory>();
+    private readonly Dictionary<MemberCategory, List<SingleDataUiContainer>> _keptCategories =
+        new Dictionary<MemberCategory, List<SingleDataUiContainer>>(ReferenceEqualityComparer.Instance);
+    private bool _keepsReplacedCategories;
     private readonly Style[] _rowStripes;
     private bool _alternatesRowBackgrounds = true;
     private readonly ItemsControl _categories;
@@ -57,7 +62,7 @@ public class DataUiGrid : UserControl, IDataUiGrid
         };
 
         _categories = categories;
-        _model.Categories.CollectionChanged += (_, _) => UpdateHeaderState();
+        _model.Categories.CollectionChanged += HandleCategoriesChanged;
         _scrollViewer = new ScrollViewer
         {
             Content = categories,
@@ -124,6 +129,122 @@ public class DataUiGrid : UserControl, IDataUiGrid
     /// single rows. Set before the categories are shown.
     /// </summary>
     public IReadOnlyList<RowPair> RowPairs { get; set; } = Array.Empty<RowPair>();
+
+    /// <summary>
+    /// When true, the categories one <see cref="SetCategories"/> replaces stay built but hidden until the
+    /// next one, and a category object shown again in between gets its rows and editors back instead
+    /// of building them all again (laying out a row's editors is most of what a selection costs). Set
+    /// before the categories are shown.
+    /// </summary>
+    public bool KeepsReplacedCategories
+    {
+        get => _keepsReplacedCategories;
+        set
+        {
+            _keepsReplacedCategories = value;
+            _shownCategories.Clear();
+            _keptCategories.Clear();
+            if (value)
+            {
+                foreach (MemberCategory category in _model.Categories)
+                {
+                    _shownCategories.Add(category);
+                }
+            }
+            _categories.ItemsSource = value ? _shownCategories : _model.Categories;
+        }
+    }
+
+    private void HandleCategoriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_keepsReplacedCategories)
+        {
+            SyncShownCategories(isReplacement: e.Action == NotifyCollectionChangedAction.Reset);
+        }
+        UpdateHeaderState();
+    }
+
+    // Brings the shown categories to the model's, in its order. A replacement hides the categories it
+    // drops rather than removing them, and removes the ones an earlier replacement hid.
+    private void SyncShownCategories(bool isReplacement)
+    {
+        HashSet<MemberCategory> wanted = new HashSet<MemberCategory>(_model.Categories, ReferenceEqualityComparer.Instance);
+        // A replacement that hides nothing (one that empties an already empty grid on the way to the
+        // next view) leaves the earlier kept categories alone.
+        bool hidesShown = isReplacement && _shownCategories.Any(category =>
+            !wanted.Contains(category) && !_keptCategories.ContainsKey(category));
+        for (int i = _shownCategories.Count - 1; i >= 0; i--)
+        {
+            MemberCategory category = _shownCategories[i];
+            if (wanted.Contains(category))
+            {
+                continue;
+            }
+            bool remove = _keptCategories.ContainsKey(category)
+                ? hidesShown
+                : !(isReplacement && TryKeep(category));
+            if (remove)
+            {
+                _keptCategories.Remove(category);
+                _shownCategories.RemoveAt(i);
+            }
+        }
+
+        int next = 0;
+        foreach (MemberCategory category in _model.Categories)
+        {
+            int index = _shownCategories.IndexOf(category);
+            if (index >= next)
+            {
+                if (_keptCategories.Remove(category, out List<SingleDataUiContainer>? rows))
+                {
+                    SetShown(category, true);
+                    foreach (SingleDataUiContainer row in rows)
+                    {
+                        _liveContainers.Add(row);
+                    }
+                }
+                next = index + 1;
+                continue;
+            }
+            if (index >= 0)
+            {
+                // Out of order: rebuilt where it belongs.
+                _keptCategories.Remove(category);
+                _shownCategories.RemoveAt(index);
+                next--;
+            }
+            _shownCategories.Insert(next, category);
+            next++;
+        }
+    }
+
+    private bool TryKeep(MemberCategory category)
+    {
+        if (!SetShown(category, false))
+        {
+            return false;
+        }
+        List<SingleDataUiContainer> rows = _liveContainers
+            .Where(row => row.FindAncestorOfType<DataUiCategoryView>()?.Category == category)
+            .ToList();
+        foreach (SingleDataUiContainer row in rows)
+        {
+            _liveContainers.Remove(row);
+        }
+        _keptCategories[category] = rows;
+        return true;
+    }
+
+    private bool SetShown(MemberCategory category, bool isShown)
+    {
+        if (_categories.ContainerFromItem(category) is not Control container)
+        {
+            return false;
+        }
+        container.IsVisible = isShown;
+        return true;
+    }
 
     /// <summary>Whether rows alternate a faint dark stripe; on by default, as in the WPF grid.</summary>
     public bool AlternatesRowBackgrounds

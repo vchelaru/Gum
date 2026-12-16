@@ -41,6 +41,7 @@ public sealed class DataUiCategoryView : StackPanel
     /// <summary>Builds the view of <paramref name="category"/>, whose rows <paramref name="grid"/> hosts.</summary>
     public DataUiCategoryView(DataUiGrid grid, MemberCategory category)
     {
+        Category = category;
         Margin = new Thickness(0, 0, 0, 2);
         this.Bind(IsVisibleProperty, new Binding(nameof(MemberCategory.IsVisible)));
 
@@ -126,6 +127,9 @@ public sealed class DataUiCategoryView : StackPanel
         });
         Children.Add(Rows);
     }
+
+    /// <summary>The category this view shows.</summary>
+    public MemberCategory Category { get; }
 
     /// <summary>The header strip: chevron and name. Clicking it toggles the rows.</summary>
     public Border Header { get; }

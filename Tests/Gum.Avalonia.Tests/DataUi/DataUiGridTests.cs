@@ -353,6 +353,59 @@ public class DataUiGridTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void KeepsReplacedCategories_GivesACategoryShownAgainItsRows_UntilTheNextReplacement()
+    {
+        EditorFixture fixture = new EditorFixture();
+        MemberCategory first = Category("GridKeptFirst", fixture, nameof(EditorFixture.Text));
+        MemberCategory second = Category("GridKeptSecond", fixture, nameof(EditorFixture.Flag));
+        MemberCategory third = Category("GridKeptThird", fixture, nameof(EditorFixture.Text));
+        DataUiGrid grid = new DataUiGrid { KeepsReplacedCategories = true };
+        grid.SetCategories(new List<MemberCategory> { first });
+        Window window = new Window { Content = grid, Width = 500, Height = 700 };
+        window.Show();
+        window.UpdateLayout();
+        SingleDataUiContainer firstRow = grid.LiveContainers.Single();
+
+        grid.SetCategories(new List<MemberCategory> { second });
+        window.UpdateLayout();
+        grid.LiveContainers.Single().Member.ShouldBe(second.Members.Single());
+        window.GetVisualDescendantsOfType<DataUiCategoryView>().Count(view => view.IsEffectivelyVisible).ShouldBe(1);
+
+        grid.SetCategories(new List<MemberCategory> { first });
+        window.UpdateLayout();
+        grid.LiveContainers.Single().ShouldBeSameAs(firstRow);
+
+        grid.SetCategories(new List<MemberCategory> { second });
+        grid.SetCategories(new List<MemberCategory> { third });
+        window.UpdateLayout();
+        window.GetVisualDescendantsOfType<DataUiCategoryView>().Select(view => view.Category)
+            .ShouldBe(new[] { third, second }, ignoreOrder: true);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void KeepsReplacedCategories_ShowsTheModelsOrder_AndDropsARemovedCategory()
+    {
+        EditorFixture fixture = new EditorFixture();
+        MemberCategory first = Category("GridOrderFirst", fixture, nameof(EditorFixture.Text));
+        MemberCategory second = Category("GridOrderSecond", fixture, nameof(EditorFixture.Flag));
+        DataUiGrid grid = new DataUiGrid { KeepsReplacedCategories = true };
+        grid.SetCategories(new List<MemberCategory> { first, second });
+        Window window = new Window { Content = grid, Width = 500, Height = 700 };
+        window.Show();
+        window.UpdateLayout();
+
+        grid.SetCategories(new List<MemberCategory> { second, first });
+        window.UpdateLayout();
+        window.GetVisualDescendantsOfType<DataUiCategoryView>().Select(view => view.Category).ShouldBe(new[] { second, first });
+
+        grid.Categories.Remove(second);
+        window.UpdateLayout();
+        window.GetVisualDescendantsOfType<DataUiCategoryView>().Select(view => view.Category).ShouldBe(new[] { first });
+        window.Close();
+    }
+
     private sealed class DefaultValuedMember : InstanceMember
     {
         public DefaultValuedMember(string name, object instance) : base(name, instance)

@@ -131,6 +131,13 @@ internal sealed class VariableGridHarness : IDisposable
         Settle();
     }
 
+    /// <summary>Selects <paramref name="category"/> of the selected element, as a click on its node in the States tab does.</summary>
+    public void SelectCategory(StateSaveCategory category)
+    {
+        SelectedState.SelectedStateCategorySave = category;
+        Settle();
+    }
+
     /// <summary>Undoes the last change to the selected element, as Ctrl+Z does.</summary>
     public void Undo()
     {

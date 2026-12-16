@@ -99,7 +99,7 @@ public class StateClickRowReuseScenarioTests
         }
     }
 
-    private static List<string> Snapshot(VariableGridHarness grid)
+    internal static List<string> Snapshot(VariableGridHarness grid)
     {
         List<string> lines = new List<string>();
         foreach (MemberCategory category in grid.Grid.Categories)

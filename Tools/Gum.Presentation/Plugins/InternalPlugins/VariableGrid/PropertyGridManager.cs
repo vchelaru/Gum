@@ -88,6 +88,7 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
     //InstanceSave mLastInstance;
     StateSave? mLastState;
     StateSaveCategory? mLastCategory;
+    private KeptStateRows? _rowsKeptForStates;
     BehaviorSave? mLastBehaviorSave;
 
     // Making this public allows the plugin to access it. Eventually we will want to migrate
@@ -434,6 +435,24 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             bool isSameTargetShowing = hasChangedObjectShowing && newInstances.Count <= 1 &&
                 IsSameTarget(element, state, stateCategory, behaviorSave, newInstances);
 
+            // A state category's view shows other rows (one remove row per variable), so the state's
+            // rows are kept aside while no state shows and come back, re-pointed, when a state of the
+            // same object is clicked: the grid then keeps each row's editor rather than building them all.
+            // (Clicking a category first clears the state, then selects the category.)
+            bool returnsToStateRows = hasChangedObjectShowing && state != null && mLastState == null &&
+                _rowsKeptForStates != null && newInstances.Count <= 1 &&
+                _rowsKeptForStates.WereBuiltFor(element, behaviorSave, newInstances);
+            List<MemberCategory>? keptStateRows = _rowsKeptForStates?.Categories;
+            if (mLastState != null && state == null && hasChangedObjectShowing && newInstances.Count <= 1)
+            {
+                _rowsKeptForStates = new KeptStateRows(mVariablesDataGrid.Categories.ToList(),
+                    mLastElement, mLastBehaviorSave, mLastInstanceSaves.ToList());
+            }
+            else if (state != null)
+            {
+                _rowsKeptForStates = null;
+            }
+
             var hasCustomState = _selectedState.CustomCurrentStateSave != null;
 
             if (hasCustomState)
@@ -508,6 +527,14 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
                 mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
                 // The filter narrows each category's members; rows are matched against the full lists.
                 mVariablesDataGrid.ApplyMemberFilter(null);
+                KeepExistingRows(mVariablesDataGrid.Categories, listOfCategories[0]);
+                RefreshVariableFilter();
+            }
+            else if (returnsToStateRows && !hasCustomState)
+            {
+                mVariablesDataGrid.Instance = (object?)behaviorSave ?? _selectedState.SelectedStateSave;
+                mVariablesDataGrid.ApplyMemberFilter(null);
+                mVariablesDataGrid.SetCategories(keptStateRows!);
                 KeepExistingRows(mVariablesDataGrid.Categories, listOfCategories[0]);
                 RefreshVariableFilter();
             }
@@ -979,6 +1006,17 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
             IsSame(mLastBehaviorSave, behaviorSave, item => item.Name) &&
             mLastInstanceSaves.Count == newInstances.Count &&
             mLastInstanceSaves.Zip(newInstances).All(pair => IsSame(pair.First, pair.Second, item => item.Name));
+    }
+
+    // The rows a state showed before a state category's view replaced them, and what they show.
+    private sealed record KeptStateRows(List<MemberCategory> Categories, ElementSave? Element,
+        BehaviorSave? Behavior, List<InstanceSave> Instances)
+    {
+        public bool WereBuiltFor(ElementSave? element, BehaviorSave? behavior, List<InstanceSave> instances) =>
+            IsSame(Element, element, item => item.Name) &&
+            IsSame(Behavior, behavior, item => item.Name) &&
+            Instances.Count == instances.Count &&
+            Instances.Zip(instances).All(pair => IsSame(pair.First, pair.Second, item => item.Name));
     }
 
     private static bool IsSame<T>(T? last, T? current, Func<T, string?> name) where T : class =>
