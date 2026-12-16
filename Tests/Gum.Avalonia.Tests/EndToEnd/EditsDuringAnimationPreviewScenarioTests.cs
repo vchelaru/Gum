@@ -89,7 +89,7 @@ public class EditsDuringAnimationPreviewScenarioTests
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
         (ComponentSave button, StateSaveCategory looks) = PreviewHalfwayThroughWalk(editor);
-        StatesTabHarness states = new StatesTabHarness(editor.ThrowIfPluginFailed);
+        using StatesTabHarness states = new StatesTabHarness(editor.ThrowIfPluginFailed);
 
         states.Click(states.ItemFor(Category));
         editor.Dialogs.AnswerNext<AddStateDialogViewModel>(dialog => { dialog.Value = "Hovered"; return true; });
@@ -105,7 +105,7 @@ public class EditsDuringAnimationPreviewScenarioTests
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
         (ComponentSave button, StateSaveCategory looks) = PreviewHalfwayThroughWalk(editor);
-        StatesTabHarness states = new StatesTabHarness(editor.ThrowIfPluginFailed);
+        using StatesTabHarness states = new StatesTabHarness(editor.ThrowIfPluginFailed);
 
         states.Click(states.ItemFor(Category));
         editor.Dialogs.AnswerNext<AddCategoryDialogViewModel>(dialog => { dialog.Value = "Size"; return true; });

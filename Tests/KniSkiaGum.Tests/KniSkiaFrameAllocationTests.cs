@@ -65,7 +65,7 @@ public class KniSkiaFrameAllocationTests : BaseTestClass
         // A platform touch panel with no fingers on it. Without a platform, KNI's TouchPanel read throws
         // every frame, which is a test artifact rather than host cost.
         GumService.Default.Cursor.ReadTouches = () => NoFingers;
-        GumService.Default.WindowSizeOverride = () => (640, 480);
+        GumService.Default.ViewportOverride = () => new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 640, 480);
         GumService.Default.TargetFactoryOverride = (w, h) =>
         {
             RasterTarget target = new RasterTarget(w, h);
@@ -79,7 +79,7 @@ public class KniSkiaFrameAllocationTests : BaseTestClass
     {
         GumService.Default.Root.Children.Clear();
         GumService.Default.IsGameActiveOverride = null;
-        GumService.Default.WindowSizeOverride = null;
+        GumService.Default.ViewportOverride = null;
         GumService.Default.TargetFactoryOverride = null;
         GumService.Default.Uninitialize();
 

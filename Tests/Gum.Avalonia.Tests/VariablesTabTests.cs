@@ -250,13 +250,20 @@ public class VariablesTabTests
         };
         Window window = new Window { Content = display, Width = 400, Height = 300 };
         window.Show();
-        window.UpdateLayout();
+        try
+        {
+            window.UpdateLayout();
 
-        Button swatchButton = display.GetVisualDescendants().OfType<Button>().Single();
-        swatchButton.IsEffectivelyEnabled.ShouldBeFalse();
-        swatchButton.Opacity.ShouldBe(1);
-        display.Swatch.Opacity.ShouldBe(1);
-        ((ISolidColorBrush)display.Swatch.Background!).Color.ShouldBe(Color.FromRgb(10, 20, 30));
+            Button swatchButton = display.GetVisualDescendants().OfType<Button>().Single();
+            swatchButton.IsEffectivelyEnabled.ShouldBeFalse();
+            swatchButton.Opacity.ShouldBe(1);
+            display.Swatch.Opacity.ShouldBe(1);
+            ((ISolidColorBrush)display.Swatch.Background!).Color.ShouldBe(Color.FromRgb(10, 20, 30));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -5,6 +5,7 @@ using XnaMouse = Microsoft.Xna.Framework.Input.Mouse;
 using XnaMouseCursor = Microsoft.Xna.Framework.Input.MouseCursor;
 using XnaMouseState = Microsoft.Xna.Framework.Input.MouseState;
 using XnaGameWindow = Microsoft.Xna.Framework.GameWindow;
+using XnaViewport = Microsoft.Xna.Framework.Graphics.Viewport;
 using XnaTouchCollection = Microsoft.Xna.Framework.Input.Touch.TouchCollection;
 using XnaTouchLocation = Microsoft.Xna.Framework.Input.Touch.TouchLocation;
 using XnaTouchPanel = Microsoft.Xna.Framework.Input.Touch.TouchPanel;
@@ -31,6 +32,24 @@ public partial class Cursor
     public Cursor(XnaGameWindow? gameWindow) : this()
     {
         _gameWindow = gameWindow;
+    }
+
+    /// <summary>
+    /// Reads the viewport Gum draws into, or null when there is none. <c>GumService</c> sets it to read
+    /// the graphics device, so a letterboxed or split-screen viewport offsets the cursor as on MonoGameGum.
+    /// </summary>
+    internal Func<XnaViewport?> ReadViewport { get; set; } = static () => null;
+
+    // Called by GetViewportLeft/Top in Cursor.SkiaHost.cs, which the shared position math in Cursor.cs
+    // subtracts, as MonoGameGum's cursor does with its device's viewport.
+    partial void ReadHostViewportOrigin(ref int left, ref int top)
+    {
+        XnaViewport? viewport = ReadViewport();
+        if (viewport != null)
+        {
+            left = viewport.Value.X;
+            top = viewport.Value.Y;
+        }
     }
 
     /// <summary>
