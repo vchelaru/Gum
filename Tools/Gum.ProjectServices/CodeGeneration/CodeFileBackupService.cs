@@ -21,6 +21,12 @@ public enum CodeFileBackupOrigin
     /// setting, so the undo is changing the setting back, and Restore skips these.
     /// </summary>
     SettingsChange,
+
+    /// <summary>
+    /// Written by a Gum version that did not record the origin. Settings edits made backups then too,
+    /// so Restore skips these rather than risk undoing one.
+    /// </summary>
+    Unknown,
 }
 
 /// <summary>A backup made before a code file migration: its folder and what it holds.</summary>
@@ -31,7 +37,7 @@ public class CodeFileBackup
     /// <summary>The backup's own folder under the backup root.</summary>
     public string Folder { get; }
 
-    /// <summary>What started the change. A backup written before this was recorded reads as <see cref="CodeFileBackupOrigin.MigrateCommand"/>.</summary>
+    /// <summary>What started the change. A backup written before this was recorded reads as <see cref="CodeFileBackupOrigin.Unknown"/>.</summary>
     public CodeFileBackupOrigin Origin { get; }
 
     /// <summary>The project the backup was made for.</summary>
@@ -44,7 +50,7 @@ public class CodeFileBackup
     public IReadOnlyList<CodeFileCreatedEntry> CreatedFiles => _createdFiles;
 
     public CodeFileBackup(string folder, FilePath projectFile, IReadOnlyList<CodeFileBackupEntry> entries,
-        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin)
     {
         Folder = folder;
         Origin = origin;
@@ -138,7 +144,7 @@ public class CodeFileBackupService
     /// deletes that project's backups beyond the newest <see cref="MaxBackupsPerProject"/>.
     /// </summary>
     public CodeFileBackup Create(FilePath projectFile, IReadOnlyList<FilePath> files,
-        CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        CodeFileBackupOrigin origin)
     {
         string projectFolder = GetProjectFolder(projectFile);
         string folder = CreateUniqueFolder(projectFolder, _utcNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
@@ -305,10 +311,10 @@ public class CodeFileBackupService
                 .ToList();
             IEnumerable<CodeFileCreatedEntry> createdFiles = (manifest.CreatedFiles ?? new List<ManifestCreatedFile>())
                 .Select(created => new CodeFileCreatedEntry(new FilePath(created.Path), created.Sha256));
-            // Older manifests have no origin; only the Migrate Code Files command made backups then.
-            CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed)
+            // Older manifests have no origin, and both Migrate Code Files and settings edits wrote them.
+            CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed) && Enum.IsDefined(parsed)
                 ? parsed
-                : CodeFileBackupOrigin.MigrateCommand;
+                : CodeFileBackupOrigin.Unknown;
             return new CodeFileBackup(folder, new FilePath(manifest.ProjectFile), entries, createdFiles, origin);
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException)

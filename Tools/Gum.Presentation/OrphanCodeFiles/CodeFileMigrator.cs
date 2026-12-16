@@ -106,17 +106,26 @@ public class CodeFileMigrator
 
     /// <summary>
     /// After a confirmation, undoes the project's newest migration started from the Content menu and reports
-    /// files left as they were. Backups made for a settings edit are skipped; see <see cref="CodeFileBackupOrigin.SettingsChange"/>.
+    /// files left as they were. Backups made for a settings edit, or with no recorded origin, are skipped;
+    /// see <see cref="CodeFileBackupOrigin"/>.
     /// </summary>
     public void RestoreLast(FilePath projectFile)
     {
-        CodeFileBackup? backup = _backupService.List(projectFile)
-            .FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
+        IReadOnlyList<CodeFileBackup> backups = _backupService.List(projectFile);
+        CodeFileBackup? backup = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
 
         ///////////////////Early Out///////////////////
         if (backup == null)
         {
-            _dialogService.ShowMessage("This project has no code file migration to restore.", RestoreTitle);
+            string message = "This project has no code file migration to restore.";
+            CodeFileBackup? unknown = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.Unknown);
+            if (unknown != null)
+            {
+                message += "\n\nBackups made by older versions of Gum don't record whether a settings change made them, " +
+                    $"so they are not restored here. The newest one is in:\n{unknown.Folder}\n\n" +
+                    "Its manifest.json lists where each numbered copy came from.";
+            }
+            _dialogService.ShowMessage(message, RestoreTitle);
             return;
         }
 
@@ -130,16 +139,16 @@ public class CodeFileMigrator
 
         CodeFileRestoreResult result = _backupService.Restore(backup);
 
-        StringBuilder message = new StringBuilder($"Restored {result.Restored.Count} file(s).");
+        StringBuilder report = new StringBuilder($"Restored {result.Restored.Count} file(s).");
         if (result.SkippedBecauseChanged.Count > 0)
         {
-            message.Append("\n\nThese files changed after the migration, so they were left as they are:\n");
+            report.Append("\n\nThese files changed after the migration, so they were left as they are:\n");
             foreach (FilePath skipped in result.SkippedBecauseChanged)
             {
-                message.Append("  ").Append(skipped.FullPath).Append('\n');
+                report.Append("  ").Append(skipped.FullPath).Append('\n');
             }
         }
-        _dialogService.ShowMessage(message.ToString(), RestoreTitle);
+        _dialogService.ShowMessage(report.ToString(), RestoreTitle);
     }
 
     private static bool IsSkip(CodeFileMigrationAction action) =>
