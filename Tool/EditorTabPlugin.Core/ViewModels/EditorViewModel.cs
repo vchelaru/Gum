@@ -13,7 +13,6 @@ using RenderingLibrary.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Policy;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -162,6 +161,9 @@ public partial class EditorViewModel : ViewModel, IAnimatedZoomController
 
     public ZoomLevel[] ZoomLevels { get; init; } = new ZoomLevel[]
     {
+        new ZoomLevel{Value = 3200 },
+        new ZoomLevel{Value = 2400 },
+        new ZoomLevel{Value = 2000 },
         new ZoomLevel{Value = 1600 },
         new ZoomLevel{Value = 1200 },
         new ZoomLevel{Value = 1000 },
