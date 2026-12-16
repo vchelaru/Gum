@@ -59,6 +59,7 @@ public class AutoSaveOffEditScenarioTests
     [InlineData(EditKind.RedoAfterSave)]
     [InlineData(EditKind.ProjectProperty)]
     [InlineData(EditKind.AddBehavior)]
+    [InlineData(EditKind.DeleteComponent)]
     public void Edit_WithAutoSaveOff_IsMarkedUnsaved_AndSaveAllWritesIt(EditKind kind)
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
