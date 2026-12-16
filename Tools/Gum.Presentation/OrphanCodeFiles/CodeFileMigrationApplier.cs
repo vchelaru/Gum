@@ -118,8 +118,8 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {
-            _backupService.Restore(backup);
-            return new CodeFileMigrationResult(backup, exception.Message + " Every file was put back as it was.");
+            CodeFileRestoreResult rollback = _backupService.Restore(backup);
+            return new CodeFileMigrationResult(backup, exception.Message + rollback.DescribeRollback());
         }
 
         RemoveEmptiedFolders(projectFile, projectSettings, toBackUp.Where(source => !File.Exists(source.FullPath)));
@@ -173,7 +173,7 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         Directory.CreateDirectory(Path.GetDirectoryName(destination.FullPath)!);
         File.WriteAllText(destination.FullPath, contents);
         // Recorded before the source goes, so a failure from here on still restores cleanly.
-        _backupService.AddCreatedFile(backup, destination);
+        _backupService.AddCreatedFile(backup, destination, move.Source);
         File.Delete(move.Source.FullPath);
     }
 
