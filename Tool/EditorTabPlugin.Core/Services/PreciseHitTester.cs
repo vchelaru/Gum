@@ -101,6 +101,21 @@ public class PreciseHitTester : IPreciseHitTester
                 insideBoundsClip = CameraScissorExtensions.ClipsByBounds(node);
             }
         }
+
+        // A render target bakes its children into a texture sized to its own bounds, so it crops
+        // them too. A turned one crops to its rotated box, which this axis-aligned region cannot
+        // express, so it is left out rather than cutting away visible content.
+        for (int i = 1; i < path.Count; i++)
+        {
+            IRenderableIpso node = path[i];
+            if (node.IsRenderTarget && !node.IsRenderTargetTurned())
+            {
+                left = MathF.Max(left, node.GetAbsoluteLeft());
+                top = MathF.Max(top, node.GetAbsoluteTop());
+                right = MathF.Min(right, node.GetAbsoluteRight());
+                bottom = MathF.Min(bottom, node.GetAbsoluteBottom());
+            }
+        }
     }
 
     private static System.Drawing.Rectangle ToRectangle(float left, float top, float right, float bottom)

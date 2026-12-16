@@ -189,6 +189,22 @@ public class PreciseHitTesterClipTests : BaseTestClass
     }
 
     [Fact]
+    public void RenderTargetContainer_CropsItsChildren_ForPointAndMarquee()
+    {
+        // A render target bakes into a texture sized to its own bounds, so it crops like a clip.
+        GraphicalUiElement container = CreateBox(100, 100, 200, 200);
+        ((InvisibleRenderable)container.RenderableComponent).IsRenderTarget = true;
+        // Spans y 270-330; the bake ends at 300.
+        GraphicalUiElement child = CreateBox(0, 170, 200, 60, container);
+        PreciseHitTester tester = new PreciseHitTester();
+
+        tester.HasCursorOver(child, 200, 280).ShouldBeTrue();
+        tester.HasCursorOver(child, 200, 320).ShouldBeFalse();
+        tester.IntersectsRectangle(child, 150, 290, 250, 400).ShouldBeTrue();
+        tester.IntersectsRectangle(child, 150, 310, 250, 400).ShouldBeFalse();
+    }
+
+    [Fact]
     public void ComponentInstanceClipper_ClipsItsChildren()
     {
         // A component instance's internal children have the instance as their parent visual.
