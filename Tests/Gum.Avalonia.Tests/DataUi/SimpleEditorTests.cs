@@ -325,10 +325,17 @@ public class SimpleEditorTests
         SliderDisplay display = new SliderDisplay { MinValue = 0, MaxValue = 255, InstanceMember = fixture.Member(nameof(EditorFixture.Number)) };
         Window window = new Window { Content = display, Width = 400, Height = 200 };
         window.Show();
-        window.UpdateLayout();
+        try
+        {
+            window.UpdateLayout();
 
-        // At its default ~50px the slider leaves the labels floating far below the track.
-        display.Slider.DesiredSize.Height.ShouldBeLessThanOrEqualTo(30);
+            // At its default ~50px the slider leaves the labels floating far below the track.
+            display.Slider.DesiredSize.Height.ShouldBeLessThanOrEqualTo(30);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]
@@ -339,14 +346,21 @@ public class SimpleEditorTests
         Window window = new Window { Content = display, Width = 400, Height = 200 };
         window.Resources["Frb.FontSize.Caption"] = 9.0;
         window.Show();
-        window.UpdateLayout();
-        TextBlock maxLabel = display.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "255");
-        maxLabel.FontSize.ShouldBe(9);
+        try
+        {
+            window.UpdateLayout();
+            TextBlock maxLabel = display.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "255");
+            maxLabel.FontSize.ShouldBe(9);
 
-        // Zooming the UI changes the resource; the label must follow.
-        window.Resources["Frb.FontSize.Caption"] = 18.0;
+            // Zooming the UI changes the resource; the label must follow.
+            window.Resources["Frb.FontSize.Caption"] = 18.0;
 
-        maxLabel.FontSize.ShouldBe(18);
+            maxLabel.FontSize.ShouldBe(18);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

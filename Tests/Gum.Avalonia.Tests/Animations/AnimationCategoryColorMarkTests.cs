@@ -22,6 +22,8 @@ public class AnimationCategoryColorMarkTests
         Window window = new Window { Content = row, DataContext = animation };
         window.Show();
         window.UpdateLayout();
+        // Closing keeps the laid-out bounds and the window's resources, which is all the tests read.
+        window.Close();
         return (Border)((Panel)row).Children[0];
     }
 
