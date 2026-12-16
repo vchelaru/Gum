@@ -73,6 +73,10 @@ state animation preview, an animated text effect) animates in the editor with no
   the lock before `CoalesceSaves()` (the private scope that makes a gesture report `AnyChange`, and
   so save the .ganx, once) so it is released after the final save. `AddKeyframe` inserts in time
   order so a list is never reported mid-sort.
+- **A preview makes `SelectedStateSave` a non-state.** While the tab shows a time, `ISelectedState.SelectedStateSave`
+  returns `CustomCurrentStateSave` (the default with keyframes merged in), and selecting a category does not clear it.
+  Code that treats the selected state as a member of `SelectedStateCategorySave` checks `category.States.Contains(state)`
+  first; `StateTreeController.HandleStateSelected` once copied every default variable into a category this way.
 - **Save is whitelist-filtered.** `HandleDataChange` only re-saves on specific property
   changes; a new persisted keyframe field won't save unless added there.
 

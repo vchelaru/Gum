@@ -98,6 +98,12 @@ public class CategoryVariablePropagator : ICategoryVariablePropagator
     {
         List<PropagatedVariable> added = new List<PropagatedVariable>();
 
+        // A category's own selector in its own states is circular (GUM0003), so it never spreads.
+        if (OwnCategorySelector.IsOwnSelector(element, states, memberName))
+        {
+            return added;
+        }
+
         var defaultState = element.GetDefaultStateOrThrow();
         var defaultVariable = defaultState.GetVariableSave(memberName);
         if (defaultVariable == null)
