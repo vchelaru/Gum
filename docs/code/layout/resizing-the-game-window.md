@@ -78,6 +78,8 @@ adapter.Reset();
 GumUI.EnableZoomToWindow();
 ```
 
+Gum reads the viewport when `GumUI.Update` runs. A split-screen game that leaves one pane's viewport set at the end of `Draw` gets Gum sized to that pane, so set the viewport to the area Gum should fill before calling `Update`.
+
 ### High-DPI Displays
 
 Gum measures its canvas in the pixels your game renders. On a high-DPI display, such as a Retina Mac or Windows at 150%, a game that renders at the display's full resolution shows Gum's UI smaller than on a standard display. Passing the display's scale as `defaultZoom` to `EnableExpandToWindow` keeps the UI the same size on every display. Your windowing library reports the scale, and it can change when the window moves to another display, so check it every frame before `Update`:
