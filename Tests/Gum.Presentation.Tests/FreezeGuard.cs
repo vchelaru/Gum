@@ -55,8 +55,9 @@ internal static class FreezeGuard
             TimeSpan? cpu = osThreadId is int id ? GetThreadCpuTime(id) : null;
             if (cpu is TimeSpan used ? used >= freezeLimit : running >= freezeLimit)
             {
-                Assert.Fail($"{label}: did not finish after {freezeLimit.TotalMilliseconds:F0} ms of " +
-                    $"{(cpu == null ? "wall" : "CPU")} time (freeze); " + Describe(total, thread, running, cpu));
+                Assert.Fail(cpu == null
+                    ? $"{label}: did not finish after {freezeLimit.TotalMilliseconds:F0} ms of wall time (freeze, wall time; CPU time unreadable); " + Describe(total, thread, running, cpu)
+                    : $"{label}: did not finish after {freezeLimit.TotalMilliseconds:F0} ms of CPU time (freeze, CPU time); " + Describe(total, thread, running, cpu));
             }
             if (running >= wallLimit)
             {

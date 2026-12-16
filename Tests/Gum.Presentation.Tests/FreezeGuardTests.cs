@@ -36,18 +36,24 @@ public class FreezeGuardTests
         Volatile.Write(ref stop, true);
 
         exception.ShouldNotBeNull();
-        exception.Message.ShouldContain("(freeze)");
+        exception.Message.ShouldContain(FreezeGuard.CanReadThreadCpuTime ? "(freeze, CPU time)" : "(freeze, wall time");
         stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20));
     }
 
     [Fact]
+    public void CanReadThreadCpuTime_ShouldBeTrue_OnWindowsAndLinux()
+    {
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        {
+            FreezeGuard.CanReadThreadCpuTime.ShouldBeTrue();
+        }
+    }
+
+    [SkippableFact]
     public void Run_ShouldPass_WhenTheActionOutlastsTheFreezeLimitWithoutUsingCpu()
     {
+        Skip.IfNot(FreezeGuard.CanReadThreadCpuTime, "This OS doesn't expose a thread's CPU time, so the guard falls back to wall time.");
         // Stands in for a thread starved of a core on a loaded runner: wall time passes, CPU time does not.
-        if (!FreezeGuard.CanReadThreadCpuTime)
-        {
-            return;
-        }
 
         FreezeGuard.Run("starved", () => Thread.Sleep(1500), FreezeLimit, WallLimit, StartLimit);
     }
