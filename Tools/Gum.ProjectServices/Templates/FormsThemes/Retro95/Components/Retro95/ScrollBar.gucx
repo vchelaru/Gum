@@ -44,7 +44,6 @@
       <Value xsi:type="xsd:int">0</Value>
     </Variable>
     <Variable Type="OrientationCategory" Name="OrientationCategoryState" SetsValue="true" />
-    <Variable Type="ScrollBarCategory" Name="ScrollBarCategoryState" SetsValue="false" />
     <Variable Type="State" Name="State" Category="States and Visibility" SetsValue="true" />
     <Variable Type="float" Name="ThumbInstance.Height" SetsValue="true">
       <Value xsi:type="xsd:float">32</Value>
@@ -207,9 +206,6 @@
       </Value>
     </VariableList>
   </State>
-  <Category>
-    <Name>ScrollBarCategory</Name>
-  </Category>
   <Category>
     <Name>OrientationCategory</Name>
     <State>
@@ -386,7 +382,6 @@
     </ElementBehaviorReference>
   </Behaviors>
   <VariablesHiddenFromInstances>
-    <string>ScrollBarCategoryState</string>
     <string>ContainedType</string>
     <string>ChildrenLayout</string>
     <string>ClipsChildren</string>

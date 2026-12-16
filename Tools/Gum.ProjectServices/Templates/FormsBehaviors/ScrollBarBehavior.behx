@@ -28,9 +28,6 @@
   </FormsProperty>
   <ToolOnlyVariableReference>OrientationCategoryState = Orientation == "Horizontal" ? "Horizontal" : "Vertical"</ToolOnlyVariableReference>
   <Category>
-    <Name>ScrollBarCategory</Name>
-  </Category>
-  <Category>
     <Name>OrientationCategory</Name>
     <State>
       <Name>Vertical</Name>

@@ -97,4 +97,87 @@ public class RegisterFromFileFormRuntimeDefaultsTests : BaseTestClass
         Button button = buttonVisual.FormsControlAsObject.ShouldBeOfType<Button>();
         button.ToolTip.ShouldBe("Click me");
     }
+
+    // The runtime picks the Forms control from the behavior alone; the component carries no category.
+    [Theory]
+    [InlineData("ButtonBehavior", "DefaultFromFileButtonRuntime")]
+    [InlineData("CheckBoxBehavior", "DefaultFromFileCheckBoxRuntime")]
+    [InlineData("ColorPickerBehavior", "DefaultFromFileColorPickerRuntime")]
+    [InlineData("ComboBoxBehavior", "DefaultFromFileComboBoxRuntime")]
+    [InlineData("DialogBoxBehavior", "DefaultFromFileDialogBoxRuntime")]
+    [InlineData("ExpanderBehavior", "DefaultFromFileExpanderRuntime")]
+    [InlineData("ItemsControlBehavior", "DefaultFromFileItemsControlRuntime")]
+    [InlineData("LabelBehavior", "DefaultFromFileLabelRuntime")]
+    [InlineData("ListBoxBehavior", "DefaultFromFileListBoxRuntime")]
+    [InlineData("ListBoxItemBehavior", "DefaultFromFileListBoxItemRuntime")]
+    [InlineData("MenuBehavior", "DefaultFromFileMenuRuntime")]
+    [InlineData("MenuItemBehavior", "DefaultFromFileMenuItemRuntime")]
+    [InlineData("PanelBehavior", "DefaultFromFilePanelRuntime")]
+    [InlineData("PasswordBoxBehavior", "DefaultFromFilePasswordBoxRuntime")]
+    [InlineData("ProgressBarBehavior", "DefaultFromFileProgressBarRuntime")]
+    [InlineData("RadioButtonBehavior", "DefaultFromFileRadioButtonRuntime")]
+    [InlineData("ScrollBarBehavior", "DefaultFromFileScrollBarRuntime")]
+    [InlineData("ScrollViewerBehavior", "DefaultFromFileScrollViewerRuntime")]
+    [InlineData("SliderBehavior", "DefaultFromFileSliderRuntime")]
+    [InlineData("SplitterBehavior", "DefaultFromFileSplitterRuntime")]
+    [InlineData("StackPanelBehavior", "DefaultFromFileStackPanelRuntime")]
+    [InlineData("TabControlBehavior", "DefaultFromFileTabControlRuntime")]
+    [InlineData("TabItemBehavior", "DefaultFromFileTabItemRuntime")]
+    [InlineData("TabPageBehavior", "DefaultFromFileTabPageRuntime")]
+    [InlineData("TextBoxBehavior", "DefaultFromFileTextBoxRuntime")]
+    [InlineData("ToggleBehavior", "DefaultFromFileToggleButtonRuntime")]
+    [InlineData("TooltipBehavior", "DefaultFromFileTooltipRuntime")]
+    [InlineData("UserControlBehavior", "DefaultFromFileUserControlRuntime")]
+    [InlineData("WindowBehavior", "DefaultFromFileWindowRuntime")]
+    public void BehaviorWithNoCategory_RegistersItsFromFileRuntime(string behaviorName, string runtimeTypeName)
+    {
+        GraphicalUiElement visual = RegisterAndCreate(categoryName: null, behaviorName);
+
+        visual.GetType().Name.ShouldBe(runtimeTypeName);
+    }
+
+    // Projects created before behaviors marked ComboBox and Label by a category; they still load.
+    [Theory]
+    [InlineData("ComboBoxCategory", "DefaultFromFileComboBoxRuntime")]
+    [InlineData("LabelCategory", "DefaultFromFileLabelRuntime")]
+    public void LegacyCategoryWithNoBehavior_RegistersItsFromFileRuntime(string categoryName, string runtimeTypeName)
+    {
+        GraphicalUiElement visual = RegisterAndCreate(categoryName, behaviorName: null);
+
+        visual.GetType().Name.ShouldBe(runtimeTypeName);
+    }
+
+    [Theory]
+    [InlineData("ComboBoxCategory", "ListBoxBehavior", "DefaultFromFileListBoxRuntime")]
+    [InlineData("LabelCategory", "ListBoxBehavior", "DefaultFromFileListBoxRuntime")]
+    // A ScrollBar from a project made before ScrollBarBehavior dropped its empty ScrollBarCategory.
+    [InlineData("ScrollBarCategory", "ScrollBarBehavior", "DefaultFromFileScrollBarRuntime")]
+    public void CategoryAndBehavior_BehaviorDecides(string categoryName, string behaviorName, string runtimeTypeName)
+    {
+        GraphicalUiElement visual = RegisterAndCreate(categoryName, behaviorName);
+
+        visual.GetType().Name.ShouldBe(runtimeTypeName);
+    }
+
+    private static GraphicalUiElement RegisterAndCreate(string? categoryName, string? behaviorName)
+    {
+        ComponentSave component = new ComponentSave { Name = "ControlComponent", BaseType = "Container" };
+        component.States.Add(new StateSave { Name = "Default", ParentContainer = component });
+        GumProjectSave project = new GumProjectSave();
+        if (categoryName != null)
+        {
+            component.Categories.Add(new StateSaveCategory { Name = categoryName });
+        }
+        if (behaviorName != null)
+        {
+            component.Behaviors.Add(new ElementBehaviorReference { BehaviorName = behaviorName });
+            project.Behaviors.Add(new BehaviorSave { Name = behaviorName });
+        }
+        project.Components.Add(component);
+        ObjectFinder.Self.GumProjectSave = project;
+
+        FormsUtilities.RegisterFromFileFormRuntimeDefaults();
+
+        return ElementSaveExtensions.CreateGueForElement(component, fullInstantiation: false);
+    }
 }
