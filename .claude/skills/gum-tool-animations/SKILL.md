@@ -38,7 +38,8 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
 The keyframe **+** menu and the keyframe list's right-click **Add Keyframe** share one State cascade
 (`ElementAnimationsViewModel.CreateStateKeyframeMenuItem`: uncategorized states, then a submenu per
 category), which reaches `AnimationTabController.AddStateKeyframe(stateName)`. `AddStateKeyframeDialog`
-is left only for the frozen WPF head's button and has no Avalonia view.
+is opened only by the frozen WPF head's button; its Avalonia view stays registered because
+`DialogViewRegistryTests` and `DialogWindowScenarioTests` require a view for every dialog view model.
 
 ## Named events
 The keyframe **+** menu's "Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises

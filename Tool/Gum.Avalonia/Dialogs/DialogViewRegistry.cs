@@ -44,6 +44,7 @@ public class DialogViewRegistry
         Register<LoadRecentViewModel>(() => new LoadRecentDialogView());
         Register<ImportBaseDialogViewModel>(() => new ImportFileDialogView());
         Register<AddAnimationDialogViewModel>(() => new AddAnimationDialogView());
+        Register<AddStateKeyframeDialog>(() => new AddStateKeyframeDialogView());
         Register<SubAnimationSelectionDialogViewModel>(() => new SubAnimationSelectionDialogView());
         Register<DeleteOptionsDialogViewModel>(() => new DeleteOptionsDialogView());
         Register<Gum.Diagnostics.FreezeDiagnosticsPromptViewModel>(() => new FreezeDiagnosticsPromptView());
