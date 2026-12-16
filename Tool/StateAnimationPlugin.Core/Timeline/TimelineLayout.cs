@@ -141,6 +141,23 @@ public static class InterpolationCurve
     public const int SamplesPerSegment = 32;
 
     /// <summary>
+    /// The easing curve of <paramref name="type"/> and <paramref name="easing"/> at
+    /// <paramref name="samples"/> + 1 evenly spaced times from 0 to 1: each point is (time, value),
+    /// value 0 at the start and 1 at the end; overshooting types leave that range.
+    /// </summary>
+    public static IReadOnlyList<(double Time, double Value)> Sample(InterpolationType type, Easing easing, int samples)
+    {
+        TweeningFunction tween = Tweener.GetInterpolationFunction(type, easing);
+        List<(double Time, double Value)> points = new List<(double Time, double Value)>(samples + 1);
+        for (int sample = 0; sample <= samples; sample++)
+        {
+            float t = (float)sample / samples;
+            points.Add((t, tween(t, 0f, 1f, 1f)));
+        }
+        return points;
+    }
+
+    /// <summary>
     /// The segments between consecutive state keyframes (events and sub-animations are skipped) on a
     /// track <paramref name="width"/> by <paramref name="height"/>. With <paramref name="clamp"/>,
     /// overshooting easings (back, elastic) are drawn clamped to the track.
@@ -169,16 +186,10 @@ public static class InterpolationCurve
                 continue;
             }
 
-            TweeningFunction tween = Tweener.GetInterpolationFunction(current.InterpolationType, current.Easing);
             List<(double X, double Y)> points = new List<(double X, double Y)>(SamplesPerSegment + 1);
-            for (int sample = 0; sample <= SamplesPerSegment; sample++)
+            foreach ((double t, double sampled) in Sample(current.InterpolationType, current.Easing, SamplesPerSegment))
             {
-                float t = (float)sample / SamplesPerSegment;
-                double value = tween(t, 0f, 1f, 1f);
-                if (clamp)
-                {
-                    value = Math.Clamp(value, 0, 1);
-                }
+                double value = clamp ? Math.Clamp(sampled, 0, 1) : sampled;
                 points.Add((startX + (endX - startX) * t, (1 - value) * height));
             }
             segments.Add(new InterpolationSegment(points, startX, endX));

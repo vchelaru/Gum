@@ -379,6 +379,22 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         File.ReadAllText(custom.FullPath).ShouldBe(CustomCode("UI", "partial class ButtonClose", fileScoped: true));
     }
 
+    // With no Code Project Root, a per-element generated file name still places the custom file (#9283).
+    [Fact]
+    public void Update_ListsTheFullPath_WhenThereIsNoCodeProjectRoot()
+    {
+        FilePath stale = WriteFile("Components/Controls/ButtonClose.cs", CustomCode("OldGame.Components.Controls", "partial class ButtonClose", fileScoped: false));
+        WriteFile("Components/Controls/ButtonClose.codsj",
+            "{ \"GeneratedFileName\": \"Components/Controls/ButtonClose.Generated.cs\", \"GenerationBehavior\": 2 }");
+        CodeOutputProjectSettings settings = CreateProjectSettings();
+        settings.CodeProjectRoot = "";
+
+        CreateUpdater().Update(_project, _projectFile, settings, "Root Namespace from OldGame to MyGame");
+
+        _dialogService.Verify(d => d.ShowMessage(
+            It.Is<string>(text => text.Contains("  " + stale.FullPath + "\n")), Title, It.IsAny<MessageDialogStyle>()));
+    }
+
     /// <summary>A custom code file holding hand-written code, in either namespace form.</summary>
     private static string CustomCode(string namespaceName, string classHeader, bool fileScoped) => fileScoped
         ? $"namespace {namespaceName};\n\n{classHeader}\n{{\n    partial void CustomInitialize()\n    {{\n        Width = 10;\n    }}\n}}\n"

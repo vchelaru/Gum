@@ -90,7 +90,7 @@ public class OrphanCodeFileReporterTests : BaseTestClass
             .Returns(() =>
             {
                 executeThread = Environment.CurrentManagedThreadId;
-                return new OrphanCodeFileScanResult(new[] { orphan }, isTruncated: false, codeRoot: "/game/");
+                return new OrphanCodeFileScanResult(new[] { orphan }, truncatedRoot: null, codeRoot: "/game/");
             });
 
         await _sut.RefreshAsync(new GumProjectSave(), new CodeOutputProjectSettings());
@@ -137,7 +137,7 @@ public class OrphanCodeFileReporterTests : BaseTestClass
     {
         _scanService
             .Setup(x => x.Execute(It.IsAny<OrphanCodeFileScanPlan>(), It.IsAny<CancellationToken>()))
-            .Returns(new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), isTruncated: true,
+            .Returns(new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), truncatedRoot: "C:/Users/me/AppData/Local/",
                 codeRoot: "C:/Users/me/AppData/Local/"));
 
         await RefreshAndApplyAsync();
@@ -389,7 +389,7 @@ public class OrphanCodeFileReporterTests : BaseTestClass
     private void ArrangeScan(params OrphanCodeFile[] orphans) =>
         _scanService
             .Setup(x => x.Execute(It.IsAny<OrphanCodeFileScanPlan>(), It.IsAny<CancellationToken>()))
-            .Returns(new OrphanCodeFileScanResult(orphans, isTruncated: false, codeRoot: "/game/"));
+            .Returns(new OrphanCodeFileScanResult(orphans, truncatedRoot: null, codeRoot: "/game/"));
 
     private static OrphanCodeFileScanPlan CreateEmptyPlan() => new OrphanCodeFileScanPlan(
         "/game/", new HashSet<FilePath>(), new HashSet<FilePath>(), new List<string>(), new HashSet<FilePath>());

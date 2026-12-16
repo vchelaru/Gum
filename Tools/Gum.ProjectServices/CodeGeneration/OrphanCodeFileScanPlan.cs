@@ -65,18 +65,22 @@ public class OrphanCodeFileScanResult
     public IReadOnlyList<OrphanCodeFile> Orphans { get; }
 
     /// <summary>
-    /// True when the walk of <see cref="CodeRoot"/> stopped at its folder limit, so
-    /// <see cref="Orphans"/> may be incomplete. Usually means the code root points at the wrong folder.
+    /// The folder whose walk stopped at its folder limit, so <see cref="Orphans"/> may be incomplete; null
+    /// when every walk finished. It is <see cref="CodeRoot"/> or a previous code root a settings edit moved
+    /// away from. Usually means that root points at the wrong folder.
     /// </summary>
-    public bool IsTruncated { get; }
+    public string? TruncatedRoot { get; }
+
+    /// <summary>True when <see cref="TruncatedRoot"/> is set.</summary>
+    public bool IsTruncated => TruncatedRoot != null;
 
     /// <summary>The code output folder that was walked, or null when there was none.</summary>
     public string? CodeRoot { get; }
 
-    public OrphanCodeFileScanResult(IReadOnlyList<OrphanCodeFile> orphans, bool isTruncated, string? codeRoot)
+    public OrphanCodeFileScanResult(IReadOnlyList<OrphanCodeFile> orphans, string? truncatedRoot, string? codeRoot)
     {
         Orphans = orphans;
-        IsTruncated = isTruncated;
+        TruncatedRoot = truncatedRoot;
         CodeRoot = codeRoot;
     }
 }

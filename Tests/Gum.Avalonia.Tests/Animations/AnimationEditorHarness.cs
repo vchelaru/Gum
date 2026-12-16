@@ -174,10 +174,7 @@ internal sealed class AnimationEditorHarness : IDisposable
     /// <summary>The context menu a right-click opened, or null when none is open.</summary>
     public ContextMenu? OpenContextMenu => Input.OpenContextMenu;
 
-    /// <summary>The text box inside the selected keyframe's editable state combo.</summary>
-    public TextBox StateComboTextBox => DetailCombos[0].GetVisualDescendants().OfType<TextBox>().Single();
-
-    /// <summary>The detail column's header text: "State", the event or sub-animation name, or "No Keyframe Selected".</summary>
+    /// <summary>The detail column's header text: the keyframe's name, or "No Keyframe Selected".</summary>
     public string DetailTitle
     {
         get
@@ -191,8 +188,66 @@ internal sealed class AnimationEditorHarness : IDisposable
     /// <summary>The selected keyframe's time box in the detail column.</summary>
     public TextBox DetailTimeBox => Detail.GetVisualDescendants().OfType<TextBox>().Single(box => box.FindAncestorOfType<ComboBox>() == null);
 
-    /// <summary>The selected keyframe's state, interpolation and easing boxes, in that order.</summary>
+    /// <summary>The selected keyframe's state and easing pickers, in that order.</summary>
     public List<ComboBox> DetailCombos => Detail.GetVisualDescendants().OfType<ComboBox>().ToList();
+
+    /// <summary>The state keyframe's State picker, grouped by category.</summary>
+    public ComboBox StatePicker => DetailNamed<ComboBox>(KeyframeDetailView.StatePickerName);
+
+    /// <summary>The state keyframe's interpolation type picker on the Easing row.</summary>
+    public ComboBox InterpolationPicker => DetailNamed<ComboBox>(KeyframeDetailView.InterpolationPickerName);
+
+    /// <summary>The Easing row's In / Out / In-Out toggle for <paramref name="easing"/>.</summary>
+    public ToggleButton DirectionButton(FlatRedBall.Glue.StateInterpolation.Easing easing) =>
+        DetailNamed<ToggleButton>(KeyframeDetailView.DirectionButtonName(easing));
+
+    /// <summary>The Transition to link naming the keyframe the easing runs toward.</summary>
+    public HyperlinkButton TransitionLink => DetailNamed<HyperlinkButton>(KeyframeDetailView.TransitionLinkName);
+
+    /// <summary>The Transition to text shown when the keyframe has no next keyframe in its track.</summary>
+    public TextBlock TransitionNone => DetailNamed<TextBlock>(KeyframeDetailView.TransitionNoneName);
+
+    /// <summary>The detail column's row labels ("State", "Time", ...), visible or not.</summary>
+    public List<TextBlock> DetailLabels => Detail.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains(KeyframeDetailView.LabelClass)).ToList();
+
+    private T DetailNamed<T>(string name) where T : Control
+    {
+        Layout();
+        return Detail.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
+            ?? throw new InvalidOperationException($"The detail column has no {typeof(T).Name} named {name}.");
+    }
+
+    /// <summary>
+    /// Opens <paramref name="combo"/> with a click and clicks the item whose data matches
+    /// <paramref name="matches"/>, as a user picks from a drop-down.
+    /// </summary>
+    public void PickComboItem(ComboBox combo, Func<object?, bool> matches)
+    {
+        Click(combo);
+        combo.IsDropDownOpen.ShouldBeTrue("the click opens the drop-down");
+        object item = combo.Items.Cast<object?>().FirstOrDefault(matches)
+            ?? throw new InvalidOperationException($"The drop-down has no matching item in [{string.Join(", ", combo.Items)}].");
+        ComboBoxItem container = (ComboBoxItem)(combo.ContainerFromItem(item)
+            ?? throw new InvalidOperationException($"{item} has no container in the open drop-down."));
+        container.IsEnabled.ShouldBeTrue($"{item} can be picked");
+        Click(container);
+        combo.IsDropDownOpen.ShouldBeFalse("picking an item closes the drop-down");
+    }
+
+    /// <summary>Picks <paramref name="type"/> from the interpolation type picker.</summary>
+    public void PickInterpolationType(FlatRedBall.Glue.StateInterpolation.InterpolationType type) =>
+        PickComboItem(InterpolationPicker, item => item is FlatRedBall.Glue.StateInterpolation.InterpolationType candidate && candidate == type);
+
+    /// <summary>Picks <paramref name="type"/> and clicks the <paramref name="easing"/> direction toggle.</summary>
+    public void PickEasing(FlatRedBall.Glue.StateInterpolation.InterpolationType type, FlatRedBall.Glue.StateInterpolation.Easing easing)
+    {
+        PickInterpolationType(type);
+        Click(DirectionButton(easing));
+    }
+
+    /// <summary>Picks the "Category/State" (or uncategorized) <paramref name="stateName"/> from the State picker.</summary>
+    public void PickState(string stateName) =>
+        PickComboItem(StatePicker, item => item is StatePickerRow { IsHeader: false } row && row.StateName == stateName);
 
     public ToggleButton PlayButton => Window.GetVisualDescendants().OfType<ToggleButton>().First(button => button.Content is string text && text.EndsWith("Play") || button.Content is string stop && stop.EndsWith("Stop"));
 

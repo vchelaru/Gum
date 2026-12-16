@@ -68,13 +68,13 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             return Array.Empty<string>();
         }
 
-        string codeRoot = _fileLocationsService.GetCodeOutputFolder(projectSettings) ?? string.Empty;
+        string? codeRoot = _fileLocationsService.GetCodeOutputFolder(projectSettings);
         StringBuilder question = new StringBuilder(
             $"You changed {changeDescription}. These custom code files still declare the old namespace or class header, " +
             "so they would no longer be part of their element's class:\n\n");
         foreach (Rewrite rewrite in rewrites)
         {
-            question.Append("  ").Append(Path.GetRelativePath(codeRoot, rewrite.File.FullPath).Replace('\\', '/')).Append('\n');
+            question.Append("  ").Append(CodeFileMigrationPlanFormatter.DisplayPath(rewrite.File, codeRoot)).Append('\n');
         }
         question.Append("\nUpdate them and regenerate their elements' code? A copy of each file is kept first.");
 

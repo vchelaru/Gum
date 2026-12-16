@@ -59,15 +59,15 @@ public sealed class AnimationsView : Grid
         return "⚑";
     });
 
-    // The detail column's header: "State" for a state keyframe, otherwise the keyframe's name.
+    // The detail column's header: the keyframe's name, for every kind of keyframe.
     private static readonly IMultiValueConverter DetailTitle = new FuncMultiValueConverter<object?, string>(values =>
     {
         object?[] parts = values.ToArray();
-        if (parts.Length < 3 || parts[0] is not AnimatedKeyframeViewModel)
+        if (parts.Length < 2 || parts[0] is not AnimatedKeyframeViewModel)
         {
             return "No Keyframe Selected";
         }
-        return parts[1] is string { Length: > 0 } ? "State" : parts[2] as string ?? "";
+        return parts[1] as string ?? "";
     });
 
     private readonly AnimationTabKeyHandler _keyHandler;
@@ -331,21 +331,26 @@ public sealed class AnimationsView : Grid
         }
     }
 
-    private static Control CreateDetailColumn()
+    private Control CreateDetailColumn()
     {
-        TextBlock title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        TextBlock title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         title.Bind(TextBlock.TextProperty, new MultiBinding
         {
             Converter = DetailTitle,
             Bindings =
             {
                 new Binding("SelectedAnimation.SelectedKeyframe"),
-                new Binding("SelectedAnimation.SelectedKeyframe.StateName"),
                 new Binding("SelectedAnimation.SelectedKeyframe.DisplayName"),
             },
         });
 
-        KeyframeDetailView detail = new KeyframeDetailView();
+        KeyframeDetailView detail = new KeyframeDetailView(keyframe =>
+        {
+            if (ViewModel?.SelectedAnimation is { } animation)
+            {
+                animation.SelectedKeyframe = keyframe;
+            }
+        });
         detail.Bind(DataContextProperty, new Binding("SelectedAnimation.SelectedKeyframe"));
         // The view's own DataContext is the keyframe (or null once it is deselected), so the
         // visibility follows that rather than a path that no longer resolves against it.

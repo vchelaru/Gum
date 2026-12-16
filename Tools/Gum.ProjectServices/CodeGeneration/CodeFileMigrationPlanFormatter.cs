@@ -22,11 +22,11 @@ public class CodeFileMigrationPlanFormatter
     };
 
     /// <summary>
-    /// Formats <paramref name="plan"/>, grouped by action, with paths relative to <paramref name="baseDirectory"/>.
-    /// <paramref name="changeDescription"/>, when the settings edit that left the files is known (the
-    /// Code tab), is named in the opening line; otherwise the cause is named generally.
+    /// Formats <paramref name="plan"/>, grouped by action, with paths relative to <paramref name="baseDirectory"/>
+    /// (see <see cref="DisplayPath"/>). <paramref name="changeDescription"/>, when the settings edit that left the
+    /// files is known (the Code tab), is named in the opening line; otherwise the cause is named generally.
     /// </summary>
-    public string Format(CodeFileMigrationPlan plan, string baseDirectory, string? changeDescription = null)
+    public string Format(CodeFileMigrationPlan plan, string? baseDirectory, string? changeDescription = null)
     {
         ///////////////////Early Out///////////////////
         if (plan.Steps.Count == 0)
@@ -65,10 +65,10 @@ public class CodeFileMigrationPlanFormatter
             text.Append('\n').Append(heading).Append('\n');
             foreach (CodeFileMigrationStep step in steps)
             {
-                text.Append("  ").Append(Relative(step.Source, baseDirectory));
+                text.Append("  ").Append(DisplayPath(step.Source, baseDirectory));
                 if (step.Destination != null)
                 {
-                    text.Append(" -> ").Append(Relative(step.Destination, baseDirectory));
+                    text.Append(" -> ").Append(DisplayPath(step.Destination, baseDirectory));
                 }
                 text.Append('\n');
             }
@@ -80,6 +80,11 @@ public class CodeFileMigrationPlanFormatter
     private static bool IsSkip(CodeFileMigrationAction action) =>
         action == CodeFileMigrationAction.SkipConflict || action == CodeFileMigrationAction.SkipNoElement;
 
-    private static string Relative(FilePath file, string baseDirectory) =>
-        Path.GetRelativePath(baseDirectory, file.FullPath).Replace('\\', '/');
+    /// <summary>
+    /// <paramref name="file"/> relative to <paramref name="baseDirectory"/> for a prompt, or its full path when there
+    /// is no base directory, such as a Code Project Root that points at a folder not created yet.
+    /// </summary>
+    public static string DisplayPath(FilePath file, string? baseDirectory) => string.IsNullOrEmpty(baseDirectory)
+        ? file.FullPath
+        : Path.GetRelativePath(baseDirectory, file.FullPath).Replace('\\', '/');
 }

@@ -49,11 +49,12 @@ public class CodeFileMigrator
         CodeFileMigrationPlan plan = _planner.CreatePlan(project, projectSettings, scan.Orphans);
         List<CodeFileMigrationStep> changing = plan.Steps.Where(step => !IsSkip(step.Action)).ToList();
 
-        // With no code root the scan finds no code files, so the plan is empty and no path is formatted.
-        string message = _formatter.Format(plan, scan.CodeRoot ?? string.Empty, changeDescription);
-        if (scan.IsTruncated)
+        // The code root is null when Code Project Root names a folder not created yet; the plan still
+        // holds the files under the previous root, listed with full paths.
+        string message = _formatter.Format(plan, scan.CodeRoot, changeDescription);
+        if (scan.TruncatedRoot != null)
         {
-            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.CodeRoot);
+            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.TruncatedRoot);
         }
 
         ///////////////////Early Out///////////////////
@@ -106,17 +107,27 @@ public class CodeFileMigrator
 
     /// <summary>
     /// After a confirmation, undoes the project's newest migration started from the Content menu and reports
-    /// files left as they were. Backups made for a settings edit are skipped; see <see cref="CodeFileBackupOrigin.SettingsChange"/>.
+    /// files left as they were. Backups already restored, made for a settings edit, or with no recorded
+    /// origin are skipped; see <see cref="CodeFileBackupOrigin"/>.
     /// </summary>
     public void RestoreLast(FilePath projectFile)
     {
-        CodeFileBackup? backup = _backupService.List(projectFile)
-            .FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
+        IReadOnlyList<CodeFileBackup> backups = _backupService.List(projectFile);
+        CodeFileBackup? backup = backups.FirstOrDefault(candidate =>
+            candidate.Origin == CodeFileBackupOrigin.MigrateCommand && !candidate.IsRestored);
 
         ///////////////////Early Out///////////////////
         if (backup == null)
         {
-            _dialogService.ShowMessage("This project has no code file migration to restore.", RestoreTitle);
+            string message = "This project has no code file migration to restore.";
+            CodeFileBackup? unknown = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.Unknown);
+            if (unknown != null)
+            {
+                message += "\n\nBackups made by older versions of Gum don't record whether a settings change made them, " +
+                    $"so they are not restored here. The newest one is in:\n{unknown.Folder}\n\n" +
+                    "Its manifest.json lists where each numbered copy came from.";
+            }
+            _dialogService.ShowMessage(message, RestoreTitle);
             return;
         }
 
@@ -130,16 +141,16 @@ public class CodeFileMigrator
 
         CodeFileRestoreResult result = _backupService.Restore(backup);
 
-        StringBuilder message = new StringBuilder($"Restored {result.Restored.Count} file(s).");
+        StringBuilder report = new StringBuilder($"Restored {result.Restored.Count} file(s).");
         if (result.SkippedBecauseChanged.Count > 0)
         {
-            message.Append("\n\nThese files changed after the migration, so they were left as they are:\n");
+            report.Append("\n\nThese files changed after the migration, so they were left as they are:\n");
             foreach (FilePath skipped in result.SkippedBecauseChanged)
             {
-                message.Append("  ").Append(skipped.FullPath).Append('\n');
+                report.Append("  ").Append(skipped.FullPath).Append('\n');
             }
         }
-        _dialogService.ShowMessage(message.ToString(), RestoreTitle);
+        _dialogService.ShowMessage(report.ToString(), RestoreTitle);
     }
 
     private static bool IsSkip(CodeFileMigrationAction action) =>

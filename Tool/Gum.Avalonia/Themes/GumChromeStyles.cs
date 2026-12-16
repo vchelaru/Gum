@@ -529,6 +529,7 @@ public static class GumChromeStyles
         foreach (Func<Selector?, Selector> icon in new Func<Selector?, Selector>[]
         {
             s => s.Is<GumIcon>(),
+            s => s.Is<Plugins.StateAnimation.EasingCurveIcon>(),
             s => s.Is<FluentIcon>(),
             s => s.OfType<Rectangle>().Class(Shell.AvaloniaContextMenus.TreeArtworkIconClass),
         })

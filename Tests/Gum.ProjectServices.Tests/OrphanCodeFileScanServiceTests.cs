@@ -488,6 +488,27 @@ public class OrphanCodeFileScanServiceTests : BaseTestClass
         orphans.ShouldBeEmpty();
     }
 
+    // The truncation warning names the folder that hit the limit, even when the new root is missing (#9283).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Scan_RecordsThePreviousCodeRoot_WhenItsWalkStopsAtTheFolderLimit(bool newRootExists)
+    {
+        CodeOutputProjectSettings previous = CreateProjectSettings();
+        previous.CodeProjectRoot = "OldCode/";
+        CodeOutputProjectSettings current = CreateProjectSettings();
+        current.CodeProjectRoot = "NewCode/";
+        if (newRootExists)
+        {
+            Directory.CreateDirectory(Path.Combine(_tempDirectory, "NewCode"));
+        }
+        Directory.CreateDirectory(Path.Combine(_tempDirectory, "OldCode", "a", "b"));
+        OrphanCodeFileScanResult result = CreateService(maxDirectories: 2).Scan(Project, current, previous);
+
+        result.TruncatedRoot.ShouldNotBeNull();
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(result.TruncatedRoot)).ShouldBe("OldCode", StringCompareShould.IgnoreCase);
+    }
+
     [Fact]
     public void Scan_WithPreviousSettings_AlsoFindsFilesUnderTheOldCodeRoot()
     {
@@ -707,7 +728,8 @@ public class OrphanCodeFileScanServiceTests : BaseTestClass
     private static IVariableRestrictions Supporting(params string[] standardTypes) =>
         new EngineProfileVariableRestrictions(new EngineProfile { SupportedStandardTypes = standardTypes.ToList() });
 
-    private OrphanCodeFileScanService CreateService(IVariableRestrictions? restrictions = null)
+    private OrphanCodeFileScanService CreateService(IVariableRestrictions? restrictions = null,
+        int maxDirectories = OrphanCodeFileScanService.MaxCodeRootDirectories)
     {
         ObjectFinder.Self.GumProjectSave = Project;
 
@@ -730,7 +752,10 @@ public class OrphanCodeFileScanServiceTests : BaseTestClass
             codeGenerator, codeGenNameVerifier, directoryProvider);
 
         return new OrphanCodeFileScanService(
-            codeGenerator, fileLocationsService, elementSettingsManager, directoryProvider);
+            codeGenerator, fileLocationsService, elementSettingsManager, directoryProvider)
+        {
+            MaxDirectories = maxDirectories
+        };
     }
 
     private static CodeOutputProjectSettings CreateProjectSettings() => new CodeOutputProjectSettings

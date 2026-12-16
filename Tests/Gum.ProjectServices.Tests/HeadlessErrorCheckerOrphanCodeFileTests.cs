@@ -21,7 +21,7 @@ public class HeadlessErrorCheckerOrphanCodeFileTests : BaseTestClass
 
     private void ArrangeOrphans(params OrphanCodeFile[] orphans) =>
         _provider.Setup(x => x.GetOrphans(It.IsAny<GumProjectSave>()))
-            .Returns(new OrphanCodeFileScanResult(orphans, isTruncated: false, codeRoot: null));
+            .Returns(new OrphanCodeFileScanResult(orphans, truncatedRoot: null, codeRoot: null));
 
     [Fact]
     public void GetAllErrors_ReportsOrphanAsWarningWithDetails_WhenNoElementMatches()

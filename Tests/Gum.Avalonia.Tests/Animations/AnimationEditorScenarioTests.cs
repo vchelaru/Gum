@@ -80,8 +80,8 @@ public class AnimationEditorScenarioTests
         editor.ViewModel.SelectedAnimation!.SelectedKeyframe.ShouldBeSameAs(released);
         editor.KeyframeList.SelectedItem.ShouldBeSameAs(released);
         editor.Detail.IsEffectivelyVisible.ShouldBeTrue();
-        editor.DetailCombos[0].Text.ShouldBe($"{Category}/Released");
-        editor.DetailTimeBox.Text.ShouldBe("1");
+        ((StatePickerRow)editor.StatePicker.SelectedItem!).StateName.ShouldBe($"{Category}/Released");
+        editor.DetailTimeBox.Text.ShouldBe("1.00");
         // Selecting a state keyframe selects its state in the tool, so the canvas shows it.
         editor.SelectedState.SelectedStateSave.ShouldBeSameAs(component.Categories[0].States.Single(state => state.Name == "Released"));
         editor.SaveFrame("select-marker");
@@ -116,14 +116,15 @@ public class AnimationEditorScenarioTests
         editor.Select(component);
         editor.AddAnimation("Walk");
         AnimatedKeyframeViewModel keyframe = editor.AddStateKeyframe($"{Category}/Pressed");
+        editor.AddStateKeyframe($"{Category}/Released");
+        editor.Click(editor.RowFor(editor.KeyframeList, keyframe));
 
-        editor.DetailCombos[1].SelectedItem = FlatRedBall.Glue.StateInterpolation.InterpolationType.Bounce;
-        editor.DetailCombos[2].SelectedItem = FlatRedBall.Glue.StateInterpolation.Easing.InOut;
+        editor.PickEasing(FlatRedBall.Glue.StateInterpolation.InterpolationType.Bounce, FlatRedBall.Glue.StateInterpolation.Easing.InOut);
         editor.Layout();
 
         keyframe.InterpolationType.ShouldBe(FlatRedBall.Glue.StateInterpolation.InterpolationType.Bounce);
         keyframe.Easing.ShouldBe(FlatRedBall.Glue.StateInterpolation.Easing.InOut);
-        AnimatedStateSave saved = editor.ReadSavedAnimations(component).ShouldNotBeNull().Animations.Single().States.Single();
+        AnimatedStateSave saved = editor.ReadSavedAnimations(component).ShouldNotBeNull().Animations.Single().States.First();
         saved.InterpolationType.ShouldBe(FlatRedBall.Glue.StateInterpolation.InterpolationType.Bounce);
         saved.Easing.ShouldBe(FlatRedBall.Glue.StateInterpolation.Easing.InOut);
     }
@@ -338,7 +339,7 @@ public class AnimationEditorScenarioTests
     }
 
     [AvaloniaFact]
-    public void TypingAMissingStateName_FlagsTheKeyframeAndItsAnimation_UntilAStateIsPicked()
+    public void AMissingStateName_FlagsTheKeyframeAndItsAnimation_UntilAStateIsPicked()
     {
         using AnimationEditorHarness editor = new AnimationEditorHarness();
         ComponentSave component = editor.AddComponent("Button", Category, "Pressed", "Released");
@@ -346,7 +347,10 @@ public class AnimationEditorScenarioTests
         AnimationViewModel walk = editor.AddAnimation("Walk");
         AnimatedKeyframeViewModel keyframe = editor.AddStateKeyframe($"{Category}/Pressed");
 
-        editor.TypeAndEnter(editor.StateComboTextBox, $"{Category}/Gone");
+        // A stale name, as a state renamed outside the tool leaves it.
+        keyframe.StateName = $"{Category}/Gone";
+        editor.Layout();
+        ((StatePickerRow)editor.StatePicker.SelectedItem!).StateName.ShouldBe($"{Category}/Gone", "the picker keeps a missing state rather than clearing it");
 
         keyframe.StateName.ShouldBe($"{Category}/Gone");
         keyframe.IsMissingReference.ShouldBeTrue();
@@ -356,7 +360,7 @@ public class AnimationEditorScenarioTests
         editor.ReadSavedAnimations(component).ShouldNotBeNull().Animations.Single().States.Single().StateName.ShouldBe($"{Category}/Gone");
         editor.SaveFrame("missing-state");
 
-        editor.DetailCombos[0].SelectedItem = $"{Category}/Released";
+        editor.PickState($"{Category}/Released");
         editor.Layout();
 
         keyframe.StateName.ShouldBe($"{Category}/Released");
@@ -375,7 +379,7 @@ public class AnimationEditorScenarioTests
         AnimatedKeyframeViewModel keyframe = editor.AddStateKeyframe($"{Category}/Pressed");
         ProjectFileSnapshot start = editor.StartScenario();
 
-        editor.DetailCombos[0].SelectedItem = $"{Category}/Released";
+        editor.PickState($"{Category}/Released");
         editor.Layout();
 
         editor.ReadSavedAnimations(component).ShouldNotBeNull().Animations.Single().States.Single().StateName.ShouldBe($"{Category}/Released");

@@ -21,6 +21,12 @@ public enum CodeFileBackupOrigin
     /// setting, so the undo is changing the setting back, and Restore skips these.
     /// </summary>
     SettingsChange,
+
+    /// <summary>
+    /// Written by a Gum version that did not record the origin. Settings edits made backups then too,
+    /// so Restore skips these rather than risk undoing one.
+    /// </summary>
+    Unknown,
 }
 
 /// <summary>A backup made before a code file migration: its folder and what it holds.</summary>
@@ -31,7 +37,7 @@ public class CodeFileBackup
     /// <summary>The backup's own folder under the backup root.</summary>
     public string Folder { get; }
 
-    /// <summary>What started the change. A backup written before this was recorded reads as <see cref="CodeFileBackupOrigin.MigrateCommand"/>.</summary>
+    /// <summary>What started the change. A backup written before this was recorded reads as <see cref="CodeFileBackupOrigin.Unknown"/>.</summary>
     public CodeFileBackupOrigin Origin { get; }
 
     /// <summary>The project the backup was made for.</summary>
@@ -43,14 +49,21 @@ public class CodeFileBackup
     /// <summary>Files the migration wrote after the backup, which Restore removes.</summary>
     public IReadOnlyList<CodeFileCreatedEntry> CreatedFiles => _createdFiles;
 
+    /// <summary>
+    /// Whether <see cref="CodeFileBackupService.Restore"/> already ran on this backup, including a
+    /// migration's own rollback after it stopped. The copies stay; Restore Last skips it.
+    /// </summary>
+    public bool IsRestored { get; internal set; }
+
     public CodeFileBackup(string folder, FilePath projectFile, IReadOnlyList<CodeFileBackupEntry> entries,
-        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        IEnumerable<CodeFileCreatedEntry> createdFiles, CodeFileBackupOrigin origin, bool isRestored = false)
     {
         Folder = folder;
         Origin = origin;
         ProjectFile = projectFile;
         Entries = entries;
         _createdFiles = createdFiles.ToList();
+        IsRestored = isRestored;
     }
 
     internal void AddCreatedFile(CodeFileCreatedEntry entry) => _createdFiles.Add(entry);
@@ -111,13 +124,13 @@ public class CodeFileRestoreResult
 /// <summary>
 /// Backs up the code files a migration is about to touch, outside the repo, and restores them.
 /// Each backup is a folder under <c>&lt;backup root&gt;/&lt;project key&gt;/</c> holding the copies
-/// and a <c>manifest.json</c>; only the newest <see cref="MaxBackupsPerProject"/> per project are kept.
+/// and a <c>manifest.json</c>; only the newest <see cref="MaxBackupsPerProject"/> per project and origin are kept.
 /// The manifest is rewritten after every <see cref="AddCreatedFile"/>, so a migration that stops
 /// partway (an error, a crash) still leaves a backup that Restore can fully undo.
 /// </summary>
 public class CodeFileBackupService
 {
-    /// <summary>How many backups a project keeps; creating one more deletes the oldest.</summary>
+    /// <summary>How many backups of each origin a project keeps; creating one more deletes the oldest of that origin.</summary>
     public const int MaxBackupsPerProject = 10;
 
     private const string ManifestFileName = "manifest.json";
@@ -135,10 +148,10 @@ public class CodeFileBackupService
 
     /// <summary>
     /// Copies <paramref name="files"/> into a new backup for <paramref name="projectFile"/>, then
-    /// deletes that project's backups beyond the newest <see cref="MaxBackupsPerProject"/>.
+    /// deletes that project's backups beyond the newest <see cref="MaxBackupsPerProject"/> of each origin.
     /// </summary>
     public CodeFileBackup Create(FilePath projectFile, IReadOnlyList<FilePath> files,
-        CodeFileBackupOrigin origin = CodeFileBackupOrigin.MigrateCommand)
+        CodeFileBackupOrigin origin)
     {
         string projectFolder = GetProjectFolder(projectFile);
         string folder = CreateUniqueFolder(projectFolder, _utcNow().ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture));
@@ -155,7 +168,11 @@ public class CodeFileBackupService
         CodeFileBackup backup = new CodeFileBackup(folder, projectFile, entries, Array.Empty<CodeFileCreatedEntry>(), origin);
         WriteManifest(backup);
 
-        foreach (CodeFileBackup old in List(projectFile).Skip(MaxBackupsPerProject))
+        // Per origin, so settings edits can't push out the Migrate Code Files backups Restore uses.
+        IEnumerable<CodeFileBackup> beyondLimit = List(projectFile)
+            .GroupBy(existing => existing.Origin)
+            .SelectMany(group => group.Skip(MaxBackupsPerProject));
+        foreach (CodeFileBackup old in beyondLimit)
         {
             Directory.Delete(old.Folder, recursive: true);
         }
@@ -246,6 +263,17 @@ public class CodeFileBackupService
             restored.Add(entry.OriginalPath);
         }
 
+        // The files are back either way; failing to record that only means Restore Last offers it again.
+        backup.IsRestored = true;
+        try
+        {
+            WriteManifest(backup);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            backup.IsRestored = false;
+        }
+
         return new CodeFileRestoreResult(restored, skipped);
     }
 
@@ -275,6 +303,7 @@ public class CodeFileBackupService
         {
             ProjectFile = backup.ProjectFile.FullPath,
             Origin = backup.Origin.ToString(),
+            Restored = backup.IsRestored,
             Entries = backup.Entries.Select(entry => new ManifestEntry
             {
                 OriginalPath = entry.OriginalPath.FullPath,
@@ -287,7 +316,11 @@ public class CodeFileBackupService
                 Sha256 = created.Sha256,
             }).ToList(),
         };
-        File.WriteAllText(Path.Combine(backup.Folder, ManifestFileName), JsonConvert.SerializeObject(manifest, Formatting.Indented));
+        // Written beside it and swapped in, so a write that stops partway leaves the previous manifest readable.
+        string path = Path.Combine(backup.Folder, ManifestFileName);
+        string staged = path + ".tmp";
+        File.WriteAllText(staged, JsonConvert.SerializeObject(manifest, Formatting.Indented));
+        File.Move(staged, path, overwrite: true);
     }
 
     private static CodeFileBackup? TryReadBackup(string folder)
@@ -305,11 +338,11 @@ public class CodeFileBackupService
                 .ToList();
             IEnumerable<CodeFileCreatedEntry> createdFiles = (manifest.CreatedFiles ?? new List<ManifestCreatedFile>())
                 .Select(created => new CodeFileCreatedEntry(new FilePath(created.Path), created.Sha256));
-            // Older manifests have no origin; only the Migrate Code Files command made backups then.
-            CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed)
+            // Older manifests have no origin, and both Migrate Code Files and settings edits wrote them.
+            CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed) && Enum.IsDefined(parsed)
                 ? parsed
-                : CodeFileBackupOrigin.MigrateCommand;
-            return new CodeFileBackup(folder, new FilePath(manifest.ProjectFile), entries, createdFiles, origin);
+                : CodeFileBackupOrigin.Unknown;
+            return new CodeFileBackup(folder, new FilePath(manifest.ProjectFile), entries, createdFiles, origin, manifest.Restored);
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException)
         {
@@ -323,6 +356,8 @@ public class CodeFileBackupService
     {
         public string ProjectFile { get; set; } = string.Empty;
         public string? Origin { get; set; }
+        // Absent from manifests written before it existed, which reads as not restored.
+        public bool Restored { get; set; }
         public List<ManifestEntry> Entries { get; set; } = new List<ManifestEntry>();
         public List<ManifestCreatedFile>? CreatedFiles { get; set; } = new List<ManifestCreatedFile>();
     }
