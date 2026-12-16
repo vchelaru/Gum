@@ -267,6 +267,43 @@ public class CodeFileBackupServiceTests : IDisposable
         result.SkippedBecauseChanged.ShouldBe(new[] { file });
     }
 
+    [Fact]
+    public void Create_KeepsTheNewestHandStartedMigration_WhenTenSettingsChangesFollowIt()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup migration = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        for (int i = 0; i < CodeFileBackupService.MaxBackupsPerProject; i++)
+        {
+            _now = _now.AddMinutes(1);
+            service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+        }
+
+        service.List(_projectFile).ShouldContain(backup => backup.Folder == migration.Folder);
+    }
+
+    // Manifests written before the flag existed have no "Restored" and read as not restored.
+    [Fact]
+    public void Restore_MarksTheBackupRestored_KeepingItsCopies()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup older = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        ReplaceInManifest(older, "\"Restored\": false,", "");
+        _now = _now.AddMinutes(1);
+        CodeFileBackup newer = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(file.FullPath);
+
+        service.Restore(newer);
+
+        service.List(_projectFile).Select(backup => (backup.Folder, backup.IsRestored)).ShouldBe(new[]
+        {
+            (newer.Folder, true),
+            (older.Folder, false),
+        });
+        File.Exists(Path.Combine(newer.Folder, newer.Entries[0].BackupFileName)).ShouldBeTrue();
+    }
+
     private static void RewriteInPlace(CodeFileBackupService service, CodeFileBackup backup, FilePath file, string contents)
     {
         File.WriteAllText(file.FullPath, contents);

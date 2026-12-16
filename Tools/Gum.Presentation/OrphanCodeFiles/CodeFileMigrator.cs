@@ -106,13 +106,14 @@ public class CodeFileMigrator
 
     /// <summary>
     /// After a confirmation, undoes the project's newest migration started from the Content menu and reports
-    /// files left as they were. Backups made for a settings edit, or with no recorded origin, are skipped;
-    /// see <see cref="CodeFileBackupOrigin"/>.
+    /// files left as they were. Backups already restored, made for a settings edit, or with no recorded
+    /// origin are skipped; see <see cref="CodeFileBackupOrigin"/>.
     /// </summary>
     public void RestoreLast(FilePath projectFile)
     {
         IReadOnlyList<CodeFileBackup> backups = _backupService.List(projectFile);
-        CodeFileBackup? backup = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
+        CodeFileBackup? backup = backups.FirstOrDefault(candidate =>
+            candidate.Origin == CodeFileBackupOrigin.MigrateCommand && !candidate.IsRestored);
 
         ///////////////////Early Out///////////////////
         if (backup == null)
