@@ -13,6 +13,9 @@
       <Name>Enabled</Name>
     </State>
     <State>
+      <Name>Disabled</Name>
+    </State>
+    <State>
       <Name>Highlighted</Name>
     </State>
     <State>
@@ -20,9 +23,6 @@
     </State>
     <State>
       <Name>Focused</Name>
-    </State>
-    <State>
-      <Name>Disabled</Name>
     </State>
   </Category>
   <RequiredInstances />

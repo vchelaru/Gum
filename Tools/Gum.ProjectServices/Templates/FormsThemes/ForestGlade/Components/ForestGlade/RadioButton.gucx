@@ -257,342 +257,6 @@
   <Category>
     <Name>RadioButtonCategory</Name>
     <State>
-      <Name>EnabledOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">76</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">140</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>FocusedOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">8</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>DisabledFocusedOff</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">8</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-    </State>
-    <State>
       <Name>EnabledOn</Name>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -641,7 +305,7 @@
       </Variable>
     </State>
     <State>
-      <Name>HighlightedOn</Name>
+      <Name>DisabledOn</Name>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -655,19 +319,19 @@
         <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
+        <Value xsi:type="xsd:int">18</Value>
       </Variable>
       <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
+        <Value xsi:type="xsd:int">16</Value>
       </Variable>
       <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
+        <Value xsi:type="xsd:int">8</Value>
       </Variable>
       <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">117</Value>
@@ -679,67 +343,19 @@
         <Value xsi:type="xsd:int">232</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
+        <Value xsi:type="xsd:int">88</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
+        <Value xsi:type="xsd:int">106</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
     </State>
     <State>
-      <Name>FocusedOn</Name>
+      <Name>HighlightedOn</Name>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOn</Name>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">117</Value>
@@ -833,7 +449,199 @@
       </Variable>
     </State>
     <State>
-      <Name>DisabledOn</Name>
+      <Name>HighlightedFocusedOn</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">16</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">8</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">26</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>EnabledOff</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">76</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledOff</Name>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
@@ -881,7 +689,199 @@
       </Variable>
     </State>
     <State>
-      <Name>DisabledFocusedOn</Name>
+      <Name>HighlightedOff</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">140</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerDot.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerDot.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="OuterCircle.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledFocusedOff</Name>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>

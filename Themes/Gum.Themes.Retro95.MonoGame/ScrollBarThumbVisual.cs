@@ -45,15 +45,15 @@ public class ScrollBarThumbVisual : InteractiveGue
 
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.Surface));
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.Surface));
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.SurfaceHover));
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(mode: BevelMode.Sunken, fill: Retro95Styling.ActiveStyle.Colors.Surface));
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.Surface));
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.SurfaceHover));
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
             () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.Surface));
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(mode: BevelMode.Raised, fill: Retro95Styling.ActiveStyle.Colors.Surface));

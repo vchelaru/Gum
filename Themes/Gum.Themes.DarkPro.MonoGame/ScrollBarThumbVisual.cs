@@ -79,23 +79,23 @@ public class ScrollBarThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.Border);
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.DisabledBorder);
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.BorderHover);
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.Muted);
 
+        Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
+            () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.BorderHover);
+
         // No focus ring on a scroll-bar thumb — keyboard scroll focus lives
         // on the scrollable container, not the thumb itself. Match the
         // Enabled / Highlighted look so a focused thumb still de-emphasizes.
         Add(_buttonCategory, FrameworkElement.FocusedStateName,
             () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.Border);
-
-        Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
-            () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.BorderHover);
-
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.DisabledBorder);
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => _body.FillColor = DarkProStyling.ActiveStyle.Colors.DisabledBorder);

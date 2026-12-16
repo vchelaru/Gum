@@ -133,6 +133,10 @@ public class SliderThumbVisual : InteractiveGue
             () => Apply(centre: restCentre, edge: restEdge, border: new Color(232, 255, 117, 128),
                 gradient: true, ring: false, showShadow: true, blur: ShadowBlur));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(centre: disabledFlat, edge: disabledFlat, border: new Color(232, 255, 117, 26),
+                gradient: false, ring: false, showShadow: false, blur: 0f));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(centre: restCentre, edge: restEdge, border: ForestGladeStyling.ActiveStyle.Colors.SunPale,
                 gradient: true, ring: false, showShadow: true, blur: ShadowBlurHover));
@@ -141,17 +145,13 @@ public class SliderThumbVisual : InteractiveGue
             () => Apply(centre: pushedCentre, edge: pushedEdge, border: ForestGladeStyling.ActiveStyle.Colors.SunPale,
                 gradient: true, ring: false, showShadow: true, blur: ShadowBlurHover));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(centre: restCentre, edge: restEdge, border: ForestGladeStyling.ActiveStyle.Colors.SunPale,
-                gradient: true, ring: true, showShadow: true, blur: ShadowBlur));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(centre: restCentre, edge: restEdge, border: ForestGladeStyling.ActiveStyle.Colors.SunPale,
                 gradient: true, ring: true, showShadow: true, blur: ShadowBlurHover));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(centre: disabledFlat, edge: disabledFlat, border: new Color(232, 255, 117, 26),
-                gradient: false, ring: false, showShadow: false, blur: 0f));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(centre: restCentre, edge: restEdge, border: ForestGladeStyling.ActiveStyle.Colors.SunPale,
+                gradient: true, ring: true, showShadow: true, blur: ShadowBlur));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(centre: disabledFlat, edge: disabledFlat, border: new Color(232, 255, 117, 26),

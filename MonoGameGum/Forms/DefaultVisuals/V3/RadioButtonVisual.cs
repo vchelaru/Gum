@@ -266,91 +266,93 @@ public class RadioButtonVisual : InteractiveGue
     private void DefineDynamicStyleChanges()
     {
         // Enabled (On/Off)
+        // Listed in FrameworkElement.CanonicalStateOrder.
         RadioButtonCategory.States.Add(States.EnabledOn);
+        RadioButtonCategory.States.Add(States.DisabledOn);
+        RadioButtonCategory.States.Add(States.HighlightedOn);
+        RadioButtonCategory.States.Add(States.PushedOn);
+        RadioButtonCategory.States.Add(States.HighlightedFocusedOn);
+        RadioButtonCategory.States.Add(States.FocusedOn);
+        RadioButtonCategory.States.Add(States.DisabledFocusedOn);
+        RadioButtonCategory.States.Add(States.EnabledOff);
+        RadioButtonCategory.States.Add(States.DisabledOff);
+        RadioButtonCategory.States.Add(States.HighlightedOff);
+        RadioButtonCategory.States.Add(States.PushedOff);
+        RadioButtonCategory.States.Add(States.HighlightedFocusedOff);
+        RadioButtonCategory.States.Add(States.FocusedOff);
+        RadioButtonCategory.States.Add(States.DisabledFocusedOff);
+
         States.EnabledOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, RadioColor, false, true);
         };
 
-        RadioButtonCategory.States.Add(States.EnabledOff);
         States.EnabledOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, RadioColor, false, false);
         };
 
         // Disabled (On/Off)
-        RadioButtonCategory.States.Add(States.DisabledOn);
         States.DisabledOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), RadioColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), false, true);
         };
 
-        RadioButtonCategory.States.Add(States.DisabledOff);
         States.DisabledOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), RadioColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), false, false);
         };
 
         // Disabled Focused (On/Off)
-        RadioButtonCategory.States.Add(States.DisabledFocusedOn);
         States.DisabledFocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), RadioColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), true, true);
         };
 
-        RadioButtonCategory.States.Add(States.DisabledFocusedOff);
         States.DisabledFocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), RadioColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), true, false);
         };
 
         // Focused (On/Off)
-        RadioButtonCategory.States.Add(States.FocusedOn);
         States.FocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, RadioColor, true, true);
         };
 
-        RadioButtonCategory.States.Add(States.FocusedOff);
         States.FocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, RadioColor, true, false);
         };
 
         // Highlighted (On/Off)
-        RadioButtonCategory.States.Add(States.HighlightedOn);
         States.HighlightedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, RadioColor, false, true);
         };
 
-        RadioButtonCategory.States.Add(States.HighlightedOff);
         States.HighlightedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, RadioColor, false, false);
         };
 
         // Highlighted Focused (On/Off)
-        RadioButtonCategory.States.Add(States.HighlightedFocusedOn);
         States.HighlightedFocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, RadioColor, true, true);
         };
 
-        RadioButtonCategory.States.Add(States.HighlightedFocusedOff);
         States.HighlightedFocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, RadioColor, true, false);
         };
 
         // Pushed (On/Off)
-        RadioButtonCategory.States.Add(States.PushedOn);
         States.PushedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor, RadioColor, false, true);
         };
 
-        RadioButtonCategory.States.Add(States.PushedOff);
         States.PushedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor, RadioColor, false, false);

@@ -87,20 +87,20 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: BubblegumStyling.ActiveStyle.Colors.White, border: BubblegumStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: BubblegumStyling.ActiveStyle.Colors.DisabledFill, border: BubblegumStyling.ActiveStyle.Colors.Disabled, ring: false, showShadow: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: BubblegumStyling.ActiveStyle.Colors.White, border: BubblegumStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: BubblegumStyling.ActiveStyle.Colors.AccentLight, border: BubblegumStyling.ActiveStyle.Colors.AccentDark, ring: false, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: BubblegumStyling.ActiveStyle.Colors.White, border: BubblegumStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: BubblegumStyling.ActiveStyle.Colors.White, border: BubblegumStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: BubblegumStyling.ActiveStyle.Colors.DisabledFill, border: BubblegumStyling.ActiveStyle.Colors.Disabled, ring: false, showShadow: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: BubblegumStyling.ActiveStyle.Colors.White, border: BubblegumStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: BubblegumStyling.ActiveStyle.Colors.DisabledFill, border: BubblegumStyling.ActiveStyle.Colors.Disabled, ring: true, showShadow: false));

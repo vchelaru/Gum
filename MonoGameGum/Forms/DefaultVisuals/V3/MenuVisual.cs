@@ -137,10 +137,11 @@ public class MenuVisual : InteractiveGue
         // Like WPF, focus shows only through the highlighted top-level item, so these states change
         // nothing on the menu itself. They exist so the Menu control's state application finds them.
         States = new MenuCategoryStates();
+        // Listed in FrameworkElement.CanonicalStateOrder.
         MenuCategory.States.Add(States.Enabled);
         MenuCategory.States.Add(States.Disabled);
-        MenuCategory.States.Add(States.DisabledFocused);
         MenuCategory.States.Add(States.Focused);
+        MenuCategory.States.Add(States.DisabledFocused);
 
         BackgroundColor = Styling.ActiveStyle.Colors.InputBackground;
 

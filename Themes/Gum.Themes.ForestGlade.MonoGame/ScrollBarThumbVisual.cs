@@ -87,20 +87,20 @@ public class ScrollBarThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => ApplyGradient(restTop, restBottom, gradient: true));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => ApplyGradient(ForestGladeStyling.ActiveStyle.Colors.Disabled, ForestGladeStyling.ActiveStyle.Colors.Disabled, gradient: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => ApplyGradient(hoverTop, hoverBottom, gradient: true));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => ApplyGradient(hoverTop, hoverBottom, gradient: true));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => ApplyGradient(restTop, restBottom, gradient: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => ApplyGradient(hoverTop, hoverBottom, gradient: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => ApplyGradient(ForestGladeStyling.ActiveStyle.Colors.Disabled, ForestGladeStyling.ActiveStyle.Colors.Disabled, gradient: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => ApplyGradient(restTop, restBottom, gradient: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => ApplyGradient(ForestGladeStyling.ActiveStyle.Colors.Disabled, ForestGladeStyling.ActiveStyle.Colors.Disabled, gradient: false));

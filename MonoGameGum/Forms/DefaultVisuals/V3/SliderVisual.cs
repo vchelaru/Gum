@@ -201,43 +201,45 @@ public class SliderVisual : InteractiveGue
     private void DefineDynamicStyleChanges()
     {
         // Enabled (On/Off)
+        // Listed in FrameworkElement.CanonicalStateOrder.
         SliderCategory.States.Add(States.Enabled);
+        SliderCategory.States.Add(States.Disabled);
+        SliderCategory.States.Add(States.Highlighted);
+        SliderCategory.States.Add(States.Pushed);
+        SliderCategory.States.Add(States.HighlightedFocused);
+        SliderCategory.States.Add(States.Focused);
+        SliderCategory.States.Add(States.DisabledFocused);
+
         States.Enabled.Apply = () =>
         {
             SetValuesForState(isFocused: false, isEnabled: true);
         };
 
-        SliderCategory.States.Add(States.Disabled);
         States.Disabled.Apply = () =>
         {
             SetValuesForState(isFocused: false, isEnabled: false);
         };
 
-        SliderCategory.States.Add(States.DisabledFocused);
         States.DisabledFocused.Apply = () =>
         {
             SetValuesForState(isFocused: true, isEnabled: false);
         };
 
-        SliderCategory.States.Add(States.Focused);
         States.Focused.Apply = () =>
         {
             SetValuesForState(isFocused: true, isEnabled: true);
         };
 
-        SliderCategory.States.Add(States.Highlighted);
         States.Highlighted.Apply = () =>
         {
             SetValuesForState(isFocused: false, isEnabled: true);
         };
 
-        SliderCategory.States.Add(States.HighlightedFocused);
         States.HighlightedFocused.Apply = () =>
         {
             SetValuesForState(isFocused: true, isEnabled: true);
         };
 
-        SliderCategory.States.Add(States.Pushed);
         States.Pushed.Apply = () =>
         {
             SetValuesForState(isFocused: false, isEnabled: true);

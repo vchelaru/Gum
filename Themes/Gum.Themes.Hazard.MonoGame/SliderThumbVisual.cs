@@ -63,20 +63,20 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.Accent, ring: false));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: HazardStyling.ActiveStyle.Colors.Border, ring: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentHover, ring: false));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentDark, ring: false));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: HazardStyling.ActiveStyle.Colors.Accent, ring: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.AccentHover, ring: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: HazardStyling.ActiveStyle.Colors.Border, ring: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: HazardStyling.ActiveStyle.Colors.Accent, ring: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: HazardStyling.ActiveStyle.Colors.Border, ring: true));

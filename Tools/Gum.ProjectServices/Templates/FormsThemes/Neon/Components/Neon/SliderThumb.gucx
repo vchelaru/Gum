@@ -210,6 +210,44 @@
       </VariableList>
     </State>
     <State>
+      <Name>Disabled</Name>
+      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="Body.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Body.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Highlighted</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">34</Value>
@@ -286,44 +324,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>Focused</Name>
-      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="Body.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Body.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">34</Value>
@@ -362,30 +362,30 @@
       </VariableList>
     </State>
     <State>
-      <Name>Disabled</Name>
+      <Name>Focused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">34</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">13</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">13</Value>
       </Variable>
       <Variable Type="bool" Name="Body.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="Body.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="Body.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">229</Value>
       </Variable>
       <Variable Type="int" Name="Body.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -394,8 +394,8 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>

@@ -73,20 +73,20 @@ public class ScrollBarThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Coral);
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Disabled);
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.CoralDark);
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.CoralDark);
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Coral);
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.CoralDark);
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Disabled);
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Coral);
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => _body.FillColor = MeadowStyling.ActiveStyle.Colors.Disabled);

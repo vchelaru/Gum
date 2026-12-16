@@ -165,19 +165,20 @@ public class TabItemVisual : InteractiveGue
         States = new TabItemCategoryStates();
         AddState(States.Selected, isSelected: true, Interaction.None, isFocused: false);
         AddState(States.Unselected, isSelected: false, Interaction.None, isFocused: false);
+        // Listed in FrameworkElement.CanonicalStateOrder.
         AddState(States.EnabledOn, isSelected: true, Interaction.None, isFocused: false);
-        AddState(States.EnabledOff, isSelected: false, Interaction.None, isFocused: false);
-        AddState(States.HighlightedOn, isSelected: true, Interaction.Highlighted, isFocused: false);
-        AddState(States.HighlightedOff, isSelected: false, Interaction.Highlighted, isFocused: false);
-        AddState(States.PushedOn, isSelected: true, Interaction.Pushed, isFocused: false);
-        AddState(States.PushedOff, isSelected: false, Interaction.Pushed, isFocused: false);
         AddState(States.DisabledOn, isSelected: true, Interaction.Disabled, isFocused: false);
-        AddState(States.DisabledOff, isSelected: false, Interaction.Disabled, isFocused: false);
-        AddState(States.FocusedOn, isSelected: true, Interaction.None, isFocused: true);
-        AddState(States.FocusedOff, isSelected: false, Interaction.None, isFocused: true);
+        AddState(States.HighlightedOn, isSelected: true, Interaction.Highlighted, isFocused: false);
+        AddState(States.PushedOn, isSelected: true, Interaction.Pushed, isFocused: false);
         AddState(States.HighlightedFocusedOn, isSelected: true, Interaction.Highlighted, isFocused: true);
-        AddState(States.HighlightedFocusedOff, isSelected: false, Interaction.Highlighted, isFocused: true);
+        AddState(States.FocusedOn, isSelected: true, Interaction.None, isFocused: true);
         AddState(States.DisabledFocusedOn, isSelected: true, Interaction.Disabled, isFocused: true);
+        AddState(States.EnabledOff, isSelected: false, Interaction.None, isFocused: false);
+        AddState(States.DisabledOff, isSelected: false, Interaction.Disabled, isFocused: false);
+        AddState(States.HighlightedOff, isSelected: false, Interaction.Highlighted, isFocused: false);
+        AddState(States.PushedOff, isSelected: false, Interaction.Pushed, isFocused: false);
+        AddState(States.HighlightedFocusedOff, isSelected: false, Interaction.Highlighted, isFocused: true);
+        AddState(States.FocusedOff, isSelected: false, Interaction.None, isFocused: true);
         AddState(States.DisabledFocusedOff, isSelected: false, Interaction.Disabled, isFocused: true);
 
         if (tryCreateFormsObject)

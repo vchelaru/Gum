@@ -198,44 +198,9 @@
       </VariableList>
     </State>
     <State>
-      <Name>DisabledFocused</Name>
-      <Variable Type="ButtonCategory" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">DisabledFocused</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="TrackBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TrackBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>Focused</Name>
-      <Variable Type="ButtonCategory" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Focused</Value>
+      <Name>Highlighted</Name>
+      <Variable Type="string" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Highlighted</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">48</Value>
@@ -268,9 +233,9 @@
       </VariableList>
     </State>
     <State>
-      <Name>Highlighted</Name>
-      <Variable Type="string" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Highlighted</Value>
+      <Name>Pushed</Name>
+      <Variable Type="ButtonCategory" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Pushed</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">48</Value>
@@ -338,9 +303,9 @@
       </VariableList>
     </State>
     <State>
-      <Name>Pushed</Name>
+      <Name>Focused</Name>
       <Variable Type="ButtonCategory" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Pushed</Value>
+        <Value xsi:type="xsd:string">Focused</Value>
       </Variable>
       <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">48</Value>
@@ -369,6 +334,41 @@
         <Value>
           <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledFocused</Name>
+      <Variable Type="ButtonCategory" Name="ThumbInstance.ButtonCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">DisabledFocused</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="TrackBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TrackBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
         </Value>
       </VariableList>
     </State>

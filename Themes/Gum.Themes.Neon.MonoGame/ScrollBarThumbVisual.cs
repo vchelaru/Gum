@@ -76,20 +76,20 @@ public class ScrollBarThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumb);
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => _body.FillColor = NeonStyling.ActiveStyle.Colors.Disabled);
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumbHover);
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumbHover);
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumb);
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumbHover);
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => _body.FillColor = NeonStyling.ActiveStyle.Colors.Disabled);
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => _body.FillColor = NeonStyling.ActiveStyle.Colors.ScrollThumb);
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => _body.FillColor = NeonStyling.ActiveStyle.Colors.Disabled);

@@ -260,43 +260,45 @@ public class ListBoxVisual : InteractiveGue
 
     private void DefineDynamicStyleChanges()
     {
+        // Listed in FrameworkElement.CanonicalStateOrder.
         ListBoxCategory.States.Add(States.Enabled);
+        ListBoxCategory.States.Add(States.Disabled);
+        ListBoxCategory.States.Add(States.Highlighted);
+        ListBoxCategory.States.Add(States.Pushed);
+        ListBoxCategory.States.Add(States.HighlightedFocused);
+        ListBoxCategory.States.Add(States.Focused);
+        ListBoxCategory.States.Add(States.DisabledFocused);
+
         States.Enabled.Apply = () =>
         {
             SetValuesForState(false, BackgroundColor);
         };
 
-        ListBoxCategory.States.Add(States.Disabled);
         States.Disabled.Apply = () =>
         {
             SetValuesForState(false, BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken));
         };
 
-        ListBoxCategory.States.Add(States.DisabledFocused);
         States.DisabledFocused.Apply = () =>
         {
             SetValuesForState(true, BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken));
         };
 
-        ListBoxCategory.States.Add(States.Focused);
         States.Focused.Apply = () =>
         {
             SetValuesForState(true, BackgroundColor);
         };
 
-        ListBoxCategory.States.Add(States.Highlighted);
         States.Highlighted.Apply = () =>
         {
             SetValuesForState(false, BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleLighten));
         };
 
-        ListBoxCategory.States.Add(States.HighlightedFocused);
         States.HighlightedFocused.Apply = () =>
         {
             SetValuesForState(true, BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleLighten));
         };
 
-        ListBoxCategory.States.Add(States.Pushed);
         States.Pushed.Apply = () =>
         {
             SetValuesForState(false, BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken));

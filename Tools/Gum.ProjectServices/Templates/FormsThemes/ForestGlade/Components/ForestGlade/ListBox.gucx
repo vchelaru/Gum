@@ -405,6 +405,33 @@
       </Variable>
     </State>
     <State>
+      <Name>Disabled</Name>
+      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">50</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">25</Value>
+      </Variable>
+      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">8</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+    </State>
+    <State>
       <Name>Highlighted</Name>
       <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">240</Value>
@@ -459,33 +486,6 @@
       </Variable>
     </State>
     <State>
-      <Name>Focused</Name>
-      <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">36</Value>
-      </Variable>
-      <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-    </State>
-    <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -513,30 +513,30 @@
       </Variable>
     </State>
     <State>
-      <Name>Disabled</Name>
+      <Name>Focused</Name>
       <Variable Type="int" Name="Border.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">50</Value>
-      </Variable>
-      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
       </Variable>
+      <Variable Type="int" Name="Border.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="Border.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
       <Variable Type="int" Name="Border.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
+        <Value xsi:type="xsd:int">71</Value>
       </Variable>
       <Variable Type="int" Name="Fill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
+        <Value xsi:type="xsd:int">36</Value>
       </Variable>
       <Variable Type="int" Name="Fill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">25</Value>
+        <Value xsi:type="xsd:int">32</Value>
       </Variable>
       <Variable Type="int" Name="Fill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">8</Value>
+        <Value xsi:type="xsd:int">3</Value>
       </Variable>
       <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
     </State>
     <State>

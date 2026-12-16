@@ -92,6 +92,28 @@
       </VariableList>
     </State>
     <State>
+      <Name>Disabled</Name>
+      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Body.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Highlighted</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">200</Value>
@@ -136,28 +158,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>Focused</Name>
-      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">96</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Body.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Muted.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">200</Value>
@@ -180,15 +180,15 @@
       </VariableList>
     </State>
     <State>
-      <Name>Disabled</Name>
+      <Name>Focused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">128</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">96</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -197,7 +197,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>FillColor = Components/Neon/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
     </State>

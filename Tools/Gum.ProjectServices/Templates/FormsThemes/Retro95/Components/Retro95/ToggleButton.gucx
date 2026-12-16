@@ -163,50 +163,6 @@
   <Category>
     <Name>ToggleCategory</Name>
     <State>
-      <Name>EnabledOff</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Raised</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>EnabledOn</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Sunken</Value>
@@ -247,50 +203,6 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>Color = Components/Retro95/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Raised</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Retro95/Styles.DisabledText.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -339,95 +251,7 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Raised</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">202</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">202</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">202</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.SurfaceHover.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedOn</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Sunken</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Sunken</Value>
       </Variable>
@@ -515,7 +339,139 @@
       </VariableList>
     </State>
     <State>
-      <Name>FocusedOff</Name>
+      <Name>HighlightedFocusedOn</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Sunken</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Sunken</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Raised</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Retro95/Styles.DisabledText.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>EnabledOff</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Raised</Value>
       </Variable>
@@ -559,7 +515,95 @@
       </VariableList>
     </State>
     <State>
-      <Name>FocusedOn</Name>
+      <Name>DisabledOff</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Raised</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">192</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Retro95/Styles.DisabledText.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedOff</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">Raised</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">202</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">202</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">202</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.SurfaceHover.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Retro95/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Sunken</Value>
       </Variable>
@@ -647,9 +691,9 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedFocusedOn</Name>
+      <Name>FocusedOff</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Sunken</Value>
+        <Value xsi:type="xsd:string">Raised</Value>
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">192</Value>
@@ -692,50 +736,6 @@
     </State>
     <State>
       <Name>DisabledFocusedOff</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Raised</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Retro95/Styles.DisabledText.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledFocusedOn</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Raised</Value>
       </Variable>

@@ -290,49 +290,45 @@ public class ComboBoxVisual : InteractiveGue
 
     private void DefineDynamicStyleChanges()
     {
+        // Listed in FrameworkElement.CanonicalStateOrder.
         ComboBoxCategory.States.Add(States.Enabled);
+        ComboBoxCategory.States.Add(States.Disabled);
+        ComboBoxCategory.States.Add(States.Highlighted);
+        ComboBoxCategory.States.Add(States.Pushed);
+        ComboBoxCategory.States.Add(States.HighlightedFocused);
+        ComboBoxCategory.States.Add(States.Focused);
+        ComboBoxCategory.States.Add(States.DisabledFocused);
+
         States.Enabled.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor, ForegroundColor, false);
         };
 
-        ComboBoxCategory.States.Add(States.Disabled);
         States.Disabled.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), false);
         };
 
-        ComboBoxCategory.States.Add(States.DisabledFocused);
         States.DisabledFocused.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), true);
         };
 
-        ComboBoxCategory.States.Add(States.Focused);
         States.Focused.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, ForegroundColor, true);
         };
 
-        ComboBoxCategory.States.Add(States.Highlighted);
-        States.Highlighted.Apply = () =>
-        {
-            SetValuesForState(BackgroundColor, ForegroundColor, ForegroundColor, true);
-        };
-
-        ComboBoxCategory.States.Add(States.Highlighted);
         States.Highlighted.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), false);
         };
 
-        ComboBoxCategory.States.Add(States.HighlightedFocused);
         States.HighlightedFocused.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), true);
         };
 
-        ComboBoxCategory.States.Add(States.Pushed);
         States.Pushed.Apply = () =>
         {
             SetValuesForState(BackgroundColor, DropdownIndicatorColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), true);

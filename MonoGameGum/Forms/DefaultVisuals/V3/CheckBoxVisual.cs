@@ -256,40 +256,57 @@ public class CheckBoxVisual : InteractiveGue
     private void DefineDynamicStyleChanges()
     {
         // Enabled (On/Off/Indeterminate)
+        // Listed in FrameworkElement.CanonicalStateOrder.
         CheckboxCategory.States.Add(States.EnabledOn);
+        CheckboxCategory.States.Add(States.DisabledOn);
+        CheckboxCategory.States.Add(States.HighlightedOn);
+        CheckboxCategory.States.Add(States.PushedOn);
+        CheckboxCategory.States.Add(States.HighlightedFocusedOn);
+        CheckboxCategory.States.Add(States.FocusedOn);
+        CheckboxCategory.States.Add(States.DisabledFocusedOn);
+        CheckboxCategory.States.Add(States.EnabledOff);
+        CheckboxCategory.States.Add(States.DisabledOff);
+        CheckboxCategory.States.Add(States.HighlightedOff);
+        CheckboxCategory.States.Add(States.PushedOff);
+        CheckboxCategory.States.Add(States.HighlightedFocusedOff);
+        CheckboxCategory.States.Add(States.FocusedOff);
+        CheckboxCategory.States.Add(States.DisabledFocusedOff);
+        CheckboxCategory.States.Add(States.EnabledIndeterminate);
+        CheckboxCategory.States.Add(States.DisabledIndeterminate);
+        CheckboxCategory.States.Add(States.HighlightedIndeterminate);
+        CheckboxCategory.States.Add(States.PushedIndeterminate);
+        CheckboxCategory.States.Add(States.HighlightedFocusedIndeterminate);
+        CheckboxCategory.States.Add(States.FocusedIndeterminate);
+        CheckboxCategory.States.Add(States.DisabledFocusedIndeterminate);
+
         States.EnabledOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.EnabledOff);
         States.EnabledOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, false, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.EnabledIndeterminate);
         States.EnabledIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Dash);
         };
 
         // Disabled (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.DisabledOn);
         States.DisabledOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
                 ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), CheckColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), false, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.DisabledOff);
         States.DisabledOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
                 ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), CheckColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), false, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.DisabledIndeterminate);
         States.DisabledIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
@@ -297,21 +314,18 @@ public class CheckBoxVisual : InteractiveGue
         };
 
         // Disabled Focused (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.DisabledFocusedOn);
         States.DisabledFocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
                 ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), CheckColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), true, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.DisabledFocusedOff);
         States.DisabledFocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
                 ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), CheckColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleSuperDarken), true, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.DisabledFocusedIndeterminate);
         States.DisabledFocusedIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), 
@@ -319,76 +333,64 @@ public class CheckBoxVisual : InteractiveGue
         };
 
         // Focused (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.FocusedOn);
         States.FocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, true, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.FocusedOff);
         States.FocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, true, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.FocusedIndeterminate);
         States.FocusedIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor, ForegroundColor, CheckColor, true, true, Styling.ActiveStyle.Icons.Dash);
         };
 
         // Highlighted (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.HighlightedOn);
         States.HighlightedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.HighlightedOff);
         States.HighlightedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, false, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.HighlightedIndeterminate);
         States.HighlightedIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Dash);
         };
 
         // Highlighted Focused (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.HighlightedFocusedOn);
         States.HighlightedFocusedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, true, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.HighlightedFocusedOff);
         States.HighlightedFocusedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, true, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.HighlightedFocusedIndeterminate);
         States.HighlightedFocusedIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), ForegroundColor, CheckColor, true, true, Styling.ActiveStyle.Icons.Dash);
         };
 
         // Pushed (On/Off/Indeterminate)
-        CheckboxCategory.States.Add(States.PushedOn);
         States.PushedOn.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.PushedOff);
         States.PushedOff.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor, CheckColor, false, false, Styling.ActiveStyle.Icons.Check);
         };
 
-        CheckboxCategory.States.Add(States.PushedIndeterminate);
         States.PushedIndeterminate.Apply = () =>
         {
             SetValuesForState(BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), ForegroundColor, CheckColor, false, true, Styling.ActiveStyle.Icons.Dash);

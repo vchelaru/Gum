@@ -19,40 +19,40 @@
       <Name>EnabledOn</Name>
     </State>
     <State>
-      <Name>EnabledOff</Name>
-    </State>
-    <State>
       <Name>DisabledOn</Name>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
     </State>
     <State>
       <Name>HighlightedOn</Name>
     </State>
     <State>
-      <Name>HighlightedOff</Name>
-    </State>
-    <State>
       <Name>PushedOn</Name>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
-    </State>
-    <State>
-      <Name>FocusedOn</Name>
-    </State>
-    <State>
-      <Name>FocusedOff</Name>
     </State>
     <State>
       <Name>HighlightedFocusedOn</Name>
     </State>
     <State>
-      <Name>HighlightedFocusedOff</Name>
+      <Name>FocusedOn</Name>
     </State>
     <State>
       <Name>DisabledFocusedOn</Name>
+    </State>
+    <State>
+      <Name>EnabledOff</Name>
+    </State>
+    <State>
+      <Name>DisabledOff</Name>
+    </State>
+    <State>
+      <Name>HighlightedOff</Name>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
     </State>
     <State>
       <Name>DisabledFocusedOff</Name>

@@ -318,82 +318,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>EnabledOff</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">38</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">60</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">60</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">60</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.Border.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>DisabledOn</Name>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -409,82 +333,6 @@
       </Variable>
       <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.DisabledText.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.DisabledText.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">69</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">28</Value>
@@ -622,82 +470,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">45</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">45</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">90</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">90</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">90</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.BorderHover.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>PushedOn</Name>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
@@ -749,234 +521,6 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">30</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">29</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">29</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>FocusedOn</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">38</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
-          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Radio.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>FocusedOff</Name>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">38</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">37</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">204</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">122</Value>
-      </Variable>
-      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">212</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>RadioBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -1078,7 +622,7 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedFocusedOff</Name>
+      <Name>FocusedOn</Name>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
@@ -1092,16 +636,16 @@
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">38</Value>
       </Variable>
       <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">45</Value>
+        <Value xsi:type="xsd:int">37</Value>
       </Variable>
       <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">45</Value>
+        <Value xsi:type="xsd:int">37</Value>
       </Variable>
       <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">204</Value>
@@ -1128,7 +672,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
+          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
           <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
@@ -1226,6 +770,462 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/DarkPro/Styles.DisabledText.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>EnabledOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">38</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">37</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">37</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">60</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">69</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.DisabledFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.DisabledBorder.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.DisabledText.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.DisabledText.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">45</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">45</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">90</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">90</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">90</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.BorderHover.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">29</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">29</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.PressedFill.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">45</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">45</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Surface2.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="Radio.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="Radio.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">38</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">37</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">37</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">204</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">122</Value>
+      </Variable>
+      <Variable Type="int" Name="RadioBackground.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">212</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>RadioBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Surface1.FillColor</string>
+          <string>StrokeColor = Components/DarkPro/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/DarkPro/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Radio.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/DarkPro/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
