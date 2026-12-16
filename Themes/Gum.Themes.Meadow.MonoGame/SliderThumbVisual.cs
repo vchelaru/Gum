@@ -111,20 +111,20 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: MeadowStyling.ActiveStyle.Colors.White, ring: false, showShadow: true));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: MeadowStyling.ActiveStyle.Colors.Cream2, ring: false, showShadow: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: MeadowStyling.ActiveStyle.Colors.White, ring: false, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: MeadowStyling.ActiveStyle.Colors.Cream2, ring: false, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: MeadowStyling.ActiveStyle.Colors.White, ring: true, showShadow: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: MeadowStyling.ActiveStyle.Colors.White, ring: true, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: MeadowStyling.ActiveStyle.Colors.Cream2, ring: false, showShadow: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: MeadowStyling.ActiveStyle.Colors.White, ring: true, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: MeadowStyling.ActiveStyle.Colors.Cream2, ring: true, showShadow: false));

@@ -56,7 +56,7 @@ Forms controls locate children by name (e.g., `"TextInstance"`, `"FocusIndicator
 
 ## Every Visual of a Control Stays in Sync
 
-A V3 visual is one of several visuals for the same control. The others are each packaged theme's subclass (`Themes/Gum.Themes.*.MonoGame/<Control>Visual.cs`) and each in-tool Forms component (`Tools/Gum.ProjectServices/Templates/FormsTemplate/Components/Controls/<Control>.gucx` and `Templates/FormsThemes/<Theme>/.../<Control>.gucx`). A change that adds a state, a named child or a visible behavior to a V3 visual is carried into all of them in the same effort, so a code-only theme and its in-tool version always look and behave the same. If a change can't carry it, it files one issue that covers the rest. See **gum-theming** and **gum-forms-theme-import**.
+A V3 visual is one of several visuals for the same control. The others are each packaged theme's subclass (`Themes/Gum.Themes.*.MonoGame/<Control>Visual.cs`) and each in-tool Forms component (`Tools/Gum.ProjectServices/Templates/FormsTemplate/Components/Controls/<Control>.gucx` and `Templates/FormsThemes/<Theme>/.../<Control>.gucx`). A change that adds a state, a named child or a visible behavior to a V3 visual is carried into all of them in the same effort, so a code-only theme and its in-tool version always look and behave the same. If a change can't carry it, it files one issue that covers the rest. A category lists its states in `FrameworkElement.CanonicalStateOrder` everywhere (code visuals, `.gucx`, `.behx`); `StateOrderTemplateTests` and `VisualStateOrderTests` enforce it. See **gum-theming** and **gum-forms-theme-import**.
 
 ## Key Files
 

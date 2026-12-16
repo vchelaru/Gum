@@ -380,6 +380,50 @@
       </VariableList>
     </State>
     <State>
+      <Name>DisabledOn</Name>
+      <Variable Type="int" Name="Background.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Styles.PrimaryDisabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Styles.Gray.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>HighlightedOn</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">193</Value>
@@ -468,27 +512,27 @@
       </VariableList>
     </State>
     <State>
-      <Name>DisabledOn</Name>
+      <Name>HighlightedFocusedOn</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
+        <Value xsi:type="xsd:int">193</Value>
       </Variable>
       <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
+        <Value xsi:type="xsd:int">180</Value>
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
         <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -497,7 +541,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Styles.PrimaryDisabled.FillColor</string>
+          <string>Color = Components/Styles.PrimaryLight.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -507,7 +551,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Styles.Gray.FillColor</string>
+          <string>Color = Components/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -542,50 +586,6 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>Color = Components/Styles.Primary.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Styles.White.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOn</Name>
-      <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">193</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">180</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Styles.PrimaryLight.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -688,6 +688,50 @@
       </VariableList>
     </State>
     <State>
+      <Name>DisabledOff</Name>
+      <Variable Type="int" Name="Background.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">80</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">70</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">70</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">130</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Styles.DarkGray.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Styles.Gray.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>HighlightedOff</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">130</Value>
@@ -776,27 +820,27 @@
       </VariableList>
     </State>
     <State>
-      <Name>DisabledOff</Name>
+      <Name>HighlightedFocusedOff</Name>
       <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">80</Value>
+        <Value xsi:type="xsd:int">130</Value>
       </Variable>
       <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">70</Value>
+        <Value xsi:type="xsd:int">130</Value>
       </Variable>
       <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">70</Value>
+        <Value xsi:type="xsd:int">130</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -805,7 +849,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Styles.DarkGray.FillColor</string>
+          <string>Color = Components/Styles.Gray.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -815,7 +859,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Styles.Gray.FillColor</string>
+          <string>Color = Components/Styles.White.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -850,50 +894,6 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>Color = Components/Styles.DarkGray.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Styles.White.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOff</Name>
-      <Variable Type="int" Name="Background.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">130</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Styles.Gray.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">

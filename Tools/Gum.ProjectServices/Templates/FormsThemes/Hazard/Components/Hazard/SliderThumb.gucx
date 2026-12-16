@@ -153,6 +153,31 @@
       </VariableList>
     </State>
     <State>
+      <Name>Disabled</Name>
+      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">22</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Body.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Hazard/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Highlighted</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">60</Value>
@@ -203,31 +228,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>Focused</Name>
-      <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">244</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Body.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">60</Value>
@@ -253,18 +253,18 @@
       </VariableList>
     </State>
     <State>
-      <Name>Disabled</Name>
+      <Name>Focused</Name>
       <Variable Type="int" Name="Body.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">22</Value>
+        <Value xsi:type="xsd:int">26</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
+        <Value xsi:type="xsd:int">200</Value>
       </Variable>
       <Variable Type="int" Name="Body.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
+        <Value xsi:type="xsd:int">244</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -273,7 +273,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Hazard/Styles.Border.FillColor</string>
+          <string>FillColor = Components/Hazard/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>

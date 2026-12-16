@@ -213,42 +213,57 @@ public class ToggleButtonVisual : InteractiveGue
         // "Off" states use the normal background color, matching standard ButtonVisual behavior.
         // Func<Color> parameters ensure lambdas re-read the current property values when applied.
 
+        // Listed in FrameworkElement.CanonicalStateOrder.
+        ToggleCategory.States.Add(States.EnabledOn);
+        ToggleCategory.States.Add(States.DisabledOn);
+        ToggleCategory.States.Add(States.HighlightedOn);
+        ToggleCategory.States.Add(States.PushedOn);
+        ToggleCategory.States.Add(States.HighlightedFocusedOn);
+        ToggleCategory.States.Add(States.FocusedOn);
+        ToggleCategory.States.Add(States.DisabledFocusedOn);
+        ToggleCategory.States.Add(States.EnabledOff);
+        ToggleCategory.States.Add(States.DisabledOff);
+        ToggleCategory.States.Add(States.HighlightedOff);
+        ToggleCategory.States.Add(States.PushedOff);
+        ToggleCategory.States.Add(States.HighlightedFocusedOff);
+        ToggleCategory.States.Add(States.FocusedOff);
+        ToggleCategory.States.Add(States.DisabledFocusedOff);
+
         // Enabled
-        AddOnOffStates(States.EnabledOn, States.EnabledOff,
+        DefineOnOffStates(States.EnabledOn, States.EnabledOff,
             () => BackgroundColor, () => ForegroundColor, isFocused: false);
 
         // Highlighted
-        AddOnOffStates(States.HighlightedOn, States.HighlightedOff,
+        DefineOnOffStates(States.HighlightedOn, States.HighlightedOff,
             () => BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), () => ForegroundColor, isFocused: false);
 
         // Pushed
-        AddOnOffStates(States.PushedOn, States.PushedOff,
+        DefineOnOffStates(States.PushedOn, States.PushedOff,
             () => BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentDarken), () => ForegroundColor, isFocused: false);
 
         // Disabled
-        AddOnOffStates(States.DisabledOn, States.DisabledOff,
+        DefineOnOffStates(States.DisabledOn, States.DisabledOff,
             () => BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken),
             () => ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), isFocused: false);
 
         // Focused
-        AddOnOffStates(States.FocusedOn, States.FocusedOff,
+        DefineOnOffStates(States.FocusedOn, States.FocusedOff,
             () => BackgroundColor, () => ForegroundColor, isFocused: true);
 
         // Highlighted Focused
-        AddOnOffStates(States.HighlightedFocusedOn, States.HighlightedFocusedOff,
+        DefineOnOffStates(States.HighlightedFocusedOn, States.HighlightedFocusedOff,
             () => BackgroundColor.Adjust(Styling.ActiveStyle.Colors.PercentLighten), () => ForegroundColor, isFocused: true);
 
         // Disabled Focused
-        AddOnOffStates(States.DisabledFocusedOn, States.DisabledFocusedOff,
+        DefineOnOffStates(States.DisabledFocusedOn, States.DisabledFocusedOff,
             () => BackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken),
             () => ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken), isFocused: true);
     }
 
-    private void AddOnOffStates(StateSave onState, StateSave offState,
+    private void DefineOnOffStates(StateSave onState, StateSave offState,
         Func<Color> getBaseBackgroundColor, Func<Color> getForegroundColor, bool isFocused)
     {
         // "On" uses a darkened background to show the toggle is pressed/active
-        ToggleCategory.States.Add(onState);
         onState.Apply = () =>
         {
             SetValuesForState(
@@ -258,7 +273,6 @@ public class ToggleButtonVisual : InteractiveGue
         };
 
         // "Off" uses the background as-is
-        ToggleCategory.States.Add(offState);
         offState.Apply = () =>
         {
             SetValuesForState(

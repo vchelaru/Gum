@@ -122,6 +122,9 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface1, border: NeonStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: NeonStyling.ActiveStyle.Colors.Disabled, border: NeonStyling.ActiveStyle.Colors.Disabled, ring: false, showShadow: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface1, border: NeonStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
@@ -131,14 +134,11 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface2, border: NeonStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface1, border: NeonStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface1, border: NeonStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: NeonStyling.ActiveStyle.Colors.Disabled, border: NeonStyling.ActiveStyle.Colors.Disabled, ring: false, showShadow: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: NeonStyling.ActiveStyle.Colors.Surface1, border: NeonStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: NeonStyling.ActiveStyle.Colors.Disabled, border: NeonStyling.ActiveStyle.Colors.Disabled, ring: true, showShadow: false));

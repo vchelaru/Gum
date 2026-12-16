@@ -215,80 +215,6 @@
   <Category>
     <Name>ToggleCategory</Name>
     <State>
-      <Name>EnabledOff</Name>
-      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">160</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">32</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-          <string>DropshadowColor = Components/Neon/Styles.GlowMedium.FillColor</string>
-          <string>DropshadowAlpha = Components/Neon/Styles.GlowMedium.FillAlpha</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>EnabledOn</Name>
       <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">200</Value>
@@ -359,78 +285,6 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
-      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">160</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">32</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">6</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">6</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">96</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Background.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Muted.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -507,155 +361,7 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">40</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">50</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">12</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.ButtonHoverFill.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
-          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedOn</Name>
-      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">44</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">52</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">11</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.ButtonPushedFill.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
-          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
       <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">200</Value>
       </Variable>
@@ -803,15 +509,15 @@
       </VariableList>
     </State>
     <State>
-      <Name>FocusedOff</Name>
+      <Name>HighlightedFocusedOn</Name>
       <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">160</Value>
+        <Value xsi:type="xsd:int">200</Value>
       </Variable>
       <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">32</Value>
+        <Value xsi:type="xsd:float">44</Value>
       </Variable>
       <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
         <Value xsi:type="xsd:int">229</Value>
@@ -820,13 +526,13 @@
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
+        <Value xsi:type="xsd:int">74</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
+        <Value xsi:type="xsd:int">52</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
+        <Value xsi:type="xsd:int">11</Value>
       </Variable>
       <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
@@ -859,10 +565,10 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+          <string>FillColor = Components/Neon/Styles.ButtonPushedFill.FillColor</string>
           <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-          <string>DropshadowColor = Components/Neon/Styles.GlowMedium.FillColor</string>
-          <string>DropshadowAlpha = Components/Neon/Styles.GlowMedium.FillAlpha</string>
+          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
+          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -916,6 +622,372 @@
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.ButtonPushedFill.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
+          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">160</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
+        <Value xsi:type="xsd:float">32</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">96</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Background.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Muted.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>EnabledOff</Name>
+      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">160</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
+        <Value xsi:type="xsd:float">32</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+          <string>DropshadowColor = Components/Neon/Styles.GlowMedium.FillColor</string>
+          <string>DropshadowAlpha = Components/Neon/Styles.GlowMedium.FillAlpha</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledOff</Name>
+      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">160</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
+        <Value xsi:type="xsd:float">32</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">6</Value>
+      </Variable>
+      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">128</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">96</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Background.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Muted.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedOff</Name>
+      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
+        <Value xsi:type="xsd:float">40</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">50</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">12</Value>
+      </Variable>
+      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>Background.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.ButtonHoverFill.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
+          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
+        <Value xsi:type="xsd:float">44</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">52</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">11</Value>
+      </Variable>
+      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -1025,81 +1097,7 @@
       </VariableList>
     </State>
     <State>
-      <Name>HighlightedFocusedOn</Name>
-      <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="float" Name="Background.DropshadowBlur" SetsValue="true">
-        <Value xsi:type="xsd:float">44</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.DropshadowRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">52</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">11</Value>
-      </Variable>
-      <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="Background.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>Background.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.ButtonPushedFill.FillColor</string>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-          <string>DropshadowColor = Components/Neon/Styles.GlowStrong.FillColor</string>
-          <string>DropshadowAlpha = Components/Neon/Styles.GlowStrong.FillAlpha</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledFocusedOff</Name>
+      <Name>FocusedOff</Name>
       <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
       </Variable>
@@ -1116,16 +1114,16 @@
         <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
+        <Value xsi:type="xsd:int">34</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">6</Value>
+        <Value xsi:type="xsd:int">13</Value>
       </Variable>
       <Variable Type="int" Name="Background.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">6</Value>
+        <Value xsi:type="xsd:int">13</Value>
       </Variable>
       <Variable Type="bool" Name="Background.HasDropshadow" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="Background.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -1140,13 +1138,13 @@
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">128</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">96</Value>
+        <Value xsi:type="xsd:int">229</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
+        <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -1155,8 +1153,10 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Neon/Styles.Background.FillColor</string>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
           <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+          <string>DropshadowColor = Components/Neon/Styles.GlowMedium.FillColor</string>
+          <string>DropshadowAlpha = Components/Neon/Styles.GlowMedium.FillAlpha</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1166,12 +1166,12 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Neon/Styles.Muted.FillColor</string>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
     </State>
     <State>
-      <Name>DisabledFocusedOn</Name>
+      <Name>DisabledFocusedOff</Name>
       <Variable Type="int" Name="Background.DropshadowAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">160</Value>
       </Variable>

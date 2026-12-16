@@ -3170,6 +3170,34 @@ public class FrameworkElement : INotifyPropertyChanged, IBindingTarget, ILocaliz
     public const string VerticalStateName = "Vertical";
     public const string HorizontalStateName = "Horizontal";
 
+    /// <summary>
+    /// The order in which the states of a Forms state category are listed, shared by every control,
+    /// default visual and theme so the same states always appear in the same order. A category lists
+    /// only the states it has, keeping their relative order here. Bare states come first, then every
+    /// state with an "On" suffix, then "Off", then "Indeterminate", each group in the bare order.
+    /// States not named here (Collapsed, Single, ...) belong to a single control and keep their place.
+    /// </summary>
+    public static IReadOnlyList<string> CanonicalStateOrder { get; } = CreateCanonicalStateOrder();
+
+    private static IReadOnlyList<string> CreateCanonicalStateOrder()
+    {
+        string[] bareStates =
+        {
+            EnabledStateName,
+            DisabledStateName,
+            HighlightedStateName,
+            PushedStateName,
+            SelectedStateName,
+            SelectedHighlightedStateName,
+            "Unselected",
+            HighlightedFocusedStateName,
+            FocusedStateName,
+            DisabledFocusedStateName
+        };
+        string[] suffixes = { "", "On", "Off", "Indeterminate" };
+        return suffixes.SelectMany(suffix => bareStates.Select(state => state + suffix)).ToArray();
+    }
+
     protected string GetDesiredState()
     {
         var cursor = MainCursor;

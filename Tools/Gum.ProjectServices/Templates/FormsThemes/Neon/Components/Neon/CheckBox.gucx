@@ -367,622 +367,6 @@
   <Category>
     <Name>CheckBoxCategory</Name>
     <State>
-      <Name>EnabledOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">80</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">30</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">30</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Border.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>FocusedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>DisabledFocusedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>EnabledOn</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -1071,6 +455,94 @@
       </VariableList>
     </State>
     <State>
+      <Name>DisabledOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>HighlightedOn</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -1095,182 +567,6 @@
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.CheckedHoverFill.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>FocusedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">61</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">39</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">11</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.CheckedFill.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">89</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">67</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">10</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
@@ -1423,51 +719,51 @@
       </VariableList>
     </State>
     <State>
-      <Name>DisabledOn</Name>
+      <Name>HighlightedFocusedOn</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">229</Value>
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">89</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">67</Value>
       </Variable>
       <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">10</Value>
       </Variable>
       <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">false</Value>
       </Variable>
       <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
+        <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">229</Value>
       </Variable>
       <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">0</Value>
       </Variable>
       <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
         <Value xsi:type="xsd:boolean">true</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">48</Value>
+        <Value xsi:type="xsd:int">255</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">250</Value>
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">21</Value>
+        <Value xsi:type="xsd:int">200</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -1476,7 +772,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1486,7 +782,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1496,7 +792,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">
@@ -1506,7 +802,95 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+          <string>FillColor = Components/Neon/Styles.CheckedHoverFill.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">61</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">39</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">11</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.CheckedFill.FillColor</string>
         </Value>
       </VariableList>
     </State>
@@ -1599,359 +983,623 @@
       </VariableList>
     </State>
     <State>
+      <Name>EnabledOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">80</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">30</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Border.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>DisabledFocusedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">48</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">21</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>EnabledIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>FocusedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>HighlightedFocusedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">34</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">13</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">229</Value>
-      </Variable>
-      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">250</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">200</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BoxBorder.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>TextInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Text.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>CheckBoxBackground.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
-        </Value>
-      </VariableList>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>InnerCheck.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
-      <Name>PushedIndeterminate</Name>
       <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
       </Variable>
@@ -2113,6 +1761,358 @@
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
           <string>FillColor = Components/Neon/Styles.Disabled.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>PushedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>HighlightedFocusedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>InnerCheck.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
+      <Name>FocusedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">34</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckBoxBackground.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">13</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusedIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">229</Value>
+      </Variable>
+      <Variable Type="int" Name="InnerCheck.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="bool" Name="InnerCheck.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">250</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">200</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BoxBorder.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>StrokeColor = Components/Neon/Styles.Accent.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>TextInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>Color = Components/Neon/Styles.Text.FillColor</string>
+        </Value>
+      </VariableList>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>CheckBoxBackground.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Neon/Styles.Surface1.FillColor</string>
         </Value>
       </VariableList>
       <VariableList xsi:type="VariableListSaveOfString">

@@ -104,20 +104,20 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: DarkProStyling.ActiveStyle.Colors.Accent, ring: false));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: DarkProStyling.ActiveStyle.Colors.DisabledThumb, ring: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: DarkProStyling.ActiveStyle.Colors.HoverAccent, ring: false));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: DarkProStyling.ActiveStyle.Colors.AccentPressed, ring: false));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: DarkProStyling.ActiveStyle.Colors.Accent, ring: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: DarkProStyling.ActiveStyle.Colors.HoverAccent, ring: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: DarkProStyling.ActiveStyle.Colors.DisabledThumb, ring: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: DarkProStyling.ActiveStyle.Colors.Accent, ring: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: DarkProStyling.ActiveStyle.Colors.DisabledThumb, ring: true));

@@ -54,11 +54,11 @@ public class ScrollBarThumbVisual : InteractiveGue
         // No focus ring on a scroll-bar thumb — keyboard scroll focus lives on the scrollable
         // container, not the thumb itself — so the focused states match their unfocused ones.
         Add(_buttonCategory, FrameworkElement.EnabledStateName, () => _body.FillColor = c.Accent);
+        Add(_buttonCategory, FrameworkElement.DisabledStateName, () => _body.FillColor = c.Raised);
         Add(_buttonCategory, FrameworkElement.HighlightedStateName, () => _body.FillColor = c.AccentHover);
         Add(_buttonCategory, FrameworkElement.PushedStateName, () => _body.FillColor = c.AccentDark);
-        Add(_buttonCategory, FrameworkElement.FocusedStateName, () => _body.FillColor = c.Accent);
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName, () => _body.FillColor = c.AccentHover);
-        Add(_buttonCategory, FrameworkElement.DisabledStateName, () => _body.FillColor = c.Raised);
+        Add(_buttonCategory, FrameworkElement.FocusedStateName, () => _body.FillColor = c.Accent);
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName, () => _body.FillColor = c.Raised);
     }
 

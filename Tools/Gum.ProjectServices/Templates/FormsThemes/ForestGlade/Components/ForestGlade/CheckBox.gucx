@@ -453,6 +453,363 @@
   <Category>
     <Name>CheckBoxCategory</Name>
     <State>
+      <Name>EnabledOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">26</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">16</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">8</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>PushedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">41</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">126</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">0</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">176</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">245</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">214</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>DisabledFocusedOn</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">26</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">18</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">16</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">8</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">88</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">106</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
+    <State>
       <Name>EnabledOff</Name>
       <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">76</Value>
@@ -465,210 +822,6 @@
       </Variable>
       <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
         <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">140</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>FocusedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>PushedOff</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
       </Variable>
       <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
         <Value xsi:type="xsd:int">32</Value>
@@ -759,6 +912,210 @@
       </Variable>
     </State>
     <State>
+      <Name>HighlightedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">140</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>PushedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedOff</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">65</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">246</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">71</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
       <Name>DisabledFocusedOff</Name>
       <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">26</Value>
@@ -810,568 +1167,7 @@
       </Variable>
     </State>
     <State>
-      <Name>EnabledOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>FocusedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedFocusedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">65</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">246</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">71</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>PushedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">41</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">126</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">0</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">176</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">245</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">214</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>DisabledOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">8</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>DisabledFocusedOn</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">26</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">18</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">16</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">8</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">88</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">106</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">74</Value>
-      </Variable>
-    </State>
-    <State>
       <Name>EnabledIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>FocusedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>HighlightedFocusedIndeterminate</Name>
-      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">117</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
-        <Value xsi:type="xsd:int">232</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">32</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">28</Value>
-      </Variable>
-      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">3</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">31</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">63</Value>
-      </Variable>
-      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">5</Value>
-      </Variable>
-      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">false</Value>
-      </Variable>
-      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
-        <Value xsi:type="xsd:boolean">true</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
-        <Value xsi:type="xsd:int">240</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
-        <Value xsi:type="xsd:int">255</Value>
-      </Variable>
-      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
-        <Value xsi:type="xsd:int">241</Value>
-      </Variable>
-    </State>
-    <State>
-      <Name>PushedIndeterminate</Name>
       <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
         <Value xsi:type="xsd:int">255</Value>
       </Variable>
@@ -1470,6 +1266,210 @@
       </Variable>
       <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
         <Value xsi:type="xsd:int">74</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>PushedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>HighlightedFocusedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
+      </Variable>
+    </State>
+    <State>
+      <Name>FocusedIndeterminate</Name>
+      <Variable Type="int" Name="BoxBorder.StrokeAlpha" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">117</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxBorder.StrokeRed" SetsValue="true">
+        <Value xsi:type="xsd:int">232</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">32</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">28</Value>
+      </Variable>
+      <Variable Type="int" Name="BoxFill.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">3</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">31</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">63</Value>
+      </Variable>
+      <Variable Type="int" Name="CheckGlyph.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">5</Value>
+      </Variable>
+      <Variable Type="bool" Name="CheckGlyph.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">false</Value>
+      </Variable>
+      <Variable Type="bool" Name="DashIndicator.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="bool" Name="FocusRing.Visible" SetsValue="true">
+        <Value xsi:type="xsd:boolean">true</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Blue" SetsValue="true">
+        <Value xsi:type="xsd:int">240</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Green" SetsValue="true">
+        <Value xsi:type="xsd:int">255</Value>
+      </Variable>
+      <Variable Type="int" Name="TextInstance.Red" SetsValue="true">
+        <Value xsi:type="xsd:int">241</Value>
       </Variable>
     </State>
     <State>

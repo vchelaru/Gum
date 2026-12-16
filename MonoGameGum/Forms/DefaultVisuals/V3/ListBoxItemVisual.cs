@@ -254,31 +254,33 @@ public class ListBoxItemVisual : InteractiveGue
 
     private void DefineDynamicStyleChanges()
     {
+        // Listed in FrameworkElement.CanonicalStateOrder.
         ListBoxItemCategory.States.Add(States.Enabled);
+        ListBoxItemCategory.States.Add(States.Disabled);
+        ListBoxItemCategory.States.Add(States.Highlighted);
+        ListBoxItemCategory.States.Add(States.Selected);
+        ListBoxItemCategory.States.Add(States.Focused);
+
         States.Enabled.Apply = () =>
         {
             SetValuesForState(false, false, ForegroundColor, HighlightedBackgroundColor);
         };
 
-        ListBoxItemCategory.States.Add(States.Highlighted);
         States.Highlighted.Apply = () =>
         {
             SetValuesForState(true, false, ForegroundColor, HighlightedBackgroundColor);
         };
 
-        ListBoxItemCategory.States.Add(States.Selected);
         States.Selected.Apply = () =>
         {
             SetValuesForState(true, false, SelectedForegroundColor, SelectedBackgroundColor);
         };
 
-        ListBoxItemCategory.States.Add(States.Focused);
         States.Focused.Apply = () =>
         {
             SetValuesForState(false, true, ForegroundColor, SelectedBackgroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleDarken));
         };
 
-        ListBoxItemCategory.States.Add(States.Disabled);
         States.Disabled.Apply = () =>
         {
             SetValuesForState(false, false, ForegroundColor.ToGrayscale().Adjust(Styling.ActiveStyle.Colors.PercentGreyScaleLighten), 

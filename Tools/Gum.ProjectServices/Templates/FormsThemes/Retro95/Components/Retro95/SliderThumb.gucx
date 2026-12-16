@@ -122,6 +122,31 @@
       </VariableList>
     </State>
     <State>
+      <Name>Disabled</Name>
+      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
+        <Value xsi:type="xsd:string">StatusPanel</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
+        <Value xsi:type="xsd:int">168</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
+        <Value xsi:type="xsd:int">168</Value>
+      </Variable>
+      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
+        <Value xsi:type="xsd:int">168</Value>
+      </Variable>
+      <VariableList xsi:type="VariableListSaveOfString">
+        <Type>string</Type>
+        <Name>BevelInstance.VariableReferences</Name>
+        <Category>References</Category>
+        <IsFile>false</IsFile>
+        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
+        <Value>
+          <string>FillColor = Components/Retro95/Styles.DisabledThumb.FillColor</string>
+        </Value>
+      </VariableList>
+    </State>
+    <State>
       <Name>Highlighted</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Raised</Value>
@@ -172,31 +197,6 @@
       </VariableList>
     </State>
     <State>
-      <Name>Focused</Name>
-      <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">Raised</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">192</Value>
-      </Variable>
-      <VariableList xsi:type="VariableListSaveOfString">
-        <Type>string</Type>
-        <Name>BevelInstance.VariableReferences</Name>
-        <Category>References</Category>
-        <IsFile>false</IsFile>
-        <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
-        <Value>
-          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
-        </Value>
-      </VariableList>
-    </State>
-    <State>
       <Name>HighlightedFocused</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
         <Value xsi:type="xsd:string">Raised</Value>
@@ -222,18 +222,18 @@
       </VariableList>
     </State>
     <State>
-      <Name>Disabled</Name>
+      <Name>Focused</Name>
       <Variable Type="BevelCategory" Name="BevelInstance.BevelCategoryState" SetsValue="true">
-        <Value xsi:type="xsd:string">StatusPanel</Value>
+        <Value xsi:type="xsd:string">Raised</Value>
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillBlue" SetsValue="true">
-        <Value xsi:type="xsd:int">168</Value>
+        <Value xsi:type="xsd:int">192</Value>
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillGreen" SetsValue="true">
-        <Value xsi:type="xsd:int">168</Value>
+        <Value xsi:type="xsd:int">192</Value>
       </Variable>
       <Variable Type="int" Name="BevelInstance.FillRed" SetsValue="true">
-        <Value xsi:type="xsd:int">168</Value>
+        <Value xsi:type="xsd:int">192</Value>
       </Variable>
       <VariableList xsi:type="VariableListSaveOfString">
         <Type>string</Type>
@@ -242,7 +242,7 @@
         <IsFile>false</IsFile>
         <IsHiddenInPropertyGrid>false</IsHiddenInPropertyGrid>
         <Value>
-          <string>FillColor = Components/Retro95/Styles.DisabledThumb.FillColor</string>
+          <string>FillColor = Components/Retro95/Styles.Surface.FillColor</string>
         </Value>
       </VariableList>
     </State>

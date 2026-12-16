@@ -72,20 +72,20 @@ public class SliderThumbVisual : InteractiveGue
         Add(_buttonCategory, FrameworkElement.EnabledStateName,
             () => Apply(body: TemplateStyling.ActiveStyle.Colors.Accent, ring: false, showShadow: true));
 
+        Add(_buttonCategory, FrameworkElement.DisabledStateName,
+            () => Apply(body: TemplateStyling.ActiveStyle.Colors.DisabledAccent, ring: false, showShadow: false));
+
         Add(_buttonCategory, FrameworkElement.HighlightedStateName,
             () => Apply(body: TemplateStyling.ActiveStyle.Colors.AccentHover, ring: false, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.PushedStateName,
             () => Apply(body: TemplateStyling.ActiveStyle.Colors.AccentPressed, ring: false, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.FocusedStateName,
-            () => Apply(body: TemplateStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
-
         Add(_buttonCategory, FrameworkElement.HighlightedFocusedStateName,
             () => Apply(body: TemplateStyling.ActiveStyle.Colors.AccentHover, ring: true, showShadow: true));
 
-        Add(_buttonCategory, FrameworkElement.DisabledStateName,
-            () => Apply(body: TemplateStyling.ActiveStyle.Colors.DisabledAccent, ring: false, showShadow: false));
+        Add(_buttonCategory, FrameworkElement.FocusedStateName,
+            () => Apply(body: TemplateStyling.ActiveStyle.Colors.Accent, ring: true, showShadow: true));
 
         Add(_buttonCategory, FrameworkElement.DisabledFocusedStateName,
             () => Apply(body: TemplateStyling.ActiveStyle.Colors.DisabledAccent, ring: true, showShadow: false));
