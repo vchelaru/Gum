@@ -71,6 +71,11 @@ public class StateTreeViewModel : ViewModel
 
     bool IsPushingChangesToGum = true;
 
+    // Which categories the user left expanded, per element, for the session (never saved).
+    private readonly Dictionary<(string Container, string Category), bool> _expandedCategories = new();
+
+    private string? _shownContainerKey;
+
     private void HandleItemVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
 
@@ -118,10 +123,12 @@ public class StateTreeViewModel : ViewModel
 
     public void RefreshTo(IStateContainer? stateContainer, ISelectedState selectedState, ObjectFinder objectFinder)
     {
+        StoreExpandedCategories();
+        _shownContainerKey = stateContainer == null ? null : ContainerKey(stateContainer);
+
         if(stateContainer != null)
         {
             IsPushingChangesToGum = false;
-            var expandedNodes = Items.Where(item => item.IsExpanded).ToList();
 
             RemoveUnnecessaryNodes(stateContainer);
             AddMissingItems(stateContainer, selectedState);
@@ -132,7 +139,7 @@ public class StateTreeViewModel : ViewModel
                 categoryViewModel.RefreshColor();
             }
 
-            ApplyExpanded(expandedNodes);
+            RestoreExpandedCategories();
 
             IsPushingChangesToGum = true;
 
@@ -144,19 +151,30 @@ public class StateTreeViewModel : ViewModel
         }
     }
 
-    private void ApplyExpanded(List<StateTreeViewItem> expandedNodes)
-    {
-        foreach (var item in expandedNodes)
-        {
-            if (item is CategoryViewModel categoryViewModel)
-            {
-                var categoryName = categoryViewModel.Data.Name;
+    // Keyed by element, not by category name alone, so expanding ButtonCategory on one component
+    // leaves another component's ButtonCategory as the user left it there. Names rather than object
+    // references, because undo replaces the element with a copy.
+    private static string ContainerKey(IStateContainer container) => $"{container.GetType().Name}:{container.Name}";
 
-                var category = Categories.FirstOrDefault(item => item.Data.Name == categoryName);
-                if (category != null)
-                {
-                    category.IsExpanded = true;
-                }
+    private void StoreExpandedCategories()
+    {
+        if (_shownContainerKey == null)
+        {
+            return;
+        }
+        foreach (CategoryViewModel category in Categories)
+        {
+            _expandedCategories[(_shownContainerKey, category.Data.Name)] = category.IsExpanded;
+        }
+    }
+
+    private void RestoreExpandedCategories()
+    {
+        foreach (CategoryViewModel category in Categories)
+        {
+            if (_expandedCategories.TryGetValue((_shownContainerKey!, category.Data.Name), out bool isExpanded))
+            {
+                category.IsExpanded = isExpanded;
             }
         }
     }

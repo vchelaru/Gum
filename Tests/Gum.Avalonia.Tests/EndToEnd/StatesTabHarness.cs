@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -140,6 +141,15 @@ internal sealed class StatesTabHarness : IDisposable
     public void ClickAddState(CategoryViewModel category)
     {
         _driver.Click(HeaderOf(category).GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "+"));
+        _throwIfCrashed();
+    }
+
+    /// <summary>Clicks <paramref name="category"/>'s expander arrow, which expands or collapses it.</summary>
+    public void ClickExpander(CategoryViewModel category)
+    {
+        _driver.Layout();
+        TreeViewItem row = Tree.GetVisualDescendants().OfType<TreeViewItem>().Single(item => item.DataContext == category);
+        _driver.Click(row.GetVisualDescendants().OfType<ToggleButton>().First());
         _throwIfCrashed();
     }
 
