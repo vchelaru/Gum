@@ -366,7 +366,7 @@ public class CodeFileMigratorTests : IDisposable
         {
             new OrphanCodeFile(new FilePath(generated), OrphanCodeFileKind.Generated, "Button"),
             new OrphanCodeFile(new FilePath(source), OrphanCodeFileKind.CustomCode, "Icon"),
-        }, isTruncated: false, _codeRoot);
+        }, truncatedRoot: null, _codeRoot);
         _planner.Setup(p => p.CreatePlan(_project, _settings, scan.Orphans)).Returns(new CodeFileMigrationPlan(new[]
         {
             new CodeFileMigrationStep("Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(generated)),
