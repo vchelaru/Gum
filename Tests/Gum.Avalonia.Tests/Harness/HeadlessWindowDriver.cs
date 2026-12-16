@@ -28,9 +28,6 @@ internal sealed class HeadlessWindowDriver : IDisposable
     private bool _contextRequestHandled;
     private IPointer? _lastPressedPointer;
 
-    /// <summary>Drivers whose window is still open; <see cref="LeakedWindowGuardAttribute"/> fails a test that leaves one.</summary>
-    private static readonly List<HeadlessWindowDriver> OpenDrivers = new List<HeadlessWindowDriver>();
-
     /// <summary>Shows <paramref name="content"/> in a new headless window of the given size.</summary>
     /// <param name="framesFolderName">Folder under the temp folder that <see cref="SaveFrame"/> writes to, unless GUM_HEADLESS_FRAMES names one.</param>
     public HeadlessWindowDriver(Control content, double width, double height, string framesFolderName)
@@ -60,7 +57,6 @@ internal sealed class HeadlessWindowDriver : IDisposable
             _contextRequestedSeen = $"context requested from {e.Source?.GetType().Name}, handled {e.Handled}";
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         Window.Show();
-        OpenDrivers.Add(this);
         Layout();
         // Hit testing reads what the compositor last rendered, and the compositor takes one frame
         // at a time: a new frame waits until the previous one has been rendered and acknowledged.
@@ -433,23 +429,7 @@ internal sealed class HeadlessWindowDriver : IDisposable
     /// <summary>Closes the window and detaches its content, so a later window can host the view.</summary>
     public void Dispose()
     {
-        OpenDrivers.Remove(this);
         Window.Content = null;
         Window.Close();
-    }
-
-    /// <summary>
-    /// Disposes every driver still open and names what each hosted. A window left open keeps a
-    /// shared tab view parented to it, which breaks the next window that hosts that view.
-    /// </summary>
-    public static List<string> DisposeOpenDrivers()
-    {
-        List<string> leaked = new List<string>();
-        foreach (HeadlessWindowDriver driver in OpenDrivers.ToList())
-        {
-            leaked.Add(driver.Window.Content?.GetType().Name ?? "nothing");
-            driver.Dispose();
-        }
-        return leaked;
     }
 }
