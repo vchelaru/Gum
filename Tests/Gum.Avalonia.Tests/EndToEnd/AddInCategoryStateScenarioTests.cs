@@ -40,7 +40,7 @@ public class AddInCategoryStateScenarioTests
         stopRecording();
 
         InstanceSave sprite = screen.Instances.Single(instance => instance.BaseType == "Sprite");
-        screen.DefaultState.GetValue($"{sprite.Name}.Parent").ShouldBe("Panel");
+        screen.GetDefaultStateOrThrow().GetValue($"{sprite.Name}.Parent").ShouldBe("Panel");
         VariablesOf(two, sprite).ShouldBeEmpty();
         tree.SelectedState.SelectedStateSave.ShouldBeSameAs(two);
         tree.SelectedState.SelectedInstance.ShouldBeSameAs(sprite);
@@ -68,7 +68,7 @@ public class AddInCategoryStateScenarioTests
         tree.Drag(tree.NodeFor(label), tree.NodeFor(panel));
 
         InstanceSave added = screen.Instances.Single(instance => instance.BaseType == "Label");
-        screen.DefaultState.GetValue($"{added.Name}.Parent").ShouldBe("Panel");
+        screen.GetDefaultStateOrThrow().GetValue($"{added.Name}.Parent").ShouldBe("Panel");
         VariablesOf(two, added).ShouldBeEmpty();
         tree.SelectedState.SelectedStateSave.ShouldBeSameAs(two);
 
@@ -84,7 +84,7 @@ public class AddInCategoryStateScenarioTests
         ScreenSave screen = tree.Project.AddScreen("MainScreen");
         InstanceSave panel = tree.Project.AddInstance(screen, "Panel", "Container");
         InstanceSave icon = tree.Project.AddInstance(screen, "Icon", "Sprite");
-        screen.DefaultState.SetValue("Icon.Parent", "Panel", "string");
+        screen.GetDefaultStateOrThrow().SetValue("Icon.Parent", "Panel", "string");
         StateSave two = tree.Project.AddState(screen, tree.Project.AddCategory(screen, "NumberOfPlayers"), "Two");
         tree.Click(tree.NodeFor(icon));
         tree.States.Click(tree.States.ItemFor("NumberOfPlayers", "Two"));
@@ -94,7 +94,7 @@ public class AddInCategoryStateScenarioTests
         tree.Press(Key.V, PhysicalKey.V, RawInputModifiers.Control);
 
         InstanceSave pasted = screen.Instances.Single(instance => instance.Name != "Panel" && instance.Name != "Icon");
-        screen.DefaultState.GetValue($"{pasted.Name}.Parent").ShouldBe("Panel");
+        screen.GetDefaultStateOrThrow().GetValue($"{pasted.Name}.Parent").ShouldBe("Panel");
         two.Variables.ShouldNotContain(variable => variable.Name == $"{pasted.Name}.Parent");
         tree.SelectedState.SelectedStateSave.ShouldBeSameAs(two);
         tree.AssertOracles();
