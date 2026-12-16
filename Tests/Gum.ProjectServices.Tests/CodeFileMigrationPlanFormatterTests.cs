@@ -67,6 +67,24 @@ public class CodeFileMigrationPlanFormatterTests
             "1 file(s) would change and 0 would be left alone. Nothing has been changed yet.\n");
     }
 
+    // The scan has no code root when Code Project Root points at a folder not created yet (#9283).
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Format_ListsFullPaths_WhenThereIsNoBaseDirectory(string? baseDirectory)
+    {
+        FilePath source = new FilePath(BaseDirectory + "Old/ButtonCloseRuntime.cs");
+        FilePath destination = new FilePath(BaseDirectory + "Code/ButtonClose.cs");
+        CodeFileMigrationPlan plan = new CodeFileMigrationPlan(new[]
+        {
+            new CodeFileMigrationStep("Element", CodeFileMigrationAction.MoveCustomCode, source, destination),
+        });
+
+        string text = new CodeFileMigrationPlanFormatter().Format(plan, baseDirectory);
+
+        text.ShouldContain($"  {source.FullPath} -> {destination.FullPath}\n");
+    }
+
     [Fact]
     public void Format_SaysSo_WhenThereIsNothingToMigrate()
     {
