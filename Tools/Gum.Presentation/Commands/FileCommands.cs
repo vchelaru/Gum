@@ -548,10 +548,14 @@ public class FileCommands : IFileCommands
         }
 
         // Every load replaces the open project, so its unsaved changes are asked about first.
+        // Asked before anything changes, so Cancel leaves the project and its selection as they were.
         if (!ConfirmDiscardUnsavedChanges())
         {
             return Task.CompletedTask;
         }
+
+        _selectedState.SelectedInstance = null;
+        _selectedState.SelectedElement = null;
 
         return _projectManager.LoadProjectAsync(fileName);
     }

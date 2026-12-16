@@ -349,9 +349,6 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
 
         if (fileName != null)
         {
-            _selectedState.SelectedInstance = null;
-            _selectedState.SelectedElement = null;
-
             await _fileCommands.Value.LoadProjectAsync(fileName);
 
             return true;

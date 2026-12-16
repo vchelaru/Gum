@@ -201,6 +201,7 @@ public class UnsavedChangesPromptScenarioTests
         HasUnsaved().ShouldBeTrue();
         card.DefaultState!.GetValue("Width").ShouldBe(175f);
         VariableGridHarness.StoredValue(tree.Grid.ReadSaved(card), "Width").ShouldBeNull();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(card, "Cancel must leave the selection as it was");
     }
 
     [AvaloniaFact]
@@ -209,7 +210,7 @@ public class UnsavedChangesPromptScenarioTests
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         using AutoSaveOff autoSaveOff = new AutoSaveOff();
-        EditCardWithAutoSaveOff(tree);
+        ComponentSave card = EditCardWithAutoSaveOff(tree);
         GumProjectSave before = ProjectManager.GumProjectSave!;
 
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
@@ -218,17 +219,18 @@ public class UnsavedChangesPromptScenarioTests
         AssertPromptShown(tree);
         ProjectManager.GumProjectSave.ShouldBeSameAs(before, "reopening the same file from Load Recent would also lose the edits");
         HasUnsaved().ShouldBeTrue();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(card, "Cancel must leave the selection as it was");
     }
 
     [AvaloniaTheory]
     [InlineData("New Project")]
     [InlineData("Close Project")]
     [Trait("Feature", "FILE-001")]
-    public void NewAndCloseProject_WithUnsavedChanges_Cancel_ShowNoDialogAndKeepTheProject(string menuItem)
+    public void NewAndCloseProject_WithUnsavedChanges_Cancel_KeepTheProjectAndSelection(string menuItem)
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         using AutoSaveOff autoSaveOff = new AutoSaveOff();
-        EditCardWithAutoSaveOff(tree);
+        ComponentSave card = EditCardWithAutoSaveOff(tree);
         GumProjectSave before = ProjectManager.GumProjectSave!;
 
         tree.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
@@ -237,6 +239,7 @@ public class UnsavedChangesPromptScenarioTests
         AssertPromptShown(tree);
         ProjectManager.GumProjectSave.ShouldBeSameAs(before);
         HasUnsaved().ShouldBeTrue();
+        tree.SelectedState.SelectedElement.ShouldBeSameAs(card, "Cancel must leave the selection as it was");
     }
 
     [AvaloniaFact]
