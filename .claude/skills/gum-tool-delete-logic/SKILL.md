@@ -48,6 +48,11 @@ per element**. Their relative order is not stable either: `NotifyConfirmed` runs
 `PerformConfirmedMixedTypeDelete` and after it in `DoDeletingLogic`'s elements-only branch. Keep both
 handlers pure functions of the element rather than relying on ordering across them.
 
+A confirmed element or behavior delete runs removal and `NotifyConfirmed` (where files are recycled)
+inside `IDeleteProjectProvider.ForceAutoSave()`, so the project is written even with Auto Save off and
+never lists a file that is gone. Any new path that deletes or moves a file on disk needs the same scope
+(element and behavior rename already take it).
+
 A checkbox cached in a plugin field leaks state across deletes: a cancelled delete never fires
 `DeleteConfirmed`, and `DeleteOptionsWindow.CloseWithResultFalse` clears `MainStackPanel.Children`
 without touching the plugin's field, so the next delete reads a stale checked value. Reset the field at

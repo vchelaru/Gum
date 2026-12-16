@@ -18,16 +18,21 @@ public class BehaviorRenamer
     private readonly Func<GumProjectSave> _getProject;
     private readonly IFileCommands _fileCommands;
     private readonly IGuiCommands _guiCommands;
+    private readonly Func<IDisposable> _forceAutoSave;
 
+    /// <param name="forceAutoSave">Starts a scope in which every save is written whatever the Auto Save
+    /// setting, as <see cref="Gum.Managers.IProjectManager.ForceAutoSave"/> does.</param>
     public BehaviorRenamer(IReferenceFinder referenceFinder,
         Func<GumProjectSave> getProject,
         IFileCommands fileCommands,
-        IGuiCommands guiCommands)
+        IGuiCommands guiCommands,
+        Func<IDisposable> forceAutoSave)
     {
         _referenceFinder = referenceFinder;
         _getProject = getProject;
         _fileCommands = fileCommands;
         _guiCommands = guiCommands;
+        _forceAutoSave = forceAutoSave;
     }
 
     /// <summary>Gives <paramref name="behavior"/> <paramref name="newName"/> and updates everything that names it.</summary>
@@ -35,6 +40,9 @@ public class BehaviorRenamer
     {
         var oldName = behavior.Name;
         var oldFile = _fileCommands.GetFullPathXmlFile(behavior);
+        // The old file is deleted below, so the rename is written whatever the Auto Save setting:
+        // an unsaved new file would lose the behavior.
+        using IDisposable fileRenameSaves = _forceAutoSave();
 
         // Update behavior references on all elements that reference the old name
         var references = _referenceFinder.GetReferencesToBehavior(behavior, oldName);

@@ -89,7 +89,8 @@ public class EditCommands : IEditCommands
 
         _deleteLogic = deleteLogic;
 
-        _behaviorRenamer = new BehaviorRenamer(referenceFinder, () => projectManager.GetLoadedProject(), fileCommands, guiCommands);
+        _behaviorRenamer = new BehaviorRenamer(referenceFinder, () => projectManager.GetLoadedProject(), fileCommands, guiCommands,
+            projectManager.ForceAutoSave);
     }
 
     #region State

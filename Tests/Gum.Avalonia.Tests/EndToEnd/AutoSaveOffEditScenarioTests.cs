@@ -59,6 +59,7 @@ public class AutoSaveOffEditScenarioTests
     [InlineData(EditKind.RedoAfterSave)]
     [InlineData(EditKind.ProjectProperty)]
     [InlineData(EditKind.AddBehavior)]
+    [InlineData(EditKind.DeleteComponent)]
     public void Edit_WithAutoSaveOff_IsMarkedUnsaved_AndSaveAllWritesIt(EditKind kind)
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
@@ -96,6 +97,12 @@ public class AutoSaveOffEditScenarioTests
                 // Renaming an element renames its file, so it is written at once: the project never lists a file that is gone.
                 File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Button.gucx")).ShouldBeFalse();
                 File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "PrimaryButton.gucx")).ShouldBeTrue();
+                checkReloaded(GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull());
+            }
+            else if (kind == EditKind.DeleteComponent)
+            {
+                // Deleting an element deletes its file, so it is written at once too (#9296).
+                File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Card.gucx")).ShouldBeFalse();
                 checkReloaded(GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull());
             }
             else

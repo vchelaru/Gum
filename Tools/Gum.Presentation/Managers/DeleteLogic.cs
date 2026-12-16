@@ -114,9 +114,6 @@ public class DeleteLogic : IDeleteLogic
             return;
         }
 
-        Array? objectsDeleted = null;
-        IDeleteDialogResult? deleteDialogResult = null;
-
         var selectedElements = _selectedState.SelectedElements;
         var selectedInstance = _selectedState.SelectedInstance;
         var selectedBehavior = _selectedState.SelectedBehavior;
@@ -131,7 +128,6 @@ public class DeleteLogic : IDeleteLogic
         else if (selectedInstance != null)
         {
             var array = new InstanceSave[] { selectedInstance };
-            objectsDeleted = array;
 
             if (selectedInstance.DefinedByBase)
             {
@@ -149,11 +145,6 @@ public class DeleteLogic : IDeleteLogic
                         selectedBehavior,
                         array,
                         result);
-                    objectsDeleted = null; // prevent double-firing at the end of DoDeletingLogic
-                }
-                else
-                {
-                    objectsDeleted = null;
                 }
             }
         }
@@ -164,17 +155,19 @@ public class DeleteLogic : IDeleteLogic
 
             if (array.Length > 0)
             {
-                deleteDialogResult = ShowDeleteDialog(array);
+                var deleteDialogResult = ShowDeleteDialog(array);
 
                 if (deleteDialogResult.Result == true)
                 {
-                    objectsDeleted = array;
-
+                    // The confirmed delete can delete the element's files, so the project is written whatever
+                    // the Auto Save setting: an unsaved project would still list a file that is gone.
+                    using IDisposable fileDeleteSaves = _deleteProjectProvider.ForceAutoSave();
                     foreach (var item in array)
                     {
                         RemoveElement(item);
                     }
                     _selectedState.SelectedElement = null;
+                    _deleteDialogService.NotifyConfirmed(deleteDialogResult, array);
                 }
             }
         }
@@ -202,36 +195,22 @@ public class DeleteLogic : IDeleteLogic
                     return;
             }
 
-            deleteDialogResult = ShowDeleteDialog(array);
+            var deleteDialogResult = ShowDeleteDialog(array);
 
             if (deleteDialogResult.Result == true)
             {
-                objectsDeleted = array;
-                foreach(var item in array)
+                // As with elements: the delete can remove the behavior's file, so the project is written.
+                using IDisposable fileDeleteSaves = _deleteProjectProvider.ForceAutoSave();
+                foreach (var behavior in array)
                 {
-                    // We need to remove the reference
-                    var behavior = item;
                     RemoveBehavior(behavior);
-
                 }
+                _deleteDialogService.NotifyConfirmed(deleteDialogResult, array);
             }
         }
         else if (folderNodes.Count > 0)
         {
             DeleteFolders(folderNodes);
-        }
-
-        var shouldDelete = objectsDeleted?.Length > 0;
-
-        if (shouldDelete && selectedInstance != null)
-        {
-            shouldDelete = selectedInstance.DefinedByBase == false;
-        }
-
-        // shouldDelete means objectsDeleted has items.
-        if (shouldDelete && objectsDeleted != null)
-        {
-            _deleteDialogService.NotifyConfirmed(deleteDialogResult!, objectsDeleted);
         }
     }
 
@@ -349,6 +328,12 @@ public class DeleteLogic : IDeleteLogic
         Array combinedArray,
         IDeleteDialogResult? deleteDialogResult)
     {
+        // Deleting an element or behavior can delete its files, so the project is written whatever the
+        // Auto Save setting: an unsaved project would still list a file that is gone.
+        using IDisposable? fileDeleteSaves = elements.Count > 0 || behaviors.Count > 0
+            ? _deleteProjectProvider.ForceAutoSave()
+            : null;
+
         // Cache behavior parents before removal (GetBehaviorContainerOf won't find them after)
         var affectedBehaviorParents = deletableInstances
             .Select(i => ObjectFinder.Self.GetBehaviorContainerOf(i))
