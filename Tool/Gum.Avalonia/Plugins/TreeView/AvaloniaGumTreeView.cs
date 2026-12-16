@@ -50,7 +50,7 @@ public sealed class AvaloniaGumTreeView : UserControl
     private readonly ScrollViewer _scrollViewer;
     private readonly global::Avalonia.Controls.Canvas _dropOverlay;
     private readonly Border _dropParentHighlight;
-    private readonly Border _dropIndicator;
+    private readonly TreeDropIndicator _dropIndicator;
     private readonly HashSet<GumTreeNode> _subscribedNodes;
     private readonly HashSet<GumTreeNodeCollection> _subscribedCollections;
 
@@ -104,11 +104,7 @@ public sealed class AvaloniaGumTreeView : UserControl
             IsHitTestVisible = false,
             CornerRadius = new CornerRadius(2),
         }.WithThemeResource(Border.BackgroundProperty, "Frb.Brushes.Primary.Transparent");
-        _dropIndicator = new Border
-        {
-            IsVisible = false,
-            IsHitTestVisible = false,
-        }.WithThemeResource(Border.BorderBrushProperty, "Frb.Brushes.Primary");
+        _dropIndicator = new TreeDropIndicator();
         _dropOverlay = new global::Avalonia.Controls.Canvas { IsHitTestVisible = false };
         _dropOverlay.Children.Add(_dropParentHighlight);
         _dropOverlay.Children.Add(_dropIndicator);
@@ -769,27 +765,21 @@ public sealed class AvaloniaGumTreeView : UserControl
         Point topLeft = new Point(-_scrollViewer.Offset.X, row.Top);
         double width = Math.Max(_scrollViewer.Viewport.Width, _scrollViewer.Extent.Width);
         double height = Math.Max(1, row.Height);
-        const double lineThickness = 2;
         double indent = TreeDropLogic.GetIndicatorIndent(row.Node, kind, IndentPerLevel);
+        double left = topLeft.X + indent;
 
         switch (kind)
         {
             case TreeDropKind.Into:
-                _dropIndicator.BorderThickness = new Thickness(lineThickness);
-                Place(topLeft.X + indent, topLeft.Y, Math.Max(0, width - indent), height);
+                _dropIndicator.ShowOutline(left, topLeft.Y, width - indent, height);
                 break;
             case TreeDropKind.Before:
-                _dropIndicator.BorderThickness = new Thickness(0, lineThickness, 0, 0);
-                Place(topLeft.X + indent, topLeft.Y - lineThickness / 2, Math.Max(0, width - indent), lineThickness);
+                _dropIndicator.ShowLine(left, topLeft.Y, width - indent);
                 break;
             case TreeDropKind.After:
-                _dropIndicator.BorderThickness = new Thickness(0, lineThickness, 0, 0);
-                Place(topLeft.X + indent, topLeft.Y + height - lineThickness / 2, Math.Max(0, width - indent), lineThickness);
-                break;
             case TreeDropKind.IntoFirst:
-                // Indented, because the insert point is inside the row above it.
-                _dropIndicator.BorderThickness = new Thickness(0, lineThickness, 0, 0);
-                Place(topLeft.X + indent, topLeft.Y + height - lineThickness / 2, Math.Max(0, width - indent), lineThickness);
+                // IntoFirst is indented (by GetIndicatorIndent), because the insert point is inside the row above it.
+                _dropIndicator.ShowLine(left, topLeft.Y + height, width - indent);
                 break;
             default:
                 ClearDropIndicator();
@@ -797,15 +787,6 @@ public sealed class AvaloniaGumTreeView : UserControl
         }
 
         ShowParentHighlight(TreeDropLogic.GetParentHighlightNode(row.Node, kind), width);
-
-        void Place(double x, double y, double w, double h)
-        {
-            global::Avalonia.Controls.Canvas.SetLeft(_dropIndicator, x);
-            global::Avalonia.Controls.Canvas.SetTop(_dropIndicator, y);
-            _dropIndicator.Width = w;
-            _dropIndicator.Height = h;
-            _dropIndicator.IsVisible = true;
-        }
     }
 
     private void ShowParentHighlight(GumTreeNode? parentNode, double width)
@@ -840,7 +821,7 @@ public sealed class AvaloniaGumTreeView : UserControl
 
     private void ClearDropIndicator()
     {
-        _dropIndicator.IsVisible = false;
+        _dropIndicator.Hide();
         _dropParentHighlight.IsVisible = false;
     }
 

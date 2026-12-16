@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -5,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using FluentIcons.Avalonia;
 using Gum.Avalonia.Plugins.States;
+using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Tests.Harness;
@@ -26,6 +28,7 @@ internal sealed class StatesTabHarness : IDisposable
 
     private readonly HeadlessWindowDriver _driver;
     private readonly Action _throwIfCrashed;
+    private readonly HeadlessDragLoop _dragLoop;
 
     public StatesTabHarness(Action throwIfCrashed)
     {
@@ -33,6 +36,7 @@ internal sealed class StatesTabHarness : IDisposable
         View = ((AvaloniaTabManager)Services.GetRequiredService<ITabManager>()).AllTabs
             .Select(tab => tab.Content).OfType<AvaloniaStateTreeView>().Single();
         _driver = new HeadlessWindowDriver(View, width: 360, height: 700, framesFolderName: "GumStatesTab");
+        _dragLoop = new HeadlessDragLoop(_driver.Window, throwIfCrashed);
         AppWideWindowInput.RouteHotkeys(_driver.Window,
             Services.GetRequiredService<IHotkeyManager>(),
             Services.GetRequiredService<AvaloniaModifierKeyState>());
@@ -172,6 +176,74 @@ internal sealed class StatesTabHarness : IDisposable
 
     #endregion
 
+    #region Dragging
+
+    /// <summary>Presses <paramref name="item"/>'s row and moves past the drag threshold, which drags it.</summary>
+    public void BeginDrag(StateTreeViewItem item) => _dragLoop.Begin(TitleOf(item));
+
+    /// <summary>
+    /// Carries the drag under way over <paramref name="target"/>'s row at <paramref name="fraction"/>
+    /// of its height (the top half inserts before it, the bottom half after it) without dropping it.
+    /// Returns the effect the tab reported.
+    /// </summary>
+    public DragDropEffects DragOver(StateTreeViewItem target, double fraction) =>
+        _dragLoop.Over(PointOnRow(target, fraction), _dragLoop.Data, DragDropEffects.Move);
+
+    /// <summary>Drops the drag under way on <paramref name="target"/>'s row at <paramref name="fraction"/> of its height, then ends it. Returns the effect the tab reported.</summary>
+    public DragDropEffects DropOn(StateTreeViewItem target, double fraction)
+    {
+        DragDropEffects reported = _dragLoop.Drop(PointOnRow(target, fraction), _dragLoop.Data, DragDropEffects.Move);
+        _dragLoop.End(reported);
+        return reported;
+    }
+
+    /// <summary>Drags <paramref name="source"/> onto <paramref name="target"/>'s row and drops it at <paramref name="fraction"/> of its height.</summary>
+    public DragDropEffects Drag(StateTreeViewItem source, StateTreeViewItem target, double fraction)
+    {
+        BeginDrag(source);
+        return DropOn(target, fraction);
+    }
+
+    /// <summary>Carries the drag under way out of the tab and cancels it, as Escape does.</summary>
+    public void CancelDrag()
+    {
+        _dragLoop.Leave(_dragLoop.Data, DragDropEffects.Move);
+        _dragLoop.End(DragDropEffects.None);
+    }
+
+    /// <summary>Where the tab's drop line is drawn, in window coordinates; null while hidden.</summary>
+    public Rect? DropIndicatorBounds
+    {
+        get
+        {
+            _driver.Layout();
+            TreeDropIndicator line = View.GetVisualDescendants().OfType<TreeDropIndicator>().Single();
+            return line.IsVisible ? WindowBounds(line) : null;
+        }
+    }
+
+    /// <summary>The bounds of <paramref name="item"/>'s row (expander, icon, title and markers), in window coordinates.</summary>
+    public Rect RowBounds(StateTreeViewItem item)
+    {
+        HeaderOf(item);
+        TreeViewItem row = Tree.GetVisualDescendants().OfType<TreeViewItem>().Single(candidate => candidate.DataContext == item);
+        return AvaloniaStateTreeView.RowBounds(row, _driver.Window) ?? throw new InvalidOperationException($"{item.Title}'s row is not laid out.");
+    }
+
+    private Point PointOnRow(StateTreeViewItem target, double fraction)
+    {
+        Rect row = RowBounds(target);
+        return new Point(row.X + row.Width / 2, row.Y + row.Height * fraction);
+    }
+
+    private Rect WindowBounds(Control control)
+    {
+        Point topLeft = control.TranslatePoint(new Point(0, 0), _driver.Window) ?? throw new InvalidOperationException("The control is not in the window.");
+        return new Rect(topLeft, control.Bounds.Size);
+    }
+
+    #endregion
+
     private Grid HeaderOf(StateTreeViewItem item)
     {
         if (item is StateViewModel && ViewModel.Categories.FirstOrDefault(category => category.States.Contains(item)) is { } owner)
@@ -187,5 +259,9 @@ internal sealed class StatesTabHarness : IDisposable
     private TextBlock TitleOf(StateTreeViewItem item) =>
         HeaderOf(item).Children.OfType<TextBlock>().Single();
 
-    public void Dispose() => _driver.Dispose();
+    public void Dispose()
+    {
+        _dragLoop.Abort();
+        _driver.Dispose();
+    }
 }

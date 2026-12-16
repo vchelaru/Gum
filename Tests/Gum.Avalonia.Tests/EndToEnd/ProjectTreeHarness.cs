@@ -40,9 +40,7 @@ internal sealed class ProjectTreeHarness : IDisposable
     private readonly ToolExceptionWatch _exceptions;
     private VariableGridHarness? _grid;
     private StatesTabHarness? _states;
-    private TaskCompletionSource<DragDropEffects>? _drag;
-    private IDataTransfer? _dragData;
-    private IPointer? _dragPointer;
+    private HeadlessDragLoop _dragLoop = null!;
 
     /// <param name="projectFileName">The project's file name; a .gumj name makes a JSON project.</param>
     /// <param name="folderName">The folder under the temp folder the project goes into; a name with a space tests a project path that has one.</param>
@@ -59,6 +57,7 @@ internal sealed class ProjectTreeHarness : IDisposable
             SaveAll();
             TreeManager.RefreshUi();
             _driver = new HeadlessWindowDriver((Control)View.Content, width: 400, height: 900, framesFolderName: "GumProjectTree");
+            _dragLoop = new HeadlessDragLoop(_driver.Window, ThrowIfCrashed);
             AppWideWindowInput.RouteHotkeys(_driver.Window,
                 Services.GetRequiredService<IHotkeyManager>(),
                 Services.GetRequiredService<AvaloniaModifierKeyState>());
@@ -360,12 +359,8 @@ internal sealed class ProjectTreeHarness : IDisposable
 
     #region Dragging
 
-    // Headless Avalonia has no drag source, so the harness stands in for the platform's drag loop
-    // (AvaloniaDragSource.Start): the tree starts the drag itself once the pointer passes its drag
-    // threshold, the harness delivers the platform's drag events where it is dropped (DropOn here,
-    // or CanvasHarness.DropOnCanvas), and EndDrag finishes the loop. As on a desktop, no pointer
-    // move reaches the windows while the drag is under way, and the drag loop takes the button's
-    // release: the pressed row loses the pointer capture instead of seeing the button come up.
+    // Headless Avalonia has no drag source, so HeadlessDragLoop stands in for the platform's drag
+    // loop; a drop elsewhere goes through CanvasHarness.DropOnCanvas with CurrentDrag.
 
     /// <summary>
     /// Presses <paramref name="node"/>'s row and moves past the drag threshold, which drags it (with
@@ -387,7 +382,7 @@ internal sealed class ProjectTreeHarness : IDisposable
     public IDataTransfer BeginDrag(Control source) => BeginDragFrom(source);
 
     /// <summary>The data on the drag under way, for a drop somewhere else (the canvas).</summary>
-    public IDataTransfer CurrentDrag => _dragData ?? throw new InvalidOperationException("No drag was started.");
+    public IDataTransfer CurrentDrag => _dragLoop.Data;
 
     /// <summary>Presses the search result showing <paramref name="display"/> and drags it. Returns the data on the drag.</summary>
     public IDataTransfer BeginSearchResultDrag(string display)
@@ -399,25 +394,7 @@ internal sealed class ProjectTreeHarness : IDisposable
         return BeginDragFrom(row);
     }
 
-    private IDataTransfer BeginDragFrom(Control row)
-    {
-        Point point = _driver.CenterOf(row);
-        AvaloniaDragSource.Start = (_, data, _) =>
-        {
-            _dragData = data;
-            _drag = new TaskCompletionSource<DragDropEffects>();
-            return _drag.Task;
-        };
-        EventHandler<PointerPressedEventArgs> recordPointer = (_, e) => _dragPointer = e.Pointer;
-        _driver.Window.AddHandler(InputElement.PointerPressedEvent, recordPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
-        _driver.Window.MouseMove(point, RawInputModifiers.None);
-        _driver.Window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
-        _driver.Window.RemoveHandler(InputElement.PointerPressedEvent, recordPointer);
-        _driver.Window.MouseMove(point + new Point(10, 0), RawInputModifiers.LeftMouseButton);
-        _driver.Layout();
-        _exceptions.ThrowIfCrashed();
-        return _dragData ?? throw new InvalidOperationException("Moving past the drag threshold started no drag.");
-    }
+    private IDataTransfer BeginDragFrom(Control row) => _dragLoop.Begin(row);
 
     /// <summary>
     /// Carries the drag over <paramref name="target"/>'s row and drops it there, at
@@ -427,8 +404,7 @@ internal sealed class ProjectTreeHarness : IDisposable
     /// </summary>
     public DragDropEffects DropOn(GumTreeNode target, double fraction = 0.5)
     {
-        IDataTransfer data = _dragData ?? throw new InvalidOperationException("No drag was started.");
-        DragDropEffects reported = DeliverDrop(PointOnRow(target, fraction), data, DragDropEffects.Move | DragDropEffects.Copy);
+        DragDropEffects reported = _dragLoop.Drop(PointOnRow(target, fraction), _dragLoop.Data, DragDropEffects.Move | DragDropEffects.Copy);
         EndDrag(reported);
         return reported;
     }
@@ -454,33 +430,11 @@ internal sealed class ProjectTreeHarness : IDisposable
     /// it. Returns the effect the tree reported. Headless Avalonia has no drag source, so the
     /// platform's events are delivered directly.
     /// </summary>
-    public DragDropEffects DragChipOver(IDataTransfer data, GumTreeNode target, double fraction)
-    {
-        Point point = PointOnRow(target, fraction);
-        DragDropEffects reported = DragDropEffects.None;
-        EventHandler<DragEventArgs> record = (_, e) => reported = e.DragEffects;
-        _driver.Window.AddHandler(DragDrop.DragOverEvent, record, handledEventsToo: true);
-        try
-        {
-            _driver.Window.DragDrop(point, RawDragEventType.DragEnter, data, DragDropEffects.Copy);
-            _driver.Window.DragDrop(point, RawDragEventType.DragOver, data, DragDropEffects.Copy);
-            _driver.Layout();
-        }
-        finally
-        {
-            _driver.Window.RemoveHandler(DragDrop.DragOverEvent, record);
-        }
-        _exceptions.ThrowIfCrashed();
-        return reported;
-    }
+    public DragDropEffects DragChipOver(IDataTransfer data, GumTreeNode target, double fraction) =>
+        _dragLoop.Over(PointOnRow(target, fraction), data, DragDropEffects.Copy);
 
     /// <summary>Carries a palette chip's <paramref name="data"/> out of the tree, as dragging it away or pressing Escape does.</summary>
-    public void CancelChipDrag(IDataTransfer data)
-    {
-        _driver.Window.DragDrop(new Point(-10, -10), RawDragEventType.DragLeave, data, DragDropEffects.Copy);
-        _driver.Layout();
-        _exceptions.ThrowIfCrashed();
-    }
+    public void CancelChipDrag(IDataTransfer data) => _dragLoop.Leave(data, DragDropEffects.Copy);
 
     /// <summary>Drops a palette chip's <paramref name="data"/> on <paramref name="target"/>'s row at <paramref name="fraction"/> of its height.</summary>
     public void DropChipOn(IDataTransfer data, GumTreeNode target, double fraction)
@@ -495,35 +449,13 @@ internal sealed class ProjectTreeHarness : IDisposable
     /// Carries the drag under way over <paramref name="target"/>'s row at <paramref name="fraction"/>
     /// of its height without dropping it. Returns the effect the tree reported.
     /// </summary>
-    public DragDropEffects DragOver(GumTreeNode target, double fraction)
-    {
-        IDataTransfer data = _dragData ?? throw new InvalidOperationException("No drag was started.");
-        Control row = RowFor(target);
-        Point topLeft = row.TranslatePoint(new Point(0, 0), _driver.Window) ?? throw new InvalidOperationException($"{target.Text}'s row is not in the window.");
-        Point point = new Point(topLeft.X + row.Bounds.Width / 2, topLeft.Y + row.Bounds.Height * fraction);
-        DragDropEffects reported = DragDropEffects.None;
-        EventHandler<DragEventArgs> record = (_, e) => reported = e.DragEffects;
-        _driver.Window.AddHandler(DragDrop.DragOverEvent, record, handledEventsToo: true);
-        try
-        {
-            _driver.Window.DragDrop(point, RawDragEventType.DragEnter, data, DragDropEffects.Move | DragDropEffects.Copy);
-            _driver.Window.DragDrop(point, RawDragEventType.DragOver, data, DragDropEffects.Move | DragDropEffects.Copy);
-            _driver.Layout();
-        }
-        finally
-        {
-            _driver.Window.RemoveHandler(DragDrop.DragOverEvent, record);
-        }
-        _exceptions.ThrowIfCrashed();
-        return reported;
-    }
+    public DragDropEffects DragOver(GumTreeNode target, double fraction) =>
+        _dragLoop.Over(PointOnRow(target, fraction), _dragLoop.Data, DragDropEffects.Move | DragDropEffects.Copy);
 
     /// <summary>Carries the drag under way out of the tree and cancels it, as Escape does.</summary>
     public void CancelDrag()
     {
-        IDataTransfer data = _dragData ?? throw new InvalidOperationException("No drag was started.");
-        _driver.Window.DragDrop(new Point(-10, -10), RawDragEventType.DragLeave, data, DragDropEffects.Move | DragDropEffects.Copy);
-        _driver.Layout();
+        _dragLoop.Leave(_dragLoop.Data, DragDropEffects.Move | DragDropEffects.Copy);
         EndDrag(DragDropEffects.None);
     }
 
@@ -561,47 +493,14 @@ internal sealed class ProjectTreeHarness : IDisposable
     /// <see cref="DragDropEffects.None"/>): the tree clears the drag, and the pressed row loses
     /// the pointer.
     /// </summary>
-    public void EndDrag(DragDropEffects effect)
-    {
-        TaskCompletionSource<DragDropEffects> drag = _drag ?? throw new InvalidOperationException("No drag was started.");
-        _drag = null;
-        _dragData = null;
-        drag.SetResult(effect);
-        _driver.Layout();
-        _dragPointer?.Capture(null);
-        _dragPointer = null;
-        _driver.Layout();
-        AvaloniaDragSource.RestorePlatform();
-        _exceptions.ThrowIfCrashed();
-    }
+    public void EndDrag(DragDropEffects effect) => _dragLoop.End(effect);
 
     /// <summary>
     /// Carries files from the file manager over <paramref name="target"/>'s row and drops them
     /// there. Returns the effect the tree reported while the drag was over the row.
     /// </summary>
     public DragDropEffects DropFilesOn(GumTreeNode target, IDataTransfer files) =>
-        DeliverDrop(_driver.CenterOf(RowFor(target)), files, DragDropEffects.Copy);
-
-    private DragDropEffects DeliverDrop(Point point, IDataTransfer data, DragDropEffects allowed)
-    {
-        DragDropEffects reported = DragDropEffects.None;
-        EventHandler<DragEventArgs> record = (_, e) => reported = e.DragEffects;
-        _driver.Window.AddHandler(DragDrop.DragOverEvent, record, handledEventsToo: true);
-        try
-        {
-            _driver.Window.DragDrop(point, RawDragEventType.DragEnter, data, allowed);
-            _driver.Window.DragDrop(point, RawDragEventType.DragOver, data, allowed);
-            _driver.Layout();
-            _driver.Window.DragDrop(point, RawDragEventType.Drop, data, allowed);
-            _driver.Layout();
-        }
-        finally
-        {
-            _driver.Window.RemoveHandler(DragDrop.DragOverEvent, record);
-        }
-        _exceptions.ThrowIfCrashed();
-        return reported;
-    }
+        _dragLoop.Drop(_driver.CenterOf(RowFor(target)), files, DragDropEffects.Copy);
 
     #endregion
 
@@ -666,10 +565,7 @@ internal sealed class ProjectTreeHarness : IDisposable
         finally
         {
             // A test that failed mid-drag must not leave the shared tree waiting on its drag loop.
-            _drag?.TrySetResult(DragDropEffects.None);
-            _dragPointer?.Capture(null);
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaDragSource.RestorePlatform();
+            _dragLoop?.Abort();
             TreeDragPayload.Clear();
             _exceptions.Dispose();
             Project.Dispose();

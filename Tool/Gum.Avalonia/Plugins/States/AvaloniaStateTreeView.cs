@@ -13,10 +13,12 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Gum.Avalonia.Plugins.TreeView;
 using Gum.Avalonia.Services;
 using Gum.Avalonia.Shell;
 using Gum.Avalonia.Themes;
 using Gum.Managers;
+using Gum.ProjectServices.Editing;
 using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
 using FluentIcons.Avalonia;
 using Avalonia.Data.Converters;
@@ -35,6 +37,15 @@ public sealed class AvaloniaStateTreeView : DockPanel
     private readonly IStateTreeViewRightClickService _rightClickService;
     private readonly StateTreeKeyboardHandler _keyboardHandler;
     private readonly global::Avalonia.Controls.TreeView _tree;
+    private readonly global::Avalonia.Controls.Canvas _dropOverlay;
+    private readonly TreeDropIndicator _dropIndicator;
+
+    // Same distance the Project tree waits before a press turns into a drag.
+    private const double DragThreshold = 4;
+    private StateViewModel? _dragCandidate;
+    private PointerPressedEventArgs? _pressEvent;
+    private Point _pressPoint;
+    private StateViewModel? _dragged;
 
     /// <summary>Builds the view over the shared view model, menu and hotkeys.</summary>
     public AvaloniaStateTreeView(StateTreeViewModel viewModel,
@@ -121,8 +132,149 @@ public sealed class AvaloniaStateTreeView : DockPanel
         }.WithThemeResource(TemplatedControl.ForegroundProperty, "Frb.Brushes.Foreground.Subtle");
         SetDock(addCategory, global::Avalonia.Controls.Dock.Bottom);
         Children.Add(addCategory);
-        Children.Add(_tree);
+
+        _dropIndicator = new TreeDropIndicator();
+        _dropOverlay = new global::Avalonia.Controls.Canvas { IsHitTestVisible = false, Children = { _dropIndicator } };
+        Grid treeHost = new Grid { Children = { _tree, _dropOverlay } };
+        Children.Add(treeHost);
+
+        _tree.AddHandler(InputElement.PointerPressedEvent, HandlePointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _tree.AddHandler(InputElement.PointerMovedEvent, HandlePointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _tree.AddHandler(InputElement.PointerReleasedEvent, (_, _) => _dragCandidate = null, RoutingStrategies.Tunnel, handledEventsToo: true);
+        DragDrop.SetAllowDrop(_tree, true);
+        // DragEnter as well as DragOver, as the Project tree does: moving between controls of one row
+        // raises DragEnter instead of DragOver.
+        _tree.AddHandler(DragDrop.DragEnterEvent, HandleDragOver);
+        _tree.AddHandler(DragDrop.DragOverEvent, HandleDragOver);
+        _tree.AddHandler(DragDrop.DragLeaveEvent, (_, _) => _dropIndicator.Hide());
+        _tree.AddHandler(DragDrop.DropEvent, HandleDrop);
     }
+
+    #region Drag to reorder
+
+    // A state dragged onto another state of its category moves before (top half) or after (bottom
+    // half) it, through the same move as Move Up/Down. Other categories and Default refuse it.
+
+    private void HandlePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _dragCandidate = null;
+        if (e.GetCurrentPoint(_tree).Properties.IsLeftButtonPressed &&
+            RowItemAt(e.Source) is { DataContext: StateViewModel state })
+        {
+            _dragCandidate = state;
+            _pressEvent = e;
+            _pressPoint = e.GetPosition(_tree);
+        }
+    }
+
+    private void HandlePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragCandidate == null || _dragged != null || !e.GetCurrentPoint(_tree).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        Point position = e.GetPosition(_tree);
+        if (Math.Abs(position.X - _pressPoint.X) >= DragThreshold || Math.Abs(position.Y - _pressPoint.Y) >= DragThreshold)
+        {
+            StartDrag(_pressEvent!, _dragCandidate);
+        }
+    }
+
+    private async void StartDrag(PointerPressedEventArgs e, StateViewModel state)
+    {
+        _dragCandidate = null;
+        _dragged = state;
+        try
+        {
+            // The state itself stays in _dragged; the data carries only a marker.
+            DataTransfer data = new DataTransfer();
+            data.Add(DataTransferItem.Create(AvaloniaDragFormats.StateRows, "state"));
+            await AvaloniaDragSource.Start(e, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            _dragged = null;
+            _dropIndicator.Hide();
+        }
+    }
+
+    private void HandleDragOver(object? sender, DragEventArgs e)
+    {
+        if (GetDrop(e) is { } drop)
+        {
+            e.DragEffects = DragDropEffects.Move;
+            double y = drop.Placement == ReorderPlacement.Before ? drop.Row.Top : drop.Row.Bottom;
+            _dropIndicator.ShowLine(drop.Row.Left, y, drop.Row.Width);
+        }
+        else
+        {
+            e.DragEffects = DragDropEffects.None;
+            _dropIndicator.Hide();
+        }
+        e.Handled = true;
+    }
+
+    private void HandleDrop(object? sender, DragEventArgs e)
+    {
+        _dropIndicator.Hide();
+        if (GetDrop(e) is { } drop && _dragged is { } dragged)
+        {
+            _rightClickService.MoveState(dragged.Data, drop.Target.Data, drop.Placement);
+            // As after Alt+Up/Down: the move re-points the tree's items, which drops its selection.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(row => (row.DataContext as StateViewModel)?.Data == dragged.Data) is { } row)
+                {
+                    _tree.SelectedItem = row.DataContext;
+                    row.Focus();
+                }
+            }, DispatcherPriority.Loaded);
+        }
+        e.Handled = true;
+    }
+
+    // The state row under the pointer, where the dragged state would go, and the row's bounds in the
+    // overlay; null when the drag is not a state of this tab or cannot land there.
+    private (StateViewModel Target, ReorderPlacement Placement, Rect Row)? GetDrop(DragEventArgs e)
+    {
+        if (_dragged is not { } dragged || !e.DataTransfer.Contains(AvaloniaDragFormats.StateRows) ||
+            RowItemAt(_tree.InputHitTest(e.GetPosition(_tree))) is not { DataContext: StateViewModel target } row ||
+            !_rightClickService.CanMoveState(dragged.Data, target.Data) ||
+            RowBounds(row, _dropOverlay) is not { } bounds)
+        {
+            return null;
+        }
+        double y = e.GetPosition(_dropOverlay).Y;
+        ReorderPlacement placement = y < bounds.Top + bounds.Height / 2 ? ReorderPlacement.Before : ReorderPlacement.After;
+        return (target, placement, bounds);
+    }
+
+    private static TreeViewItem? RowItemAt(object? source) =>
+        (source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true);
+
+    /// <summary>
+    /// The bounds of <paramref name="row"/>'s own line (not its children), relative to
+    /// <paramref name="relativeTo"/>: from where its indented content (expander, icon, title) starts
+    /// to the tree's right edge. Null when it is not laid out.
+    /// </summary>
+    internal static Rect? RowBounds(TreeViewItem row, Visual relativeTo)
+    {
+        Control? layoutRoot = TemplatePart(row, "PART_LayoutRoot");
+        Control? header = TemplatePart(row, "PART_Header");
+        if (layoutRoot == null || header == null ||
+            layoutRoot.TranslatePoint(new Point(0, 0), relativeTo) is not { } rootTopLeft ||
+            header.TranslatePoint(new Point(0, 0), relativeTo) is not { } headerTopLeft)
+        {
+            return null;
+        }
+        double right = rootTopLeft.X + layoutRoot.Bounds.Width;
+        return new Rect(headerTopLeft.X, rootTopLeft.Y, Math.Max(0, right - headerTopLeft.X), layoutRoot.Bounds.Height);
+    }
+
+    private static Control? TemplatePart(TreeViewItem row, string name) =>
+        row.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name && control.TemplatedParent == row);
+
+    #endregion
 
     // The WPF tree's "BiggerIcon" size: 1.25 times the row's text.
     private static readonly IValueConverter IconSize = GumChromeStyles.ScaleFontSize(1.25);

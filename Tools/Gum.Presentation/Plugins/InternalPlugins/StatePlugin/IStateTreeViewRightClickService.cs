@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Gum.DataTypes.Variables;
+using Gum.ProjectServices.Editing;
 using Gum.ViewModels;
 
 namespace Gum.Managers;
@@ -24,6 +26,12 @@ public interface IStateTreeViewRightClickService
 
     /// <summary>Moves the selected state up (-1) or down (1) within its category.</summary>
     void MoveStateInDirection(int direction);
+
+    /// <summary>Whether <paramref name="state"/> can be moved next to <paramref name="target"/> (same category, neither the default state).</summary>
+    bool CanMoveState(StateSave state, StateSave target);
+
+    /// <summary>Moves <paramref name="state"/> before or after <paramref name="target"/> within their category, as a drag in the States tab does.</summary>
+    void MoveState(StateSave state, StateSave target, ReorderPlacement placement);
 
     /// <summary>Asks to delete the selected category.</summary>
     void DeleteCategoryClick();
