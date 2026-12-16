@@ -104,31 +104,13 @@ public class RotationInputHandler : InputHandlerBase
     {
         if (Context.HasChangedAnythingSinceLastPush)
         {
-            DoEndOfSettingValuesLogic();
+            Context.DoEndOfSettingValuesLogic();
         }
     }
 
     public override void OnSelectionChanged()
     {
         // Visual handles its own visibility and position updates
-    }
-
-    private void DoEndOfSettingValuesLogic()
-    {
-        var selectedElement = Context.SelectedState.SelectedElement;
-        var stateSave = Context.SelectedState.SelectedStateSave;
-        if (stateSave == null)
-        {
-            throw new InvalidOperationException("The SelectedStateSave is null, this should not happen");
-        }
-
-        Context.FileCommands.TryAutoSaveElement(selectedElement);
-
-        using var undoLock = Context.UndoManager.RequestLock();
-
-        Context.GuiCommands.RefreshVariableValues();
-
-        Context.HasChangedAnythingSinceLastPush = false;
     }
 
     public void Destroy()
