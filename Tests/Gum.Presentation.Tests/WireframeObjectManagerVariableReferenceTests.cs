@@ -82,6 +82,7 @@ public class WireframeObjectManagerVariableReferenceTests : BaseTestClass
         selectedState.SetupGet(x => x.SelectedElements).Returns(new[] { screen });
         selectedState.SetupGet(x => x.SelectedElement).Returns(screen);
         selectedState.SetupGet(x => x.SelectedStateSave).Returns(defaultState);
+        selectedState.SetupGet(x => x.ShownStateSave).Returns(defaultState);
 
         WireframeObjectManager wireframeObjectManager = new WireframeObjectManager(
             Mock.Of<IFontManager>(),
@@ -148,6 +149,7 @@ public class WireframeObjectManagerVariableReferenceTests : BaseTestClass
         selectedState.SetupGet(x => x.SelectedElements).Returns(new[] { component });
         selectedState.SetupGet(x => x.SelectedElement).Returns(component);
         selectedState.SetupGet(x => x.SelectedStateSave).Returns(end);
+        selectedState.SetupGet(x => x.ShownStateSave).Returns(end);
 
         WireframeObjectManager wireframeObjectManager = new WireframeObjectManager(
             Mock.Of<IFontManager>(),
@@ -203,6 +205,7 @@ public class WireframeObjectManagerVariableReferenceTests : BaseTestClass
             selectedState.SetupGet(x => x.SelectedElements).Returns(new[] { screen });
             selectedState.SetupGet(x => x.SelectedElement).Returns(screen);
             selectedState.SetupGet(x => x.SelectedStateSave).Returns(defaultState);
+            selectedState.SetupGet(x => x.ShownStateSave).Returns(defaultState);
             WireframeObjectManager wireframeObjectManager = new WireframeObjectManager(
                 Mock.Of<IFontManager>(),
                 selectedState.Object,

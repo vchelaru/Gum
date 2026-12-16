@@ -84,7 +84,8 @@ state animation preview, an animated text effect) animates in the editor with no
   keyframes merged in and `ISelectedState.SelectedStateSave` is null, so a writer finds nothing to write to, as with no
   state selected. Code that draws the canvas reads `ShownStateSave` (the preview, else the selected state). Writes that
   still reach the preview are refused in `SetVariableLogic.ReactToPropertyValueChanged`, and canvas drops in
-  `DragDropManager`. Never read the preview to write a real state: it is thrown away when the preview ends.
+  `DragDropManager`. Never read the preview to write a real state: it is thrown away when the preview ends. A test
+  that mocks `ISelectedState` for `WireframeObjectManager` sets up `ShownStateSave`, not only `SelectedStateSave`.
 - **Save is whitelist-filtered.** `HandleDataChange` only re-saves on specific property
   changes; a new persisted keyframe field won't save unless added there.
 
