@@ -57,7 +57,8 @@ public interface IDragDropManager
     /// <summary>
     /// Converts a world-space drop point into <paramref name="instance"/>'s X/Y, relative to
     /// <paramref name="parentInstance"/>'s bounds when it's being attached as that instance's child
-    /// (#4834), or to the top-level element/component root otherwise.
+    /// (#4834), or to the top-level element/component root otherwise. Written to the default state of
+    /// the instance's element, whatever state is selected.
     /// </summary>
     void SetInstanceToPosition(float worldX, float worldY, InstanceSave instance, InstanceSave? parentInstance = null);
     /// <inheritdoc cref="OnNodeSortingDropped"/>

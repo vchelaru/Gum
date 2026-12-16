@@ -135,16 +135,18 @@ public class AddInstanceLogicTests : BaseTestClass
     }
 
     [Fact]
-    public void AddInstance_NonDefaultStateSelectedOnTarget_ShowsMessageAndAddsNothing()
+    public void AddInstance_UnderInstance_WithACategoryStateSelected_ParentsItInDefaultWithoutSelectingAState()
     {
         StateSave categorized = new StateSave { Name = "Highlighted", ParentContainer = _component };
         _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedElement).Returns(_component);
         _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedStateSave).Returns(categorized);
 
-        InstanceSave? added = _sut.AddInstance(_text, _component);
+        InstanceSave? added = _sut.AddInstance(_text, _container, name: "Label");
 
-        added.ShouldBeNull();
-        _mocker.GetMock<IDialogService>().Verify(x => x.ShowMessage(It.IsAny<string>(), null, null), Times.Once);
+        added.ShouldNotBeNull();
+        _mocker.GetMock<IDialogService>().Verify(x => x.ShowMessage(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Never);
+        _mocker.GetMock<ISetVariableLogic>().Verify(x => x.PropertyValueChanged("Parent", null, added!, _component.DefaultState, true, true, true, true), Times.Once);
+        _mocker.GetMock<ISelectedState>().VerifySet(x => x.SelectedStateSave = It.IsAny<StateSave?>(), Times.Never);
     }
 
     [Fact]

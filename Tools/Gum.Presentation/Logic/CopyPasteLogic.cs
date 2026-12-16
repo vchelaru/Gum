@@ -972,7 +972,6 @@ public class CopyPasteLogic : ICopyPasteLogic
                         // When pasting into the source element, it is the selected element.
                         targetState = targetElement.AllStates.FirstOrDefault(item => item.Name == stateSave.Name) ??
                             targetElement.GetDefaultStateOrThrow();
-                        //_selectedState.SelectedStateSave ?? _selectedState.SelectedElement.DefaultState;
 
                     }
 
@@ -1034,7 +1033,7 @@ public class CopyPasteLogic : ICopyPasteLogic
                         }
                         else
                         {
-                            var childName = ObjectFinder.Self.GetDefaultChildName(desiredParentInstance, selectedState.SelectedStateSave);
+                            var childName = ObjectFinder.Self.GetDefaultChildName(desiredParentInstance);
 
                             if (!string.IsNullOrEmpty(childName))
                             {
@@ -1089,7 +1088,8 @@ public class CopyPasteLogic : ICopyPasteLogic
 
                     if(!string.IsNullOrEmpty(newParentName) && !_projectRestrictions.IsVariableHidden(newInstance, "Parent"))
                     {
-                        targetState.SetValue($"{newInstance.Name}.Parent", newParentName, "string");
+                        // Parent can only be set in the default state, whichever state these values came from.
+                        targetElement.GetDefaultStateOrThrow().SetValue($"{newInstance.Name}.Parent", newParentName, "string");
                     }
                 }
 
