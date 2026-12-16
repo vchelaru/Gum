@@ -314,7 +314,7 @@ public class CodeFileBackupService
         // So it undoes such a backup only when every created file is unchanged and every original's
         // path is empty or still holds its backed-up content.
         bool needsManualRestore = backup.CreatedFiles.Any(created => created.Source == null) &&
-            (states.Values.Any(state => state != CreatedFileState.Removable && state != CreatedFileState.AlreadyRestored) ||
+            (states.Values.Any(state => !IsUndoable(state)) ||
              backup.Entries.Any(entry => !backup.CreatedFiles.Any(created => created.Path == entry.OriginalPath) && HoldsSomethingElseSafely(entry)));
 
         // A unit is the created files and the originals they were written from, undone together. A
@@ -327,7 +327,7 @@ public class CodeFileBackupService
         foreach (RestoreUnit unit in units)
         {
             List<CodeFileCreatedEntry> kept = unit.Created
-                .Where(created => states[created] != CreatedFileState.Removable && states[created] != CreatedFileState.AlreadyRestored)
+                .Where(created => !IsUndoable(states[created]))
                 .ToList();
             foreach (CodeFileCreatedEntry created in kept)
             {
@@ -474,6 +474,19 @@ public class CodeFileBackupService
                 }
                 rollback.Push(() => File.WriteAllBytes(path, written));
             }
+
+            // Nothing to remove, but the stub a move was replacing goes back.
+            foreach (CodeFileCreatedEntry created in unit.Created.Where(created => states[created] == CreatedFileState.NeverWritten))
+            {
+                current = created.Path;
+                string path = created.Path.FullPath;
+                CodeFileBackupEntry? atSamePath = unit.Originals.FirstOrDefault(entry => entry.OriginalPath == created.Path);
+                if (atSamePath != null)
+                {
+                    CopyBack(backup, atSamePath, overwrite: false);
+                    rollback.Push(() => File.Delete(path));
+                }
+            }
             return new List<FilePath>();
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
@@ -514,14 +527,22 @@ public class CodeFileBackupService
         SourceTaken,
         /// <summary>An IO error (a locked file) kept it from being read or removed.</summary>
         Unreadable,
+        /// <summary>Recorded, but the write never reached it: absent while its move's source is intact.</summary>
+        NeverWritten,
     }
+
+    private static bool IsUndoable(CreatedFileState state) =>
+        state == CreatedFileState.Removable || state == CreatedFileState.AlreadyRestored || state == CreatedFileState.NeverWritten;
 
     private static CreatedFileState GetState(CodeFileCreatedEntry created, List<CodeFileBackupEntry> originals)
     {
         string path = created.Path.FullPath;
         if (!File.Exists(path))
         {
-            return CreatedFileState.Missing;
+            // A move deletes its source only after the write lands, so an intact source means the write never did.
+            bool sourceIntact = created.Source != null && created.Source != created.Path && originals.Any(entry =>
+                entry.OriginalPath == created.Source && File.Exists(entry.OriginalPath.FullPath) && HashFile(entry.OriginalPath.FullPath) == entry.Sha256);
+            return sourceIntact ? CreatedFileState.NeverWritten : CreatedFileState.Missing;
         }
 
         string hash = HashFile(path);
