@@ -338,7 +338,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
         StateSave? defaultState = elementSave.DefaultState;
         if (defaultState == null)
         {
-            return _selectedState.SelectedStateSave;
+            return _selectedState.ShownStateSave;
         }
 
         return _reDrivenReferenceRowTracker.Merge(elementSave, defaultState, GetStatesOnTopOfDefault(elementSave));
@@ -350,7 +350,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     /// </summary>
     private IReadOnlyList<StateSave> GetStatesOnTopOfDefault(ElementSave elementSave)
     {
-        StateSave? selected = _selectedState.SelectedStateSave;
+        StateSave? selected = _selectedState.ShownStateSave;
         if (selected != null && selected != elementSave.DefaultState)
         {
             return new[] { selected };
@@ -375,7 +375,7 @@ public partial class WireframeObjectManager : IWireframeObjectManager
     internal void ApplySelectedStateAfterCreation(GraphicalUiElement rootGue, ElementSave elementSave)
     {
         // Re-applying the default state applied every default-state variable twice per rebuild (issue #3212).
-        StateSave? selected = _selectedState.SelectedStateSave;
+        StateSave? selected = _selectedState.ShownStateSave;
         if (selected == null || selected == elementSave.DefaultState)
         {
             // The Default state is never in effect alone: a control is always enabled or disabled, so the
