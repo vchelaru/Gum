@@ -132,15 +132,7 @@ public class AddInstanceLogic : IAddInstanceLogic
         {
             return "No Screen or Component selected";
         }
-        if (_instanceAddRules.GetWhyCannotAdd(elementToAdd, target) is { } ruleMessage)
-        {
-            return ruleMessage;
-        }
-        if (target == _selectedState.SelectedElement && _selectedState.SelectedStateSave != target.DefaultState)
-        {
-            return $"Cannot add instances to {target} while the {_selectedState.SelectedStateSave} state is selected. Select the Default state first.";
-        }
-        return null;
+        return _instanceAddRules.GetWhyCannotAdd(elementToAdd, target);
     }
 
     private InstanceSave? AddToElement(ElementSave elementToAdd, ElementSave target, InstanceSave? parent, string? name, DropPosition? position)
@@ -190,9 +182,10 @@ public class AddInstanceLogic : IAddInstanceLogic
     /// The value of a child's Parent variable for <paramref name="parent"/>: the parent's name, plus
     /// its default child slot (e.g. a ScrollViewer's clip panel) when it has one.
     /// </summary>
-    private string GetParentName(InstanceSave parent)
+    private static string GetParentName(InstanceSave parent)
     {
-        string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parent, _selectedState.SelectedStateSave);
+        // Parent lives in the default state, so its slot is read there too, whatever state is selected.
+        string? defaultChild = ObjectFinder.Self.GetDefaultChildName(parent);
         return string.IsNullOrEmpty(defaultChild) ? parent.Name : $"{parent.Name}.{defaultChild}";
     }
 }

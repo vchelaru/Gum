@@ -1434,9 +1434,9 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             return;
         }
 
-        // CanDrop has already rejected a drop with no selected element or state.
+        // CanDrop has already rejected a drop with no selected element.
         ElementSave? element = _selectedState.SelectedElement;
-        if (element == null || _selectedState.SelectedStateSave == null)
+        if (element == null)
         {
             return;
         }
@@ -1461,23 +1461,26 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
 
         _dragDropManager.SetInstanceToPosition(worldX, worldY, instance);
 
+        // A new instance's values go in the default state even when a category state is selected.
+        StateSave defaultState = element.GetDefaultStateOrThrow();
+
         if (baseType == "Text")
         {
             var variableName = instance.Name + ".Font";
-            var oldValue = _selectedState.SelectedStateSave.GetValueOrDefault<string>(variableName);
-            _selectedState.SelectedStateSave.SetValue(variableName, fileName, instance);
-            _setVariableLogic.ReactToPropertyValueChanged("Font", oldValue, element, instance, _selectedState.SelectedStateSave, refresh: false);
+            var oldValue = defaultState.GetValueOrDefault<string>(variableName);
+            defaultState.SetValue(variableName, fileName, instance);
+            _setVariableLogic.ReactToPropertyValueChanged("Font", oldValue, element, instance, defaultState, refresh: false);
         }
         else
         {
             var variableName = instance.Name + ".SourceFile";
-            var oldValue = _selectedState.SelectedStateSave.GetValueOrDefault<string>(variableName);
-            _selectedState.SelectedStateSave.SetValue(variableName, fileName, instance);
-            _setVariableLogic.ReactToPropertyValueChanged("SourceFile", oldValue, element, instance, _selectedState.SelectedStateSave, refresh: false);
+            var oldValue = defaultState.GetValueOrDefault<string>(variableName);
+            defaultState.SetValue(variableName, fileName, instance);
+            _setVariableLogic.ReactToPropertyValueChanged("SourceFile", oldValue, element, instance, defaultState, refresh: false);
 
-            ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName,
+            ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName, defaultState,
                 (memberName, memberOldValue) => _setVariableLogic.ReactToPropertyValueChanged(
-                    memberName, memberOldValue, element, instance, _selectedState.SelectedStateSave, refresh: false));
+                    memberName, memberOldValue, element, instance, defaultState, refresh: false));
         }
     }
 
@@ -1565,7 +1568,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                             _selectedState.SelectedInstance,
                             _selectedState.SelectedStateSave);
 
-                        ApplyAnimateDefaultsIfAnimationChainFile(null, fileName,
+                        ApplyAnimateDefaultsIfAnimationChainFile(null, fileName, _selectedState.SelectedStateSave,
                             (memberName, memberOldValue) => _setVariableLogic.PropertyValueChanged(
                                 memberName, memberOldValue, _selectedState.SelectedInstance, _selectedState.SelectedStateSave));
 
@@ -1669,7 +1672,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
                         oldValue, instance,
                         _selectedState.SelectedStateSave);
 
-                    ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName,
+                    ApplyAnimateDefaultsIfAnimationChainFile(instance, fileName, _selectedState.SelectedStateSave,
                         (memberName, memberOldValue) => _setVariableLogic.PropertyValueChanged(
                             memberName, memberOldValue, instance, _selectedState.SelectedStateSave));
 
@@ -1690,7 +1693,7 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
     /// <c>Animate</c> and selects the first chain, so the sprite doesn't sit on a static first
     /// frame until the user manually sets both (issue #4824).
     /// </summary>
-    private void ApplyAnimateDefaultsIfAnimationChainFile(InstanceSave? instance, string fileName,
+    private void ApplyAnimateDefaultsIfAnimationChainFile(InstanceSave? instance, string fileName, StateSave? stateSave,
         Action<string, object?> notifyPropertyChanged)
     {
         string absoluteFilePath = _fileLocations.ProjectFolder + fileName;
@@ -1701,7 +1704,6 @@ public abstract class EditorTabPluginBase : PluginBase, IPriorityPlugin, IRecipi
             return;
         }
 
-        StateSave? stateSave = _selectedState.SelectedStateSave;
         if (stateSave == null)
         {
             return;

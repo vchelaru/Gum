@@ -272,11 +272,12 @@ public class SetVariableLogic : ISetVariableLogic
 
                         using (ToolLog.Begin("PropagateVariablesInCategory", detail: qualifiedName))
                         {
+                        // Only a change to a state of the selected category spreads to its other states. A
+                        // write to the default state (a new instance's Parent while a category state is
+                        // selected) must not copy the value into that category.
+                        StateSaveCategory? selectedCategory = _selectedState.SelectedStateCategorySave;
                         _variableInCategoryPropagationLogic.PropagateVariablesInCategory(qualifiedName, parentElement,
-                            // This code used to not specify the category, so it defaulted to the selected category.
-                            // I'm maintaining this behavior but I'm not sure if it's what should happen - maybe we should
-                            // serach for the owner category of the state?
-                            _selectedState.SelectedStateCategorySave);
+                            selectedCategory?.States.Contains(currentState) == true ? selectedCategory : null);
                         }
 
                         if (recordUndo)

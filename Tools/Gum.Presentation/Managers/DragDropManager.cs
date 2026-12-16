@@ -1101,23 +1101,24 @@ public class DragDropManager : IDragDropManager
 
 
 
-        // The instance was just added and selected, which selects a state.
-        StateSave selectedStateSave = _selectedState.SelectedStateSave!;
+        // A new instance's values go in the default state even when a category state is selected.
+        StateSave defaultState = (instance.ParentContainer ?? throw new InvalidOperationException($"{instance.Name} is in no element"))
+            .GetDefaultStateOrThrow();
         // Every standard type defines XUnits and YUnits, so the dropped instance has both.
-        var instanceXUnits = (PositionUnitType)(selectedStateSave.GetValueRecursive($"{instance.Name}.XUnits")
+        var instanceXUnits = (PositionUnitType)(defaultState.GetValueRecursive($"{instance.Name}.XUnits")
             ?? throw new InvalidOperationException($"{instance.Name} has no XUnits"));
         var asGeneralXUnitType = UnitConverter.ConvertToGeneralUnit(instanceXUnits);
         xToSet = UnitConverter.Self.ConvertXPosition(differenceX, GeneralUnitType.PixelsFromSmall, asGeneralXUnitType, containerWidth);
 
         var differenceY = worldY - containerTop;
-        var instanceYUnits = (PositionUnitType)(selectedStateSave.GetValueRecursive($"{instance.Name}.YUnits")
+        var instanceYUnits = (PositionUnitType)(defaultState.GetValueRecursive($"{instance.Name}.YUnits")
             ?? throw new InvalidOperationException($"{instance.Name} has no YUnits"));
         var asGeneralYUnitType = UnitConverter.ConvertToGeneralUnit(instanceYUnits);
         yToSet = UnitConverter.Self.ConvertYPosition(differenceY, GeneralUnitType.PixelsFromSmall, asGeneralYUnitType, containerHeight);
 
 
-        selectedStateSave.SetValue(instance.Name + ".X", xToSet, "float");
-        selectedStateSave.SetValue(instance.Name + ".Y", yToSet, "float");
+        defaultState.SetValue(instance.Name + ".X", xToSet, "float");
+        defaultState.SetValue(instance.Name + ".Y", yToSet, "float");
     }
 
     #endregion

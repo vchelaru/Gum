@@ -112,10 +112,6 @@ public class DragDropManagerWireframeDropParentingTests : BaseTestClass
         _mocker.GetMock<IWireframeObjectManager>().Setup(x => x.ElementShowing).Returns(screen);
         _mocker.GetMock<IPluginManager>().Setup(x => x.GetWorldCursorPosition()).Returns(new Vector2(10, 10));
 
-        // SetInstanceToPosition reads SelectedStateSave to convert the drop's world position into
-        // the new instance's X/Y units — needs a non-null default here; overridden per-test below.
-        _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedStateSave).Returns(screen.DefaultState);
-
         return (screen, container, sibling);
     }
 
@@ -264,14 +260,11 @@ public class DragDropManagerWireframeDropParentingTests : BaseTestClass
     }
 
     [Fact]
-    public void DropOnSelectionWhileCategorizedStateSelected_WritesParentOnDefaultState()
+    public void DropOnSelectionWhileCategorizedStateSelected_WritesParentAndPositionOnDefaultState()
     {
-        // The Parent property can only be assigned on the Default state, even when a categorized
-        // state is the one currently selected in the tool. SelectedElement is deliberately left
-        // unmocked (unrelated to this behavior) so the pre-existing "must be on Default state to
-        // add instances" guard in GetDropElementErrorMessage doesn't block the drop before this
-        // assertion gets to run — that guard's own behavior isn't part of this issue.
+        // A new instance's values go in the Default state whatever state is selected.
         var (screen, container, _) = BuildScreenWithTwoInstances();
+        _mocker.GetMock<ISelectedState>().Setup(x => x.SelectedElement).Returns(screen);
 
         StateSaveCategory category = new StateSaveCategory { Name = "VisibilityCategory" };
         StateSave categorizedState = new StateSave { Name = "Enabled", ParentContainer = screen };
@@ -284,6 +277,8 @@ public class DragDropManagerWireframeDropParentingTests : BaseTestClass
         _dragDropManager.OnNodeObjectDroppedInWireframe(BuildDraggedComponent(), instanceUnderCursor: container);
 
         (screen.DefaultState.GetValue("NewInstance.Parent") as string).ShouldBe("ContainerInstance");
-        categorizedState.GetValue("NewInstance.Parent").ShouldBeNull();
+        screen.DefaultState.GetValue("NewInstance.X").ShouldNotBeNull();
+        screen.DefaultState.GetValue("NewInstance.Y").ShouldNotBeNull();
+        categorizedState.Variables.ShouldBeEmpty();
     }
 }
