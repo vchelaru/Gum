@@ -84,9 +84,9 @@ public class CodeFileBackupServiceTests : IDisposable
         CodeFileBackup backup = service.Create(_projectFile, new[] { oldPath }, CodeFileBackupOrigin.MigrateCommand);
         FilePath moved = WriteFile("Game/Button.cs", "partial class Button { int x; }");
         File.Delete(oldPath.FullPath);
-        service.AddCreatedFile(backup, moved);
+        service.AddCreatedFile(backup, moved, oldPath);
         FilePath edited = WriteFile("Game/Icon.cs", "written by the migration");
-        service.AddCreatedFile(backup, edited);
+        service.AddCreatedFile(backup, edited, edited);
         File.WriteAllText(edited.FullPath, "edited after the migration");
 
         // Read back from disk, as Restore Last does after Gum restarts.
@@ -368,10 +368,561 @@ public class CodeFileBackupServiceTests : IDisposable
             .Select(backup => backup.Folder).ShouldBe(legacy, ignoreOrder: true);
     }
 
+    [Fact]
+    public void Restore_ReportsEachFileRewrittenInPlace_OnceAsRestored()
+    {
+        FilePath title = WriteFile("Game/Title.cs", "namespace UI;");
+        FilePath menu = WriteFile("Game/Menu.cs", "namespace UI;");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { title, menu }, CodeFileBackupOrigin.MigrateCommand);
+        RewriteInPlace(service, backup, title, "namespace Game;");
+        RewriteInPlace(service, backup, menu, "namespace Game;");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(title.FullPath).ShouldBe("namespace UI;");
+        File.ReadAllText(menu.FullPath).ShouldBe("namespace UI;");
+        result.Restored.ShouldBe(new[] { title, menu });
+        result.SkippedBecauseChanged.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Restore_ReportsAFileChangedBackToItsBackedUpContent_AsRestoredOnly()
+    {
+        FilePath file = WriteFile("Game/Title.cs", "namespace UI;");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        RewriteInPlace(service, backup, file, "namespace Game;");
+        File.WriteAllText(file.FullPath, "namespace UI;");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(file.FullPath).ShouldBe("namespace UI;");
+        result.Restored.ShouldBe(new[] { file });
+        result.SkippedBecauseChanged.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Restore_DoesNotPutBackAMovedFile_WhenItsNewCopyChangedSince()
+    {
+        FilePath source = WriteFile("Game/Old/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        service.AddCreatedFile(backup, destination);
+        File.Delete(source.FullPath);
+        File.WriteAllText(destination.FullPath, "partial class Button { int edited; }");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(source.FullPath).ShouldBeFalse("putting it back would declare the class twice");
+        File.ReadAllText(destination.FullPath).ShouldBe("partial class Button { int edited; }");
+        result.Restored.ShouldBeEmpty();
+        result.SkippedBecauseChanged.ShouldContain(destination);
+    }
+
+    [Fact]
+    public void Restore_DoesNotRecreateAFileRewrittenInPlace_ThatWasMovedSince()
+    {
+        FilePath file = WriteFile("Game/Screens/Title.cs", "namespace UI;");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        RewriteInPlace(service, backup, file, "namespace Game;");
+        FilePath movedSince = new FilePath(Path.Combine(_tempDirectory, "Game", "Gum", "Screens", "Title.cs"));
+        Directory.CreateDirectory(Path.GetDirectoryName(movedSince.FullPath)!);
+        File.Move(file.FullPath, movedSince.FullPath);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(file.FullPath).ShouldBeFalse("recreating it would declare the class twice");
+        File.ReadAllText(movedSince.FullPath).ShouldBe("namespace Game;");
+        result.Restored.ShouldBeEmpty();
+        result.SkippedBecauseChanged.ShouldBe(new[] { file });
+    }
+
+    [Fact]
+    public void Restore_DoesNotPutBackAMovedFile_WhenItsNewCopyWasMovedSince()
+    {
+        FilePath source = WriteFile("Game/Old/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        service.AddCreatedFile(backup, destination);
+        File.Delete(source.FullPath);
+        FilePath movedSince = new FilePath(Path.Combine(_tempDirectory, "Game", "Newer", "Button.cs"));
+        Directory.CreateDirectory(Path.GetDirectoryName(movedSince.FullPath)!);
+        File.Move(destination.FullPath, movedSince.FullPath);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(source.FullPath).ShouldBeFalse("putting it back would declare the class twice");
+        result.Restored.ShouldBeEmpty();
+    }
+
+    // The recorded source pairs a move whose file name changed; the other move still comes back.
+    [Fact]
+    public void Restore_LeavesOnlyTheRecordedSource_OfARenamedMoveWhoseNewCopyChangedSince()
+    {
+        FilePath renamedSource = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        FilePath otherSource = WriteFile("Game/Old/Icon.cs", "partial class Icon { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { renamedSource, otherSource }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath renamed = Move(service, backup, renamedSource, "Game/New/Button.cs", "partial class Button { }");
+        FilePath other = Move(service, backup, otherSource, "Game/New/Icon.cs", "partial class Icon { }");
+        File.WriteAllText(renamed.FullPath, "partial class Button { int edited; }");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(renamedSource.FullPath).ShouldBeFalse("putting it back would declare the class twice");
+        File.ReadAllText(renamed.FullPath).ShouldBe("partial class Button { int edited; }");
+        File.ReadAllText(otherSource.FullPath).ShouldBe("partial class Icon { }");
+        File.Exists(other.FullPath).ShouldBeFalse();
+        result.Restored.ShouldBe(new[] { other, otherSource });
+        result.SkippedBecauseChanged.ShouldBe(new[] { renamed });
+    }
+
+    // Written by 2026.12.13: an origin but no source, so two moves with the same file name can't be told apart.
+    [Fact]
+    public void Restore_OfAManifestWithNoRecordedSource_ChangesNothing_WhenOneOfTwoSameNamedMovesWasEdited()
+    {
+        FilePath screenSource = WriteFile("Game/Screens/Foo.cs", "partial class FooScreen { }");
+        FilePath componentSource = WriteFile("Game/Components/Foo.cs", "partial class FooComponent { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { screenSource, componentSource }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath screen = Move(service, backup, screenSource, "Game/New/Screens/Foo.cs", "partial class FooScreen { }");
+        FilePath component = Move(service, backup, componentSource, "Game/New/Components/Foo.cs", "partial class FooComponent { }");
+        File.WriteAllText(screen.FullPath, "partial class FooScreen { int edited; }");
+        RemoveRecordedSources(backup);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(component.FullPath).ShouldBe("partial class FooComponent { }", "its original is not put back");
+        File.Exists(componentSource.FullPath).ShouldBeFalse();
+        File.Exists(screenSource.FullPath).ShouldBeFalse();
+        result.NeedsManualRestore.ShouldBeTrue();
+        result.Restored.ShouldBeEmpty();
+        result.SkippedBecauseChanged.ShouldBe(new[] { screen });
+    }
+
+    // The planner renames on a move (ButtonRuntime.cs to Button.cs), so no file name pairs it either.
+    [Fact]
+    public void Restore_OfAManifestWithNoRecordedSource_ChangesNothing_WhenARenamedMoveWasEdited()
+    {
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        FilePath generated = WriteFile("Game/Old/ButtonRuntime.Generated.cs", "//Code for Button");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source, generated }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(generated.FullPath);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        File.WriteAllText(destination.FullPath, "partial class Button { int edited; }");
+        RemoveRecordedSources(backup);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(source.FullPath).ShouldBeFalse("putting it back would declare the class twice");
+        File.Exists(generated.FullPath).ShouldBeFalse();
+        result.NeedsManualRestore.ShouldBeTrue();
+        result.Restored.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Restore_OfAManifestWithNoRecordedSource_RestoresEverything_WhenNothingChangedSince()
+    {
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        RemoveRecordedSources(backup);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(destination.FullPath).ShouldBeFalse();
+        File.ReadAllText(source.FullPath).ShouldBe("partial class ButtonRuntime { }");
+        result.NeedsManualRestore.ShouldBeFalse();
+        result.Restored.ShouldBe(new[] { destination, source });
+    }
+
+    // Without a source nothing says the moved file's code came from Old/ButtonRuntime.cs, so removing
+    // it would leave that code only in the backup.
+    [Fact]
+    public void Restore_OfAManifestWithNoRecordedSource_ChangesNothing_WhenSomethingNewIsAtAMovesSourcePath()
+    {
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        File.WriteAllText(source.FullPath, "partial class ButtonRuntime { int newCode; }");
+        RemoveRecordedSources(backup);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(destination.FullPath).ShouldBe("partial class Button { }", "it holds the only copy of the moved code");
+        File.ReadAllText(source.FullPath).ShouldBe("partial class ButtonRuntime { int newCode; }");
+        result.NeedsManualRestore.ShouldBeTrue();
+        service.List(_projectFile).Single().IsRestored.ShouldBeFalse("nothing was undone, so Restore Last offers it again");
+    }
+
+    public enum RestoreStepFailure { DeleteReadOnly, DeleteOpenElsewhere, CopyFolderBlocked }
+
+    // A file operation failing partway through must never leave the class in both places, or only in the backup.
+    [Theory]
+    [InlineData(true, RestoreStepFailure.DeleteReadOnly)]
+    [InlineData(true, RestoreStepFailure.DeleteOpenElsewhere)]
+    [InlineData(true, RestoreStepFailure.CopyFolderBlocked)]
+    [InlineData(false, RestoreStepFailure.DeleteReadOnly)]
+    [InlineData(false, RestoreStepFailure.DeleteOpenElsewhere)]
+    [InlineData(false, RestoreStepFailure.CopyFolderBlocked)]
+    public void Restore_LeavesExactlyOneCopyOfAMove_WhenAStepFails(bool recordSource, RestoreStepFailure failure)
+    {
+        if (failure == RestoreStepFailure.DeleteOpenElsewhere && !OperatingSystem.IsWindows())
+        {
+            // Only Windows refuses to delete a file another handle has open.
+            return;
+        }
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        service.AddCreatedFile(backup, destination, recordSource ? source : null);
+        File.Delete(source.FullPath);
+        string oldFolder = Path.GetDirectoryName(source.FullPath)!;
+        string newFolder = Path.GetDirectoryName(destination.FullPath)!;
+
+        CodeFileRestoreResult result;
+        FileStream? openElsewhere = null;
+        try
+        {
+            switch (failure)
+            {
+                case RestoreStepFailure.DeleteReadOnly:
+                    if (OperatingSystem.IsWindows())
+                    {
+                        File.SetAttributes(destination.FullPath, FileAttributes.ReadOnly);
+                    }
+                    else
+                    {
+                        // Unix deletes a read-only file; a read-only folder is what stops it.
+                        File.SetUnixFileMode(newFolder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                    }
+                    break;
+                case RestoreStepFailure.DeleteOpenElsewhere:
+                    openElsewhere = new FileStream(destination.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    break;
+                case RestoreStepFailure.CopyFolderBlocked:
+                    Directory.Delete(oldFolder);
+                    File.WriteAllText(oldFolder, "in the way");
+                    break;
+            }
+
+            result = service.Restore(service.List(_projectFile).Single());
+        }
+        finally
+        {
+            openElsewhere?.Dispose();
+            if (OperatingSystem.IsWindows())
+            {
+                File.SetAttributes(destination.FullPath, FileAttributes.Normal);
+            }
+            else
+            {
+                File.SetUnixFileMode(newFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+
+        File.ReadAllText(destination.FullPath).ShouldBe("partial class Button { }", "the move's code stays where the migration put it");
+        File.Exists(source.FullPath).ShouldBeFalse("a second copy would declare the class twice");
+        result.CouldNotRestore.ShouldNotBeEmpty();
+        service.List(_projectFile).Single().IsRestored.ShouldBeFalse();
+    }
+
+    // The delete fails, then undoing the copy-back fails too (the copy kept the backup's read-only
+    // attribute). Undoing stops there and both files are reported, never as restored.
+    [Fact]
+    public void Restore_ReportsEveryFileOfAMove_WhenUndoingAFailedStepAlsoFails()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            // Read-only attributes and open handles only block deletes on Windows.
+            return;
+        }
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        File.SetAttributes(Path.Combine(backup.Folder, backup.Entries.Single().BackupFileName), FileAttributes.ReadOnly);
+
+        CodeFileRestoreResult result;
+        try
+        {
+            using (new FileStream(destination.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                result = service.Restore(service.List(_projectFile).Single());
+            }
+        }
+        finally
+        {
+            ClearReadOnly();
+        }
+
+        File.Exists(source.FullPath).ShouldBeTrue("undoing stopped, so the copy stays");
+        File.Exists(destination.FullPath).ShouldBeTrue();
+        result.CouldNotRestore.ShouldBe(new[] { source, destination }, ignoreOrder: true);
+        result.Restored.ShouldBeEmpty();
+        service.List(_projectFile).Single().IsRestored.ShouldBeFalse();
+    }
+
+    // No source, two moves, one onto a stub: the stub overwrites D1, D2's delete fails, then
+    // rewriting D1 fails. S1's copy must stay, since D1 no longer holds its code.
+    [Fact]
+    public void Restore_KeepsEveryFileAUnitTouched_WhenUndoingStopsPartway()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        FilePath source1 = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { int a; }");
+        FilePath source2 = WriteFile("Game/Old/IconRuntime.cs", "partial class IconRuntime { int b; }");
+        FilePath stub = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source1, source2, stub }, CodeFileBackupOrigin.MigrateCommand);
+        File.WriteAllText(stub.FullPath, "partial class Button { int a; }");
+        service.AddCreatedFile(backup, stub);
+        File.Delete(source1.FullPath);
+        FilePath destination2 = WriteFile("Game/New/Icon.cs", "partial class Icon { int b; }");
+        service.AddCreatedFile(backup, destination2);
+        File.Delete(source2.FullPath);
+        // The stub's copy is read-only, so D1 is too once it's overwritten, and rewriting it fails.
+        File.SetAttributes(Path.Combine(backup.Folder, backup.Entries[2].BackupFileName), FileAttributes.ReadOnly);
+        File.SetAttributes(destination2.FullPath, FileAttributes.ReadOnly);
+
+        CodeFileRestoreResult result;
+        try
+        {
+            result = service.Restore(service.List(_projectFile).Single());
+        }
+        finally
+        {
+            ClearReadOnly();
+        }
+
+        File.ReadAllText(source1.FullPath).ShouldBe("partial class ButtonRuntime { int a; }", "D1 no longer holds this code");
+        File.Exists(destination2.FullPath).ShouldBeTrue();
+        result.CouldNotRestore.ShouldBe(new[] { source1, source2, stub, destination2 }, ignoreOrder: true);
+        result.Restored.ShouldBeEmpty();
+        service.List(_projectFile).Single().IsRestored.ShouldBeFalse();
+    }
+
+    // Copying S2 back fails, then undoing S1's copy fails: D1 and D2 are untouched but still part of
+    // what the user has to sort out, so the whole unit is reported.
+    [Fact]
+    public void Restore_ReportsEveryFileOfTheUnit_WhenUndoingStopsWhileCopyingOriginalsBack()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        FilePath source1 = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        FilePath source2 = WriteFile("Game/Old/IconRuntime.cs", "partial class IconRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source1, source2 }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination1 = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        service.AddCreatedFile(backup, destination1);
+        FilePath destination2 = WriteFile("Game/New/Icon.cs", "partial class Icon { }");
+        service.AddCreatedFile(backup, destination2);
+        File.Delete(source1.FullPath);
+        File.Delete(source2.FullPath);
+        // S1's copy comes back read-only, so undoing it fails; S2's copy is locked, so copying it fails.
+        File.SetAttributes(Path.Combine(backup.Folder, backup.Entries[0].BackupFileName), FileAttributes.ReadOnly);
+
+        CodeFileRestoreResult result;
+        try
+        {
+            using (new FileStream(Path.Combine(backup.Folder, backup.Entries[1].BackupFileName), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                result = service.Restore(service.List(_projectFile).Single());
+            }
+        }
+        finally
+        {
+            ClearReadOnly();
+        }
+
+        File.Exists(source1.FullPath).ShouldBeTrue();
+        File.Exists(destination1.FullPath).ShouldBeTrue();
+        result.CouldNotRestore.ShouldBe(new[] { source1, source2, destination1, destination2 }, ignoreOrder: true);
+        result.Restored.ShouldBeEmpty();
+    }
+
+    private void ClearReadOnly()
+    {
+        foreach (string file in Directory.EnumerateFiles(_tempDirectory, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+    }
+
+    public enum LegacyMoveState { Unchanged, SourceStillThere, Edited, Deleted, NewContentAtSource, Locked }
+
+    // Every state of a move in a manifest with no recorded source: only when nothing could be lost or
+    // duplicated does Restore undo it; anything else is left for a restore by hand.
+    [Theory]
+    [InlineData(LegacyMoveState.Unchanged, false)]
+    [InlineData(LegacyMoveState.SourceStillThere, false)]
+    [InlineData(LegacyMoveState.Edited, true)]
+    [InlineData(LegacyMoveState.Deleted, true)]
+    [InlineData(LegacyMoveState.NewContentAtSource, true)]
+    [InlineData(LegacyMoveState.Locked, true)]
+    public void Restore_OfAManifestWithNoRecordedSource_UndoesTheMoveOnlyWhenNothingChanged(LegacyMoveState state, bool needsManualRestore)
+    {
+        FilePath source = WriteFile("Game/Old/ButtonRuntime.cs", "partial class ButtonRuntime { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = WriteFile("Game/New/Button.cs", "partial class Button { }");
+        service.AddCreatedFile(backup, destination);
+        if (state != LegacyMoveState.SourceStillThere)
+        {
+            // A migration that stopped before deleting the source leaves it in place.
+            File.Delete(source.FullPath);
+        }
+        switch (state)
+        {
+            case LegacyMoveState.Edited: File.WriteAllText(destination.FullPath, "partial class Button { int edited; }"); break;
+            case LegacyMoveState.Deleted: File.Delete(destination.FullPath); break;
+            case LegacyMoveState.NewContentAtSource: File.WriteAllText(source.FullPath, "something new"); break;
+        }
+        string? destinationBefore = File.Exists(destination.FullPath) ? File.ReadAllText(destination.FullPath) : null;
+        string? sourceBefore = File.Exists(source.FullPath) ? File.ReadAllText(source.FullPath) : null;
+
+        CodeFileRestoreResult result;
+        using (state == LegacyMoveState.Locked ? new FileStream(destination.FullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
+        {
+            result = service.Restore(service.List(_projectFile).Single());
+        }
+
+        result.NeedsManualRestore.ShouldBe(needsManualRestore);
+        service.List(_projectFile).Single().IsRestored.ShouldBe(!needsManualRestore);
+        if (needsManualRestore)
+        {
+            (File.Exists(destination.FullPath) ? File.ReadAllText(destination.FullPath) : null).ShouldBe(destinationBefore);
+            (File.Exists(source.FullPath) ? File.ReadAllText(source.FullPath) : null).ShouldBe(sourceBefore);
+        }
+        else
+        {
+            File.Exists(destination.FullPath).ShouldBeFalse();
+            File.ReadAllText(source.FullPath).ShouldBe("partial class ButtonRuntime { }");
+        }
+    }
+
+    // What the header updater recorded before 2026.12.16: each file rewritten in place, with no source.
+    [Fact]
+    public void Restore_OfARewriteInPlaceWithNoRecordedSource_ChangesNothing_WhenOneFileWasEdited()
+    {
+        FilePath title = WriteFile("Game/Title.cs", "namespace UI;");
+        FilePath menu = WriteFile("Game/Menu.cs", "namespace UI;");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { title, menu }, CodeFileBackupOrigin.MigrateCommand);
+        File.WriteAllText(title.FullPath, "namespace Game;");
+        service.AddCreatedFile(backup, title);
+        File.WriteAllText(menu.FullPath, "namespace Game;");
+        service.AddCreatedFile(backup, menu);
+        File.WriteAllText(title.FullPath, "namespace Game; int edited;");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(menu.FullPath).ShouldBe("namespace Game;");
+        result.NeedsManualRestore.ShouldBeTrue();
+        result.SkippedBecauseChanged.ShouldBe(new[] { title, menu });
+    }
+
+    [Fact]
+    public void Restore_ReportsAMovedFileDeletedSince_AsMissing()
+    {
+        FilePath source = WriteFile("Game/Old/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        File.Delete(destination.FullPath);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.Exists(source.FullPath).ShouldBeFalse();
+        result.Missing.ShouldBe(new[] { destination });
+        result.NeedsManualRestore.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Restore_ReportsAMovedFileItCannotRemove_AndStillRestoresTheRest()
+    {
+        FilePath lockedSource = WriteFile("Game/Old/Button.cs", "partial class Button { }");
+        FilePath otherSource = WriteFile("Game/Old/Icon.cs", "partial class Icon { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { lockedSource, otherSource }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath locked = Move(service, backup, lockedSource, "Game/New/Button.cs", "partial class Button { }");
+        Move(service, backup, otherSource, "Game/New/Icon.cs", "partial class Icon { }");
+
+        CodeFileRestoreResult result;
+        using (new FileStream(locked.FullPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            result = service.Restore(service.List(_projectFile).Single());
+        }
+
+        File.Exists(locked.FullPath).ShouldBeTrue();
+        File.Exists(lockedSource.FullPath).ShouldBeFalse("putting it back would declare the class twice");
+        File.ReadAllText(otherSource.FullPath).ShouldBe("partial class Icon { }");
+        result.CouldNotRestore.ShouldBe(new[] { locked });
+        service.List(_projectFile).Single().IsRestored.ShouldBeFalse("once the file is unlocked, Restore Last can finish the job");
+    }
+
+    [Fact]
+    public void Restore_KeepsAMovedFile_WhenSomethingNewIsAtItsSourcePath()
+    {
+        FilePath source = WriteFile("Game/Old/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.MigrateCommand);
+        FilePath destination = Move(service, backup, source, "Game/New/Button.cs", "partial class Button { }");
+        File.WriteAllText(source.FullPath, "partial class Button { int newCode; }");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(destination.FullPath).ShouldBe("partial class Button { }", "removing it would lose the moved code");
+        File.ReadAllText(source.FullPath).ShouldBe("partial class Button { int newCode; }");
+        result.Restored.ShouldBeEmpty();
+        result.SkippedBecauseChanged.ShouldBe(new[] { destination, source });
+    }
+
+    [Fact]
+    public void DescribeRollback_NamesEachFileThatCouldNotBePutBack()
+    {
+        FilePath locked = new FilePath(Path.Combine(_tempDirectory, "Game", "Title.cs"));
+
+        new CodeFileRestoreResult(Array.Empty<FilePath>(), Array.Empty<FilePath>(), new[] { locked }, Array.Empty<FilePath>(), false)
+            .DescribeRollback().ShouldBe(" These files could not be put back: " + locked.FullPath + ".");
+        new CodeFileRestoreResult(new[] { locked }, Array.Empty<FilePath>(), Array.Empty<FilePath>(), Array.Empty<FilePath>(), false)
+            .DescribeRollback().ShouldBe(" Every file was put back as it was.");
+    }
+
+    // Makes a backup look like one written by 2026.12.13, before created files recorded their source.
+    private static void RemoveRecordedSources(CodeFileBackup backup)
+    {
+        string manifestPath = Path.Combine(backup.Folder, "manifest.json");
+        File.WriteAllText(manifestPath, System.Text.RegularExpressions.Regex.Replace(
+            File.ReadAllText(manifestPath), ",\\s*\"Source\": \"[^\"]*\"", ""));
+        File.ReadAllText(manifestPath).ShouldNotContain("\"Source\"");
+    }
+
+    // A move as Migrate Code Files does it: writes the new copy, records it with its source, deletes the source.
+    private FilePath Move(CodeFileBackupService service, CodeFileBackup backup, FilePath source, string destination, string contents)
+    {
+        FilePath written = WriteFile(destination, contents);
+        service.AddCreatedFile(backup, written, source);
+        File.Delete(source.FullPath);
+        return written;
+    }
+
     private static void RewriteInPlace(CodeFileBackupService service, CodeFileBackup backup, FilePath file, string contents)
     {
         File.WriteAllText(file.FullPath, contents);
-        service.AddCreatedFile(backup, file);
+        service.AddCreatedFile(backup, file, file);
     }
 
     private static void ReplaceInManifest(CodeFileBackup backup, string oldText, string newText)

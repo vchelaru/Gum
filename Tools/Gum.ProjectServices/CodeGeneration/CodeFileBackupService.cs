@@ -50,8 +50,9 @@ public class CodeFileBackup
     public IReadOnlyList<CodeFileCreatedEntry> CreatedFiles => _createdFiles;
 
     /// <summary>
-    /// Whether <see cref="CodeFileBackupService.Restore"/> already ran on this backup, including a
-    /// migration's own rollback after it stopped. The copies stay; Restore Last skips it.
+    /// Whether <see cref="CodeFileBackupService.Restore"/> already undid this backup, including a
+    /// migration's own rollback after it stopped. A restore left for the user's hand, or cut short by
+    /// an IO error, doesn't count. The copies stay; Restore Last skips it.
     /// </summary>
     public bool IsRestored { get; internal set; }
 
@@ -98,27 +99,58 @@ public class CodeFileCreatedEntry
     /// <summary>SHA-256 of the content the migration wrote; anything else means the user edited it since.</summary>
     public string Sha256 { get; }
 
-    public CodeFileCreatedEntry(FilePath path, string sha256)
+    /// <summary>
+    /// The backed-up file this was written from: a move's source, or <see cref="Path"/> itself for a
+    /// rewrite in place. Null in manifests written before it was recorded.
+    /// </summary>
+    public FilePath? Source { get; }
+
+    public CodeFileCreatedEntry(FilePath path, string sha256, FilePath? source = null)
     {
         Path = path;
         Sha256 = sha256;
+        Source = source;
     }
 }
 
-/// <summary>What a <see cref="CodeFileBackupService.Restore"/> did.</summary>
+/// <summary>What a <see cref="CodeFileBackupService.Restore"/> did. Each file appears in one list at most.</summary>
 public class CodeFileRestoreResult
 {
     /// <summary>Files now back to their pre-migration state: restored, already restored, or a created file removed.</summary>
     public IReadOnlyList<FilePath> Restored { get; }
 
-    /// <summary>Files that hold something else now. Left as they are.</summary>
+    /// <summary>
+    /// Files that hold something else now, or are gone (those are also in <see cref="Missing"/>).
+    /// Left as they are, along with the original they replaced.
+    /// </summary>
     public IReadOnlyList<FilePath> SkippedBecauseChanged { get; }
 
-    public CodeFileRestoreResult(IReadOnlyList<FilePath> restored, IReadOnlyList<FilePath> skippedBecauseChanged)
+    /// <summary>Files the migration wrote that were moved or deleted since. The originals they replaced stay out.</summary>
+    public IReadOnlyList<FilePath> Missing { get; }
+
+    /// <summary>Files an IO error (a locked file, a blocked folder) kept from being put back or removed.</summary>
+    public IReadOnlyList<FilePath> CouldNotRestore { get; }
+
+    /// <summary>
+    /// The backup's manifest doesn't record which original each written file came from, and some of
+    /// them changed, so nothing was removed or put back. The user restores from the backup folder by hand.
+    /// </summary>
+    public bool NeedsManualRestore { get; }
+
+    public CodeFileRestoreResult(IReadOnlyList<FilePath> restored, IReadOnlyList<FilePath> skippedBecauseChanged,
+        IReadOnlyList<FilePath> couldNotRestore, IReadOnlyList<FilePath> missing, bool needsManualRestore)
     {
         Restored = restored;
         SkippedBecauseChanged = skippedBecauseChanged;
+        CouldNotRestore = couldNotRestore;
+        Missing = missing;
+        NeedsManualRestore = needsManualRestore;
     }
+
+    /// <summary>How a change that stopped partway ends, after this restore undid it.</summary>
+    public string DescribeRollback() => CouldNotRestore.Count == 0
+        ? " Every file was put back as it was."
+        : " These files could not be put back: " + string.Join(", ", CouldNotRestore.Select(file => file.FullPath)) + ".";
 }
 
 /// <summary>
@@ -183,10 +215,13 @@ public class CodeFileBackupService
     /// <summary>
     /// Records that the migration wrote <paramref name="file"/>, with its current content, so
     /// Restore removes it unless it was edited afterwards. Call it right after each write.
+    /// <paramref name="source"/> is the backed-up file it was written from: a move's source, or
+    /// <paramref name="file"/> for a rewrite in place. While <paramref name="file"/> is edited or gone,
+    /// Restore leaves the source out too, so the code never ends up in both places.
     /// </summary>
-    public void AddCreatedFile(CodeFileBackup backup, FilePath file)
+    public void AddCreatedFile(CodeFileBackup backup, FilePath file, FilePath? source = null)
     {
-        backup.AddCreatedFile(new CodeFileCreatedEntry(file, HashFile(file.FullPath)));
+        backup.AddCreatedFile(new CodeFileCreatedEntry(file, HashFile(file.FullPath), source));
         WriteManifest(backup);
     }
 
@@ -213,68 +248,290 @@ public class CodeFileBackupService
 
     /// <summary>
     /// Undoes the migration: removes each file it created, then copies each backed-up file back to
-    /// its original path. A file whose content changed after the migration (a created file edited
-    /// since, or something new at an original path) is left as it is and reported. Created files go
-    /// first because a move can replace a backed-up stub at the same path.
+    /// its original path. A created file that was edited, moved or deleted since is left as it is and
+    /// reported, and so are the originals it was written from, so the code never ends up in two
+    /// places. Something new at an original path is left too. An IO error on one file is reported
+    /// and the rest still restore. A manifest that doesn't record each created file's source can't
+    /// pair them, so unless every created file is unchanged and every original's path is empty or
+    /// unchanged, nothing is removed or put back and the result asks for a restore by hand. Created
+    /// files go first because a move can replace a backed-up stub at the same path.
     /// </summary>
     public CodeFileRestoreResult Restore(CodeFileBackup backup)
     {
         List<FilePath> restored = new List<FilePath>();
         List<FilePath> skipped = new List<FilePath>();
+        List<FilePath> missing = new List<FilePath>();
+        List<FilePath> couldNotRestore = new List<FilePath>();
 
+        Dictionary<CodeFileCreatedEntry, CreatedFileState> states = new Dictionary<CodeFileCreatedEntry, CreatedFileState>();
         foreach (CodeFileCreatedEntry created in backup.CreatedFiles)
         {
-            string path = created.Path.FullPath;
-            if (!File.Exists(path))
+            try
+            {
+                states[created] = GetState(created, GetOriginals(backup, created));
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                states[created] = CreatedFileState.Unreadable;
+            }
+        }
+
+        // Without a recorded source, a kept file can't be paired with the original it came from, so
+        // removing or putting back anything could lose code or declare a class twice.
+        // So it undoes such a backup only when every created file is unchanged and every original's
+        // path is empty or still holds its backed-up content.
+        bool needsManualRestore = backup.CreatedFiles.Any(created => created.Source == null) &&
+            (states.Values.Any(state => state != CreatedFileState.Removable && state != CreatedFileState.AlreadyRestored) ||
+             backup.Entries.Any(entry => !backup.CreatedFiles.Any(created => created.Path == entry.OriginalPath) && HoldsSomethingElseSafely(entry)));
+
+        // A unit is the created files and the originals they were written from, undone together. A
+        // manifest without sources can't pair them, so its whole backup is one unit.
+        List<RestoreUnit> units = backup.CreatedFiles.Any(created => created.Source == null)
+            ? new List<RestoreUnit> { new RestoreUnit(backup.CreatedFiles.ToList(), backup.Entries.ToList()) }
+            : backup.CreatedFiles.Select(created => new RestoreUnit(new List<CodeFileCreatedEntry> { created }, GetOriginals(backup, created))).ToList();
+        HashSet<FilePath> inAUnit = units.SelectMany(unit => unit.Originals).Select(entry => entry.OriginalPath).ToHashSet();
+
+        foreach (RestoreUnit unit in units)
+        {
+            List<CodeFileCreatedEntry> kept = unit.Created
+                .Where(created => states[created] != CreatedFileState.Removable && states[created] != CreatedFileState.AlreadyRestored)
+                .ToList();
+            foreach (CodeFileCreatedEntry created in kept)
+            {
+                switch (states[created])
+                {
+                    case CreatedFileState.Missing:
+                        AddOnce(skipped, created.Path);
+                        AddOnce(missing, created.Path);
+                        break;
+                    case CreatedFileState.Unreadable:
+                        AddOnce(couldNotRestore, created.Path);
+                        break;
+                    default:
+                        AddOnce(skipped, created.Path);
+                        break;
+                }
+            }
+
+            // A kept file keeps its originals out, so the code never ends up in two places.
+            if (kept.Count > 0 || needsManualRestore)
             {
                 continue;
             }
 
-            if (HashFile(path) == created.Sha256)
+            List<FilePath> failed = Undo(backup, unit, states);
+            if (failed.Count > 0)
             {
-                // Exactly what the migration wrote; the backed-up original holds the user's code.
-                File.Delete(path);
-                restored.Add(created.Path);
+                failed.ForEach(file => AddOnce(couldNotRestore, file));
+                continue;
             }
-            else
+            foreach (CodeFileCreatedEntry created in unit.Created.Where(created => states[created] == CreatedFileState.Removable))
             {
-                skipped.Add(created.Path);
+                // An original at the same path is counted as the original.
+                if (!unit.Originals.Any(entry => entry.OriginalPath == created.Path))
+                {
+                    AddOnce(restored, created.Path);
+                }
+            }
+            foreach (CodeFileBackupEntry entry in unit.Originals)
+            {
+                AddOnce(restored, entry.OriginalPath);
             }
         }
 
         foreach (CodeFileBackupEntry entry in backup.Entries)
         {
-            string original = entry.OriginalPath.FullPath;
-            if (File.Exists(original))
+            if (restored.Contains(entry.OriginalPath) || couldNotRestore.Contains(entry.OriginalPath))
             {
-                if (HashFile(original) == entry.Sha256)
-                {
-                    restored.Add(entry.OriginalPath);
-                }
-                else if (!skipped.Contains(entry.OriginalPath))
-                {
-                    skipped.Add(entry.OriginalPath);
-                }
                 continue;
             }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(original)!);
-            File.Copy(Path.Combine(backup.Folder, entry.BackupFileName), original);
-            restored.Add(entry.OriginalPath);
+            string original = entry.OriginalPath.FullPath;
+            try
+            {
+                if (File.Exists(original))
+                {
+                    if (HashFile(original) == entry.Sha256)
+                    {
+                        AddOnce(restored, entry.OriginalPath);
+                    }
+                    else
+                    {
+                        AddOnce(skipped, entry.OriginalPath);
+                    }
+                }
+                else if (!needsManualRestore && !inAUnit.Contains(entry.OriginalPath))
+                {
+                    // Nothing the migration wrote holds this file's code, so putting it back can't duplicate it.
+                    CopyBack(backup, entry, overwrite: false);
+                    AddOnce(restored, entry.OriginalPath);
+                }
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                AddOnce(couldNotRestore, entry.OriginalPath);
+            }
         }
 
-        // The files are back either way; failing to record that only means Restore Last offers it again.
-        backup.IsRestored = true;
+        // A restore left for the user's hand, or one an IO error cut short, stays on offer so Restore
+        // Last can retry it instead of restoring an older backup on top of a migration never undone.
+        if (!needsManualRestore && couldNotRestore.Count == 0)
+        {
+            // The files are back either way; failing to record that only means Restore Last offers it again.
+            backup.IsRestored = true;
+            try
+            {
+                WriteManifest(backup);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                backup.IsRestored = false;
+            }
+        }
+
+        return new CodeFileRestoreResult(restored, skipped, couldNotRestore, missing, needsManualRestore);
+    }
+
+    private sealed class RestoreUnit
+    {
+        public List<CodeFileCreatedEntry> Created { get; }
+        public List<CodeFileBackupEntry> Originals { get; }
+
+        public RestoreUnit(List<CodeFileCreatedEntry> created, List<CodeFileBackupEntry> originals)
+        {
+            Created = created;
+            Originals = originals;
+        }
+    }
+
+    // Copies the unit's missing originals back first, then removes (or, at an original's own path,
+    // overwrites) its created files. If a step fails, the steps already taken are undone, so the
+    // code is never in two places or only in the backup. If undoing a step fails too, undoing stops
+    // and every file stays as it is. Returns the files to report: none on success, the failed one,
+    // or every original and written file of the unit when undoing stopped.
+    private static List<FilePath> Undo(CodeFileBackup backup, RestoreUnit unit, Dictionary<CodeFileCreatedEntry, CreatedFileState> states)
+    {
+        Stack<Action> rollback = new Stack<Action>();
+        FilePath? current = null;
         try
         {
-            WriteManifest(backup);
+            foreach (CodeFileBackupEntry entry in unit.Originals.Where(entry => !unit.Created.Any(created => created.Path == entry.OriginalPath)))
+            {
+                current = entry.OriginalPath;
+                string original = entry.OriginalPath.FullPath;
+                if (!File.Exists(original))
+                {
+                    CopyBack(backup, entry, overwrite: false);
+                    rollback.Push(() => File.Delete(original));
+                }
+            }
+
+            foreach (CodeFileCreatedEntry created in unit.Created.Where(created => states[created] == CreatedFileState.Removable))
+            {
+                current = created.Path;
+                string path = created.Path.FullPath;
+                byte[] written = File.ReadAllBytes(path);
+                CodeFileBackupEntry? atSamePath = unit.Originals.FirstOrDefault(entry => entry.OriginalPath == created.Path);
+                if (atSamePath != null)
+                {
+                    CopyBack(backup, atSamePath, overwrite: true);
+                }
+                else
+                {
+                    File.Delete(path);
+                }
+                rollback.Push(() => File.WriteAllBytes(path, written));
+            }
+            return new List<FilePath>();
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {
-            backup.IsRestored = false;
+            while (rollback.Count > 0)
+            {
+                try
+                {
+                    rollback.Pop()();
+                }
+                catch (Exception undoException) when (undoException is IOException || undoException is UnauthorizedAccessException)
+                {
+                    // Undoing more could remove the only copy of code a failed step left in place, so
+                    // every file stays as it is for the user to sort out from the backup.
+                    return unit.Originals.Select(entry => entry.OriginalPath).Concat(unit.Created.Select(created => created.Path)).Distinct().ToList();
+                }
+            }
+            return new List<FilePath> { current! };
+        }
+    }
+
+    private static void CopyBack(CodeFileBackup backup, CodeFileBackupEntry entry, bool overwrite)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(entry.OriginalPath.FullPath)!);
+        File.Copy(Path.Combine(backup.Folder, entry.BackupFileName), entry.OriginalPath.FullPath, overwrite);
+    }
+
+    private enum CreatedFileState
+    {
+        /// <summary>Exactly what the migration wrote, and nothing new took its original's place.</summary>
+        Removable,
+        /// <summary>Holds the backed-up content of the original at its own path.</summary>
+        AlreadyRestored,
+        Edited,
+        /// <summary>Moved or deleted since: wherever it went, its code is still in the project.</summary>
+        Missing,
+        /// <summary>Its original's path holds something new, so the original can't come back.</summary>
+        SourceTaken,
+        /// <summary>An IO error (a locked file) kept it from being read or removed.</summary>
+        Unreadable,
+    }
+
+    private static CreatedFileState GetState(CodeFileCreatedEntry created, List<CodeFileBackupEntry> originals)
+    {
+        string path = created.Path.FullPath;
+        if (!File.Exists(path))
+        {
+            return CreatedFileState.Missing;
         }
 
-        return new CodeFileRestoreResult(restored, skipped);
+        string hash = HashFile(path);
+        if (originals.Any(entry => entry.OriginalPath == created.Path && entry.Sha256 == hash))
+        {
+            return CreatedFileState.AlreadyRestored;
+        }
+        if (hash != created.Sha256)
+        {
+            return CreatedFileState.Edited;
+        }
+        return originals.Any(entry => entry.OriginalPath != created.Path && HoldsSomethingElse(entry))
+            ? CreatedFileState.SourceTaken
+            : CreatedFileState.Removable;
+    }
+
+    // The backed-up files a created file was written from: its recorded source, plus any backed up
+    // at its own path (a rewrite in place, or a move onto a stub).
+    private static List<CodeFileBackupEntry> GetOriginals(CodeFileBackup backup, CodeFileCreatedEntry created) =>
+        backup.Entries.Where(entry => entry.OriginalPath == created.Path || entry.OriginalPath == created.Source).ToList();
+
+    private static bool HoldsSomethingElse(CodeFileBackupEntry entry) =>
+        File.Exists(entry.OriginalPath.FullPath) && HashFile(entry.OriginalPath.FullPath) != entry.Sha256;
+
+    // An original that can't be read counts as something else.
+    private static bool HoldsSomethingElseSafely(CodeFileBackupEntry entry)
+    {
+        try
+        {
+            return HoldsSomethingElse(entry);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static void AddOnce(List<FilePath> files, FilePath file)
+    {
+        if (!files.Contains(file))
+        {
+            files.Add(file);
+        }
     }
 
     // The project's name keeps the folder readable; a hash of its full path keeps two projects
@@ -314,6 +571,7 @@ public class CodeFileBackupService
             {
                 Path = created.Path.FullPath,
                 Sha256 = created.Sha256,
+                Source = created.Source?.FullPath,
             }).ToList(),
         };
         // Written beside it and swapped in, so a write that stops partway leaves the previous manifest readable.
@@ -337,7 +595,8 @@ public class CodeFileBackupService
                 .Select(entry => new CodeFileBackupEntry(new FilePath(entry.OriginalPath), entry.BackupFileName, entry.Sha256))
                 .ToList();
             IEnumerable<CodeFileCreatedEntry> createdFiles = (manifest.CreatedFiles ?? new List<ManifestCreatedFile>())
-                .Select(created => new CodeFileCreatedEntry(new FilePath(created.Path), created.Sha256));
+                .Select(created => new CodeFileCreatedEntry(new FilePath(created.Path), created.Sha256,
+                    created.Source == null ? null : new FilePath(created.Source)));
             // Older manifests have no origin, and both Migrate Code Files and settings edits wrote them.
             CodeFileBackupOrigin origin = Enum.TryParse(manifest.Origin, out CodeFileBackupOrigin parsed) && Enum.IsDefined(parsed)
                 ? parsed
@@ -373,5 +632,6 @@ public class CodeFileBackupService
     {
         public string Path { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;
+        public string? Source { get; set; }
     }
 }

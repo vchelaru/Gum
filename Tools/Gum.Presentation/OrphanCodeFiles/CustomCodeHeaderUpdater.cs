@@ -164,13 +164,13 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
             foreach (Rewrite rewrite in rewrites)
             {
                 File.WriteAllText(rewrite.File.FullPath, rewrite.Contents, new UTF8Encoding(rewrite.HasByteOrderMark));
-                _backupService.AddCreatedFile(backup, rewrite.File);
+                _backupService.AddCreatedFile(backup, rewrite.File, rewrite.File);
             }
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {
-            _backupService.Restore(backup);
-            return "The update stopped: " + exception.Message + " Every file was put back as it was.";
+            CodeFileRestoreResult rollback = _backupService.Restore(backup);
+            return "The update stopped: " + exception.Message + rollback.DescribeRollback();
         }
         return null;
     }

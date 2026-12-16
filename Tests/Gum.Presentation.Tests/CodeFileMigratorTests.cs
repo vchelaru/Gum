@@ -383,6 +383,163 @@ public class CodeFileMigratorTests : IDisposable
         shown.Last().ShouldBe("This project has no code file migration to restore.");
     }
 
+    // A move onto the stub codegen already wrote backs up that stub and records the same path as written.
+    [Fact]
+    public void RestoreLast_CountsEachFileOnce_AfterAMoveThatReplacedAStub()
+    {
+        Directory.CreateDirectory(_codeRoot + "Old");
+        Directory.CreateDirectory(_codeRoot + "New");
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "Button.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        File.WriteAllText(source, "partial class Button { int userField; }");
+        File.WriteAllText(destination, "partial class Button { }");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Button", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        migrator.RestoreLast(_projectFile);
+
+        File.ReadAllText(source).ShouldBe("partial class Button { int userField; }");
+        File.ReadAllText(destination).ShouldBe("partial class Button { }");
+        shown.Last().ShouldBe("Restored 2 file(s).");
+    }
+
+    [Fact]
+    public void RestoreLast_LeavesOneCopyOfAMovedFile_WhenALaterSettingsEditRewroteIt()
+    {
+        Directory.CreateDirectory(_codeRoot + "Old");
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "Button.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        File.WriteAllText(source, "namespace UI; partial class Button { int userField; }");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Button", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        RewriteInPlace(new[] { destination }, "namespace UI;", "namespace Game;");
+
+        migrator.RestoreLast(_projectFile);
+
+        File.Exists(source).ShouldBeFalse("putting it back would declare the class twice");
+        File.ReadAllText(destination).ShouldBe("namespace Game; partial class Button { int userField; }");
+    }
+
+    // The new name shares nothing with the old, so only the move's recorded source pairs them.
+    [Fact]
+    public void RestoreLast_LeavesOneCopyOfAMovedAndRenamedFile_WhenItsNewCopyChangedSince()
+    {
+        Directory.CreateDirectory(_codeRoot + "Old");
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "ButtonRuntime.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        File.WriteAllText(source, "partial class Button { int userField; }");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Button", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        File.AppendAllText(destination, "// edited");
+
+        migrator.RestoreLast(_projectFile);
+
+        File.Exists(source).ShouldBeFalse("putting it back would declare the class twice");
+        shown.Last().ShouldContain(new FilePath(destination).FullPath);
+    }
+
+    [Fact]
+    public void RestoreLast_ReportsAFileItCouldNotPutBack_InsteadOfThrowing()
+    {
+        string folder = _codeRoot + "Components";
+        Directory.CreateDirectory(folder);
+        string removed = folder + Path.DirectorySeparatorChar + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(removed, "generated");
+        _backupService.Create(_projectFile, new[] { new FilePath(removed) }, CodeFileBackupOrigin.MigrateCommand);
+        Directory.Delete(folder, recursive: true);
+        // A file where the folder was, so the folder can't be recreated.
+        File.WriteAllText(folder, "in the way");
+        List<string> shown = CaptureDialogs();
+
+        Should.NotThrow(() => CreateMigrator().RestoreLast(_projectFile));
+
+        shown.Last().ShouldContain(new FilePath(removed).FullPath);
+    }
+
+    [Fact]
+    public void RestoreLast_SaysAMovedFileWasDeleted_AndWhereTheCopiesAre()
+    {
+        Directory.CreateDirectory(_codeRoot + "Old");
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "Button.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        File.WriteAllText(source, "partial class Button { int userField; }");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Button", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        File.Delete(destination);
+        string folder = _backupService.List(_projectFile).Single().Folder;
+
+        migrator.RestoreLast(_projectFile);
+
+        shown.Last().ShouldBe("Restored 0 file(s).\n\n" +
+            "These files were moved or deleted after the migration, so the files they replaced were not put back:\n" +
+            "  " + new FilePath(destination).FullPath + "\n\n\n" +
+            "To restore any of them by hand, the copies are in:\n" + folder + "\n\n" +
+            "Its manifest.json lists where each numbered copy came from.");
+    }
+
+    [Fact]
+    public void RestoreLast_AsksForARestoreByHand_WhenAnOlderBackupCantPairAnEditedFile()
+    {
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "ButtonRuntime.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        Directory.CreateDirectory(_codeRoot + "Old");
+        Directory.CreateDirectory(_codeRoot + "New");
+        File.WriteAllText(source, "partial class ButtonRuntime { }");
+        // Recorded without a source, as Gum 2026.12.13 did.
+        CodeFileBackup backup = _backupService.Create(_projectFile, new[] { new FilePath(source) }, CodeFileBackupOrigin.MigrateCommand);
+        File.WriteAllText(destination, "partial class Button { }");
+        _backupService.AddCreatedFile(backup, new FilePath(destination));
+        File.Delete(source);
+        File.WriteAllText(destination, "partial class Button { int edited; }");
+        List<string> shown = CaptureDialogs();
+
+        CreateMigrator().RestoreLast(_projectFile);
+
+        File.Exists(source).ShouldBeFalse();
+        shown.Last().ShouldContain("nothing was removed or put back");
+        shown.Last().ShouldContain(backup.Folder);
+    }
+
+    // Nothing was undone, so the backup isn't marked restored and an older one isn't restored on top.
+    [Fact]
+    public void RestoreLast_OffersTheSameBackupAgain_AfterARestoreByHandWasNeeded()
+    {
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "ButtonRuntime.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        Directory.CreateDirectory(_codeRoot + "Old");
+        Directory.CreateDirectory(_codeRoot + "New");
+        File.WriteAllText(source, "partial class ButtonRuntime { }");
+        _backupService.Create(_projectFile, new[] { new FilePath(source) }, CodeFileBackupOrigin.MigrateCommand);
+        File.WriteAllText(source, "partial class ButtonRuntime { int userField; }");
+        // Recorded without a source, as Gum 2026.12.13 did.
+        CodeFileBackup backup = _backupService.Create(_projectFile, new[] { new FilePath(source) }, CodeFileBackupOrigin.MigrateCommand);
+        File.WriteAllText(destination, "partial class Button { int userField; }");
+        _backupService.AddCreatedFile(backup, new FilePath(destination));
+        File.Delete(source);
+        File.WriteAllText(destination, "partial class Button { int userField; int edited; }");
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator();
+
+        migrator.RestoreLast(_projectFile);
+        migrator.RestoreLast(_projectFile);
+
+        shown.Last().ShouldContain("nothing was removed or put back");
+        shown.Last().ShouldContain(backup.Folder);
+        File.Exists(source).ShouldBeFalse("the older backup's copy must not be put back");
+    }
+
     // A settings edit's header rewrite: backs up, rewrites each file in place, records it as written.
     private CodeFileBackup RewriteInPlace(IReadOnlyList<string> files, string oldText, string newText,
         CodeFileBackupOrigin origin = CodeFileBackupOrigin.SettingsChange)
@@ -391,7 +548,7 @@ public class CodeFileMigratorTests : IDisposable
         foreach (string file in files)
         {
             File.WriteAllText(file, File.ReadAllText(file).Replace(oldText, newText));
-            _backupService.AddCreatedFile(backup, new FilePath(file));
+            _backupService.AddCreatedFile(backup, new FilePath(file), new FilePath(file));
         }
         return backup;
     }
