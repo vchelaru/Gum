@@ -163,8 +163,9 @@ public class CustomCodeHeaderUpdater : ICustomCodeHeaderUpdater
         {
             foreach (Rewrite rewrite in rewrites)
             {
-                File.WriteAllText(rewrite.File.FullPath, rewrite.Contents, new UTF8Encoding(rewrite.HasByteOrderMark));
-                _backupService.AddCreatedFile(backup, rewrite.File, rewrite.File);
+                UTF8Encoding encoding = new UTF8Encoding(rewrite.HasByteOrderMark);
+                byte[] content = encoding.GetPreamble().Concat(encoding.GetBytes(rewrite.Contents)).ToArray();
+                _backupService.WriteCreatedFile(backup, rewrite.File, content, rewrite.File);
             }
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)

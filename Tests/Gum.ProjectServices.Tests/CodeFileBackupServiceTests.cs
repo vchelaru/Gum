@@ -901,6 +901,35 @@ public class CodeFileBackupServiceTests : IDisposable
             .DescribeRollback().ShouldBe(" Every file was put back as it was.");
     }
 
+    // A move whose staged write never reached the destination left nothing to undo there: the stub it
+    // was replacing comes back and nothing counts as skipped (#9289).
+    [Fact]
+    public void Restore_PutsBackAReplacedStub_WhenAMovesWriteNeverReachedTheDestination()
+    {
+        FilePath source = WriteFile("Game/Components/Old/Button.cs", "partial class Button { int x; }");
+        FilePath stub = WriteFile("Game/Components/New/Button.cs", "partial class Button { }");
+        CodeFileBackupService service = new CodeFileBackupService(_backupRoot, () => _now,
+            (path, bytes) =>
+            {
+                // The staged file is gone before it is moved in, so the move fails.
+                File.WriteAllBytes(path, bytes);
+                File.Delete(path);
+            });
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source, stub }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(stub.FullPath);
+
+        Should.Throw<IOException>(() => service.WriteCreatedFile(backup, stub, System.Text.Encoding.UTF8.GetBytes("moved"), source));
+        CodeFileRestoreResult result = service.Restore(backup);
+
+        File.ReadAllText(source.FullPath).ShouldBe("partial class Button { int x; }");
+        File.ReadAllText(stub.FullPath).ShouldBe("partial class Button { }");
+        result.Restored.ShouldBe(new[] { source, stub }, ignoreOrder: true);
+        result.SkippedBecauseChanged.ShouldBeEmpty();
+        result.Missing.ShouldBeEmpty();
+        result.DescribeRollback().ShouldBe(" Every file was put back as it was.");
+        service.List(_projectFile).Single().IsRestored.ShouldBeTrue();
+    }
+
     // Makes a backup look like one written by 2026.12.13, before created files recorded their source.
     private static void RemoveRecordedSources(CodeFileBackup backup)
     {

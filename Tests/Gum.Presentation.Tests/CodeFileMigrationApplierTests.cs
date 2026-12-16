@@ -114,6 +114,30 @@ public class CodeFileMigrationApplierTests : BaseTestClass
         File.Exists(otherStub.FullPath).ShouldBeTrue();
     }
 
+    // A move whose write stops partway must not leave the destination beside the restored source (#9289).
+    [Fact]
+    public void Apply_LeavesOnlyTheSource_WhenAMovesWriteStopsPartway()
+    {
+        FilePath oldCustom = WriteFile("Components/Controls/ButtonCloseRuntime.cs", EditedCustomCode);
+        FilePath newCustom = new FilePath(Path.GetFullPath(Path.Combine(_tempDirectory, "Components", "Controls", "ButtonClose.cs")));
+        CodeFileBackupService backupService = new CodeFileBackupService(Path.Combine(_tempDirectory, "Backups"), () => DateTime.UtcNow,
+            (path, bytes) =>
+            {
+                File.WriteAllBytes(path, bytes.Take(bytes.Length / 2).ToArray());
+                throw new IOException("The disk is full.");
+            });
+        CodeFileMigrationPlan plan = new CodeFileMigrationPlan(new[]
+        {
+            new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.MoveCustomCode, oldCustom, newCustom),
+        });
+
+        CodeFileMigrationResult result = CreateApplier(backupService).Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
+
+        result.Error.ShouldBe("The disk is full. Every file was put back as it was.");
+        File.ReadAllText(oldCustom.FullPath).ShouldBe(EditedCustomCode);
+        Directory.GetFiles(Path.GetDirectoryName(oldCustom.FullPath)!).ShouldBe(new[] { oldCustom.FullPath });
+    }
+
     [Fact]
     public void Apply_NamesAFileItCouldNotPutBack_WhenAStepFails()
     {
@@ -259,7 +283,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
         ? $"namespace {namespaceName};\n\npartial class {className}\n{{\n    partial void CustomInitialize()\n    {{\n        Width = 10;\n    }}\n}}\n"
         : $"namespace {namespaceName}\n{{\n    partial class {className}\n    {{\n        partial void CustomInitialize()\n        {{\n            Width = 10;\n        }}\n    }}\n}}\n";
 
-    private CodeFileMigrationApplier CreateApplier()
+    private CodeFileMigrationApplier CreateApplier(CodeFileBackupService? backupService = null)
     {
         ObjectFinder.Self.GumProjectSave = _project;
 
@@ -273,7 +297,7 @@ public class CodeFileMigrationApplierTests : BaseTestClass
         CodeGenerator codeGenerator = new(codeGenNameVerifier, new LocalizationService(), elementSettingsManager, directoryProvider);
         CustomCodeHeaderRewriter rewriter = new(codeGenerator, new CustomCodeGenerator(codeGenerator, codeGenNameVerifier));
 
-        return new CodeFileMigrationApplier(_backupService, _fileCommands.Object, rewriter, elementSettingsManager);
+        return new CodeFileMigrationApplier(backupService ?? _backupService, _fileCommands.Object, rewriter, elementSettingsManager);
     }
 
     private static CodeOutputProjectSettings CreateProjectSettings() => new CodeOutputProjectSettings
