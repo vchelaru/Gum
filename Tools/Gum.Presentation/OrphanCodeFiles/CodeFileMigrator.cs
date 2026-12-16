@@ -142,15 +142,37 @@ public class CodeFileMigrator
         CodeFileRestoreResult result = _backupService.Restore(backup);
 
         StringBuilder report = new StringBuilder($"Restored {result.Restored.Count} file(s).");
-        if (result.SkippedBecauseChanged.Count > 0)
+        if (result.NeedsManualRestore)
         {
-            report.Append("\n\nThese files changed after the migration, so they were left as they are:\n");
-            foreach (FilePath skipped in result.SkippedBecauseChanged)
-            {
-                report.Append("  ").Append(skipped.FullPath).Append('\n');
-            }
+            report.Append("\n\nThis backup was made by a Gum version that didn't record which file each written file came from, " +
+                "and some of them changed after the migration, so nothing was removed or put back.");
+        }
+        AppendFiles(report, "These files changed after the migration, so they were left as they are:",
+            result.SkippedBecauseChanged.Except(result.Missing));
+        AppendFiles(report, "These files were moved or deleted after the migration, so the files they replaced were not put back:",
+            result.Missing);
+        AppendFiles(report, "These files could not be put back or removed (locked, or their folder is blocked):",
+            result.CouldNotRestore);
+        if (result.NeedsManualRestore || result.Missing.Count > 0 || result.CouldNotRestore.Count > 0)
+        {
+            report.Append($"\n\nTo restore any of them by hand, the copies are in:\n{backup.Folder}\n\n" +
+                "Its manifest.json lists where each numbered copy came from.");
         }
         _dialogService.ShowMessage(report.ToString(), RestoreTitle);
+    }
+
+    private static void AppendFiles(StringBuilder report, string heading, IEnumerable<FilePath> files)
+    {
+        List<FilePath> list = files.ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+        report.Append("\n\n").Append(heading).Append('\n');
+        foreach (FilePath file in list)
+        {
+            report.Append("  ").Append(file.FullPath).Append('\n');
+        }
     }
 
     private static bool IsSkip(CodeFileMigrationAction action) =>

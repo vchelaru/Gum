@@ -115,6 +115,34 @@ public class CodeFileMigrationApplierTests : BaseTestClass
     }
 
     [Fact]
+    public void Apply_NamesAFileItCouldNotPutBack_WhenAStepFails()
+    {
+        FilePath oldGenerated = WriteFile("Components/Controls/ButtonCloseRuntime.Generated.cs", "//Code for Controls/ButtonClose (Container)");
+        FilePath otherStub = WriteFile("Components/Controls/IconRuntime.cs", "partial class IconRuntime { }");
+        _fileCommands
+            .Setup(x => x.MoveToRecycleBin(It.IsAny<IReadOnlyList<FilePath>>()))
+            .Callback(() =>
+            {
+                // The generated file is already removed; losing its copy too means the rollback can't put it back.
+                string folder = _backupService.List(_projectFile).Single().Folder;
+                foreach (string copy in Directory.GetFiles(folder).Where(file => Path.GetFileName(file) != "manifest.json"))
+                {
+                    File.Delete(copy);
+                }
+            })
+            .Throws(new IOException("The file is open in another program."));
+        CodeFileMigrationPlan plan = new CodeFileMigrationPlan(new[]
+        {
+            new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveGenerated, oldGenerated),
+            new CodeFileMigrationStep("Controls/ButtonClose", CodeFileMigrationAction.RemoveUntouchedStub, otherStub),
+        });
+
+        CodeFileMigrationResult result = CreateApplier().Apply(_projectFile, CreateProjectSettings(), plan, CodeFileBackupOrigin.MigrateCommand);
+
+        result.Error.ShouldBe("The file is open in another program. These files could not be put back: " + oldGenerated.FullPath + ".");
+    }
+
+    [Fact]
     public void Apply_RemovesTheFoldersItEmptied_ButNotTheCodeProjectRoot()
     {
         FilePath oldGenerated = WriteFile("Components/Controls/ButtonCloseRuntime.Generated.cs", "//Code for Controls/ButtonClose (Container)");
