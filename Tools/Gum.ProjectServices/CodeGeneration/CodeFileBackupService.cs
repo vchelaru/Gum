@@ -263,8 +263,16 @@ public class CodeFileBackupService
             restored.Add(entry.OriginalPath);
         }
 
+        // The files are back either way; failing to record that only means Restore Last offers it again.
         backup.IsRestored = true;
-        WriteManifest(backup);
+        try
+        {
+            WriteManifest(backup);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            backup.IsRestored = false;
+        }
 
         return new CodeFileRestoreResult(restored, skipped);
     }
@@ -308,7 +316,11 @@ public class CodeFileBackupService
                 Sha256 = created.Sha256,
             }).ToList(),
         };
-        File.WriteAllText(Path.Combine(backup.Folder, ManifestFileName), JsonConvert.SerializeObject(manifest, Formatting.Indented));
+        // Written beside it and swapped in, so a write that stops partway leaves the previous manifest readable.
+        string path = Path.Combine(backup.Folder, ManifestFileName);
+        string staged = path + ".tmp";
+        File.WriteAllText(staged, JsonConvert.SerializeObject(manifest, Formatting.Indented));
+        File.Move(staged, path, overwrite: true);
     }
 
     private static CodeFileBackup? TryReadBackup(string folder)
