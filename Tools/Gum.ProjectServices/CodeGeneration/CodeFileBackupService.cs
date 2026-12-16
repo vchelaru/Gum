@@ -157,7 +157,7 @@ public class CodeFileRestoreResult
 /// Backs up the code files a migration is about to touch, outside the repo, and restores them.
 /// Each backup is a folder under <c>&lt;backup root&gt;/&lt;project key&gt;/</c> holding the copies
 /// and a <c>manifest.json</c>; only the newest <see cref="MaxBackupsPerProject"/> per project and origin are kept.
-/// The manifest is rewritten after every <see cref="AddCreatedFile"/>, so a migration that stops
+/// The manifest is rewritten before every <see cref="WriteCreatedFile"/> changes a file, so a migration that stops
 /// partway (an error, a crash) still leaves a backup that Restore can fully undo.
 /// </summary>
 public class CodeFileBackupService
@@ -169,13 +169,16 @@ public class CodeFileBackupService
 
     private readonly string _backupRoot;
     private readonly Func<DateTime> _utcNow;
+    private readonly Action<string, byte[]> _writeAllBytes;
 
     /// <param name="backupRoot">The folder all projects' backups live under, outside any repo (the tool passes one under its app data).</param>
     /// <param name="utcNow">The clock; a backup folder is named for its creation time.</param>
-    public CodeFileBackupService(string backupRoot, Func<DateTime> utcNow)
+    /// <param name="writeAllBytes">Writes a file's bytes; tests pass one that stops partway. Defaults to <see cref="File.WriteAllBytes(string, byte[])"/>.</param>
+    public CodeFileBackupService(string backupRoot, Func<DateTime> utcNow, Action<string, byte[]>? writeAllBytes = null)
     {
         _backupRoot = backupRoot;
         _utcNow = utcNow;
+        _writeAllBytes = writeAllBytes ?? File.WriteAllBytes;
     }
 
     /// <summary>
@@ -214,7 +217,7 @@ public class CodeFileBackupService
 
     /// <summary>
     /// Records that the migration wrote <paramref name="file"/>, with its current content, so
-    /// Restore removes it unless it was edited afterwards. Call it right after each write.
+    /// Restore removes it unless it was edited afterwards. A write that stops partway goes unrecorded; use <see cref="WriteCreatedFile"/>.
     /// <paramref name="source"/> is the backed-up file it was written from: a move's source, or
     /// <paramref name="file"/> for a rewrite in place. While <paramref name="file"/> is edited or gone,
     /// Restore leaves the source out too, so the code never ends up in both places.
@@ -223,6 +226,36 @@ public class CodeFileBackupService
     {
         backup.AddCreatedFile(new CodeFileCreatedEntry(file, HashFile(file.FullPath), source));
         WriteManifest(backup);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="content"/> to <paramref name="file"/> for the change <paramref name="backup"/>
+    /// was made for, recorded as <see cref="AddCreatedFile"/> does but before <paramref name="file"/> changes,
+    /// with the hash of <paramref name="content"/>. The content goes to a file beside it that is then moved
+    /// over it, so a write that stops partway leaves <paramref name="file"/> as it was, never half-written.
+    /// </summary>
+    public void WriteCreatedFile(CodeFileBackup backup, FilePath file, byte[] content, FilePath source)
+    {
+        string staged = file.FullPath + ".gumtmp";
+        if (File.Exists(file.FullPath))
+        {
+            // A read-only file refuses a write, but on Unix a move replaces it anyway, so open it the way a write would.
+            File.Open(file.FullPath, FileMode.Open, FileAccess.Write, FileShare.Read).Dispose();
+        }
+        try
+        {
+            _writeAllBytes(staged, content);
+            backup.AddCreatedFile(new CodeFileCreatedEntry(file, Convert.ToHexString(SHA256.HashData(content)), source));
+            WriteManifest(backup);
+            File.Move(staged, file.FullPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(staged))
+            {
+                File.Delete(staged);
+            }
+        }
     }
 
     /// <summary><paramref name="projectFile"/>'s backups, newest first. A backup whose manifest can't be read is left out.</summary>
