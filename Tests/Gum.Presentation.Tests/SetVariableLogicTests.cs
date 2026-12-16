@@ -44,7 +44,7 @@ public class SetVariableLogicTests : BaseTestClass
         // canvas tools read it, and reporting the change.
         ComponentSave container = new ComponentSave { Name = "Button" };
         container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
-        StateSave preview = container.DefaultState.Clone();
+        StateSave preview = container.GetDefaultStateOrThrow().Clone();
         mocker.GetMock<ISelectedState>().Setup(x => x.CustomCurrentStateSave).Returns(preview);
         preview.SetValue("Width", 99f, "float");
 

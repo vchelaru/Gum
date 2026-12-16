@@ -136,7 +136,7 @@ public class SelectedStateTests : BaseTestClass
         ScreenSave screen = CreateScreen("TestScreen");
         _selectedState.SelectedElement = screen;
         _selectedState.SelectedStateSave = screen.DefaultState;
-        StateSave preview = screen.DefaultState.Clone();
+        StateSave preview = screen.GetDefaultStateOrThrow().Clone();
 
         _selectedState.CustomCurrentStateSave = preview;
 
@@ -151,7 +151,7 @@ public class SelectedStateTests : BaseTestClass
         ScreenSave screen = CreateScreen("TestScreen");
         _selectedState.SelectedElement = screen;
         _selectedState.SelectedStateSave = screen.DefaultState;
-        _selectedState.CustomCurrentStateSave = screen.DefaultState.Clone();
+        _selectedState.CustomCurrentStateSave = screen.GetDefaultStateOrThrow().Clone();
 
         _selectedState.CustomCurrentStateSave = null;
 
