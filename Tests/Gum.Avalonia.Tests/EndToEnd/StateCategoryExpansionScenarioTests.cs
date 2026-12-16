@@ -6,7 +6,8 @@ namespace Gum.Avalonia.Tests.EndToEnd;
 
 /// <summary>
 /// The States tab remembers, for each element, which of its categories the user expanded, so leaving
-/// an element and coming back shows them as they were. The memory lasts for the session only.
+/// an element and coming back shows them as they were. The memory lasts for the session only, and the
+/// States tab is the tool's singleton, so element names here must not match another test's.
 /// </summary>
 [Trait("Category", "EndToEnd")]
 public class StateCategoryExpansionScenarioTests
@@ -15,13 +16,13 @@ public class StateCategoryExpansionScenarioTests
     public void ReturningToAnElement_RestoresItsExpandedCategories_WithoutExpandingAnotherElementsSameNamedCategory()
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
-        ComponentSave button = tree.Project.AddComponent("Button");
+        ComponentSave button = tree.Project.AddComponent("ExpansionButton");
         tree.Project.AddState(button, tree.Project.AddCategory(button, "ButtonCategory"), "Pressed");
         tree.Project.AddState(button, tree.Project.AddCategory(button, "Size"), "Big");
         InstanceSave label = tree.Project.AddInstance(button, "Label", "Text");
-        ComponentSave slider = tree.Project.AddComponent("Slider");
+        ComponentSave slider = tree.Project.AddComponent("ExpansionSlider");
         tree.Project.AddState(slider, tree.Project.AddCategory(slider, "SliderCategory"), "Pressed");
-        ComponentSave toggle = tree.Project.AddComponent("Toggle");
+        ComponentSave toggle = tree.Project.AddComponent("ExpansionToggle");
         tree.Project.AddState(toggle, tree.Project.AddCategory(toggle, "ButtonCategory"), "Pressed");
         StatesTabHarness states = tree.States;
 
