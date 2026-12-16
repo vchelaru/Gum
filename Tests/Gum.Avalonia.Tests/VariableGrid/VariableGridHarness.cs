@@ -335,6 +335,16 @@ internal sealed class VariableGridHarness : IDisposable
     /// <summary>Whether the row shows the set-value marker (its value is set in the selected state, not inherited).</summary>
     public bool ShowsSetMarker(string memberName) => !Member(memberName).IsDefault;
 
+    /// <summary>The cell left of the row's name that holds the set-value marker.</summary>
+    public Border SetMarkerCell(string memberName)
+    {
+        Grid frame = Row(memberName).GetVisualAncestors().OfType<Grid>().First();
+        return (Border)frame.Children[0];
+    }
+
+    /// <summary>The tooltip of <paramref name="memberName"/>'s set-value marker, or null when it has none.</summary>
+    public string? SetMarkerToolTip(string memberName) => ToolTip.GetTip(SetMarkerCell(memberName)) as string;
+
     #endregion
 
     #region Gestures
@@ -406,6 +416,14 @@ internal sealed class VariableGridHarness : IDisposable
     public void PickRowMenuItem(string memberName, string header)
     {
         _driver.RightClick(Row(memberName));
+        _driver.PickContextMenuItem(header);
+        Settle();
+    }
+
+    /// <summary>Right-clicks <paramref name="memberName"/>'s set-value marker and picks <paramref name="header"/>.</summary>
+    public void PickSetMarkerMenuItem(string memberName, string header)
+    {
+        _driver.RightClick(SetMarkerCell(memberName));
         _driver.PickContextMenuItem(header);
         Settle();
     }
