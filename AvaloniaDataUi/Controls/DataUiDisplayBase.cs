@@ -131,6 +131,9 @@ public abstract class DataUiDisplayBase : UserControl, IDataUi
     /// <summary>Called before a different member replaces the current one; <see cref="InstanceMember"/> is still the current one.</summary>
     protected virtual void OnInstanceMemberChanging() => InstanceMemberChanging?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Ends what the editor has in progress against its current member, as a member change does.</summary>
+    internal void EndEditing() => OnInstanceMemberChanging();
+
     private void HandleMemberRetargeting(object? sender, EventArgs e)
     {
         OnInstanceMemberChanging();

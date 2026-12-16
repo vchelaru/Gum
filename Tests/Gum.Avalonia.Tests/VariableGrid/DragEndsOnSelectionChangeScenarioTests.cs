@@ -97,6 +97,20 @@ public class DragEndsOnSelectionChangeScenarioTests
     }
 
     [AvaloniaFact]
+    public void TypedText_SelectingTheElement_AppliesIt()
+    {
+        // The instance's rows are hidden, not removed, and the typed text still applies.
+        using VariableGridHarness grid = new VariableGridHarness();
+        Scene scene = Build(grid, "Sprite", "X");
+        grid.Input.TypeInto(grid.TextField("X"), "37");
+
+        grid.Select(scene.Button);
+        grid.Settle();
+
+        VariableGridHarness.StoredValue(scene.Button, "Source.X").ShouldBe(37f);
+    }
+
+    [AvaloniaFact]
     public void ColorPicker_SelectingTheElementMidDrag_CommitsTheDrag()
     {
         using VariableGridHarness grid = new VariableGridHarness();

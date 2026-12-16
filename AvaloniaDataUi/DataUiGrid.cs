@@ -198,7 +198,10 @@ public class DataUiGrid : UserControl, IDataUiGrid
             {
                 if (_keptCategories.Remove(category, out List<SingleDataUiContainer>? rows))
                 {
-                    SetShown(category, true);
+                    if (_categories.ContainerFromItem(category) is Control container)
+                    {
+                        container.IsVisible = true;
+                    }
                     foreach (SingleDataUiContainer row in rows)
                     {
                         _liveContainers.Add(row);
@@ -221,10 +224,17 @@ public class DataUiGrid : UserControl, IDataUiGrid
 
     private bool TryKeep(MemberCategory category)
     {
-        if (!SetShown(category, false))
+        if (_categories.ContainerFromItem(category) is not Control container)
         {
             return false;
         }
+        // Hidden rows stay attached, so they end what they have in progress (a drag, a picked color)
+        // here, as removed rows do when they leave the tree.
+        foreach (DataUiDisplayBase display in container.GetVisualDescendants().OfType<DataUiDisplayBase>())
+        {
+            display.EndEditing();
+        }
+        container.IsVisible = false;
         List<SingleDataUiContainer> rows = _liveContainers
             .Where(row => row.FindAncestorOfType<DataUiCategoryView>()?.Category == category)
             .ToList();
@@ -233,16 +243,6 @@ public class DataUiGrid : UserControl, IDataUiGrid
             _liveContainers.Remove(row);
         }
         _keptCategories[category] = rows;
-        return true;
-    }
-
-    private bool SetShown(MemberCategory category, bool isShown)
-    {
-        if (_categories.ContainerFromItem(category) is not Control container)
-        {
-            return false;
-        }
-        container.IsVisible = isShown;
         return true;
     }
 
