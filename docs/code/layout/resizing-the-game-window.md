@@ -69,11 +69,13 @@ GumUI.EnableZoomToWindow(WindowZoomMode.WidthDominant, defaultZoom: 1.5f);
 
 ### Viewport Adapters
 
-On MonoGame, KNI and FNA both helpers fit Gum to `GraphicsDevice.Viewport`, so a viewport adapter that letterboxes or pillarboxes the window, such as MonoGame.Extended's `BoxingViewportAdapter`, keeps Gum inside the box. If the window starts at a different aspect ratio than the adapter's virtual resolution, call `Reset()` on the adapter before `EnableZoomToWindow` so Gum's canvas matches the virtual resolution:
+On MonoGame, KNI and FNA both helpers fit Gum to `GraphicsDevice.Viewport`, so a viewport adapter that letterboxes or pillarboxes the window, such as MonoGame.Extended's `BoxingViewportAdapter`, keeps Gum inside the box. Call `Reset()` on the adapter before `EnableZoomToWindow`, because Gum treats the viewport at its first fit as zoom 1.0 and the adapter does not box the viewport until `Reset()` or its first resize:
 
 ```csharp
 // Initialize
 var adapter = new BoxingViewportAdapter(Window, GraphicsDevice, 800, 480);
+// EnableZoomToWindow treats the viewport size at the first fit as zoom 1.0.
+// The adapter boxes the viewport only after Reset() or its first resize, so call Reset() first.
 adapter.Reset();
 GumUI.EnableZoomToWindow();
 ```
