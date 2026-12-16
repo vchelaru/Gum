@@ -96,6 +96,23 @@ public class ProjectManagerTests : BaseTestClass
     }
 
     [Fact]
+    public void ForceAutoSave_ReadsTrueOnlyInsideItsScopes_AndLeavesTheSettingAlone()
+    {
+        _projectManager.AutoSave = false;
+
+        IDisposable outer = _projectManager.ForceAutoSave();
+        IDisposable inner = _projectManager.ForceAutoSave();
+        _projectManager.AutoSave.ShouldBeTrue();
+        _projectManager.GeneralSettingsFile.AutoSave.ShouldBeFalse("the user's setting is not changed");
+        inner.Dispose();
+        inner.Dispose();
+        _projectManager.AutoSave.ShouldBeTrue("the outer scope is still open");
+        outer.Dispose();
+
+        _projectManager.AutoSave.ShouldBeFalse();
+    }
+
+    [Fact]
     public void CreateNewProject_FillsCanvasSizesBeforePlugins_AndTheirAutoSavesAreIgnoredDuringTheLoad()
     {
         StandardElementsManager.Self.Initialize();

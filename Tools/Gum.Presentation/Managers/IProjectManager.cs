@@ -26,6 +26,13 @@ public interface IProjectManager
     bool AutoSave { get; set; }
 
     /// <summary>
+    /// Until the returned scope is disposed, <see cref="AutoSave"/> reads true whatever the setting, so
+    /// every save an operation asks for is written. The setting itself is not changed. New Project uses
+    /// it: creating a project is an explicit request for its files to exist.
+    /// </summary>
+    System.IDisposable ForceAutoSave();
+
+    /// <summary>
     /// The user's explicit choice for the "Standards palette" UI, or null when they have never
     /// chosen. See <see cref="EffectiveUseStandardsPalette"/> for the resolved value.
     /// </summary>

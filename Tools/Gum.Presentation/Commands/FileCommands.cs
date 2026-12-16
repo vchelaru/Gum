@@ -268,6 +268,11 @@ public class FileCommands : IFileCommands
 
     public async Task NewProjectAsync()
     {
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return;
+        }
+
         await _newProjectLogic.CreateNewProjectAsync();
 
         _guiCommands.RefreshStateTreeView();
@@ -276,6 +281,11 @@ public class FileCommands : IFileCommands
 
     public async Task CloseProjectAsync()
     {
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return;
+        }
+
         await _newProjectLogic.CloseProjectAsync();
 
         _guiCommands.RefreshStateTreeView();
@@ -351,6 +361,54 @@ public class FileCommands : IFileCommands
 
         CreateDefaultFontCharacterFile();
     }
+
+    /// <summary>Shown when Save Project or Save All is asked for with no project loaded.</summary>
+    public const string NoProjectToSaveMessage =
+        "There is no project loaded.  Either load a project or create a new project before saving";
+
+    /// <inheritdoc/>
+    public void SaveAll()
+    {
+        if (_projectState.GumProjectSave == null)
+        {
+            _dialogService.ShowMessage(NoProjectToSaveMessage);
+            return;
+        }
+
+        ForceSaveProject(forceSaveContainedElements: true);
+    }
+
+    /// <inheritdoc/>
+    public bool ConfirmDiscardUnsavedChanges()
+    {
+        if (_projectState.GumProjectSave is not { } project || !_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+        {
+            return true;
+        }
+
+        string projectName = string.IsNullOrEmpty(project.FullFileName)
+            ? "the new project"
+            : Path.GetFileNameWithoutExtension(project.FullFileName);
+        MessageDialogResult result = _dialogService.ShowMessage(
+            $"Save changes to {projectName}?\n\nChanges that are not saved will be lost.",
+            UnsavedChangesTitle,
+            new MessageDialogStyle { AffirmativeText = "Save", AlternativeText = "Don't Save", NegativeText = "Cancel" });
+
+        switch (result)
+        {
+            case MessageDialogResult.Affirmative:
+                SaveAll();
+                // A canceled location picker, a read-only file or a load error leaves something unsaved.
+                return !_unsavedChangesTracker.HasAnyUnsavedChanges(project);
+            case MessageDialogResult.Alternative:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The title of the Save / Don't Save / Cancel prompt.</summary>
+    public const string UnsavedChangesTitle = "Unsaved Changes";
 
     /// <summary>
     /// This will copy the ascii character file ".gumfcs" that contains the default characters that match the BmfcSave.DefaultRanges.
@@ -487,6 +545,12 @@ public class FileCommands : IFileCommands
         if (!string.IsNullOrEmpty(fileName) && !Path.IsPathRooted(fileName))
         {
             fileName = Path.GetFullPath(fileName);
+        }
+
+        // Every load replaces the open project, so its unsaved changes are asked about first.
+        if (!ConfirmDiscardUnsavedChanges())
+        {
+            return Task.CompletedTask;
         }
 
         return _projectManager.LoadProjectAsync(fileName);

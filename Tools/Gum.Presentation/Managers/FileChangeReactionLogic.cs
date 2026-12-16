@@ -797,10 +797,14 @@ namespace Gum.Managers
 
             // Reloading the project replaces every element and behavior, so any unsaved edit
             // anywhere in it would be lost (#5388).
-            if (_projectState.GumProjectSave is { } project && _unsavedChangesTracker.HasAnyUnsavedChanges(project)
-                && UserKeepsUnsavedChanges(ProjectPromptName, file))
+            if (_projectState.GumProjectSave is { } project && _unsavedChangesTracker.HasAnyUnsavedChanges(project))
             {
-                return KeptUnsavedChangesTo(ProjectPromptName);
+                if (UserKeepsUnsavedChanges(ProjectPromptName, file))
+                {
+                    return KeptUnsavedChangesTo(ProjectPromptName);
+                }
+                // The user chose the file on disk, so the load must not ask about the same edits again.
+                _unsavedChangesTracker.DiscardAll(project);
             }
 
             var currentElement = _selectedState.SelectedElement;

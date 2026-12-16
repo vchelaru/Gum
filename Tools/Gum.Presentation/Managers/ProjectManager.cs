@@ -97,8 +97,33 @@ public class ProjectManager : IProjectManager, IDeleteProjectProvider, ICopyPast
 
     public bool AutoSave
     {
-        get => GeneralSettingsFile.AutoSave;
+        get => _forcedAutoSaveDepth > 0 || GeneralSettingsFile.AutoSave;
         set => GeneralSettingsFile.AutoSave = value;
+    }
+
+    private int _forcedAutoSaveDepth;
+
+    /// <inheritdoc/>
+    public IDisposable ForceAutoSave()
+    {
+        _forcedAutoSaveDepth++;
+        return new ForcedAutoSaveScope(this);
+    }
+
+    private sealed class ForcedAutoSaveScope : IDisposable
+    {
+        private ProjectManager? _owner;
+
+        public ForcedAutoSaveScope(ProjectManager owner) => _owner = owner;
+
+        public void Dispose()
+        {
+            if (_owner != null)
+            {
+                _owner._forcedAutoSaveDepth--;
+                _owner = null;
+            }
+        }
     }
 
     public bool? UseStandardsPalette

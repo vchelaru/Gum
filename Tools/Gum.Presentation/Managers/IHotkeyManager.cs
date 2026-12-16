@@ -55,6 +55,9 @@ public interface IHotkeyManager
     /// <summary>Pans and zooms the canvas onto the selection.</summary>
     KeyCombination FocusSelection { get; }
 
+    /// <summary>File > Save All (Ctrl+S, Cmd+S on macOS), handled app-wide.</summary>
+    KeyCombination SaveAll { get; }
+
     /// <summary>
     /// Handles application-wide hotkeys (search, undo/redo, zoom). Callers at the WinForms/WPF boundary
     /// translate their framework key event into a <see cref="Gum.Input.GumKeyEventArgs"/> and read

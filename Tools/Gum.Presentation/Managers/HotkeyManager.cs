@@ -82,6 +82,8 @@ public class HotkeyManager : IHotkeyManager
 
     public KeyCombination FocusSelection { get; private set; } = KeyCombination.Pressed(GumKey.F);
 
+    public KeyCombination SaveAll { get; private set; } = KeyCombination.Ctrl(GumKey.S);
+
     // If adding any new keys here, modify HotkeyViewModel
 
 
@@ -184,6 +186,7 @@ public class HotkeyManager : IHotkeyManager
             _ when NavigateBack.IsPressed(e) => _selectionHistory.NavigateBack,
             _ when NavigateForward.IsPressed(e) => _selectionHistory.NavigateForward,
             _ when ShowHotkeys.IsPressed(e) => _guiCommands.ShowHotkeys,
+            _ when SaveAll.IsPressed(e) => _fileCommands.SaveAll,
             _ when ZoomDirection() is { } dir && enableEntireAppZoom => () => _uiSettingsService.BaseFontSize += dir,
             _ => null
         };

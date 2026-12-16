@@ -20,6 +20,7 @@ namespace Gum.Plugins.InternalPlugins.Hotkey.ViewModels
             _hotkeyManager = hotkeyManager;
             _formatter = formatter;
 
+            Add(_hotkeyManager.SaveAll, "Save All", HotkeyGroups.Editing);
             Add(_hotkeyManager.Delete, "Delete", HotkeyGroups.Editing);
             Add(_hotkeyManager.DeleteAlt, "Delete (Alternative)", HotkeyGroups.Editing);
             Add(_hotkeyManager.Copy, "Copy", HotkeyGroups.Editing);

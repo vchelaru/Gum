@@ -19,7 +19,7 @@ The **Search** box above the list narrows the list to the pages that match the t
 
 <figure><img src="../.gitbook/assets/25_08 00 01.png" alt=""><figcaption><p>Application > General page</p></figcaption></figure>
 
-The page has three sections. **Saving** holds **Auto save**, which saves the project whenever something changes. **Project panel** holds **Standards palette**, which shows the standard types as a palette at the bottom of the Project tab instead of as a **Standard** folder. **Settings files** holds **Settings folder**, which shows where Gum keeps its application settings; click **Open folder** under it to open that folder.
+The page has three sections. **Saving** holds **Auto save**, which saves the project whenever something changes. With it off, save with **File > Save All** or Ctrl+S (Cmd+S on macOS). Closing Gum, closing the project, or opening or creating another project with unsaved changes asks whether to save them first. **Project panel** holds **Standards palette**, which shows the standard types as a palette at the bottom of the Project tab instead of as a **Standard** folder. **Settings files** holds **Settings folder**, which shows where Gum keeps its application settings; click **Open folder** under it to open that folder.
 
 ### Appearance
 

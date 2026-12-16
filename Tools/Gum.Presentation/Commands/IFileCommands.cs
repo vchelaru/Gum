@@ -76,6 +76,20 @@ public interface IFileCommands
 
     void ForceSaveProject(bool forceSaveContainedElements = false);
 
+    /// <summary>
+    /// File > Save All and Ctrl+S: writes the project file, every element and every behavior, or says
+    /// there is no project to save.
+    /// </summary>
+    void SaveAll();
+
+    /// <summary>
+    /// Asks Save / Don't Save / Cancel when the loaded project holds unsaved changes that closing or
+    /// replacing it would lose. Returns true when the caller may go on: nothing was unsaved, the user
+    /// chose Don't Save, or Save wrote everything. Cancel, or a save that left anything unsaved,
+    /// returns false.
+    /// </summary>
+    bool ConfirmDiscardUnsavedChanges();
+
     void ForceSaveElement(ElementSave element);
 
 
