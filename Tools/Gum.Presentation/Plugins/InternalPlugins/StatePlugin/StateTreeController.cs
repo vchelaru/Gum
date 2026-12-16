@@ -129,7 +129,13 @@ public class StateTreeController
 
         if (currentState != null)
         {
-            PropagateVariableForCategorizedState(currentState, currentElement, currentCategory);
+            // An animation preview's combined state (the default with keyframes merged in) is shown as the
+            // selected state while a category stays selected. It is not one of the category's states, and
+            // propagating it would copy every default variable into the category.
+            if (currentCategory.States.Contains(currentState))
+            {
+                PropagateVariableForCategorizedState(currentState, currentElement, currentCategory);
+            }
         }
         else
         {

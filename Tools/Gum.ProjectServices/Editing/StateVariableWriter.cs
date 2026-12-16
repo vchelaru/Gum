@@ -19,7 +19,8 @@ public interface IStateVariableWriter
     /// <summary>
     /// Sets <paramref name="variableName"/> to <paramref name="value"/> in <paramref name="state"/>, typed by
     /// <see cref="ResolveVariableType"/> (or <paramref name="fallbackType"/> when that finds nothing). A new entry for
-    /// a variable exposed on this element or a base keeps its exposed name.
+    /// a variable exposed on this element or a base keeps its exposed name. A category's own selector in one of
+    /// that category's states is not written (<see cref="OwnCategorySelector"/>).
     /// </summary>
     /// <param name="element">The element that owns <paramref name="state"/>.</param>
     /// <param name="state">The state to write into.</param>
@@ -47,6 +48,13 @@ public class StateVariableWriter : IStateVariableWriter
     /// <inheritdoc/>
     public void SetVariable(ElementSave element, StateSave state, string variableName, object? value, InstanceSave? instance, string? fallbackType)
     {
+        // A category's own selector in one of its states is circular (GUM0003). Callers that can tell the user
+        // check OwnCategorySelector first.
+        if (OwnCategorySelector.IsOwnSelector(element, state, variableName))
+        {
+            return;
+        }
+
         VariableSave? existingVariable = state.GetVariableRecursive(variableName);
         VariableSave? variableDefinedInThisOrBase = !string.IsNullOrEmpty(existingVariable?.ExposedAsName)
             ? GetVariableDefinedInThisOrBase(element, state, variableName)

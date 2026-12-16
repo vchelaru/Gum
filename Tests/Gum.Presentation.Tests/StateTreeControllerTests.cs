@@ -111,6 +111,7 @@ public class StateTreeControllerTests : BaseTestClass
         StateSave state = new() { Name = "State" };
         state.Variables.Add(new VariableSave { Name = "X" });
         state.Variables.Add(new VariableSave { Name = "Y" });
+        category.States.Add(state);
         selectedState.SetupGet(s => s.SelectedElement).Returns(element);
         selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns(category);
         selectedState.SetupGet(s => s.SelectedStateSave).Returns(state);
@@ -120,6 +121,26 @@ public class StateTreeControllerTests : BaseTestClass
         rightClickService.Verify(x => x.PopulateContextMenu(), Times.Once);
         propagationLogic.Verify(x => x.PropagateVariablesInCategory("X", element, category), Times.Once);
         propagationLogic.Verify(x => x.PropagateVariablesInCategory("Y", element, category), Times.Once);
+    }
+
+    [Fact]
+    public void HandleStateSelected_SelectedStateOutsideTheCategory_DoesNotPropagateItsVariables()
+    {
+        // An animation preview's combined state is reported as the selected state while a category stays selected.
+        var (controller, _, selectedState, propagationLogic) = CreateSut();
+        ComponentSave element = new() { Name = "MyComponent" };
+        StateSaveCategory category = new() { Name = "Category" };
+        StateSave preview = new() { Name = "Default" };
+        preview.Variables.Add(new VariableSave { Name = "Width" });
+        selectedState.SetupGet(s => s.SelectedElement).Returns(element);
+        selectedState.SetupGet(s => s.SelectedStateCategorySave).Returns(category);
+        selectedState.SetupGet(s => s.SelectedStateSave).Returns(preview);
+
+        controller.HandleStateSelected(null);
+
+        propagationLogic.Verify(
+            x => x.PropagateVariablesInCategory(It.IsAny<string>(), It.IsAny<ElementSave>(), It.IsAny<StateSaveCategory>()),
+            Times.Never);
     }
 
     [Fact]

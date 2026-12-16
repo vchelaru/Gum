@@ -511,6 +511,10 @@ public partial class ProjectEditService : IProjectEditService
         (StateSave state, StateSaveCategory? category) = GetState(element, operation);
 
         (string variableName, InstanceSave? instance) = _values.ResolveVariable(element, requestedName, "set");
+        if (category != null && OwnCategorySelector.IsOwnSelector(element, state, variableName))
+        {
+            throw new EditException($"{requestedName} picks a state of {category.Name}, so a state of {category.Name} cannot set it (GUM0003).");
+        }
 
         ElementSave? typeElement = instance == null ? element : ObjectFinder.Self.GetElementSave(instance);
         if (typeElement != null
