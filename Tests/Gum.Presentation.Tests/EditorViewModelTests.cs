@@ -52,13 +52,25 @@ public class EditorViewModelTests
         viewModel.ZoomOut();
         viewModel.PercentZoomLevel.Value.ShouldBe(87);
 
-        viewModel.PercentZoom = 1600;
-        viewModel.ZoomIn();
-        viewModel.PercentZoomLevel.Value.ShouldBe(1600);
-
         viewModel.PercentZoom = 5;
         viewModel.ZoomOut();
         viewModel.PercentZoomLevel.Value.ShouldBe(5);
+    }
+
+    [Fact]
+    public void ZoomIn_From1600_StepsThrough2000And2400_AndStopsAt3200()
+    {
+        (EditorViewModel viewModel, _) = CreateSut();
+        viewModel.PercentZoom = 1600;
+
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(2000);
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(2400);
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(3200);
+        viewModel.ZoomIn();
+        viewModel.PercentZoomLevel.Value.ShouldBe(3200);
     }
 
     [Fact]
