@@ -253,7 +253,7 @@ public class AnimationScenarioTests
         ComponentSave button = editor.AddComponent("Button", Category, "Pressed", "Released");
         editor.Select(button);
         AnimationViewModel walk = editor.AddAnimation("Walk");
-        editor.AddStateKeyframe($"{Category}/Pressed");
+        AnimatedKeyframeViewModel pressed = editor.AddStateKeyframe($"{Category}/Pressed");
         AnimatedKeyframeViewModel released = editor.AddStateKeyframe($"{Category}/Released");
         ProjectFileSnapshot start = editor.StartScenario();
 
@@ -263,20 +263,20 @@ public class AnimationScenarioTests
         footstep.EventName.ShouldBe("Footstep");
         editor.Click(editor.RowFor(editor.KeyframeList, released));
         editor.TypeAndEnter(editor.DetailTimeBox, "0.5");
-        editor.Click(editor.DetailCombos[1]);
-        editor.DetailCombos[1].SelectedItem = InterpolationType.Bounce;
-        editor.Layout();
-        editor.DetailCombos[2].SelectedItem = Easing.InOut;
-        editor.Layout();
+        // The released keyframe is now last in its track, so the easing is edited on the one before it.
+        editor.Click(editor.RowFor(editor.KeyframeList, pressed));
+        editor.PickEasing(InterpolationType.Bounce, Easing.InOut);
 
         released.Time.ShouldBe(0.5f);
-        released.InterpolationType.ShouldBe(InterpolationType.Bounce);
-        released.Easing.ShouldBe(Easing.InOut);
+        pressed.InterpolationType.ShouldBe(InterpolationType.Bounce);
+        pressed.Easing.ShouldBe(Easing.InOut);
         editor.Timeline.Rows.Single(row => row.Name == "Default").Items.ShouldContain(footstep, "events are drawn on the Default row");
         AnimationSave saved = editor.ReadSavedAnimations(button).ShouldNotBeNull().Animations.Single();
         saved.Events.Single().Name.ShouldBe("Footstep");
         AnimatedStateSave savedReleased = saved.States.Single(keyframe => keyframe.StateName == $"{Category}/Released");
-        (savedReleased.Time, savedReleased.InterpolationType, savedReleased.Easing).ShouldBe((0.5f, InterpolationType.Bounce, Easing.InOut));
+        savedReleased.Time.ShouldBe(0.5f);
+        AnimatedStateSave savedPressed = saved.States.Single(keyframe => keyframe.StateName == $"{Category}/Pressed");
+        (savedPressed.InterpolationType, savedPressed.Easing).ShouldBe((InterpolationType.Bounce, Easing.InOut));
 
         editor.Undo();
         editor.Undo();
@@ -314,8 +314,8 @@ public class AnimationScenarioTests
         walk.Keyframes.Select(keyframe => (keyframe.StateName, keyframe.Time))
             .ShouldBe(new[] { ($"{Category}/Pressed", 0f), ($"{Category}/Pressed", 0.1f), ($"{Category}/Released", 1f) });
         walk.SelectedKeyframe.ShouldBeSameAs(walk.Keyframes[1]);
-        editor.DetailCombos[0].SelectedItem.ShouldBe($"{Category}/Pressed", "the pasted keyframe's state box shows its state");
-        editor.DetailTimeBox.Text.ShouldBe("0.1");
+        ((StatePickerRow)editor.StatePicker.SelectedItem!).StateName.ShouldBe($"{Category}/Pressed", "the pasted keyframe's state picker shows its state");
+        editor.DetailTimeBox.Text.ShouldBe("0.10");
         editor.RightClick(editor.RowFor(editor.KeyframeList, pressed));
         editor.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
         editor.PickContextMenuItem("Delete Keyframe");

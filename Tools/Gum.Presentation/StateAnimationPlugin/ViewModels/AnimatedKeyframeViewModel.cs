@@ -106,10 +106,53 @@ public class AnimatedKeyframeViewModel : ViewModel, IComparable
         set => Set(value);
     }
 
+    /// <summary>True while <see cref="InterpolationType"/> uses <see cref="Easing"/> (Linear and Instant do not).</summary>
+    [DependsOn(nameof(InterpolationType))]
+    public bool IsDirectionEnabled => EasingOptions.HasDirection(InterpolationType);
+
+    /// <summary>The keyframe this keyframe's easing runs toward. Kept by the owning <see cref="AnimationViewModel"/>.</summary>
+    public AnimatedKeyframeViewModel? TransitionTarget
+    {
+        get => Get<AnimatedKeyframeViewModel?>();
+        set => Set(value);
+    }
+
+    /// <summary>True while this keyframe eases toward a next keyframe, so the Easing row does something.</summary>
+    [DependsOn(nameof(TransitionTarget))]
+    public bool HasTransition => TransitionTarget != null;
+
+    /// <summary>True while this state keyframe has nothing to ease toward, so the panel says why instead of linking.</summary>
+    [DependsOn(nameof(TransitionTarget))]
+    [DependsOn(nameof(StateName))]
+    public bool HasNoTransition => TransitionTarget == null && !string.IsNullOrEmpty(StateName);
+
     /// <summary>
-    /// True while the editable state ComboBox should be shown (this keyframe references a state).
-    /// The view turns this into <c>Visibility</c> via a stock bool-to-visibility converter (ADR-0004).
+    /// The Transition to text: the target's name, or why there is none. Playback builds one track per
+    /// category and skips uncategorized states (<c>AnimationRuntime</c>), so those never ease.
     /// </summary>
+    [DependsOn(nameof(TransitionTarget))]
+    [DependsOn(nameof(StateName))]
+    public string TransitionText
+    {
+        get
+        {
+            if (TransitionTarget != null)
+            {
+                return TransitionTarget.DisplayName;
+            }
+            return !string.IsNullOrEmpty(StateName) && !StateName.Contains('/')
+                ? "None (uncategorized states are not animated)"
+                : "None (last keyframe)";
+        }
+    }
+
+    /// <summary>Raises <see cref="TransitionText"/> after the target's name may have changed.</summary>
+    internal void NotifyTransitionTextChanged() => NotifyPropertyChanged(nameof(TransitionText));
+
+    /// <summary>
+    /// True while the state rows (State, Transition to) should be shown: this keyframe references a state.
+    /// </summary>
+    [DependsOn(nameof(StateName))]
     public bool IsStateComboBoxVisible => !string.IsNullOrEmpty(StateName);
 
     /// <summary>

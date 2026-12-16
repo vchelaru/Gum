@@ -41,6 +41,16 @@ category), which reaches `AnimationTabController.AddStateKeyframe(stateName)`. `
 is opened only by the frozen WPF head's button; its Avalonia view stays registered because
 `DialogViewRegistryTests` and `DialogWindowScenarioTests` require a view for every dialog view model.
 
+## Keyframe detail panel and playback tracks
+`AnimationRuntime` builds one track per category from state names containing `/`; a keyframe eases
+toward the next keyframe in its own track using its own `InterpolationType`/`Easing`, and
+uncategorized state keyframes are in no track, so playback ignores them. The Avalonia
+`KeyframeDetailView` mirrors this: `AnimatedKeyframeViewModel.TransitionTarget` (set by
+`AnimationViewModel.RefreshTransitionTargets`) drives the **Transition to** row, and the Easing
+row (type picker plus In/Out/In-Out toggle) shows only when there is a target. The State picker
+lists `StatePickerRow.Build(AvailableStates)` and is not editable, so tests that need a missing
+state set `StateName` directly.
+
 ## Named events
 The keyframe **+** menu's "Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises
 `AnimationController.NamedEventOccurred` when playback crosses an event's time, once per loop for
