@@ -961,6 +961,12 @@ public class DragDropManager : IDragDropManager
 
     public void OnNodeObjectDroppedInWireframe(object draggedObject, InstanceSave? instanceUnderCursor = null)
     {
+        if (_selectedState.CustomCurrentStateSave != null)
+        {
+            _guiCommands.PrintOutput($"Drop ignored: {PreviewBlockedReason}.");
+            return;
+        }
+
         ElementSave? draggedAsElementSave = draggedObject as ElementSave;
         ElementSave? target = _wireframeObjectManager.ElementShowing;
 
@@ -1002,6 +1008,8 @@ public class DragDropManager : IDragDropManager
         }
     }
 
+    private const string PreviewBlockedReason = "an animation preview is showing; select a state to edit the canvas";
+
     /// <inheritdoc/>
     public string? GetFileDropBlockedReason()
     {
@@ -1013,6 +1021,10 @@ public class DragDropManager : IDragDropManager
         {
             return "no Screen or Component is selected";
         }
+        if (_selectedState.CustomCurrentStateSave != null)
+        {
+            return PreviewBlockedReason;
+        }
         if (_selectedState.SelectedStateSave == null)
         {
             return "no state is selected";
@@ -1023,6 +1035,12 @@ public class DragDropManager : IDragDropManager
     /// <inheritdoc/>
     public DragAcceptDecision DecideWireframeDragEffect(bool hasFileDrop, bool hasNodes)
     {
+        // The canvas shows a preview, not a state, and is not edited while it does, as with the wireframe editor.
+        if (_selectedState.CustomCurrentStateSave != null)
+        {
+            return new DragAcceptDecision(Accept: false, BlockedReason: PreviewBlockedReason);
+        }
+
         string? fileDropBlockedReason = GetFileDropBlockedReason();
         bool canDropFile = hasFileDrop && fileDropBlockedReason == null;
 

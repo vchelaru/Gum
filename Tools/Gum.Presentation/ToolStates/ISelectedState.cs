@@ -26,8 +26,19 @@ public interface ISelectedState
     BehaviorSave? SelectedBehavior { get; set; }
     IEnumerable<BehaviorSave> SelectedBehaviors { get; set; }
     ElementBehaviorReference? SelectedBehaviorReference { get; set; }
+    /// <summary>
+    /// A state shown in place of a real one, such as the Animations tab's combined state at the previewed time.
+    /// </summary>
     StateSave? CustomCurrentStateSave{ get; set; }
+
+    /// <summary>
+    /// The state being edited, which edits write to. Null while <see cref="CustomCurrentStateSave"/> shows, so
+    /// an edit never lands in a preview that is thrown away.
+    /// </summary>
     StateSave? SelectedStateSave { get; set; }
+
+    /// <summary>The state the canvas shows: <see cref="CustomCurrentStateSave"/> when set, else the selected state.</summary>
+    StateSave? ShownStateSave { get; }
     StateSave? SelectedStateSaveOrDefault { get;}
 
     StateSaveCategory? SelectedStateCategorySave { get; set; }

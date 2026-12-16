@@ -6,6 +6,7 @@ using Gum.Plugins;
 using Gum.PropertyGridHelpers;
 using Gum.Services.Dialogs;
 using Gum.ToolStates;
+using Gum.Undo;
 using Gum.Wireframe;
 using Moq;
 using Moq.AutoMock;
@@ -34,6 +35,28 @@ public class SetVariableLogicTests : BaseTestClass
         mocker.Use<IDialogService>(_fakeDialogService);
 
         _setVariableLogic = mocker.CreateInstance<SetVariableLogic>();
+    }
+
+    [Fact]
+    public void ReactToPropertyValueChanged_OnTheAnimationPreviewState_IsRefusedWithoutSaveUndoOrPluginEvent()
+    {
+        // A writer that does not check for a preview itself, setting a value on the shown state the way
+        // canvas tools read it, and reporting the change.
+        ComponentSave container = new ComponentSave { Name = "Button" };
+        container.States.Add(new StateSave { Name = "Default", ParentContainer = container });
+        StateSave preview = container.GetDefaultStateOrThrow().Clone();
+        mocker.GetMock<ISelectedState>().Setup(x => x.CustomCurrentStateSave).Returns(preview);
+        preview.SetValue("Width", 99f, "float");
+
+        GeneralResponse response = _setVariableLogic.ReactToPropertyValueChanged(
+            "Width", 64f, container, null, preview, refresh: true);
+
+        response.Succeeded.ShouldBeFalse();
+        mocker.GetMock<IUndoManager>().Verify(x => x.RequestLock(), Times.Never);
+        mocker.GetMock<IFileCommands>().VerifyNoOtherCalls();
+        mocker.GetMock<IPluginManager>().Verify(
+            x => x.VariableSet(It.IsAny<ElementSave>(), It.IsAny<InstanceSave>(), It.IsAny<string>(), It.IsAny<object>(), It.IsAny<bool>()),
+            Times.Never);
     }
 
     [Fact]

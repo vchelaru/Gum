@@ -130,6 +130,35 @@ public class SelectedStateTests : BaseTestClass
             Times.Never);
     }
 
+    [Fact]
+    public void SelectedStateSave_WhileAPreviewShows_IsNull_AndShownStateSaveIsThePreview()
+    {
+        ScreenSave screen = CreateScreen("TestScreen");
+        _selectedState.SelectedElement = screen;
+        _selectedState.SelectedStateSave = screen.DefaultState;
+        StateSave preview = screen.GetDefaultStateOrThrow().Clone();
+
+        _selectedState.CustomCurrentStateSave = preview;
+
+        _selectedState.SelectedStateSave.ShouldBeNull("an edit must not land in the preview");
+        _selectedState.ShownStateSave.ShouldBeSameAs(preview);
+        _selectedState.SelectedStateSaveOrDefault.ShouldBeSameAs(screen.DefaultState);
+    }
+
+    [Fact]
+    public void SelectedStateSave_AfterThePreviewEnds_IsTheStateSelectedBeforeIt()
+    {
+        ScreenSave screen = CreateScreen("TestScreen");
+        _selectedState.SelectedElement = screen;
+        _selectedState.SelectedStateSave = screen.DefaultState;
+        _selectedState.CustomCurrentStateSave = screen.GetDefaultStateOrThrow().Clone();
+
+        _selectedState.CustomCurrentStateSave = null;
+
+        _selectedState.SelectedStateSave.ShouldBeSameAs(screen.DefaultState);
+        _selectedState.ShownStateSave.ShouldBeSameAs(screen.DefaultState);
+    }
+
     private static ScreenSave CreateScreen(string name)
     {
         ScreenSave screen = new ScreenSave { Name = name };

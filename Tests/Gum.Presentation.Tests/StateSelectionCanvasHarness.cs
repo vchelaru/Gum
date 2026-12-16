@@ -82,6 +82,7 @@ internal static class StateSelectionCanvasHarness
             selectedState.SetupGet(x => x.SelectedElements).Returns(() => _selectedElements);
             selectedState.SetupGet(x => x.SelectedElement).Returns(() => _selectedElements.FirstOrDefault());
             selectedState.SetupGet(x => x.SelectedStateSave).Returns(() => _selected);
+            selectedState.SetupGet(x => x.ShownStateSave).Returns(() => _selected);
 
             _manager = new WireframeObjectManager(
                 Mock.Of<IFontManager>(),

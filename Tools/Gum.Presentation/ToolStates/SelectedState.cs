@@ -612,25 +612,19 @@ public class SelectedState : ISelectedState
 
     }
 
+    // While an animation preview shows, no state is being edited: every caller that writes to the selected
+    // state finds none and does nothing, as when nothing is selected. Display code reads ShownStateSave.
     public StateSave? SelectedStateSave
     {
-        get
-        {
-            if (CustomCurrentStateSave != null)
-            {
-                return CustomCurrentStateSave;
-            }
-            else
-            {
-                return snapshot.SelectedStateSave;
-            }
-        }
+        get => CustomCurrentStateSave != null ? null : snapshot.SelectedStateSave;
         set
         {
 
             HandleStateSaveSelected(value);
         }
     }
+
+    public StateSave? ShownStateSave => CustomCurrentStateSave ?? snapshot.SelectedStateSave;
 
     public StateSave? SelectedStateSaveOrDefault
     {

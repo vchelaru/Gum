@@ -108,6 +108,8 @@ public class SelectedStateSnapshot : ISelectedState
     public StateSave? CustomCurrentStateSave { get; set; }
     public StateSave? SelectedStateSave { get; set; }
 
+    public StateSave? ShownStateSave => CustomCurrentStateSave ?? SelectedStateSave;
+
     public StateSave? SelectedStateSaveOrDefault { get; set; }
 
     public StateSaveCategory? SelectedStateCategorySave { get; set; }

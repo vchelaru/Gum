@@ -90,10 +90,12 @@ state animation preview, an animated text effect) animates in the editor with no
   the lock before `CoalesceSaves()` (the private scope that makes a gesture report `AnyChange`, and
   so save the .ganx, once) so it is released after the final save. `AddKeyframe` inserts in time
   order so a list is never reported mid-sort.
-- **A preview makes `SelectedStateSave` a non-state.** While the tab shows a time, `ISelectedState.SelectedStateSave`
-  returns `CustomCurrentStateSave` (the default with keyframes merged in), and selecting a category does not clear it.
-  Code that treats the selected state as a member of `SelectedStateCategorySave` checks `category.States.Contains(state)`
-  first; `StateTreeController.HandleStateSelected` once copied every default variable into a category this way.
+- **A preview leaves no state to edit.** While the tab shows a time, `CustomCurrentStateSave` holds the default with
+  keyframes merged in and `ISelectedState.SelectedStateSave` is null, so a writer finds nothing to write to, as with no
+  state selected. Code that draws the canvas reads `ShownStateSave` (the preview, else the selected state). Writes that
+  still reach the preview are refused in `SetVariableLogic.ReactToPropertyValueChanged`, and canvas drops in
+  `DragDropManager`. Never read the preview to write a real state: it is thrown away when the preview ends. A test
+  that mocks `ISelectedState` for `WireframeObjectManager` sets up `ShownStateSave`, not only `SelectedStateSave`.
 - **Save is whitelist-filtered.** `HandleDataChange` only re-saves on specific property
   changes; a new persisted keyframe field won't save unless added there.
 
