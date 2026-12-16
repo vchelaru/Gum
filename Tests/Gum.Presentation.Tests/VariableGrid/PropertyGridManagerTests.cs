@@ -228,6 +228,39 @@ public class PropertyGridManagerTests
     }
 
     [Fact]
+    public void RefreshEntireGrid_SameTargetWithANewStateSaveObject_KeepsTheExistingRows()
+    {
+        // The same-target path matches the state by name, so the grid can be handed a different
+        // StateSave object for what it already shows; the rows are re-pointed, not rebuilt.
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+        sut.InitializeEarly();
+        ComponentSave component = new ComponentSave { Name = "Button" };
+        StateSave firstState = new StateSave { Name = "Default", ParentContainer = component };
+        component.States.Add(firstState);
+        _mocker.GetMock<IProjectState>().SetupGet(state => state.GumProjectSave).Returns(new GumProjectSave());
+        _mocker.GetMock<ICompositeMemberRegistry>().SetupGet(registry => registry.Descriptors)
+            .Returns(new List<CompositeMemberDescriptor>());
+        _mocker.GetMock<IStateEditingIndicatorService>()
+            .Setup(service => service.GetInfo())
+            .Returns(new StateEditingIndicatorInfo(HasStateInformation: false, StateInformation: null, StateBackground: default));
+        Mock<ISelectedState> selectedState = _mocker.GetMock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedInstances).Returns(new List<InstanceSave>());
+        selectedState.SetupGet(state => state.SelectedElement).Returns(component);
+        selectedState.SetupGet(state => state.SelectedStateSave).Returns(firstState);
+        sut.RefreshEntireGrid(force: true);
+        List<InstanceMember> rowsBefore = _view.Variables.Categories.SelectMany(category => category.Members).ToList();
+        StateSave secondState = new StateSave { Name = "Default", ParentContainer = component };
+        component.States[0] = secondState;
+        selectedState.SetupGet(state => state.SelectedStateSave).Returns(secondState);
+
+        sut.RefreshEntireGrid(force: true);
+
+        rowsBefore.ShouldNotBeEmpty();
+        _view.Variables.Instance.ShouldBe(secondState);
+        _view.Variables.Categories.SelectMany(category => category.Members).ToList().ShouldBe(rowsBefore);
+    }
+
+    [Fact]
     public void SelectedBehaviorVariable_CanBeSetBeforeTheViewExists()
     {
         PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
