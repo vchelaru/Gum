@@ -152,6 +152,10 @@ public class PolygonPointInputHandler : InputHandlerBase
         if (Context.HasChangedAnythingSinceLastPush)
         {
             ApplyVertexValues();
+            if (Context.SelectedState.SelectedStateSave is { } stateSave)
+            {
+                Context.RemoveVariablesAddedWithoutChange(stateSave);
+            }
             DoEndOfSettingValuesLogic();
         }
 

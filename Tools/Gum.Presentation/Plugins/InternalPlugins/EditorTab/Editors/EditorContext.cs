@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gum.Commands;
 using Gum.DataTypes;
+using Gum.DataTypes.Variables;
 using Gum.Input;
 using Gum.Managers;
 using Gum.Plugins;
@@ -213,6 +214,8 @@ public class EditorContext
         var grabbedStateSave = GrabbedState.StateSave ??
             throw new System.InvalidOperationException("The GrabbedState has no StateSave, this should not happen");
 
+        RemoveVariablesAddedWithoutChange(stateSave);
+
         FileCommands.TryAutoSaveElement(selectedElement);
 
         using var undoLock = UndoManager.RequestLock();
@@ -251,6 +254,20 @@ public class EditorContext
         }
 
         HasChangedAnythingSinceLastPush = false;
+    }
+
+    /// <summary>
+    /// Takes out what a canvas gesture added to <paramref name="stateSave"/> and its category without
+    /// changing a value (see <see cref="GrabbedState.RemoveVariablesAddedWithoutChange"/>). Called at
+    /// the end of every canvas edit, before the edit is saved and its undo recorded.
+    /// </summary>
+    public void RemoveVariablesAddedWithoutChange(StateSave stateSave)
+    {
+        if (GrabbedState.RemoveVariablesAddedWithoutChange(stateSave, SelectedState.SelectedStateCategorySave))
+        {
+            GuiCommands.RefreshStateTreeView();
+            GuiCommands.RefreshVariables(force: true);
+        }
     }
 
     #endregion
