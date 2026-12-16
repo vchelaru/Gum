@@ -188,6 +188,46 @@ public class PropertyGridManagerTests
     }
 
     [Fact]
+    public void RefreshEntireGrid_SelectedState_ShowsOnlyTheBuiltCategories_WithNoReflectedRowsInBetween()
+    {
+        // Reflecting StateSave's own properties into rows that SetCategories replaces at once cost
+        // tens of milliseconds per state click.
+        PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();
+        sut.InitializeEarly();
+        ComponentSave component = new ComponentSave { Name = "Button" };
+        StateSave defaultState = new StateSave { Name = "Default", ParentContainer = component };
+        component.States.Add(defaultState);
+        _mocker.GetMock<IProjectState>().SetupGet(state => state.GumProjectSave).Returns(new GumProjectSave());
+        _mocker.GetMock<ICompositeMemberRegistry>().SetupGet(registry => registry.Descriptors)
+            .Returns(new List<CompositeMemberDescriptor>());
+        _mocker.GetMock<IStateEditingIndicatorService>()
+            .Setup(service => service.GetInfo())
+            .Returns(new StateEditingIndicatorInfo(HasStateInformation: false, StateInformation: null, StateBackground: default));
+        Mock<ISelectedState> selectedState = _mocker.GetMock<ISelectedState>();
+        selectedState.SetupGet(state => state.SelectedInstances).Returns(new List<InstanceSave>());
+        selectedState.SetupGet(state => state.SelectedElement).Returns(component);
+        selectedState.SetupGet(state => state.SelectedStateSave).Returns(defaultState);
+        List<MemberCategory> shownCategories = new List<MemberCategory>();
+        _view.Variables.Categories.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset)
+            {
+                shownCategories.AddRange(_view.Variables.Categories);
+            }
+            else if (e.NewItems != null)
+            {
+                shownCategories.AddRange(e.NewItems.Cast<MemberCategory>());
+            }
+        };
+
+        sut.RefreshEntireGrid(force: true);
+
+        _view.Variables.Instance.ShouldBe(defaultState);
+        shownCategories.ShouldNotBeEmpty();
+        shownCategories.ShouldAllBe(category => _view.Variables.Categories.Contains(category));
+    }
+
+    [Fact]
     public void SelectedBehaviorVariable_CanBeSetBeforeTheViewExists()
     {
         PropertyGridManager sut = _mocker.CreateInstance<PropertyGridManager>();

@@ -248,6 +248,9 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         _variablesTab = _tabManager.AddControl(mainControl.Control, "Variables", TabLocation.CenterBottom);
 
         mVariablesDataGrid = mainControl.VariablesGrid;
+        // Every refresh supplies its own categories, so reflecting the shown StateSave or
+        // BehaviorSave into rows would only build rows that are replaced at once.
+        mVariablesDataGrid.Model.IsAutoPopulateCategoriesEnabled = false;
 
         mainControl.SelectedBehaviorVariableChanged += HandleBehaviorVariableSelected;
         mainControl.AddVariableClicked += HandleAddVariable;
