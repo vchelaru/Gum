@@ -72,4 +72,28 @@ public class GumServiceWindowFitTests
             TestAssemblyInitialize.ApplyDefaultTestState();
         }
     }
+
+    [Fact]
+    public void ApplyFitForSize_WidthDominantZoom_ScalesByWidthAndGivesTheTallerWindowMoreCanvas()
+    {
+        GumService.Default.Uninitialize();
+        try
+        {
+            GumService.Default.Initialize(DefaultVisualsVersion.V3);
+            GumService.Default.EnableZoomToWindow(WindowZoomMode.WidthDominant, defaultZoom: 1f);
+            int referenceWidth = Raylib.GetRenderWidth();
+            int referenceHeight = Raylib.GetRenderHeight();
+
+            GumService.Default.ApplyFitForSize(referenceWidth * 2, referenceHeight * 4);
+
+            SystemManagers.Default.Renderer.Camera.Zoom.ShouldBe(2f);
+            GumService.Default.CanvasWidth.ShouldBe((float)referenceWidth);
+            GumService.Default.CanvasHeight.ShouldBe(referenceHeight * 2f);
+        }
+        finally
+        {
+            GumService.Default.Uninitialize();
+            TestAssemblyInitialize.ApplyDefaultTestState();
+        }
+    }
 }

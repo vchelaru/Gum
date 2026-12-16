@@ -45,6 +45,31 @@ public class WindowFitTests : BaseTestClass
         });
     }
 
+    [Theory]
+    [InlineData(WindowZoomMode.HeightDominant, 1.5f, 800f, 600f)]
+    [InlineData(WindowZoomMode.WidthDominant, 2f, 600f, 450f)]
+    public void EnableZoomToWindow_AfterTheFramebufferResizes_ScalesFromTheFirstFramebuffer(
+        WindowZoomMode mode, float expectedZoom, float expectedCanvasWidth, float expectedCanvasHeight)
+    {
+        FakeBrutalInput input = new() { FramebufferWidth = 600, FramebufferHeight = 600 };
+
+        TestAssemblyInitialize.WithBackend(input, _ =>
+        {
+            GumService.Default.EnableZoomToWindow(mode);
+            Frame();
+            input.FramebufferWidth = 1200;
+            input.FramebufferHeight = 900;
+
+            Frame();
+            Frame();
+
+            SystemManagers.Default.Renderer.Camera.Zoom.ShouldBe(expectedZoom);
+            GraphicalUiElement.CanvasWidth.ShouldBe(expectedCanvasWidth);
+            GraphicalUiElement.CanvasHeight.ShouldBe(expectedCanvasHeight);
+            GumService.Default.Root.GetAbsoluteHeight().ShouldBe(expectedCanvasHeight);
+        });
+    }
+
     [Fact]
     public void EnableExpandToWindow_CalledAgain_AppliesTheNewScaleToTheSameFramebuffer()
     {

@@ -67,6 +67,17 @@ Both parameters can be combined:
 GumUI.EnableZoomToWindow(WindowZoomMode.WidthDominant, defaultZoom: 1.5f);
 ```
 
+### Viewport Adapters
+
+On MonoGame, KNI and FNA both helpers fit Gum to `GraphicsDevice.Viewport`, so a viewport adapter that letterboxes or pillarboxes the window, such as MonoGame.Extended's `BoxingViewportAdapter`, keeps Gum inside the box. If the window starts at a different aspect ratio than the adapter's virtual resolution, call `Reset()` on the adapter before `EnableZoomToWindow` so Gum's canvas matches the virtual resolution:
+
+```csharp
+// Initialize
+var adapter = new BoxingViewportAdapter(Window, GraphicsDevice, 800, 480);
+adapter.Reset();
+GumUI.EnableZoomToWindow();
+```
+
 ### High-DPI Displays
 
 Gum measures its canvas in the pixels your game renders. On a high-DPI display, such as a Retina Mac or Windows at 150%, a game that renders at the display's full resolution shows Gum's UI smaller than on a standard display. Passing the display's scale as `defaultZoom` to `EnableExpandToWindow` keeps the UI the same size on every display. Your windowing library reports the scale, and it can change when the window moves to another display, so check it every frame before `Update`:
@@ -123,7 +134,7 @@ On MonoGame, Gum uses `GraphicsDevice.Viewport` by default to set its internal r
 </strong>        ...
 </code></pre>
 
-Keep in mind that the `Preferred` properties are not guaranteed, and MonoGame can choose to use different values internally. For example, if MonoGame runs on a Mac with UI scaling, then the actual resolution may not match the preferred values. The one-line helpers above handle this automatically because they re-read the back-buffer dimensions every frame; if you write your own resize handler, you'll need to read `GraphicsDevice.PresentationParameters.BackBufferWidth/Height` rather than trusting `Preferred*`.
+Keep in mind that the `Preferred` properties are not guaranteed, and MonoGame can choose to use different values internally. For example, if MonoGame runs on a Mac with UI scaling, then the actual resolution may not match the preferred values. The one-line helpers above handle this automatically because they re-read `GraphicsDevice.Viewport` every frame; if you write your own resize handler, read `GraphicsDevice.Viewport` rather than trusting `Preferred*`.
 
 ## Custom Resize Handling
 
