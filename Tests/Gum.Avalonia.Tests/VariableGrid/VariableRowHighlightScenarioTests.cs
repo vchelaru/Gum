@@ -199,6 +199,23 @@ public class VariableRowHighlightScenarioTests
         HoverAway(grid);
     }
 
+    [AvaloniaFact]
+    public void SelectingTheElement_WhileAnInstanceRowIsHoveredAndFocused_StopsReportingIt()
+    {
+        // The instance's rows are hidden rather than removed, so no exit or lost-focus event comes.
+        using VariableGridHarness grid = new VariableGridHarness();
+        ComponentSave button = grid.Project.AddComponent("Button");
+        InstanceSave box = grid.Project.AddInstance(button, "Box", "Rectangle");
+        grid.Select(box);
+        grid.TextField("Width").Focus();
+        Hover(grid, "Width");
+
+        grid.Select(button);
+
+        Highlight.IsHighlighted(box, "Width").ShouldBeFalse();
+        HoverAway(grid);
+    }
+
     private static void HoverAndFocusWidthAndHeight(VariableGridHarness grid)
     {
         ComponentSave button = grid.Project.AddComponent("Button");

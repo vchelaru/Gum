@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -19,6 +20,7 @@ public class VariableRowHighlight
 {
     private readonly IVariableHighlightState _highlightState;
     private readonly VariableHighlightResolver _resolver;
+    private readonly ConditionalWeakTable<Border, Action> _clears = new ConditionalWeakTable<Border, Action>();
 
     public VariableRowHighlight(IVariableHighlightState highlightState, VariableHighlightResolver resolver)
     {
@@ -95,8 +97,10 @@ public class VariableRowHighlight
             isFocused = false;
             _highlightState.ClearFocused(row);
         };
-        // A row rebuilt away under the pointer or focus gets no exit or lost-focus event.
+        // A row rebuilt away (or hidden, see ClearWithin) under the pointer or focus gets no exit or
+        // lost-focus event.
         row.DetachedFromVisualTree += (_, _) => Clear();
+        _clears.AddOrUpdate(row, Clear);
         // A row re-pointed at another instance (a new selection) re-reports once the member names it;
         // Retargeting is raised before the member changes.
         void HandleRetargeting(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Report);
@@ -113,6 +117,18 @@ public class VariableRowHighlight
                 watched.Retargeting += HandleRetargeting;
             }
         };
+    }
+
+    /// <summary>Stops reporting the rows inside <paramref name="hidden"/>, a view the grid hid with its rows still in the tree.</summary>
+    public void ClearWithin(Control hidden)
+    {
+        foreach (Border row in hidden.GetVisualDescendants().OfType<Border>())
+        {
+            if (_clears.TryGetValue(row, out Action? clear))
+            {
+                clear();
+            }
+        }
     }
 
     private IReadOnlyList<HighlightedVariable> VariablesOf(object? dataContext) => dataContext switch

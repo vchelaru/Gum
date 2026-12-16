@@ -62,6 +62,10 @@ public sealed class VariablesTabView : DockPanel, IVariablesTabView
         _variablesGrid.RowPairs = VariableGridRows.Pairs;
         // A state category's view replaces the state's rows; they come back with their editors.
         _variablesGrid.KeepsReplacedCategories = true;
+        if (rowHighlight != null)
+        {
+            _variablesGrid.CategoryHidden += rowHighlight.ClearWithin;
+        }
         _variablesGrid.AlternatesRowBackgrounds = false;
 
         StateEditingIndicatorBar stateBanner = new StateEditingIndicatorBar();

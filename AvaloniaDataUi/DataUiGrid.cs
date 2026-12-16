@@ -155,6 +155,13 @@ public class DataUiGrid : UserControl, IDataUiGrid
         }
     }
 
+    /// <summary>
+    /// Raised with a kept category's view as it is hidden (see <see cref="KeepsReplacedCategories"/>).
+    /// Its rows stay in the tree, so whatever a row decoration undoes when its row leaves the tree
+    /// is undone here.
+    /// </summary>
+    public event Action<Control>? CategoryHidden;
+
     private void HandleCategoriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (_keepsReplacedCategories)
@@ -234,6 +241,7 @@ public class DataUiGrid : UserControl, IDataUiGrid
         {
             display.EndEditing();
         }
+        CategoryHidden?.Invoke(container);
         container.IsVisible = false;
         List<SingleDataUiContainer> rows = _liveContainers
             .Where(row => row.FindAncestorOfType<DataUiCategoryView>()?.Category == category)
