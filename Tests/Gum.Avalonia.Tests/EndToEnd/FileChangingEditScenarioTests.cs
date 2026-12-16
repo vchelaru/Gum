@@ -128,6 +128,77 @@ public class FileChangingEditScenarioTests
         tree.AssertOracles();
     }
 
+    [AvaloniaFact]
+    public void UndoAfterDeleteComponent_WithAutoSaveOff_KeepsItDeleted_AndDiskAgrees()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = tree.Project.AddComponent("Button");
+        tree.Project.AddComponent("Card");
+        tree.Click(tree.NodeFor(button));
+        tree.Grid.TypeAndEnter("Width", "150");
+        tree.SaveAll();
+        string cardFile = Path.Combine(tree.Project.ProjectFolder, "Components", "Card.gucx");
+
+        bool originalAutoSave = ProjectManager.AutoSave;
+        try
+        {
+            ProjectManager.AutoSave = false;
+            Delete(tree, tree.NodeFor(tree.Project.Project.Components.Single(item => item.Name == "Card")));
+
+            // Element deletion is not undoable (gum-tool-undo); undo reaches the earlier edit instead.
+            tree.Click(tree.NodeFor(button));
+            tree.Undo();
+
+            tree.Project.Project.Components.Select(item => item.Name).ShouldBe(new[] { "Button" });
+            File.Exists(cardFile).ShouldBeFalse();
+            GumProjectSave beforeSave = GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull();
+            beforeSave.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button" });
+
+            tree.PickMainMenu("File", "Save All");
+        }
+        finally
+        {
+            ProjectManager.AutoSave = originalAutoSave;
+        }
+
+        GumProjectSave onDisk = GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull();
+        onDisk.ComponentReferences.Select(item => item.Name).ShouldBe(new[] { "Button" });
+        AssertEveryListedFileExists(onDisk, tree.Project.ProjectFolder);
+        tree.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void UndoRenameBehavior_WithAutoSaveOff_SaveAllLeavesOnlyTheOldNamedFile()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        BehaviorSave clickable = AddBehavior(tree, "Clickable");
+        tree.SaveAll();
+        string behaviors = Path.Combine(tree.Project.ProjectFolder, "Behaviors");
+
+        bool originalAutoSave = ProjectManager.AutoSave;
+        try
+        {
+            ProjectManager.AutoSave = false;
+            tree.Click(tree.NodeFor(clickable));
+            tree.Dialogs.AnswerNextUserString("Pressable");
+            tree.Press(Key.F2, PhysicalKey.F2);
+
+            tree.Undo();
+            clickable.Name.ShouldBe("Clickable");
+
+            tree.PickMainMenu("File", "Save All");
+        }
+        finally
+        {
+            ProjectManager.AutoSave = originalAutoSave;
+        }
+
+        Directory.GetFiles(behaviors).Select(Path.GetFileName).ShouldBe(new[] { "Clickable." + BehaviorReference.Extension });
+        GumProjectSave onDisk = GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull();
+        onDisk.BehaviorReferences.Select(item => item.Name).ShouldBe(new[] { "Clickable" });
+        tree.AssertOracles();
+    }
+
     private static void AssertEveryListedFileExists(GumProjectSave project, string folder)
     {
         IEnumerable<string> listed = project.ScreenReferences.Select(item => Path.Combine("Screens", item.Name + "." + GumProjectSave.ScreenExtension))
