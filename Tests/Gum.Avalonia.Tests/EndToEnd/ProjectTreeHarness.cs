@@ -536,6 +536,9 @@ internal sealed class ProjectTreeHarness : IDisposable
 
     #endregion
 
+    /// <summary>The realized row showing <paramref name="node"/>, expanding its ancestors and scrolling it into view.</summary>
+    public TreeRowView RowViewFor(GumTreeNode node) => (TreeRowView)RowFor(node);
+
     private Control RowFor(GumTreeNode node)
     {
         for (GumTreeNode? parent = node.Parent; parent != null; parent = parent.Parent)
