@@ -267,6 +267,107 @@ public class CodeFileBackupServiceTests : IDisposable
         result.SkippedBecauseChanged.ShouldBe(new[] { file });
     }
 
+    [Fact]
+    public void Create_KeepsTheNewestHandStartedMigration_WhenTenSettingsChangesFollowIt()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup migration = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        for (int i = 0; i < CodeFileBackupService.MaxBackupsPerProject; i++)
+        {
+            _now = _now.AddMinutes(1);
+            service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+        }
+
+        service.List(_projectFile).ShouldContain(backup => backup.Folder == migration.Folder);
+    }
+
+    // Manifests written before the flag existed have no "Restored" and read as not restored.
+    [Fact]
+    public void Restore_MarksTheBackupRestored_KeepingItsCopies()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup older = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        ReplaceInManifest(older, "\"Restored\": false,", "");
+        _now = _now.AddMinutes(1);
+        CodeFileBackup newer = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(file.FullPath);
+
+        service.Restore(newer);
+
+        service.List(_projectFile).Select(backup => (backup.Folder, backup.IsRestored)).ShouldBe(new[]
+        {
+            (newer.Folder, true),
+            (older.Folder, false),
+        });
+        File.Exists(Path.Combine(newer.Folder, newer.Entries[0].BackupFileName)).ShouldBeTrue();
+    }
+
+    // Both rollbacks call Restore from inside their catch, so a failed flag write must not hide the restore.
+    [Fact]
+    public void Restore_PutsTheFilesBack_WhenTheRestoredFlagCantBeWritten()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(file.FullPath);
+        // A folder where the manifest is written blocks the write on every OS.
+        string manifestPath = Path.Combine(backup.Folder, "manifest.json");
+        File.Delete(manifestPath);
+        Directory.CreateDirectory(manifestPath);
+
+        CodeFileRestoreResult result = service.Restore(backup);
+
+        File.ReadAllText(file.FullPath).ShouldBe("a");
+        result.Restored.ShouldBe(new[] { file });
+        backup.IsRestored.ShouldBeFalse();
+    }
+
+    // The manifest is written beside itself and then swapped in, so a write that stops partway leaves the old one.
+    [Fact]
+    public void Restore_LeavesTheManifestReadable_WhenTheRestoredFlagWriteStopsPartway()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(file.FullPath);
+        string[] before = Directory.GetFiles(backup.Folder);
+        // A folder where the new manifest is staged makes the write fail before the old one is touched.
+        Directory.CreateDirectory(Path.Combine(backup.Folder, "manifest.json.tmp"));
+
+        service.Restore(backup);
+
+        CodeFileBackup read = service.List(_projectFile).Single();
+        read.Folder.ShouldBe(backup.Folder);
+        read.IsRestored.ShouldBeFalse();
+        Directory.GetFiles(backup.Folder).ShouldBe(before, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Create_KeepsTenBackupsWithNoRecordedOrigin_ApartFromTheOtherOrigins()
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        List<string> legacy = new List<string>();
+        for (int i = 0; i < CodeFileBackupService.MaxBackupsPerProject; i++)
+        {
+            _now = _now.AddMinutes(1);
+            CodeFileBackup backup = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+            ReplaceInManifest(backup, "\"Origin\": \"MigrateCommand\",", "");
+            legacy.Add(backup.Folder);
+        }
+        for (int i = 0; i < CodeFileBackupService.MaxBackupsPerProject; i++)
+        {
+            _now = _now.AddMinutes(1);
+            service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+            service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        }
+
+        service.List(_projectFile).Where(backup => backup.Origin == CodeFileBackupOrigin.Unknown)
+            .Select(backup => backup.Folder).ShouldBe(legacy, ignoreOrder: true);
+    }
+
     private static void RewriteInPlace(CodeFileBackupService service, CodeFileBackup backup, FilePath file, string contents)
     {
         File.WriteAllText(file.FullPath, contents);

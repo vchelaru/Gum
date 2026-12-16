@@ -296,6 +296,79 @@ public class CodeFileMigratorTests : IDisposable
             "Any file edited since the migration is left as it is.");
     }
 
+    [Fact]
+    public void RestoreLast_SaysThereIsNothingToRestore_TheSecondTime()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string removed = _codeRoot + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(removed, "generated");
+        _backupService.Create(_projectFile, new[] { new FilePath(removed) }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(removed);
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator();
+
+        migrator.RestoreLast(_projectFile);
+        migrator.RestoreLast(_projectFile);
+
+        shown.Last().ShouldBe("This project has no code file migration to restore.");
+    }
+
+    [Fact]
+    public void RestoreLast_RestoresTheNextOlderMigration_TheSecondTime()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string olderRemoved = _codeRoot + "ButtonRuntime.Generated.cs";
+        string newerRemoved = _codeRoot + "IconRuntime.Generated.cs";
+        File.WriteAllText(olderRemoved, "older");
+        File.WriteAllText(newerRemoved, "newer");
+        _backupService.Create(_projectFile, new[] { new FilePath(olderRemoved) }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(olderRemoved);
+        _backupService.Create(_projectFile, new[] { new FilePath(newerRemoved) }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(newerRemoved);
+        CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator();
+
+        migrator.RestoreLast(_projectFile);
+        File.Exists(olderRemoved).ShouldBeFalse();
+        migrator.RestoreLast(_projectFile);
+
+        File.ReadAllText(newerRemoved).ShouldBe("newer");
+        File.ReadAllText(olderRemoved).ShouldBe("older");
+    }
+
+    // A migration that stopped has already put every file back.
+    [Fact]
+    public void RestoreLast_SaysThereIsNothingToRestore_AfterAMigrationThatStoppedAndPutEverythingBack()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string generated = _codeRoot + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(generated, "generated");
+        string source = _codeRoot + "Icon.cs";
+        File.WriteAllText(source, "partial class Icon { int userField; }");
+        // The destination's folder is a file, so the move fails after the generated file was removed.
+        File.WriteAllText(_codeRoot + "Blocked", "not a folder");
+        string destination = _codeRoot + "Blocked" + Path.DirectorySeparatorChar + "Icon.cs";
+        OrphanCodeFileScanResult scan = new OrphanCodeFileScanResult(new[]
+        {
+            new OrphanCodeFile(new FilePath(generated), OrphanCodeFileKind.Generated, "Button"),
+            new OrphanCodeFile(new FilePath(source), OrphanCodeFileKind.CustomCode, "Icon"),
+        }, isTruncated: false, _codeRoot);
+        _planner.Setup(p => p.CreatePlan(_project, _settings, scan.Orphans)).Returns(new CodeFileMigrationPlan(new[]
+        {
+            new CodeFileMigrationStep("Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(generated)),
+            new CodeFileMigrationStep("Icon", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)),
+        }));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        shown.Last().ShouldStartWith("The migration stopped:");
+        File.ReadAllText(generated).ShouldBe("generated");
+        migrator.RestoreLast(_projectFile);
+
+        shown.Last().ShouldBe("This project has no code file migration to restore.");
+    }
+
     // A settings edit's header rewrite: backs up, rewrites each file in place, records it as written.
     private CodeFileBackup RewriteInPlace(IReadOnlyList<string> files, string oldText, string newText,
         CodeFileBackupOrigin origin = CodeFileBackupOrigin.SettingsChange)
