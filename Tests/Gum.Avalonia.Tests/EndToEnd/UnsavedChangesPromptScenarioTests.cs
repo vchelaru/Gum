@@ -199,7 +199,7 @@ public class UnsavedChangesPromptScenarioTests
 
         ProjectManager.GumProjectSave.ShouldBeSameAs(before);
         HasUnsaved().ShouldBeTrue();
-        card.DefaultState.GetValue("Width").ShouldBe(175f);
+        card.DefaultState!.GetValue("Width").ShouldBe(175f);
         VariableGridHarness.StoredValue(tree.Grid.ReadSaved(card), "Width").ShouldBeNull();
     }
 

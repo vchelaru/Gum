@@ -22,6 +22,7 @@ public class SaveShortcutAndUnsavedPromptScreenshotTests
     public void FileMenuShowsCtrlS() => PrScreenshot.Run(() =>
     {
         Menu menu = AvaloniaMenuBuilder.Build(TestAppBuilder.Services.GetRequiredService<MenuModel>());
+        menu.VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top;
         using ScreenshotWindow window = PrScreenshot.Show(menu, 520, 420);
         MenuItem file = menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "File");
         file.Open();

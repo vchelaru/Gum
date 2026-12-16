@@ -128,7 +128,7 @@ public class AutoSaveOffEditScenarioTests
             case EditKind.SetVariable:
                 tree.Click(tree.NodeFor(button));
                 tree.Grid.TypeAndEnter("Width", "175");
-                return project => Component(project, "Button").DefaultState.GetValue("Width").ShouldBe(175f);
+                return project => Component(project, "Button").DefaultState!.GetValue("Width").ShouldBe(175f);
             case EditKind.AddInstance:
                 tree.Project.AddInstance(button, "Icon", "Sprite");
                 return project => Component(project, "Button").GetInstance("Icon").ShouldNotBeNull();
@@ -163,15 +163,15 @@ public class AutoSaveOffEditScenarioTests
                 return project => Component(project, "Button").Instances.Count.ShouldBe(3);
             case EditKind.DragInstanceIntoParent:
                 tree.Drag(tree.NodeFor(button.GetInstance("Label")!), tree.NodeFor(button.GetInstance("Panel")!));
-                return project => Component(project, "Button").DefaultState.GetValue("Label.Parent").ShouldBe("Panel");
+                return project => Component(project, "Button").DefaultState!.GetValue("Label.Parent").ShouldBe("Panel");
             case EditKind.UndoAfterSave:
                 tree.Click(tree.NodeFor(button));
                 tree.Undo();
-                return project => Component(project, "Button").DefaultState.GetValue("Width").ShouldNotBe(150f);
+                return project => Component(project, "Button").DefaultState!.GetValue("Width").ShouldNotBe(150f);
             case EditKind.RedoAfterSave:
                 tree.Click(tree.NodeFor(button));
                 tree.Redo();
-                return project => Component(project, "Button").DefaultState.GetValue("Width").ShouldBe(150f);
+                return project => Component(project, "Button").DefaultState!.GetValue("Width").ShouldBe(150f);
             case EditKind.ProjectProperty:
                 ProjectPropertiesViewModel properties = SettingsPagesForTests.ProjectProperties();
                 properties.CanvasWidth = 1234;

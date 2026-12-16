@@ -83,7 +83,7 @@ public class AutoSaveOffNewProjectScenarioTests
                 }
             }
             Services.GetRequiredService<IUnsavedChangesTracker>().HasAnyUnsavedChanges(project).ShouldBeFalse("a new project starts saved");
-            GumProjectSave reloaded = GumProjectSave.Load(Path.Combine(gumFolder, "Fresh.gumj"), out _);
+            GumProjectSave reloaded = GumProjectSave.Load(Path.Combine(gumFolder, "Fresh.gumj"), out _).ShouldNotBeNull();
             reloaded.ScreenReferences.Select(reference => reference.Name).ShouldContain(NewProjectLogic.StartingScreenName);
 
             tree.Project.FollowProjectFile(project.FullFileName!);
