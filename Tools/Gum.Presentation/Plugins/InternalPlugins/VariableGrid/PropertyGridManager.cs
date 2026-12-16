@@ -966,14 +966,16 @@ public partial class PropertyGridManager : IBehaviorVariablePropertyGridSink
         }
     }
 
-    // Compared by name as well as identity: an undo replaces the element (and its states and
-    // instances) with a copy, which still shows the same rows.
+    // Compared by name as well as identity, so a copy of what is shown still counts as the same target.
+    // Another state of the element or instance already shown counts too: its rows are the same
+    // variables, so they are re-pointed at the new state rather than rebuilt.
     private bool IsSameTarget(ElementSave? element, StateSave? state, StateSaveCategory? stateCategory,
         BehaviorSave? behaviorSave, List<InstanceSave> newInstances)
     {
+        bool isStateClick = mLastState != null && state != null;
         return IsSame(mLastElement, element, item => item.Name) &&
-            IsSame(mLastState, state, item => item.Name) &&
-            IsSame(mLastCategory, stateCategory, item => item.Name) &&
+            (isStateClick || (IsSame(mLastState, state, item => item.Name) &&
+                IsSame(mLastCategory, stateCategory, item => item.Name))) &&
             IsSame(mLastBehaviorSave, behaviorSave, item => item.Name) &&
             mLastInstanceSaves.Count == newInstances.Count &&
             mLastInstanceSaves.Zip(newInstances).All(pair => IsSame(pair.First, pair.Second, item => item.Name));
