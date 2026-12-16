@@ -8,6 +8,11 @@ namespace Gum.Avalonia.Shell;
 /// Cmd+Q) while the project holds unsaved changes. A close the tool starts itself (an unattended run's
 /// exit, the command line's code generation) never asks.
 /// </summary>
+/// <remarks>
+/// A quit the OS asks for (Cmd+Q, the app menu's or the Dock's Quit) reaches Avalonia's
+/// ClassicDesktopStyleApplicationLifetime.OnShutdownRequested, which closes each window with IsProgrammatic false,
+/// so it asks; the head's own desktop.Shutdown() closes them with IsProgrammatic true.
+/// </remarks>
 internal static class UnsavedChangesClosePrompt
 {
     /// <summary>Asks before <paramref name="window"/> closes, and keeps it open on Cancel.</summary>

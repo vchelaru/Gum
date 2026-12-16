@@ -7,6 +7,7 @@ using Gum.Logic;
 using Gum.Managers;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using ToolsUtilities;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
 
@@ -67,11 +68,16 @@ public class AutoSaveOffNewProjectScenarioTests
                 dialog.SetChecked(NewProjectDialogText.IncludeForms, includeForms);
                 dialog.ClickOk();
             });
+            string gumFolder = Path.Combine(location, "Fresh");
+            string projectFile = Path.Combine(gumFolder, "Fresh.gumj");
+            // The project file is written in the same step that gives the project its location, so check it
+            // there: without it the starting screen never comes, and waiting for the screen only times out.
+            tree.WaitUntil(() => ProjectManager.GumProjectSave?.FullFileName is { } name && new FilePath(name) == new FilePath(projectFile),
+                AsyncWork, "the new project's location");
+            File.Exists(projectFile).ShouldBeTrue("the project file is on disk as soon as the project has its location");
             tree.WaitUntil(() => tree.SelectedState.SelectedScreen?.Name == NewProjectLogic.StartingScreenName,
                 AsyncWork, "the new project's starting screen");
 
-            string gumFolder = Path.Combine(location, "Fresh");
-            File.Exists(Path.Combine(gumFolder, "Fresh.gumj")).ShouldBeTrue("the project file is on disk");
             File.Exists(Path.Combine(gumFolder, "Screens", NewProjectLogic.StartingScreenName + ".gusj")).ShouldBeTrue("the starting screen is on disk");
             GumProjectSave project = ProjectManager.GumProjectSave.ShouldNotBeNull();
             if (includeForms)
