@@ -398,8 +398,16 @@ public class FileCommands : IFileCommands
         {
             case MessageDialogResult.Affirmative:
                 SaveAll();
-                // A canceled location picker, a read-only file or a load error leaves something unsaved.
-                return !_unsavedChangesTracker.HasAnyUnsavedChanges(project);
+                // A canceled location picker, a read-only file, a load error or a missing source file leaves
+                // something unsaved. Say what, and let the user go on without it instead of being stuck.
+                if (!_unsavedChangesTracker.HasAnyUnsavedChanges(project))
+                {
+                    return true;
+                }
+                return _dialogService.ShowMessage(
+                    BuildSaveFailedMessage(project),
+                    UnsavedChangesTitle,
+                    new MessageDialogStyle { AffirmativeText = "Don't Save", NegativeText = "Cancel" }) == MessageDialogResult.Affirmative;
             case MessageDialogResult.Alternative:
                 return true;
             default:
@@ -409,6 +417,27 @@ public class FileCommands : IFileCommands
 
     /// <summary>The title of the Save / Don't Save / Cancel prompt.</summary>
     public const string UnsavedChangesTitle = "Unsaved Changes";
+
+    /// <summary>The first line of the follow-up shown when Save in the prompt leaves something unsaved.</summary>
+    public const string SaveFailedHeading = "Some changes could not be saved:";
+
+    private string BuildSaveFailedMessage(GumProjectSave project)
+    {
+        List<string> names = project.AllElements.Where(_unsavedChangesTracker.HasUnsavedChanges).Select(element => element.Name)
+            .Concat(project.Behaviors.Where(behavior => behavior != null && _unsavedChangesTracker.HasUnsavedChanges(behavior)).Select(behavior => behavior.Name))
+            .ToList();
+        if (names.Count == 0)
+        {
+            names.Add("the project file");
+        }
+        const int shown = 10;
+        string list = string.Join("\n", names.Take(shown).Select(name => "  " + name));
+        if (names.Count > shown)
+        {
+            list += $"\n  and {names.Count - shown} more";
+        }
+        return $"{SaveFailedHeading}\n{list}\n\nThey stay unsaved. Continue without saving them?";
+    }
 
     /// <summary>
     /// This will copy the ascii character file ".gumfcs" that contains the default characters that match the BmfcSave.DefaultRanges.

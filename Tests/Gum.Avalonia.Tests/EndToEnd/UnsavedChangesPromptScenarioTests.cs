@@ -273,8 +273,11 @@ public class UnsavedChangesPromptScenarioTests
         tree.Dialogs.Messages.ShouldBeEmpty();
     }
 
-    [AvaloniaFact]
-    public void Save_OnANeverSavedProject_WhenTheLocationPickerIsCanceled_KeepsTheProject()
+    [AvaloniaTheory]
+    [InlineData(MessageDialogResult.Negative, false)]
+    [InlineData(MessageDialogResult.Affirmative, true)]
+    public void Save_OnANeverSavedProject_WhenTheLocationPickerIsCanceled_SaysWhatIsUnsaved_AndOffersToGoOnWithoutIt(
+        MessageDialogResult followUpAnswer, bool expectGoOn)
     {
         using ProjectTreeHarness tree = new ProjectTreeHarness();
         tree.SaveAll();
@@ -286,12 +289,44 @@ public class UnsavedChangesPromptScenarioTests
             Tracker.MarkUnsaved(ProjectManager.GumProjectSave);
             tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
             tree.Dialogs.AnswerNextSaveFile(null);
+            tree.Dialogs.AnswerNextMessage(followUpAnswer);
 
-            fileCommands.ConfirmDiscardUnsavedChanges().ShouldBeFalse("nothing was saved, so the caller must not go on");
+            fileCommands.ConfirmDiscardUnsavedChanges().ShouldBe(expectGoOn, "Cancel keeps the project; Don't Save goes on without it");
+
+            MessageDialogViewModel followUp = tree.Dialogs.LastMessage.ShouldNotBeNull();
+            followUp.Message.ShouldStartWith(FileCommands.SaveFailedHeading);
+            followUp.Message.ShouldContain("the project file");
+            (followUp.AffirmativeText, followUp.NegativeText).ShouldBe(("Don't Save", "Cancel"));
         }
         finally
         {
             ProjectManager.GumProjectSave.FullFileName = fullFileName;
+            tree.SaveAll();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Save_WhenAnElementsSourceFileIsMissing_NamesIt_AndCancelKeepsTheProject()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        using AutoSaveOff autoSaveOff = new AutoSaveOff();
+        ComponentSave card = EditCardWithAutoSaveOff(tree);
+        try
+        {
+            card.IsSourceFileMissing = true;
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Affirmative);
+            tree.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
+
+            Services.GetRequiredService<IFileCommands>().ConfirmDiscardUnsavedChanges().ShouldBeFalse();
+
+            MessageDialogViewModel followUp = tree.Dialogs.LastMessage.ShouldNotBeNull();
+            followUp.Message.ShouldStartWith(FileCommands.SaveFailedHeading);
+            followUp.Message.ShouldContain("Card");
+            HasUnsaved().ShouldBeTrue();
+        }
+        finally
+        {
+            card.IsSourceFileMissing = false;
             tree.SaveAll();
         }
     }
