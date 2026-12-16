@@ -66,13 +66,27 @@ public class CodeFileMigratorTests : IDisposable
             "Migrate Code Files", null));
     }
 
+    // A Code Project Root not created yet has no code root; the previous root is the one that stopped (#9283).
+    [Fact]
+    public void Migrate_NamesTheRootTheScanStoppedIn()
+    {
+        string previousRoot = Path.Combine(_tempDirectory, "OldCode") + Path.DirectorySeparatorChar;
+        OrphanCodeFileScanResult scan = new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), truncatedRoot: previousRoot, codeRoot: null);
+        _planner.Setup(p => p.CreatePlan(_project, _settings, scan.Orphans)).Returns(new CodeFileMigrationPlan(Array.Empty<CodeFileMigrationStep>()));
+
+        CreateMigrator().Migrate(_project, _projectFile, _settings, scan);
+
+        _dialogService.Verify(d => d.ShowMessage(It.Is<string>(text => text.Contains(OrphanCodeFileScanService.GetTruncatedMessage(previousRoot))),
+            "Migrate Code Files", It.IsAny<MessageDialogStyle>()));
+    }
+
     [Fact]
     public void Migrate_AfterASettingsChange_NamesIt_AndStaysQuietWhenNothingMoved()
     {
         string change = "Output Library from MonoGame (deprecated) to Gum Forms (recommended)";
         OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
             "Controls/Button", CodeFileMigrationAction.RemoveGenerated, new FilePath(_codeRoot + "ButtonRuntime.Generated.cs")));
-        OrphanCodeFileScanResult nothing = new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), isTruncated: false, _codeRoot);
+        OrphanCodeFileScanResult nothing = new OrphanCodeFileScanResult(Array.Empty<OrphanCodeFile>(), truncatedRoot: null, _codeRoot);
         _planner.Setup(p => p.CreatePlan(_project, _settings, nothing.Orphans)).Returns(new CodeFileMigrationPlan(Array.Empty<CodeFileMigrationStep>()));
         _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle>()))
             .Returns(MessageDialogResult.Negative);
@@ -419,7 +433,7 @@ public class CodeFileMigratorTests : IDisposable
     private OrphanCodeFileScanResult GivenScanPlannedAs(CodeFileMigrationStep step, bool isTruncated = false)
     {
         OrphanCodeFileScanResult scan = new OrphanCodeFileScanResult(
-            new[] { new OrphanCodeFile(step.Source, OrphanCodeFileKind.Generated, step.ElementName) }, isTruncated, _codeRoot);
+            new[] { new OrphanCodeFile(step.Source, OrphanCodeFileKind.Generated, step.ElementName) }, isTruncated ? _codeRoot : null, _codeRoot);
         _planner.Setup(p => p.CreatePlan(_project, _settings, scan.Orphans)).Returns(new CodeFileMigrationPlan(new[] { step }));
         return scan;
     }

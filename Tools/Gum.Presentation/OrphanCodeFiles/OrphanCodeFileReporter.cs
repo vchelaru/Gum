@@ -147,9 +147,9 @@ public class OrphanCodeFileReporter
         _orphans.Clear();
         _orphans.AddRange(result.Orphans);
 
-        if (result.IsTruncated)
+        if (result.TruncatedRoot != null)
         {
-            _outputManager.AddError(OrphanCodeFileScanService.GetTruncatedMessage(result.CodeRoot));
+            _outputManager.AddError(OrphanCodeFileScanService.GetTruncatedMessage(result.TruncatedRoot));
         }
 
         OrphansChanged?.Invoke();

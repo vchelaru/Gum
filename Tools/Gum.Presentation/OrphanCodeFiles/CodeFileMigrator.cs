@@ -49,11 +49,12 @@ public class CodeFileMigrator
         CodeFileMigrationPlan plan = _planner.CreatePlan(project, projectSettings, scan.Orphans);
         List<CodeFileMigrationStep> changing = plan.Steps.Where(step => !IsSkip(step.Action)).ToList();
 
-        // With no code root the scan finds no code files, so the plan is empty and no path is formatted.
-        string message = _formatter.Format(plan, scan.CodeRoot ?? string.Empty, changeDescription);
-        if (scan.IsTruncated)
+        // The code root is null when Code Project Root names a folder not created yet; the plan still
+        // holds the files under the previous root, listed with full paths.
+        string message = _formatter.Format(plan, scan.CodeRoot, changeDescription);
+        if (scan.TruncatedRoot != null)
         {
-            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.CodeRoot);
+            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.TruncatedRoot);
         }
 
         ///////////////////Early Out///////////////////

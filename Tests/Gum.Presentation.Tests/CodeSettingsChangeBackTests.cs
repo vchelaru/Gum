@@ -121,6 +121,20 @@ public class CodeSettingsChangeBackTests : BaseTestClass
         _backupService.List(_projectFile).ShouldAllBe(backup => backup.Origin == CodeFileBackupOrigin.SettingsChange);
     }
 
+    [Fact]
+    public void ChangingTheCodeProjectRoot_ToAFolderNotCreatedYet_MovesTheCode()
+    {
+        CodeOutputProjectSettings before = Settings();
+        CodeOutputProjectSettings after = Settings();
+        after.CodeProjectRoot = "./Code/";
+        WriteGeneratedAndCustomFiles(before);
+
+        Should.NotThrow(() => Edit(before, after));
+
+        string movedCustom = _locations.GetCustomCodeFileName(_component, ElementSettings(), after, VisualApi.Gum)!.FullPath;
+        File.ReadAllText(movedCustom).ShouldContain(UserCode);
+    }
+
     // CodeOutputTabController sends the header message for an element's own Namespace with the project settings unchanged.
     [Fact]
     public void ChangingAnElementsNamespaceAndBack_KeepsTheCustomCodeInStep_AndPutsItBackAsItWas()

@@ -54,13 +54,16 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
     /// </summary>
     public const int MaxCodeRootDirectories = 10000;
 
+    /// <summary>The folder limit of each code root walk; a test lowers it to reach the limit with a few folders.</summary>
+    internal int MaxDirectories { get; init; } = MaxCodeRootDirectories;
+
     /// <summary>
     /// The warning shown when a scan stopped at <see cref="MaxCodeRootDirectories"/>. Shared by the
     /// tool and <c>gumcli</c> so both say the same thing.
     /// </summary>
-    public static string GetTruncatedMessage(string? codeRoot) =>
+    public static string GetTruncatedMessage(string truncatedRoot) =>
         $"The orphaned code file scan stopped after {MaxCodeRootDirectories} folders under " +
-        $"{codeRoot}, so it may have missed some files. The project's Code Project Root probably points " +
+        $"{truncatedRoot}, so it may have missed some files. The project's Code Project Root probably points " +
         "at the wrong folder.";
 
     /// <summary>
@@ -126,21 +129,23 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
     public OrphanCodeFileScanResult Execute(OrphanCodeFileScanPlan plan, CancellationToken cancellationToken)
     {
         List<OrphanCodeFile> orphans = new List<OrphanCodeFile>();
-        bool isTruncated = false;
+        string? truncatedRoot = null;
 
-        if (plan.CodeRoot != null)
+        if (plan.CodeRoot != null && AddCodeFileOrphans(plan, plan.CodeRoot, orphans, cancellationToken,
+                new[] { plan.CurrentMapping, plan.PreviousMapping }))
         {
-            isTruncated = AddCodeFileOrphans(plan, plan.CodeRoot, orphans, cancellationToken,
-                new[] { plan.CurrentMapping, plan.PreviousMapping });
+            truncatedRoot = plan.CodeRoot;
         }
         foreach (string additionalRoot in plan.AdditionalCodeRoots)
         {
-            isTruncated |= AddCodeFileOrphans(plan, additionalRoot, orphans, cancellationToken,
-                new[] { plan.PreviousMapping });
+            if (AddCodeFileOrphans(plan, additionalRoot, orphans, cancellationToken, new[] { plan.PreviousMapping }))
+            {
+                truncatedRoot ??= additionalRoot;
+            }
         }
         AddElementSettingsOrphans(plan, orphans, cancellationToken);
 
-        return new OrphanCodeFileScanResult(orphans, isTruncated, plan.CodeRoot);
+        return new OrphanCodeFileScanResult(orphans, truncatedRoot, plan.CodeRoot);
     }
 
     /// <summary>
@@ -215,16 +220,16 @@ public class OrphanCodeFileScanService : IOrphanCodeFileScanService
 
     /// <summary>
     /// Adds generated files under the code root that the plan does not account for, plus their
-    /// custom siblings. Returns whether the walk stopped at <see cref="MaxCodeRootDirectories"/>.
+    /// custom siblings. Returns whether the walk stopped at <see cref="MaxDirectories"/>.
     /// </summary>
-    private static bool AddCodeFileOrphans(OrphanCodeFileScanPlan plan, string root, List<OrphanCodeFile> orphans,
+    private bool AddCodeFileOrphans(OrphanCodeFileScanPlan plan, string root, List<OrphanCodeFile> orphans,
         CancellationToken cancellationToken, CustomCodeMapping?[] mappings)
     {
         GeneratedFileWalk walk = WalkGeneratedFiles(
             root,
             directory => Directory.EnumerateFiles(directory, "*" + GeneratedFileSuffix),
             Directory.EnumerateDirectories,
-            MaxCodeRootDirectories,
+            MaxDirectories,
             cancellationToken);
 
         // With custom code in its own folder, an expected generated file can still have a custom file
