@@ -222,6 +222,22 @@ public class UnsavedChangesPromptScenarioTests
         tree.SelectedState.SelectedElement.ShouldBeSameAs(card, "Cancel must leave the selection as it was");
     }
 
+    [AvaloniaFact]
+    public void TurningAutoSaveOnWhileEditsAreUnsaved_KeepsThemMarked_SoClosingStillAsks()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        using AutoSaveOff autoSaveOff = new AutoSaveOff();
+        ComponentSave card = EditCardWithAutoSaveOff(tree);
+
+        ProjectManager.AutoSave = true;
+
+        HasUnsaved().ShouldBeTrue("turning Auto Save on writes nothing by itself");
+        VariableGridHarness.StoredValue(tree.Grid.ReadSaved(card), "Width").ShouldBeNull();
+        tree.Dialogs.AnswerNextMessage(MessageDialogResult.Negative);
+        UnsavedChangesClosePrompt.ShouldCancelClose(isProgrammatic: false, Services.GetRequiredService<IFileCommands>()).ShouldBeTrue();
+        AssertPromptShown(tree);
+    }
+
     [AvaloniaTheory]
     [InlineData("New Project")]
     [InlineData("Close Project")]

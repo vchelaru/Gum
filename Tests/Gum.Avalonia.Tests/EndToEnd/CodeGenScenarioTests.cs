@@ -4,6 +4,7 @@ using Gum.DataTypes;
 using Gum.Avalonia.Tests.Harness;
 using Gum.Dialogs;
 using Gum.Services.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Gum.Avalonia.Tests.EndToEnd;
@@ -283,6 +284,33 @@ public class CodeGenScenarioTests
         code.View.GenerateButton.IsEffectivelyVisible.ShouldBeTrue();
 
         code.AssertOracles();
+    }
+
+    [AvaloniaFact]
+    public void ElementAndProjectSettings_WithAutoSaveOff_AreWrittenAtOnce_AndLeaveNothingUnsaved()
+    {
+        using CodeTabHarness code = new CodeTabHarness();
+        ComponentSave card = code.Project.AddComponent("Card");
+        code.Tree.SaveAll();
+        code.Select(card);
+        code.SetUpManualGeneration();
+        Gum.Managers.IProjectManager projectManager = TestAppBuilder.Services.GetRequiredService<Gum.Managers.IProjectManager>();
+        bool autoSave = projectManager.AutoSave;
+        try
+        {
+            projectManager.AutoSave = false;
+
+            code.TypeAndEnter("Namespace", "Cards.Ui");
+
+            // Code settings are their own files (.codsj), written on every edit whatever the Auto Save setting.
+            File.ReadAllText(Path.Combine(code.Project.ProjectFolder, "Components", "Card.codsj")).ShouldContain("Cards.Ui");
+            TestAppBuilder.Services.GetRequiredService<Gum.Managers.IUnsavedChangesTracker>()
+                .HasAnyUnsavedChanges(projectManager.GumProjectSave!).ShouldBeFalse();
+        }
+        finally
+        {
+            projectManager.AutoSave = autoSave;
+        }
     }
 
     [AvaloniaFact]
