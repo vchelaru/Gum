@@ -252,9 +252,9 @@ public class HeadlessCodegenRunner : IHeadlessCodegenRunner
             var scanService = new OrphanCodeFileScanService(
                 codeGenerator, fileLocationsService, elementSettingsManager, projectDirectoryProvider);
             OrphanCodeFileScanResult scanResult = scanService.Scan(project, projectSettings);
-            if (scanResult.IsTruncated)
+            if (scanResult.TruncatedRoot != null)
             {
-                error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(scanResult.CodeRoot));
+                error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(scanResult.TruncatedRoot));
             }
             Prune(scanResult.Orphans, new CustomCodeStubDetector(), output, error);
         }

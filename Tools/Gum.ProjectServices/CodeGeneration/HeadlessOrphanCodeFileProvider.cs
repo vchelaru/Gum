@@ -46,9 +46,9 @@ public class HeadlessOrphanCodeFileProvider : IOrphanCodeFileProvider
             new Gum.Localization.LocalizationService(), new EngineProfileVariableRestrictions(profileResult.Profile));
 
         OrphanCodeFileScanResult result = pipeline.ScanService.Scan(project, projectSettings);
-        if (result.IsTruncated)
+        if (result.TruncatedRoot != null)
         {
-            _error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(result.CodeRoot));
+            _error.WriteLine("warning: " + OrphanCodeFileScanService.GetTruncatedMessage(result.TruncatedRoot));
         }
         return result;
     }

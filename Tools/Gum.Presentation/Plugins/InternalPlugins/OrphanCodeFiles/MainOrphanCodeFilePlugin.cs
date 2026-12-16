@@ -215,9 +215,9 @@ internal class MainOrphanCodeFilePlugin : PluginBase
             : $"Found {count} orphaned code file(s). They are listed in the Errors tab, each with a " +
                 "Delete File action.\n\nNote that Gum only recognizes files it generated, so extra " +
                 "hand-written partial classes are never reported.";
-        if (result.IsTruncated)
+        if (result.TruncatedRoot != null)
         {
-            message += "\n\n" + OrphanCodeFileScanService.GetTruncatedMessage(result.CodeRoot);
+            message += "\n\n" + OrphanCodeFileScanService.GetTruncatedMessage(result.TruncatedRoot);
         }
         _dialogService.ShowMessage(message, "Scan for Orphaned Code Files");
     }

@@ -52,9 +52,9 @@ public class CodeFileMigrator
         // The code root is null when Code Project Root names a folder not created yet; the plan still
         // holds the files under the previous root, listed with full paths.
         string message = _formatter.Format(plan, scan.CodeRoot, changeDescription);
-        if (scan.IsTruncated)
+        if (scan.TruncatedRoot != null)
         {
-            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.CodeRoot);
+            message += "\n" + OrphanCodeFileScanService.GetTruncatedMessage(scan.TruncatedRoot);
         }
 
         ///////////////////Early Out///////////////////
