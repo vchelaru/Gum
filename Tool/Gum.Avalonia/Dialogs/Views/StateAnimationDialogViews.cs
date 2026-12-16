@@ -38,27 +38,6 @@ public sealed class AddAnimationDialogView : StackPanel
     }
 }
 
-/// <summary>Picks the state a new keyframe uses. Twin of the WPF <c>AddStateKeyFrameDialogView</c>.</summary>
-public sealed class AddStateKeyframeDialogView : DockPanel
-{
-    /// <summary>Builds the view.</summary>
-    public AddStateKeyframeDialogView()
-    {
-        Width = 350;
-        DialogWindow.SetDialogTitle(this, "Add State Keyframe");
-
-        TextBlock prompt = new TextBlock { Text = "Select a state", Margin = new Thickness(0, 0, 0, 8) };
-        SetDock(prompt, Dock.Top);
-        Children.Add(prompt);
-
-        ListBox states = new ListBox { MaxHeight = 360 };
-        states.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(AddStateKeyframeDialog.States)));
-        states.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(nameof(AddStateKeyframeDialog.SelectedState)) { Mode = BindingMode.TwoWay });
-        DialogViewHelpers.AffirmOnDoubleTap(states);
-        Children.Add(states);
-    }
-}
-
 /// <summary>
 /// Picks an animation, from this element or another, to add as a sub-animation keyframe. Twin of
 /// the WPF <c>SubAnimationSelectionWindow</c>.

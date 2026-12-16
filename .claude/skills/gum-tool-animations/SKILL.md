@@ -34,6 +34,12 @@ between named **States** over time. NOT the same as runtime AnimationChains (see
 - Keyframes are **cumulative** — each combines with prior ones; preview rebuilds via
   `RefreshCumulativeStates`.
 
+## Adding a state keyframe
+The keyframe **+** menu and the keyframe list's right-click **Add Keyframe** share one State cascade
+(`ElementAnimationsViewModel.CreateStateKeyframeMenuItem`: uncategorized states, then a submenu per
+category), which reaches `AnimationTabController.AddStateKeyframe(stateName)`. `AddStateKeyframeDialog`
+is left only for the frozen WPF head's button and has no Avalonia view.
+
 ## Named events
 The keyframe **+** menu's "Named Event" authors a `NamedEventSave` (name + time) in the `.ganx`. Gum's runtime raises
 `AnimationController.NamedEventOccurred` when playback crosses an event's time, once per loop for

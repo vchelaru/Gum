@@ -22,7 +22,10 @@ public class DialogViewRegistryTests
     /// Dialogs whose Avalonia view another phase of the migration owns, with the reason. Keep this
     /// list short and named: a dialog missing from both the registry and this list fails the build.
     /// </summary>
-    private static readonly Dictionary<string, string> OwnedElsewhere = new();
+    private static readonly Dictionary<string, string> OwnedElsewhere = new()
+    {
+        ["AddStateKeyframeDialog"] = "Frozen WPF head only; the Avalonia head picks the state from the add-keyframe menus' State submenu.",
+    };
 
     private static DialogViewRegistry Registry => TestAppBuilder.Services.GetRequiredService<DialogViewRegistry>();
 

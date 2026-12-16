@@ -53,10 +53,8 @@ The two states we created above will be used as the keyframes for our animation.
 3. The **Animations tab** appears in the bottom right
 4. Click the **+** button next to **Animations** (**Add Animation**)
 5. Name the animation **Show** and click **OK**
-6. With the Show animation selected, click the **+** button above the keyframe list and select **State**
-7. Select the **Hidden** state and click **OK**. This is the first keyframe in our animation
-8. Click the keyframe **+** button again and select **State**
-9. Select **Shown** and click **OK**
+6. With the Show animation selected, click the **+** button above the keyframe list and select **State** > **HideShow** > **Hidden**. This is the first keyframe in our animation
+7. Click the keyframe **+** button again and select **State** > **HideShow** > **Shown**
 
 <figure><img src="../../../.gitbook/assets/animation_tutorial_hide_show.gif" alt=""><figcaption></figcaption></figure>
 

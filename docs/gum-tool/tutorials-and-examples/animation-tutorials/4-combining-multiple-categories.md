@@ -18,9 +18,9 @@ The **Start** state keeps **Rotation** at 0.
 ## Adding the Keyframes
 
 1. In the **Animations** tab, select the **Show** animation
-2. Click the keyframe **+** button, select **State**, then select **Spin/Start** and click **OK**
+2. Click the keyframe **+** button, then select **State** > **Spin** > **Start**
 3. Set the new keyframe's **Time** to 0
-4. Click the keyframe **+** button again, select **State**, then select **Spin/End** and click **OK**
+4. Click the keyframe **+** button again, then select **State** > **Spin** > **End**
 5. Verify its **Time** is 1
 
 Playing the animation now grows the Text from **Hidden** to **Shown** while it spins from **Start** to **End**. Each keyframe tweens toward the next keyframe in its own category, so the **HideShow** and **Spin** keyframes do not interfere with each other.
