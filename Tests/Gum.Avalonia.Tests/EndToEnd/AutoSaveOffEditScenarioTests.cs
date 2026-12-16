@@ -99,6 +99,12 @@ public class AutoSaveOffEditScenarioTests
                 File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "PrimaryButton.gucx")).ShouldBeTrue();
                 checkReloaded(GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull());
             }
+            else if (kind == EditKind.DeleteComponent)
+            {
+                // Deleting an element deletes its file, so it is written at once too (#9296).
+                File.Exists(Path.Combine(tree.Project.ProjectFolder, "Components", "Card.gucx")).ShouldBeFalse();
+                checkReloaded(GumProjectSave.Load(tree.Project.ProjectFilePath, out _).ShouldNotBeNull());
+            }
             else
             {
                 Tracker.HasAnyUnsavedChanges(ProjectManager.GumProjectSave!).ShouldBeTrue("the edit must be marked so closing asks first");

@@ -59,7 +59,7 @@ public class RenameLogic : IRenameLogic, IUndoRenameLogic
         _undoManager = undoManager;
         _behaviorRenamer = new BehaviorRenamer(referenceFinder,
             () => renameProjectProvider.GumProjectSave ?? throw new InvalidOperationException("No Gum project is loaded."),
-            fileCommands, guiCommands);
+            fileCommands, guiCommands, renameProjectProvider.ForceAutoSave);
     }
 
     #region Behavior

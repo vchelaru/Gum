@@ -14,4 +14,7 @@ namespace Gum.Managers;
 public interface IDeleteProjectProvider
 {
     GumProjectSave? GumProjectSave { get; }
+
+    /// <summary>See <see cref="IProjectManager.ForceAutoSave"/>.</summary>
+    System.IDisposable ForceAutoSave();
 }
