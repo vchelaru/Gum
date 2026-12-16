@@ -262,7 +262,7 @@ public partial class GumService : IGumService
     internal void ApplyFitForSize(int windowWidth, int windowHeight) =>
         WindowFit.ApplyFitForSize(windowWidth, windowHeight);
 
-    // GetWindowSize() is platform-specific (XNA back-buffer vs raylib render size) and lives in the
+    // GetWindowSize() is platform-specific (XNA viewport vs raylib render size) and lives in the
     // per-platform partials (issue #3608).
 
     // The ContentLoader convenience property casts LoaderManager.Self.ContentLoader to the concrete

@@ -137,6 +137,23 @@ public class WindowFitTests : BaseTestClass
     }
 
     [Fact]
+    public void EnableZoomToWindow_WidthDominant_AfterTallerResize_ScalesByWidthAndAddsCanvasHeight()
+    {
+        WithScreen(() =>
+        {
+            GumService.Default.EnableZoomToWindow(WindowZoomMode.WidthDominant);
+            RunFrames(3);
+
+            GumService.Default.HandleResize(1920, 1440);
+            RunFrames(5);
+
+            SystemManagers.Default.Renderer.Camera.Zoom.ShouldBe(1.5f);
+            GraphicalUiElement.CanvasWidth.ShouldBe(1280);
+            GraphicalUiElement.CanvasHeight.ShouldBe(960);
+        });
+    }
+
+    [Fact]
     public void HandleResize_WithoutFitPolicy_SetsCanvasToTheNewSize()
     {
         WithScreen(() =>
