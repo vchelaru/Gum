@@ -2,6 +2,7 @@ using Gum.DataTypes;
 using Gum.ProjectServices.CodeGeneration;
 using Gum.Services.Dialogs;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using ToolsUtilities;
@@ -106,17 +107,25 @@ public class CodeFileMigrator
 
     /// <summary>
     /// After a confirmation, undoes the project's newest migration started from the Content menu and reports
-    /// files left as they were. Backups made for a settings edit are skipped; see <see cref="CodeFileBackupOrigin.SettingsChange"/>.
+    /// files left as they were. Backups made for a settings edit, or with no recorded origin, are skipped;
+    /// see <see cref="CodeFileBackupOrigin"/>.
     /// </summary>
     public void RestoreLast(FilePath projectFile)
     {
-        CodeFileBackup? backup = _backupService.List(projectFile)
-            .FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
+        IReadOnlyList<CodeFileBackup> backups = _backupService.List(projectFile);
+        CodeFileBackup? backup = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.MigrateCommand);
 
         ///////////////////Early Out///////////////////
         if (backup == null)
         {
-            _dialogService.ShowMessage("This project has no code file migration to restore.", RestoreTitle);
+            string nothing = "This project has no code file migration to restore.";
+            CodeFileBackup? unknown = backups.FirstOrDefault(candidate => candidate.Origin == CodeFileBackupOrigin.Unknown);
+            if (unknown != null)
+            {
+                nothing += "\n\nBackups made by older versions of Gum don't record whether a settings change made them, " +
+                    $"so they are not restored here. Their copies are in:\n{Path.GetDirectoryName(unknown.Folder)}";
+            }
+            _dialogService.ShowMessage(nothing, RestoreTitle);
             return;
         }
 

@@ -9,7 +9,9 @@ using Moq;
 using OrphanCodeFilePlugin;
 using Shouldly;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ToolsUtilities;
 
 namespace Gum.Presentation.Tests;
@@ -197,6 +199,130 @@ public class CodeFileMigratorTests : IDisposable
         _backupService.List(_projectFile).ShouldHaveSingleItem();
         _dialogService.Verify(d => d.ShowMessage("This project has no code file migration to restore.",
             "Restore Last Code File Migration", null));
+    }
+
+    // Before #9187 a manifest recorded no origin, so a settings edit's header rewrite read as a
+    // hand-started migration and Restore Last reverted its namespaces (#9186).
+    [Fact]
+    public void RestoreLast_ChangesNoFile_AndSaysWhereTheCopiesAre_WhenTheOtherBackupsHaveNoRecordedOrigin()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        List<string> files = Enumerable.Range(0, 3).Select(i => _codeRoot + $"Screen{i}.cs").ToList();
+        foreach (string file in files)
+        {
+            File.WriteAllText(file, "namespace UI; partial class X {}");
+        }
+        CodeFileBackup unrecorded = RewriteInPlace(files, "namespace UI;", "namespace Game;");
+        RemoveRecordedOrigin(unrecorded, "20000101-000000-000");
+        RewriteInPlace(new[] { files[0] }, "namespace Game;", "namespace Game.Screens;");
+        List<string> shown = CaptureDialogs();
+
+        CreateMigrator().RestoreLast(_projectFile);
+
+        files.Select(File.ReadAllText).ShouldBe(new[]
+        {
+            "namespace Game.Screens; partial class X {}",
+            "namespace Game; partial class X {}",
+            "namespace Game; partial class X {}",
+        });
+        string message = shown.ShouldHaveSingleItem();
+        message.ShouldStartWith("This project has no code file migration to restore.");
+        message.ShouldContain(Path.GetDirectoryName(unrecorded.Folder)!);
+        _backupService.List(_projectFile).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void RestoreLast_RestoresTheNewestHandStartedMigration_PassingOverANewerBackupWithNoRecordedOrigin()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string handStarted = _codeRoot + "IconRuntime.Generated.cs";
+        File.WriteAllText(handStarted, "icon");
+        _backupService.Create(_projectFile, new[] { new FilePath(handStarted) }, CodeFileBackupOrigin.MigrateCommand);
+        File.Delete(handStarted);
+        string rewritten = _codeRoot + "Screen.cs";
+        File.WriteAllText(rewritten, "namespace UI;");
+        CodeFileBackup unrecorded = RewriteInPlace(new[] { rewritten }, "namespace UI;", "namespace Game;");
+        RemoveRecordedOrigin(unrecorded, "29991231-000000-000");
+        List<string> shown = CaptureDialogs();
+
+        CreateMigrator().RestoreLast(_projectFile);
+
+        File.ReadAllText(handStarted).ShouldBe("icon");
+        File.ReadAllText(rewritten).ShouldBe("namespace Game;");
+        shown[0].ShouldBe("Put back the 1 code file(s) the last migration changed, and remove the 0 file(s) it wrote?\n\n" +
+            "Any file edited since the migration is left as it is.");
+        shown[1].ShouldBe("Restored 1 file(s).");
+    }
+
+    [Fact]
+    public void RestoreLast_ChangesNothing_WhenDeclined()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string removed = _codeRoot + "ButtonRuntime.Generated.cs";
+        File.WriteAllText(removed, "generated");
+        _backupService.Create(_projectFile, new[] { new FilePath(removed) });
+        File.Delete(removed);
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()))
+            .Returns(MessageDialogResult.Negative);
+
+        CreateMigrator().RestoreLast(_projectFile);
+
+        File.Exists(removed).ShouldBeFalse();
+        _dialogService.Verify(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
+    }
+
+    // A hand-started move, through the real applier: the question counts the moved-from file and the file written.
+    [Fact]
+    public void RestoreLast_AfterAHandStartedMove_AsksAboutTheMovedFile_AndPutsItBack()
+    {
+        Directory.CreateDirectory(_codeRoot);
+        string source = _codeRoot + "Old" + Path.DirectorySeparatorChar + "Button.cs";
+        string destination = _codeRoot + "New" + Path.DirectorySeparatorChar + "Button.cs";
+        Directory.CreateDirectory(Path.GetDirectoryName(source)!);
+        File.WriteAllText(source, "partial class Button { int userField; }");
+        OrphanCodeFileScanResult scan = GivenScanPlannedAs(new CodeFileMigrationStep(
+            "Button", CodeFileMigrationAction.MoveCustomCode, new FilePath(source), new FilePath(destination)));
+        List<string> shown = CaptureDialogs();
+        CodeFileMigrator migrator = CreateMigrator(CreateRealApplier());
+
+        migrator.Migrate(_project, _projectFile, _settings, scan);
+        migrator.RestoreLast(_projectFile);
+
+        File.ReadAllText(source).ShouldBe("partial class Button { int userField; }");
+        File.Exists(destination).ShouldBeFalse();
+        shown.ShouldContain("Put back the 1 code file(s) the last migration changed, and remove the 1 file(s) it wrote?\n\n" +
+            "Any file edited since the migration is left as it is.");
+    }
+
+    // A settings edit's header rewrite: backs up, rewrites each file in place, records it as written.
+    private CodeFileBackup RewriteInPlace(IReadOnlyList<string> files, string oldText, string newText,
+        CodeFileBackupOrigin origin = CodeFileBackupOrigin.SettingsChange)
+    {
+        CodeFileBackup backup = _backupService.Create(_projectFile, files.Select(file => new FilePath(file)).ToList(), origin);
+        foreach (string file in files)
+        {
+            File.WriteAllText(file, File.ReadAllText(file).Replace(oldText, newText));
+            _backupService.AddCreatedFile(backup, new FilePath(file));
+        }
+        return backup;
+    }
+
+    // Makes a backup look like one written before the origin was recorded, renamed so it sorts by folderName.
+    private static void RemoveRecordedOrigin(CodeFileBackup backup, string folderName)
+    {
+        string manifestPath = Path.Combine(backup.Folder, "manifest.json");
+        File.WriteAllText(manifestPath, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(manifestPath), "\"Origin\": \"\\w+\",", ""));
+        File.ReadAllText(manifestPath).ShouldNotContain("\"Origin\"");
+        Directory.Move(backup.Folder, Path.Combine(Path.GetDirectoryName(backup.Folder)!, folderName));
+    }
+
+    private List<string> CaptureDialogs()
+    {
+        List<string> shown = new List<string>();
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<MessageDialogStyle?>()))
+            .Callback((string text, string _, MessageDialogStyle? _) => shown.Add(text))
+            .Returns(MessageDialogResult.Affirmative);
+        return shown;
     }
 
     private CodeFileMigrationApplier CreateRealApplier()

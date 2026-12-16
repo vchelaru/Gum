@@ -132,25 +132,153 @@ public class CodeFileBackupServiceTests : IDisposable
         service.List(_projectFile).Count.ShouldBe(2);
     }
 
-    // A manifest written before the origin was recorded came from the Migrate Code Files command (#9186).
+    // Before the origin was recorded, settings edits wrote backups too, so a manifest without one can't be
+    // told apart from a hand-started migration (#9186).
     [Fact]
-    public void List_ReadsEachBackupsOrigin_TreatingAManifestWithoutOneAsTheMigrateCommand()
+    public void List_ReadsEachBackupsOrigin_TreatingAManifestWithoutARecognizedOneAsUnknown()
     {
         FilePath file = WriteFile("Game/A.cs", "a");
         CodeFileBackupService service = CreateService();
-        CodeFileBackup legacy = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
-        string manifestPath = Path.Combine(legacy.Folder, "manifest.json");
-        File.WriteAllText(manifestPath, File.ReadAllText(manifestPath).Replace("\"Origin\": \"SettingsChange\",", ""));
+        CodeFileBackup missing = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+        ReplaceInManifest(missing, "\"Origin\": \"SettingsChange\",", "");
+        _now = _now.AddMinutes(1);
+        CodeFileBackup unrecognized = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        ReplaceInManifest(unrecognized, "\"Origin\": \"MigrateCommand\"", "\"Origin\": \"Renamed\"");
+        _now = _now.AddMinutes(1);
+        CodeFileBackup outOfRange = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
+        ReplaceInManifest(outOfRange, "\"Origin\": \"MigrateCommand\"", "\"Origin\": \"7\"");
         _now = _now.AddMinutes(1);
         CodeFileBackup settingsChange = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.SettingsChange);
+        _now = _now.AddMinutes(1);
+        CodeFileBackup migrate = service.Create(_projectFile, new[] { file }, CodeFileBackupOrigin.MigrateCommand);
 
         IReadOnlyList<CodeFileBackup> backups = service.List(_projectFile);
 
         backups.Select(backup => (backup.Folder, backup.Origin)).ShouldBe(new[]
         {
+            (migrate.Folder, CodeFileBackupOrigin.MigrateCommand),
             (settingsChange.Folder, CodeFileBackupOrigin.SettingsChange),
-            (legacy.Folder, CodeFileBackupOrigin.MigrateCommand),
+            (outOfRange.Folder, CodeFileBackupOrigin.Unknown),
+            (unrecognized.Folder, CodeFileBackupOrigin.Unknown),
+            (missing.Folder, CodeFileBackupOrigin.Unknown),
         });
+    }
+
+    [Fact]
+    public void List_ReadsBackTheEntriesAndCreatedFiles_ACreateAndAddCreatedFileWrote()
+    {
+        FilePath source = WriteFile("Game/Old/Button.cs", "user code");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { source }, CodeFileBackupOrigin.SettingsChange);
+        FilePath destination = WriteFile("Game/New/Button.cs", "moved code");
+        service.AddCreatedFile(backup, destination);
+
+        CodeFileBackup read = service.List(_projectFile).Single();
+
+        read.Folder.ShouldBe(backup.Folder);
+        read.ProjectFile.ShouldBe(_projectFile);
+        read.Origin.ShouldBe(CodeFileBackupOrigin.SettingsChange);
+        read.Entries.Select(entry => (entry.OriginalPath, entry.Sha256)).ShouldBe(backup.Entries.Select(entry => (entry.OriginalPath, entry.Sha256)));
+        read.CreatedFiles.Select(created => (created.Path, created.Sha256)).ShouldBe(new[] { (destination, backup.CreatedFiles[0].Sha256) });
+    }
+
+    // A manifest that can't be read never stops the rest from listing.
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{ \"ProjectFile\": \"x\", \"Entries\": null }")]
+    [InlineData(null)]
+    public void List_LeavesOutABackupWhoseManifestCantBeRead(string? manifestText)
+    {
+        FilePath file = WriteFile("Game/A.cs", "a");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup broken = service.Create(_projectFile, new[] { file });
+        string manifestPath = Path.Combine(broken.Folder, "manifest.json");
+        if (manifestText == null)
+        {
+            File.Delete(manifestPath);
+        }
+        else
+        {
+            File.WriteAllText(manifestPath, manifestText);
+        }
+        _now = _now.AddMinutes(1);
+        CodeFileBackup readable = service.Create(_projectFile, new[] { file });
+
+        service.List(_projectFile).Select(backup => backup.Folder).ShouldBe(new[] { readable.Folder });
+    }
+
+    [Fact]
+    public void List_IsEmpty_ForAProjectWithNoBackups()
+    {
+        CreateService().List(_projectFile).ShouldBeEmpty();
+    }
+
+    // The restore of a migration that stopped partway: files not reached yet are unchanged and simply count as restored.
+    [Fact]
+    public void Restore_PutsBackAMigrationThatStoppedPartway()
+    {
+        FilePath moved = WriteFile("Game/Old/Button.cs", "button");
+        FilePath notReached = WriteFile("Game/Old/Icon.cs", "icon");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { moved, notReached });
+        FilePath destination = WriteFile("Game/New/Button.cs", "button");
+        service.AddCreatedFile(backup, destination);
+        File.Delete(moved.FullPath);
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(moved.FullPath).ShouldBe("button");
+        File.ReadAllText(notReached.FullPath).ShouldBe("icon");
+        File.Exists(destination.FullPath).ShouldBeFalse();
+        result.SkippedBecauseChanged.ShouldBeEmpty();
+    }
+
+    // Backup copies are numbered, so two files with the same name from different folders both come back.
+    [Fact]
+    public void Restore_PutsBackTwoFilesWithTheSameName_FromDifferentFolders()
+    {
+        FilePath screen = WriteFile("Game/Screens/Main.cs", "screen");
+        FilePath component = WriteFile("Game/Components/Main.cs", "component");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { screen, component });
+        File.Delete(screen.FullPath);
+        File.Delete(component.FullPath);
+
+        service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(screen.FullPath).ShouldBe("screen");
+        File.ReadAllText(component.FullPath).ShouldBe("component");
+    }
+
+    // A settings edit's header rewrite backs a file up and records the same path as written.
+    [Fact]
+    public void Restore_LeavesAFileRewrittenInPlaceAndEditedSince_AndReportsItOnce()
+    {
+        FilePath file = WriteFile("Game/Title.cs", "namespace UI;");
+        CodeFileBackupService service = CreateService();
+        CodeFileBackup backup = service.Create(_projectFile, new[] { file });
+        RewriteInPlace(service, backup, file, "namespace Game;");
+        File.WriteAllText(file.FullPath, "namespace Game; int edited;");
+
+        CodeFileRestoreResult result = service.Restore(service.List(_projectFile).Single());
+
+        File.ReadAllText(file.FullPath).ShouldBe("namespace Game; int edited;");
+        result.Restored.ShouldBeEmpty();
+        result.SkippedBecauseChanged.ShouldBe(new[] { file });
+    }
+
+    private static void RewriteInPlace(CodeFileBackupService service, CodeFileBackup backup, FilePath file, string contents)
+    {
+        File.WriteAllText(file.FullPath, contents);
+        service.AddCreatedFile(backup, file);
+    }
+
+    private static void ReplaceInManifest(CodeFileBackup backup, string oldText, string newText)
+    {
+        string manifestPath = Path.Combine(backup.Folder, "manifest.json");
+        string manifest = File.ReadAllText(manifestPath);
+        manifest.ShouldContain(oldText);
+        File.WriteAllText(manifestPath, manifest.Replace(oldText, newText));
     }
 
     private CodeFileBackupService CreateService() => new CodeFileBackupService(_backupRoot, () => _now);
