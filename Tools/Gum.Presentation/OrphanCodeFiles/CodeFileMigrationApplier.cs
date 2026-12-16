@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using ToolsUtilities;
 
 namespace OrphanCodeFilePlugin;
@@ -171,9 +172,8 @@ public class CodeFileMigrationApplier : ICodeFileMigrationApplier
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination.FullPath)!);
-        File.WriteAllText(destination.FullPath, contents);
         // Recorded before the source goes, so a failure from here on still restores cleanly.
-        _backupService.AddCreatedFile(backup, destination, move.Source);
+        _backupService.WriteCreatedFile(backup, destination, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(contents), move.Source);
         File.Delete(move.Source.FullPath);
     }
 

@@ -356,6 +356,28 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         _regenerator.VerifyNoOtherCalls();
     }
 
+    // A write that stops partway must not leave a half-written file the rollback can't see (#9289).
+    [Fact]
+    public void Update_PutsTheFileBack_WhenItsWriteStopsPartway()
+    {
+        string buttonCode = CustomCode("OldGame.Components.Controls", "partial class ButtonClose", fileScoped: true);
+        FilePath button = WriteFile("Components/Controls/ButtonClose.cs", buttonCode);
+        CodeFileBackupService backupService = new CodeFileBackupService(Path.Combine(_tempDirectory, "Backups"), () => DateTime.UtcNow,
+            (path, bytes) =>
+            {
+                File.WriteAllBytes(path, bytes.Take(bytes.Length / 2).ToArray());
+                throw new IOException("The disk is full.");
+            });
+        _dialogService.Setup(d => d.ShowMessage(It.IsAny<string>(), Title, It.IsAny<MessageDialogStyle>()))
+            .Returns(MessageDialogResult.Affirmative);
+
+        CreateUpdater(backupService).Update(_project, _projectFile, CreateProjectSettings(), "Root Namespace from OldGame to MyGame");
+
+        _dialogService.Verify(d => d.ShowMessage(It.Is<string>(text => text.StartsWith("The update stopped: The disk is full.")), Title, null), Times.Once);
+        File.ReadAllText(button.FullPath).ShouldBe(buttonCode);
+        Directory.GetFiles(Path.GetDirectoryName(button.FullPath)!).ShouldBe(new[] { button.FullPath });
+    }
+
     [Fact]
     public void Update_AsksNothing_WhenTheCustomFileIsMissing()
     {
@@ -400,7 +422,7 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         ? $"namespace {namespaceName};\n\n{classHeader}\n{{\n    partial void CustomInitialize()\n    {{\n        Width = 10;\n    }}\n}}\n"
         : $"namespace {namespaceName}\n{{\n    {classHeader}\n    {{\n        partial void CustomInitialize()\n        {{\n            Width = 10;\n        }}\n    }}\n}}\n";
 
-    private CustomCodeHeaderUpdater CreateUpdater()
+    private CustomCodeHeaderUpdater CreateUpdater(CodeFileBackupService? backupService = null)
     {
         ObjectFinder.Self.GumProjectSave = _project;
 
@@ -416,7 +438,7 @@ public class CustomCodeHeaderUpdaterTests : BaseTestClass
         CodeGenerationFileLocationsService fileLocations = new(codeGenerator, codeGenNameVerifier, directoryProvider);
 
         return new CustomCodeHeaderUpdater(codeGenerator, fileLocations, elementSettingsManager, rewriter,
-            _backupService, _regenerator.Object, _dialogService.Object);
+            backupService ?? _backupService, _regenerator.Object, _dialogService.Object);
     }
 
     private CodeFileMigrator CreateMigrator() => new CodeFileMigrator(new Mock<ICodeFileMigrationPlanner>().Object,
