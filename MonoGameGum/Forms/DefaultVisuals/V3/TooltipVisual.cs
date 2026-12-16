@@ -3,6 +3,7 @@ using Gum.DataTypes.Variables;
 using Gum.Wireframe;
 using RenderingLibrary;
 using RenderingLibrary.Graphics;
+using System;
 
 
 #if XNALIKE
@@ -36,10 +37,11 @@ public class TooltipVisual : InteractiveGue
     public TextRuntime TextInstance { get; private set; }
 
     /// <summary>
-    /// Placeholder category for future per-state styling. No states are registered in v1;
-    /// the category exists so downstream styling can grow into it without a breaking change.
+    /// Never assigned by this visual, so it is always null.
     /// </summary>
-    public StateSaveCategory TooltipCategory { get; private set; }
+    // Obsoleted December 2026; keep until at least December 2027.
+    [Obsolete("Never assigned by TooltipVisual, so it is always null. It will be removed in a future release.")]
+    public StateSaveCategory? TooltipCategory { get; private set; }
 
     private Color _backgroundColor;
     /// <summary>
@@ -140,10 +142,6 @@ public class TooltipVisual : InteractiveGue
         {
             TextInstance.ResumeLayout();
         }
-
-        TooltipCategory = new StateSaveCategory();
-        TooltipCategory.Name = "TooltipCategory";
-        this.AddCategory(TooltipCategory);
 
         if (Styling.ActiveStyle != null)
         {
