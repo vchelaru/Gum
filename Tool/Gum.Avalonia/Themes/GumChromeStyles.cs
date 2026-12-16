@@ -428,6 +428,7 @@ public static class GumChromeStyles
         },
         DropDownItemStyles(MenuDropDownItem),
         DropDownItemStyles(ContextMenuItem),
+        DropDownItemStyles(MenuFlyoutItem),
         MenuItemRoot(MenuBarItem, new[] { ":selected" }, Resource("Frb.Brushes.Contrast01"), Brushes.Transparent, new Thickness(0)),
         MenuItemRoot(MenuBarItem, new[] { ":open" }, Resource("Frb.Surface01"), Resource("Frb.Brushes.Primary"), new Thickness(1, 1, 1, 0)),
         new Style(selector => selector.OfType<ContextMenu>())
@@ -533,7 +534,6 @@ public static class GumChromeStyles
         })
         {
             styles.Add(IconInk(selector => icon(selector), ChromeIconInk.MutedKey));
-            styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Class(":selected").Child()), ChromeIconInk.Key));
             foreach (string state in new[] { ":pointerover", ":pressed" })
             {
                 styles.Add(IconInk(selector => icon(selector.Is<Button>().Class(state).Descendant()), ChromeIconInk.Key));
@@ -545,7 +545,7 @@ public static class GumChromeStyles
             styles.Add(IconInk(selector => icon(selector.Is<TreeViewItem>().Class(":selected").Descendant()
                 .Is<TreeViewItem>().Not(item => item.Class(":selected")).Descendant()), ChromeIconInk.MutedKey));
             // A Primary-filled button (the default Button style; the icon, flat and alignment classes are
-            // transparent) draws its icon in the button's own foreground, in every state. Last, so it wins.
+            // transparent) draws its icon in the button's own foreground, in every state. After the state rules, so it wins.
             styles.Add(new Style(selector => icon(selector.OfType<Button>()
                 .Not(button => button.Class(IconButtonClass))
                 .Not(button => button.Class(FlatButtonClass))
@@ -560,6 +560,12 @@ public static class GumChromeStyles
                     }),
                 },
             });
+            // A menu is a logical descendant of the control it opens from (a Primary button's flyout, a
+            // selected row's right-click menu), so the rules above reach its icons; the menu item's own
+            // state decides instead. After them, so it wins; the :not(:selected) condition makes the muted
+            // rule a triggered style, which a plain style would lose to the triggered rules above.
+            styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Not(item => item.Class(":selected")).Child()), ChromeIconInk.MutedKey));
+            styles.Add(IconInk(selector => icon(selector.OfType<MenuItem>().Class(":selected").Child()), ChromeIconInk.Key));
             // An icon inside any disabled control is itself :disabled (IsEffectivelyEnabled), and dims like
             // the label beside it. Last, so it beats every rule above.
             styles.Add(IconInk(selector => icon(selector).Class(":disabled"), "Frb.Brushes.Foreground.Disabled"));
@@ -580,6 +586,9 @@ public static class GumChromeStyles
     private static Selector MenuDropDownItem(Selector? selector) => selector.OfType<MenuItem>().Descendant().OfType<MenuItem>();
 
     private static Selector ContextMenuItem(Selector? selector) => selector.OfType<ContextMenu>().Descendant().OfType<MenuItem>();
+
+    // A MenuFlyout (a button's drop-down menu) shows its items in a MenuFlyoutPresenter, not a ContextMenu.
+    private static Selector MenuFlyoutItem(Selector? selector) => selector.OfType<MenuFlyoutPresenter>().Descendant().OfType<MenuItem>();
 
     // The WPF SubmenuItemTemplate's check: a 13px box in the text color, crossed when checked.
     private static Control CheckGlyph(bool checkedMark)

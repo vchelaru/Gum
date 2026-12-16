@@ -125,6 +125,35 @@ public class ChromeIconInkTests
         Ink(icon).ShouldBe(Resource(icon, "Frb.Brushes.Foreground"));
     }
 
+    // A menu is a logical descendant of the control it opens from, so the highlighted-container rules
+    // (a selected row, a Primary button) must not reach its icons; the menu item's own state decides.
+    [AvaloniaFact]
+    public void MenuIcon_InMenuOpenedFromASelectedListRow_FollowsItsMenuItem()
+    {
+        Border row = new Border { Width = 100, Height = 20 };
+        ContextMenu menu = new ContextMenu();
+        AvaloniaContextMenus.Populate(menu, new[]
+        {
+            new ContextMenuItemViewModel { Text = "Copy", IconKey = ContextMenuIconKeys.Copy },
+            new ContextMenuItemViewModel { Text = "Cut", IconKey = ContextMenuIconKeys.Cut },
+        });
+        row.ContextMenu = menu;
+        ListBox list = new ListBox { Items = { new ListBoxItem { Content = row } } };
+        using ScreenshotWindow shot = new ScreenshotWindow(new Window { Content = list, Width = 300, Height = 300 }, ThemeVariant.Dark);
+        list.SelectedIndex = 0;
+        menu.Open(row);
+        Dispatcher.UIThread.RunJobs();
+        MenuItem copy = (MenuItem)menu.Items[0]!;
+        MenuItem cut = (MenuItem)menu.Items[1]!;
+
+        copy.IsSelected = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Ink((Control)copy.Icon!).ShouldBe(Resource(copy, "Frb.Brushes.Foreground"));
+        Ink((Control)cut.Icon!).ShouldBe(Resource(cut, ChromeIconInk.MutedKey));
+        menu.Close();
+    }
+
     [AvaloniaFact]
     public void MenuIcon_IsMuted_AndTextColorWhenItsItemIsHighlighted()
     {

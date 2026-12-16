@@ -11,7 +11,7 @@ using Shouldly;
 namespace Gum.Avalonia.Tests;
 
 /// <summary>
-/// Menu icons, in a menu-bar submenu and in a right-click menu, draw twice as large at base font 24 as at
+/// Menu icons, in a menu-bar submenu, a right-click menu and a button's menu flyout, draw twice as large at base font 24 as at
 /// the default 12, like the text beside them.
 /// </summary>
 public class MenuIconZoomTests
@@ -37,6 +37,15 @@ public class MenuIconZoomTests
         AvaloniaContextMenus.Populate(menu, new[] { new ContextMenuItemViewModel { Text = "Item", IconKey = key } });
         target.ContextMenu = menu;
         AssertDrawnSizeDoubles(target, () => menu.Open(target), () => (Control)((MenuItem)menu.Items[0]!).Icon!);
+    }
+
+    [AvaloniaFact]
+    public void MenuFlyoutIcon_FollowsTheBaseFontSize()
+    {
+        MenuItem item = new MenuItem { Header = "Item", Icon = AvaloniaContextMenus.CreateIcon(ContextMenuIconKeys.Copy, AvaloniaContextMenus.DefaultIconSize) };
+        MenuFlyout flyout = new MenuFlyout { Items = { item } };
+        Button button = new Button { Content = "+", Flyout = flyout };
+        AssertDrawnSizeDoubles(button, () => flyout.ShowAt(button), () => (Control)item.Icon!);
     }
 
     // The icon's width as drawn on its top level, so a fixed-size box that scales its content counts.
