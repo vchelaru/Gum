@@ -4,6 +4,7 @@ using Gum.DataTypes.Variables;
 using Gum.Logic;
 using Gum.Managers;
 using Gum.Services.Dialogs;
+using Gum.ProjectServices.Editing;
 using Gum.ToolCommands;
 using Gum.ToolStates;
 using Gum.Undo;
@@ -266,6 +267,7 @@ public class StateTreeRightClickViewModelTests
         StateSave state2 = new() { Name = "State2", ParentContainer = element };
         category.States.Add(state1);
         category.States.Add(state2);
+        element.Categories.Add(category);
         _selectedState.Setup(x => x.SelectedStateContainer).Returns(element);
         _selectedState.Setup(x => x.SelectedStateCategorySave).Returns(category);
         _selectedState.Setup(x => x.SelectedStateSave).Returns(state2);
@@ -288,6 +290,7 @@ public class StateTreeRightClickViewModelTests
         StateSave state2 = new() { Name = "State2", ParentContainer = element };
         category.States.Add(state1);
         category.States.Add(state2);
+        element.Categories.Add(category);
         _selectedState.Setup(x => x.SelectedStateContainer).Returns(element);
         _selectedState.Setup(x => x.SelectedStateCategorySave).Returns(category);
         _selectedState.Setup(x => x.SelectedStateSave).Returns(state1);
@@ -308,6 +311,64 @@ public class StateTreeRightClickViewModelTests
         bool result = _sut.MoveStateInDirection(-1);
 
         result.ShouldBeFalse();
+        _guiCommands.Verify(x => x.RefreshStateTreeView(), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("C", "A", ReorderPlacement.Before, "C,A,B")]
+    [InlineData("A", "C", ReorderPlacement.After, "B,C,A")]
+    [InlineData("A", "C", ReorderPlacement.Before, "B,A,C")]
+    [InlineData("B", "A", ReorderPlacement.After, "A,B,C")]
+    public void MoveState_ShouldReorderWithinTheCategory_AndRefreshOnlyWhenTheOrderChanged(
+        string moved, string target, ReorderPlacement placement, string expectedOrder)
+    {
+        ComponentSave element = new() { Name = "MyComponent" };
+        StateSaveCategory category = new() { Name = "Visibility" };
+        foreach (string name in new[] { "A", "B", "C" })
+        {
+            category.States.Add(new StateSave { Name = name, ParentContainer = element });
+        }
+        element.Categories.Add(category);
+        _selectedState.Setup(x => x.SelectedStateContainer).Returns(element);
+
+        bool result = _sut.MoveState(category.States.Single(s => s.Name == moved), category.States.Single(s => s.Name == target), placement);
+
+        string.Join(",", category.States.Select(s => s.Name)).ShouldBe(expectedOrder);
+        bool changed = expectedOrder != "A,B,C";
+        result.ShouldBe(changed);
+        _guiCommands.Verify(x => x.RefreshStateTreeView(), changed ? Times.Once() : Times.Never());
+        _fileCommands.Verify(x => x.TryAutoSaveCurrentObject(), changed ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public void MoveState_ShouldRefuse_AcrossCategories_AndAroundTheDefaultState()
+    {
+        ComponentSave element = new() { Name = "MyComponent" };
+        StateSave defaultState = new() { Name = "Default", ParentContainer = element };
+        StateSave loose = new() { Name = "Loose", ParentContainer = element };
+        element.States.Add(defaultState);
+        element.States.Add(loose);
+        StateSaveCategory looks = new() { Name = "Looks" };
+        StateSave pressed = new() { Name = "Pressed", ParentContainer = element };
+        looks.States.Add(pressed);
+        StateSaveCategory size = new() { Name = "Size" };
+        StateSave big = new() { Name = "Big", ParentContainer = element };
+        size.States.Add(big);
+        element.Categories.Add(looks);
+        element.Categories.Add(size);
+        _selectedState.Setup(x => x.SelectedStateContainer).Returns(element);
+
+        _sut.CanMoveState(pressed, big).ShouldBeFalse();
+        _sut.CanMoveState(pressed, defaultState).ShouldBeFalse();
+        _sut.CanMoveState(loose, defaultState).ShouldBeFalse();
+        _sut.CanMoveState(defaultState, loose).ShouldBeFalse();
+        _sut.CanMoveState(pressed, pressed).ShouldBeFalse();
+        _sut.MoveState(pressed, big, ReorderPlacement.Before).ShouldBeFalse();
+        _sut.MoveState(defaultState, loose, ReorderPlacement.After).ShouldBeFalse();
+
+        looks.States.ShouldBe(new[] { pressed });
+        size.States.ShouldBe(new[] { big });
+        element.States.ShouldBe(new[] { defaultState, loose });
         _guiCommands.Verify(x => x.RefreshStateTreeView(), Times.Never);
     }
 

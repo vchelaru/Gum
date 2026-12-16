@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Gum.Commands;
+using Gum.DataTypes.Variables;
 using Gum.Logic;
+using Gum.ProjectServices.Editing;
 using Gum.Services.Dialogs;
 using Gum.ToolCommands;
 using Gum.ToolStates;
@@ -63,6 +65,18 @@ public class StateTreeRightClickService : IStateTreeViewRightClickService
     public void MoveStateInDirection(int direction)
     {
         if (_viewModel.MoveStateInDirection(direction))
+        {
+            PopulateContextMenu();
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool CanMoveState(StateSave state, StateSave target) => _viewModel.CanMoveState(state, target);
+
+    /// <inheritdoc/>
+    public void MoveState(StateSave state, StateSave target, ReorderPlacement placement)
+    {
+        if (_viewModel.MoveState(state, target, placement))
         {
             PopulateContextMenu();
         }

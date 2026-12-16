@@ -17,4 +17,8 @@ public static class AvaloniaDragFormats
     /// <summary>A drag of element-tree nodes; the nodes themselves are in the static payload.</summary>
     public static DataFormat<string> TreeNodes { get; } =
         DataFormat.CreateStringApplicationFormat("Gum.TreeNodes");
+
+    /// <summary>A drag of a States-tab state row; the state itself stays with the tab.</summary>
+    public static DataFormat<string> StateRows { get; } =
+        DataFormat.CreateStringApplicationFormat("Gum.StateRows");
 }

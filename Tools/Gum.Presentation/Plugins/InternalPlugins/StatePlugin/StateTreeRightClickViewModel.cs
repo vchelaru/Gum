@@ -141,7 +141,7 @@ public class StateTreeRightClickViewModel
 
                 items.Add(new ContextMenuItemViewModel { IsSeparator = true });
 
-                if (GetIfCanMoveUp(_selectedState.SelectedStateSave, _selectedState.SelectedStateCategorySave))
+                if (GetMoveNeighbor(-1) != null)
                 {
                     items.Add(new ContextMenuItemViewModel
                     {
@@ -151,7 +151,7 @@ public class StateTreeRightClickViewModel
                         Shortcut = KeyCombination.Alt(GumKey.Up)
                     });
                 }
-                if (GetIfCanMoveDown(_selectedState.SelectedStateSave, _selectedState.SelectedStateCategorySave))
+                if (GetMoveNeighbor(1) != null)
                 {
                     items.Add(new ContextMenuItemViewModel
                     {
@@ -277,93 +277,83 @@ public class StateTreeRightClickViewModel
     }
 
     /// <summary>
+    /// Whether <paramref name="state"/> can be moved next to <paramref name="target"/>: both are in the same
+    /// category (or both uncategorized) of the selected element, and neither is its default state.
+    /// </summary>
+    public bool CanMoveState(StateSave state, StateSave target) => FindReorderList(state, target) != null;
+
+    /// <summary>
+    /// Moves <paramref name="state"/> before or after <paramref name="target"/> within their category, as one undo
+    /// step, then refreshes the States tab and saves. Refused when <see cref="CanMoveState"/> is false.
+    /// </summary>
+    /// <returns>True if the order changed.</returns>
+    public bool MoveState(StateSave state, StateSave target, ReorderPlacement placement)
+    {
+        if (FindReorderList(state, target) is not { } list)
+        {
+            return false;
+        }
+
+        using var undoLock = _undoManager.RequestLock();
+        int oldIndex = list.IndexOf(state);
+        ListMover.Move(list, state, placement, target);
+        if (list.IndexOf(state) == oldIndex)
+        {
+            return false;
+        }
+
+        _guiCommands.RefreshStateTreeView();
+        _fileCommands.TryAutoSaveCurrentObject();
+        return true;
+    }
+
+    private IList<StateSave>? FindReorderList(StateSave state, StateSave target)
+    {
+        if (state == target || _selectedState.SelectedStateContainer is not { } container)
+        {
+            return null;
+        }
+
+        StateSave? defaultState = (container as ElementSave)?.DefaultState;
+        if (defaultState != null && (state == defaultState || target == defaultState))
+        {
+            return null;
+        }
+
+        return container.Categories.Select(category => (IList<StateSave>)category.States)
+            .Prepend(container.UncategorizedStates)
+            .FirstOrDefault(list => list.Contains(state) && list.Contains(target));
+    }
+
+    /// <summary>
     /// Moves the selected state up/down within its category (or uncategorized list).
     /// </summary>
     /// <param name="direction">-1 to move up, 1 to move down.</param>
     /// <returns>True if the state actually moved (and the tree/state were saved).</returns>
-    public bool MoveStateInDirection(int direction)
+    public bool MoveStateInDirection(int direction) =>
+        GetMoveNeighbor(direction) is { } neighbor &&
+        MoveState(_selectedState.SelectedStateSave!, neighbor, direction < 0 ? ReorderPlacement.Before : ReorderPlacement.After);
+
+    // The state the selected one would swap with when moved by direction, or null when it cannot move that way.
+    private StateSave? GetMoveNeighbor(int direction)
     {
         // The reorder hotkey also reaches here from an empty States tab.
         if (_selectedState.SelectedStateSave is not { } state ||
             _selectedState.SelectedStateContainer is not { } stateContainer)
         {
-            return false;
+            return null;
         }
 
-        var list = stateContainer.UncategorizedStates;
-        if (_selectedState.SelectedStateCategorySave != null)
+        IList<StateSave> list = _selectedState.SelectedStateCategorySave?.States ?? stateContainer.UncategorizedStates;
+        int index = list.IndexOf(state);
+        int neighborIndex = index + direction;
+        if (index < 0 || neighborIndex < 0 || neighborIndex >= list.Count)
         {
-            list = _selectedState.SelectedStateCategorySave.States;
+            return null;
         }
 
-        bool didMove = false;
-
-        if (list != null && list.Contains(state))
-        {
-            using var undoLock = _undoManager.RequestLock();
-            int oldIndex = list.IndexOf(state);
-
-            if (direction == -1 && GetIfCanMoveUp(state, _selectedState.SelectedStateCategorySave))
-            {
-                ListMover.Move(list, state, ReorderPlacement.Before, list[oldIndex - 1]);
-                didMove = true;
-            }
-            else if (direction == 1 && GetIfCanMoveDown(state, _selectedState.SelectedStateCategorySave))
-            {
-                ListMover.Move(list, state, ReorderPlacement.After, list[oldIndex + 1]);
-                didMove = true;
-            }
-
-            if (didMove)
-            {
-                _guiCommands.RefreshStateTreeView();
-                _fileCommands.TryAutoSaveCurrentObject();
-            }
-        }
-
-        return didMove;
-    }
-
-    private bool GetIfCanMoveUp(StateSave state, StateSaveCategory? category)
-    {
-        var list = _selectedState.SelectedStateCategorySave?.States;
-        if (category != null)
-        {
-            list = category.States;
-        }
-
-        if (list == null)
-        {
-            return false;
-        }
-
-        int stateIndex = list.IndexOf(state);
-
-        int indexToBeGreaterThan = 0;
-        if (category == null)
-        {
-            // Uncategorized, so it can't move up above the Default state
-            indexToBeGreaterThan = 1;
-        }
-
-        return stateIndex > indexToBeGreaterThan;
-    }
-
-    private bool GetIfCanMoveDown(StateSave state, StateSaveCategory? category)
-    {
-        var list = _selectedState.SelectedStateCategorySave?.States;
-        if (category != null)
-        {
-            list = category.States;
-        }
-
-        if (list == null)
-        {
-            return false;
-        }
-
-        int oldIndex = list.IndexOf(state);
-        return oldIndex != list.Count - 1;
+        StateSave neighbor = list[neighborIndex];
+        return CanMoveState(state, neighbor) ? neighbor : null;
     }
 
     public void DeleteCategoryClick()

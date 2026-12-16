@@ -29,7 +29,10 @@ inside an open element. The model and logic are framework-neutral in `Tool/TreeV
 
 The states tree (center-top "States" tab) shares `StateTreePluginBase`, `StateTreeRightClickService`
 and `StateTreeKeyboardHandler` in `Tools/Gum.Presentation/Plugins/InternalPlugins/StatePlugin/`;
-`MainStatePlugin` (WPF) and `AvaloniaStatePlugin` only build their tree control.
+`MainStatePlugin` (WPF) and `AvaloniaStatePlugin` only build their tree control. Dragging a state in the
+Avalonia States tab reorders it within its category through `IStateTreeViewRightClickService.MoveState`, the
+same move Move Up/Down use; its drop line is the Project tree's `TreeDropIndicator`
+(`Tool/Gum.Avalonia/Plugins/TreeView/TreeDropIndicator.cs`), which any tree with drop feedback reuses.
 
 `ElementTreeViewManager` and its `RightClick` partial speak `ITreeNode`/`ITreeNodeMutable`, delegating
 to headless twins in `Tools/Gum.Presentation/Managers/` (`TreeNodeImageLogic`, the `TreeNode*Extensions`

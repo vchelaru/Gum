@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Gum.Avalonia.Shell;
@@ -7,6 +8,7 @@ using Gum.DataTypes.Variables;
 using Gum.Dialogs;
 using Gum.Managers;
 using Gum.Plugins.Behaviors;
+using Gum.Plugins.InternalPlugins.StatePlugin.ViewModels;
 using Gum.Services.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -284,6 +286,75 @@ public class StateScenarioTests
         ((AvaloniaTabManager)TestAppBuilder.Services.GetRequiredService<ITabManager>()).AllTabs
             .Select(tab => tab.Content is global::Avalonia.Controls.Control view ? view.DataContext : tab.Content)
             .OfType<BehaviorsViewModel>().Single();
+
+    [AvaloniaFact]
+    [Trait("Feature", "STATE-019")]
+    public void DraggingAState_ReordersItWithinItsCategory_ShowsTheDropLine_AndRefusesOtherCategoriesAndDefault()
+    {
+        using ProjectTreeHarness tree = new ProjectTreeHarness();
+        ComponentSave button = tree.Project.AddComponent("Button");
+        StateSaveCategory looks = tree.Project.AddCategory(button, "Looks");
+        tree.Project.AddState(button, looks, "A");
+        tree.Project.AddState(button, looks, "B");
+        tree.Project.AddState(button, looks, "C");
+        tree.Project.AddState(button, tree.Project.AddCategory(button, "Size"), "Big");
+        tree.Click(tree.NodeFor(Component(tree, "Button")));
+        StatesTabHarness states = tree.States;
+        StateViewModel defaultState = states.ViewModel.States.Single(state => state.Data.Name == "Default");
+        ProjectFileSnapshot start = tree.SnapshotFiles();
+
+        // While hovering: a line at the top of a same-category row for its top half, at the bottom for
+        // its bottom half, starting where the row's content starts; nothing over another category's
+        // state, Default, or the dragged row itself.
+        states.BeginDrag(states.ItemFor("Looks", "C"));
+        states.DragOver(states.ItemFor("Looks", "A"), 0.2).ShouldBe(DragDropEffects.Move);
+        Rect rowA = states.RowBounds(states.ItemFor("Looks", "A"));
+        Rect line = states.DropIndicatorBounds.ShouldNotBeNull();
+        line.Center.Y.ShouldBe(rowA.Top, 1);
+        line.Left.ShouldBe(rowA.Left, 1);
+        line.Height.ShouldBe(2);
+        states.DragOver(states.ItemFor("Looks", "B"), 0.8).ShouldBe(DragDropEffects.Move);
+        states.DropIndicatorBounds.ShouldNotBeNull().Center.Y.ShouldBe(states.RowBounds(states.ItemFor("Looks", "B")).Bottom, 1);
+        states.DragOver(states.ItemFor("Size", "Big"), 0.2).ShouldBe(DragDropEffects.None);
+        states.DropIndicatorBounds.ShouldBeNull();
+        states.DragOver(defaultState, 0.8).ShouldBe(DragDropEffects.None);
+        states.DropIndicatorBounds.ShouldBeNull();
+        states.DragOver(states.ItemFor("Looks", "C"), 0.2).ShouldBe(DragDropEffects.None);
+        states.DropIndicatorBounds.ShouldBeNull();
+        states.DropOn(states.ItemFor("Looks", "A"), 0.2).ShouldBe(DragDropEffects.Move);
+        states.DropIndicatorBounds.ShouldBeNull();
+        states.Shown().ShouldBe(new[] { "Looks: C, A, B", "Size: Big" });
+
+        states.Drag(states.ItemFor("Looks", "A"), states.ItemFor("Looks", "B"), 0.8);
+        states.Shown().ShouldBe(new[] { "Looks: C, B, A", "Size: Big" });
+        states.Drag(states.ItemFor("Looks", "B"), states.ItemFor("Looks", "C"), 0.2);
+        states.Shown().ShouldBe(new[] { "Looks: B, C, A", "Size: Big" });
+        tree.Grid.ReadSaved(Component(tree, "Button")).Categories[0].States.Select(state => state.Name).ShouldBe(new[] { "B", "C", "A" });
+
+        states.Drag(states.ItemFor("Looks", "A"), states.ItemFor("Size", "Big"), 0.2).ShouldBe(DragDropEffects.None);
+        states.Drag(states.ItemFor("Size", "Big"), defaultState, 0.8).ShouldBe(DragDropEffects.None);
+        states.BeginDrag(defaultState);
+        states.DragOver(states.ItemFor("Looks", "B"), 0.2).ShouldBe(DragDropEffects.None);
+        states.CancelDrag();
+        states.Shown().ShouldBe(new[] { "Looks: B, C, A", "Size: Big" });
+        Component(tree, "Button").States.Select(state => state.Name).ShouldBe(new[] { "Default" });
+
+        // One undo per drop.
+        tree.Undo();
+        states.Shown().ShouldBe(new[] { "Looks: C, B, A", "Size: Big" });
+        tree.Undo();
+        states.Shown().ShouldBe(new[] { "Looks: C, A, B", "Size: Big" });
+        tree.Undo();
+        states.Shown().ShouldBe(new[] { "Looks: A, B, C", "Size: Big" });
+        tree.SnapshotFiles().ShouldMatch(start, "undoing every drop should restore the files");
+
+        tree.Redo();
+        tree.Redo();
+        tree.Redo();
+        states.Shown().ShouldBe(new[] { "Looks: B, C, A", "Size: Big" });
+
+        tree.AssertOracles();
+    }
 
     private static ScreenSave Screen(ProjectTreeHarness tree, string name) =>
         tree.Project.Project.Screens.Single(screen => screen.Name == name);

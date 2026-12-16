@@ -284,6 +284,7 @@
 - STATE-016 Keyboard: Delete, F2, Ctrl+C/V, Alt+Up/Down. tested: StateTreeKeyboardHandlerTests, StateScenarioTests
 - STATE-017 Edited-state and behavior-required markers. tested: StateScenarioTests
 - STATE-018 Category color and sort. tested: CategorySortAndColorLogicTests, VariableScenarioTests
+- STATE-019 Drag a state to reorder it within its category. tested: StateTreeRightClickViewModelTests, StateScenarioTests
 
 ## Animations tab (ANIM)
 
