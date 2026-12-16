@@ -110,8 +110,7 @@ public class StateRemovalLogic : IStateRemovalLogic
         List<BehaviorSave> behaviors = GetBehaviorsNeedingState(state, container as ElementSave ?? state.ParentContainer);
         if (behaviors.Count > 0)
         {
-            return $"The state {state.Name} cannot be removed because it is needed by the following behavior(s):"
-                + string.Concat(behaviors.Select(behavior => "\n" + behavior.Name));
+            return BehaviorNeedsMessage.Build($"state {state.Name}", "removed", behaviors.Select(behavior => behavior.Name));
         }
         if (container is ElementSave element && element.DefaultState == state)
         {
@@ -125,8 +124,7 @@ public class StateRemovalLogic : IStateRemovalLogic
     {
         List<BehaviorSave> behaviors = GetBehaviorsNeedingCategory(category, container as ComponentSave);
         return behaviors.Count > 0
-            ? $"The category {category.Name} cannot be removed because it is needed by the following behavior(s):"
-                + string.Concat(behaviors.Select(behavior => "\n" + behavior.Name))
+            ? BehaviorNeedsMessage.Build($"category {category.Name}", "removed", behaviors.Select(behavior => behavior.Name))
             : null;
     }
 

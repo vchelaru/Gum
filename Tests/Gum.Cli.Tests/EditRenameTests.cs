@@ -368,8 +368,7 @@ public class EditRenameTests : BaseTestClass
         CliTestHelper result = Edit(projectPath, """{ "op": "renameCategory", "element": "Card", "name": "Look", "newName": "Style" }""");
 
         result.ExitCode.ShouldBe(1);
-        result.StandardError.ShouldContain("needed by the following behavior(s)");
-        result.StandardError.ShouldContain("Styled");
+        result.StandardError.ShouldContain("needed by the behavior \"Styled\"");
         Snapshot(projectPath).ShouldBe(before);
     }
 

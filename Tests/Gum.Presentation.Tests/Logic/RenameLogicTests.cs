@@ -72,7 +72,7 @@ public class RenameLogicTests
         _renameLogic.AskToRenameStateCategory(category, element);
 
         _mocker.GetMock<IDialogService>().Verify(d => d.ShowMessage(
-            "The category ButtonCategory cannot be renamed because it is needed by the following behavior(s):" + "\n" + "ButtonBehavior",
+            "The category ButtonCategory cannot be renamed because it is needed by the behavior \"ButtonBehavior\"",
             It.IsAny<string?>(), It.IsAny<MessageDialogStyle?>()), Times.Once);
         _mocker.GetMock<IDialogService>().Verify(d => d.GetUserString(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GetUserStringOptions>()), Times.Never);
     }

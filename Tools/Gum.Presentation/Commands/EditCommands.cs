@@ -146,15 +146,8 @@ public class EditCommands : IEditCommands
 
         if (behaviorNeedingState.Any())
         {
-            string message =
-                $"The state {stateSave.Name} cannot be renamed because it is needed by the following behavior(s):";
-
-            foreach (var behavior in behaviorNeedingState)
-            {
-                message += "\n" + behavior.Name;
-            }
-
-            _dialogService.ShowMessage(message);
+            _dialogService.ShowMessage(BehaviorNeedsMessage.Build(
+                $"state {stateSave.Name}", "renamed", behaviorNeedingState.Select(behavior => behavior.Name)));
         }
         else
         {
@@ -262,15 +255,8 @@ public class EditCommands : IEditCommands
         var behaviorsNeedingState = GetBehaviorsNeedingState(stateToMove);
         if (behaviorsNeedingState.Count > 0)
         {
-            string message =
-                $"The state {stateToMove.Name} cannot be moved to a different category because it is needed by the following behavior(s):";
-
-            foreach (var behaviorNeedingState in behaviorsNeedingState)
-            {
-                message += "\n" + behaviorNeedingState.Name;
-            }
-
-            _dialogService.ShowMessage(message);
+            _dialogService.ShowMessage(BehaviorNeedsMessage.Build(
+                $"state {stateToMove.Name}", "moved to a different category", behaviorsNeedingState.Select(behavior => behavior.Name)));
             return;
         }
 

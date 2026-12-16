@@ -168,9 +168,8 @@ internal sealed class ReorderEditOperations
         List<BehaviorSave> behaviors = _stateRemoval.GetBehaviorsNeedingState(state, element);
         if (behaviors.Count > 0)
         {
-            throw new EditException(
-                $"The state {state.Name} cannot be moved to a different category because it is needed by the following behavior(s): "
-                + string.Join(", ", behaviors.Select(behavior => behavior.Name)));
+            throw new EditException(BehaviorNeedsMessage.Build(
+                $"state {state.Name}", "moved to a different category", behaviors.Select(behavior => behavior.Name)));
         }
         if (!_nameValidator.IsStateNameValid(state.Name, to, null, out string? whyNotValid))
         {
